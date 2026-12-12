@@ -67,7 +67,7 @@ public sealed class HalServiceTests
         var write = new Message(HalProtocol.Write, HalProtocol.Address, "/work/.env") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/.env") };
 
         var plain = write with { Subject = "/work/x", Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/x") };
-        Assert.Equal("Other", await rig.Raw(plain, new Throwing()));   // no stream, and its disposal throws: the service goes on
+        Assert.Equal("Other", await rig.Raw(plain, new Disposing(() => throw new IOException("the disk is full"))));   // no stream, and its disposal throws: the service goes on
         CallResult[] refused =
         [
             await rig.Hal.WriteWholeAsync("/work/.env", Content("secret"), rig.Until), await rig.Hal.MoveAsync("/work/a.txt", "/work/.env", rig.Until),
@@ -81,9 +81,10 @@ public sealed class HalServiceTests
         Assert.Null(await rig.Files.StatAsync(FilePath.Parse("/work/.env")));
     }
 
-    sealed class Throwing : IDisposable
+    /// <summary>What a caller attaches, doing what it is given as it is disposed (on the kernel's loop, where the kernel drops it).</summary>
+    sealed class Disposing(Action dispose) : IDisposable
     {
-        public void Dispose() => throw new IOException("the disk is full");
+        public void Dispose() => dispose();
     }
 
     [Fact]
@@ -158,21 +159,54 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task An_act_that_runs_past_its_lease_is_renewed_while_it_runs_and_answered()
+    public async Task An_act_that_runs_past_its_lease_is_renewed_while_it_runs_at_once_again_where_its_renewals_batch_was_refused_and_answered()
     {
         var held = new Held(new MemoryFiles());
         await using var rig = await Rig.Open(held);
         var write = rig.Hal.WriteWholeAsync("/a.txt", Content("a"), rig.Until);
         var writing = await held.Next();
-        for (var i = 0; i < 3; i++)   // a lease and a half, half a lease at a time, each step stepped by the kernel before the next
+        var (entered, go) = (new TaskCompletionSource(), new ManualResetEventSlim());
+        _ = rig.Tester.SendAsync(new Message("note@1", null!, "held"), new Disposing(() =>
+        {
+            entered.TrySetResult();
+            go.Wait(Patience.Token);
+        }));   // refused: what it carried is dropped on the kernel's loop once its batch is in, and holds the loop there
+        await entered.Task.WaitAsync(Patience.Token);
+        rig.Clock.Now += FakeClock.Lease / 2;   // the first renewal is asked while the loop is held, beside a note, in a batch the record refuses
+        var lost = rig.Turn();
+        rig.Store.RefuseNext();
+        go.Set();
+        await Assert.ThrowsAsync<IOException>(() => lost);
+        for (var i = 0; i < 2; i++)   // a lease and a half in all, half a lease at a time, each step stepped by the kernel before the next
         {
             var half = rig.Clock.Now + FakeClock.Lease / 2;
             await rig.Clock.UntilWaiting(half, Patience.Token);
             rig.Clock.Now = half;
-            await rig.Tester.SendAsync(new Message("note@1", null, "turn") { About = rig.Tester.Consumer });
+            await rig.Turn();
         }
         writing.LetGo();
         Assert.True((await write.WaitAsync(Patience.Token)).Done);
+    }
+
+    [Fact]
+    public async Task An_end_notice_whose_sweep_runs_past_a_lease_is_renewed_while_it_runs_and_read_once()
+    {
+        var held = new Held(new MemoryFiles());
+        await using var rig = await Rig.Open(held);
+        var a = await rig.Caller("a");
+        _ = (await a.Hal.WatchAsync("/work", 4, rig.Until)).Value!;   // held by a until its end sweeps it
+        var again = rig.Store.Until(c => c.Pending.Exists(p => p.Reader == HalProtocol.Ends && p.Attempts > 0));   // owed again: its take lapsed
+        var acknowledged = rig.Store.Until(c => c.Done.Exists(d => d.Reader == HalProtocol.Ends));
+        await rig.End(a.Id);
+        var releasing = await held.Next();   // the sweep waits on the watch's release
+        for (var i = 0; i < 2; i++)   // a lease, half at a time, each step stepped by the kernel before the next
+        {
+            rig.Clock.Now += FakeClock.Lease / 2;
+            await rig.Turn();
+        }
+        releasing.LetGo();
+        await acknowledged;
+        Assert.False(again.IsCompleted);   // read once, its take renewed while its sweep ran
     }
 
     const string Stub = "/tools/stub";   // the behaviour stub, as the stand-in holds it
@@ -798,6 +832,9 @@ public sealed class HalServiceTests
         /// <summary>The tester ends a consumer, as the kernel's verb does.</summary>
         public Task End(long consumer) => Verb(Kinds.ConsumerEnd, JsonSerializer.Serialize(new { consumer }));
 
+        /// <summary>A turn of the kernel's: a note about the tester, stepped after everything asked before it.</summary>
+        public Task<Sent> Turn() => Tester.SendAsync(new Message("note@1", null, "turn") { About = Tester.Consumer });
+
         /// <summary>Hal's handle is disposed, as it is when Daoris stops, and its service finishes.</summary>
         public async Task StopHal()
         {
@@ -854,12 +891,14 @@ public sealed class HalServiceTests
         }
     }
 
-    /// <summary>The record, counting the rows (messages and decisions) and the commits it wrote, and telling a test once a commit it names is in.</summary>
+    /// <summary>The record, counting the rows (messages and decisions) and the commits it wrote, telling a test once a commit it names is in, and refusing
+    /// the next commit when told.</summary>
     sealed class Counted(IStore inner) : IStore
     {
         readonly Lock gate = new();
         readonly List<(Func<Changes, bool> Which, TaskCompletionSource In)> awaited = [];
         (int Rows, int Commits) count;
+        int refuse;
 
         public (int Rows, int Commits) Count
         {
@@ -874,8 +913,12 @@ public sealed class HalServiceTests
             return commit.Task.WaitAsync(Patience.Token);
         }
 
+        /// <summary>The next commit is refused, as a full disk refuses it.</summary>
+        public void RefuseNext() => Volatile.Write(ref refuse, 1);
+
         public void Commit(Changes changes)
         {
+            if (Interlocked.Exchange(ref refuse, 0) == 1) throw new IOException("the disk is full");
             inner.Commit(changes);
             lock (gate)
             {

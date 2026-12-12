@@ -146,7 +146,8 @@ or a name of one is the other's or under it (section 6),
 and an act starts only once every earlier act it overlaps has finished, so acts on other paths run side by side. A
 request is taken as it is read, so its deadline no longer runs while it waits its turn, and from its read to its answer
 the service renews its take's lease at half the lease's length (`Handle.Lease`) on the kernel's clock, which its
-opener gives it beside the handle: a lease that lapsed would interrupt it. One whose request ended while it waited (its
+opener gives it beside the handle, each renewal once the last is in and one the record refused with its batch asked
+again at once: a lease that lapsed would interrupt it. One whose request ended while it waited (its
 token fired) never runs: its take is only acknowledged. A tree delete
 is the platform's own walk (D24's second rejection), which reads the take's token before each entry, so a request's
 end stops it between entries, the tree perhaps part gone. An act waiting on an earlier one holds its place: acts queued
@@ -208,7 +209,8 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     `kernel.consumer.ended`, to `record`), so the note reaches Hal and no notice about a request does. The service's
     reader handles such a note itself once it reads it, taking no place (only a message with no sender, of that kind,
     carrying `consumer`): the groups and trees that consumer opened or started leave the table as the note is read and
-    are disposed off the reader, each tree's `proc.ended@1` (`Killed`) following, and the note is acknowledged.
+    are disposed off the reader, each tree's `proc.ended@1` (`Killed`) following, and the note is acknowledged, its
+    take renewed while the sweep runs as an act's is, so a long release never lets it lapse and be read again.
   - A start is always answered. When Hal's own handle is disposed, each act it took is interrupted (D26), its asker told
     `kernel.interrupted`, never handed to another, and the take's token fires; a start does not read the token: the
     kernel refuses its answer and disposes its streams, which releases the tree. The tree is held before the answer, so a

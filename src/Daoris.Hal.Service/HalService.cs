@@ -35,7 +35,7 @@ public sealed class HalService
             flight.RemoveAll(a => a.Finished.IsCompleted);
             if (EndOf(read.Message) is { } holder)
             {
-                flight.Add(([], table.Ended(holder, () => Acknowledge(read))));   // at once, taking no place
+                flight.Add(([], End(holder, read)));   // at once, taking no place
                 continue;
             }
             var reach = Reach(read.Message.Message);
@@ -49,8 +49,7 @@ public sealed class HalService
 
     async Task Carry(Read read, Task[] earlier, SemaphoreSlim free)
     {
-        var every = handle.Lease / 2;
-        using var renewing = clock.CreateTimer(_ => _ = Renew(read.Receipt), null, every, every);   // taken as read: renewed while it waits its turn and runs
+        using var renewing = Renewing(read.Receipt);   // taken as read: renewed while it waits its turn and runs
         try
         {
             await Task.Yield();   // off the reader, even where an act is answered at once
@@ -61,10 +60,28 @@ public sealed class HalService
         finally { free.Release(); }
     }
 
-    async Task Renew(long receipt)
+    /// <summary>A consumer's end, read: what it held swept from the table, the note's take renewed while the sweep runs, then acknowledged.</summary>
+    async Task End(long holder, Read read)
     {
-        try { await handle.Renew(receipt).ConfigureAwait(false); }
-        catch (Exception) { }   // the handle detached or the kernel stopped, which ended the take
+        using var renewing = Renewing(read.Receipt);
+        await table.Ended(holder, () => Acknowledge(read)).ConfigureAwait(false);
+    }
+
+    /// <summary>Renews a take every half lease on the kernel's clock until disposed, each renewal once the last is in: one refused with its batch is asked
+    /// again at once, and none follows one the kernel no longer takes (the take ended, the handle detached, the kernel stopped).</summary>
+    ITimer Renewing(long receipt)
+    {
+        var every = handle.Lease / 2;
+        ITimer timer = null!;
+        async Task Renew()
+        {
+            TimeSpan next;
+            try { next = (await handle.Renew(receipt).ConfigureAwait(false)).Verdict == Verdict.Delivered ? every : Timeout.InfiniteTimeSpan; }
+            catch (Exception e) { next = e is ObjectDisposedException or InvalidOperationException ? Timeout.InfiniteTimeSpan : TimeSpan.Zero; }
+            try { timer.Change(next, Timeout.InfiniteTimeSpan); }
+            catch (ObjectDisposedException) { }   // its work ended
+        }
+        return timer = clock.CreateTimer(_ => _ = Renew(), null, every, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Only the act Hal took runs, its take of the request where it waits: an observer's copy of it, or anything else read, is only acknowledged,
