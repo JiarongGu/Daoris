@@ -59,17 +59,30 @@ public sealed class SessionTests
     }
 
     [Theory]
-    [InlineData("full", "1/1 2/1 1/1 0/0")]
-    [InlineData("restricted", "1/0 2/0 1/0 0/0")]
-    public async Task Sessions_on_one_profile_share_its_set_until_the_last_is_released_and_a_release_ends_its_consumer(string harness, string after)
+    [InlineData("full", "prepare a, prepare b, release a, release b", "a/1 ab/1 b/1 -/0")]
+    [InlineData("restricted", "prepare a, prepare b, release a, release b", "a/0 ab/0 b/0 -/0")]
+    [InlineData("full", "prepare a, end a, release a", "a/1 -/1 -/0")]
+    public async Task Sessions_on_one_profile_share_its_set_until_the_last_is_released_and_a_release_ends_its_consumer_or_finds_it_ended(
+        string harness, string steps, string after)
     {
         var machine = $$"""{ "version": 1, "defaults": { "harness": "{{harness}}" } }""";
         await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
-        var counts = new List<string>();
-        foreach (var (kind, session) in new[] { (Prepare, "a"), (Prepare, "b"), (Release, "a"), (Release, "b") })
+        var (sessions, counts) = (new Dictionary<long, string>(), new List<string>());
+        foreach (var (verb, session) in steps.Split(", ").Select(step => (step.Split(' ')[0], step.Split(' ')[1])))
         {
-            Assert.Equal(kind == Prepare ? Prepared : Released, (await rig.Served(kind, $"session={session} attempt=1 role=builder workspace=w")).Kind);
-            counts.Add($"{rig.Opened().Count(c => c.Ended is null)}/{rig.Store.Load().Conditions.Count(c => c.SetBy == rig.Config.Consumer)}");
+            if (verb == "end")
+            {
+                await using var agent = rig.Kernel.Attach(sessions.Single(s => s.Value == session).Key);
+                await agent.SendAdmittedAsync(new Message(Kinds.ConsumerEnd, session) { Body = $$"""{"consumer":{{agent.Consumer}}}""" });
+            }
+            else
+            {
+                var reply = await rig.Served(verb == "prepare" ? Prepare : Release, $"session={session} attempt=1 role=builder workspace=w");
+                Assert.Equal(verb == "prepare" ? Prepared : Released, reply.Kind);
+                if (verb == "prepare") sessions[JsonNode.Parse(reply.Body)!["consumer"]!.GetValue<long>()] = session;
+            }
+            var living = string.Concat(rig.Opened().Where(c => c.Ended is null).Select(c => sessions[c.Id]));
+            counts.Add($"{(living.Length > 0 ? living : "-")}/{rig.Store.Load().Conditions.Count(c => c.SetBy == rig.Config.Consumer)}");
         }
         Assert.Equal(after, string.Join(" ", counts));
     }
