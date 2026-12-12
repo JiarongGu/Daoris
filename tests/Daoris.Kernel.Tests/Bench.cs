@@ -51,6 +51,16 @@ sealed class Bench
     /// <summary>A message about one consumer, which it alone reads.</summary>
     public static Message About(long consumer, string kind, string subject = "task-1") => new(kind, null, subject) { About = consumer };
 
+    /// <summary>A message about no one: each group that reads its kind reads it.</summary>
+    public static Message Broadcast(string kind, string subject = "task-1") => new(kind, null, subject);
+
+    /// <summary>The tester makes a group: one that takes, under its limit and its lease (the tests' where none is given), or one that watches.</summary>
+    public void Group(string name, string[] kinds, int limit = 1, TimeSpan? lease = null, bool watches = false) => Assert.Equal(Verdict.Delivered,
+        Send(Tester, Verb("kernel.group.create", new { name, kinds, limit, lease = (long)(lease ?? FakeClock.Lease).TotalMilliseconds, watches })).Verdict);
+
+    /// <summary>A consumer joined to a group, by the tester or by the one given.</summary>
+    public Sent Join(string group, long consumer, long? by = null) => Send(by ?? Tester, Verb("kernel.group.join", new { group, consumer }));
+
     /// <summary>An answer: it names no one, and the kernel makes it about the request's maker, `re` the request.</summary>
     public static Message Done(string kind = "done@1", string subject = "task-1") => new(kind, null, subject);
 

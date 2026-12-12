@@ -17,6 +17,15 @@ public sealed class MicrokernelTests
         return root;
     }
 
+    /// <summary>The root makes a group (one that takes under a limit of one and the tests' lease, or one that watches) and joins each consumer given to it.</summary>
+    static async Task Group(Handle root, string name, string[] kinds, bool watches = false, params long[] members)
+    {
+        var lease = (long)FakeClock.Lease.TotalMilliseconds;
+        Assert.Equal(Verdict.Delivered, (await root.SendAsync(Verb("kernel.group.create", new { name, kinds, limit = 1, lease, watches }))).Verdict);
+        foreach (var consumer in members)
+            Assert.Equal(Verdict.Delivered, (await root.SendAsync(Verb("kernel.group.join", new { group = name, consumer }))).Verdict);
+    }
+
     static async Task Allow(Handle root, string kind) =>
         await root.SendAsync(new Message(Kinds.ConditionRegister, Kinds.Kernel, "kernel")
         {
@@ -149,6 +158,61 @@ public sealed class MicrokernelTests
         {
             foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
         }
+    }
+
+    [Fact]
+    public async Task A_groups_work_taken_and_not_acknowledged_is_read_again_by_its_next_member_after_a_restart_under_a_new_receipt()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
+        try
+        {
+            long seq, first;
+            async Task<(Handle Root, Handle Member)> Run(Microkernel kernel)   // each run's member of the group its work waits in, declared again
+            {
+                var root = await Root(kernel);
+                var member = kernel.Attach(await Start(root));
+                await Group(root, "scheduler", ["work.*"], members: [member.Consumer]);
+                return (root, member);
+            }
+            using (var store = new SqliteStore(path))
+            {
+                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+                var (root, member) = await Run(kernel);
+                var sent = await root.SendAsync(Broadcast("work.run@1"));
+                Assert.Equal(Verdict.Delivered, sent.Verdict);
+                var taken = await Next(member);   // taken, never acknowledged
+                (seq, first) = (taken.Message.Seq, taken.Receipt);
+            }
+            using (var store = new SqliteStore(path))
+            {
+                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+                var again = await Next((await Run(kernel)).Member);
+                Assert.Equal((seq, 2), (again.Message.Seq, again.Attempt));
+                Assert.True(again.Receipt > first, $"receipt {again.Receipt} after {first}");   // a take id is never one an earlier run issued
+            }
+        }
+        finally
+        {
+            foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
+        }
+    }
+
+    [Fact]
+    public async Task A_live_object_needs_exactly_one_possible_reader_and_a_watching_group_is_never_one()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var root = await Root(kernel);
+        var (files, patroller) = (kernel.Attach(await Start(root)), kernel.Attach(await Start(root)));
+        await Group(root, "files", ["write@*"], members: [files.Consumer]);
+        await Group(root, "patrol", ["write@*"], watches: true, members: [patroller.Consumer]);
+        var (one, two) = (new Probe(), new Probe());
+        Assert.Equal(Verdict.Delivered, (await root.SendAsync(Broadcast("write@1"), one)).Verdict);
+        Assert.Same(one, (await Next(files)).Attachment);   // one taking group reads it: its member's take brings it
+        Assert.Null((await Next(patroller)).Attachment);   // the watching group's read brings nothing
+        await Group(root, "copies", ["write@*"]);
+        Assert.Equal(Verdict.Denied, (await root.SendAsync(Broadcast("write@1", "task-2"), two)).Verdict);   // two taking groups: refused
+        Assert.Equal((0, 1), (one.Times, two.Times));
     }
 
     [Fact]

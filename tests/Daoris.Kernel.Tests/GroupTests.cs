@@ -1,0 +1,129 @@
+using static Daoris.Kernel.Tests.Bench;
+using Xunit;
+
+namespace Daoris.Kernel.Tests;
+
+/// <summary>Groups (D26, note 40): a broadcast is read by each group that reads its kind, one member of a taking group taking it, under the group's limit
+/// and lease; a watching group reads past its cursor and takes nothing.</summary>
+public sealed class GroupTests
+{
+    static Message Request(Message m, DateTimeOffset deadline) => m with { Request = true, Deadline = deadline };
+
+    [Fact]
+    public void One_message_read_by_two_groups_of_three_members_each_is_taken_exactly_twice_once_in_each()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var members = Enumerable.Range(0, 6).Select(_ => b.Start()).ToList();
+        b.Group("reviewers", ["work.*"]);
+        b.Group("auditors", ["work.review@1"]);
+        foreach (var (member, i) in members.Select((m, i) => (m, i))) Assert.Equal(Verdict.Delivered, b.Join(i < 3 ? "reviewers" : "auditors", member).Verdict);
+        var work = b.Send(b.Tester, Broadcast("work.review@1")).Seq;
+        var takes = members.Select(b.Read).ToList();
+        Assert.Equal(([work], [work]), (takes[..3].OfType<Take>().Select(t => t.Seq).ToArray(), takes[3..].OfType<Take>().Select(t => t.Seq).ToArray()));
+        foreach (var take in takes.OfType<Take>()) Assert.Equal(Verdict.Delivered, b.Ack(take.Taker, take.Receipt).Verdict);
+        Assert.All(members, member => Assert.Null(b.Read(member)));   // acknowledged in each group: read by no one again
+    }
+
+    [Fact]
+    public void A_group_with_no_members_keeps_its_work_for_its_next_member_and_whoever_takes_a_request_answers_it()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var (a, first, next) = (b.Start(), b.Start(), b.Start());
+        b.Group("reviewers", ["work.*"], limit: 2);
+        b.Join("reviewers", first);
+        var held = b.Take(first, b.Send(a, Broadcast("work.review@1")).Seq);
+        Assert.Equal(Verdict.Delivered, b.Send(b.Tester, Verb("kernel.group.leave", new { group = "reviewers", consumer = first })).Verdict);
+        var request = b.Send(a, Request(Broadcast("work.review@1", "task-2"), b.Now.AddMinutes(5))).Seq;
+        Assert.Null(b.Read(first));   // left: it takes nothing new
+        Assert.Equal(Verdict.Delivered, b.Ack(first, held).Verdict);   // what it held stays its to acknowledge
+        b.Join("reviewers", next);
+        Assert.Equal(Verdict.Delivered, b.Reply(next, request).Verdict);
+        Assert.Equal("finished", b.Outcome(request));
+    }
+
+    [Fact]
+    public void At_a_limit_of_one_a_given_back_message_holds_the_group_until_its_time_and_a_wider_limit_reads_past_it()
+    {
+        foreach (var limit in new[] { 1, 2 })
+        {
+            var b = new Bench();
+            b.Policy(Rule(Effect.Allow, "*"));
+            var (c, d) = (b.Start(), b.Start());
+            b.Group("queue", ["work.*"], limit);
+            b.Join("queue", c);
+            b.Join("queue", d);
+            var (first, second) = (b.Send(b.Tester, Broadcast("work.run@1")).Seq, b.Send(b.Tester, Broadcast("work.run@1", "task-2")).Seq);
+            b.Step(new Command.GiveBack(c, b.Take(c, first), b.Now.AddMinutes(3)));
+            var early = b.Read(d)?.Seq;
+            b.Now += TimeSpan.FromMinutes(3);
+            var again = b.Read(c)!;
+            Assert.Equal((limit == 1 ? null : (long?)second, first, 2), (early, again.Seq, again.Attempt));   // given back, it comes before newer ones
+            b.Ack(c, again.Receipt);
+            if (limit == 1) Assert.Equal(second, b.Read(d)!.Seq);
+        }
+    }
+
+    [Fact]
+    public void A_request_no_taking_group_reads_ends_unread_and_any_other_broadcast_no_group_reads_is_recorded_only()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var a = b.Start();
+        b.Group("patrol", ["work.*", "tool.*"], watches: true);
+        var request = b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5)));
+        Assert.Equal((Verdict.Unread, "unread"), (request.Verdict, b.Outcome(request.Seq)));   // a watching group takes nothing
+        var caught = b.Send(a, Broadcast("tool.edit@1"));   // an act carried out where it was caught: its verdict its permit
+        Assert.Equal((Verdict.Delivered, "allowed"), (caught.Verdict, b.Outcome(caught.Seq)));
+        Assert.Empty(b.S.Requests);
+    }
+
+    [Fact]
+    public void A_join_a_rule_refuses_reads_nothing()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Deny, "kernel.group.join", when: [new Test("msg.kinds", Op.Has, Value.Of("secret.*"))]));
+        var (a, c) = (b.Start(), b.Start());
+        b.Group("vault", ["secret.*"]);
+        b.Group("notes", ["note.*"]);
+        Assert.Equal(Verdict.Denied, b.Join("vault", c, by: c).Verdict);   // judged over the group's kinds, which the kernel adds
+        Assert.Equal(Verdict.Delivered, b.Join("notes", c, by: c).Verdict);
+        b.Send(a, Broadcast("secret.key@1"));
+        Assert.Null(b.Read(c));
+    }
+
+    [Fact]
+    public void A_watching_group_reads_past_its_cursor_and_takes_nothing_so_a_request_it_reads_is_still_untaken()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var (a, c, patroller) = (b.Start(), b.Start(), b.Start());
+        b.Group("reviewers", ["work.*"]);
+        b.Group("patrol", ["work.*"], watches: true);
+        b.Join("reviewers", c);
+        b.Join("patrol", patroller);
+        var request = b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5))).Seq;
+        var seen = b.Read(patroller)!;
+        Assert.Equal((request, Verdict.Denied, Verdict.Denied), (seen.Seq, b.Ack(patroller, seen.Receipt, Done()).Verdict, b.Ack(patroller, seen.Receipt).Verdict));
+        Assert.Null(b.Read(patroller));   // past its cursor, with nothing to answer, acknowledge or give back
+        b.Pass(TimeSpan.FromMinutes(5));   // no take: its take-by time still ran
+        Assert.Equal(request, b.Told(a, Kinds.TimedOut).Single().Message.Re);
+        Assert.Null(b.Read(c));   // ended untaken: skipped
+    }
+
+    [Fact]
+    public void A_take_from_a_group_holds_the_groups_lease_and_a_take_of_what_is_about_its_taker_the_opens()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var (a, c) = (b.Start(), b.Start());
+        b.Group("quick", ["work.*"], lease: FakeClock.Lease / 4);
+        b.Join("quick", c);
+        var (work, own) = (b.Send(a, Request(Broadcast("work.run@1"), b.Now.AddHours(2))).Seq, b.Send(a, Request(About(c, "work.run@1", "task-2"), b.Now.AddHours(2))).Seq);
+        b.Take(c, work);
+        b.Take(c, own);
+        b.Pass(FakeClock.Lease / 4);
+        Assert.Equal(("interrupted", "started"), (b.Outcome(work), b.Outcome(own)));
+    }
+}
