@@ -27,6 +27,16 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision);
 }
 
+/// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that
+/// profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of it was
+/// accepted, after which the consumer is the runtime's to release.</summary>
+sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given)
+{
+    public bool Accepted { get; set; }
+    public long Consumer => Given.Consumer!.Value;
+    public string Profile => Given.ProfileHash;
+}
+
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
 /// session's attributes, judged by its profile's rule set, which is registered while a live session carries the profile. Released, or its attempt's first
 /// reply refused late, the consumer ends; a set is retired at the release or switch that leaves no live session carrying it, and one a failed step left
@@ -41,16 +51,6 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     /// <summary>Each registered profile's set: the id the kernel gave its first rule, and its doors in their rules' order, so a rule an ask names maps back to
     /// its door.</summary>
     readonly Dictionary<string, (long First, ImmutableArray<string> Doors)> sets = [];
-
-    /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether
-    /// that profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of
-    /// it was accepted, after which the consumer is the runtime's to release.</summary>
-    internal sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given)
-    {
-        public bool Accepted { get; set; }
-        public long Consumer => Given.Consumer!.Value;
-        public string Profile => Given.ProfileHash;
-    }
 
     /// <summary>Each queue last declared, by its name: its kind, and the kernel's sentence where it refused it.</summary>
     readonly Dictionary<string, (string Kind, string? Refused)> queues = [];
