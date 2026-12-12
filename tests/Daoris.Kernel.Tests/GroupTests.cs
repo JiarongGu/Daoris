@@ -88,6 +88,24 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void A_callers_call_ends_with_the_answer_and_never_with_the_notice_of_its_own_losing_take()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var (c, d) = (b.Start(), b.Start());
+        b.Group("mine", ["work.*"]);
+        b.Group("theirs", ["work.*"]);
+        b.Join("mine", c);
+        b.Join("theirs", d);
+        var call = b.Step(new Command.Send(c, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5)), Call: true)).Sent!.Seq;
+        b.Take(c, call);   // the caller takes its own broadcast in its group
+        var answer = b.Reply(d, call);   // and the other group answers it first
+        Assert.Equal((long?)call, b.Told(c, Kinds.Ended).Single().Message.Re);   // the losing take's notice, its taker's
+        var ended = b.All.Answers.Single(a => a.Seq == call);
+        Assert.Equal(((long?)answer.Seq, (string?)null), (ended.Reply?.Seq, ended.Word));
+    }
+
+    [Fact]
     public void A_request_no_taking_group_reads_ends_unread_and_any_other_broadcast_no_group_reads_is_recorded_only()
     {
         var b = new Bench();

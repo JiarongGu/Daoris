@@ -110,19 +110,21 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 - **A call** (`Handle.CallAsync`) sends a message and awaits its answer or the kernel's word on it (refused, timed out,
   ended, interrupted; released or refused for a held message that is no request). The core registers it at the send's
   step (`State.Calls`) and, as the request's answer or the kernel's word on it is written about the caller, gives it to
-  the call and to no read, so a caller needs no loop; the loop completes the call (`Waits.cs`) once that batch is in
-  the record. A call on a message that asks nothing (a verb asks nothing, whatever its flag) and is
-  scheduled for later (a timer) answers at once, and a later refusal of it is the caller's to read. A request's take
-  hands its reader a token that the end of its request without that reader's answer fires (its asker's withdrawal or
-  end), and the notice of it is the take's, no read's. A call's cancel sends its consumer's own `kernel.withdraw`,
-  judged like any message: carried out, the call ends `kernel.ended`; an answer already written wins. Calls and takes
-  are the run's: a handle detaching, its consumer ending or the kernel stopping ends its calls interrupted and fires
-  its takes' tokens, and an answer still owed at a restart is read by no one, its caller ended with the run. A handle
-  detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it detached) in its next
-  batch, and again until a batch with it is written, so an answer that comes after is its consumer's next handle's to
-  read; its leave is queued before its consumer may attach another, so the cut holds nothing of the next handle's. A
-  call whose request is interrupted ends `kernel.interrupted`. Of what one batch ends, the loop fires the takes'
-  tokens before it ends the calls, so a caller never hears its request's end before the taker's token fires.
+  the call and to no read, so a caller needs no loop; the loop completes the call (`Waits.cs`) once that batch is in the
+  record. A call on a message that asks nothing (a verb asks nothing, whatever its flag) and is scheduled for later (a
+  timer) answers at once, and a later refusal of it is the caller's to read. A request's take hands its reader a token
+  that the end of its request without that reader's answer fires (its asker's withdrawal or end, or another taker's
+  answer), and the notice of it is the take's, no read's and no call's: a caller that took its own broadcast in one
+  group, answered by another group, has its call end with that answer. A call's cancel sends its consumer's own
+  `kernel.withdraw`, judged like any message: carried out, the call ends `kernel.ended`; an answer already written wins.
+  Calls and takes are the run's: a handle detaching, its consumer ending or the kernel stopping ends its calls
+  interrupted and fires its takes' tokens, and an answer still owed at a restart is read by no one, its caller ended
+  with the run. A handle detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it
+  detached) in its next batch, and again until a batch with it is written, so an answer that comes after is its
+  consumer's next handle's to read; its leave is queued before its consumer may attach another, so the cut holds nothing
+  of the next handle's. A call whose request is interrupted ends `kernel.interrupted`. Of what one batch ends, the loop
+  fires the takes' tokens before it ends the calls, so a caller never hears its request's end before the taker's token
+  fires.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them. A batch the record refuses is undone and its senders told, and
   what memory alone keeps (the readings' rows, the groups each consumer joined, the takes, the calls, the last receipt)

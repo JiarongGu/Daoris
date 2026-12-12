@@ -376,26 +376,22 @@ public static partial class Core
         if (about is { } id && s.Live(id)) Told(s, x, Record(s, x, null, new Message(kind, subject) { About = id, Re = re }, now), kind, now);
     }
 
-    /// <summary>The kernel's word on a request, or its answer, about one consumer: a wait's where one waits on it, read by no read; else a row of what is
-    /// about it.</summary>
+    /// <summary>The kernel's word on a request, or its answer, about one consumer: its call's where it calls on the request, read by no read; else a row of
+    /// what is about it.</summary>
     static Sent Told(State s, Changes x, Stored st, string? word, DateTimeOffset now) =>
-        Waited(s, x, st, word) ? Fact(x, st.Seq, now, "allowed", Verdict.Delivered) : Route(s, x, st, [], now, "allowed");
+        Called(s, x, st, word) ? Fact(x, st.Seq, now, "allowed", Verdict.Delivered) : Route(s, x, st, [], now, "allowed");
 
-    /// <summary>Whether a message about one consumer, the kernel's word on a request or its answer, is a wait's: that consumer's call on the request, which
-    /// ends with it save at the release of what still waits, or that consumer's take of the request, told it ended.</summary>
-    static bool Waited(State s, Changes x, Stored st, string? word)
+    /// <summary>Whether a message about one consumer, the kernel's word on a request or its answer, is that consumer's call on the request, which ends with it
+    /// save at the release of what still waits. A taker's notice is never a call's: its take's (<see cref="Close"/>).</summary>
+    static bool Called(State s, Changes x, Stored st, string? word)
     {
-        if (st.Message is not { About: { } about, Re: { } re }) return false;
-        if (s.Calls.TryGetValue(re, out var caller) && caller == about)
+        if (st.Message is not { About: { } about, Re: { } re } || !s.Calls.TryGetValue(re, out var caller) || caller != about) return false;
+        if (word != Kinds.Released || !Waiting(s, re))
         {
-            if (word != Kinds.Released || !Waiting(s, re))
-            {
-                s.Calls = s.Calls.Remove(re);
-                x.Answers.Add(new Answer(re, word is null ? st : null, word, null, null));
-            }
-            return true;
+            s.Calls = s.Calls.Remove(re);
+            x.Answers.Add(new Answer(re, word is null ? st : null, word, null, null));
         }
-        return word == Kinds.Ended && s.Takes.Values.Any(t => t.Request && t.Taker == about && t.Seq == re);
+        return true;
     }
 
     static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now) => Tell(s, x, kind, about.From, about.Message.Subject, about.Seq, now);
@@ -553,17 +549,19 @@ public static partial class Core
     const long Stopped = -1;
 
     /// <summary>A request ends, owed no more where it waits: its rows go from every reading. Each take of it but the one whose answer ended it ends without its
-    /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save a taker whose going ended it. A take lasts, and holds
-    /// its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
+    /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save a taker whose going ended it; the notice is its take's,
+    /// read by no read and never ending a call, so a taker that also calls on the request has its call end by the answer or its own word as asker. A take lasts,
+    /// and holds its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
     static void Close(State s, Changes x, long seq, DateTimeOffset now, long answered = 0, long going = 0)
     {
         if (!s.Requests.Remove(seq, out var r)) return;
         x.Closed.Add(seq);
         foreach (var at in r.About is { } about ? new[] { new Reading(null, about) } : [.. s.Groups.Keys.Select(g => new Reading(g))]) Clear(s, x, at, r.Pos);
-        foreach (var take in s.Takes.Values.Where(t => t.Request && t.Seq == seq && t.Receipt != answered).OrderBy(t => t.Receipt).ToList())
+        foreach (var take in s.Takes.Values.Where(t => t.Seq == seq && t.Receipt != answered).OrderBy(t => t.Receipt).ToList())
         {
             x.Fired.Add(take.Receipt);
-            if (take.Receipt != going && going != Stopped) Tell(s, x, Kinds.Ended, take.Taker, r.Subject, seq, now);
+            if (take.Receipt != going && going != Stopped && s.Live(take.Taker))
+                Fact(x, Record(s, x, null, new Message(Kinds.Ended, r.Subject) { About = take.Taker, Re = seq }, now).Seq, now, "allowed", Verdict.Delivered);
         }
     }
 
