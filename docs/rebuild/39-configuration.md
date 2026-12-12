@@ -100,9 +100,10 @@ by their attributes.
 ## Rules and the charter
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at
   the session's own level: a door `"allow"` an allow on its kind, `"ask"` an ask (the kernel's `gate.ask`, which
-  `config.asks` reads), `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
-  retired. A stored rule ends with its setter, at the open too, so the last run's sets ended with configuration's
-  consumer of that run, and configuration registers the sets its live sessions carry afresh at each start.
+  `config.asks` reads), `false` a deny; `full` adds an allow for everything else, which a door's deny wins over and
+  its ask stands beside, `restricted` does not. A set no live session carries is retired. A stored rule ends with its
+  setter, at the open too, so the last run's sets ended with configuration's consumer of that run, and configuration
+  registers the sets its live sessions carry afresh at each start.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
   (`service`: `hal`, then `config`), which its rules test (`consumer.<attr>`) so their messages pass, one allow of any
   kind for each and nothing else (`Services.Charter`). Each open makes them afresh, with new ids the surface
@@ -130,7 +131,9 @@ changed: what a harness was started with applies at its next attempt, or live wh
 says which. A program already running behind a door later closed is the runtime's to stop.
 
 ## Asks and "always"
-Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once. Otherwise configuration sends the request
+Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once
+with a sentence, the session found by a level the ask names (a rule asked there, or none allowing there), so a helper's
+is found by its session's level. Otherwise configuration sends the request
 `config.ask@1` to root (the window): what the act is, what yes and no do, and the scopes "always" may take. Once
 discharges the ask and stores nothing. Always writes the door's cell `"allow"` into a grants file: this role (the
 machine's), this role in this workspace, or this role in this repository or room, each offered only where the session's
@@ -162,13 +165,17 @@ comes (the runtime, layer 3), as Hal's did.
    `config.asks` joined and every ask answered no with a sentence. Built 2026-12-12: `Services.Charter` and
    `ConfigurationService` in `Daoris.Configuration`. The start reads the files in the folder and in each folder in it,
    and leaves out a file named as no scope's is; every ask `config.asks` takes is answered `refuse` (`config.answer@1`,
-   its text saying asks come later), so the held message's maker is told `kernel.refused`, until slice 7.
+   its text saying asks come later, or from slice 5 a restricted session's that it is never asked), so the held
+   message's maker is told `kernel.refused`, until slice 7.
 4. Prepare and release: the consumer per attempt, its attributes, the open profile's rule set, its id in the reply.
    Built 2026-12-13: `Sessions` and `Compiler` in `Daoris.Configuration`, and the group `config` on all its kinds;
-   any other request than a prepare or a release is refused `config.refused@1`. The compiler holds so far what the
-   defaults need: `full` an allow of everything else, `restricted` nothing, so a restricted profile registers no set;
-   the doors come with slice 5.
-5. Doors in full and restricted mode; a restricted session's ask refused.
+   any other request than a prepare or a release is refused `config.refused@1`. The compiler then held what the
+   defaults need (`full` an allow of everything else, `restricted` nothing); the doors came with slice 5.
+5. Doors in full and restricted mode; a restricted session's ask refused. Built 2026-12-13: `Compiler` turns each
+   declared door into one rule on its kind, an allow, an ask or a deny as its cell says, beside `full`'s allow of
+   everything else, so only a restricted profile with no door registers no set; `Sessions` answers every ask, a
+   restricted session's refused at once with its sentence (`ConfigurationService.Never`) and any other answered no
+   until slice 7.
 6. A change while running.
 7. Asks to root, and "always".
 8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`).

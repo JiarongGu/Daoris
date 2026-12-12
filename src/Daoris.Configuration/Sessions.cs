@@ -21,14 +21,18 @@ public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictio
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
 /// session's attributes, judged by its profile's rule set, which is registered while a live session carries the profile. Released, or its attempt's first
-/// reply refused late, the consumer ends, and a set no live session carries then is retired. Its requests come one at a time, as configuration reads them.</summary>
+/// reply refused late, the consumer ends, and a set no live session carries then is retired. A restricted session's ask is refused at once. Its requests
+/// and the asks come one at a time, as configuration reads them.</summary>
 sealed class Sessions(Handle handle)
 {
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
 
+    /// <summary>The live sessions by their consumers' ids, which an ask names its levels by.</summary>
+    readonly Dictionary<long, Session> consumers = [];
+
     /// <summary>An attempt prepared: its consumer; its profile's hash, and whether that profile's set holds a rule, so is registered while a live session
-    /// carries it; its reply; and whether a reply of it was accepted, after which the consumer is the runtime's to release.</summary>
-    sealed record Session(long Consumer, string Profile, bool Ruled, Message Reply)
+    /// carries it; its harness mode; its reply; and whether a reply of it was accepted, after which the consumer is the runtime's to release.</summary>
+    sealed record Session(long Consumer, string Profile, bool Ruled, Harness Harness, Message Reply)
     {
         public bool Accepted { get; set; }
     }
@@ -66,7 +70,7 @@ sealed class Sessions(Handle handle)
                 if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
                 var id = (await handle.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" })
                     .ConfigureAwait(false)).Made!.Value;
-                live[key] = session = new(id, hash, !rules.IsEmpty, new Message(ConfigurationService.Prepared, m.Subject)
+                live[key] = consumers[id] = session = new(id, hash, !rules.IsEmpty, profile.Harness, new Message(ConfigurationService.Prepared, m.Subject)
                 {
                     Body = new Given(id, profile.Harness, profile.Doors, profile.Env, profile.Cast, hash, profile.GivenHash, revision).ToBody(),
                 });
@@ -115,7 +119,21 @@ sealed class Sessions(Handle handle)
         if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
             throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
         live.Remove(key);
+        consumers.Remove(session.Consumer);
         if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);
+    }
+
+    /// <summary>An ask, answered `refuse`: at once with <see cref="ConfigurationService.Never"/> where a level it names (a rule asked there, or none allowing
+    /// there) is a restricted session's, so a helper's is found by its session's level; any other with <see cref="ConfigurationService.Later"/>.</summary>
+    public Task AskAsync(Read read)
+    {
+        var (m, body) = (read.Message.Message, JsonNode.Parse(read.Message.Message.Body)!);
+        var levels = body["asked"]!.AsArray().Select(a => a!["level"]!.GetValue<long>()).Concat(body["lacking"]!.AsArray().Select(l => l!.GetValue<long>()));
+        var restricted = levels.Any(l => consumers.TryGetValue(l, out var s) && s.Harness == Harness.Restricted);
+        return handle.Acknowledge(read.Receipt, new Message(ConfigurationService.Answer, m.Subject)
+        {
+            Attrs = Attrs.None.With("answer", "refuse"), Text = restricted ? ConfigurationService.Never : ConfigurationService.Later,
+        });
     }
 
     bool Carried(string profile) => live.Values.Any(s => s.Profile == profile);

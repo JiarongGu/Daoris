@@ -9,7 +9,6 @@ namespace Daoris.Configuration.Tests;
 public sealed class SessionTests
 {
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
-    const string Never = "a restricted session is never asked: it works only through its doors";
 
     [Theory]
     [InlineData(null, "w", "r", null, """{ "harness": "full", "doors": {}, "env": {}, "cast": {} }""")]

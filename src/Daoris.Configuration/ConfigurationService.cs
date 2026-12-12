@@ -7,7 +7,8 @@ namespace Daoris.Configuration;
 
 /// <summary>Configuration on the bus (note 39), a charter member. At its start it declares and joins its groups, `config` on the requests it serves and
 /// `config.asks`, which takes the kernel's one ask, takes its write lease on its folder under Daoris's home through the Hal service, loads every settings
-/// file there and tells what it loaded; then it serves: the sessions' prepares and releases, and every ask answered no until asks to root come (slice 7).</summary>
+/// file there and tells what it loaded; then it serves the sessions' prepares and releases, and answers every ask no: a restricted session's at once, any
+/// other until configuration makes its request `config.ask@1`, which the window's group reads (slice 7).</summary>
 public sealed class ConfigurationService
 {
     public const string Requests = "config", Asks = "config.asks";
@@ -21,8 +22,9 @@ public sealed class ConfigurationService
     /// until then.</summary>
     public const string Write = "config.write@1", Explain = "config.explain@1";
 
-    /// <summary>What every ask is answered with until then.</summary>
-    public const string Later = "asks come later: until then configuration answers every ask no";
+    /// <summary>What an ask is answered with: a restricted session's, and any other until then.</summary>
+    public const string Never = "a restricted session is never asked: it works only through its doors",
+        Later = "asks come later: until then configuration answers every ask no";
 
     readonly Handle handle;
     readonly ILease lease;
@@ -89,9 +91,8 @@ public sealed class ConfigurationService
         return paths;
     }
 
-    /// <summary>Serves until the handle's reads end, one request at a time, then lets its lease go. A prepare or a release is the sessions'; every ask is
-    /// answered no with <see cref="Later"/>, so the held message's maker reads it refused; any other request is refused, and anything else read is
-    /// acknowledged.</summary>
+    /// <summary>Serves until the handle's reads end, one request at a time, then lets its lease go. A prepare, a release or an ask is the sessions', an ask
+    /// answered no, so the held message's maker reads it refused; any other request is refused, and anything else read is acknowledged.</summary>
     public async Task RunAsync()
     {
         using (lease)
@@ -103,9 +104,8 @@ public sealed class ConfigurationService
                     if (!read.Request) await handle.Acknowledge(read.Receipt).ConfigureAwait(false);
                     else if (m.Kind == Prepare) await sessions.PrepareAsync(read, settings, revision).ConfigureAwait(false);
                     else if (m.Kind == Release) await sessions.ReleaseAsync(read).ConfigureAwait(false);
-                    else await handle.Acknowledge(read.Receipt, m.Kind == Kinds.Ask
-                        ? new Message(Answer, m.Subject) { Attrs = Attrs.None.With("answer", "refuse"), Text = Later }
-                        : Refusal(m, "configuration does not serve it")).ConfigureAwait(false);
+                    else if (m.Kind == Kinds.Ask) await sessions.AskAsync(read).ConfigureAwait(false);
+                    else await handle.Acknowledge(read.Receipt, Refusal(m, "configuration does not serve it")).ConfigureAwait(false);
                 }
                 catch (Exception) { }   // an answer that cannot be given (the handle detached, the kernel stopped) is its own
             }
