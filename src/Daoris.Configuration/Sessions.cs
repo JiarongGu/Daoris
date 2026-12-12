@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Daoris.Kernel;
+using Key = (string Session, double Attempt);
 
 namespace Daoris.Configuration;
 
@@ -38,15 +39,13 @@ sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given G
 }
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
-/// session's attributes, judged by its profile's rule set, which is registered while a live session carries the profile. Released, or its attempt's first
-/// reply refused late, the consumer ends; a set is retired at the release or switch that leaves no live session carrying it, and one a failed step left
-/// stays, judging no one. The queues the settings declare are declared as they are read, and each consumer is joined to the queues its role serves at its
-/// prepare, and leaves them only as it ends. An ask's session is found, and the doors it reached. A reload resolves each session again, and switches the one
-/// whose profile changed. Its requests, the asks and the reloads come one at a time, as configuration reads them. <paramref name="lease"/> is how long a
-/// take of a queue holds unrenewed.</summary>
+/// session's attributes, judged by its profile's rule set while a live session carries the profile. A prepare, a release, a reply refused late and a reload's
+/// switch are each a plan (<see cref="Plans"/>), carried out here step by step on the bus and recorded as each step comes to; what an ask reached is found
+/// the same way. The queues the settings declare are declared as they are read. Its requests, the asks and the reloads come one at a time, as configuration
+/// reads them. <paramref name="lease"/> is how long a take of a queue holds unrenewed.</summary>
 sealed class Sessions(Handle handle, TimeSpan lease)
 {
-    readonly Dictionary<(string Session, double Attempt), Session> live = [];
+    readonly Dictionary<Key, Session> live = [];
 
     /// <summary>Each registered profile's set: the id the kernel gave its first rule, and its doors in their rules' order, so a rule an ask names maps back to
     /// its door.</summary>
@@ -73,86 +72,60 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         }
     }
 
-    /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where it holds a rule and no live session carries it, then the
-    /// consumer joined to each queue its role serves; or the consumer a resend finds; then answered with what is given. A step that fails (a resolution, a
-    /// queue whose declaration the kernel refused, or a verb the kernel refuses) is answered refused with its sentence; one after the open ends the consumer
-    /// and retires the set the prepare registered where no live session carries it, so no failure leaves a consumer. A reply refused late ends the consumer
-    /// unless a reply of the attempt was accepted before: the runtime may have read that one and hold the consumer, and learns of an accepted reply it did
-    /// not read only by sending again. A resend after a change is answered with what is in force now.</summary>
+    /// <summary>A prepare, its plan carried out, then answered with what the attempt is given; a step that fails (a resolution, a queue whose declaration the
+    /// kernel refused, or a verb the kernel refuses) is answered refused with its sentence. A reply the kernel refuses late is carried out as its own plan.
+    /// </summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var m = read.Message.Message;
-        ((string Session, double Attempt) Key, (string Role, Place Place) Where) at;
-        try { at = (Key(m) ?? throw new ArgumentException("it lacks its session or its attempt"), Where(m)); }
-        catch (ArgumentException e)
+        Key key;
+        Session session;
+        try
+        {
+            key = Attempt(m) ?? throw new ArgumentException("it lacks its session or its attempt");
+            session = (await CarryAsync(key, Plans.Prepare(live, queues, key, Where(m), settings, revision), m.Subject).ConfigureAwait(false))!;
+        }
+        catch (Exception e)
         {
             await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, e.Message)).ConfigureAwait(false);
             return;
         }
-        var (key, (role, place)) = at;
-        if (!live.TryGetValue(key, out var session))
-        {
-            try
-            {
-                var profile = Profile.Resolve(settings, place, role);
-                var rules = Compiler.Compile(profile);
-                var attrs = Attrs.None.With("kind", "agent").With("role", role).With("place", Value.List(place.Names)).With("session", key.Session)
-                    .With("profile", profile.ProfileHash);
-                if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
-                var open = new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" };
-                var id = (await Carry(profile, rules, open).ConfigureAwait(false)).Made!.Value;
-                try
-                {
-                    foreach (var queue in profile.Queues.Keys)
-                    {
-                        if (queues.GetValueOrDefault(queue).Refused is { } why) throw new InvalidOperationException(why);
-                        await handle.SendAdmittedAsync(new Message(Kinds.GroupJoin, Group(queue)) { Body = JsonSerializer.Serialize(new { group = Group(queue), consumer = id }) })
-                            .ConfigureAwait(false);
-                    }
-                }
-                catch (Exception)
-                {
-                    await Ending(id, key.Session, "a queue its role serves was refused").ConfigureAwait(false);
-                    if (!rules.IsEmpty && !Carried(profile.ProfileHash)) await Retire(profile.ProfileHash).ConfigureAwait(false);
-                    throw;
-                }
-                live[key] = session = new(role, place, attrs, !rules.IsEmpty, Given.Of(id, profile, revision));
-            }
-            catch (Exception e)
-            {
-                await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, e.Message)).ConfigureAwait(false);
-                return;
-            }
-        }
         var reply = new Message(ConfigurationService.Prepared, m.Subject) { Body = session.Given.ToBody() };
         if ((await handle.Acknowledge(read.Receipt, reply).ConfigureAwait(false)).Verdict == Verdict.Admitted) session.Accepted = true;
-        else if (!session.Accepted) await End(key, "its prepare's reply was refused late").ConfigureAwait(false);
+        else if (Plans.Late(live, key) is { } late) await CarryAsync(key, late).ConfigureAwait(false);
     }
 
-    /// <summary>A reload: each live session not resolved from this revision resolved again from the settings now in force, at its role and place. Where its
-    /// profile's hash changed, the new set is registered where it holds a rule and no live session carries it, then the session's `profile` set, its
-    /// attributes whole (the one switch: its next message is judged by the new set, never by both and never by neither), then the old set retired where no
-    /// live session carries it any more. Where its given hash changed, its consumer is told `config.given.changed@1`, what it is given now; that registers no
-    /// rule. A step that fails is told `config.rejected@1` (its subject the session, its text the sentence, naming the profile it is judged by): one before
-    /// the switch leaves the session as it was, on its old set, for the next reload to switch again.</summary>
+    /// <summary>A release, its plan carried out: answered released, or refused with its sentence, one naming no attempt prepared among them.</summary>
+    public async Task ReleaseAsync(Read read)
+    {
+        var m = read.Message.Message;
+        if (Attempt(m) is not { } key || Plans.End(live, key, "released") is not { } plan)
+        {
+            await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, "it names no attempt that is prepared")).ConfigureAwait(false);
+            return;
+        }
+        Message answer;
+        try
+        {
+            await CarryAsync(key, plan).ConfigureAwait(false);
+            answer = new Message(ConfigurationService.Released, m.Subject);
+        }
+        catch (Exception e)
+        {
+            answer = ConfigurationService.Refusal(m, e.Message);
+        }
+        await handle.Acknowledge(read.Receipt, answer).ConfigureAwait(false);
+    }
+
+    /// <summary>A reload: each live session's switch carried out, where it has one. A step that fails is told `config.rejected@1` (its subject the session, its
+    /// text the sentence, naming the profile it is judged by): one before the switch leaves the session as it was, on its old set, for the next reload to
+    /// switch again.</summary>
     public async Task ReloadAsync(IReadOnlyList<SettingsFile> settings, string revision)
     {
-        foreach (var (key, was) in live.Where(s => s.Value.Given.Revision != revision).ToList())
+        foreach (var key in live.Keys.ToList())
             try
             {
-                var profile = Profile.Resolve(settings, was.Place, was.Role);
-                var rules = Compiler.Compile(profile);
-                var now = was with
-                {
-                    Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = Given.Of(was.Consumer, profile, revision),
-                };
-                var attrs = new Message(Kinds.ConsumerAttrs, key.Session) { Body = $$"""{"consumer":{{was.Consumer}},"attrs":{{now.Attrs.ToJson()}}}""" };
-                if (now.Profile != was.Profile) await Carry(profile, rules, attrs).ConfigureAwait(false);
-                live[key] = now;
-                if (now.Profile != was.Profile && was.Ruled && !Carried(was.Profile)) await Retire(was.Profile).ConfigureAwait(false);
-                if (now.Given.GivenHash != was.Given.GivenHash)
-                    await handle.SendAdmittedAsync(new Message(ConfigurationService.GivenChanged, key.Session) { About = was.Consumer, Body = now.Given.ToBody() })
-                        .ConfigureAwait(false);
+                if (Plans.Switch(live, key, settings, revision) is { } plan) await CarryAsync(key, plan).ConfigureAwait(false);
             }
             catch (Exception e)
             {
@@ -163,73 +136,74 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             }
     }
 
-    /// <summary>A profile's set registered where it holds a rule and no live session carries it, then the act that makes a session carry it, which throws
-    /// unless admitted. A set left by an act that failed tests a profile no live consumer carries, so it judges no one, and the next register of its
-    /// profile replaces it.</summary>
-    async Task<Sent> Carry(Profile profile, ImmutableArray<Condition> rules, Message act)
-    {
-        if (!rules.IsEmpty && !Carried(profile.ProfileHash))
-            sets[profile.ProfileHash] = (await Register(Origin(profile.ProfileHash), rules).ConfigureAwait(false), [.. profile.Doors.Keys]);
-        return await handle.SendAdmittedAsync(act).ConfigureAwait(false);
-    }
+    /// <summary>What an ask `config.asks` took reached, among the sessions live and the sets registered, the scopes offered from the settings in force.</summary>
+    public Asking Ask(JsonNode ask, IReadOnlyList<SettingsFile> settings) => Plans.Ask(live, sets, settings, ask);
 
-    /// <summary>A release: the attempt's consumer ended, and its profile's set retired where no live session carries it now; a verb the kernel refuses is
-    /// answered refused with its sentence.</summary>
-    public async Task ReleaseAsync(Read read)
+    /// <summary>A plan's steps carried out in its order on the attempt's consumer, the one its open makes or the live session's, each recorded as it comes to: a
+    /// set by the id the kernel gave its first rule, the consumer by its id, the attempt as kept. A step refused throws its sentence; one after an open first
+    /// ends that consumer and retires the plan's undo. The attempt as kept.</summary>
+    async Task<Session?> CarryAsync(Key key, Plan plan, string? subject = null)
     {
-        var m = read.Message.Message;
-        if (Key(m) is not { } key || !live.ContainsKey(key))
-        {
-            await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, "it names no attempt that is prepared")).ConfigureAwait(false);
-            return;
-        }
-        Message answer;
+        var kept = live.GetValueOrDefault(key);
+        var (consumer, opened) = (kept?.Consumer, (long?)null);
         try
         {
-            await End(key, "released").ConfigureAwait(false);
-            answer = new Message(ConfigurationService.Released, m.Subject);
+            foreach (var step in plan.Steps)
+                switch (step)
+                {
+                    case Step.Register r:
+                        sets[r.Profile] = (await Register(Origin(r.Profile), r.Rules).ConfigureAwait(false), r.Doors);
+                        break;
+                    case Step.Open o:
+                        var open = new Message(Kinds.ConsumerOpen, subject ?? key.Session) { Body = $$"""{"attrs":{{o.Attrs.ToJson()}}}""" };
+                        consumer = opened = (await handle.SendAdmittedAsync(open).ConfigureAwait(false)).Made;
+                        break;
+                    case Step.Switch s:
+                        await handle.SendAdmittedAsync(new Message(Kinds.ConsumerAttrs, key.Session) { Body = $$"""{"consumer":{{consumer}},"attrs":{{s.Attrs.ToJson()}}}""" })
+                            .ConfigureAwait(false);
+                        break;
+                    case Step.Join j:
+                        await handle.SendAdmittedAsync(new Message(Kinds.GroupJoin, Group(j.Queue)) { Body = JsonSerializer.Serialize(new { group = Group(j.Queue), consumer }) })
+                            .ConfigureAwait(false);
+                        break;
+                    case Step.Refuse f:
+                        throw new InvalidOperationException(f.Why);
+                    case Step.End e:
+                        var sent = await Ending(consumer!.Value, key.Session, e.Reason).ConfigureAwait(false);
+                        if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
+                            throw new InvalidOperationException($"consumer {consumer} did not end: {sent.Reason}");
+                        break;
+                    case Step.Keep k:
+                        kept = k.Session is null ? null : k.Session with { Given = k.Session.Given with { Consumer = consumer } };
+                        if (kept is null) live.Remove(key);
+                        else live[key] = kept;
+                        break;
+                    case Step.Retire r:
+                        await Retire(r.Profile).ConfigureAwait(false);
+                        break;
+                    case Step.Tell t:
+                        await handle.SendAdmittedAsync(new Message(ConfigurationService.GivenChanged, key.Session) { About = consumer, Body = t.Given.ToBody() })
+                            .ConfigureAwait(false);
+                        break;
+                }
         }
-        catch (Exception e)
+        catch (Exception) when (opened is { } id)
         {
-            answer = ConfigurationService.Refusal(m, e.Message);
+            await Ending(id, key.Session, "a queue its role serves was refused").ConfigureAwait(false);
+            if (plan.Undo is { } undo) await Retire(undo).ConfigureAwait(false);
+            throw;
         }
-        await handle.Acknowledge(read.Receipt, answer).ConfigureAwait(false);
-    }
-
-    /// <summary>The attempt's consumer ended, which leaves its queues, and only then the attempt forgotten and its profile's set retired where no live session
-    /// carries it; an end refused because the consumer already ended (it may end itself) counts as ended, and any other refusal throws, the attempt kept.</summary>
-    async Task End((string Session, double Attempt) key, string reason)
-    {
-        var session = live[key];
-        var sent = await Ending(session.Consumer, key.Session, reason).ConfigureAwait(false);
-        if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
-            throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
-        live.Remove(key);
-        if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);
+        return kept;
     }
 
     Task<Sent> Ending(long consumer, string session, string reason) =>
         handle.SendAsync(new Message(Kinds.ConsumerEnd, session) { Body = JsonSerializer.Serialize(new { consumer, reason }) });
-
-    /// <summary>The session a `gate.ask`'s body names by a level (a rule asked there, or none allowing there), so a helper's is found by its session's level,
-    /// and the doors its asked rules reach, each by its rule's place in the session's set; none where it names no session.</summary>
-    public (Session Session, ImmutableArray<string> Doors)? Asking(JsonNode ask)
-    {
-        var asked = ask["asked"]!.AsArray().Select(a => (Rule: a!["rule"]!.GetValue<long>(), Level: a["level"]!.GetValue<long>())).ToList();
-        var levels = asked.Select(a => a.Level).Concat(ask["lacking"]!.AsArray().Select(l => l!.GetValue<long>()));
-        if (levels.Select(l => live.Values.FirstOrDefault(s => s.Consumer == l)).OfType<Session>().FirstOrDefault() is not { } session) return null;
-        var doors = sets.TryGetValue(session.Profile, out var set)
-            ? asked.Select(a => a.Rule - set.First).Where(i => i >= 0 && i < set.Doors.Length).Select(i => set.Doors[(int)i]) : [];
-        return (session, [.. doors.Distinct()]);
-    }
 
     /// <summary>A helper is its session (note 32): one standing allow of everything at any level whose consumer carries `kind=helper`, the mark a session
     /// opens its helpers with, so a helper's own level passes and its session's level judges what it does. Registered at configuration's start, it ends
     /// with configuration's consumer, as every stored rule does.</summary>
     public Task RegisterHelpersAsync() =>
         Register("helpers", [new Condition(0, Effect.Allow, new Match("*", [new Test("consumer.kind", Op.Eq, Value.Of("helper"))]))]);
-
-    bool Carried(string profile) => live.Values.Any(s => s.Profile == profile);
 
     /// <summary>A set registered under its origin, a profile's `profile/` and the profile's hash; the id the kernel gave its first rule, the rest following
     /// in their order.</summary>
@@ -250,7 +224,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     /// <summary>A queue's group, in a namespace of its own, so no queue takes a service's work (`hal.ends`, `config.asks`).</summary>
     static string Group(string queue) => $"queue/{queue}";
 
-    static (string Session, double Attempt)? Key(Message m) => (Text(m, "session"), m.Attrs["attempt"]) is ({ } session, Value.Number attempt) ? (session, attempt.V) : null;
+    static Key? Attempt(Message m) => (Text(m, "session"), m.Attrs["attempt"]) is ({ } session, Value.Number attempt) ? (session, attempt.V) : null;
 
     /// <summary>The role and the place a request names (`role`, `workspace`, and `repository` or `room`), as a prepare and an explain take them; one naming
     /// no role, or both a repository and a room, is refused with its sentence.</summary>
