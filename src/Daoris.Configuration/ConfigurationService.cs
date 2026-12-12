@@ -49,6 +49,11 @@ public sealed class ConfigurationService
     readonly TimeSpan renewal;
     readonly TimeProvider clock;
 
+    /// <summary>The cause of a write or a grant whose reload could not read, kept for the next reload that brings a change into force.</summary>
+    string? kept;
+
+    const string Edited = """{"is":"edit"}""";
+
     ConfigurationService(Handle handle, ILease lease, FolderWatch watch, Folder settings, Sessions sessions, TimeSpan renewal, TimeProvider clock) =>
         (this.handle, this.lease, this.watch, this.settings, this.sessions, this.renewal, this.clock) = (handle, lease, watch, settings, sessions, renewal, clock);
 
@@ -116,7 +121,7 @@ public sealed class ConfigurationService
                 {
                     if (await change.ConfigureAwait(false))
                     {
-                        await Quietly(ReloadAsync("""{"is":"edit"}""")).ConfigureAwait(false);
+                        await Quietly(ReloadAsync(Edited)).ConfigureAwait(false);
                         change = Next(changes);
                         continue;
                     }
@@ -151,14 +156,16 @@ public sealed class ConfigurationService
 
     /// <summary>A write, whoever the gate let send it: the scope's own file written whole through the lease where the hash it replaces is the file's on disk
     /// now, not the one in force, so an edit the watch has yet to report is never overwritten, and its text reads; then a reload, its cause the write and
-    /// its sender, and the answer the revision then in force. Anything else is refused with its sentence, nothing written.</summary>
+    /// its sender, and the answer the revision then in force and whether the write is in force (`inForce`): a reload that cannot read leaves it on disk
+    /// only, until the next reload that reads. Anything else is refused with its sentence, nothing written.</summary>
     async Task WriteAsync(Read read)
     {
         var m = read.Message.Message;
+        string name;
         try
         {
             var scope = Scope.Named(Sessions.Text(m, "scope"));
-            var name = scope.File(grants: false);
+            name = scope.File(grants: false);
             SettingsFile.Replacing(m.Body, scope, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
             await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
         }
@@ -167,8 +174,12 @@ public sealed class ConfigurationService
             await handle.Acknowledge(read.Receipt, Refusal(m, e.Message)).ConfigureAwait(false);
             return;
         }
-        await ReloadAsync($$"""{"is":"write","by":{{read.Message.From}}}""").ConfigureAwait(false);
-        await handle.Acknowledge(read.Receipt, new Message(Written, m.Subject) { Body = JsonSerializer.Serialize(new { revision = settings.Revision }) }).ConfigureAwait(false);
+        var inForce = await ReloadAsync($$"""{"is":"write","by":{{read.Message.From}}}""").ConfigureAwait(false);
+        await handle.Acknowledge(read.Receipt, new Message(Written, m.Subject)
+        {
+            Body = JsonSerializer.Serialize(new { revision = settings.Revision, inForce }),
+            Text = inForce ? null : $"{name} is written and not yet in force: {Scope.Folder} could not be read again, and the next reload that reads it brings the write in",
+        }).ConfigureAwait(false);
     }
 
     /// <summary>An explain: what applies at the role and the place it names, from the settings in force, why, and the files in force by their hashes; one
@@ -272,18 +283,21 @@ public sealed class ConfigurationService
     /// <summary>The settings read again; each live session resolved again from them where they changed since it was; and, where what is in force differs
     /// from what was last told, `config.changed@1` told last, with its cause (an edit on disk, a write and its sender, or a grant and its ask). A read the
     /// platform refuses (a file an editor holds while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, its text the
-    /// sentence: the watch reports the save's end, which reads again.</summary>
-    async Task ReloadAsync(string cause)
+    /// sentence: the watch reports the save's end, which reads again. A write's or a grant's cause is then kept, and the next reload that brings a change
+    /// into force is told with it. Whether it read.</summary>
+    async Task<bool> ReloadAsync(string cause)
     {
         try { await settings.ReadAsync().ConfigureAwait(false); }
         catch (HalFault e)
         {
+            if (cause != Edited) kept ??= cause;
             await handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder) { Text = $"{Scope.Folder} is not read again: {e.Message}; the files in force stay" })
                 .ConfigureAwait(false);
-            return;
+            return false;
         }
         await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
-        await settings.TellChangedAsync(cause).ConfigureAwait(false);
+        if (await settings.TellChangedAsync(kept ?? cause).ConfigureAwait(false)) kept = null;
+        return true;
     }
 
     /// <summary>The watch's next change, or none once it ended or failed.</summary>

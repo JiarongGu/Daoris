@@ -63,7 +63,8 @@ by their attributes.
   report or one that does not parse; a stale hash is refused `config.refused@1` with a sentence naming the file's hash
   now, and a text that does not parse with the sentence a file's read gives, nothing written either way. Otherwise the
   file is written whole through the lease and configuration reloads, its cause the write and its sender, answering
-  `config.written@1` with the revision then in force. A write names a scope's own file, and a grants file's name is
+  `config.written@1` with the revision then in force and whether the write is (`inForce`): one whose reload cannot read
+  is on disk only until a reload reads (A change while running). A write names a scope's own file, and a grants file's name is
   refused: an "always" writes only the grants files, whole from the grants in force, so what was written stays as
   written. Rejected: writes to a grants file, which could put there only allows, as the scope's own file can, in a file
   always rewrites whole. A grant is undone by an edit of its file by hand, as a person may edit any: the watch sees it,
@@ -170,7 +171,9 @@ the watch reports reads the folder again whole (`Folder`), which is why `most` i
 the watch's one rescan, and either says only "read again". A file whose bytes are those in force stays as it was, one
 still broken is told again, and one no longer there leaves. A read the platform refuses (on Windows an editor often
 holds the file while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, with its
-sentence; the save's end is a change of its own, which reads again, so nothing retries. A watch that ends (its folder
+sentence; the save's end is a change of its own, which reads again, so nothing retries. A write's or a grant's reload
+so refused keeps its cause, and the next reload that brings a change into force (the watch's report of the write's own
+change, once the file is let go) is told with it, so the record still says who. A watch that ends (its folder
 gone, or the system losing it; Hal records why, `watch.ended@1`) is told `config.rejected@1`, its subject the folder,
 and configuration serves on without a watch: an edit on disk no longer reloads until it starts again, though a grant's
 reload still reads the folder whole.

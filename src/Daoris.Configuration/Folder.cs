@@ -64,14 +64,14 @@ sealed class Folder(Handle handle, ILease lease)
     public Task TellLoadedAsync() => TellAsync(ConfigurationService.Loaded, "");
 
     /// <summary>`config.changed@1` where the files in force differ from those last told: the same, with its cause (an object whose `is` names it) and each
-    /// file that differs whole, none for one that left.</summary>
-    public Task TellChangedAsync(string cause)
+    /// file that differs whole, none for one that left. Whether it told.</summary>
+    public async Task<bool> TellChangedAsync(string cause)
     {
         var changed = new SortedDictionary<string, string?>(StringComparer.Ordinal);
         foreach (var name in inForce.Keys.Union(told.Keys))
             if (inForce.GetValueOrDefault(name).Hash != told.GetValueOrDefault(name)) changed[name] = inForce.GetValueOrDefault(name).Text;
-        return changed.Count == 0 ? Task.CompletedTask
-            : TellAsync(ConfigurationService.Changed, $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""");
+        if (changed.Count > 0) await TellAsync(ConfigurationService.Changed, $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""").ConfigureAwait(false);
+        return changed.Count > 0;
     }
 
     async Task TellAsync(string kind, string more)
