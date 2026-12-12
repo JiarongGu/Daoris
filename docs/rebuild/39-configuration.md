@@ -1,9 +1,15 @@
 # 39: configuration (D25)
 
-Layer 2's second service says who each principal is and what it is given: the owner's settings, by scope, become the
+Layer 2's second service says who each principal is and what it is given: the settings, by scope, become the
 attributes, rules and bindings the kernel reads, and what a session is handed at its start. Designed in design 60
 from a purpose brief by two designers of different families, the stronger asked once more with the evidence it lacked
 (the kernel's seats and charter as built, our old policy designs).
+
+## Actors
+An actor is whoever acts through Daoris: a person at the window, or an agent through its driver. Each is a principal
+configuration makes, with attributes (`kind`, `role`, `place`, `session`, `provider`, `profile`), and may do what the
+rules compiled from the settings allow, nothing more and nothing less. The kernel and Hal have no actors: a principal
+there is an id and a box, and Daoris's own services are boxes.
 
 ## Its shape
 - **One service.** A chartered member `config` reads the address `config`. It makes every session's principal, sets
@@ -41,10 +47,10 @@ from a purpose brief by two designers of different families, the stronger asked 
   never silent. The defaults: `harness: full`, every declared door `"allow"`, nothing in `env`. A narrower declaration
   of a door replaces a wider one whole, its origin kept as the door's `declared.<door>`; a cell of a door no file of the
   place declares is not in the profile.
-- **Who changes them.** The owner and the owner's assistant (the owner's child, allowed by a rule the owner sets) send
+- **Who changes them.** A principal the rules allow (a person at the window, or a role the settings give it) sends
   `config.write@1` (a scope, its whole text, the text's hash it replaces), or edit a file by hand: the watch sees it,
   and a file that does not parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes
-  only the grants files, so what the owner wrote stays as written.
+  only the grants files, so what was written stays as written.
 
 ## Sessions
 - **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id and its attempt, and its role and
@@ -74,7 +80,7 @@ from a purpose brief by two designers of different families, the stronger asked 
   the last run left.
 - **The charter is fixed**, built from no file: its members are `hal` and `config`, Daoris's own services' boxes,
   whose messages pass (tested by `principal.name`, since members' attributes reset at each open), and its fallback is
-  `config.asks`. It names no actor: the kernel and Hal have none, and the owner comes with the window (slice 8). The
+  `config.asks`. It names no actor (Actors, above). The
   kernel's retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first) and makes `hal`, then `config`;
   `config` takes its lease and watch, loads (an empty folder is the defaults), tells `config.loaded@1`, binds
@@ -89,7 +95,7 @@ says which. A program already running behind a door later closed is the runtime'
 
 ## Asks and "always"
 Every ask reaches `config.asks`. A restricted session's is refused at once. Otherwise configuration sends the request
-`config.ask@1` to the owner: what the act is, what yes and no do, and the scopes "always" may take. Once discharges the
+`config.ask@1` to the principal the settings name to answer asks: what the act is, what yes and no do, and the scopes "always" may take. Once discharges the
 ask and stores nothing. Always writes the door's cell `"allow"` into a grants file: this role (the machine's), this
 role in this workspace, or this role in this repository or room, each offered only where the session's cell resolves
 to `allow` with the grant written there, then reloads and discharges the ask.
@@ -116,7 +122,7 @@ runtime, layer 3), as Hal's did.
 4. Prepare and release: the principal per attempt, its attributes, the open profile's rule set, its id in the reply.
 5. Doors in full and restricted mode; a restricted session's ask refused.
 6. A change while running.
-7. Asks to the owner, and "always".
+7. Asks answered, and "always".
 8. Write and explain, for the window and the assistant.
 9. Queues.
 

@@ -35,11 +35,15 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 |---|---|---|
 | 0. The kernel | Kernel | Landed 2026-12-09 (D20) |
 | 1. The platform (Hal): an abstraction and one implementation per system | Hal; the platform code and case-insensitive path comparison the old kernel held (reference area) | Built, its layer's end done 2026-12-11 (D22, D23, `docs/rebuild/37-platform.md`): files, folders, starting, stopping and ending a program (executables and batch files), groups, load, caps and watching |
-| 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | Begun 2026-12-11 with the Hal service, the one holder of the platform (D24, `docs/rebuild/38-hal-service.md`); configuration designed 2026-12-12, who each principal is and what a session is given, from the owner's settings by scope (D25, `docs/rebuild/39-configuration.md`) |
+| 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | Begun 2026-12-11 with the Hal service, the one holder of the platform (D24, `docs/rebuild/38-hal-service.md`); configuration designed 2026-12-12, who each principal is and what a session is given, from the settings by scope (D25, `docs/rebuild/39-configuration.md`) |
 | 3. The agent runtime and the driver interface | Sessions; Work's sessions | |
 | 4. Drivers, one per provider | Drivers | |
 | 5. Programs, plugins and the work flow | Copies, Delivery, Map, Plugins; Work's flow | |
 | 6. The surface: the host, the window, the console | Host, Views, Page, Desktop | |
+
+An actor is whoever acts through Daoris: a person at the window, or an agent through its driver. Each is a principal
+configuration makes (layer 2), with attributes, and may do what the rules compiled from the settings allow
+(`docs/rebuild/39-configuration.md`). The kernel and Hal have no actors: a principal there is an id and a box.
 
 Beside the layers: the doctrine command (`daoris`, D6) and the tools. Knowledge needs no code (D9).
 
@@ -91,19 +95,19 @@ contract changes a third time after a layer outside was built on it, or when mai
 
 ## Later: Daoris as the container (the owner, 2026-12-02)
 
-Daoris is a container layer around the agents, loose or tight by the owner's configuration, never stricter by default
+Daoris is a container layer around the agents, loose or tight by configuration, never stricter by default
 than an agent's own harness. Its pieces, on the layers above:
 
-- **One ruler for commands** (D11): an agent's permission ask is lowered to argv and answered by rules the owner's
-  answers grow (allow, or a role reviews it), the strictest part deciding, anything not understood going to the owner.
+- **One ruler for commands** (D11): an agent's permission ask is lowered to argv and answered by rules the
+  answers grow (allow, or a role reviews it), the strictest part deciding, anything not understood asked.
   Its grammar left the kernel and waits in the reference area for layer 2.
 - **Daoris's own tools**: the windows a role gets when it is limited to what Daoris provides (its served tools, plugins'
   tools); what is missing is added as a plugin.
-- **The assistant**: an owner-like actor with its own permissions, configured by the owner; among its jobs, tidying the
+- **The assistant**: a role with its own settings; among its jobs, tidying the
   rules the answers grow.
 - **Tight mode, opt-in per role**: the agent runs in a container (Docker): a small image holding only the agent; the
   session's working copy and Linux toolchain and cache volumes mounted; Daoris's windows reached over one socket; no
-  network unless the owner opens it; a launch that cannot start its container is refused, never run loose. The ruler
+  network unless the settings open it; a launch that cannot start its container is refused, never run loose. The ruler
   still holds inside it: neither layer excuses the other.
 - **The shared host** (Exchange): a network process with its own trust rule that exchanges permitted records.
 
