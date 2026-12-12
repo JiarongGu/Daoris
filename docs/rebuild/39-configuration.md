@@ -113,14 +113,15 @@ by their attributes.
   is handed (cast, env). A given change registers no rule.
 
 ## Rules and the charter
-- **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at
-  the session's own level: a door `"allow"` an allow on its kind, `"ask"` an ask (the kernel's `gate.ask`, which
-  `config.asks` reads), `false` a deny; `full` adds an allow for everything else, which a door's deny wins over and
-  its ask stands beside, `restricted` does not. Between doors whose kinds overlap the gate does the same: every rule
-  that matches applies, a deny over an ask over an allow, never the narrower kind over the wider. A set no live session
-  carries is retired. A stored rule ends with its setter, at the open too, so the last run's sets ended with
-  configuration's consumer of that run. At a start no session is live, since every consumer lives one run: a set is
-  registered at the first prepare whose profile no live session carries.
+- **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at the
+  session's own level: a door `"allow"` an allow on its kind, `"ask"` an ask (the kernel's `gate.ask`, which
+  `config.asks` reads), `false` a deny; `full` adds an allow for everything else, which a door's deny wins over and its
+  ask stands beside, `restricted` does not. Between doors whose kinds overlap the gate does the same: every rule that
+  matches applies, a deny over an ask over an allow, never the narrower kind over the wider. A set is retired at the
+  release or switch that leaves no live session carrying it; one a failed step left stays, judging no one. A stored rule
+  ends with its setter, at the open too, so the last run's sets ended with configuration's consumer of that run. At a
+  start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
+  no live session carries.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
   (`service`: `hal`, then `config`), which its rules test (`consumer.<attr>`) so their messages pass, one allow of any
   kind for each and nothing else (`Services.Charter`). Each open makes them afresh, with new ids the surface
@@ -153,7 +154,8 @@ still broken is told again, and one no longer there leaves. A read the platform 
 holds the file while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, with its
 sentence; the save's end is a change of its own, which reads again, so nothing retries. A watch that ends (its folder
 gone, or the system losing it; Hal records why, `watch.ended@1`) is told `config.rejected@1`, its subject the folder,
-and configuration serves on without a watch, reading no edit on disk until it starts again.
+and configuration serves on without a watch: an edit on disk no longer reloads until it starts again, though a grant's
+reload still reads the folder whole.
 
 Then each live session not resolved from the revision now in force is resolved again, at its role and place. Where
 its profile hash changed, configuration registers the new set if no live session carries it, sets the session's
@@ -228,12 +230,10 @@ left out, and one broken while Daoris was stopped changes the revision; while it
 its last good in force and moves neither. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
 names it: `edit`, an edit on disk; `grant`, an "always", with `ask`, the `gate.ask`'s seq; slice 8's write adds by whom,
 beside `is`) and each file that differs from what was last told whole (`changed`, its text by its name, none for one
-that left). What was last told is the start's `config.loaded@1`, then each `config.changed@1` the kernel admitted: one
-the record refuses leaves it, so the next tells all that changed since. The consumer's attributes name its profile, at
-its open and at each switch, and the prepare reply names the profile and the revision too, so the record says which
-settings a session ran under and when they changed; a rejection, an ask, its answer and its grant are linked by what
-each follows from: `config.ask@1` follows from its `gate.ask`, the window's answer from `config.ask@1`, and a grant's
-cause names the `gate.ask`.
+that left). The consumer's attributes name its profile, at its open and at each switch, and the prepare reply names the
+profile and the revision too, so the record says which settings a session ran under and when they changed; a rejection,
+an ask, its answer and its grant are linked by what each follows from: `config.ask@1` follows from its `gate.ask`, the
+window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
 
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the

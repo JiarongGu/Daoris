@@ -24,9 +24,9 @@ public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictio
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
 /// session's attributes, judged by its profile's rule set, which is registered while a live session carries the profile. Released, or its attempt's first
-/// reply refused late, the consumer ends, and a set no live session carries then is retired. An ask's session is found, and the doors it reached. A
-/// reload resolves each session again, and switches the one whose profile changed. Its requests, the asks and the reloads come one at a time, as
-/// configuration reads them.</summary>
+/// reply refused late, the consumer ends; a set is retired at the release or switch that leaves no live session carrying it, and one a failed step left
+/// stays, judging no one. An ask's session is found, and the doors it reached. A reload resolves each session again, and switches the one whose profile
+/// changed. Its requests, the asks and the reloads come one at a time, as configuration reads them.</summary>
 sealed class Sessions(Handle handle)
 {
     readonly Dictionary<(string Session, double Attempt), Session> live = [];

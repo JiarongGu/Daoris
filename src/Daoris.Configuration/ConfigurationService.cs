@@ -121,7 +121,7 @@ public sealed class ConfigurationService
                     change = null;
                     await Quietly(handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder)
                     {
-                        Text = $"{Scope.Folder}'s watch ended: no edit on disk is read until configuration starts again",
+                        Text = $"{Scope.Folder}'s watch ended: an edit on disk no longer reloads until configuration starts again, though a grant's reload still reads the folder",
                     })).ConfigureAwait(false);
                 }
                 else

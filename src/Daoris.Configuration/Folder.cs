@@ -55,8 +55,7 @@ sealed class Folder(Handle handle, ILease lease)
     public Task TellLoadedAsync() => TellAsync(ConfigurationService.Loaded, "");
 
     /// <summary>`config.changed@1` where the files in force differ from those last told: the same, with its cause (an object whose `is` names it) and each
-    /// file that differs whole, none for one that left. Once it is admitted, what is in force is what was last told, so a tell refused leaves the next to
-    /// tell all that changed since.</summary>
+    /// file that differs whole, none for one that left.</summary>
     public Task TellChangedAsync(string cause)
     {
         var changed = new SortedDictionary<string, string?>(StringComparer.Ordinal);
