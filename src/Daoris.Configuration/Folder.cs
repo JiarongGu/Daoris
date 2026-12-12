@@ -43,6 +43,14 @@ sealed class Folder(Handle handle, ILease lease)
         listing = JsonSerializer.Serialize(new SortedDictionary<string, string>(next.ToDictionary(f => f.Key, f => f.Value.Hash), StringComparer.Ordinal));
     }
 
+    /// <summary>A file, by its name under Daoris's home, written whole through the lease, its folder made first where there is none.</summary>
+    public async Task WriteAsync(string name, string text)
+    {
+        var path = name[(Scope.Folder.Length + 1)..];
+        await lease.CreateFolderAsync(path[..Math.Max(path.LastIndexOf('/'), 0)]).ConfigureAwait(false);
+        await lease.WriteWholeAsync(path, Encoding.UTF8.GetBytes(text)).ConfigureAwait(false);
+    }
+
     /// <summary>`config.loaded@1`, at a start: the files in force by their hashes and the revision over them.</summary>
     public Task TellLoadedAsync() => TellAsync(ConfigurationService.Loaded, "");
 

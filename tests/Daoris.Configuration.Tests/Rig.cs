@@ -63,7 +63,7 @@ sealed class Rig : IAsyncDisposable
             Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { ConfigurationService.Changed, ConfigurationService.Rejected }, watches = true }),
         });
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Runtime.Consumer }) });
-        await rig.Window.DeclareAndJoinAsync(Asks, ["config.ask@1"], 1, FakeClock.Lease);
+        await rig.Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
         return rig;
     }
 
@@ -74,7 +74,7 @@ sealed class Rig : IAsyncDisposable
     public Task<Sent> Answer(Read asked, string answer, string? scope = null, string? text = null)
     {
         var attrs = Attrs.None.With("answer", answer);
-        return Window.Acknowledge(asked.Receipt, new Message("config.answer@1", "window") { Attrs = scope is null ? attrs : attrs.With("scope", scope), Text = text });
+        return Window.Acknowledge(asked.Receipt, new Message(ConfigurationService.Answer, "window") { Attrs = scope is null ? attrs : attrs.With("scope", scope), Text = text });
     }
 
     const string Watching = "told";

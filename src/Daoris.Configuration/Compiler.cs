@@ -5,7 +5,8 @@ namespace Daoris.Configuration;
 
 /// <summary>A profile compiled into its one rule set (note 39), each rule testing `consumer.profile`, the profile's hash, so it judges only a session that
 /// carries the profile, at the session's own level: each declared door one rule on its kind, an allow, an ask (the kernel's `gate.ask`) or a deny as its
-/// cell says; and the full harness an allow of everything else, which a door's deny wins over and its ask stands beside, the restricted none.</summary>
+/// cell says, in the profile's order of its doors, so a rule's place names its door; then the full harness an allow of everything else, which a door's deny
+/// wins over and its ask stands beside, the restricted none.</summary>
 public static class Compiler
 {
     public static ImmutableArray<Condition> Compile(Profile profile)

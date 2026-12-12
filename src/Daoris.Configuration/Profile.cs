@@ -69,6 +69,13 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
                 .ToImmutableSortedDictionary(StringComparer.Ordinal));
     }
 
+    /// <summary>The scopes of the place, widest first, where the doors granted to the role in the scope's grants would each resolve to `allow`: a cell set
+    /// after the grant, in a narrower file, overrides it there. None for no door.</summary>
+    public static IReadOnlyList<Scope> Offered(IReadOnlyList<SettingsFile> files, Place place, string role, IReadOnlyCollection<string> doors) =>
+        doors.Count == 0 ? [] : [.. place.Scopes().Where(scope => Resolve([.. files.Where(f => f.Scope != scope || !f.Grants),
+            SettingsFile.Read(SettingsFile.Granted(files, scope, role, doors), scope, grants: true)], place, role).Doors is var resolved
+            && doors.All(door => resolved.TryGetValue(door, out var d) && d.Cell == Cell.Allow))];
+
     static IEnumerable<(SettingsFile File, string At, Block Block)> Blocks(SettingsFile file, string role)
     {
         yield return (file, "defaults", file.Defaults);

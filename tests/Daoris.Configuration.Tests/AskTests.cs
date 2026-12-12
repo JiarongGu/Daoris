@@ -10,7 +10,7 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class AskTests
 {
-    const string Ask = "config.ask@1", Machine = $"{Scope.Folder}/machine.json";
+    const string Machine = $"{Scope.Folder}/machine.json";
 
     /// <summary>The machine's settings: one door, `k`, whose cell is "ask".</summary>
     const string Asking = """{ "version": 1, "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""";

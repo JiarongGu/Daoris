@@ -93,6 +93,16 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         using (json) return reader.File(json.RootElement, scope);
     }
 
+    /// <summary>The text of the scope's grants file: the grants in force there, if any, with each door's cell `"allow"` for the role.</summary>
+    public static string Granted(IEnumerable<SettingsFile> files, Scope scope, string role, IEnumerable<string> doors)
+    {
+        var cells = files.Where(f => f.Scope == scope && f.Grants).SelectMany(f => f.Roles.SelectMany(r => r.Value.Doors.Keys.Select(door => (Role: r.Key, Door: door))))
+            .Concat(doors.Select(door => (Role: role, Door: door))).Distinct();
+        var roles = cells.GroupBy(c => c.Role).OrderBy(g => g.Key, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => new { doors = g.Select(c => c.Door).Order(StringComparer.Ordinal).ToDictionary(door => door, _ => "allow") });
+        return JsonSerializer.Serialize(new { version = 1, roles });
+    }
+
     sealed class Reader(string file, bool grants)
     {
         static readonly (string Json, Harness Value)[] Harnesses = [("\"full\"", Harness.Full), ("\"restricted\"", Harness.Restricted)];

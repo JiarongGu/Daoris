@@ -24,9 +24,9 @@ public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictio
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
 /// session's attributes, judged by its profile's rule set, which is registered while a live session carries the profile. Released, or its attempt's first
-/// reply refused late, the consumer ends, and a set no live session carries then is retired. A restricted session's ask is refused at once. A reload
-/// resolves each session again, and switches the one whose profile changed. Its requests, the asks and the reloads come one at a time, as configuration
-/// reads them.</summary>
+/// reply refused late, the consumer ends, and a set no live session carries then is retired. An ask's session is found, and the doors it reached. A
+/// reload resolves each session again, and switches the one whose profile changed. Its requests, the asks and the reloads come one at a time, as
+/// configuration reads them.</summary>
 sealed class Sessions(Handle handle)
 {
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
@@ -34,10 +34,14 @@ sealed class Sessions(Handle handle)
     /// <summary>The live sessions by their consumers' ids, which an ask names its levels by.</summary>
     readonly Dictionary<long, Session> consumers = [];
 
+    /// <summary>Each registered profile's set: the id the kernel gave its first rule, and its doors in their rules' order, so a rule an ask names maps back to
+    /// its door.</summary>
+    readonly Dictionary<string, (long First, ImmutableArray<string> Doors)> sets = [];
+
     /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether
     /// that profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of
     /// it was accepted, after which the consumer is the runtime's to release.</summary>
-    sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given)
+    internal sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given)
     {
         public bool Accepted { get; set; }
         public long Consumer => Given.Consumer;
@@ -70,7 +74,7 @@ sealed class Sessions(Handle handle)
                     .With("profile", profile.ProfileHash);
                 if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
                 var open = new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" };
-                var id = (await Carry(profile.ProfileHash, rules, open).ConfigureAwait(false)).Made!.Value;
+                var id = (await Carry(profile, rules, open).ConfigureAwait(false)).Made!.Value;
                 live[key] = consumers[id] = session = new(role, place, attrs, !rules.IsEmpty, Given.Of(id, profile, revision));
             }
             catch (Exception e)
@@ -102,7 +106,7 @@ sealed class Sessions(Handle handle)
                     Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = Given.Of(was.Consumer, profile, revision),
                 };
                 var attrs = new Message(Kinds.ConsumerAttrs, key.Session) { Body = $$"""{"consumer":{{was.Consumer}},"attrs":{{now.Attrs.ToJson()}}}""" };
-                if (now.Profile != was.Profile) await Carry(now.Profile, rules, attrs).ConfigureAwait(false);
+                if (now.Profile != was.Profile) await Carry(profile, rules, attrs).ConfigureAwait(false);
                 live[key] = consumers[was.Consumer] = now;
                 if (now.Profile != was.Profile && was.Ruled && !Carried(was.Profile)) await Retire(was.Profile).ConfigureAwait(false);
                 if (now.Given.GivenHash != was.Given.GivenHash)
@@ -121,9 +125,10 @@ sealed class Sessions(Handle handle)
     /// <summary>A profile's set registered where it holds a rule and no live session carries it, then the act that makes a session carry it, which throws
     /// unless admitted. A set left by an act that failed tests a profile no live consumer carries, so it judges no one, and the next register of its
     /// profile replaces it.</summary>
-    async Task<Sent> Carry(string profile, ImmutableArray<Condition> rules, Message act)
+    async Task<Sent> Carry(Profile profile, ImmutableArray<Condition> rules, Message act)
     {
-        if (!rules.IsEmpty && !Carried(profile)) await Register(Origin(profile), rules).ConfigureAwait(false);
+        if (!rules.IsEmpty && !Carried(profile.ProfileHash))
+            sets[profile.ProfileHash] = (await Register(Origin(profile.ProfileHash), rules).ConfigureAwait(false), [.. profile.Doors.Keys]);
         return await handle.SendAdmittedAsync(act).ConfigureAwait(false);
     }
 
@@ -164,17 +169,16 @@ sealed class Sessions(Handle handle)
         if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);
     }
 
-    /// <summary>An ask, answered `refuse`: at once with <see cref="ConfigurationService.Never"/> where a level it names (a rule asked there, or none allowing
-    /// there) is a restricted session's, so a helper's is found by its session's level; any other with <see cref="ConfigurationService.Later"/>.</summary>
-    public Task AskAsync(Read read)
+    /// <summary>The session a `gate.ask`'s body names by a level (a rule asked there, or none allowing there), so a helper's is found by its session's level,
+    /// and the doors its asked rules reach, each by its rule's place in the session's set; none where it names no session.</summary>
+    public (Session Session, ImmutableArray<string> Doors)? Asking(JsonNode ask)
     {
-        var (m, body) = (read.Message.Message, JsonNode.Parse(read.Message.Message.Body)!);
-        var levels = body["asked"]!.AsArray().Select(a => a!["level"]!.GetValue<long>()).Concat(body["lacking"]!.AsArray().Select(l => l!.GetValue<long>()));
-        var restricted = levels.Any(l => consumers.TryGetValue(l, out var s) && s.Given.Harness == Harness.Restricted);
-        return handle.Acknowledge(read.Receipt, new Message(ConfigurationService.Answer, m.Subject)
-        {
-            Attrs = Attrs.None.With("answer", "refuse"), Text = restricted ? ConfigurationService.Never : ConfigurationService.Later,
-        });
+        var asked = ask["asked"]!.AsArray().Select(a => (Rule: a!["rule"]!.GetValue<long>(), Level: a["level"]!.GetValue<long>())).ToList();
+        var levels = asked.Select(a => a.Level).Concat(ask["lacking"]!.AsArray().Select(l => l!.GetValue<long>()));
+        if (levels.Select(l => consumers.GetValueOrDefault(l)).OfType<Session>().FirstOrDefault() is not { } session) return null;
+        var doors = sets.TryGetValue(session.Profile, out var set)
+            ? asked.Select(a => a.Rule - set.First).Where(i => i >= 0 && i < set.Doors.Length).Select(i => set.Doors[(int)i]) : [];
+        return (session, [.. doors.Distinct()]);
     }
 
     /// <summary>A helper is its session (note 32): one standing allow of everything at any level whose consumer carries `kind=helper`, the mark a session
@@ -185,15 +189,19 @@ sealed class Sessions(Handle handle)
 
     bool Carried(string profile) => live.Values.Any(s => s.Profile == profile);
 
-    /// <summary>A set registered under its origin, a profile's `profile/` and the profile's hash.</summary>
-    Task Register(string origin, ImmutableArray<Condition> rules) => handle.SendAdmittedAsync(new Message(Kinds.ConditionRegister, origin)
+    /// <summary>A set registered under its origin, a profile's `profile/` and the profile's hash; the id the kernel gave its first rule, the rest following
+    /// in their order.</summary>
+    async Task<long> Register(string origin, ImmutableArray<Condition> rules) => (await handle.SendAdmittedAsync(new Message(Kinds.ConditionRegister, origin)
     {
         Body = new JsonObject { ["origin"] = origin, ["conditions"] = new JsonArray([.. rules.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
-    });
+    }).ConfigureAwait(false)).Made ?? 0;
 
     /// <summary>A profile's set retired by the origin it was registered under.</summary>
-    Task Retire(string profile) =>
-        handle.SendAdmittedAsync(new Message(Kinds.ConditionRetire, Origin(profile)) { Body = JsonSerializer.Serialize(new { origin = Origin(profile) }) });
+    Task Retire(string profile)
+    {
+        sets.Remove(profile);
+        return handle.SendAdmittedAsync(new Message(Kinds.ConditionRetire, Origin(profile)) { Body = JsonSerializer.Serialize(new { origin = Origin(profile) }) });
+    }
 
     static string Origin(string profile) => $"profile/{profile}";
 

@@ -134,25 +134,26 @@ by their attributes.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first), which makes the Hal service's
   consumer, then configuration's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
-  and `config.asks`, a taking group on `gate.ask`). Configuration (`ConfigurationService.OpenAsync`) registers its
-  helpers' allow (Sessions, above), takes its write lease on `settings` under Daoris's home through the Hal service,
+  and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration
+  (`ConfigurationService.OpenAsync`) registers its helpers' allow (Sessions, above), takes its write lease on `settings`
+  under Daoris's home through the Hal service,
   making the folder on a first run, opens its watch there (`watch.open@1`, `most` one) before it reads, so no edit
   after the read goes unseen, reads every settings file there (an empty folder is the defaults; a file that does not
   parse is told `config.rejected@1` with its sentence, and with no file good before it, it reads as absent), tells
   `config.loaded@1` and serves.
 
 ## A change while running
-A write (slice 8) or the watch reloads. Configuration's one loop (`ConfigurationService.RunAsync`) waits for whichever
-comes first, its handle's next read or its watch's next change, each asked for once at a time, and carries it out to its
-end before asking that one again: no pump and no second buffer, so its state has one writer and a reload never runs
-beside a prepare. Each change the watch reports reads the folder again whole (`Folder`), which is why `most` is one: a
-second change waiting becomes the watch's one rescan, and either says only "read again". A file whose bytes are those
-in force stays as it was, one still broken is told again, and one no longer there leaves. A read the platform refuses
-(on Windows an editor often holds the file while it saves) changes nothing and is told `config.rejected@1`, its
-subject the folder, with its sentence; the save's end is a change of its own, which reads again, so nothing retries. A
-watch that ends (its folder gone, or the system losing it; Hal records why, `watch.ended@1`) is told
-`config.rejected@1`, its subject the folder, and configuration serves on without a watch, reading no edit on disk until
-it starts again.
+A write (slice 8), a grant (Asks and "always") or the watch reloads. Configuration's one loop
+(`ConfigurationService.RunAsync`) waits for whichever comes first, its handle's next read, its watch's next change or
+the window's answer to an ask, each asked for once at a time, and carries it out to its end before asking that one
+again: no pump and no second buffer, so its state has one writer and a reload never runs beside a prepare. Each change
+the watch reports reads the folder again whole (`Folder`), which is why `most` is one: a second change waiting becomes
+the watch's one rescan, and either says only "read again". A file whose bytes are those in force stays as it was, one
+still broken is told again, and one no longer there leaves. A read the platform refuses (on Windows an editor often
+holds the file while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, with its
+sentence; the save's end is a change of its own, which reads again, so nothing retries. A watch that ends (its folder
+gone, or the system losing it; Hal records why, `watch.ended@1`) is told `config.rejected@1`, its subject the folder,
+and configuration serves on without a watch, reading no edit on disk until it starts again.
 
 Then each live session not resolved from the revision now in force is resolved again, at its role and place. Where
 its profile hash changed, configuration registers the new set if no live session carries it, sets the session's
@@ -181,24 +182,54 @@ at the first failure, which leaves every later session on its old set for one se
 ## Asks and "always"
 Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once
 with a sentence, the session found by a level the ask names (a rule asked there, or none allowing there), so a helper's
-is found by its session's level. Otherwise configuration makes the request `config.ask@1`, which the window's group
-reads (note 40): what the act is, what yes and no do, and the scopes "always" may take. Once
-discharges the ask and stores nothing. Always writes the door's cell `"allow"` into a grants file: this role (the
-machine's), this role in this workspace, or this role in this repository or room, each offered only where the session's
-cell resolves to `allow` with the grant written there, then reloads and discharges the ask.
+is found by its session's level. Otherwise configuration makes the request `config.ask@1`, `re` the ask, which the
+window's group reads: `window.asks`, a taking group on `config.ask@1` that the window's entry declares and joins at its
+start, as each service declares its own (until the window is built, the stand-in entry of the tests' charter does).
+Its body says what the act is (the held message's `kind` and `subject`, and the `doors` its rules reached),
+what yes and no do (`once` and `refuse`, a sentence each), and the scopes "always" may take (`always`, each by its name
+with what it does): this role at the machine, this role in this workspace, or this role in this repository or room, each
+offered only where the session's cell resolves to `allow` with the grant written there, since a cell set after it, in a
+narrower file, overrides it. An ask that names no session configuration prepared is offered no scope. The window
+answers with `answer` `once`, `refuse` or `always`, an always with `scope`, one of those offered, and its text the
+person's sentence.
+- **From a rule to its door.** The compiler puts the doors' rules first, in the profile's order of its doors, and
+  `Sessions` keeps the id the kernel gave each registered set's first rule, so an asked rule's place in its session's
+  set names its door.
+- **The answers.** Once discharges the ask and stores nothing. No refuses it, with the person's sentence. Always writes
+  each door's cell `"allow"` for the role into the grants file of the scope chosen (`<name>.grants.json`, whole, through
+  the lease), reloads, its cause the grant and its ask, and discharges the ask: the held act is judged again by the
+  session's new set. Configuration answers the kernel's ask `once` for always too: what always stores is the grant in
+  the settings, the one place a permission lives. Rejected: the kernel's own `always`, a rule for that exact act which
+  would allow it for the run whatever the settings say after.
+- **The loop stays free.** The window's answer is waited for beside the loop, a third thing `RunAsync` waits on, so
+  prepares, reloads and other asks are served while a person thinks; what the answer calls for is carried out in the
+  loop. Meanwhile configuration renews its take of the ask each half of its group's lease, and withdraws its request
+  once the ask ends first (its held act withdrawn, or its maker ended), so the window's take of it ends too.
+  `config.asks` takes as many asks at once as the kernel lets a group hold: each taken waits only on a person, and one
+  left untaken would wait behind them, a restricted session's among them, which would then not be refused at once. How
+  many acts are held at once is bounded where sessions are admitted, not here.
+- **How long an ask waits.** The `gate.ask`'s deadline bounds it: the asking rule's wait, a day where it names none,
+  never past a held request's own deadline (the kernel's). `config.ask@1` carries it as its take-by time, and at it
+  configuration withdraws the request. Whatever ends the request without the window's answer (no window reads it, so it
+  ends `unread`; the window's take of it went; the deadline came), configuration gives the ask back at its deadline, and
+  the kernel ends it then as it ends any ask no one took: the held act ends, its maker told `kernel.timed_out`. So an
+  ask no window can read waits until its deadline. Rejected: refusing it at once with a sentence of configuration's, a
+  second path for what the bus already says; and letting the take lapse at the deadline, which ends the act interrupted
+  a lease later.
 
 ## What the record shows
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
 and the revision, the SHA-256 of `files` as told. At a start no file was good before, so a file that does not parse is
 left out, and one broken while Daoris was stopped changes the revision; while it runs, a file that does not parse keeps
 its last good in force and moves neither. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
-names it: `edit`, an edit on disk; slice 8's write adds by whom and slice 7's grant its ask, each beside `is`) and
-each file that differs from what was last told whole (`changed`, its text by its name, none for one that left). What
-was last told is the start's `config.loaded@1`, then each `config.changed@1` the kernel admitted: one the record
-refuses leaves it, so the next tells all that changed since. The consumer's attributes name its profile, at its open
-and at each switch, and the prepare reply names the profile and the revision too, so the record says which settings a
-session ran under and when they changed; a rejection, an ask, its answer and its grant are linked by what each follows
-from.
+names it: `edit`, an edit on disk; `grant`, an "always", with `ask`, the `gate.ask`'s seq; slice 8's write adds by whom,
+beside `is`) and each file that differs from what was last told whole (`changed`, its text by its name, none for one
+that left). What was last told is the start's `config.loaded@1`, then each `config.changed@1` the kernel admitted: one
+the record refuses leaves it, so the next tells all that changed since. The consumer's attributes name its profile, at
+its open and at each switch, and the prepare reply names the profile and the revision too, so the record says which
+settings a session ran under and when they changed; a rejection, an ask, its answer and its grant are linked by what
+each follows from: `config.ask@1` follows from its `gate.ask`, the window's answer from `config.ask@1`, and a grant's
+cause names the `gate.ask`.
 
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
@@ -232,7 +263,12 @@ comes (the runtime, layer 3), as Hal's did.
    place and attributes, resolves each live session again, switches the one whose profile changed and tells
    `config.given.changed@1` where what it is given changed; `config.changed@1` carries the cause, `edit` (writes come
    with slice 8, which reload the same way).
-7. Asks: configuration's request `config.ask@1`, which the window's group reads, and "always".
+7. Asks: configuration's request `config.ask@1`, which the window's group reads, and "always". Built 2026-12-13:
+   `ConfigurationService` puts each ask that is not a restricted session's to the window and waits for the answer beside
+   its loop, renewing its take; `Sessions` maps an asked rule back to its door by the ids its registers keep;
+   `Profile.Offered` finds the scopes a grant would allow at; `SettingsFile.Granted` makes a grants file's text, which
+   `Folder.WriteAsync` writes through the lease before the reload, its cause `grant`; `config.asks` takes as many asks
+   as the kernel lets a group hold.
 8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`).
 9. Queues.
 
