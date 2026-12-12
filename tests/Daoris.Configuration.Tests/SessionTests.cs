@@ -79,7 +79,8 @@ public sealed class SessionTests
     [InlineData(Prepare, "session=s attempt=1 workspace=w", "it lacks its session, its attempt or its role")]
     [InlineData(Release, "session=s attempt=1", "it names no attempt that is prepared")]
     [InlineData("config.session.other@1", "session=s attempt=1", "configuration does not serve it")]
-    public async Task A_request_configuration_cannot_serve_is_refused_with_its_sentence_and_opens_nothing(string kind, string attrs, string why)
+    [InlineData(Prepare, "session=refused attempt=1 role=builder workspace=w", "consumer 2's kernel.consumer.open was refused: denied by rule -4")]
+    public async Task A_request_configuration_cannot_serve_is_refused_with_its_sentence_and_leaves_nothing(string kind, string attrs, string why)
     {
         await using var rig = await Rig.Open();
 
@@ -87,5 +88,6 @@ public sealed class SessionTests
 
         Assert.Equal((Refused, $"{kind} is refused: {why}"), (reply.Kind, reply.Text));
         Assert.Empty(rig.Opened());
+        Assert.DoesNotContain(rig.Store.Load().Conditions, c => c.SetBy == rig.Config.Consumer);
     }
 }

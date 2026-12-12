@@ -9,14 +9,16 @@ using Xunit.Sdk;
 namespace Daoris.Configuration.Tests;
 
 /// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the runtime (layer 3,
-/// not built) whose messages pass as a member's do; its members attached by their ids in the charter's order, as the surface attaches them: the Hal service
-/// over the platform's stand-ins, then configuration over Daoris's home in them, then the runtime's stand-in.</summary>
+/// not built) whose messages pass as a member's do, and a deny of a consumer's open whose subject is `refused`, for a verb of configuration's refused; its
+/// members attached by their ids in the charter's order, as the surface attaches them: the Hal service over the platform's stand-ins, then configuration
+/// over Daoris's home in them, then the runtime's stand-in.</summary>
 sealed class Rig : IAsyncDisposable
 {
     public const string Home = "/daoris";
 
     static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "runtime")],
-        [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("runtime"))]))]);
+        [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("runtime"))])),
+            new Condition(0, Effect.Deny, new Match(Kinds.ConsumerOpen, [new Test("msg.subject", Op.Eq, Value.Of("refused"))]))]);
 
     readonly List<Task> runs = [];
 
