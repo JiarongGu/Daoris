@@ -109,7 +109,7 @@ public interface IGroup : IProcesses, IAsyncDisposable
 /// when the program ends, whatever it left running is ended too, and its output ends.</summary>
 public interface ITree : IAsyncDisposable
 {
-    /// <summary>The program's process id, for the record and the owner's eye.</summary>
+    /// <summary>The program's process id, for the record and the window.</summary>
     int Id { get; }
 
     Stream Input { get; }
