@@ -45,8 +45,10 @@ by their attributes.
   - `cast`: `provider`, `model`, `effort`: who plays the role.
   A door is declared once (`"doors"` at a scope's top, each `{ "kind", "is": "tool" | "mcp" | "plugin" }`): a public
   bus entry by its kind, a kind or a glob (`mcp.*`) and never empty (an empty kind is refused when the file is read),
-  and what it is (a tool, an MCP server, a plugin's interface). A harness's own tools are not doors. Only the compiler writes the gate's fields. `queues` joins the shape with slice 9;
-  until then a file holding it is refused.
+  and what it is (a tool, an MCP server, a plugin's interface). Doors may overlap (`mcp.*` and `mcp.call@1`): every
+  door whose kind matches an act applies, and the strictest wins, a deny, then an ask, then an allow; a narrower kind
+  does not win. A harness's own tools are not doors. Only the compiler writes the gate's fields. `queues` joins the
+  shape with slice 9; until then a file holding it is refused.
 - **Combining.** Machine, workspace, repository or room, each scope's file then its grants; within each, `defaults`
   then the role's block; later wins by key. A variable's `false` in `env` removes it and a narrower entry restores it; a
   door's `false` stays in the profile, refused, for the compiler's deny, until a narrower cell says otherwise. Each
@@ -112,10 +114,11 @@ by their attributes.
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at
   the session's own level: a door `"allow"` an allow on its kind, `"ask"` an ask (the kernel's `gate.ask`, which
   `config.asks` reads), `false` a deny; `full` adds an allow for everything else, which a door's deny wins over and
-  its ask stands beside, `restricted` does not. A set no live session carries is retired. A stored rule ends with its
-  setter, at the open too, so the last run's sets ended with configuration's consumer of that run. At a start no session
-  is live, since every consumer lives one run: a set is registered at the first prepare whose profile no live session
-  carries.
+  its ask stands beside, `restricted` does not. Between doors whose kinds overlap the gate does the same: every rule
+  that matches applies, a deny over an ask over an allow, never the narrower kind over the wider. A set no live session
+  carries is retired. A stored rule ends with its setter, at the open too, so the last run's sets ended with
+  configuration's consumer of that run. At a start no session is live, since every consumer lives one run: a set is
+  registered at the first prepare whose profile no live session carries.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
   (`service`: `hal`, then `config`), which its rules test (`consumer.<attr>`) so their messages pass, one allow of any
   kind for each and nothing else (`Services.Charter`). Each open makes them afresh, with new ids the surface
