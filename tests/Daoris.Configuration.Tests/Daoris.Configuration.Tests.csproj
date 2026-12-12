@@ -8,7 +8,18 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
+  <!-- The start as the surface makes it (note 39): the kernel on an in-memory record with the fake clock, opened with the fixed charter, the Hal service over
+       the platform's stand-ins, and configuration over Daoris's home in them. -->
+  <ItemGroup>
+    <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Configuration\Daoris.Configuration.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
   </ItemGroup>
 </Project>

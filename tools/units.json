@@ -105,7 +105,12 @@
     },
     {
       "id": "configuration",
-      "references": [],
+      "references": [
+        "kernel",
+        "hal",
+        "hal-protocol",
+        "hal-service"
+      ],
       "paths": [
         "src/Daoris.Configuration/"
       ],
