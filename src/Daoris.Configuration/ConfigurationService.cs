@@ -1,19 +1,30 @@
-using System.Text;
 using System.Text.Json;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
+/// <summary>What a change in force follows from, as `config.changed@1` carries it: `is` names it, here an edit on disk; a grant (slice 7) and a write
+/// (slice 8) add their own, each with its fields beside `is` (the ask; by whom).</summary>
+public sealed record Cause(string Is)
+{
+    public static readonly Cause Edit = new("edit");
+
+    public string ToJson() => JsonSerializer.Serialize(this, JsonSerializerOptions.Web);
+}
+
 /// <summary>Configuration on the bus (note 39), a charter member. At its start it declares and joins its groups, `config` on the requests it serves and
-/// `config.asks`, which takes the kernel's one ask, registers the allow its sessions' helpers pass by, takes its write lease on its folder under Daoris's
-/// home through the Hal service, loads every settings file there and tells what it loaded; then it serves the sessions' prepares and releases, and answers
-/// every ask no: a restricted session's at once, any other until configuration makes its request `config.ask@1`, which the window's group reads
-/// (slice 7).</summary>
+/// `config.asks`, which takes the kernel's one ask, registers the allow its sessions' helpers pass by, takes its write lease and its watch on its folder
+/// under Daoris's home through the Hal service, loads every settings file there and tells what it loaded; then it serves the sessions' prepares and
+/// releases, answers every ask no (a restricted session's at once, any other until configuration makes its request `config.ask@1`, which the window's
+/// group reads, slice 7), and reloads on each change its watch reports.</summary>
 public sealed class ConfigurationService
 {
     public const string Requests = "config", Asks = "config.asks";
     public const string Loaded = "config.loaded@1", Rejected = "config.rejected@1", Answer = "config.answer@1";
+    /// <summary>What a reload tells: what is in force changed, its body as `config.loaded@1`'s with the cause and each changed file whole; and, about a
+    /// session's consumer, what it is given changed, its body <see cref="Given"/>.</summary>
+    public const string Changed = "config.changed@1", GivenChanged = "config.given.changed@1";
     /// <summary>The runtime's requests, each carrying its session's id (`session`, a text) and attempt (`attempt`, a number), a prepare its role and its
     /// place (`role`, `workspace`, and `repository` or `room`); and their answers: prepared, its body <see cref="Given"/>; released; or refused, its text
     /// the sentence.</summary>
@@ -29,89 +40,110 @@ public sealed class ConfigurationService
 
     readonly Handle handle;
     readonly ILease lease;
+    readonly FolderWatch watch;
+    readonly Folder settings;
     readonly Sessions sessions;
 
-    /// <summary>What was loaded, the files in force and their revision, which a prepare resolves its profile from and names in its reply.</summary>
-    readonly IReadOnlyList<SettingsFile> settings;
-    readonly string revision;
-
-    ConfigurationService(Handle handle, ILease lease, Sessions sessions, IReadOnlyList<SettingsFile> settings, string revision) =>
-        (this.handle, this.lease, this.sessions, this.settings, this.revision) = (handle, lease, sessions, settings, revision);
+    ConfigurationService(Handle handle, ILease lease, FolderWatch watch, Folder settings, Sessions sessions) =>
+        (this.handle, this.lease, this.watch, this.settings, this.sessions) = (handle, lease, watch, settings, sessions);
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
-    /// start, and joined; the allow its sessions' helpers pass by registered; its lease on the settings folder, which a first run makes; each settings
-    /// file there read, one that does not parse told `config.rejected@1` (its subject the file, its text the sentence) and read as absent; then
-    /// `config.loaded@1` told, with each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told.
-    /// <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's open; <paramref name="clock"/> is the
-    /// kernel's. A declaration, a join, a rule or a tell the gate refuses, or a lease Hal does not give, is refused.</summary>
+    /// start, and joined; the allow its sessions' helpers pass by registered; its lease on the settings folder, which a first run makes, and its watch there,
+    /// opened before the first read so no edit after it goes unseen; each settings file there read, one that does not parse told `config.rejected@1` (its
+    /// subject the file, its text the sentence) and read as absent; then `config.loaded@1` told, with each file loaded by its name and the SHA-256 of its
+    /// bytes, and the revision, the SHA-256 of that list as told. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon
+    /// Hal must take its lease's and its watch's opens; <paramref name="clock"/> is the kernel's. A declaration, a join, a rule or a tell the gate refuses,
+    /// or a lease or a watch Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock)
     {
         await handle.DeclareAndJoinAsync(Requests, ["config.session.*", Write, Explain], 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], 1, lease).ConfigureAwait(false);
         var sessions = new Sessions(handle);
         await sessions.RegisterHelpersAsync().ConfigureAwait(false);
-        var folder = $"{home.TrimEnd('/')}/{Scope.Folder}";
-        var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
+        var (hal, folder) = (new HalClient(handle), $"{home.TrimEnd('/')}/{Scope.Folder}");
+        var opened = await hal.OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
         var held = opened.Value ?? throw new InvalidOperationException($"configuration's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
+        FolderWatch? watch = null;
         try
         {
             if (await held.StatAsync("").ConfigureAwait(false) is null) await held.CreateFolderAsync().ConfigureAwait(false);
-            var (settings, hashes) = (new List<SettingsFile>(), new SortedDictionary<string, string>(StringComparer.Ordinal));
-            foreach (var path in await Listed(held).ConfigureAwait(false))
-            {
-                var name = $"{Scope.Folder}/{path}";
-                if (Scope.Of(name) is not ({ } scope, var grants) || await held.ReadAsync(path).ConfigureAwait(false) is not { } bytes) continue;
-                try
-                {
-                    settings.Add(SettingsFile.Read(bytes, scope, grants));
-                    hashes[name] = Hashes.Of(bytes);
-                }
-                catch (FormatException e)
-                {
-                    await handle.SendAdmittedAsync(new Message(Rejected, name) { Text = e.Message }).ConfigureAwait(false);
-                }
-            }
-            var files = JsonSerializer.SerializeToUtf8Bytes(hashes);
-            var revision = Hashes.Of(files);
-            await handle.SendAdmittedAsync(new Message(Loaded, Scope.Folder) { Body = $$"""{"revision":"{{revision}}","files":{{Encoding.UTF8.GetString(files)}}}""" })
-                .ConfigureAwait(false);
-            return new ConfigurationService(handle, held, sessions, settings, revision);
+            var watched = await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease).ConfigureAwait(false);
+            watch = watched.Value ?? throw new InvalidOperationException($"configuration's watch on {folder} was not given: {watched.Fault}, {watched.Reason}");
+            var settings = new Folder(handle, held);
+            await settings.ReadAsync().ConfigureAwait(false);
+            await handle.SendAdmittedAsync(new Message(Loaded, Scope.Folder) { Body = settings.Told() }).ConfigureAwait(false);
+            return new ConfigurationService(handle, held, watch, settings, sessions);
         }
         catch
         {
+            watch?.Dispose();
             held.Dispose();
             throw;
         }
     }
 
-    /// <summary>What the lease's folder holds, and what each folder in it holds, each path under it.</summary>
-    static async Task<List<string>> Listed(ILease held)
-    {
-        var paths = new List<string>();
-        foreach (var (path, entry) in await held.ListAsync().ConfigureAwait(false))
-            if (!entry.Folder) paths.Add(path);
-            else paths.AddRange((await held.ListAsync(path).ConfigureAwait(false)).Where(e => !e.Entry.Folder).Select(e => e.Path));
-        return paths;
-    }
-
-    /// <summary>Serves until the handle's reads end, one request at a time, then lets its lease go. A prepare, a release or an ask is the sessions', an ask
-    /// answered no, so the held message's maker reads it refused; any other request is refused, and anything else read is acknowledged.</summary>
+    /// <summary>Serves until the handle's reads end, then lets its watch and its lease go. Its one loop waits for whichever comes first, the handle's next
+    /// read or the watch's next change, each asked for once at a time, and carries it out to its end before asking that one again, so configuration's state
+    /// has one writer. A prepare, a release or an ask is the sessions', an ask answered no, so the held message's maker reads it refused; any other request is
+    /// refused, and anything else read is acknowledged. A change reloads; a watch that ends reports nothing more.</summary>
     public async Task RunAsync()
     {
+        using var stop = new CancellationTokenSource();
         using (lease)
-            while (await handle.ReadAsync().ConfigureAwait(false) is { } read)
-            {
-                var m = read.Message.Message;
-                try
+        using (watch)
+        {
+            var changes = watch.GetAsyncEnumerator(stop.Token);
+            var (read, change) = (handle.ReadAsync(), Next(changes));
+            while (true)
+                if (change is not null && await Task.WhenAny(read, change).ConfigureAwait(false) == change)
                 {
-                    if (!read.Request) await handle.Acknowledge(read.Receipt).ConfigureAwait(false);
-                    else if (m.Kind == Prepare) await sessions.PrepareAsync(read, settings, revision).ConfigureAwait(false);
-                    else if (m.Kind == Release) await sessions.ReleaseAsync(read).ConfigureAwait(false);
-                    else if (m.Kind == Kinds.Ask) await sessions.AskAsync(read).ConfigureAwait(false);
-                    else await handle.Acknowledge(read.Receipt, Refusal(m, "configuration does not serve it")).ConfigureAwait(false);
+                    var more = await change.ConfigureAwait(false);
+                    if (more) await Quietly(ReloadAsync(Cause.Edit)).ConfigureAwait(false);
+                    change = more ? Next(changes) : null;
                 }
-                catch (Exception) { }   // an answer that cannot be given (the handle detached, the kernel stopped) is its own
-            }
+                else if (await read.ConfigureAwait(false) is { } taken)
+                {
+                    await Quietly(ServeAsync(taken)).ConfigureAwait(false);
+                    read = handle.ReadAsync();
+                }
+                else break;
+            stop.Cancel();
+            if (change is not null) await change.ConfigureAwait(false);
+            await changes.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    Task ServeAsync(Read read)
+    {
+        var m = read.Message.Message;
+        if (!read.Request) return handle.Acknowledge(read.Receipt);
+        if (m.Kind == Prepare) return sessions.PrepareAsync(read, settings.Files, settings.Revision);
+        if (m.Kind == Release) return sessions.ReleaseAsync(read);
+        if (m.Kind == Kinds.Ask) return sessions.AskAsync(read);
+        return handle.Acknowledge(read.Receipt, Refusal(m, "configuration does not serve it"));
+    }
+
+    /// <summary>The settings read again; each live session resolved again from them where they changed since it was; and, where what is in force changed,
+    /// `config.changed@1` told last, once the sessions are judged by it.</summary>
+    async Task ReloadAsync(Cause cause)
+    {
+        var changed = await settings.ReadAsync().ConfigureAwait(false);
+        await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
+        if (changed.Count > 0) await handle.SendAdmittedAsync(new Message(Changed, Scope.Folder) { Body = settings.Told(cause, changed) }).ConfigureAwait(false);
+    }
+
+    /// <summary>The watch's next change, or none once it ended or failed.</summary>
+    static async Task<bool> Next(IAsyncEnumerator<FolderChange> changes)
+    {
+        try { return await changes.MoveNextAsync().ConfigureAwait(false); }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>What cannot be carried out (an answer the handle detached or the kernel stopped before) is its own: the loop goes on.</summary>
+    static async Task Quietly(Task work)
+    {
+        try { await work.ConfigureAwait(false); }
+        catch (Exception) { }
     }
 
     /// <summary>A request refused: its kind and why, in one sentence.</summary>

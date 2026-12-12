@@ -17,12 +17,16 @@ public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictio
     };
 
     public string ToBody() => JsonSerializer.Serialize(this, Wire);
+
+    internal static Given Of(long consumer, Profile profile, string revision) =>
+        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.ProfileHash, profile.GivenHash, revision);
 }
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
 /// session's attributes, judged by its profile's rule set, which is registered while a live session carries the profile. Released, or its attempt's first
-/// reply refused late, the consumer ends, and a set no live session carries then is retired. A restricted session's ask is refused at once. Its requests
-/// and the asks come one at a time, as configuration reads them.</summary>
+/// reply refused late, the consumer ends, and a set no live session carries then is retired. A restricted session's ask is refused at once. A reload
+/// resolves each session again, and switches the one whose profile changed. Its requests, the asks and the reloads come one at a time, as configuration
+/// reads them.</summary>
 sealed class Sessions(Handle handle)
 {
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
@@ -30,18 +34,21 @@ sealed class Sessions(Handle handle)
     /// <summary>The live sessions by their consumers' ids, which an ask names its levels by.</summary>
     readonly Dictionary<long, Session> consumers = [];
 
-    /// <summary>An attempt prepared: its consumer; its profile's hash, and whether that profile's set holds a rule, so is registered while a live session
-    /// carries it; its harness mode; its reply; and whether a reply of it was accepted, after which the consumer is the runtime's to release.</summary>
-    sealed record Session(long Consumer, string Profile, bool Ruled, Harness Harness, Message Reply)
+    /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether
+    /// that profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of
+    /// it was accepted, after which the consumer is the runtime's to release.</summary>
+    sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given)
     {
         public bool Accepted { get; set; }
+        public long Consumer => Given.Consumer;
+        public string Profile => Given.ProfileHash;
     }
 
     /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where it holds a rule and no live session carries it, or the
     /// consumer a resend finds; then answered with what is given. A step that fails (a resolution, or a verb the kernel refuses) is answered refused with its
     /// sentence, the set the attempt registered retired; the open is its last step, so no failure leaves a consumer. A reply refused late ends the consumer
     /// unless a reply of the attempt was accepted before: the runtime may have read that one and hold the consumer, and learns of an accepted reply it did
-    /// not read only by sending again.</summary>
+    /// not read only by sending again. A resend after a change is answered with what is in force now.</summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var m = read.Message.Message;
@@ -55,35 +62,75 @@ sealed class Sessions(Handle handle)
         }
         if (!live.TryGetValue(key, out var session))
         {
-            string? registered = null;
             try
             {
                 var profile = Profile.Resolve(settings, place, role);
-                var (hash, rules) = (profile.ProfileHash, Compiler.Compile(profile));
-                if (!rules.IsEmpty && !Carried(hash))
-                {
-                    await Register(Origin(hash), rules).ConfigureAwait(false);
-                    registered = hash;
-                }
+                var rules = Compiler.Compile(profile);
                 var attrs = Attrs.None.With("kind", "agent").With("role", role).With("place", Value.List(place.Names)).With("session", key.Session)
-                    .With("profile", hash);
+                    .With("profile", profile.ProfileHash);
                 if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
-                var id = (await handle.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" })
-                    .ConfigureAwait(false)).Made!.Value;
-                live[key] = consumers[id] = session = new(id, hash, !rules.IsEmpty, profile.Harness, new Message(ConfigurationService.Prepared, m.Subject)
-                {
-                    Body = new Given(id, profile.Harness, profile.Doors, profile.Env, profile.Cast, hash, profile.GivenHash, revision).ToBody(),
-                });
+                var open = new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" };
+                long id = 0;
+                await Carry(profile.ProfileHash, rules, async () => id = (await handle.SendAdmittedAsync(open).ConfigureAwait(false)).Made!.Value).ConfigureAwait(false);
+                live[key] = consumers[id] = session = new(role, place, attrs, !rules.IsEmpty, Given.Of(id, profile, revision));
             }
             catch (Exception e)
             {
-                if (registered is not null) await Retire(registered).ConfigureAwait(false);
                 await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, e.Message)).ConfigureAwait(false);
                 return;
             }
         }
-        if ((await handle.Acknowledge(read.Receipt, session.Reply).ConfigureAwait(false)).Verdict == Verdict.Admitted) session.Accepted = true;
+        var reply = new Message(ConfigurationService.Prepared, m.Subject) { Body = session.Given.ToBody() };
+        if ((await handle.Acknowledge(read.Receipt, reply).ConfigureAwait(false)).Verdict == Verdict.Admitted) session.Accepted = true;
         else if (!session.Accepted) await End(key, "its prepare's reply was refused late").ConfigureAwait(false);
+    }
+
+    /// <summary>A reload: each live session not resolved from this revision resolved again from the settings now in force, at its role and place. Where its
+    /// profile's hash changed, the new set is registered where it holds a rule and no live session carries it, then the session's `profile` set, its
+    /// attributes whole (the one switch: its next message is judged by the new set, never by both and never by neither), then the old set retired where no
+    /// live session carries it any more. Where its given hash changed, its consumer is told `config.given.changed@1`, what it is given now; that registers no
+    /// rule. A step that fails is told `config.rejected@1` (its subject the session, its text the sentence, naming the profile it is judged by): one before
+    /// the switch leaves the session as it was, on its old set, the set it registered retired, for the next reload to switch again.</summary>
+    public async Task ReloadAsync(IReadOnlyList<SettingsFile> settings, string revision)
+    {
+        foreach (var (key, was) in live.Where(s => s.Value.Given.Revision != revision).ToList())
+            try
+            {
+                var profile = Profile.Resolve(settings, was.Place, was.Role);
+                var rules = Compiler.Compile(profile);
+                var now = was with
+                {
+                    Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = Given.Of(was.Consumer, profile, revision),
+                };
+                var attrs = new Message(Kinds.ConsumerAttrs, key.Session) { Body = $$"""{"consumer":{{was.Consumer}},"attrs":{{now.Attrs.ToJson()}}}""" };
+                if (now.Profile != was.Profile) await Carry(now.Profile, rules, () => handle.SendAdmittedAsync(attrs)).ConfigureAwait(false);
+                live[key] = consumers[was.Consumer] = now;
+                if (now.Profile != was.Profile && was.Ruled && !Carried(was.Profile)) await Retire(was.Profile).ConfigureAwait(false);
+                if (now.Given.GivenHash != was.Given.GivenHash)
+                    await handle.SendAdmittedAsync(new Message(ConfigurationService.GivenChanged, key.Session) { About = was.Consumer, Body = now.Given.ToBody() })
+                        .ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, key.Session)
+                {
+                    Text = $"session {key.Session}'s settings are not all in force: {e.Message}; it is judged by profile {live[key].Profile}",
+                }).ConfigureAwait(false);
+            }
+    }
+
+    /// <summary>A profile's set registered where it holds a rule and no live session carries it, then the step that makes a session carry it; a step that
+    /// fails retires the set it registered, and throws.</summary>
+    async Task Carry(string profile, ImmutableArray<Condition> rules, Func<Task> step)
+    {
+        var registers = !rules.IsEmpty && !Carried(profile);
+        if (registers) await Register(Origin(profile), rules).ConfigureAwait(false);
+        try { await step().ConfigureAwait(false); }
+        catch
+        {
+            if (registers) await Retire(profile).ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>A release: the attempt's consumer ended, and its profile's set retired where no live session carries it now; a verb the kernel refuses is
@@ -129,7 +176,7 @@ sealed class Sessions(Handle handle)
     {
         var (m, body) = (read.Message.Message, JsonNode.Parse(read.Message.Message.Body)!);
         var levels = body["asked"]!.AsArray().Select(a => a!["level"]!.GetValue<long>()).Concat(body["lacking"]!.AsArray().Select(l => l!.GetValue<long>()));
-        var restricted = levels.Any(l => consumers.TryGetValue(l, out var s) && s.Harness == Harness.Restricted);
+        var restricted = levels.Any(l => consumers.TryGetValue(l, out var s) && s.Given.Harness == Harness.Restricted);
         return handle.Acknowledge(read.Receipt, new Message(ConfigurationService.Answer, m.Subject)
         {
             Attrs = Attrs.None.With("answer", "refuse"), Text = restricted ? ConfigurationService.Never : ConfigurationService.Later,

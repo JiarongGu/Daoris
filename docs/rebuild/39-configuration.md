@@ -65,9 +65,10 @@ by their attributes.
 - **Prepare.** The runtime sends `config.session.prepare@1`, its attributes the logical session's id (`session`) and
   its attempt (`attempt`, a number), and its role (`role`) and place (`workspace`, and `repository` or `room`, never
   both: prepare refuses a place that names both, as it refuses one that lacks its session, attempt or role, answering
-  `config.refused@1` with a sentence). A resend is recognised by the session's id and attempt, and opens no second
-  consumer. Configuration resolves the profile from the files its start kept, registers its rule set if no live session
-  carries that profile yet, opens the session's consumer as its own child (one per attempt; it lives one run), with
+  `config.refused@1` with a sentence). A resend is recognised by the session's id and attempt, opens no second
+  consumer, and is answered with what is in force at the resend. Configuration resolves the profile from the files in
+  force, registers its rule set if no live session carries that profile yet, opens the session's consumer as its own
+  child (one per attempt; it lives one run), with
   `kind=agent`, `role`, `place` (its scopes by name, widest first, the machine's left out: `workspaces/w`,
   `repositories/r`), `session`, `provider` (from the cast, where it names one) and `profile` (the profile hash), joins
   it to the queues the role serves, groups that read the role's work kinds (slice 9), and replies
@@ -134,16 +135,38 @@ by their attributes.
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`). Configuration (`ConfigurationService.OpenAsync`) registers its
   helpers' allow (Sessions, above), takes its write lease on `settings` under Daoris's home through the Hal service,
-  making the folder on a first run (its watch comes with slice 6), reads every settings file there (an empty folder is
-  the defaults; a file that does not parse is told `config.rejected@1` with its sentence, and with no file good before
-  it, it reads as absent), tells `config.loaded@1` and serves.
+  making the folder on a first run, opens its watch there (`watch.open@1`, `most` one) before it reads, so no edit
+  after the read goes unseen, reads every settings file there (an empty folder is the defaults; a file that does not
+  parse is told `config.rejected@1` with its sentence, and with no file good before it, it reads as absent), tells
+  `config.loaded@1` and serves.
 
 ## A change while running
-A write or the watch reloads. For each live session whose profile hash changed, configuration registers the new set,
-sets the session's `profile` attribute (the one switch: the next message is judged by the new set, never by both or
-neither), and retires the set no one carries. The runtime is told `config.given.changed@1` where the given hash
-changed: what a harness was started with applies at its next attempt, or live where its driver can, and the record
-says which. A program already running behind a door later closed is the runtime's to stop.
+A write (slice 8) or the watch reloads. Configuration's one loop (`ConfigurationService.RunAsync`) waits for whichever
+comes first, its handle's next read or its watch's next change, each asked for once at a time, and carries it out to its
+end before asking that one again: no pump and no second buffer, so its state has one writer and a reload never runs
+beside a prepare. Each change the watch reports reads the folder again whole (`Folder`), which is why `most` is one: a
+second change waiting becomes the watch's one rescan, and either says only "read again". A file whose bytes are as last
+read stays as it was, so a broken file is told once; one no longer there leaves.
+
+Then each live session not resolved from the revision now in force is resolved again, at its role and place. Where
+its profile hash changed, configuration registers the new set if no live session carries it, sets the session's
+`profile` attribute with `kernel.consumer.attrs`, its attributes whole as the open gave them (the one switch: the next
+message is judged by the new set, never by both or neither), and retires the set no one carries any more; sessions on
+one profile switch together, in one reload. The runtime is told `config.given.changed@1` about the session's consumer,
+what is given now, where the given hash changed: what a harness was started with applies at its next attempt, or live
+where its driver can, and the record says which; a change in what is given registers no rule, and the consumer's
+`provider` stays as its open set it. Each session's reply is rebuilt from what is in force, so a resend is answered
+with it. `config.changed@1` is told last, once every session is judged by what it says. A program already running
+behind a door later closed is the runtime's to stop.
+
+A reload that fails partway leaves every session on one set. The new set is registered before the switch, and the
+switch is one verb, so a session is on its old set until its switch is admitted and on the new from then. A step that
+fails before the switch leaves its session as it was, on its old set, the set it registered retired; one after it (the
+old set's retirement, the given change's tell) leaves it on the new. Either is told `config.rejected@1` with its
+sentence, its subject the session, naming the profile the session is judged by; the files read stay in force, so later
+prepares resolve from them, and the next reload switches the session again. Rejected: undoing the sessions already
+switched when a later one fails, which adds steps that can fail and leaves the new settings in force for no one; and
+stopping at the first failure, which leaves every later session on its old set for one session's refusal.
 
 ## Asks and "always"
 Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once
@@ -158,11 +181,12 @@ cell resolves to `allow` with the grant written there, then reloads and discharg
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
 and the revision, the SHA-256 of `files` as told. At a start no file was good before, so a file that does not parse is
 left out, and one broken while Daoris was stopped changes the revision; while it runs, a file that does not parse keeps
-its last good in force and moves neither (slice 6). `config.changed@1` carries the same, the cause (a write and by
-whom, an edit on disk, a grant and its ask) and each changed file whole. The consumer's attributes name its profile,
-at its open and at each switch, and the prepare reply names the profile and the revision too, so the record says
-which settings a session ran under and when they changed; a rejection, an ask, its answer and its grant are linked by
-what each follows from.
+its last good in force and moves neither. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
+names it: `edit`, an edit on disk; slice 8's write adds by whom and slice 7's grant its ask, each beside `is`) and
+each changed file whole (`changed`, its text by its name, none for one that left). The consumer's attributes name its
+profile, at its open and at each switch, and the prepare reply names the profile and the revision too, so the record
+says which settings a session ran under and when they changed; a rejection, an ask, its answer and its grant are linked
+by what each follows from.
 
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
@@ -191,7 +215,11 @@ comes (the runtime, layer 3), as Hal's did.
    everything else, so only a restricted profile with no door registers no set; `Sessions` answers every ask, a
    restricted session's refused at once with its sentence (`ConfigurationService.Never`) and any other answered no
    until slice 7; and configuration's start registers the allow a helper (`kind=helper`) passes by at its own level.
-6. A change while running.
+6. A change while running. Built 2026-12-13: `ConfigurationService` opens its watch at its start and reloads in its one
+   loop; `Folder` reads the settings again, a broken file keeping its last good; `Sessions` keeps each session's role,
+   place and attributes, resolves each live session again, switches the one whose profile changed and tells
+   `config.given.changed@1` where what it is given changed; `config.changed@1` carries the cause, `edit` (writes come
+   with slice 8, which reload the same way).
 7. Asks: configuration's request `config.ask@1`, which the window's group reads, and "always".
 8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`).
 9. Queues.

@@ -10,7 +10,6 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class ReloadTests
 {
-    const string Changed = "config.changed@1", GivenChanged = "config.given.changed@1";
     const string Builder = "session=s attempt=1 role=builder workspace=w", Machine = $"{Scope.Folder}/machine.json";
 
     /// <summary>The machine's settings: one door, its builder's cell and environment as given.</summary>

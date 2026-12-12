@@ -49,7 +49,7 @@ sealed class Rig : IAsyncDisposable
         rig.started = [.. rig.Set()];
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
         {
-            Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { "config.changed@1", ConfigurationService.Rejected }, watches = true }),
+            Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { ConfigurationService.Changed, ConfigurationService.Rejected }, watches = true }),
         });
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Runtime.Consumer }) });
         return rig;
