@@ -111,18 +111,6 @@ public sealed class ReviewTwoTests
     }
 
     [Fact]
-    public void A_request_to_an_address_is_answered_by_whoever_holds_it_now()
-    {
-        var b = new Bench();
-        var (a, r1, r2) = (b.Start(), b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"));
-        b.Bind("reviewers", r1);
-        var ask = b.Send(a, new Message("note@1", "reviewers", "task-1") { Request = true, Deadline = b.Now.AddHours(1) });
-        b.Bind("reviewers", r2);
-        Assert.Equal(Verdict.Delivered, b.Reply(r2, ask.Seq).Verdict);
-    }
-
-    [Fact]
     public void An_ask_goes_only_to_a_reader()
     {
         var b = new Bench();

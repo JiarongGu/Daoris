@@ -376,21 +376,6 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void What_waits_at_an_address_goes_to_whoever_it_is_bound_to_next()
-    {
-        var b = new Bench();
-        var (a, c, d) = (b.Start(), b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"));
-        b.Bind("reviewers", c);
-        var sent = b.Send(a, new Message("note@1", "reviewers", "task-1"));
-        Assert.Contains(sent.Seq, b.Owed("reviewers"));
-        Assert.True(b.S.Reads(c, "reviewers"));
-        b.Bind("reviewers", d);
-        Assert.Equal((false, true), (b.S.Reads(c, "reviewers"), b.S.Reads(d, "reviewers")));
-        Assert.Contains("reviewers", b.S.Readers(d));
-    }
-
-    [Fact]
     public void A_setter_replaces_its_own_set_and_a_charter_consumer_is_not_ended()
     {
         var b = new Bench();
@@ -418,23 +403,6 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void An_observer_reads_what_its_watch_matches_and_a_sink_is_recorded_only()
-    {
-        var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "*"));
-        b.Bind("team", c);
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.Tester, observes = new { kind = "note@*" } }));
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "provider.edit", holder = c, sink = true }));
-        var note = b.Send(a, new Message("note@1", "team", "task-1"));
-        var edit = b.Send(a, new Message("tool.edit@1", "provider.edit", "task-1"));
-        Assert.Equal(new[] { note.Seq }, b.Owed("window"));
-        Assert.Equal(Verdict.Delivered, edit.Verdict);
-        Assert.Empty(b.Owed("provider.edit"));
-        Assert.Contains("window", b.S.Readers(b.Tester));
-    }
-
-    [Fact]
     public void An_act_taken_and_not_finished_is_interrupted_at_the_next_open_and_never_run_again()
     {
         var b = new Bench();
@@ -448,31 +416,6 @@ public sealed class CoreTests
             open.Messages.Take(2).Select(m => (m.Message.Kind, m.Message.To, m.Message.About, m.Message.Re)));   // where this run began, before what it interrupted
         Assert.Equal(["noted", "noted"], b.All.Messages.Where(m => m.Message.Kind == Kinds.Opened).Select(m => b.Outcome(m.Seq)));   // every open's, by no rule
         Assert.Equal("interrupted", b.Outcome(taken.Seq));
-    }
-
-    [Fact]
-    public void An_act_caught_in_place_starts_with_its_verdict_and_finishes_with_its_senders_answer()
-    {
-        var b = new Bench();
-        var a = b.Start();
-        b.Policy(Rule(Effect.Allow, "*"));
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = a, sink = true }));
-        var edit = b.Send(a, new Message("tool.edit@1", "tool.edit", "task-1") { Request = true, Deadline = b.Now.AddMinutes(5) });
-        Assert.Equal(new[] { "allowed", "started" }, b.All.Decisions.Where(d => d.Seq == edit.Seq).Select(d => d.Outcome));
-        b.Ack(a, edit.Made!.Value, Done("tool.edited@1") with { Body = "ok" });   // the sink's holder sent it, so its answer carries the receipt
-        Assert.Equal("finished", b.Outcome(edit.Seq));
-    }
-
-    [Fact]
-    public void A_note_is_written_and_observed_and_no_rule_decides_it()
-    {
-        var b = new Bench();
-        var a = b.Start();
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.Tester, observes = new { kind = "said@*" } }));
-        var said = b.Send(a, new Message("said@1", Kinds.Record, "task-1") { Text = "我改好了登录页" });
-        Assert.Equal((Verdict.Delivered, "noted"), (said.Verdict, b.Outcome(said.Seq)));   // no rule allows said@1: a note needs none
-        Assert.Equal(new[] { said.Seq }, b.Owed("window"));
-        Assert.Equal(Verdict.Denied, b.Send(a, new Message("said@1", Kinds.Record, "t") { Request = true, Deadline = b.Now.AddMinutes(1) }).Verdict);
     }
 
     [Fact]

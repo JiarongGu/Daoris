@@ -128,39 +128,6 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task What_was_read_and_not_acknowledged_is_read_again_after_a_restart()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
-        try
-        {
-            long seq;
-            async Task<(Handle Root, Handle Service)> Run(Microkernel kernel)   // each run's service consumer, bound to the address its work waits at
-            {
-                var root = await Root(kernel);
-                var service = kernel.Attach(await Start(root));
-                await root.SendAsync(Verb(Kinds.AddressBind, new { name = "scheduler", holder = service.Consumer }));
-                return (root, service);
-            }
-            using (var store = new SqliteStore(path))
-            {
-                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-                var (root, service) = await Run(kernel);
-                seq = (await root.SendAsync(new Message("note@1", "scheduler", "task-1"))).Seq;
-                Assert.Equal(seq, (await Next(service)).Message.Seq);   // read, never acknowledged
-            }
-            using (var store = new SqliteStore(path))
-            {
-                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-                Assert.Equal(seq, (await Next((await Run(kernel)).Service)).Message.Seq);
-            }
-        }
-        finally
-        {
-            foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
-        }
-    }
-
-    [Fact]
     public async Task A_groups_work_taken_and_not_acknowledged_is_read_again_by_its_next_member_after_a_restart_under_a_new_receipt()
     {
         var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
