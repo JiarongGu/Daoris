@@ -122,7 +122,7 @@ public sealed class SqliteStore : IStore
           answers INTEGER, expires INTEGER, ask_for INTEGER, origin TEXT, set_by INTEGER, retired INTEGER);
         CREATE TABLE IF NOT EXISTS groups (name TEXT PRIMARY KEY, kinds TEXT NOT NULL, watches INTEGER NOT NULL, lim INTEGER NOT NULL, lease INTEGER NOT NULL,
           cursor INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, maker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
+        CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
           deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
           taker INTEGER NOT NULL, until INTEGER NOT NULL);
@@ -148,7 +148,7 @@ public sealed class SqliteStore : IStore
                 });
             var groups = Rows("SELECT name, kinds, watches, lim, lease, cursor FROM groups", r => new Group(r.GetString(0),
                 [.. JsonSerializer.Deserialize<string[]>(r.GetString(1))!], r.GetInt64(2) != 0, (int)r.GetInt64(3), TimeSpan.FromMilliseconds(r.GetInt64(4)), r.GetInt64(5)));
-            var requests = Rows("SELECT seq, maker, about, pos, subject, deadline, holds, asking, lacking, taken FROM requests", r => new OpenRequest(r.GetInt64(0),
+            var requests = Rows("SELECT seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken FROM requests", r => new OpenRequest(r.GetInt64(0),
                 N(r, 1), N(r, 2), r.GetInt64(3), r.GetString(4), Time(r.GetInt64(5)), N(r, 6), [.. JsonSerializer.Deserialize<long[][]>(r.GetString(7))!.Select(p => (p[0], p[1]))],
                 [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetInt64(9) != 0));
             // a take as it was made (a renewal writes nothing), whether its message is a request read from the message
@@ -200,9 +200,9 @@ public sealed class SqliteStore : IStore
                     ("$kinds", JsonSerializer.Serialize(g.Kinds.ToArray())), ("$watches", g.Watches ? 1 : 0), ("$lim", g.Limit), ("$lease", (long)g.Lease.TotalMilliseconds),
                     ("$cursor", g.Cursor));
             foreach (var o in c.Opened)
-                Exec(tx, "INSERT OR REPLACE INTO requests(seq, maker, about, pos, subject, deadline, holds, asking, lacking, taken) "
-                    + "VALUES ($seq,$maker,$about,$pos,$subject,$deadline,$holds,$asking,$lacking,$taken)",
-                    ("$seq", o.Seq), ("$maker", o.Maker), ("$about", o.About), ("$pos", o.Pos), ("$subject", o.Subject), ("$deadline", Ms(o.Deadline)),
+                Exec(tx, "INSERT OR REPLACE INTO requests(seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken) "
+                    + "VALUES ($seq,$asker,$about,$pos,$subject,$deadline,$holds,$asking,$lacking,$taken)",
+                    ("$seq", o.Seq), ("$asker", o.Maker), ("$about", o.About), ("$pos", o.Pos), ("$subject", o.Subject), ("$deadline", Ms(o.Deadline)),
                     ("$holds", o.Holds), ("$asking", JsonSerializer.Serialize((o.Asking.IsDefault ? [] : o.Asking).Select(p => new[] { p.Rule, p.Level }))),
                     ("$lacking", JsonSerializer.Serialize(o.Lacking.IsDefault ? [] : o.Lacking.ToArray())), ("$taken", o.Taken ? 1 : 0));
             foreach (var seq in c.Closed) Exec(tx, "DELETE FROM requests WHERE seq=$seq", ("$seq", seq));
