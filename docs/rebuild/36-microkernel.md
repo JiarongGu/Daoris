@@ -92,8 +92,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   or a give-back that reaches a take past its lease ahead of the tick finds it released, as the tick would have left it,
   and neither revives it, answers it nor puts it back. A sender may attach a live object to a message
   (`Attachments.cs`; a stream, say), and a taker to an answer: kept in memory only, it is given to the reader whose take
-  of it the kernel accepts where it waits, never an observer, an answer's to the call it ends, and disposed when its
-  message ends first or the kernel stops (`38-hal-service.md`). An act caught in place (an address bound as a sink) is
+  of it the kernel accepts where it waits, never an observer, and taken back with a give-back for the next take, an
+  answer's to the call it ends, and disposed when its message ends first or the kernel stops (`38-hal-service.md`). An act caught in place (an address bound as a sink) is
   taken by the sink's holder as it is written, its verdict its permit; where the holder sent it, its send's answer
   carries the take's receipt (`Sent.Made`).
 - **A call** (`Handle.CallAsync`) sends a message and awaits its answer or the kernel's word on it (refused, timed out,

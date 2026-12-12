@@ -403,7 +403,7 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task An_attachment_stays_the_kernels_until_its_reader_takes_it_and_is_the_readers_from_then_on()
+    public async Task An_attachment_stays_the_kernels_until_its_reader_takes_it_comes_back_with_a_give_back_and_is_the_readers_once_taken()
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
@@ -423,7 +423,10 @@ public sealed class MicrokernelTests
         await clock.UntilWaiting(clock.Now + FakeClock.Retry, Patience.Token);   // its take refused, the read waits on
         store.Refuse = false;
         clock.Now += FakeClock.Retry;
-        Assert.Same(bytes, (await got.WaitAsync(Patience.Token))!.Attachment);   // still the kernel's to hand
+        var first = (await got.WaitAsync(Patience.Token))!;
+        Assert.Same(bytes, first.Attachment);   // still the kernel's to hand
+        await handleC.GiveBack(first.Receipt, clock.Now);
+        Assert.Same(bytes, (await Next(handleC)).Attachment);   // given back, the kernel's again: the next take brings it
         var note = new Message("write@1", "files", "task-2") { Key = "k" };
         Assert.Equal((await handleA.SendAsync(note)).Seq, (await handleA.SendAsync(note with { To = "window" }, again)).Seq);
         Assert.Equal(1, again.Times);   // a resend is the first send, and brings nothing to it

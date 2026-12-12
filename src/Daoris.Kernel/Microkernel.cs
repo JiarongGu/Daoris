@@ -195,7 +195,7 @@ public sealed class Microkernel : IAsyncDisposable
                     var outcome = Core.Step(state, command, now);
                     changes.Add(outcome.Changes);
                     stepped.Add((w, outcome));
-                    attachments.Stepped(attachment, outcome, last);
+                    attachments.Stepped(command, attachment, outcome, last);
                 }
                 if (!changes.Empty)
                 {
@@ -235,7 +235,7 @@ public sealed class Microkernel : IAsyncDisposable
             }
             try
             {
-                var theirs = attachments.Committed(state);
+                var theirs = attachments.Committed(state, changes);
                 var reads = new List<(Work.Reading Work, Read? Read)>();
                 foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
                     if (w is Work.Do { Caller: { } caller, Command: Command.Send }) waits.Called(caller, o);
@@ -335,7 +335,8 @@ public sealed class Handle : IAsyncDisposable
     public async Task<Sent> Acknowledge(long receipt, Message? answer = null, IDisposable? attachment = null) =>
         await Attached(attachment).Run(this, new Command.Ack(Consumer, receipt, answer), attachment).ConfigureAwait(false);
 
-    /// <summary>Ends a take, its message read again no sooner than the time given; a request taken is untaken, its deadline holding again.</summary>
+    /// <summary>Ends a take, its message read again no sooner than the time given; a request taken is untaken, its deadline holding again. What came beside
+    /// it goes back to the kernel's keeping once the give-back is in the record, for the next take: the reader no longer holds it.</summary>
     public async Task<Sent> GiveBack(long receipt, DateTimeOffset at) => await Attached().Run(this, new Command.GiveBack(Consumer, receipt, at)).ConfigureAwait(false);
 
     /// <summary>Renews a take's lease, <see cref="Lease"/> from now.</summary>
