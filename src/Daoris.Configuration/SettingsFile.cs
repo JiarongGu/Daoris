@@ -30,8 +30,9 @@ public sealed record Scope
 
     const string Workspaces = "workspaces", Repositories = "repositories", Rooms = "rooms", Grants = ".grants", Json = ".json";
 
-    readonly string at;
-    Scope(string folder, string name) => at = name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase)
+    /// <summary>The scope's name in the folder: `machine`, or `workspaces/w`, `repositories/r` or `rooms/m`.</summary>
+    public string Name { get; }
+    Scope(string folder, string name) => Name = name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase)
         ? throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected")
         : folder.Length == 0 ? name : $"{folder}/{name}";
     public static readonly Scope Machine = new("", "machine");
@@ -40,7 +41,7 @@ public sealed record Scope
     public static Scope Room(string name) => new(Rooms, name);
 
     /// <summary>The file's name under Daoris's home: the scope's settings, or the grants beside them.</summary>
-    public string File(bool grants) => $"{Folder}/{at}{(grants ? Grants : "")}{Json}";
+    public string File(bool grants) => $"{Folder}/{Name}{(grants ? Grants : "")}{Json}";
 
     /// <summary>The scope a file under Daoris's home is named for, and whether it is the grants, as <see cref="File"/> names them; none for any other
     /// name.</summary>

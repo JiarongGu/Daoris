@@ -13,6 +13,9 @@ public sealed record Place(string? Workspace = null, string? Repository = null, 
         if (Repository is not null) yield return Scope.Repository(Repository);
         if (Room is not null) yield return Scope.Room(Room);
     }
+
+    /// <summary>The place as a session's attribute `place` holds it: its scopes by name, widest first, the machine's left out.</summary>
+    public IEnumerable<string> Names => Scopes().Skip(1).Select(s => s.Name);
 }
 
 /// <summary>Where a resolved key was set: the file's name and the key's path in it.</summary>

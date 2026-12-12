@@ -15,11 +15,11 @@ actors: a consumer there is an id and its attributes, and Daoris's own services 
 by their attributes.
 
 ## Its shape
-- **One service.** A charter member, configuration's consumer, reads the kinds it serves (`config.session.*`,
-  `config.write@1`) through a group of its own, `config` (note 40); never `config.*`, which would match what
-  configuration itself sends (`config.loaded@1`, `config.ask@1`). It opens every session's consumer, sets its
-  attributes, registers the rules its settings compile to, and joins each session to the groups it serves. The runtime
-  asks it for a session; nothing else reads the settings.
+- **One service.** A charter member, configuration's consumer, reads the kinds it serves through a group of its own,
+  `config` (note 40), each kind coming with the slice that serves it (`config.session.*` with slice 4, `config.write@1`
+  with slice 8); never `config.*`, which would match what configuration itself sends (`config.loaded@1`,
+  `config.ask@1`). It opens every session's consumer, sets its attributes, registers the rules its settings compile to,
+  and joins each session to the groups it serves. The runtime asks it for a session; nothing else reads the settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
   role, each key's origin), the compiler (a profile into one rule set) and the charter (fixed) are functions with no
   bus, tested alone.
@@ -58,22 +58,35 @@ by their attributes.
   what was written stays as written.
 
 ## Sessions
-- **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id and its attempt, and its role and
-  place (a workspace, and a repository or a room, never both: prepare refuses a place that names both). A resend is
-  recognised by the session's id and attempt, and opens no second consumer. Configuration resolves the profile,
-  registers its rule set if no session carries that profile yet, opens the session's consumer (one per attempt; it
-  lives one run), sets `kind=agent`, `role`, `place`, `session`, `provider` (from the cast) and `profile`,
-  joins it to the queues the role serves, groups that read the role's work kinds, and replies with the consumer's id,
-  what is given (harness mode, doors,
-  environment, cast) and the two hashes. The runtime, Daoris's own code, is given that consumer's handle by the wiring,
-  by its id (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the
-  prepare) the kernel refuses late (its request ended first: the runtime's call cancelled, or its asker ended) reaches
-  no one, and configuration, its answer refused, ends the consumer. Which of two cases ends the consumer is slice 4's
-  to settle: the reply to a resend refused after an earlier reply was read (a resend reuses the attempt's consumer,
-  which the runtime then holds), and a reply accepted but never read (its consumer has no handle attached).
-- **Release.** `config.session.release@1` ends the consumer it opened, and its profile with it (a set no live session
-  carries is retired). A queue is a group, which outlives its members: what is put there while it has none waits for
-  the next session configuration joins to it, which reads what waited.
+- **Prepare.** The runtime sends `config.session.prepare@1`, its attributes the logical session's id (`session`) and
+  its attempt (`attempt`, a number), and its role (`role`) and place (`workspace`, and `repository` or `room`, never
+  both: prepare refuses a place that names both, as it refuses one that lacks its session, attempt or role, answering
+  `config.refused@1` with a sentence). A resend is recognised by the session's id and attempt, and opens no second
+  consumer. Configuration resolves the profile from the files its start kept, registers its rule set if no live session
+  carries that profile yet, opens the session's consumer as its own child (one per attempt; it lives one run), with
+  `kind=agent`, `role`, `place` (its scopes by name, widest first, the machine's left out: `workspaces/w`,
+  `repositories/r`), `session`, `provider` (from the cast, where it names one) and `profile` (the profile hash), joins
+  it to the queues the role serves, groups that read the role's work kinds (slice 9), and replies
+  `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast), the two
+  hashes and the revision. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
+  (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the prepare) the
+  kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
+  configuration, its answer refused, ends the consumer, unless a reply of that attempt was accepted before. Slice 4
+  settled the two cases that leaves, and both keep the consumer:
+  - the reply to a resend, refused after an earlier reply was read: the earlier reply handed the consumer to the
+    runtime, which may hold its handle and run the session under it; the refusal says only that the runtime stopped
+    waiting for a second answer;
+  - a reply accepted but never read: configuration cannot tell it from one read, since the kernel tells no one whether
+    an answer was read or a handle attached, and a timer would end a session whose attach is only slow. The runtime
+    learns what it missed by sending again, which is answered alike, and ends what it prepared by its release; at the
+    latest the consumer ends with configuration's at the run's end.
+
+  A prepare after its attempt's consumer ended (its first reply refused) is a first prepare: one consumer per attempt
+  lives at a time.
+- **Release.** `config.session.release@1` (the session's id and attempt) ends the consumer it opened, and its profile
+  with it (a set no live session carries is retired), answered `config.session.released@1`; one naming no attempt
+  prepared is refused `config.refused@1`. A queue is a group, which outlives its members: what is put there while it
+  has none waits for the next session configuration joins to it, which reads what waited.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
   is handed (cast, env). A given change registers no rule.
 
@@ -90,12 +103,13 @@ by their attributes.
   configuration's group `config.asks` reads. Today they
   are the Hal service and configuration; each later one joins the same way when its layer is built: the runtime (layer
   3), and the window's entry (the surface), where root is judged: what comes through it is root and passes. Until the
-  window is built, slices 7 and 8 test with a stand-in entry. The charter names no actor (Actors, above). The kernel's
+  window is built, slices 7 and 8 test with a stand-in entry; until the runtime is, slice 4 tests with a stand-in
+  runtime, each a member of a test charter after the fixed ones. The charter names no actor (Actors, above). The kernel's
   retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first), which makes the Hal service's
   consumer, then configuration's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
-  `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config.asks`, a taking group on `gate.ask`, and with
-  slice 4 `config`, on the kinds it serves: until then a request of those kinds is refused `unread`). Configuration
+  `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
+  and `config.asks`, a taking group on `gate.ask`). Configuration
   (`ConfigurationService.OpenAsync`) takes its write lease on `settings` under Daoris's home through the Hal service,
   making the folder on a first run (its watch comes with slice 6), reads every settings file there (an empty folder is
   the defaults; a file that does not parse is told `config.rejected@1` with its sentence, and with no file good before
@@ -127,8 +141,8 @@ rejection, an ask, its answer and its grant are linked by what each follows from
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
 service, which references the kernel and Hal's protocol) and its tests, which start the Hal service as the surface
-will. Its message kinds move into a protocol project when a caller outside it comes (the runtime, layer 3), as Hal's
-did.
+will. Its message kinds and the prepare reply's shape (`Given`) move into a protocol project when a caller outside it
+comes (the runtime, layer 3), as Hal's did.
 
 ## Slices
 1. The kernel: nothing. A maker's seat was built and removed on 2026-12-12 (D25's note): the wiring attaches a
@@ -142,6 +156,10 @@ did.
    and leaves out a file named as no scope's is; every ask `config.asks` takes is answered `refuse` (`config.answer@1`,
    its text saying asks come later), so the held message's maker is told `kernel.refused`, until slice 7.
 4. Prepare and release: the consumer per attempt, its attributes, the open profile's rule set, its id in the reply.
+   Built 2026-12-13: `Sessions` and `Compiler` in `Daoris.Configuration`, and the group `config` on
+   `config.session.*`; any other request it reads is refused `config.refused@1`. The compiler holds so far what the
+   defaults need: `full` an allow of everything else, `restricted` nothing, so a restricted profile registers no set;
+   the doors come with slice 5.
 5. Doors in full and restricted mode; a restricted session's ask refused.
 6. A change while running.
 7. Asks to root, and "always".

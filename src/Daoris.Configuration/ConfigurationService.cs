@@ -5,35 +5,42 @@ using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
-/// <summary>Configuration on the bus (note 39), a charter member. At its start it declares and joins its group `config.asks`, which takes the kernel's one
-/// ask, takes its write lease on its folder under Daoris's home through the Hal service, loads every settings file there and tells what it loaded; then it
-/// serves, answering every ask no until asks to root come (slice 7).</summary>
+/// <summary>Configuration on the bus (note 39), a charter member. At its start it declares and joins its groups, `config` on the requests it serves and
+/// `config.asks`, which takes the kernel's one ask, takes its write lease on its folder under Daoris's home through the Hal service, loads every settings
+/// file there and tells what it loaded; then it serves: the sessions' prepares and releases, and every ask answered no until asks to root come (slice 7).</summary>
 public sealed class ConfigurationService
 {
-    public const string Asks = "config.asks";
+    public const string Requests = "config", Asks = "config.asks";
     public const string Loaded = "config.loaded@1", Rejected = "config.rejected@1", Answer = "config.answer@1";
+    /// <summary>The runtime's requests, each carrying its session's id (`session`, a text) and attempt (`attempt`, a number), a prepare its role and its
+    /// place (`role`, `workspace`, and `repository` or `room`); and their answers: prepared, its body <see cref="Given"/>; released; or refused, its text
+    /// the sentence.</summary>
+    public const string Prepare = "config.session.prepare@1", Release = "config.session.release@1", Prepared = "config.session.prepared@1",
+        Released = "config.session.released@1", Refused = "config.refused@1";
 
     /// <summary>What every ask is answered with until then.</summary>
     public const string Later = "asks come later: until then configuration answers every ask no";
 
     readonly Handle handle;
     readonly ILease lease;
+    readonly Sessions sessions;
 
-    /// <summary>What was loaded, the files in force and their revision, for prepare (slice 4) to resolve a profile from and name in its reply.</summary>
+    /// <summary>What was loaded, the files in force and their revision, which a prepare resolves its profile from and names in its reply.</summary>
     readonly IReadOnlyList<SettingsFile> settings;
     readonly string revision;
 
     ConfigurationService(Handle handle, ILease lease, IReadOnlyList<SettingsFile> settings, string revision) =>
-        (this.handle, this.lease, this.settings, this.revision) = (handle, lease, settings, revision);
+        (this.handle, this.lease, this.settings, this.revision, sessions) = (handle, lease, settings, revision, new Sessions(handle));
 
-    /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its group declared, as at every
+    /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
     /// start, and joined; its lease on the settings folder, which a first run makes; each settings file there read, one that does not parse told
     /// `config.rejected@1` (its subject the file, its text the sentence) and read as absent; then `config.loaded@1` told, with each file loaded by
-    /// its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. <paramref name="lease"/> is how long a take of its group
+    /// its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. <paramref name="lease"/> is how long a take of its groups
     /// holds unrenewed and how soon Hal must take its lease's open; <paramref name="clock"/> is the kernel's. A declaration, a join or a tell the gate
     /// refuses, or a lease Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock)
     {
+        await handle.DeclareAndJoinAsync(Requests, ["config.session.*"], 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], 1, lease).ConfigureAwait(false);
         var folder = $"{home.TrimEnd('/')}/{Scope.Folder}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
@@ -79,8 +86,9 @@ public sealed class ConfigurationService
         return paths;
     }
 
-    /// <summary>Serves until the handle's reads end, then lets its lease go. Every ask its group takes is answered no with <see cref="Later"/>, so the held
-    /// message's maker reads it refused; anything else it reads is acknowledged.</summary>
+    /// <summary>Serves until the handle's reads end, one request at a time, then lets its lease go. A prepare or a release is the sessions'; every ask is
+    /// answered no with <see cref="Later"/>, so the held message's maker reads it refused; any other request is refused, and anything else read is
+    /// acknowledged.</summary>
     public async Task RunAsync()
     {
         using (lease)
@@ -89,11 +97,17 @@ public sealed class ConfigurationService
                 var m = read.Message.Message;
                 try
                 {
-                    await handle.Acknowledge(read.Receipt, read.Request && m.Kind == Kinds.Ask
+                    if (!read.Request) await handle.Acknowledge(read.Receipt).ConfigureAwait(false);
+                    else if (m.Kind == Prepare) await sessions.PrepareAsync(read, settings, revision).ConfigureAwait(false);
+                    else if (m.Kind == Release) await sessions.ReleaseAsync(read).ConfigureAwait(false);
+                    else await handle.Acknowledge(read.Receipt, m.Kind == Kinds.Ask
                         ? new Message(Answer, m.Subject) { Attrs = Attrs.None.With("answer", "refuse"), Text = Later }
-                        : null).ConfigureAwait(false);
+                        : Refusal(m, "configuration does not serve it")).ConfigureAwait(false);
                 }
                 catch (Exception) { }   // one refused (the record, the handle detached, the kernel stopped) is its own
             }
     }
+
+    /// <summary>A request refused: its kind and why, in one sentence.</summary>
+    internal static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
 }

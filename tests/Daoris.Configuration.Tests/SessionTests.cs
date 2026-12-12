@@ -2,13 +2,12 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
 using Xunit;
+using static Daoris.Configuration.ConfigurationService;
 
 namespace Daoris.Configuration.Tests;
 
 public sealed class SessionTests
 {
-    const string Prepare = "config.session.prepare@1", Release = "config.session.release@1", Prepared = "config.session.prepared@1",
-        Released = "config.session.released@1", Refused = "config.refused@1";
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
 
     [Theory]
