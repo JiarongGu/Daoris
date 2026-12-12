@@ -4,13 +4,15 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Kernel;
 
-/// <summary>What the loop hands the core: a send through a seat, a reader done with a message or giving it back, and time passing.</summary>
+/// <summary>What the loop hands the core: a send through a seat, a reader done with a message or giving it back, a take whose seat left (the loop's own),
+/// and time passing.</summary>
 public abstract record Command
 {
     public sealed record Send(long From, Message Message) : Command;
     public sealed record Ack(long Principal, string Reader, long Seq) : Command;
     public sealed record Nack(long Principal, string Reader, long Seq, DateTimeOffset? At = null) : Command;
     public sealed record Take(long Principal, string Reader, long Seq) : Command;
+    public sealed record Interrupt(string Reader, long Seq) : Command;
     public sealed record Tick : Command;
 }
 
@@ -114,6 +116,7 @@ public static partial class Core
             Command.Ack ack => Settle(s, x, ack.Principal, ack.Reader, ack.Seq, now, done: true),
             Command.Nack nack => Settle(s, x, nack.Principal, nack.Reader, nack.Seq, now, done: false, nack.At),
             Command.Take take => Take(s, x, take.Principal, take.Reader, take.Seq, now),
+            Command.Interrupt cut => Cut(s, x, cut.Reader, cut.Seq, now),
             _ => Tick(s, x, now),
         };
         return new(x, sent);
@@ -135,7 +138,7 @@ public static partial class Core
                 Put(s, x, a with { Parent = null, Attrs = attrs, Started = a.Ended is null ? a.Started : now, Ended = null });
         }
         Apply(s, charter);
-        foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList()) Interrupt(s, x, r, now);
+        foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList()) Interrupt(s, x, r, now, "the kernel stopped while it was being carried out");
         foreach (var a in s.Principals.Values.Where(a => a.Ended is null && a.Name is null).OrderBy(a => a.Id).ToList())
             if (s.Live(a.Id)) End(s, x, a.Id, "interrupted", now);
         return x;
@@ -593,6 +596,8 @@ public static partial class Core
             var back = row with { Attempts = row.Attempts + 1, NextAt = at };   // when to hand it over again is the reader's to say
             lane[seq] = back;
             x.Pending.Add(back);
+            // a request given back is untaken: read again, its deadline holding again
+            if (s.Requests.TryGetValue(seq, out var r) && r.Taken && r.Holder == reader) Mark(s, x, r with { Taken = false }, now, "given_back");
         }
         return null;
     }
@@ -610,19 +615,29 @@ public static partial class Core
         return new Sent(seq, Verdict.Delivered);
     }
 
-    static void Take(State s, Changes x, OpenRequest open, DateTimeOffset now)
+    static void Take(State s, Changes x, OpenRequest open, DateTimeOffset now) => Mark(s, x, open with { Taken = true }, now, "started");
+
+    /// <summary>A request taken or given back: written, and its take's start or end recorded.</summary>
+    static void Mark(State s, Changes x, OpenRequest r, DateTimeOffset now, string outcome)
     {
-        var taken = open with { Taken = true };
-        s.Requests[open.Seq] = taken;
-        x.Opened.Add(taken);
-        Fact(x, open.Seq, now, "started", Verdict.Delivered);
+        s.Requests[r.Seq] = r;
+        x.Opened.Add(r);
+        Fact(x, r.Seq, now, outcome, Verdict.Delivered);
     }
 
-    /// <summary>An act the kernel stopped under: closed, owed to its reader no more, recorded as interrupted, its asker told.</summary>
-    static void Interrupt(State s, Changes x, OpenRequest r, DateTimeOffset now)
+    /// <summary>A take whose seat left while its principal lives: interrupted, never handed to another, since its act may have started.</summary>
+    static Sent? Cut(State s, Changes x, string reader, long seq, DateTimeOffset now)
+    {
+        if (s.Requests.TryGetValue(seq, out var r) && r.Taken && r.Holder == reader) Interrupt(s, x, r, now, "its taker's seat left");
+        return null;
+    }
+
+    /// <summary>An act whose taker went (the kernel stopped, its seat left, its principal ended): closed, owed to its reader no more, recorded as interrupted,
+    /// its asker told.</summary>
+    static void Interrupt(State s, Changes x, OpenRequest r, DateTimeOffset now, string reason)
     {
         Close(s, x, r.Seq);
-        Fact(x, r.Seq, now, "interrupted", Verdict.Denied, reason: "the kernel stopped while it was being carried out");
+        Fact(x, r.Seq, now, "interrupted", Verdict.Denied, reason: reason);
         TellAsker(s, x, Kinds.Interrupted, r, now);
     }
 }

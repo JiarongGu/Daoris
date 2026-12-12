@@ -200,9 +200,9 @@ ends, the service waits for the acts in flight, then ends all it holds (sections
     its asker passes by. The inbox's reader handles such a row itself once it reads it, taking no place (only a row with
     no sender, of that kind, carrying `principal`): the groups and trees that principal opened or started leave the table
     as the row is read and are disposed off the reader, each tree's `proc.ended@1` (`Killed`) following, and the row is settled.
-  - A start is always answered. The take's token fires also when Hal's own seat leaves with the request still open, so a
-    start does not read it; where the request truly ended, the kernel refuses the reply and disposes its streams, which
-    releases the tree. The tree is held before the answer, so a principal's end or the stop still reaches it; once the
+  - A start is always answered. When Hal's own seat leaves, each act it took is interrupted (D26), its asker told
+    `kernel.interrupted`, never handed to another, and the take's token fires; a start does not read the token: the
+    kernel refuses its reply and disposes its streams, which releases the tree. The tree is held before the answer, so a principal's end or the stop still reaches it; once the
     reply is sent, the act is told whether it was delivered (a send that throws counts as not): a start's tree's exit is then
     awaited, or the tree forgotten (out of the table, disposed, no end told), and an open's group is forgotten where its reply was
     not delivered. A whole write, its content's copy included, and a delete are bounded by the take's token, and one it

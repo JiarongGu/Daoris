@@ -14,7 +14,7 @@ public sealed record PendingRow(string Reader, long Seq, int Attempts = 0, DateT
 
 /// <summary>A request not yet ended: who asked (none where it is the kernel's ask), whose it is to answer, by when it must be taken; for an ask, the message
 /// it holds, the rules its holder is asked for, and the levels of the chain no rule allowed; and whether it is taken (its act started, so its deadline no
-/// longer ends it and a restart interrupts it).</summary>
+/// longer ends it, and a restart, its taker's seat leaving or its taker's end interrupts it; given back, it is untaken).</summary>
 public sealed record OpenRequest(long Seq, long? Asker, string Holder, string Subject, DateTimeOffset Deadline, long? Holds = null,
     ImmutableArray<long> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, ImmutableArray<long> AskedAt = default);
 

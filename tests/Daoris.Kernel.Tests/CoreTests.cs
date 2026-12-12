@@ -173,6 +173,44 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void A_request_given_back_is_untaken_read_again_and_past_its_deadline_times_out()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, "*"));
+        var seq = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
+        b.Step(new Command.Take(c, Boxes.Of(c), seq));
+        b.Step(new Command.Nack(c, Boxes.Of(c), seq));
+        Assert.Equal(b.Now.AddMinutes(5), b.S.NextDue(b.Now));   // untaken: its take-by time holds again
+        b.Step(new Command.Take(c, Boxes.Of(c), seq));
+        Assert.Equal(["allowed", "started", "given_back", "started"], b.All.Decisions.Where(d => d.Seq == seq).Select(d => d.Outcome));
+        b.Step(new Command.Nack(c, Boxes.Of(c), seq));
+        b.Pass(TimeSpan.FromMinutes(5));
+        Assert.Equal(seq, b.To(Boxes.Of(a), Kinds.TimedOut).Single().Message.Cause);
+        Assert.Empty(b.S.Requests);
+    }
+
+    [Fact]
+    public void A_request_taken_by_a_principal_that_ends_is_interrupted_whether_read_at_its_box_or_at_an_address_bound_to_it()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, "*"));
+        b.Bind("reviewers", c);
+        long Taken(string at)
+        {
+            var seq = b.Send(a, new Message("note@1", at, "task-1") { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
+            b.Step(new Command.Take(c, at, seq));
+            return seq;
+        }
+        var (own, bound) = (Taken(Boxes.Of(c)), Taken("reviewers"));
+        b.Send(b.Tester, Verb(Kinds.PrincipalEnd, new { principal = c }));
+        Assert.Empty(b.S.Requests);
+        Assert.Equal([own, bound], b.To(Boxes.Of(a), Kinds.Interrupted).Select(m => m.Message.Cause!.Value));   // its act may have started: never ended for another
+        Assert.Equal(["interrupted", "interrupted"], new[] { own, bound }.Select(b.Outcome));
+    }
+
+    [Fact]
     public void A_timer_waits_for_its_time_and_is_judged_again_when_it_fires()
     {
         var b = new Bench();

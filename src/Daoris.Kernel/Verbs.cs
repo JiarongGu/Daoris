@@ -54,15 +54,16 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A principal ends, and with it its helpers, the requests it holds (their askers told), the requests it asked (their takers told), what it left waiting; its
-    /// parent is told.</summary>
+    /// <summary>A principal ends, and with it its helpers, the requests it holds (their askers told: interrupted where it took them, at its box or at an
+    /// address bound to it), the requests it asked (their takers told), what it left waiting; its parent is told.</summary>
     static void End(State s, Changes x, long id, string reason, DateTimeOffset now)
     {
         foreach (var child in s.Principals.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
         var principal = s.Principals[id];
         Put(s, x, principal with { Ended = now });
         var box = Boxes.Of(id);
-        foreach (var r in s.Requests.Values.Where(r => r.Holder == box || r.Asker == id).OrderBy(r => r.Seq).ToList())
+        bool Took(OpenRequest r) => r.Taken && s.Reads(id, r.Holder);   // its act may have started: never handed to another
+        foreach (var r in s.Requests.Values.Where(r => r.Holder == box || r.Asker == id || Took(r)).OrderBy(r => r.Seq).ToList())
         {
             if (!s.Requests.ContainsKey(r.Seq)) continue;
             if (r.Holds is { } held && s.Held.TryGetValue(held, out var waiting))
@@ -70,6 +71,7 @@ public static partial class Core
                 Drop(s, x, waiting, "unanswered", now, $"{r.Holder} ended");
                 Notify(s, x, Kinds.Ended, waiting, now);
             }
+            else if (Took(r)) Interrupt(s, x, r, now, $"{box}, its taker, ended");
             else if (r.Holder != box) Abandon(s, x, r, now);
             else
             {

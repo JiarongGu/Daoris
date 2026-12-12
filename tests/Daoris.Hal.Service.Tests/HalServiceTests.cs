@@ -299,7 +299,7 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task An_act_taken_before_hals_seat_leaves_is_still_answered()
+    public async Task An_act_taken_when_hals_seat_leaves_is_interrupted_and_a_starts_tree_is_released()
     {
         var held = new Held(new MemoryFiles());
         Loose loose = null!;
@@ -309,14 +309,13 @@ public sealed class HalServiceTests
         var writing = await held.Next();
         await loose.Began.WaitAsync(Patience.Token);
         await rig.HalSeat.DisposeAsync();
+        Assert.Equal(Fault.Interrupted, (await write.WaitAsync(Patience.Token)).Fault);   // each may have started: no one else takes it
+        Assert.Equal(Fault.Interrupted, (await start.WaitAsync(Patience.Token)).Fault);
         var fired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using (writing.Token.Register(() => fired.TrySetResult())) await fired.Task.WaitAsync(Patience.Token);   // the seat left: each take's token fired, each request still open
+        using (writing.Token.Register(() => fired.TrySetResult())) await fired.Task.WaitAsync(Patience.Token);   // the seat left: each take's token fired
         writing.LetGo();
         loose.LetGo();
-        using var streams = (await start.WaitAsync(Patience.Token)).Value!.Streams!;
-        var cut = await write.WaitAsync(Patience.Token);
-        Assert.Equal(Fault.Busy, cut.Fault);
-        Assert.Contains("sending it again finishes it", cut.Reason);
+        Assert.Equal(ExitKind.Killed, (await (await loose.Next()).Exited.WaitAsync(Patience.Token)).Kind);   // its reply refused, its streams disposed
     }
 
     [Fact]

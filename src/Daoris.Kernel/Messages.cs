@@ -43,7 +43,8 @@ public sealed record Delivery(string Reader, Stored Message, int Attempt);
 public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reason, IDisposable? Attachment);
 
 /// <summary>A request its reader took, which its deadline no longer ends: what its sender attached, the reader's from now on, and a token that fires when
-/// the request ends without this reader's answer (withdrawn, or its sender ended), the reader's seat leaves, its principal ends or the kernel stops.</summary>
+/// the request ends without this reader's answer (withdrawn, or its sender ended), the reader's seat leaves or its principal ends (each interrupts the
+/// request), or the kernel stops.</summary>
 public sealed record Taken(Stored Request, IDisposable? Attachment, CancellationToken Ended);
 
 /// <summary>The kernel's own kinds: its verbs (sent to `kernel`) and its notices (sent by it).</summary>

@@ -146,6 +146,8 @@ public sealed class Microkernel : IAsyncDisposable
                 }
             try
             {
+                // the takes whose seats left, stepped again in each batch until one with them is written
+                foreach (var (reader, seq) in waits.Cut) changes.Add(Core.Step(state, new Command.Interrupt(reader, seq), now).Changes);
                 foreach (var d in batch.OfType<Work.Do>())
                 {
                     if (waits.Gone(d.Command, d.Settles)) continue;
@@ -160,6 +162,7 @@ public sealed class Microkernel : IAsyncDisposable
                     store.Commit(changes);
                     refused = false;
                 }
+                waits.Cut.Clear();
             }
             catch (Exception e)
             {
@@ -240,7 +243,7 @@ public sealed class Microkernel : IAsyncDisposable
 
     void Arm(DateTimeOffset now)
     {
-        var wait = state.NextDue(now) is { } due ? due - now : Nap;
+        var wait = waits.Cut.Count > 0 ? TimeSpan.Zero : state.NextDue(now) is { } due ? due - now : Nap;   // a take cut after its batch: the next batch's
         wait = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > Nap ? Nap : wait;
         timer.Change(refused && wait < retry ? retry : wait, Timeout.InfiniteTimeSpan);
     }
@@ -295,7 +298,7 @@ public sealed class Seat : IAsyncDisposable
     /// <summary>Settles a message; returns what its sender attached, the reader's now (none where it was taken, or this reader is not the one it was sent to).</summary>
     public async Task<IDisposable?> Done(Delivery d) => (await kernel.Run(new Command.Ack(Principal, d.Reader, d.Message.Seq)).ConfigureAwait(false)).Given;
 
-    /// <summary>Gives a message back: it is handed over again at the time given, or at once.</summary>
+    /// <summary>Gives a message back: it is handed over again at the time given, or at once; a request taken is untaken, its deadline holding again.</summary>
     public Task GiveBack(Delivery d, DateTimeOffset? at = null) => kernel.Run(new Command.Nack(Principal, d.Reader, d.Message.Seq, at));
 
     /// <summary>Takes a request it was handed before acting on it, once the start is in the record; none where the kernel refuses the take.</summary>

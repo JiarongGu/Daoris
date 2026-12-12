@@ -131,7 +131,7 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task An_act_a_reader_took_is_never_handed_out_again_and_a_restart_interrupts_it()
+    public async Task A_take_whose_seat_leaves_is_interrupted_at_once_and_one_still_taken_at_a_stop_at_the_next_open()
     {
         var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
         try
@@ -146,12 +146,13 @@ public sealed class MicrokernelTests
                 await Allow(root, "act@1");
                 var from = kernel.Attach(asker);
                 var seat = kernel.Attach(doer);
-                seq = (await from.SendAsync(new Message("act@1", Boxes.Of(doer), "task-1") { Request = true, Deadline = clock.Now.AddHours(1) })).Seq;
+                var left = from.CallAsync(new Message("act@1", Boxes.Of(doer), "task-1") { Request = true, Deadline = clock.Now.AddHours(1) });
                 Assert.NotNull(await seat.Take(await seat.Inbox.ReadAsync(Patience.Token)));
-                await seat.DisposeAsync();   // the doer's seat goes with its act unfinished
+                await seat.DisposeAsync();   // the doer's seat goes with its act unfinished, the doer live
+                Assert.Equal(Kinds.Interrupted, (await left.WaitAsync(Patience.Token)).Word);   // it may have started: no one else takes it
                 var again = kernel.Attach(doer);
-                var marker = (await from.SendAsync(new Message("act@1", Boxes.Of(doer), "task-1b") { Request = true, Deadline = clock.Now.AddHours(1) })).Seq;
-                Assert.Equal(marker, (await again.Inbox.ReadAsync(Patience.Token)).Message.Seq);   // the taken act is not handed out again
+                seq = (await from.SendAsync(new Message("act@1", Boxes.Of(doer), "task-2") { Request = true, Deadline = clock.Now.AddHours(1) })).Seq;
+                Assert.Equal(seq, (await again.Take(await again.Inbox.ReadAsync(Patience.Token)))!.Request.Seq);   // the one interrupted is not handed out
             }
             using (var store = new SqliteStore(path))
             {

@@ -7,11 +7,16 @@ namespace Daoris.Kernel;
 /// replaces it.</summary>
 sealed class Waits
 {
-    static readonly FrozenSet<string> Notices = new[] { Kinds.Refused, Kinds.TimedOut, Kinds.Ended, Kinds.Released }.ToFrozenSet(StringComparer.Ordinal);
+    static readonly FrozenSet<string> Notices = new[] { Kinds.Refused, Kinds.TimedOut, Kinds.Ended, Kinds.Released, Kinds.Interrupted }
+        .ToFrozenSet(StringComparer.Ordinal);
 
     readonly HashSet<(string Reader, long Seq)> settling = [];
     readonly Dictionary<long, Caller> calls = [];
     readonly Dictionary<long, Taker> takes = [];
+
+    /// <summary>The takes ended here, for the loop to interrupt in the next batch written (<see cref="Command.Interrupt"/>): an act whose seat left may have
+    /// started, so it is never handed to another. One its principal's end or the kernel's open interrupted already is interrupted no further.</summary>
+    public List<(string Reader, long Seq)> Cut { get; } = [];
 
     /// <summary>Whether a command, just before its step, is the loop's settling of a row about a call that ended first (its seat left): it is not stepped,
     /// and the row stays owed, a plain message to the principal's next seat. A take's notice is settled still: its token has fired.</summary>
@@ -51,6 +56,9 @@ sealed class Waits
                 theirs.Remove((t.Reader, t.Seq), out given);
                 takes[t.Seq] = take;
                 if (!seats.Contains(take.Seat)) Interrupt(s => s == take.Seat, "its seat left");
+                break;
+            case Command.Nack n when outcome.Changes.Opened.Exists(r => r.Seq == n.Seq && !r.Taken):
+                takes.Remove(n.Seq);   // given back: no longer this reader's take, and nothing of it fires
                 break;
             case Command.Ack a:
                 var done = outcome.Changes.Done.Contains((a.Reader, a.Seq));
@@ -121,7 +129,7 @@ sealed class Waits
     }
 
     /// <summary>The waits of the seats a predicate picks (one that left, those of a principal ended, every one where the kernel stopped): a call ends
-    /// interrupted, a take's token fires.</summary>
+    /// interrupted, a take's token fires and the take is cut.</summary>
     public void Interrupt(Func<Seat, bool> whose, string reason)
     {
         foreach (var (seq, call) in calls.Where(p => whose(p.Value.Seat)).ToList())
@@ -133,6 +141,7 @@ sealed class Waits
         {
             takes.Remove(seq);
             take.Fire();
+            Cut.Add((take.Reader, seq));
         }
     }
 
