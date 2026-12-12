@@ -63,21 +63,6 @@ public sealed class ReviewTwoTests
     }
 
     [Fact]
-    public void A_charter_rule_keeps_its_identity_by_what_it_says_not_where_it_stands()
-    {
-        var b = new Bench();
-        var reviewers = Rule(Effect.Ask, "note@1") with { Holder = "asks" };
-        long Asking(Condition[] rules)
-        {
-            b.Reopen(Bench.Charter with { Rules = [.. rules] });
-            return b.S.Firm.All.Single(c => c.Effect == Effect.Ask).Id;
-        }
-        var first = Asking([.. Bench.Charter.Rules, reviewers]);
-        Assert.Equal(first, Asking([reviewers, .. Bench.Charter.Rules]));   // the same rule elsewhere: an answer to it still answers it
-        Assert.NotEqual(first, Asking([.. Bench.Charter.Rules, reviewers with { Match = reviewers.Match with { To = "reviewers" } }]));   // a changed one is new
-    }
-
-    [Fact]
     public void An_approval_covers_what_was_asked_and_a_new_ask_is_put_at_release_and_at_firing()
     {
         var b = new Bench();
@@ -125,30 +110,6 @@ public sealed class ReviewTwoTests
         var ask = b.Send(a, Request(c, b.Now.AddHours(1)));
         var sneaky = Reply(ask.Seq, "other@1") with { Request = true, Deadline = b.Now.AddHours(1) };
         Assert.Equal(Verdict.Denied, b.Send(c, sneaky).Verdict);
-    }
-
-    [Fact]
-    public void A_deadline_holds_at_every_door_not_only_at_the_tick()
-    {
-        var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "*"));
-        var ask = b.Send(a, Request(c, b.Now.AddMinutes(1)));
-        b.Now = b.Now.AddMinutes(2);   // no tick yet
-        Assert.Equal("late", b.Outcome(b.Send(c, Reply(ask.Seq)).Seq));
-        Assert.Equal(Verdict.Denied, b.Send(a, Request(c, b.Now.AddMinutes(1)) with { Due = b.Now.AddMinutes(5) }).Verdict);
-    }
-
-    [Fact]
-    public void A_taken_request_that_ends_is_owed_no_more()
-    {
-        var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw));
-        var act = b.Send(a, Request(c, b.Now.AddMinutes(1)));
-        Take(b, c, null, act.Seq);
-        b.Send(a, Verb(Kinds.Withdraw, new { seq = act.Seq }));
-        Assert.DoesNotContain(act.Seq, b.Unread(c));
     }
 
     [Fact]

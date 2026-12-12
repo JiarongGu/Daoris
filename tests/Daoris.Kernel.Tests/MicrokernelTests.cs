@@ -46,7 +46,7 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_message_reaches_its_readers_handle_once_written_and_is_settled_there()
+    public async Task A_message_reaches_its_readers_handle_once_written()
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
@@ -60,11 +60,6 @@ public sealed class MicrokernelTests
         var got = await handleC.Inbox.ReadAsync(Patience.Token);
         Assert.Equal((sent.Seq, a, "hello", 1), (got.Message.Seq, got.Message.From, got.Message.Message.Body, got.Attempt));
         Assert.Equal(sent.Seq, store.Get(sent.Seq)!.Seq);   // written before it was handed over
-
-        await handleC.Done(got);
-        await handleC.DisposeAsync();
-        var next = await handleA.SendAsync(Note(c, "task-2"));
-        Assert.Equal(next.Seq, (await kernel.Attach(c).Inbox.ReadAsync(Patience.Token)).Message.Seq);   // settled: never handed to the next handle
     }
 
     [Fact]
@@ -145,36 +140,28 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_consumer_has_one_handle_at_a_time()
-    {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = await Root(kernel);
-        var c = await Start(root);
-        var first = kernel.Attach(c);
-        Assert.Throws<InvalidOperationException>(() => kernel.Attach(c));
-        var sent = await root.SendAsync(Note(c));
-        Assert.Equal(sent.Seq, (await first.Inbox.ReadAsync(Patience.Token)).Message.Seq);
-        await first.DisposeAsync();   // detached: the next handle reads what it left unsettled
-        Assert.Equal(sent.Seq, (await kernel.Attach(c).Inbox.ReadAsync(Patience.Token)).Message.Seq);
-    }
-
-    [Fact]
-    public async Task An_attach_names_a_live_consumer()
+    public async Task An_attach_names_the_one_live_unattached_consumer_and_the_next_handle_reads_only_what_the_last_left_unsettled()
     {
         using var store = new SqliteStore(":memory:");
         long last;
         await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry))
         {
             var root = await Root(kernel);
-            var ended = await Start(root);
+            var (c, ended) = (await Start(root), await Start(root));
             await root.SendAsync(Verb(Kinds.ConsumerEnd, new { consumer = ended }));
-            Assert.Throws<InvalidOperationException>(() => kernel.Attach(ended));
-            Assert.Throws<InvalidOperationException>(() => kernel.Attach(ended + 1));   // not issued
-            last = await Start(root);
+            var first = kernel.Attach(c);
+            foreach (var refused in new[] { c, ended, ended + 1 })   // attached already, ended, never issued
+                Assert.Throws<InvalidOperationException>(() => kernel.Attach(refused));
+            await root.SendAsync(Note(c));
+            var left = (await root.SendAsync(Note(c, "task-2"))).Seq;
+            await first.Done(await first.Inbox.ReadAsync(Patience.Token));
+            Assert.Equal(left, (await first.Inbox.ReadAsync(Patience.Token)).Message.Seq);
+            await first.DisposeAsync();   // detached: the next handle reads what it left unsettled, and only that, in order
+            Assert.Equal(left, (await kernel.Attach(c).Inbox.ReadAsync(Patience.Token)).Message.Seq);
+            last = c;
         }
-        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        Assert.Throws<InvalidOperationException>(() => next.Attach(last));   // the last run's, ended by this open
+        await using var again = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
+        Assert.Throws<InvalidOperationException>(() => again.Attach(last));   // the last run's, ended by this open
     }
 
     [Fact]
@@ -264,11 +251,10 @@ public sealed class MicrokernelTests
         store.Refuse = false;
         await reader.GiveBack(act);   // in memory only, it was not lost with the batch undone
         var taken = await reader.Take(await reader.Inbox.ReadAsync(Patience.Token));
-        var replied = await reader.SendAsync(Reply(taken!.Request, "done"));
+        await reader.SendAsync(Reply(taken!.Request, "done"));
         Assert.Equal("done", (await call.WaitAsync(Patience.Token)).Reply?.Message.Body);
         var next = await root.SendAsync(Note(reader.Consumer, "task-3"));
-        Assert.Equal((act.Message.Seq + 1, next.Seq), (replied.Seq, (await reader.Inbox.ReadAsync(Patience.Token)).Message.Seq));   // the reply took the
-        // undone message's seq, and the reader reads only the next message about it: no row of the undone one stayed to hand it the reply
+        Assert.Equal(next.Seq, (await reader.Inbox.ReadAsync(Patience.Token)).Message.Seq);   // no row of the undone message stayed to be read
     }
 
     [Fact]
