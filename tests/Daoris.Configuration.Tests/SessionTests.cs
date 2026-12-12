@@ -107,8 +107,10 @@ public sealed class SessionTests
     [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "session", "door.ask@1", Never)]
     [InlineData("restricted", "session", "other.act@1", Never)]
+    [InlineData("full", "helper", "other.act@1", nameof(Verdict.Admitted))]
+    [InlineData("restricted", "helper", "door.allow@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "helper", "other.act@1", Never)]
-    public async Task A_door_allows_asks_or_refuses_as_its_cell_says_full_allows_what_no_door_names_and_a_restricted_sessions_ask_is_refused_at_once(
+    public async Task A_door_allows_asks_or_refuses_as_its_cell_says_full_allows_what_no_door_names_a_helper_is_its_session_and_a_restricted_sessions_ask_is_refused_at_once(
         string harness, string by, string kind, string judged)
     {
         var machine = $$"""
@@ -119,7 +121,7 @@ public sealed class SessionTests
         await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
         await using var session = rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>());
         await using var helper = by == "helper"
-            ? rig.Kernel.Attach((await session.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, "work") { Body = """{ "attrs": {} }""" })).Made!.Value)
+            ? rig.Kernel.Attach((await session.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, "work") { Body = """{ "attrs": { "kind": "helper" } }""" })).Made!.Value)
             : null;
 
         Assert.Equal(judged, await rig.Judged(helper ?? session, new Message(kind, "work")));
