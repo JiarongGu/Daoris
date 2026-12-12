@@ -34,7 +34,9 @@ public sealed class QueueTests
     {
         await using var rig = await Running();
         await rig.Edit(Machine, Reviews.Replace(Work, "work.other@1"));
-        Assert.Equal((Rejected, Changed), ((await rig.Told()).Kind, (await rig.Told()).Kind));
+        var rejected = await rig.Told();
+        Assert.Equal((Rejected, "queue/reviews"), (rejected.Kind, rejected.Subject));   // its group, apart from any service's
+        Assert.Equal(Changed, (await rig.Told()).Kind);
 
         var reply = await rig.Served(Prepare, "session=b attempt=1 role=reviewer");
 
