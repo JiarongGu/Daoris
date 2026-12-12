@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Configuration (D25, docs/rebuild/39-configuration.md): the settings by scope, resolved into a profile for a place and a role. -->
+  <!-- Configuration (D25, docs/rebuild/39-configuration.md): the settings by scope, resolved into a profile for a place and a role, the fixed charter, and
+       the service on the bus, which references the kernel and Hal's protocol. -->
   <Import Project="..\Rebuild.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
+  </ItemGroup>
 </Project>

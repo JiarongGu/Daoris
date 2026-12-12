@@ -1,7 +1,4 @@
 using System.Collections.Immutable;
-using System.Security.Cryptography;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Daoris.Configuration;
 
@@ -30,15 +27,11 @@ public sealed record Door(string Kind, DoorIs Is, Cell Cell);
 public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env, Cast Cast,
     ImmutableSortedDictionary<string, Origin> Origins)
 {
-    static readonly JsonSerializerOptions Canonical = new() { Converters = { new JsonStringEnumConverter() } };
-
     /// <summary>Over what the gate reads: the harness and the doors.</summary>
-    public string ProfileHash => Hash(new { Harness, Doors });
+    public string ProfileHash => Hashes.Over(new { Harness, Doors });
 
     /// <summary>Over what a harness is handed: the cast and the environment.</summary>
-    public string GivenHash => Hash(new { Cast, Env });
-
-    static string Hash(object content) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content, Canonical)));
+    public string GivenHash => Hashes.Over(new { Cast, Env });
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,

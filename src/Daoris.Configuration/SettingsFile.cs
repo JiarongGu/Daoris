@@ -24,16 +24,41 @@ public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, C
 /// <summary>Where a settings file applies: the machine, or a workspace, a repository or a room by name.</summary>
 public sealed record Scope
 {
+    /// <summary>The folder under Daoris's home that holds every scope's files.</summary>
+    public const string Folder = "settings";
+
+    const string Workspaces = "workspaces", Repositories = "repositories", Rooms = "rooms", Grants = ".grants", Json = ".json";
+
     readonly string at;
-    Scope(string folder, string name) => at = name.EndsWith(".grants", StringComparison.OrdinalIgnoreCase)
-        ? throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected") : folder + name;
+    Scope(string folder, string name) => at = name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase)
+        ? throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected")
+        : folder.Length == 0 ? name : $"{folder}/{name}";
     public static readonly Scope Machine = new("", "machine");
-    public static Scope Workspace(string name) => new("workspaces/", name);
-    public static Scope Repository(string name) => new("repositories/", name);
-    public static Scope Room(string name) => new("rooms/", name);
+    public static Scope Workspace(string name) => new(Workspaces, name);
+    public static Scope Repository(string name) => new(Repositories, name);
+    public static Scope Room(string name) => new(Rooms, name);
 
     /// <summary>The file's name under Daoris's home: the scope's settings, or the grants beside them.</summary>
-    public string File(bool grants) => $"settings/{at}{(grants ? ".grants" : "")}.json";
+    public string File(bool grants) => $"{Folder}/{at}{(grants ? Grants : "")}{Json}";
+
+    /// <summary>The scope a file under Daoris's home is named for, and whether it is the grants, as <see cref="File"/> names them; none for any other
+    /// name.</summary>
+    public static (Scope Scope, bool Grants)? Of(string file)
+    {
+        if (!file.StartsWith(Folder + "/", StringComparison.Ordinal) || !file.EndsWith(Json, StringComparison.Ordinal)) return null;
+        var stem = file[(Folder.Length + 1)..^Json.Length];
+        var grants = stem.EndsWith(Grants, StringComparison.Ordinal);
+        var (folder, name) = stem[..^(grants ? Grants.Length : 0)].Split('/') switch { [var n] => ("", n), [var f, var n] => (f, n), _ => ("", "") };
+        Scope? scope = name.Length == 0 || name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase) ? null : (folder, name) switch
+        {
+            ("", "machine") => Machine,
+            (Workspaces, _) => Workspace(name),
+            (Repositories, _) => Repository(name),
+            (Rooms, _) => Room(name),
+            _ => null,
+        };
+        return scope is null ? null : (scope, grants);
+    }
 }
 
 /// <summary>One settings file, read.</summary>

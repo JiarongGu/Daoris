@@ -83,8 +83,9 @@ by their attributes.
   `config.asks` reads), `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
   retired. A stored rule ends with its setter, at the open too, so the last run's sets ended with configuration's
   consumer of that run, and configuration registers the sets its live sessions carry afresh at each start.
-- **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes,
-  which its rules test (`consumer.<attr>`) so their messages pass. Each open makes them afresh, with new ids the surface
+- **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
+  (`service`: `hal`, then `config`), which its rules test (`consumer.<attr>`) so their messages pass, one allow of any
+  kind for each and nothing else (`Services.Charter`). Each open makes them afresh, with new ids the surface
   attaches in the charter's order (`Microkernel.Members`); it has no fallback, since every ask is one `gate.ask`, which
   configuration's group `config.asks` reads. Today they
   are the Hal service and configuration; each later one joins the same way when its layer is built: the runtime (layer
@@ -93,8 +94,12 @@ by their attributes.
   retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first), which makes the Hal service's
   consumer, then configuration's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
-  `hal` and `hal.ends`; configuration's `config`, on the kinds it serves, and `config.asks`, on `gate.ask`). `config`
-  takes its lease and watch, loads (an empty folder is the defaults), tells `config.loaded@1` and serves.
+  `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config.asks`, a taking group on `gate.ask`, and with
+  slice 4 `config`, on the kinds it serves: until then a request of those kinds is refused `unread`). Configuration
+  (`ConfigurationService.OpenAsync`) takes its write lease on `settings` under Daoris's home through the Hal service,
+  making the folder on a first run (its watch comes with slice 6), reads every settings file there (an empty folder is
+  the defaults; a file that does not parse is told `config.rejected@1` with its sentence, and with no file good before
+  it, its scope reads as absent), tells `config.loaded@1` and serves.
 
 ## A change while running
 A write or the watch reloads. For each live session whose profile hash changed, configuration registers the new set,
@@ -111,15 +116,18 @@ machine's), this role in this workspace, or this role in this repository or room
 cell resolves to `allow` with the grant written there, then reloads and discharges the ask.
 
 ## What the record shows
-`config.loaded@1` and `config.changed@1` carry the revision (a hash over every file), each file's hash, the cause (a
-write and by whom, an edit on disk, a grant and its ask) and each changed file whole. The prepare reply and each
-attribute set name the profile and the revision, so the record says which settings a session ran under and when they
-changed; a rejection, an ask, its answer and its grant are linked by what each follows from.
+`config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
+and the revision, the SHA-256 of `files` as told, so a file that does not parse moves neither; `config.changed@1`
+carries the same, the cause (a write and by whom, an edit on disk, a grant and its ask) and each changed file whole.
+The prepare reply and each attribute set name the profile and the revision, so the record says which settings a
+session ran under and when they changed; a rejection, an ask, its answer and its grant are linked by what each follows
+from.
 
 ## Projects
-`Daoris.Configuration` (the pure pieces, which reference nothing, and the service, which references the kernel and
-Hal's protocol) and its tests. Its message kinds move into a protocol project when a caller outside it comes (the
-runtime, layer 3), as Hal's did.
+`Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
+service, which references the kernel and Hal's protocol) and its tests, which start the Hal service as the surface
+will. Its message kinds move into a protocol project when a caller outside it comes (the runtime, layer 3), as Hal's
+did.
 
 ## Slices
 1. The kernel: nothing. A maker's seat was built and removed on 2026-12-12 (D25's note): the wiring attaches a
@@ -128,7 +136,10 @@ runtime, layer 3), as Hal's did.
    sentence. Built 2026-12-12: `SettingsFile.Read` (a text, its scope and whether it is grants) and `Profile.Resolve`
    (the files, a place and a role) in `Daoris.Configuration`, each hash a SHA-256 over the resolved content.
 3. The charter and the start: the fixed charter, `config` loading through its lease, `config.loaded@1`, the group
-   `config.asks` joined and every ask answered no with a sentence.
+   `config.asks` joined and every ask answered no with a sentence. Built 2026-12-12: `Services.Charter` and
+   `ConfigurationService` in `Daoris.Configuration`. The start reads the files in the folder and in each folder in it,
+   and leaves out a file named as no scope's is; every ask `config.asks` takes is answered `refuse` (`config.answer@1`,
+   its text saying asks come later), so the held message's maker is told `kernel.refused`, until slice 7.
 4. Prepare and release: the consumer per attempt, its attributes, the open profile's rule set, its id in the reply.
 5. Doors in full and restricted mode; a restricted session's ask refused.
 6. A change while running.
