@@ -24,9 +24,6 @@ public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictio
 /// reply refused late, the consumer ends, and a set no live session carries then is retired. Its requests come one at a time, as configuration reads them.</summary>
 sealed class Sessions(Handle handle)
 {
-    /// <summary>The kernel's reason when the consumer an end names is no longer live.</summary>
-    const string Gone = "only a live consumer ends";
-
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
 
     /// <summary>An attempt prepared: its consumer; its profile's hash, and whether that profile's set holds a rule, so is registered while a live session
@@ -115,7 +112,8 @@ sealed class Sessions(Handle handle)
         var session = live[key];
         var sent = await handle.SendAsync(new Message(Kinds.ConsumerEnd, key.Session) { Body = JsonSerializer.Serialize(new { consumer = session.Consumer, reason }) })
             .ConfigureAwait(false);
-        if (sent.Verdict != Verdict.Admitted && sent.Reason != Gone) throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
+        if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
+            throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
         live.Remove(key);
         if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);
     }

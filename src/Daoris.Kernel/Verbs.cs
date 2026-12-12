@@ -12,6 +12,9 @@ public static partial class Core
     /// <summary>The longest a group's lease holds unrenewed, in milliseconds: a year.</summary>
     const long Year = 365L * 24 * 60 * 60 * 1000;
 
+    /// <summary>Why an end is refused where the consumer it names is not live: never opened, or ended already.</summary>
+    public const string OnlyLiveEnds = "only a live consumer ends";
+
     static Sent Verb(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome)
     {
         if (Body(st.Message) is not { } body) return Fact(x, st.Seq, now, "denied", Verdict.Denied, by, reason: "a verb's body is a JSON object");
@@ -45,7 +48,7 @@ public static partial class Core
 
     static (long?, string?) Stop(State s, Changes x, JsonObject b, DateTimeOffset now)
     {
-        if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, "only a live consumer ends");
+        if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, OnlyLiveEnds);
         if (s.Consumers[id].Parent is null) return (null, "the charter's consumers live as long as the run");
         End(s, x, id, Text(b, "reason") ?? "ended", now);
         return (id, null);
