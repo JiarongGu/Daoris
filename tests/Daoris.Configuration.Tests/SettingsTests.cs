@@ -141,6 +141,8 @@ public sealed class SettingsTests
     [InlineData("""{ "version": 1, "roles": { "builder": { "harness": "restricted" } } }""", true,
         "settings/workspaces/w.grants.json is refused: it holds roles.builder.harness, where doors is expected")]
     [InlineData("{ \"version\": 1,\n  \"defaults\": }", false, "settings/workspaces/w.json is refused: it does not parse at line 2, where JSON is expected")]
+    [InlineData("""{ "version": 1, "doors": { "d": { "address": "tools", "kind": "tool.*", "is": "tool" } } }""", false,
+        "settings/workspaces/w.json is refused: it holds doors.d.address, where kind or is is expected")]
     public void A_file_the_shape_does_not_hold_is_refused_with_one_sentence(string text, bool grants, string sentence) =>
         Assert.Equal(sentence, Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Workspace("w"), grants)).Message);
 
