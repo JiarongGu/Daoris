@@ -38,20 +38,25 @@ public sealed class WriteTests
     }
 
     [Theory]
-    [InlineData("machine", "", After)]
-    [InlineData("machine", null, """{ "version": 1, "roles": [] }""")]
-    [InlineData("machine.grants", null, """{ "version": 1 }""")]
-    public async Task A_write_that_is_stale_does_not_read_or_names_a_grants_file_is_refused_with_its_sentence_and_nothing_is_written(
-        string scope, string? replaces, string text)
+    [InlineData("machine", After, true)]
+    [InlineData("machine", """{ "version": 1, "roles": [] }""", false)]
+    [InlineData("machine.grants", """{ "version": 1 }""", false)]
+    public async Task A_write_whose_hash_is_not_the_files_on_disk_whose_text_does_not_read_or_that_names_a_grants_file_is_refused_with_its_sentence_and_nothing_is_written(
+        string scope, string text, bool edited)
     {
         await using var rig = await Running((Machine, Before));
-        replaces ??= Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Before)));
+        var (replaces, disk) = (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Before))), edited ? """{ "version": 2 }""" : Before);
+        if (edited)
+        {
+            await rig.Edit(Machine, disk);   // broken, so the file in force, whose hash the write names, stays as it was
+            Assert.Equal(Rejected, (await rig.Told()).Kind);
+        }
 
         var reply = await rig.Served(Write, $"scope={scope} replaces={replaces}", text, rig.Window);
 
         Assert.Equal(Refused, reply.Kind);
-        Assert.EndsWith(Record.Exception(() => SettingsFile.Replacing(text, Scope.Named(scope), replaces, Encoding.UTF8.GetBytes(Before)))!.Message, reply.Text);
-        Assert.Equal((Before, null), (await OnDisk(rig, Machine), await OnDisk(rig, $"{Scope.Folder}/machine.grants.json")));
+        Assert.EndsWith(Record.Exception(() => SettingsFile.Replacing(text, Scope.Named(scope), replaces, Encoding.UTF8.GetBytes(disk)))!.Message, reply.Text);
+        Assert.Equal((disk, null), (await OnDisk(rig, Machine), await OnDisk(rig, $"{Scope.Folder}/machine.grants.json")));
     }
 
     [Fact]
