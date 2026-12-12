@@ -11,7 +11,7 @@ public sealed class StoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start(name: "scheduler"));
         b.SetAttrs(c, new { roles = new[] { "reviewer" } });
-        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "window", holder = b.OwnerBox, observes = new { kind = "note@*" } }));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.TesterBox, observes = new { kind = "note@*" } }));
         b.Policy(Rule(Effect.Allow, "note@1", "*", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
         var allowed = b.Send(a, new Message("note@1", Boxes.Of(c), "s1") { Attrs = Attrs.None.With("cmd", "git status"), Key = "k" });
         var held = b.Send(a, new Message("note@1", Boxes.Of(c), "s2"));
@@ -27,7 +27,7 @@ public sealed class StoreTests
         Assert.Equal(b.S.Principals.Values.OrderBy(x => x.Id), s.Principals.Values.OrderBy(x => x.Id));
         Assert.Equal(b.S.Addresses["window"], s.Addresses["window"]);
         Assert.Equal(b.S.Conditions.All.Single().Match.When.Single(), s.Conditions.All.Single().Match.When.Single());
-        Assert.Equal(b.Owner, s.Conditions.All.Single().SetBy);
+        Assert.Equal(b.Tester, s.Conditions.All.Single().SetBy);
         Assert.Equal(b.S.Requests.Keys, s.Requests.Keys);
         Assert.Equal(b.S.Pending[Boxes.Of(c)].Values, s.Pending[Boxes.Of(c)].Values);
         Assert.Equal(new[] { held.Seq }, s.Held.Keys);
@@ -46,7 +46,7 @@ public sealed class StoreTests
         var fresh = b.All.Messages[0] with { Seq = 9_999 };
         again.Messages.Add(fresh);                 // written first
         again.Messages.Add(b.All.Messages[0]);     // then refused: its seq is taken
-        again.Principals.Add(new Principal(99, b.Owner, null, Attrs.None, b.Now));
+        again.Principals.Add(new Principal(99, b.Tester, null, Attrs.None, b.Now));
         Assert.ThrowsAny<Exception>(() => store.Commit(again));
         Assert.Null(store.Get(9_999));
         Assert.DoesNotContain(99, State.From(store.Load()).Principals.Keys);
@@ -58,7 +58,7 @@ public sealed class StoreTests
         var b = new Bench();
         var (a, c) = (b.Start(name: "a"), b.Start(name: "c"));
         var timer = b.Send(a, new Message("note@1", Boxes.Of(c), "s") { NotBefore = b.Now.AddHours(1) });
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "once"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "once"));
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);
         var s = State.From(store.Load());

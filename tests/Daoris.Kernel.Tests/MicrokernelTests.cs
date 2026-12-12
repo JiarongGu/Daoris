@@ -16,10 +16,10 @@ public sealed class MicrokernelTests
             Body = $$"""{"origin":"policy-{{kind}}","conditions":[{{Rules.ToJson(Rule(Effect.Allow, kind))}}]}""",
         });
 
-    /// <summary>The owner's seat, a caller's and a reader's, with act@1, done@1 and a principal's own cancel allowed.</summary>
+    /// <summary>The tester's seat, a caller's and a reader's, with act@1, done@1 and a principal's own cancel allowed.</summary>
     static async Task<(Seat Root, Seat Caller, Seat Reader)> Callers(Microkernel kernel)
     {
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         var (a, c) = (await Start(root), await Start(root));
         foreach (var kind in new[] { "act@1", "done@1", Kinds.Cancel }) await Allow(root, kind);
         return (root, kernel.Attach(a), kernel.Attach(c));
@@ -42,7 +42,7 @@ public sealed class MicrokernelTests
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         var (a, c) = (await Start(root), await Start(root));
         await Allow(root, "note@1");
         var seatA = kernel.Attach(a);
@@ -62,7 +62,7 @@ public sealed class MicrokernelTests
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         var (a, c) = (await Start(root), await Start(root));
         await Allow(root, "note@1");
         var seatA = kernel.Attach(a);
@@ -88,7 +88,7 @@ public sealed class MicrokernelTests
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         var (a, c) = (await Start(root), await Start(root));
         var seatA = kernel.Attach(a);
         var seatC = kernel.Attach(c);
@@ -111,7 +111,7 @@ public sealed class MicrokernelTests
             using (var store = new SqliteStore(path))
             {
                 await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-                var root = kernel.Attach(kernel.Member("owner"));
+                var root = kernel.Attach(kernel.Member("tester"));
                 service = await Start(root, "scheduler");
                 var seat = kernel.Attach(service);
                 seq = (await root.SendAsync(new Message("note@1", Boxes.Of(service), "task-1"))).Seq;
@@ -140,7 +140,7 @@ public sealed class MicrokernelTests
             using (var store = new SqliteStore(path))
             {
                 await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-                var root = kernel.Attach(kernel.Member("owner"));
+                var root = kernel.Attach(kernel.Member("tester"));
                 long doer;
                 (asker, doer) = (await Start(root, "asker"), await Start(root, "doer"));
                 await Allow(root, "act@1");
@@ -172,12 +172,12 @@ public sealed class MicrokernelTests
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         store.Refuse = true;
         await Assert.ThrowsAsync<IOException>(() => Start(root));
         store.Refuse = false;
         var id = await Start(root);
-        Assert.Equal(2, id);   // the owner is 1; the refused start minted nothing that stayed
+        Assert.Equal(2, id);   // the tester is 1; the refused start minted nothing that stayed
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class MicrokernelTests
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         var c = await Start(root);
         var seat = kernel.Attach(c);
         var due = clock.Now.AddSeconds(30);
@@ -218,7 +218,7 @@ public sealed class MicrokernelTests
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         store.Refuse = store.RefuseLoad = true;
         await Assert.ThrowsAsync<IOException>(() => Start(root).WaitAsync(Patience.Token));
         store.Refuse = store.RefuseLoad = false;
@@ -232,7 +232,7 @@ public sealed class MicrokernelTests
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         var c = await Start(root);
         kernel.Attach(c);
         store.RefuseGet = true;
@@ -246,8 +246,8 @@ public sealed class MicrokernelTests
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var owner = kernel.Member("owner");
-        var root = kernel.Attach(owner);
+        var tester = kernel.Member("tester");
+        var root = kernel.Attach(tester);
         var c = await Start(root);
         await Allow(root, "note@1");
         await root.SendAsync(Verb(Kinds.AddressBind, new { name = "team", holder = Boxes.Of(c) }));
@@ -263,11 +263,11 @@ public sealed class MicrokernelTests
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var owner = kernel.Member("owner");
-        var root = kernel.Attach(owner);
+        var tester = kernel.Member("tester");
+        var root = kernel.Attach(tester);
         var (a, c) = (await Start(root), await Start(root));
         await Allow(root, "write@1");
-        await root.SendAsync(Verb(Kinds.AddressBind, new { name = "window", holder = Boxes.Of(owner), observes = new { kind = "write@*" } }));
+        await root.SendAsync(Verb(Kinds.AddressBind, new { name = "window", holder = Boxes.Of(tester), observes = new { kind = "write@*" } }));
         var (seatA, seatC, bytes, again) = (kernel.Attach(a), kernel.Attach(c), new Probe(), new Probe());
         await seatA.SendAsync(new Message("write@1", Boxes.Of(c), "task-1") { Request = true, Deadline = clock.Now.AddHours(1) }, bytes);
         var seen = await root.Inbox.ReadAsync(Patience.Token);
@@ -291,7 +291,7 @@ public sealed class MicrokernelTests
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var root = kernel.Attach(kernel.Member("owner"));
+        var root = kernel.Attach(kernel.Member("tester"));
         var c = await Start(root);
         var seatC = kernel.Attach(c);
         var (lost, late, left) = (new Probe(throws: true), new Probe(), new Probe());

@@ -5,25 +5,25 @@ using Xunit;
 namespace Daoris.Kernel.Tests;
 
 /// <summary>The core on a table: a state opened at a fixed time under a charter, each command stepped through <see cref="Core.Step"/>, and every change kept,
-/// so a test reads what the record would hold. No loop, no store, no thread. The charter is the tests' opener: one member, "owner", who holds every act
+/// so a test reads what the record would hold. No loop, no store, no thread. The charter is the tests' opener: one member, "tester", who holds every act
 /// firmly and is asked where nothing allows.</summary>
 sealed class Bench
 {
-    public static readonly Charter Charter = new([new("owner")],
-        [new Condition(0, Effect.Allow, new Match("*", "*", [new Test("principal.name", Op.Eq, Value.Of("owner"))]))], "owner");
+    public static readonly Charter Charter = new([new("tester")],
+        [new Condition(0, Effect.Allow, new Match("*", "*", [new Test("principal.name", Op.Eq, Value.Of("tester"))]))], "tester");
 
     public readonly State S = new();
     public DateTimeOffset Now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     public readonly Changes All = new();
-    public readonly long Owner;
+    public readonly long Tester;
 
     public Bench()
     {
         All.Add(Core.Open(S, Charter, Now));
-        Owner = S.Principals.Values.Single(a => a.Name == "owner").Id;
+        Tester = S.Principals.Values.Single(a => a.Name == "tester").Id;
     }
 
-    public string OwnerBox => Boxes.Of(Owner);
+    public string TesterBox => Boxes.Of(Tester);
 
     public Sent Send(long from, Message m)
     {
@@ -42,20 +42,20 @@ sealed class Bench
 
     public static Message Verb(string kind, object body) => new(kind, Kinds.Kernel, "kernel") { Body = JsonSerializer.Serialize(body) };
 
-    public long Start(long? from = null, string? name = null) => Send(from ?? Owner, Verb(Kinds.PrincipalCreate, new { name })).Made!.Value;
+    public long Start(long? from = null, string? name = null) => Send(from ?? Tester, Verb(Kinds.PrincipalCreate, new { name })).Made!.Value;
 
     /// <summary>Binds an address to a principal, as a service outside does for a group it serves (a team's inbox, a reviewers' queue).</summary>
-    public void Bind(string name, long to) => Assert.Equal(Verdict.Delivered, Send(Owner, Verb(Kinds.AddressBind, new { name, holder = Boxes.Of(to) })).Verdict);
+    public void Bind(string name, long to) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.AddressBind, new { name, holder = Boxes.Of(to) })).Verdict);
 
     /// <summary>Sets a principal's attributes; what they mean is the test's.</summary>
-    public void SetAttrs(long principal, object attrs) => Assert.Equal(Verdict.Delivered, Send(Owner, Verb(Kinds.PrincipalAttrs, new { principal, attrs })).Verdict);
+    public void SetAttrs(long principal, object attrs) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.PrincipalAttrs, new { principal, attrs })).Verdict);
 
     public Sent Register(long from, string origin, params Condition[] set) => Send(from, new Message(Kinds.ConditionRegister, Kinds.Kernel, "kernel")
     {
         Body = new JsonObject { ["origin"] = origin, ["conditions"] = new JsonArray([.. set.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
     });
 
-    public void Policy(params Condition[] set) => Assert.Equal(Verdict.Delivered, Register(Owner, "policy", set).Verdict);
+    public void Policy(params Condition[] set) => Assert.Equal(Verdict.Delivered, Register(Tester, "policy", set).Verdict);
 
     public static Condition Rule(Effect effect, string kind, string to = "*", params Test[] when) => new(0, effect, new Match(kind, to, [.. when]));
 

@@ -525,7 +525,7 @@ public sealed class HalServiceTests
                 await read;   // Hal read it
             }),
         };
-        await rig.Told(rig.Owner);   // its parent's too
+        await rig.Told(rig.Tester);   // its parent's too
         Assert.Equal(new Dictionary<string, (int, int)>
         {
             ["stat"] = (6, 4), ["write"] = (6, 4), ["start"] = (8, 6), ["lease"] = (8, 6), ["watch"] = (8, 6), ["end"] = (4, 2),
@@ -682,15 +682,15 @@ public sealed class HalServiceTests
         }
     }
 
-    /// <summary>The kernel on an in-memory record that counts what it writes, with the fake clock, its one member `owner` holding every act, opened again
+    /// <summary>The kernel on an in-memory record that counts what it writes, with the fake clock, its one member `tester` holding every act, opened again
     /// on the same record by <see cref="Restart"/>; the principal `hal` reading the address
     /// `hal` and observing principals' ends, the Hal service over the files and the processes stand-in (the stub registered as <see cref="Stub"/>, run in
     /// `/work`), carrying out `many` acts at once unless the test reads its seat itself, and allowed to tell its events anywhere; and a caller allowed the
     /// file, group, program, lease and watch acts to `hal`, which reads no inbox: the kernel answers its calls, and what it reads there is what Hal told it.</summary>
     sealed class Rig : IAsyncDisposable
     {
-        static readonly Charter Charter = new([new("owner")],
-            [new Condition(0, Effect.Allow, new Match("*", "*", [new Test("principal.name", Op.Eq, Value.Of("owner"))]))]);
+        static readonly Charter Charter = new([new("tester")],
+            [new Condition(0, Effect.Allow, new Match("*", "*", [new Test("principal.name", Op.Eq, Value.Of("tester"))]))]);
 
         readonly List<(Seat Seat, Task Loop)> loops = [];
         Microkernel kernel;
@@ -700,13 +700,13 @@ public sealed class HalServiceTests
         {
             Files = files;
             kernel = Microkernel.Open(Store, Clock, Charter, FakeClock.Retry);
-            Owner = kernel.Attach(kernel.Member("owner"));
+            Tester = kernel.Attach(kernel.Member("tester"));
         }
 
         public FakeClock Clock { get; } = new();
         public Counted Store { get; } = new(new SqliteStore(":memory:"));
         public IFiles Files { get; }
-        public Seat Owner { get; private set; }
+        public Seat Tester { get; private set; }
         public HalClient Hal { get; private set; } = null!;
         public long HalId { get; private set; }
         public Seat HalSeat { get; private set; } = null!;
@@ -754,7 +754,7 @@ public sealed class HalServiceTests
             foreach (var (_, loop) in loops) await loop.WaitAsync(Patience.Token);
             loops.Clear();
             kernel = Microkernel.Open(Store, Clock, Charter, FakeClock.Retry);
-            Owner = kernel.Attach(kernel.Member("owner"));
+            Tester = kernel.Attach(kernel.Member("tester"));
             Serve(CallerId, true, 1, null);
         }
 
@@ -766,7 +766,7 @@ public sealed class HalServiceTests
             return (seat.Principal, new HalClient(seat), seat);
         }
 
-        /// <summary>The owner ends a principal, as the kernel's verb does.</summary>
+        /// <summary>The tester ends a principal, as the kernel's verb does.</summary>
         public Task End(long principal) => Verb(Kinds.PrincipalEnd, JsonSerializer.Serialize(new { principal }));
 
         /// <summary>Hal's seat leaves, as it does when Daoris stops, and its service finishes.</summary>
@@ -804,7 +804,7 @@ public sealed class HalServiceTests
 
         async Task<Sent> Verb(string kind, string body)
         {
-            var sent = await Owner.SendAsync(new Message(kind, Kinds.Kernel, "kernel") { Body = body });
+            var sent = await Tester.SendAsync(new Message(kind, Kinds.Kernel, "kernel") { Body = body });
             Assert.Equal(Verdict.Delivered, sent.Verdict);
             return sent;
         }

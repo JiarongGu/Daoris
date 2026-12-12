@@ -35,12 +35,12 @@ public sealed class HoleTests
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, Kinds.ConditionRetire), Rule(Effect.Allow, Kinds.ConditionRegister));
         b.Send(c, Note(a));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "always"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "always"));
         var grant = b.S.Conditions.All.Single(x => x.Origin!.StartsWith("answer/", StringComparison.Ordinal));
         Assert.Equal(Verdict.Denied, b.Send(a, Verb(Kinds.ConditionRetire, new { id = grant.Id })).Verdict);
         b.Register(a, "mine", Rule(Effect.Deny, "other@1"));
         var mine = b.S.Conditions.All.Single(x => x.SetBy == a);
-        Assert.Equal(Verdict.Delivered, b.Send(b.Owner, Verb(Kinds.ConditionRetire, new { id = mine.Id })).Verdict);   // a descends from the owner
+        Assert.Equal(Verdict.Delivered, b.Send(b.Tester, Verb(Kinds.ConditionRetire, new { id = mine.Id })).Verdict);   // a descends from the tester
     }
 
     [Fact]
@@ -50,12 +50,12 @@ public sealed class HoleTests
         var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
         b.Bind("reviewers", reviewer);
         b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" },
-            Rule(Effect.Ask, "note@1") with { Holder = b.OwnerBox });
+            Rule(Effect.Ask, "note@1") with { Holder = b.TesterBox });
         b.Send(a, Note(c));
         b.Send(reviewer, Answer(b.To("reviewers", Kinds.Ask).Single().Seq, "always"));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "once"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "once"));
         b.Send(a, Note(c));
-        Assert.Equal(2, b.To(b.OwnerBox, Kinds.Ask).Count());   // the second note still asks the other holder
+        Assert.Equal(2, b.To(b.TesterBox, Kinds.Ask).Count());   // the second note still asks the other holder
     }
 
     [Fact]

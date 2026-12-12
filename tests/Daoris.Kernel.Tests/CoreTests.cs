@@ -27,7 +27,7 @@ public sealed class CoreTests
         var a = b.Start();
         b.Policy(Rule(Effect.Allow, "*"));
         Assert.Equal(Verdict.NoAddress, b.Send(a, new Message("note@1", "nobody", "s")).Verdict);
-        Assert.Equal(Verdict.Denied, b.Send(a, new Message("kernel.ask", b.OwnerBox, "s")).Verdict);
+        Assert.Equal(Verdict.Denied, b.Send(a, new Message("kernel.ask", b.TesterBox, "s")).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, new Message("note@1", Boxes.Of(a), "s") { Request = true }).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, new Message("note@*", Boxes.Of(a), "s")).Verdict);
         Assert.Equal(4, b.All.Messages.Count(m => m.From == a));
@@ -52,9 +52,9 @@ public sealed class CoreTests
         var sent = b.Send(a, Note(c));
         Assert.Equal(Verdict.Held, sent.Verdict);
         Assert.Empty(b.Owed(Boxes.Of(c)));
-        var ask = b.To(b.OwnerBox, Kinds.Ask).Single();
-        Assert.Contains(ask.Seq, b.Owed(b.OwnerBox));
-        Assert.Equal(Verdict.Delivered, b.Send(b.Owner, Answer(ask.Seq, "once")).Verdict);
+        var ask = b.To(b.TesterBox, Kinds.Ask).Single();
+        Assert.Contains(ask.Seq, b.Owed(b.TesterBox));
+        Assert.Equal(Verdict.Delivered, b.Send(b.Tester, Answer(ask.Seq, "once")).Verdict);
         Assert.Equal("released", b.Outcome(sent.Seq));
         Assert.Contains(sent.Seq, b.Owed(Boxes.Of(c)));
         Assert.Single(b.To(Boxes.Of(a), Kinds.Released));
@@ -68,7 +68,7 @@ public sealed class CoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         var sent = b.Send(a, Note(c));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "always"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "always"));
         Assert.Equal("released", b.Outcome(sent.Seq));
         Assert.Equal(Verdict.Delivered, b.Send(a, Note(c)).Verdict);
         Assert.Equal(Verdict.Held, b.Send(a, Note(c, "task-2")).Verdict);
@@ -80,7 +80,7 @@ public sealed class CoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         var sent = b.Send(a, Note(c));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "refuse"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "refuse"));
         Assert.Equal("refused", b.Outcome(sent.Seq));
         Assert.Empty(b.Owed(Boxes.Of(c)));
         Assert.Single(b.To(Boxes.Of(a), Kinds.Refused));
@@ -92,15 +92,15 @@ public sealed class CoreTests
         var b = new Bench();
         var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
         b.Bind("reviewers", reviewer);
-        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" }, Rule(Effect.Ask, "note@1") with { Holder = b.OwnerBox });
+        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" }, Rule(Effect.Ask, "note@1") with { Holder = b.TesterBox });
         var sent = b.Send(a, Note(c));
         Assert.Equal(Verdict.Held, sent.Verdict);
         var asks = b.All.Messages.Where(m => m.Message.Kind == Kinds.Ask).ToList();
-        Assert.Equal(new[] { "reviewers", b.OwnerBox }, asks.Select(m => m.Message.To));
+        Assert.Equal(new[] { "reviewers", b.TesterBox }, asks.Select(m => m.Message.To));
         Assert.Equal(Verdict.Denied, b.Send(c, Answer(asks[0].Seq, "once")).Verdict);   // not c's to answer
         b.Send(reviewer, Answer(asks[0].Seq, "once"));
         Assert.Equal("held", b.Outcome(sent.Seq));
-        b.Send(b.Owner, Answer(asks[1].Seq, "once"));
+        b.Send(b.Tester, Answer(asks[1].Seq, "once"));
         Assert.Equal("released", b.Outcome(sent.Seq));
         Assert.Equal("late", b.Outcome(b.Send(reviewer, Answer(asks[0].Seq, "once")).Seq));
     }
@@ -111,8 +111,8 @@ public sealed class CoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         var sent = b.Send(a, Note(c));
-        b.Register(b.Owner, "later", Rule(Effect.Deny, "note@1"));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "once"));
+        b.Register(b.Tester, "later", Rule(Effect.Deny, "note@1"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "once"));
         Assert.Equal("denied", b.Outcome(sent.Seq));
         Assert.Empty(b.Owed(Boxes.Of(c)));
     }
@@ -157,7 +157,7 @@ public sealed class CoreTests
         var stopped = b.Send(a, Note(c, "task-2") with { NotBefore = b.Now.AddMinutes(10) });
         Assert.Equal(Verdict.Scheduled, timer.Verdict);
         Assert.Equal(b.Now.AddMinutes(10), b.S.NextDue(b.Now));
-        b.Register(b.Owner, "later", Rule(Effect.Deny, "note@1", "*", new Test("msg.subject", Op.Eq, Value.Of("task-2"))));
+        b.Register(b.Tester, "later", Rule(Effect.Deny, "note@1", "*", new Test("msg.subject", Op.Eq, Value.Of("task-2"))));
         b.Pass(TimeSpan.FromMinutes(9));
         Assert.Empty(b.Owed(Boxes.Of(c)));
         b.Pass(TimeSpan.FromMinutes(1));
@@ -191,10 +191,10 @@ public sealed class CoreTests
         b.Policy(Rule(Effect.Allow, Kinds.PrincipalCreate));
         var helper = b.Start(from: a);
         Assert.Equal(a, b.S.Principals[helper].Parent);
-        b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = a, reason = "done" }));
+        b.Send(b.Tester, Verb(Kinds.PrincipalEnd, new { principal = a, reason = "done" }));
         Assert.NotNull(b.S.Principals[helper].Ended);
         Assert.Equal(Boxes.Of(helper), b.To(Boxes.Of(a), Kinds.Ended).Single().Message.Subject);   // a helper's end tells its parent
-        Assert.Equal(Boxes.Of(a), b.To(b.OwnerBox, Kinds.Ended).Single().Message.Subject);
+        Assert.Equal(Boxes.Of(a), b.To(b.TesterBox, Kinds.Ended).Single().Message.Subject);
         Assert.Equal(Verdict.Denied, b.Send(helper, Note(a)).Verdict);   // an ended principal sends nothing
     }
 
@@ -231,10 +231,10 @@ public sealed class CoreTests
         var a = b.Start();
         b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Allow, Kinds.PrincipalEnd));
         Assert.Equal(Verdict.Delivered, b.Register(a, "mine", Rule(Effect.Deny, "note@1")).Verdict);
-        b.Register(a, "mine", Rule(Effect.Ask, "note@1") with { Holder = b.OwnerBox });
+        b.Register(a, "mine", Rule(Effect.Ask, "note@1") with { Holder = b.TesterBox });
         Assert.Equal(new[] { Effect.Allow, Effect.Allow, Effect.Ask }, b.S.Conditions.All.Select(c => c.Effect));
         Assert.Equal(a, b.S.Conditions.All.Last().SetBy);
-        Assert.Contains("charter", b.Send(a, Verb(Kinds.PrincipalEnd, new { principal = b.Owner })).Reason);
+        Assert.Contains("charter", b.Send(a, Verb(Kinds.PrincipalEnd, new { principal = b.Tester })).Reason);
     }
 
     [Fact]
@@ -245,8 +245,8 @@ public sealed class CoreTests
         b.SetAttrs(a, new { roles = new[] { "builder" } });
         b.Send(a, Note(c));
         var builders = Rule(Effect.Allow, "note@1", "*", new Test("principal.roles", Op.Has, Value.Of("builder")));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "always", builders));
-        Assert.Equal((b.Owner, Effect.Allow), (b.S.Conditions.All.Single().SetBy!.Value, b.S.Conditions.All.Single().Effect));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "always", builders));
+        Assert.Equal((b.Tester, Effect.Allow), (b.S.Conditions.All.Single().SetBy!.Value, b.S.Conditions.All.Single().Effect));
         Assert.Equal(Verdict.Delivered, b.Send(a, Note(c, "task-2")).Verdict);   // the role's rule, not one act
         Assert.Equal(Verdict.Held, b.Send(c, Note(a)).Verdict);                 // c is no builder
     }
@@ -257,14 +257,14 @@ public sealed class CoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "*"));
-        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "window", holder = b.OwnerBox, observes = new { kind = "note@*" } }));
-        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "provider.edit", holder = Boxes.Of(c), sink = true }));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.TesterBox, observes = new { kind = "note@*" } }));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "provider.edit", holder = Boxes.Of(c), sink = true }));
         var note = b.Send(a, Note(c));
         var edit = b.Send(a, new Message("tool.edit@1", "provider.edit", "task-1"));
         Assert.Equal(new[] { note.Seq }, b.Owed("window"));
         Assert.Equal(Verdict.Delivered, edit.Verdict);
         Assert.Empty(b.Owed("provider.edit"));
-        Assert.Contains("window", b.S.Readers(b.Owner));
+        Assert.Contains("window", b.S.Readers(b.Tester));
     }
 
     [Fact]
@@ -295,7 +295,7 @@ public sealed class CoreTests
         var b = new Bench();
         var a = b.Start();
         b.Policy(Rule(Effect.Allow, "*"));
-        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = Boxes.Of(a), sink = true }));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = Boxes.Of(a), sink = true }));
         var edit = b.Send(a, new Message("tool.edit@1", "tool.edit", "task-1") { Request = true, Deadline = b.Now.AddMinutes(5) });
         Assert.Equal(new[] { "allowed", "started" }, b.All.Decisions.Where(d => d.Seq == edit.Seq).Select(d => d.Outcome));
         b.Send(a, new Message("tool.edited@1", Boxes.Of(a), "task-1") { ReplyTo = edit.Seq, Body = "ok" });
@@ -307,7 +307,7 @@ public sealed class CoreTests
     {
         var b = new Bench();
         var a = b.Start();
-        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "window", holder = b.OwnerBox, observes = new { kind = "said@*" } }));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.TesterBox, observes = new { kind = "said@*" } }));
         var said = b.Send(a, new Message("said@1", Kinds.Record, "task-1") { Text = "我改好了登录页" });
         Assert.Equal((Verdict.Delivered, "noted"), (said.Verdict, b.Outcome(said.Seq)));   // no rule allows said@1: a note needs none
         Assert.Equal(new[] { said.Seq }, b.Owed("window"));
@@ -351,10 +351,10 @@ public sealed class CoreTests
         var (a, c) = (b.Start(), b.Start());
         var timer = b.Send(a, Note(c) with { NotBefore = b.Now.AddMinutes(10) });
         Assert.Equal(Verdict.Held, timer.Verdict);
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "once"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "once"));
         b.Pass(TimeSpan.FromMinutes(10));
         Assert.Equal("fired", b.Outcome(timer.Seq));
-        Assert.Single(b.To(b.OwnerBox, Kinds.Ask));
+        Assert.Single(b.To(b.TesterBox, Kinds.Ask));
     }
 
     [Fact]
@@ -382,14 +382,14 @@ public sealed class CoreTests
     {
         var b = new Bench();
         var (a, c, d) = (b.Start(), b.Start(), b.Start());
-        b.Register(b.Owner, "open", Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, "ping@1"));
+        b.Register(b.Tester, "open", Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, "ping@1"));
         var denied = b.Send(a, Note(c) with { NotBefore = b.Now.AddMinutes(1) }).Seq;
         var lost = b.Send(a, new Message("ping@1", Boxes.Of(d), "t") { NotBefore = b.Now.AddMinutes(1) }).Seq;
         var held = b.Send(a, new Message("hold@1", Boxes.Of(d), "t")).Seq;
         var unread = b.Send(a, new Message("hold@1", Boxes.Of(c), "t")).Seq;   // judged again, it asks a holder no one reads
-        b.Register(b.Owner, "closed", Rule(Effect.Deny, "note@1"), Rule(Effect.Ask, "hold@1", Boxes.Of(c)) with { Holder = "nobody" });
-        b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = d }));
-        foreach (var ask in b.To(b.OwnerBox, Kinds.Ask).ToList()) b.Send(b.Owner, Answer(ask.Seq, "once"));
+        b.Register(b.Tester, "closed", Rule(Effect.Deny, "note@1"), Rule(Effect.Ask, "hold@1", Boxes.Of(c)) with { Holder = "nobody" });
+        b.Send(b.Tester, Verb(Kinds.PrincipalEnd, new { principal = d }));
+        foreach (var ask in b.To(b.TesterBox, Kinds.Ask).ToList()) b.Send(b.Tester, Answer(ask.Seq, "once"));
         b.Pass(TimeSpan.FromMinutes(1));
         Assert.All(new[] { denied, lost, held, unread }, seq => Assert.Single(b.To(Boxes.Of(a), Kinds.Refused), m => m.Message.Cause == seq));
     }
@@ -401,7 +401,7 @@ public sealed class CoreTests
         var (a, c) = (b.Start(), b.Start());
         var (asker, taker) = (Boxes.Of(a), Boxes.Of(c));
         b.Policy(Rule(Effect.Allow, "*"));
-        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = taker, sink = true }));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = taker, sink = true }));
         long Ask(string to, long? by = null)
         {
             var seq = b.Send(a, new Message("note@1", to, "task-1") { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
@@ -416,7 +416,7 @@ public sealed class CoreTests
         b.Send(a, Verb(Kinds.Cancel, new { seq = withdrawn }));
         b.Send(a, Verb(Kinds.Cancel, new { seq = ownWithdrawn }));   // an asker that took its own request is its taker too
         var orphaned = Ask(taker, c);
-        b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = a }));
+        b.Send(b.Tester, Verb(Kinds.PrincipalEnd, new { principal = a }));
         var (timedOut, ended, told) = ($"{asker} {Kinds.TimedOut}", $"{taker} {Kinds.Ended}", $"{asker} {Kinds.Ended}");
         Assert.Equal([timedOut, $"{taker} {Kinds.TimedOut}, {timedOut}", $"{timedOut}, {timedOut}", timedOut, $"{ended}, {told}", $"{told}, {told}", ended],
             new[] { untaken, late, own, caught, withdrawn, ownWithdrawn, orphaned }.Select(Told));   // a cancel is told to its sender too

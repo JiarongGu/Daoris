@@ -26,14 +26,14 @@ public sealed class ReviewTwoTests
     {
         var b = new Bench();
         var parent = b.Start();
-        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1") with { Holder = b.OwnerBox });
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1") with { Holder = b.TesterBox });
         var helper = b.Start(from: parent);
         b.Send(parent, Note(parent));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "always"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "always"));
         Assert.Equal(Verdict.Delivered, b.Send(parent, Note(parent)).Verdict);
         Assert.Equal(Verdict.Held, b.Send(helper, Note(parent)).Verdict);   // the parent's answer is not the helper's
         var deny = Rule(Effect.Deny, "*");
-        Assert.Equal(Verdict.Denied, b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Last().Seq, "always", deny)).Verdict);
+        Assert.Equal(Verdict.Denied, b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Last().Seq, "always", deny)).Verdict);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class ReviewTwoTests
         b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Allow, "note@1", "*", new Test("principal.id", Op.Eq, Value.Of(a))));
         b.Register(a, "mine", Rule(Effect.Allow, "note@1", "*", new Test("principal.id", Op.Eq, Value.Of(c))));
         Assert.Equal(Verdict.Delivered, b.Send(c, Note(c)).Verdict);
-        b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = a }));
+        b.Send(b.Tester, Verb(Kinds.PrincipalEnd, new { principal = a }));
         Assert.Equal(Verdict.Held, b.Send(c, Note(c)).Verdict);
     }
 
@@ -67,12 +67,12 @@ public sealed class ReviewTwoTests
     {
         var b = new Bench();
         var a = b.Start(name: "a");
-        var reviewers = Rule(Effect.Ask, "note@1") with { Holder = b.OwnerBox };
+        var reviewers = Rule(Effect.Ask, "note@1") with { Holder = b.TesterBox };
         var first = Bench.Charter with { Rules = [.. Bench.Charter.Rules, reviewers] };
         b.All.Add(Core.Open(b.S, first, b.Now));
         b.Policy(Rule(Effect.Allow, "note@1"));
         b.Send(a, Note(a));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "always"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "always"));
         Assert.Equal(Verdict.Delivered, b.Send(a, Note(a)).Verdict);   // answered at every level the ask stood at
         var other = Bench.Charter with { Rules = [.. Bench.Charter.Rules, reviewers with { Match = reviewers.Match with { To = "principal/*" } }] };
         b.All.Add(Core.Open(b.S, other, b.Now));
@@ -86,12 +86,12 @@ public sealed class ReviewTwoTests
         var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
         b.Bind("reviewers", reviewer);
         var timer = b.Send(a, Note(c) with { NotBefore = b.Now.AddMinutes(10) });
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "once"));
+        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "once"));
         b.Policy(Rule(Effect.Allow, Kinds.AddressBind), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" });
         b.Pass(TimeSpan.FromMinutes(10));
         Assert.Equal("held", b.Outcome(timer.Seq));
         Assert.Single(b.To("reviewers", Kinds.Ask));
-        Assert.Single(b.To(b.OwnerBox, Kinds.Ask));   // what the owner approved is not asked again
+        Assert.Single(b.To(b.TesterBox, Kinds.Ask));   // what the tester approved is not asked again
     }
 
     [Fact]
@@ -100,13 +100,13 @@ public sealed class ReviewTwoTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "note@1"));
-        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "window", holder = b.OwnerBox, observes = new { kind = "*" } }));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.TesterBox, observes = new { kind = "*" } }));
         var act = b.Send(a, Request(c, b.Now.AddHours(1)));
-        Assert.Equal(Verdict.Denied, Take(b, b.Owner, "window", act.Seq).Verdict);   // the observer's copy is not the act
+        Assert.Equal(Verdict.Denied, Take(b, b.Tester, "window", act.Seq).Verdict);   // the observer's copy is not the act
         var ask = b.Send(a, Note(c, "t2") with { Kind = "other@1" });
         Assert.Equal(Verdict.Held, ask.Verdict);
-        var put = b.To(b.OwnerBox, Kinds.Ask).Single();
-        Assert.Equal(Verdict.Denied, Take(b, b.Owner, b.OwnerBox, put.Seq).Verdict);   // an ask is answered, never taken
+        var put = b.To(b.TesterBox, Kinds.Ask).Single();
+        Assert.Equal(Verdict.Denied, Take(b, b.Tester, b.TesterBox, put.Seq).Verdict);   // an ask is answered, never taken
         Assert.Equal(Verdict.Delivered, Take(b, c, Boxes.Of(c), act.Seq).Verdict);
     }
 
@@ -171,9 +171,9 @@ public sealed class ReviewTwoTests
         var (a, c) = (b.Start(), b.Start(name: "c"));
         b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "other@1") with { Holder = "edits" });
         Assert.Equal(Verdict.NoAddress, b.Send(a, new Message("note@1", $"principal/0{c}", "t")).Verdict);
-        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "edits", holder = Boxes.Of(a), sink = true }));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "edits", holder = Boxes.Of(a), sink = true }));
         Assert.Equal(Verdict.Denied, b.Send(a, new Message("other@1", Boxes.Of(c), "t")).Verdict);   // a sink reads nothing, so it answers nothing
-        b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = c }));
+        b.Send(b.Tester, Verb(Kinds.PrincipalEnd, new { principal = c }));
         var back = b.Send(a, Verb(Kinds.PrincipalCreate, new { name = "c" }));
         Assert.Equal(Verdict.Delivered, back.Verdict);
         Assert.Equal(c, back.Made);
