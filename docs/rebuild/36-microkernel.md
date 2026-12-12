@@ -87,8 +87,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   takes (`takes`) and of what it gave back (`given_back`); what is about a consumer is kept in memory only, since it
   lives one run. A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
-  once the take and the group's cursor are in the record: the message, its receipt (a take id, unique to the take and
-  across runs), the how-many-th read it is, what its sender attached, whether it is the take of a request
+  once the take and the group's cursor are in the record: the message, its receipt (a take id, unique to the take:
+  across runs for a group's takes, which the record keeps; within the run for what is about one consumer, since its
+  consumer lives one run), the how-many-th read it is, what its sender attached, whether it is the take of a request
   (`Read.Request`; a watching group's read, which takes nothing and has no receipt, is not), and for that take a token.
   A taking group holds no more takes and given-back messages than its limit, counting each take until its taker
   acknowledges it or gives it back, its request ended or not, so at a limit of one a message given back holds the group

@@ -15,10 +15,11 @@ actors: a consumer there is an id and its attributes, and Daoris's own services 
 by their attributes.
 
 ## Its shape
-- **One service.** A charter member, configuration's consumer, reads its kinds (`config.*`) through a group of its own,
-  `config` (note 40). It opens every session's consumer, sets its attributes, registers the rules its settings compile
-  to, and joins each session to the groups it serves. The runtime asks it for a session; nothing else reads the
-  settings.
+- **One service.** A charter member, configuration's consumer, reads the kinds it serves (`config.session.*`,
+  `config.write@1`) through a group of its own, `config` (note 40); never `config.*`, which would match what
+  configuration itself sends (`config.loaded@1`, `config.ask@1`). It opens every session's consumer, sets its
+  attributes, registers the rules its settings compile to, and joins each session to the groups it serves. The runtime
+  asks it for a session; nothing else reads the settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
   role, each key's origin), the compiler (a profile into one rule set) and the charter (fixed) are functions with no
   bus, tested alone.
@@ -92,8 +93,8 @@ by their attributes.
   retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first), which makes the Hal service's
   consumer, then configuration's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
-  `hal` and `hal.ends`; configuration's `config`, on its kinds, and `config.asks`, on `gate.ask`). `config` takes its
-  lease and watch, loads (an empty folder is the defaults), tells `config.loaded@1` and serves.
+  `hal` and `hal.ends`; configuration's `config`, on the kinds it serves, and `config.asks`, on `gate.ask`). `config`
+  takes its lease and watch, loads (an empty folder is the defaults), tells `config.loaded@1` and serves.
 
 ## A change while running
 A write or the watch reloads. For each live session whose profile hash changed, configuration registers the new set,
