@@ -25,11 +25,12 @@ public sealed class AskTests
         rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body)!["consumer"]!.GetValue<long>());
 
     [Theory]
-    [InlineData("once", null, null, Kinds.Released, nameof(Verdict.Held))]
-    [InlineData("refuse", null, "not now", Kinds.Refused, nameof(Verdict.Held))]
-    [InlineData("always", "workspaces/w", null, Kinds.Released, nameof(Verdict.Admitted))]
-    public async Task A_full_sessions_ask_reaches_the_window_with_its_act_door_and_scopes_a_prepare_is_served_meanwhile_and_once_allows_the_act_no_refuses_it_and_always_grants_its_door_at_the_scope_chosen_and_reloads(
-        string answer, string? scope, string? said, string told, string next)
+    [InlineData("once", null, null, Kinds.Released, nameof(Verdict.Held), false)]
+    [InlineData("refuse", null, "not now", Kinds.Refused, nameof(Verdict.Held), false)]
+    [InlineData("always", "workspaces/w", null, Kinds.Released, nameof(Verdict.Admitted), false)]
+    [InlineData("always", "machine", null, Kinds.Released, nameof(Verdict.Held), true)]
+    public async Task A_full_sessions_ask_reaches_the_window_with_its_act_door_and_scopes_a_prepare_is_served_meanwhile_once_allows_the_act_no_refuses_it_and_always_grants_its_door_at_the_scope_chosen_unless_an_edit_since_overrode_it(
+        string answer, string? scope, string? said, string told, string next, bool edited)
     {
         await using var rig = await Running();
         await using var agent = await Session(rig);
@@ -40,13 +41,19 @@ public sealed class AskTests
         Assert.Equal("door.ask@1 work k machine workspaces/w repositories/r", string.Join(" ", new[] { body["kind"]!, body["subject"]!, body["doors"]!.AsArray().Single()! }
             .Select(n => n.GetValue<string>()).Concat(body["always"]!.AsObject().Select(s => s.Key))));
         Assert.Equal(Prepared, (await rig.Served(Prepare, "session=t attempt=1 role=builder workspace=w")).Kind);   // while the person thinks
+        if (edited)   // a narrower cell, set after a machine grant would be
+        {
+            await rig.Edit($"{Scope.Folder}/workspaces/w.json", """{ "version": 1, "roles": { "builder": { "doors": { "k": "ask" } } } }""");
+            Assert.Equal(Changed, (await rig.Told()).Kind);
+        }
 
         await rig.Answer(asked, answer, scope, said);
 
         var notice = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
         var ask = asked.Message.Message.Re;
         Assert.Equal((told, (long?)sent.Seq), (notice.Kind, notice.Re));
-        Assert.Equal(said, Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer && m.Message.Re == ask).Message.Text);
+        var text = Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer && m.Message.Re == ask).Message.Text;
+        Assert.True(edited ? text?.StartsWith(Overridden) == true : text == said, text);
         var written = new List<string>();
         foreach (var name in new[] { "machine", "workspaces/w", "repositories/r" })
             if (await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / $"{Scope.Folder}/{name}.grants.json") is { } bytes)
@@ -57,7 +64,7 @@ public sealed class AskTests
                 Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "is": "grant", "ask": {{ask}} }"""), changed["cause"]), changed.ToJsonString());
                 Assert.Equal(Encoding.UTF8.GetString(bytes), changed["changed"]![$"{Scope.Folder}/{name}.grants.json"]!.GetValue<string>());
             }
-        Assert.Equal(scope ?? "", string.Join(" ", written));
+        Assert.Equal(edited ? "" : scope ?? "", string.Join(" ", written));
         Assert.Equal(1, rig.Sets());   // the session's profile's: the kernel holds no rule of the answer's
         Assert.Equal(next, (await agent.SendAsync(Act)).Verdict.ToString());
     }
