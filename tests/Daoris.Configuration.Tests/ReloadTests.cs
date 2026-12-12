@@ -185,6 +185,21 @@ public sealed class ReloadTests
     }
 
     [Fact]
+    public async Task A_session_whose_consumer_ended_is_forgotten_at_its_switch_its_sets_retired_and_nothing_told_of_it()
+    {
+        await using var rig = await Running(Settings("\"allow\""));
+        var consumer = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>();
+        await using (var agent = rig.Kernel.Attach(consumer))
+            await agent.SendAdmittedAsync(new Message(Kinds.ConsumerEnd, "s") { Body = $$"""{"consumer":{{consumer}}}""" });   // a session may end itself
+
+        await rig.Edit(Machine, Settings("false"));
+
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        Assert.Equal(0, rig.Sets());
+        Assert.Equal(Refused, (await rig.Served(Release, Builder)).Kind);   // no attempt is prepared
+    }
+
+    [Fact]
     public async Task A_switch_the_record_refuses_leaves_its_session_on_its_old_set_retires_the_new_and_is_told_rejected_with_its_sentence()
     {
         await using var rig = await Running(Settings("\"allow\""));
