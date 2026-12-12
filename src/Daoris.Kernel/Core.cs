@@ -190,6 +190,7 @@ public static partial class Core
     {
         if (st.Message.ReplyTo is { } to) return Reply(s, x, st, to, now);
         if (st.Message.To == Kinds.Record) return Note(s, x, st, now);
+        if (st.Message.About is { } about && !s.Live(about)) return Unread(x, st, [], now);   // before it can be held or wait as a timer
         var d = Judge(s, st, now);
         return d.Judged switch
         {
@@ -297,14 +298,14 @@ public static partial class Core
     }
 
     /// <summary>A message about a live consumer is owed to it alone; one to an address, to whoever is bound to it now or after it is bound again (none for a
-    /// sink), and to the observers it matches. One about a consumer that ended, or to no address, is read by no one.</summary>
+    /// sink), and to the observers it matches. One about a consumer that ended while it waited (one about a consumer already ended is refused before
+    /// the gate), or to no address, is read by no one.</summary>
     static Sent Route(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome, Asked? ask = null)
     {
         var m = st.Message;
         if (m.To == Kinds.Kernel) return Verb(s, x, st, by, now, outcome);
         Address? at = null;
-        if (m.About is { } about ? !s.Live(about) : m.To is not { } name || !s.Addresses.TryGetValue(name, out at))
-            return Fact(x, st.Seq, now, "unread", Verdict.Unread, by, reason: m.About is { } gone ? $"no live consumer {gone}" : $"no address {m.To}");
+        if (m.About is { } about ? !s.Live(about) : m.To is not { } name || !s.Addresses.TryGetValue(name, out at)) return Unread(x, st, by, now);
         if (at is not { Sink: true }) Owe(s, x, m.About, new PendingRow(at?.Name, st.Seq));
         if (m.Request)
         {
@@ -318,6 +319,9 @@ public static partial class Core
         if (at is { Sink: true } && m.Request) Take(s, x, s.Requests[st.Seq], at.Holder, now);   // performed where it was caught: the verdict is the permit
         return sent;
     }
+
+    static Sent Unread(Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now) => Fact(x, st.Seq, now, "unread", Verdict.Unread, by,
+        reason: st.Message.About is { } gone ? $"no live consumer {gone}" : $"no address {st.Message.To}");
 
     /// <summary>A message owed where it is read: at an address, in the record; about a consumer, in memory only.</summary>
     static void Owe(State s, Changes x, long? about, PendingRow row)

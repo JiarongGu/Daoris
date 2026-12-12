@@ -25,7 +25,7 @@ public sealed class CoreTests
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "*"));
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "hold@1") with { Holder = "asks" });
         b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.Tester, observes = new { kind = "*" } }));
         var sent = b.Send(a, Note(c));
         Assert.Equal([sent.Seq], b.Unread(c));
@@ -35,6 +35,8 @@ public sealed class CoreTests
         Assert.Empty(b.Unread(c));   // what was about it went with it
         var late = b.Send(a, Note(c));
         Assert.Equal((Verdict.Unread, "unread"), (late.Verdict, b.Outcome(late.Seq)));
+        Assert.Equal([Verdict.Unread, Verdict.Unread], new[] { About(c, "hold@1"), Note(c) with { Due = b.Now.AddMinutes(1) } }.Select(m => b.Send(a, m).Verdict));
+        Assert.Empty(b.Asks);   // refused before it could be held or wait as a timer
         Assert.Equal(Verdict.Unread, b.Send(a, Note(c + 100)).Verdict);   // never issued
         Assert.Equal(Verdict.Unread, b.Send(a, new Message("note@1", "nobody", "s")).Verdict);
     }

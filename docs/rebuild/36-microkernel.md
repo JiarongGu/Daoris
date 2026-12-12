@@ -36,8 +36,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 - **Messages** (`Messages.cs`) have a kind, an address or the one consumer they are about (`About`, D26), a subject,
   attributes, text and a body; `Re` names the message one follows from, and a timer's `Due` when it may be read. A
   reply names neither an address nor a consumer: the kernel makes it about its request's maker. What is about a
-  consumer it alone reads, and no observer; one about a consumer that ended (or never was), or to no address, is
-  refused `unread`. The sender is stamped from the handle. A note to `record` reports what already happened and is
+  consumer it alone reads, and no observer; one about a consumer that ended (or never was) is refused `unread` before
+  the gate, so it is never held or kept as a timer, and one to no address, or about a consumer that ended while it
+  waited, when it would be read. The sender is stamped from the handle. A note to `record` reports what already happened and is
   decided by no rule. The kernel's own kinds start with `kernel.`; each open first writes its own note,
   `kernel.opened`, so the record says where each run began.
 - **The gate** (`Gate.cs`) judges each level of the chain by its rules:
