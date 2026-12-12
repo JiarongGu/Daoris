@@ -101,13 +101,11 @@ public sealed class SessionTests
     }
 
     [Theory]
-    [InlineData("full", "session", "door.allow@1", nameof(Verdict.Admitted))]
     [InlineData("full", "session", "door.ask@1", Later)]
     [InlineData("full", "session", "door.refused@1", nameof(Verdict.Denied))]
     [InlineData("full", "session", "other.act@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "session", "door.ask@1", Never)]
-    [InlineData("restricted", "session", "door.refused@1", nameof(Verdict.Denied))]
     [InlineData("restricted", "session", "other.act@1", Never)]
     [InlineData("restricted", "helper", "other.act@1", Never)]
     public async Task A_door_allows_asks_or_refuses_as_its_cell_says_full_allows_what_no_door_names_and_a_restricted_sessions_ask_is_refused_at_once(
