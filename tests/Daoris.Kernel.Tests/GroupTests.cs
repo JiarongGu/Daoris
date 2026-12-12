@@ -128,11 +128,12 @@ public sealed class GroupTests
         var b = new Bench();
         b.Policy(Rule(Effect.Allow, "*"));
         var a = b.Start();
-        b.Group("patrol", ["work.*", "tool.*"], watches: true);
+        b.Group("patrol", ["work.*"], watches: true);
         var request = b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5)));
         Assert.Equal((Verdict.Unread, "unread"), (request.Verdict, b.Outcome(request.Seq)));   // a watching group takes nothing
-        var caught = b.Send(a, Broadcast("tool.edit@1"));   // an act carried out where it was caught: its verdict its permit
-        Assert.Equal((Verdict.Delivered, "allowed"), (caught.Verdict, b.Outcome(caught.Seq)));
+        var caught = b.Send(a, Broadcast("tool.edit@1"));   // a kind no group reads, a watching one either: an act carried out where it was caught
+        Assert.Equal((Verdict.Delivered, "allowed"), (caught.Verdict, b.Outcome(caught.Seq)));   // its verdict its permit
+        Assert.All(b.S.Groups.Keys, g => Assert.DoesNotContain(caught.Seq, b.Waiting(g)));   // and no group can read it
         Assert.Empty(b.S.Requests);
     }
 

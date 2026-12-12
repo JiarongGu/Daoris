@@ -181,8 +181,8 @@ public sealed class MicrokernelTests
         await Group(root, "patrol", ["write@*"], watches: true, members: [patroller.Consumer]);
         var (one, two) = (new Probe(), new Probe());
         Assert.Equal(Verdict.Delivered, (await root.SendAsync(Broadcast("write@1"), one)).Verdict);
+        Assert.Null((await Next(patroller)).Attachment);   // the watching group's read, first, brings nothing and leaves the taking group's row
         Assert.Same(one, (await Next(files)).Attachment);   // one taking group reads it: its member's take brings it
-        Assert.Null((await Next(patroller)).Attachment);   // the watching group's read brings nothing
         await Group(root, "copies", ["write@*"]);
         Assert.Equal(Verdict.Denied, (await root.SendAsync(Broadcast("write@1", "task-2"), two)).Verdict);   // two taking groups: refused
         Assert.Equal((0, 1), (one.Times, two.Times));
