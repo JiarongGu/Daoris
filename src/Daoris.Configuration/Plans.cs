@@ -5,24 +5,21 @@ using Key = (string Session, double Attempt);
 
 namespace Daoris.Configuration;
 
-/// <summary>A plan's step, which <see cref="Sessions"/> carries out on the bus in the plan's order, on the attempt's consumer (the one its open makes, or the
-/// live session's): a set registered with its doors in their rules' order, the consumer opened or its attributes set whole (the one switch), joined to a
-/// queue, refused, ended (one already ended counts), the attempt kept as it now is (none once forgotten), a set retired, or what is given told. A step
-/// refused stops the plan.</summary>
+/// <summary>A plan's step: a set registered with its doors in their rules' order, the consumer opened about the request's subject or its attributes set
+/// whole (the one switch), joined to a queue (refused with the sentence where its declaration was), ended (one already ended counts), the attempt kept as it
+/// now is (none once forgotten) and, where what it is given changed, that told, or a set retired.</summary>
 abstract record Step
 {
     public sealed record Register(string Profile, ImmutableArray<Condition> Rules, ImmutableArray<string> Doors) : Step;
-    public sealed record Open(Attrs Attrs) : Step;
+    public sealed record Open(Attrs Attrs, string Subject) : Step;
     public sealed record Switch(Attrs Attrs) : Step;
-    public sealed record Join(string Queue) : Step;
-    public sealed record Refuse(string Why) : Step;
+    public sealed record Join(string Queue, string? Refused) : Step;
     public sealed record End(string Reason) : Step;
-    public sealed record Keep(Session? Session) : Step;
+    public sealed record Keep(Session? Session, bool Told = false) : Step;
     public sealed record Retire(string Profile) : Step;
-    public sealed record Tell(Given Given) : Step;
 }
 
-/// <summary>A plan's steps, and the set a step refused after its open retires once that consumer is ended, so no failure leaves a consumer.</summary>
+/// <summary>A plan's steps, and the set its undo retires.</summary>
 sealed record Plan(ImmutableArray<Step> Steps, string? Undo = null);
 
 /// <summary>What an ask reached: its session (none where it names no session configuration prepared) and the doors its rules reached, with the scopes
@@ -33,10 +30,15 @@ sealed record Asking(Session? Session, ImmutableArray<string> Doors, IReadOnlyLi
 /// hashes and the queues declared. A set is registered where its profile holds a rule no live session carries, and retired once no live session does.</summary>
 static class Plans
 {
+    /// <summary>What an ask is refused with at once: a restricted session's, and one no window reads; and what an always at a scope the settings in force no
+    /// longer offer is answered with, the act going ahead once.</summary>
+    public const string Never = "a restricted session is never asked: it works only through its doors", NoWindow = "no window reads configuration's asks",
+        Overridden = "the grant is not written, since a cell a narrower file sets after it would override it";
+
     /// <summary>A prepare: a resend's attempt kept as it is; otherwise its profile's set registered, its consumer opened with the session's attributes and
     /// joined to each queue its role serves (one the kernel refused refusing it), and the attempt kept, its undo the set it registered.</summary>
     public static Plan Prepare(IReadOnlyDictionary<Key, Session> live, IReadOnlyDictionary<string, (string Kind, string? Refused)> queues, Key key,
-        (string Role, Place Place) at, IReadOnlyList<SettingsFile> settings, string revision)
+        (string Role, Place Place) at, string subject, IReadOnlyList<SettingsFile> settings, string revision)
     {
         if (live.TryGetValue(key, out var session)) return new([new Step.Keep(session)]);
         var profile = Profile.Resolve(settings, at.Place, at.Role);
@@ -45,8 +47,7 @@ static class Plans
             .With("profile", profile.ProfileHash);
         if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
         var register = Registers(live, profile, rules);
-        return new([.. register, new Step.Open(attrs),
-            .. profile.Queues.Keys.Select(q => queues.GetValueOrDefault(q).Refused is { } why ? new Step.Refuse(why) : (Step)new Step.Join(q)),
+        return new([.. register, new Step.Open(attrs, subject), .. profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused)),
             new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, Given.Of(null, profile, revision)))], register.OfType<Step.Register>().FirstOrDefault()?.Profile);
     }
 
@@ -60,8 +61,8 @@ static class Plans
         var rules = Compiler.Compile(profile);
         var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = Given.Of(was.Consumer, profile, revision) };
         var switches = now.Profile != was.Profile;
-        return new([.. If(switches, [.. Registers(live, profile, rules), new Step.Switch(now.Attrs)]), new Step.Keep(now), .. If(switches, Retires(live, key)),
-            .. If(now.Given.GivenHash != was.Given.GivenHash, new Step.Tell(now.Given))]);
+        return new([.. If(switches, [.. Registers(live, profile, rules), new Step.Switch(now.Attrs)]), new Step.Keep(now, now.Given.GivenHash != was.Given.GivenHash),
+            .. If(switches, Retires(live, key))]);
     }
 
     /// <summary>An end: the consumer ended, the attempt forgotten and its set retired; none for an attempt not live.</summary>
@@ -81,20 +82,27 @@ static class Plans
         var session = levels.Select(l => live.Values.FirstOrDefault(s => s.Consumer == l)).OfType<Session>().FirstOrDefault();
         ImmutableArray<string> doors = session is not null && sets.TryGetValue(session.Profile, out var set)
             ? [.. asked.Select(a => a.Rule - set.First).Where(i => i >= 0 && i < set.Doors.Length).Select(i => set.Doors[(int)i]).Distinct()] : [];
-        return session?.Given.Harness == Harness.Restricted ? new(session, doors, [], ConfigurationService.Never) : new(session, doors, Offered(session, doors, settings));
+        return session?.Given.Harness == Harness.Restricted ? new(session, doors, [], Never) : new(session, doors, Offered(session, doors, settings));
     }
 
-    /// <summary>The window's answer: the grant to write and how the kernel's ask is answered. Once lets the act go ahead; always too, granting the doors at the
-    /// scope chosen where the settings in force now still offer it, or else saying why not; anything else refuses it with the person's sentence. Always stores
-    /// the grant in the settings, never a rule of the kernel's.</summary>
-    public static (Scope? Grant, string Answer, string? Text) Answered(Asking asked, IReadOnlyList<SettingsFile> settings, string? answer, string? scope,
-        string? said) => answer switch
+    /// <summary>The window's answer, or the kernel's word on the request where none came: the grant to write, and the kernel's ask answered `once` or
+    /// `refuse` with its sentence, or given back (at once where the window's take went, else at its deadline). Once lets the act go ahead; always too,
+    /// granting the doors at the scope chosen where the settings in force now still offer it, or else saying why not; anything else refuses it with the
+    /// person's sentence, and a request no window reads with <see cref="NoWindow"/>. Always stores the grant in the settings, never a rule of the
+    /// kernel's.</summary>
+    public static (Scope? Grant, string? Answer, string? Text, bool Now) Answered(Asking asked, IReadOnlyList<SettingsFile> settings, Answer answer)
     {
-        "once" => (null, "once", null),
-        "always" when Offered(asked.Session, asked.Doors, settings).FirstOrDefault(s => s.Name == scope) is { } grant => (grant, "once", null),
-        "always" => (null, "once", $"{ConfigurationService.Overridden} at {scope}; the act goes ahead this once"),
-        _ => (null, "refuse", said),
-    };
+        if (answer.Reply?.Message is not { } said)
+            return answer.Word == Kinds.Refused ? (null, "refuse", $"{NoWindow}: {answer.Reason}", false) : (null, null, null, answer.Word == Kinds.Interrupted);
+        var scope = (said.Attrs["scope"] as Value.Text)?.V;
+        return (said.Attrs["answer"] as Value.Text)?.V switch
+        {
+            "once" => (null, "once", null, false),
+            "always" when Offered(asked.Session, asked.Doors, settings).FirstOrDefault(s => s.Name == scope) is { } grant => (grant, "once", null, false),
+            "always" => (null, "once", $"{Overridden} at {scope}; the act goes ahead this once", false),
+            _ => (null, "refuse", said.Text, false),
+        };
+    }
 
     static IReadOnlyList<Scope> Offered(Session? session, ImmutableArray<string> doors, IReadOnlyList<SettingsFile> settings) =>
         session is null ? [] : Profile.Offered(settings, session.Place, session.Role, doors);

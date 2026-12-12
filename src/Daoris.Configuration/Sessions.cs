@@ -83,7 +83,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         try
         {
             key = Attempt(m) ?? throw new ArgumentException("it lacks its session or its attempt");
-            session = (await CarryAsync(key, Plans.Prepare(live, queues, key, Where(m), settings, revision), m.Subject).ConfigureAwait(false))!;
+            session = (await CarryAsync(key, Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision)).ConfigureAwait(false))!;
         }
         catch (Exception e)
         {
@@ -136,13 +136,12 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             }
     }
 
-    /// <summary>What an ask `config.asks` took reached, among the sessions live and the sets registered, the scopes offered from the settings in force.</summary>
     public Asking Ask(JsonNode ask, IReadOnlyList<SettingsFile> settings) => Plans.Ask(live, sets, settings, ask);
 
     /// <summary>A plan's steps carried out in its order on the attempt's consumer, the one its open makes or the live session's, each recorded as it comes to: a
     /// set by the id the kernel gave its first rule, the consumer by its id, the attempt as kept. A step refused throws its sentence; one after an open first
     /// ends that consumer and retires the plan's undo. The attempt as kept.</summary>
-    async Task<Session?> CarryAsync(Key key, Plan plan, string? subject = null)
+    async Task<Session?> CarryAsync(Key key, Plan plan)
     {
         var kept = live.GetValueOrDefault(key);
         var (consumer, opened) = (kept?.Consumer, (long?)null);
@@ -155,7 +154,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                         sets[r.Profile] = (await Register(Origin(r.Profile), r.Rules).ConfigureAwait(false), r.Doors);
                         break;
                     case Step.Open o:
-                        var open = new Message(Kinds.ConsumerOpen, subject ?? key.Session) { Body = $$"""{"attrs":{{o.Attrs.ToJson()}}}""" };
+                        var open = new Message(Kinds.ConsumerOpen, o.Subject) { Body = $$"""{"attrs":{{o.Attrs.ToJson()}}}""" };
                         consumer = opened = (await handle.SendAdmittedAsync(open).ConfigureAwait(false)).Made;
                         break;
                     case Step.Switch s:
@@ -163,11 +162,10 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                             .ConfigureAwait(false);
                         break;
                     case Step.Join j:
+                        if (j.Refused is { } why) throw new InvalidOperationException(why);
                         await handle.SendAdmittedAsync(new Message(Kinds.GroupJoin, Group(j.Queue)) { Body = JsonSerializer.Serialize(new { group = Group(j.Queue), consumer }) })
                             .ConfigureAwait(false);
                         break;
-                    case Step.Refuse f:
-                        throw new InvalidOperationException(f.Why);
                     case Step.End e:
                         var sent = await Ending(consumer!.Value, key.Session, e.Reason).ConfigureAwait(false);
                         if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
@@ -177,13 +175,12 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                         kept = k.Session is null ? null : k.Session with { Given = k.Session.Given with { Consumer = consumer } };
                         if (kept is null) live.Remove(key);
                         else live[key] = kept;
+                        if (k.Told)
+                            await handle.SendAdmittedAsync(new Message(ConfigurationService.GivenChanged, key.Session) { About = consumer, Body = kept!.Given.ToBody() })
+                                .ConfigureAwait(false);
                         break;
                     case Step.Retire r:
                         await Retire(r.Profile).ConfigureAwait(false);
-                        break;
-                    case Step.Tell t:
-                        await handle.SendAdmittedAsync(new Message(ConfigurationService.GivenChanged, key.Session) { About = consumer, Body = t.Given.ToBody() })
-                            .ConfigureAwait(false);
                         break;
                 }
         }

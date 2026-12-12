@@ -25,7 +25,7 @@ public sealed class PlanTests
     /// <summary>The attempt a plan keeps, as its steps up to one refused are carried out, an open making the next consumer.</summary>
     void Carry(Dictionary<(string, double), Session> live, (string, double) key, Plan? plan)
     {
-        foreach (var kept in plan?.Steps.TakeWhile(s => s is not Step.Refuse).OfType<Step.Keep>() ?? [])
+        foreach (var kept in plan?.Steps.TakeWhile(s => s is not Step.Join { Refused: not null }).OfType<Step.Keep>() ?? [])
             if (kept.Session is null) live.Remove(key);
             else live[key] = kept.Session with { Given = kept.Session.Given with { Consumer = kept.Session.Given.Consumer ?? ++opened } };
     }
@@ -39,7 +39,7 @@ public sealed class PlanTests
     [InlineData("prepare a, prepare b, settings false, settings false",
         "register:allow open join:q keep undo:allow | open join:q keep | register:false switch keep | switch keep retire:allow | - | -")]
     [InlineData("prepare a, settings false, prepare b, settings env",
-        "register:allow open join:q keep undo:allow | register:false switch keep retire:allow | open join:q keep | register:allow switch keep tell | switch keep retire:false tell")]
+        "register:allow open join:q keep undo:allow | register:false switch keep retire:allow | open join:q keep | register:allow switch keep tell | switch keep tell retire:false")]
     [InlineData("refuse q, prepare a", "register:allow open refuse keep undo:allow")]
     [InlineData("prepare b, refuse q, prepare a", "register:allow open join:q keep undo:allow | open refuse keep")]
     public void A_set_is_registered_before_the_act_that_makes_a_session_carry_it_where_none_live_does_and_retired_after_the_one_that_leaves_none_and_a_prepare_undoes_only_its_own(
@@ -55,7 +55,7 @@ public sealed class PlanTests
             {
                 var plan = verb switch
                 {
-                    "prepare" => Plans.Prepare(live, queues, key, ("builder", Place), Settings(settings), settings),
+                    "prepare" => Plans.Prepare(live, queues, key, ("builder", Place), name, Settings(settings), settings),
                     "end" => Plans.End(live, key, "released"),
                     "late" => Plans.Late(live, key),
                     _ => Plans.Switch(live, key, Settings(settings), settings),
@@ -63,8 +63,8 @@ public sealed class PlanTests
                 plans.Add(plan is null ? "-" : string.Join(" ", plan.Steps.Select(step => step switch
                 {
                     Step.Register r => $"register:{Named[r.Profile]}",
-                    Step.Join j => $"join:{j.Queue}",
-                    Step.Keep k => k.Session is null ? "forget" : "keep",
+                    Step.Join j => j.Refused is null ? $"join:{j.Queue}" : "refuse",
+                    Step.Keep k => (k.Session is null ? "forget" : "keep") + (k.Told ? " tell" : ""),
                     Step.Retire r => $"retire:{Named[r.Profile]}",
                     _ => step.GetType().Name.ToLowerInvariant(),
                 }).Concat(plan.Undo is { } undo ? [$"undo:{Named[undo]}"] : [])));
@@ -76,21 +76,20 @@ public sealed class PlanTests
     }
 
     [Fact]
-    public void A_prepare_opens_with_the_sessions_attributes_a_switch_sets_them_whole_with_the_new_profile_and_what_it_tells_a_resend_is_then_answered_with()
+    public void A_prepare_opens_about_its_subject_with_the_sessions_attributes_a_switch_sets_them_whole_with_the_new_profile_and_a_given_change_keeps_and_tells_what_is_given_now()
     {
         var (live, key) = (new Dictionary<(string, double), Session>(), ("a", 1.0));
-        var open = Plans.Prepare(live, new Dictionary<string, (string, string?)>(), key, ("builder", Place), Settings("allow"), "allow");
+        var open = Plans.Prepare(live, new Dictionary<string, (string, string?)>(), key, ("builder", Place), "subject", Settings("allow"), "allow");
         Carry(live, key, open);
 
         var (switched, told) = (Plans.Switch(live, key, Settings("false"), "false")!, Plans.Switch(live, key, Settings("env"), "env")!);
 
         var attrs = Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "repositories/r"])).With("session", "a");
         string Hash(string word) => Named.Single(n => n.Value == word).Key;
-        Assert.Equal((attrs.With("profile", Hash("allow")), attrs.With("profile", Hash("false"))),
-            (open.Steps.OfType<Step.Open>().Single().Attrs, switched.Steps.OfType<Step.Switch>().Single().Attrs));
-        var given = told.Steps.OfType<Step.Tell>().Single().Given;
-        Assert.Equal((live[key].Consumer, "2", "env"), (given.Consumer!.Value, given.Env["A"], given.Revision));
-        Assert.Equal(given.ToBody(), told.Steps.OfType<Step.Keep>().Single().Session!.Given.ToBody());
+        Assert.Equal((new Step.Open(attrs.With("profile", Hash("allow")), "subject"), attrs.With("profile", Hash("false"))),
+            (open.Steps.OfType<Step.Open>().Single(), switched.Steps.OfType<Step.Switch>().Single().Attrs));
+        var keep = told.Steps.OfType<Step.Keep>().Single();
+        Assert.Equal((true, live[key].Consumer, "2", "env"), (keep.Told, keep.Session!.Given.Consumer!.Value, keep.Session.Given.Env["A"], keep.Session.Given.Revision));
     }
 
     /// <summary>The settings asks are put under: the door `k` asked, and the reviewer restricted.</summary>
@@ -104,7 +103,7 @@ public sealed class PlanTests
     {
         var live = new Dictionary<(string, double), Session>();
         foreach (var (name, role) in new[] { ("a", "builder"), ("b", "reviewer") })
-            Carry(live, (name, 1), Plans.Prepare(live, new Dictionary<string, (string, string?)>(), (name, 1), (role, Place), Asks, "r"));
+            Carry(live, (name, 1), Plans.Prepare(live, new Dictionary<string, (string, string?)>(), (name, 1), (role, Place), name, Asks, "r"));
         var sets = new Dictionary<string, (long, ImmutableArray<string>)> { [live[("a", 1)].Profile] = (100, ["k"]) };
         return Plans.Ask(live, sets, Asks, JsonNode.Parse(ask)!);
     }
@@ -114,7 +113,7 @@ public sealed class PlanTests
     [InlineData("""{ "asked": [], "lacking": [9, 1] }""", "a - -")]
     [InlineData("""{ "asked": [{ "rule": 101, "level": 1 }], "lacking": [] }""", "a - -")]
     [InlineData("""{ "asked": [{ "rule": 100, "level": 9 }], "lacking": [] }""", "- - -")]
-    [InlineData("""{ "asked": [{ "rule": 100, "level": 2 }], "lacking": [] }""", "b - - " + ConfigurationService.Never)]
+    [InlineData("""{ "asked": [{ "rule": 100, "level": 2 }], "lacking": [] }""", "b - - " + Plans.Never)]
     public void An_ask_reaches_the_session_of_a_level_it_names_a_helpers_its_sessions_and_the_doors_by_its_rules_places_offered_each_scope_a_grant_would_allow_at_and_a_restricted_ones_refused_at_once(
         string ask, string reached)
     {
@@ -131,14 +130,21 @@ public sealed class PlanTests
     [InlineData("always", "workspaces/w", false, "workspaces/w once")]
     [InlineData("always", "rooms/m", false, "once overridden")]
     [InlineData("always", "machine", true, "once overridden")]
-    public void Once_lets_the_act_go_ahead_no_refuses_it_and_always_grants_at_a_scope_the_settings_in_force_then_still_offer_or_lets_it_go_ahead_once_saying_why(
+    [InlineData(Kinds.Refused, null, false, "refuse no window")]
+    [InlineData(Kinds.Interrupted, null, false, "back now")]
+    [InlineData(Kinds.TimedOut, null, false, "back at its deadline")]
+    public void Once_lets_the_act_go_ahead_no_refuses_it_and_always_grants_at_a_scope_the_settings_in_force_then_still_offer_or_lets_it_go_ahead_once_saying_why_and_with_no_answer_the_kernels_word_decides(
         string answer, string? scope, bool edited, string carried)
     {
         var asked = Ask("""{ "asked": [{ "rule": 100, "level": 1 }], "lacking": [] }""");
         SettingsFile[] now = edited ? [.. Asks, SettingsFile.Read("""{ "version": 1, "roles": { "builder": { "doors": { "k": "ask" } } } }""", Scope.Workspace("w"))] : Asks;
+        var attrs = Attrs.None.With("answer", answer);
+        var said = new Message("config.answer@1", "window") { Attrs = scope is null ? attrs : attrs.With("scope", scope), Text = "not now" };
 
-        var (grant, kernel, text) = Plans.Answered(asked, now, answer, scope, "not now");
+        var (grant, kernel, text, back) = Plans.Answered(asked, now,
+            answer.StartsWith("kernel.", StringComparison.Ordinal) ? new(0, null, answer, "unread", null) : new(0, new Stored(0, null, default, said), null, null, null));
 
-        Assert.Equal(carried, string.Join(" ", new[] { grant?.Name, kernel, text?.StartsWith(ConfigurationService.Overridden) == true ? "overridden" : text }.OfType<string>()));
+        Assert.Equal(carried, kernel is null ? $"back {(back ? "now" : "at its deadline")}" : string.Join(" ", new[] { grant?.Name, kernel,
+            text?.StartsWith(Plans.Overridden) == true ? "overridden" : text?.StartsWith(Plans.NoWindow) == true ? "no window" : text }.OfType<string>()));
     }
 }

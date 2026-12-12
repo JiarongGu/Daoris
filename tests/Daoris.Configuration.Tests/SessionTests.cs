@@ -15,7 +15,7 @@ public sealed class SessionTests
     [InlineData("full", "session", "other.act@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "helper", "door.allow@1", nameof(Verdict.Admitted))]
-    [InlineData("restricted", "helper", "other.act@1", Never)]
+    [InlineData("restricted", "helper", "other.act@1", Plans.Never)]
     public async Task A_prepare_is_answered_with_what_is_given_opens_its_consumer_with_its_sessions_attributes_and_its_set_judges_it_and_its_helpers_a_restricted_ones_ask_refused_at_once(
         string harness, string by, string kind, string judged)
     {

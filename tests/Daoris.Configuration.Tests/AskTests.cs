@@ -53,7 +53,7 @@ public sealed class AskTests
         var ask = asked.Message.Message.Re;
         Assert.Equal((told, (long?)sent.Seq), (notice.Kind, notice.Re));
         var text = Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer && m.Message.Re == ask).Message.Text;
-        Assert.True(edited ? text?.StartsWith(Overridden) == true : text == said, text);
+        Assert.True(edited ? text?.StartsWith(Plans.Overridden) == true : text == said, text);
         var written = new List<string>();
         foreach (var name in new[] { "machine", "workspaces/w", "repositories/r" })
             if (await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / $"{Scope.Folder}/{name}.grants.json") is { } bytes)
@@ -92,7 +92,7 @@ public sealed class AskTests
         var answer = Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer);   // the chain: the act, its ask, configuration's answer
         Assert.Equal(((long?)rig.Config.Consumer, "refuse", (long?)sent.Seq),
             (answer.From, (answer.Message.Attrs["answer"] as Value.Text)?.V, rig.Record().Single(m => m.Seq == answer.Message.Re).Message.Re));
-        Assert.StartsWith(NoWindow, answer.Message.Text);
+        Assert.StartsWith(Plans.NoWindow, answer.Message.Text);
     }
 
     [Fact]

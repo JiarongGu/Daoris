@@ -34,12 +34,6 @@ public sealed class ConfigurationService
     /// names, and its text the person's sentence.</summary>
     public const string Ask = "config.ask@1";
 
-    /// <summary>What an ask is refused with at once: a restricted session's, and one no window reads.</summary>
-    public const string Never = "a restricted session is never asked: it works only through its doors", NoWindow = "no window reads configuration's asks";
-
-    /// <summary>What an always at a scope the settings in force no longer offer is answered with, the act going ahead once.</summary>
-    public const string Overridden = "the grant is not written, since a cell a narrower file sets after it would override it";
-
     readonly Handle handle;
     readonly ILease lease;
     readonly FolderWatch watch;
@@ -245,27 +239,20 @@ public sealed class ConfigurationService
         return await call.ConfigureAwait(false);
     }
 
-    /// <summary>The window's answer carried out in the loop, as <see cref="Plans.Answered"/> says from the settings in force now and what the ask reached
-    /// when it was asked: a grant written into the grants of the scope chosen, `"allow"` for each door, then a reload, its cause the grant and its ask; then
-    /// the kernel's ask answered. With no answer, what the request ended with decides: refused, since no window reads it, the ask is refused at once with
-    /// <see cref="NoWindow"/>; interrupted, since the window's take of it went, the ask is given back now, to be put to the window again; anything else (the
-    /// deadline came, or the ask ended first), it is given back at its deadline, where the kernel ends it as it ends any ask no one answered: the held act's
-    /// maker is told `kernel.timed_out`.</summary>
+    /// <summary>The window's answer, or the kernel's word on the request, carried out in the loop as <see cref="Plans.Answered"/> says from the settings in
+    /// force now and what the ask reached when it was asked: a grant written into the grants of the scope chosen, `"allow"` for each door, then a reload, its
+    /// cause the grant and its ask; then the kernel's ask answered, or given back: now, to be put to the window again, or at its deadline, where the kernel
+    /// ends it as it ends any ask no one answered (the held act's maker told `kernel.timed_out`).</summary>
     async Task CarryAsync(Read ask, Answer answer, Asking asked)
     {
-        if (answer.Reply?.Message is not { } said)
-        {
-            if (answer.Word == Kinds.Refused) await Answering(ask, "refuse", $"{NoWindow}: {answer.Reason}").ConfigureAwait(false);
-            else await handle.GiveBack(ask.Receipt, answer.Word == Kinds.Interrupted ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
-            return;
-        }
-        var (grant, answering, text) = Plans.Answered(asked, settings.Files, Sessions.Text(said, "answer"), Sessions.Text(said, "scope"), said.Text);
+        var (grant, answering, text, now) = Plans.Answered(asked, settings.Files, answer);
         if (grant is not null)
         {
             await settings.WriteAsync(grant.File(grants: true), SettingsFile.Granted(settings.Files, grant, asked.Session!.Role, asked.Doors)).ConfigureAwait(false);
             await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
         }
-        await Answering(ask, answering, text).ConfigureAwait(false);
+        if (answering is not null) await Answering(ask, answering, text).ConfigureAwait(false);
+        else await handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
     }
 
     /// <summary>The kernel's ask answered `refuse` or `once`, with its sentence.</summary>
