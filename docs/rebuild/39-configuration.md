@@ -99,7 +99,7 @@ by their attributes.
   (`ConfigurationService.OpenAsync`) takes its write lease on `settings` under Daoris's home through the Hal service,
   making the folder on a first run (its watch comes with slice 6), reads every settings file there (an empty folder is
   the defaults; a file that does not parse is told `config.rejected@1` with its sentence, and with no file good before
-  it, its scope reads as absent), tells `config.loaded@1` and serves.
+  it, it reads as absent), tells `config.loaded@1` and serves.
 
 ## A change while running
 A write or the watch reloads. For each live session whose profile hash changed, configuration registers the new set,
@@ -117,11 +117,12 @@ cell resolves to `allow` with the grant written there, then reloads and discharg
 
 ## What the record shows
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
-and the revision, the SHA-256 of `files` as told, so a file that does not parse moves neither; `config.changed@1`
-carries the same, the cause (a write and by whom, an edit on disk, a grant and its ask) and each changed file whole.
-The prepare reply and each attribute set name the profile and the revision, so the record says which settings a
-session ran under and when they changed; a rejection, an ask, its answer and its grant are linked by what each follows
-from.
+and the revision, the SHA-256 of `files` as told. At a start no file was good before, so a file that does not parse is
+left out, and one broken while Daoris was stopped changes the revision; while it runs, a file that does not parse keeps
+its last good in force and moves neither (slice 6). `config.changed@1` carries the same, the cause (a write and by
+whom, an edit on disk, a grant and its ask) and each changed file whole. The prepare reply and each attribute set name
+the profile and the revision, so the record says which settings a session ran under and when they changed; a
+rejection, an ask, its answer and its grant are linked by what each follows from.
 
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the

@@ -28,7 +28,7 @@ public sealed class ConfigurationService
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its group declared, as at every
     /// start, and joined; its lease on the settings folder, which a first run makes; each settings file there read, one that does not parse told
-    /// `config.rejected@1` (its subject the file, its text the sentence) and its scope read as absent; then `config.loaded@1` told, with each file loaded by
+    /// `config.rejected@1` (its subject the file, its text the sentence) and read as absent; then `config.loaded@1` told, with each file loaded by
     /// its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. <paramref name="lease"/> is how long a take of its group
     /// holds unrenewed and how soon Hal must take its lease's open; <paramref name="clock"/> is the kernel's. A declaration, a join or a tell the gate
     /// refuses, or a lease Hal does not give, is refused.</summary>
