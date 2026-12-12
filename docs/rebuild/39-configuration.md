@@ -141,9 +141,10 @@ cell resolves to `allow` with the grant written there, then reloads and discharg
 and the revision, the SHA-256 of `files` as told. At a start no file was good before, so a file that does not parse is
 left out, and one broken while Daoris was stopped changes the revision; while it runs, a file that does not parse keeps
 its last good in force and moves neither (slice 6). `config.changed@1` carries the same, the cause (a write and by
-whom, an edit on disk, a grant and its ask) and each changed file whole. The prepare reply and each attribute set name
-the profile and the revision, so the record says which settings a session ran under and when they changed; a
-rejection, an ask, its answer and its grant are linked by what each follows from.
+whom, an edit on disk, a grant and its ask) and each changed file whole. The consumer's attributes name its profile,
+at its open and at each switch, and the prepare reply names the profile and the revision too, so the record says
+which settings a session ran under and when they changed; a rejection, an ask, its answer and its grant are linked by
+what each follows from.
 
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
