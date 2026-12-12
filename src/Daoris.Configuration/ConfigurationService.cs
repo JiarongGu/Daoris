@@ -61,8 +61,7 @@ public sealed class ConfigurationService
     /// start, and joined; the allow its sessions' helpers pass by registered; its lease on the settings folder, which a first run makes, and its watch there,
     /// opened before the first read so no edit after it goes unseen; each settings file there read, one that does not parse told `config.rejected@1` (its
     /// subject the file, its text the sentence) and read as absent; each queue they declare declared as a taking group; then `config.loaded@1` told, with
-    /// each file loaded by its name and the SHA-256 of its
-    /// bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
+    /// each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
     /// <paramref name="clock"/> is the kernel's. A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
@@ -283,10 +282,9 @@ public sealed class ConfigurationService
     static async Task Then(Task<Func<Task>> asked) => await (await asked.ConfigureAwait(false))().ConfigureAwait(false);
 
     /// <summary>The settings read again; the queues new since the last read declared; each live session resolved again from them where they changed since
-    /// it was; and, where what is in force differs
-    /// from what was last told, `config.changed@1` told last, with its cause (an edit on disk, a write and its sender, or a grant and its ask). A read the
-    /// platform refuses (a file an editor holds while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, its text the
-    /// sentence: the watch reports the save's end, which reads again. A write's or a grant's cause is then kept, and the next reload that brings a change
+    /// it was; and, where what is in force differs from what was last told, `config.changed@1` told last, with its cause (an edit on disk, a write and its
+    /// sender, or a grant and its ask). A read the platform refuses (a file an editor holds while it saves) changes nothing and is told `config.rejected@1`,
+    /// its subject the folder, its text the sentence: the watch reports the save's end, which reads again. A write's or a grant's cause is then kept, and the next reload that brings a change
     /// into force is told with it. Whether it read.</summary>
     async Task<bool> ReloadAsync(string cause)
     {

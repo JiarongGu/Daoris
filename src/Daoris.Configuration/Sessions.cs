@@ -57,9 +57,9 @@ sealed class Sessions(Handle handle, TimeSpan lease)
 
     /// <summary>Each queue the settings declare, declared as a taking group on its kind where it is new since the last read (by its name or its kind): at
     /// configuration's start, so what is put there before any session serves it waits, and at each reload. Made again with its kind, a group keeps its cursor
-    /// and takes configuration's limit and lease, as many takes at once as the kernel lets a group hold and <paramref name="lease"/>'s. One the kernel
-    /// refuses, since the record holds it with another kind, is told `config.rejected@1`, its subject the group, with the kernel's sentence, and a prepare
-    /// whose role serves it is refused with it.</summary>
+    /// and takes configuration's limit and lease: as many takes at once as the kernel lets a group hold, each holding <paramref name="lease"/>. One the
+    /// kernel refuses, since the record holds it with another kind, is told `config.rejected@1`, its subject the group, with the kernel's sentence, and a
+    /// prepare whose role serves it is refused with it.</summary>
     public async Task DeclareAsync(IEnumerable<SettingsFile> settings)
     {
         foreach (var (queue, kind) in settings.SelectMany(f => f.Queues).Distinct().Where(q => queues.GetValueOrDefault(q.Key).Kind != q.Value))
