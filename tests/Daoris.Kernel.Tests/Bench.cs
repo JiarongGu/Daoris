@@ -94,7 +94,7 @@ sealed class Bench
 
     public long Start(long? from = null) => Send(from ?? Tester, Verb(Kinds.ConsumerOpen, new { })).Made!.Value;
 
-    /// <summary>Binds an address to a consumer, as a service outside does for a group it serves (a team's inbox, a reviewers' queue).</summary>
+    /// <summary>Binds an address to a consumer, as a service outside does for a group it serves (a team's work, a reviewers' queue).</summary>
     public void Bind(string name, long to) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.AddressBind, new { name, holder = to })).Verdict);
 
     /// <summary>Sets a consumer's attributes; what they mean is the test's.</summary>

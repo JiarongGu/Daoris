@@ -14,7 +14,7 @@ public sealed class HalServiceTests
     static MemoryStream Content(string text) => new(Encoding.UTF8.GetBytes(text));
 
     [Fact]
-    public async Task A_caller_with_no_inbox_loop_writes_stats_moves_and_deletes_a_file_through_hal_and_no_row_holds_its_content()
+    public async Task A_caller_with_no_read_loop_writes_stats_moves_and_deletes_a_file_through_hal_and_no_row_holds_its_content()
     {
         await using var rig = await Rig.Open();
         var (hal, content) = (rig.Hal, $"content-{Guid.NewGuid():N}");
@@ -344,7 +344,7 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task Once_the_inbox_ends_nothing_hal_started_runs_no_watch_is_held_and_every_lease_refuses()
+    public async Task Once_hals_reads_end_nothing_it_started_runs_no_watch_is_held_and_every_lease_refuses()
     {
         Loose loose = null!;
         await using var rig = await Rig.Open(around: processes => loose = new Loose(processes));
