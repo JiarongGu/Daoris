@@ -193,8 +193,8 @@ public sealed class HalServiceTests
         await using var rig = await Rig.Open(held);
         var a = await rig.Caller("a");
         _ = (await a.Hal.WatchAsync("/work", 4, rig.Until)).Value!;   // held by a until its end sweeps it
-        var again = rig.Store.Until(c => c.Rows.Exists(r => r.Group == HalService.Ends && r.Row is { Receipt: 0 }));   // put back: its take lapsed
-        var acknowledged = rig.Store.Until(c => c.Rows.Exists(r => r.Group == HalService.Ends && r.Row is null));
+        var again = rig.Store.Until(c => c.Rows.Exists(r => r.Group == HalService.Ends && r.Row is not null));   // put back: its take lapsed
+        var acknowledged = rig.Store.Until(c => c.Untaken.Exists(t => t.Group == HalService.Ends));
         await rig.End(a.Id);
         var releasing = await held.Next();   // the sweep waits on the watch's release
         for (var i = 0; i < 2; i++)   // a lease, half at a time, each step stepped by the kernel before the next
@@ -345,16 +345,22 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task A_start_withdrawn_while_its_platform_call_runs_leaves_nothing_running()
+    public async Task A_start_withdrawn_while_its_platform_call_runs_holds_hals_one_place_until_answered_and_leaves_nothing_running()
     {
         Loose loose = null!;
-        await using var rig = await Rig.Open(around: processes => loose = new Loose(processes, hold: true));
+        await using var rig = await Rig.Open(around: processes => loose = new Loose(processes, hold: true));   // one act at once
         using var withdraw = new CancellationTokenSource();
         var start = rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, cancel: withdraw.Token);
         await loose.Began.WaitAsync(Patience.Token);
         withdraw.Cancel();
         Assert.Equal(Fault.Ended, (await start.WaitAsync(Patience.Token)).Fault);
+        var deadline = rig.Clock.Now.AddSeconds(30);
+        var waiting = rig.Hal.StatAsync("/work", deadline);
+        await Task.WhenAny(waiting, rig.Clock.UntilWaiting(deadline, Patience.Token));
+        rig.Clock.Now = deadline;
+        var stat = await waiting.WaitAsync(Patience.Token);
         loose.LetGo();
+        Assert.Equal(Fault.TimedOut, stat.Fault);   // the start held Hal's one place until Hal answered it: no second act was handed to Hal
         Assert.Equal(ExitKind.Killed, (await (await loose.Next()).Exited.WaitAsync(Patience.Token)).Kind);
         Assert.True((await rig.Hal.StatAsync("/work", rig.Until)).Done);   // read once the start's turn has finished
         var record = rig.Record();
@@ -582,7 +588,7 @@ public sealed class HalServiceTests
             ["watch"] = await Cost(() => LetGo(async () => (await hal.WatchAsync("/work", 1, rig.Until)).Value!)),
             ["end"] = await Cost(async () =>
             {
-                var read = rig.Store.Until(c => c.Rows.Exists(r => r.Group == HalService.Ends && r.Row is null));
+                var read = rig.Store.Until(c => c.Untaken.Exists(t => t.Group == HalService.Ends));
                 await rig.End(gone.Id);
                 await read;   // Hal took it and acknowledged it
             }),
@@ -600,7 +606,7 @@ public sealed class HalServiceTests
         });
         Assert.Equal(100 * each["stat"].Rows + 10 * each["write"].Rows + each["start"].Rows, mix.Rows);   // the sum of its acts: nothing grows with a session
         var left = rig.Store.Load();
-        Assert.Equal((0, 0, 0), (left.Requests.Count, left.Rows.Count, left.Waiting.Count));   // the open's three queues: requests, takes, waiting
+        Assert.Equal((0, 0, 0), (left.Requests.Count, left.Takes.Count + left.Rows.Count, left.Waiting.Count));   // the open's three queues: requests, takes and what was given back, waiting
     }
 
     /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>

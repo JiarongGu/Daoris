@@ -11,7 +11,7 @@ public sealed class StoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.SetAttrs(c, new { roles = new[] { "reviewer" } });
-        b.Group("team", ["note@*"], limit: 2);
+        b.Group("team", ["note@*"], limit: 3);
         b.Group("window", ["note@*"], watches: true);
         b.Join("team", c);
         b.Policy(Rule(Effect.Allow, "note@1", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
@@ -19,10 +19,14 @@ public sealed class StoreTests
         var allowed = b.Send(a, Broadcast("note@1", "s1") with { Attrs = git, Key = "k" });
         var held = b.Send(a, Broadcast("note@1", "s2"));
         var timer = b.Send(a, About(c, "note@1", "s3") with { Attrs = git, Due = b.Now.AddHours(1) });
-        var about = b.Send(a, About(c, "note@1", "s4") with { Attrs = git });
+        b.Send(a, About(c, "note@1", "s4") with { Attrs = git });
         var taken = b.Send(a, Broadcast("note@1", "s5") with { Attrs = git });
+        var ended = b.Send(b.Tester, Broadcast("note@1", "s6") with { Request = true, Deadline = b.Now.AddHours(1) }).Seq;
         b.Step(new Command.GiveBack(c, b.Take(c, allowed.Seq), b.Now.AddMinutes(1)));
         var receipt = b.Take(c, taken.Seq);   // taking what is about c on the way, in memory only
+        var working = b.Take(c, ended);
+        b.Send(b.Tester, Verb(Kinds.Withdraw, new { seq = ended }));   // its request ended, its take holds on until its taker settles it
+        var about = b.Send(a, About(c, "note@1", "s7") with { Attrs = git });
 
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);
@@ -37,13 +41,13 @@ public sealed class StoreTests
         Assert.Equal(b.S.Requests.Keys, s.Requests.Keys);
         static IEnumerable<(Reading, KeyValuePair<long, Row>[])> Groups(State state) =>
             state.Lanes.Where(l => l.Key.Group is not null).OrderBy(l => l.Key.Group).Select(l => (l.Key, l.Value.ToArray()));
-        Assert.Equal(Groups(b.S), Groups(s));   // a group's table of takes read back, and what it has not taken rebuilt after its cursor
-        Assert.Equal([receipt], s.Takes.Keys);
+        Assert.Equal(Groups(b.S), Groups(s));   // what a group gave back read back, and what it has not taken rebuilt after its cursor
+        Assert.Equal([receipt, working], s.Takes.Keys.Order());   // a group's takes read back, the one of a request that ended among them
         Assert.Equal(new[] { held.Seq }, s.Held.Keys);
         Assert.Equal(new[] { timer.Seq }, s.Timers.Keys);
         Assert.Equal(allowed, s.Keys[(a, "k")]);
         Assert.Equal((about.Seq, (long?)c), (b.Unread(c).Single(), store.Get(about.Seq)!.Message.About));
-        Assert.Empty(s.Lane(new Reading(null, c)));   // what is about a consumer is never read back: it lived one run
+        Assert.Empty(s.Lane(new Reading(null, c)));   // what is about a consumer is never read back, taken or not: it lived one run
     }
 
     [Fact]

@@ -294,8 +294,8 @@ A stop and a crash leave the same record, and the next open reads it back; what 
   batch is written, so an overdue timer is tried once a span, while a handle's send is still tried at once (D20's note).
 - **The rows measured** (the cost, above): one test runs each act alone through a record that counts the rows and the
   commits it writes, then the mix. The mix's rows are the sum of its acts' (nothing grows with a session); its commits
-  are not asserted. Afterwards the three queues the kernel reads back at its open are empty: no open request, no row of
-  a group's table of takes, no message waiting. The bytes a row and the mix's commits were measured once, as the cost
-  says.
+  are not asserted. Afterwards the three queues the kernel reads back at its open are empty: no open request, no take
+  or given-back message of a group's, no message waiting. The bytes a row and the mix's commits were measured once, as
+  the cost says.
 - **Left out:** telling the window the record is failing (the surface's), time per act (the machine's), listing what was
   cut (the record readers'), retention and segments, and opening leases and watches again (their holders').

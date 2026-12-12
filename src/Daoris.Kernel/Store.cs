@@ -10,10 +10,10 @@ namespace Daoris.Kernel;
 public sealed record DecisionRow(long Seq, DateTimeOffset At, string Outcome, ImmutableArray<long> By, string? Approved = null, string? Error = null,
     long? Made = null, long? Pos = null);
 
-/// <summary>A message waiting in a reading, by its read position: how many times it was taken and not acknowledged, when it may be read again (a give-back's
-/// time), and the take that holds it now (its receipt, its taker and since when; none while it waits). A group's row once taken is a row of its table of
-/// takes in the record; what is about a consumer is in memory only.</summary>
-public sealed record Row(long Seq, int Attempts = 0, DateTimeOffset? NextAt = null, long Receipt = 0, long? Taker = null, DateTimeOffset? Since = null);
+/// <summary>A message waiting in a reading, by its read position: how many times it was taken and given back, and when it may be read again (a give-back's
+/// time). Taken, it leaves its reading for its take. A group's message given back is a row of its table of what it gave back in the record; what is about a
+/// consumer is in memory only.</summary>
+public sealed record Row(long Seq, int Attempts = 0, DateTimeOffset? NextAt = null);
 
 /// <summary>A request not yet ended: who asked (none where it is the kernel's ask); the consumer it is about, if any; its read position; by when it must be
 /// taken; for an ask, the message it holds, the rules it asks and the levels of the chain they stood at, and the levels no rule allowed; and who took it
@@ -27,7 +27,9 @@ public sealed class Changes
 {
     public List<Answer> Answers { get; } = [];
     public List<long> Fired { get; } = [];
-    public List<long> Untaken { get; } = [];
+    /// <summary>The takes the batch made and those it ended: a group's in its table of takes, what is about one consumer in memory only.</summary>
+    public List<Take> Taken { get; } = [];
+    public List<Take> Untaken { get; } = [];
     public List<Stored> Messages { get; } = [];
     public List<DecisionRow> Decisions { get; } = [];
     public List<OpenRequest> Opened { get; } = [];
@@ -36,26 +38,26 @@ public sealed class Changes
     public List<Condition> Conditions { get; } = [];
     public List<(long Id, DateTimeOffset At)> Retired { get; } = [];
     public List<Group> Groups { get; } = [];
-    /// <summary>The groups' tables of takes, in the order the batch changed them: a row taken or put back, or none where it went.</summary>
+    /// <summary>The groups' tables of what they gave back, in the order the batch changed them: a row put back, or none where it went.</summary>
     public List<(string Group, long Pos, Row? Row)> Rows { get; } = [];
 
     public bool Empty => Messages.Count + Decisions.Count + Opened.Count + Closed.Count + Consumers.Count + Conditions.Count + Retired.Count
-        + Groups.Count + Rows.Count == 0;
+        + Groups.Count + Rows.Count + Taken.Concat(Untaken).Count(t => t.Group is not null) == 0;
 
     public void Add(Changes other)
     {
         Messages.AddRange(other.Messages); Decisions.AddRange(other.Decisions); Opened.AddRange(other.Opened); Closed.AddRange(other.Closed);
         Consumers.AddRange(other.Consumers); Conditions.AddRange(other.Conditions); Retired.AddRange(other.Retired); Groups.AddRange(other.Groups);
-        Rows.AddRange(other.Rows); Answers.AddRange(other.Answers); Fired.AddRange(other.Fired); Untaken.AddRange(other.Untaken);
+        Rows.AddRange(other.Rows); Answers.AddRange(other.Answers); Fired.AddRange(other.Fired); Taken.AddRange(other.Taken); Untaken.AddRange(other.Untaken);
     }
 }
 
-/// <summary>Everything the kernel holds in memory, read at its open: the groups' rows are their tables of takes, and the admitted broadcasts after the lowest
+/// <summary>Everything the kernel holds in memory, read at its open: the groups' takes and what they gave back, and the admitted broadcasts after the lowest
 /// cursor (none a request that ended), which each group whose kinds they match reads after its cursor.</summary>
 public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition, long LastPos, long LastTake, IReadOnlyList<Consumer> Consumers,
-    IReadOnlyList<Condition> Conditions, IReadOnlyList<Group> Groups, IReadOnlyList<OpenRequest> Requests, IReadOnlyList<(string Group, long Pos, Row Row)> Rows,
-    IReadOnlyList<(long Pos, long Seq, string Kind)> Admitted, IReadOnlyList<Stored> Waiting, IReadOnlyDictionary<(long From, string Key), Sent> Keys,
-    IReadOnlyDictionary<long, IReadOnlyList<string>> Approved);
+    IReadOnlyList<Condition> Conditions, IReadOnlyList<Group> Groups, IReadOnlyList<OpenRequest> Requests, IReadOnlyList<Take> Takes,
+    IReadOnlyList<(string Group, long Pos, Row Row)> Rows, IReadOnlyList<(long Pos, long Seq, string Kind)> Admitted, IReadOnlyList<Stored> Waiting,
+    IReadOnlyDictionary<(long From, string Key), Sent> Keys, IReadOnlyDictionary<long, IReadOnlyList<string>> Approved);
 
 /// <summary>The record's port: the facts and the kernel's state, one batch a transaction, and a message read back by its seq. Searching and folding the
 /// record is a service's, outside the kernel.</summary>
@@ -122,8 +124,10 @@ public sealed class SqliteStore : IStore
           cursor INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
           deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken_by INTEGER, asked_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS takes (grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempts INTEGER NOT NULL, retry INTEGER,
-          receipt INTEGER, taker INTEGER, since INTEGER, PRIMARY KEY (grp, pos));
+        CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
+          taker INTEGER NOT NULL, until INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS given_back (grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempts INTEGER NOT NULL, retry INTEGER,
+          PRIMARY KEY (grp, pos));
         """;
 
     public Loaded Load()
@@ -147,8 +151,10 @@ public sealed class SqliteStore : IStore
             var requests = Rows("SELECT seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken_by, asked_at FROM requests", r => new OpenRequest(
                 r.GetInt64(0), N(r, 1), N(r, 2), r.GetInt64(3), r.GetString(4), Time(r.GetInt64(5)), N(r, 6), [.. JsonSerializer.Deserialize<long[]>(r.GetString(7))!],
                 [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], N(r, 9), [.. JsonSerializer.Deserialize<long[]>(r.GetString(10))!]));
-            var rows = Rows("SELECT grp, pos, seq, attempts, retry, receipt, taker, since FROM takes", r => (r.GetString(0), r.GetInt64(1),
-                new Row(r.GetInt64(2), (int)r.GetInt64(3), T(r, 4), N(r, 5) ?? 0, N(r, 6), T(r, 7))));
+            // a take as it was made (a renewal writes nothing), whether its message is a request read from the message
+            var takes = Rows("SELECT t.receipt, t.taker, t.grp, t.pos, t.seq, m.request, t.attempt, t.until FROM takes t JOIN messages m ON m.seq = t.seq", r => new Take(
+                r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5) != 0, (int)r.GetInt64(6), Time(r.GetInt64(7))));
+            var rows = Rows("SELECT grp, pos, seq, attempts, retry FROM given_back", r => (r.GetString(0), r.GetInt64(1), new Row(r.GetInt64(2), (int)r.GetInt64(3), T(r, 4))));
             // the broadcasts admitted after the lowest cursor, none a request that ended: the groups' messages not yet taken
             var admitted = Scalar("SELECT MIN(cursor) FROM groups") is long lowest ? Rows("SELECT d.pos, m.seq, m.kind FROM decisions d JOIN messages m ON m.seq = d.seq "
                 + "WHERE d.pos > $lowest AND m.about IS NULL AND (m.request = 0 OR m.seq IN (SELECT seq FROM requests)) ORDER BY d.pos",
@@ -165,7 +171,7 @@ public sealed class SqliteStore : IStore
             var approved = Rows("SELECT m.seq, (SELECT d.approved FROM decisions d WHERE d.seq = m.seq ORDER BY d.id DESC LIMIT 1) FROM messages m WHERE m.due "
                 + "IS NOT NULL AND (SELECT d.outcome FROM decisions d WHERE d.seq = m.seq ORDER BY d.id DESC LIMIT 1) = 'scheduled'", r => (Seq: r.GetInt64(0), Keys: S(r, 1)))
                 .Where(a => a.Keys is { Length: > 0 }).ToDictionary(a => a.Seq, a => (IReadOnlyList<string>)a.Keys!.Split(','));
-            return new Loaded(last, lastConsumer, lastCondition, lastPos, lastTake, consumers, conditions, groups, requests, rows, admitted, waiting, keys, approved);
+            return new Loaded(last, lastConsumer, lastCondition, lastPos, lastTake, consumers, conditions, groups, requests, takes, rows, admitted, waiting, keys, approved);
         }
     }
 
@@ -204,13 +210,17 @@ public sealed class SqliteStore : IStore
                     ("$lacking", JsonSerializer.Serialize(o.Lacking.IsDefault ? [] : o.Lacking.ToArray())), ("$by", o.TakenBy),
                     ("$at", JsonSerializer.Serialize(o.AskedAt.IsDefault ? [] : o.AskedAt.ToArray())));
             foreach (var seq in c.Closed) Exec(tx, "DELETE FROM requests WHERE seq=$seq", ("$seq", seq));
+            var (taken, untaken) = (c.Taken.Where(t => t.Group is not null).ToList(), c.Untaken.Where(t => t.Group is not null));   // a group's: the record's
+            foreach (var t in taken)   // each receipt is made once and ended once, so the takes made go in before the takes ended go out
+                Exec(tx, "INSERT INTO takes(receipt, grp, pos, seq, attempt, taker, until) VALUES ($receipt,$grp,$pos,$seq,$attempt,$taker,$until)", ("$receipt", t.Receipt),
+                    ("$grp", t.Group), ("$pos", t.Pos), ("$seq", t.Seq), ("$attempt", t.Attempt), ("$taker", t.Taker), ("$until", Ms(t.Until)));
+            foreach (var t in untaken) Exec(tx, "DELETE FROM takes WHERE receipt=$receipt", ("$receipt", t.Receipt));
             foreach (var (group, pos, row) in c.Rows)
-                if (row is null) Exec(tx, "DELETE FROM takes WHERE grp=$grp AND pos=$pos", ("$grp", group), ("$pos", pos));
-                else Exec(tx, "INSERT OR REPLACE INTO takes(grp, pos, seq, attempts, retry, receipt, taker, since) VALUES ($grp,$pos,$seq,$attempts,$retry,$receipt,$taker,$since)",
-                    ("$grp", group), ("$pos", pos), ("$seq", row.Seq), ("$attempts", row.Attempts), ("$retry", Ms(row.NextAt)),
-                    ("$receipt", row.Receipt == 0 ? null : row.Receipt), ("$taker", row.Taker), ("$since", Ms(row.Since)));
+                if (row is null) Exec(tx, "DELETE FROM given_back WHERE grp=$grp AND pos=$pos", ("$grp", group), ("$pos", pos));
+                else Exec(tx, "INSERT OR REPLACE INTO given_back(grp, pos, seq, attempts, retry) VALUES ($grp,$pos,$seq,$attempts,$retry)",
+                    ("$grp", group), ("$pos", pos), ("$seq", row.Seq), ("$attempts", row.Attempts), ("$retry", Ms(row.NextAt)));
             // the receipts a run issued for the record's takes, so the next run's never repeat them
-            if (c.Rows.Select(r => r.Row?.Receipt ?? 0).DefaultIfEmpty().Max() is var issued and > 0)
+            if (taken.Select(t => t.Receipt).DefaultIfEmpty().Max() is var issued and > 0)
                 Exec(tx, "INSERT OR REPLACE INTO meta(key, value) VALUES ('last_take', $n)", ("$n", issued));
             tx.Commit();
         }

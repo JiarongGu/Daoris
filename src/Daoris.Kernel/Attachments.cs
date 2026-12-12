@@ -40,7 +40,7 @@ sealed class Attachments
                 theirs[seq] = at.Item;
                 if (receipt is { } r) lent[r] = (seq, at.Message, at.Item);
             }
-        foreach (var receipt in changes.Untaken) lent.Remove(receipt);   // acknowledged or interrupted: its taker's for good
+        foreach (var take in changes.Untaken) lent.Remove(take.Receipt);   // acknowledged or interrupted: its taker's for good
         foreach (var (seq, at) in kept.Where(p => !state.Awaits(p.Key)).ToList())
         {
             kept.Remove(seq);

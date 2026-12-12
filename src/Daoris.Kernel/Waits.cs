@@ -30,7 +30,7 @@ sealed class Waits
     public void Woke(Changes changes, Dictionary<long, IDisposable> theirs)
     {
         foreach (var receipt in changes.Fired) if (takes.TryGetValue(receipt, out var taker)) taker.Fire();
-        foreach (var receipt in changes.Untaken) takes.Remove(receipt);
+        foreach (var take in changes.Untaken) takes.Remove(take.Receipt);
         foreach (var answer in changes.Answers)
         {
             var item = answer.Reply is { } reply && theirs.Remove(reply.Seq, out var given) ? given : null;

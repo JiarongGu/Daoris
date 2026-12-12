@@ -46,9 +46,10 @@ public sealed class State
     public TimeSpan Lease { get; set; }
     public Dictionary<string, Group> Groups { get; } = new(StringComparer.Ordinal);
     public Dictionary<long, OpenRequest> Requests { get; } = [];
-    /// <summary>The rows each reading holds by read position (a group's rebuilt at the open after its cursor, beside its table of takes; what is about a
-    /// consumer kept only in memory, since a consumer lives one run), the groups each consumer joined, the takes by their receipts, and the calls waiting,
-    /// each its caller by its send's seq: immutable, so the loop keeps them as they were before a batch the record refuses.</summary>
+    /// <summary>The rows each reading holds by read position, none taken (a group's rebuilt at the open after its cursor, beside what it gave back; what is
+    /// about a consumer kept only in memory, since a consumer lives one run), the groups each consumer joined, the takes by their receipts, each until its
+    /// taker acknowledges it or gives it back (a group's in its table of takes), and the calls waiting, each its caller by its send's seq: immutable, so the
+    /// loop keeps them as they were before a batch the record refuses.</summary>
     public ImmutableDictionary<Reading, ImmutableSortedDictionary<long, Row>> Lanes { get; set; } = ImmutableDictionary<Reading, ImmutableSortedDictionary<long, Row>>.Empty;
     public ImmutableDictionary<long, ImmutableHashSet<string>> Joined { get; set; } = ImmutableDictionary<long, ImmutableHashSet<string>>.Empty;
     public ImmutableDictionary<long, Take> Takes { get; set; } = ImmutableDictionary<long, Take>.Empty;
@@ -72,8 +73,7 @@ public sealed class State
         foreach (var r in l.Requests) s.Requests[r.Seq] = r;
         var fresh = l.Admitted.SelectMany(a => s.Groups.Values.Where(g => a.Pos > g.Cursor && g.Reads(a.Kind)).Select(g => (Group: g.Name, a.Pos, Row: new Row(a.Seq))));
         s.Lanes = fresh.Concat(l.Rows).GroupBy(r => new Reading(r.Group)).ToImmutableDictionary(g => g.Key, g => g.ToImmutableSortedDictionary(r => r.Pos, r => r.Row));
-        s.Takes = l.Rows.Where(r => r.Row.Taker is not null).ToImmutableDictionary(r => r.Row.Receipt,
-            r => new Take(r.Row.Receipt, r.Row.Taker!.Value, r.Group, r.Pos, r.Row.Seq, s.Requests.ContainsKey(r.Row.Seq), r.Row.Attempts, r.Row.Since!.Value));
+        s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
         foreach (var w in l.Waiting) (held.Contains(w.Seq) ? s.Held : s.Timers)[w.Seq] = w;
         foreach (var (k, v) in l.Keys) s.Keys[k] = v;
@@ -350,7 +350,7 @@ public static partial class Core
     static Sent Unread(Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now) => Fact(x, st.Seq, now, "unread", Verdict.Unread, by,
         reason: st.Message.About is { } gone ? $"no live consumer {gone}" : $"no taking group reads {st.Message.Kind}");
 
-    /// <summary>A row of a reading; a group's, once taken, written to its table of takes.</summary>
+    /// <summary>A row of a reading; a group's, once given back, written to its table of what it gave back.</summary>
     static void Put(State s, Changes x, Reading at, long pos, Row row)
     {
         s.Lanes = s.Lanes.SetItem(at, s.Lane(at).SetItem(pos, row));
@@ -441,7 +441,7 @@ public static partial class Core
         var (carried, wrong) = Carried(st, open);
         if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         Close(s, x, open.Seq, now, answered: take.Receipt);
-        Untake(s, x, take, acknowledged: true);
+        Untake(s, x, take);
         var sent = Fact(x, st.Seq, now, "allowed", Verdict.Delivered);
         if (answer == "refuse")
         {
@@ -553,8 +553,8 @@ public static partial class Core
     const long Stopped = -1;
 
     /// <summary>A request ends, owed no more where it waits: its rows go from every reading. Each take of it but the one whose answer ended it ends without its
-    /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save a taker whose going ended it. A take lasts until its
-    /// taker acknowledges it.</summary>
+    /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save a taker whose going ended it. A take lasts, and holds
+    /// its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
     static void Close(State s, Changes x, long seq, DateTimeOffset now, long answered = 0, long going = 0)
     {
         if (!s.Requests.Remove(seq, out var r)) return;
@@ -609,42 +609,39 @@ public static partial class Core
 
     // ---- reads and takes ----
 
-    /// <summary>What a consumer may read now, in read-position order: of what is about it and of each group it joined, the first row no take holds whose time
-    /// has come; of a taking group, a new one only while the group holds fewer than its limit.</summary>
+    /// <summary>What a consumer may read now, in read-position order: of what is about it and of each group it joined, the first row whose time has come; of a
+    /// taking group, a new one only while its takes and what it gave back are fewer than its limit.</summary>
     public static IEnumerable<(Reading At, long Pos, Row Row)> Readable(State s, long consumer, DateTimeOffset now)
     {
         (Reading At, long Pos, Row Row) First(Reading at, bool room) =>
-            s.Lane(at).FirstOrDefault(p => p.Value.Receipt == 0 && !(p.Value.NextAt > now) && (room || p.Value.Attempts > 0)) is { Value: { } row } p ? (at, p.Key, row) : default;
-        var groups = (s.Joined.GetValueOrDefault(consumer) ?? []).Select(name => s.Groups[name])
-            .Select(g => First(new(g.Name), g.Watches || s.Lane(new(g.Name)).Values.Count(r => r.Attempts > 0) < g.Limit));
+            s.Lane(at).FirstOrDefault(p => !(p.Value.NextAt > now) && (room || p.Value.Attempts > 0)) is { Value: { } row } p ? (at, p.Key, row) : default;
+        var groups = (s.Joined.GetValueOrDefault(consumer) ?? []).Select(name => s.Groups[name]).Select(g => First(new(g.Name),
+            g.Watches || s.Takes.Values.Count(t => t.Group == g.Name) + s.Lane(new(g.Name)).Values.Count(r => r.Attempts > 0) < g.Limit));
         return groups.Prepend(First(new(null, consumer), true)).Where(p => p.Row is not null).OrderBy(p => p.Pos).ThenBy(p => p.At.Group, StringComparer.Ordinal);
     }
 
-    /// <summary>A read takes the next message the consumer may read, the take and a group's cursor written before the reader sees it; a watching group's moves
-    /// its cursor past it and takes nothing. A request's take records that its act started; expiry comes first, so one past its deadline that no one took ends
-    /// timed out, its rows with it, and the read goes on with what the consumer may read then.</summary>
+    /// <summary>A read takes the next message the consumer may read out of its reading, the take and a group's cursor written before the reader sees it; a
+    /// watching group's moves its cursor past it and takes nothing. A request's take records that its act started; expiry comes first, so one past its deadline
+    /// that no one took ends timed out, its rows with it, and the read goes on with what the consumer may read then.</summary>
     static Take? Read(State s, Changes x, long consumer, DateTimeOffset now)
     {
         if (!s.Live(consumer)) return null;
         while (Readable(s, consumer, now).FirstOrDefault() is (var at, var pos, { } row))
         {
             var group = at.Group is { } name ? s.Groups[name] : null;
-            if (group is { Watches: true })
-            {
-                Clear(s, x, at, pos);
-                Advance(s, x, group, pos);
-                return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now);
-            }
             var open = s.Requests.GetValueOrDefault(row.Seq);
-            if (open is { TakenBy: null } && open.Deadline <= now)
+            if (group is not { Watches: true } && open is { TakenBy: null } && open.Deadline <= now)
             {
                 TimeOut(s, x, open, now);
                 continue;
             }
-            if (open is { TakenBy: null }) Mark(s, x, open with { TakenBy = consumer }, now, "started");
-            var take = Keep(s, new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1, now + (group?.Lease ?? s.Lease)));
-            Put(s, x, at, pos, row with { Attempts = take.Attempt, NextAt = null, Receipt = take.Receipt, Taker = consumer, Since = now });
+            Clear(s, x, at, pos);
             if (group is not null) Advance(s, x, group, pos);
+            if (group is { Watches: true }) return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now);
+            if (open is { TakenBy: null }) Mark(s, x, open with { TakenBy = consumer }, now, "started");
+            var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1, now + (group?.Lease ?? s.Lease));
+            s.Takes = s.Takes.SetItem(take.Receipt, take);
+            x.Taken.Add(take);
             return take;
         }
         return null;
@@ -654,12 +651,6 @@ public static partial class Core
     static void Advance(State s, Changes x, Group g, long pos)
     {
         if (pos > g.Cursor) x.Groups.Add(s.Groups[g.Name] = g with { Cursor = pos });
-    }
-
-    static Take Keep(State s, Take take)
-    {
-        s.Takes = s.Takes.SetItem(take.Receipt, take);
-        return take;
     }
 
     /// <summary>A request taken or given back: written, and its take's start or end recorded.</summary>
@@ -687,11 +678,11 @@ public static partial class Core
     static Sent Ack(State s, Changes x, long consumer, long receipt, Message? answer, DateTimeOffset now)
     {
         if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
-        var open = take.Request ? s.Requests.GetValueOrDefault(take.Seq) : null;
+        var open = s.Requests.GetValueOrDefault(take.Seq);
         if (answer is null)
         {
             if (open is not null) return new Sent(take.Seq, Verdict.Denied, "a request taken is acknowledged with its answer, or given back");
-            Untake(s, x, take, acknowledged: true);
+            Untake(s, x, take);
             return new Sent(take.Seq, Verdict.Delivered);
         }
         if (!take.Request) return new Sent(take.Seq, Verdict.Denied, "only a request is answered");
@@ -701,12 +692,12 @@ public static partial class Core
         if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         if (open is null)
         {
-            Untake(s, x, take, acknowledged: true);
+            Untake(s, x, take);
             return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
         }
         if (open.Holds is not null) return Answer(s, x, st, open, take, now);
         Close(s, x, open.Seq, now, answered: take.Receipt);
-        Untake(s, x, take, acknowledged: true);
+        Untake(s, x, take);
         Fact(x, open.Seq, now, "finished", Verdict.Delivered);
         return Told(s, x, st, null, now);
     }
@@ -716,7 +707,7 @@ public static partial class Core
     static Sent GiveBack(State s, Changes x, long consumer, long receipt, DateTimeOffset at, DateTimeOffset now)
     {
         if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
-        Untake(s, x, take, acknowledged: false, at);
+        Untake(s, x, take, at);
         if (take.Request && s.Requests.TryGetValue(take.Seq, out var r) && r.TakenBy == consumer)
             Mark(s, x, r with { TakenBy = s.Takes.Values.FirstOrDefault(t => t.Request && t.Seq == r.Seq)?.Taker }, now, "given_back");
         return new Sent(take.Seq, Verdict.Delivered);
@@ -725,19 +716,17 @@ public static partial class Core
     static Sent Renew(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
     {
         if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
-        Keep(s, take with { Until = now + (take.Group is { } g ? s.Groups[g].Lease : s.Lease) });
+        s.Takes = s.Takes.SetItem(receipt, take with { Until = now + (take.Group is { } g ? s.Groups[g].Lease : s.Lease) });   // in memory only: a renewal writes nothing
         return new Sent(take.Seq, Verdict.Delivered);
     }
 
-    /// <summary>A take ends: its message acknowledged, or a row again where it still waits, read next no sooner than the time given (a give-back's), its
-    /// attempts counted.</summary>
-    static void Untake(State s, Changes x, Take take, bool acknowledged, DateTimeOffset? at = null)
+    /// <summary>A take ends: acknowledged, or given back, its message a row again of its reading where it still waits (anything but a request that ended), read
+    /// next no sooner than the time given, its attempts counted.</summary>
+    static void Untake(State s, Changes x, Take take, DateTimeOffset? back = null)
     {
         s.Takes = s.Takes.Remove(take.Receipt);
-        x.Untaken.Add(take.Receipt);
-        if (s.Lane(take.At).GetValueOrDefault(take.Pos) is not { } row || row.Receipt != take.Receipt) return;
-        if (acknowledged) Clear(s, x, take.At, take.Pos);
-        else Put(s, x, take.At, take.Pos, row with { NextAt = at, Receipt = 0, Taker = null, Since = null });
+        x.Untaken.Add(take);
+        if (back is { } at && (!take.Request || s.Requests.ContainsKey(take.Seq))) Put(s, x, take.At, take.Pos, new Row(take.Seq, take.Attempt, at));
     }
 
     /// <summary>The takes and calls of a handle that detached while its consumer lives, as they were when it detached: ended as its taker's going ends them.</summary>
@@ -752,8 +741,8 @@ public static partial class Core
     /// since its act may have started; anything else is read again (until every abandoned take is interrupted, design 61's slice 6).</summary>
     static void Release(State s, Changes x, Take take, string reason, DateTimeOffset now)
     {
-        if (take.Request && s.Requests.TryGetValue(take.Seq, out var r)) Interrupt(s, x, r, now, reason, take.Receipt);
-        Untake(s, x, take, acknowledged: false);
+        if (s.Requests.TryGetValue(take.Seq, out var r)) Interrupt(s, x, r, now, reason, take.Receipt);
+        Untake(s, x, take, now);
     }
 
     /// <summary>An act whose taker went (the kernel stopped, or its taker went): closed, owed no more, recorded as interrupted, its asker told; an ask's held
