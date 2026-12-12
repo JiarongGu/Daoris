@@ -20,7 +20,7 @@ sealed class Attachments
             given.Add((item, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.Unread) } sent && sent.Seq > last ? sent.Seq : null));
         if (outcome.Took is { Receipt: not 0 } took) taken.Add((took.Seq, took.Receipt));
         taken.AddRange(outcome.Changes.Answers.Where(a => a.Reply is not null).Select(a => (a.Reply!.Seq, (long?)null)));
-        if (command is Command.GiveBack giving && outcome.Sent is { Verdict: Verdict.Delivered }) back.Add(giving.Receipt);
+        if (command is Command.GiveBack giving && outcome.Sent is { Verdict: Verdict.Admitted }) back.Add(giving.Receipt);
     }
 
     /// <summary>The batch is in the record, and its senders not yet answered: so one its message did not carry is gone by the time its sender hears.

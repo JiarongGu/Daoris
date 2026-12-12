@@ -58,14 +58,14 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - make a group (`kernel.group.create`), and join a consumer to it or let it leave (`join`, `leave`), each judged: the
     gate reads a create's kinds, and a join's group, its kinds and the consumer joined;
   - withdraw what a sender left waiting.
-- **Waiting** (`Core.cs`): a request ends once: by a taker's answer, by its asker's withdrawal (`kernel.withdraw`), with
-  its asker, with the consumer it is about, `unread` at once where no taking group reads it, at its deadline if no one
+- **Waiting** (`Core.cs`): a request ends once: by a taker's answer, by its maker's withdrawal (`kernel.withdraw`), with
+  its maker, with the consumer it is about, `unread` at once where no taking group reads it, at its deadline if no one
   has taken it, or interrupted once taken: its taker ends, its taker's handle detaches, its take's lease lapses, or the
   kernel stops (the next open interrupts it). An act interrupted is never handed to another, since it may have started;
-  its asker is told `kernel.interrupted`. A deadline is a take-by time (D26): once taken, a request outlives it; given
+  its maker is told `kernel.interrupted`. A deadline is a take-by time (D26): once taken, a request outlives it; given
   back, it is read again, and untaken once no take holds it (two taking groups may each hold one), its deadline holding
   again. A request that ends is in no reading any more, taken or not: no read takes it again. A taken request that ends
-  without its taker's answer (its asker's withdrawal or end, or another taker's answer or going first, where two taking
+  without its taker's answer (its maker's withdrawal or end, or another taker's answer or going first, where two taking
   groups read its kind) is told to that taker, `kernel.ended` about it, and its take's token fires, so an act no one
   waits for can stop (`38-hal-service.md`); its take lasts, holding its place in its group's limit, until the taker
   acknowledges it or gives it back, and an answer then is refused late. A held message's one ask, `gate.ask` with no
@@ -74,16 +74,16 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   taking group reads `gate.ask`. A held message remembers what its ask approved, each rule at its level and each level,
   and is asked only what is new, such as a rule that now stands at another level too; a request held is asked no longer
   than its own deadline, at which it ends timed out with its ask, taken or not. An ask is a request: taken by reading
-  it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its
-  held message's end, its taker is told. A timer is judged again when it fires; one refused then, or read by no one, is
-  told to its sender as refused, as is a held message released to no reader. A sender that withdraws what it left
-  waiting (a request, a held message, a timer) is told it ended. Expiry comes first: each step first settles what has
-  fallen due, so a request past its deadline that no one took ends timed out, its asker told so, whatever reaches it
-  (its release, its withdrawal, a read, its own timer firing late, which would give it a read position a group takes).
-  The kernel's notices
-  (`kernel.refused`, `timed_out`, `ended`, `interrupted`, `released`) are about one consumer, the maker, and for
-  `kernel.ended` the taker as well, and are written only while it lives; `kernel.interrupted` is also broadcast for each
-  take interrupted (Reading).
+  it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its held message's
+  end, its taker is told. A timer is judged again when it fires; one refused then, or unread then (only a request no
+  taking group reads, or one about a consumer that ended: any other broadcast no group reads stays in the record), is
+  told to its sender as refused, and so is a held message released unread. A sender that withdraws what it left waiting
+  (a request, a held message, a timer) is told it ended. Expiry comes first: each step first settles what has fallen
+  due, so a request past its deadline that no one took ends timed out, its maker told so, whatever reaches it (its
+  release, its withdrawal, a read, its own timer firing late, which would give it a read position a group takes). The
+  kernel's notices (`kernel.refused`, `timed_out`, `ended`, `interrupted`, `released`) are about one consumer, the
+  maker, and for `kernel.ended` the taker as well, and are written only while it lives; `kernel.interrupted` is also
+  broadcast for each take interrupted (Reading).
 - **Reading** (`Core.cs`, `Microkernel.cs`) is note 40's (D26): at least once, in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
   (`decisions.pos`); a group's rows are rebuilt at the open after its cursor, beside its tables in the record of its
@@ -105,7 +105,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   taker going. A take whose taker goes (its lease lapses, its handle detaches, its consumer ends, or the kernel stops,
   when the next open interrupts every take left in the record) ends interrupted, since its act may have started, and
   its group, or the consumer it was about, never reads it again; another group that reads a broadcast reads its own. A
-  request it took is interrupted, its asker told; anything else has a decision saying `interrupted` that names the
+  request it took is interrupted, its maker told; anything else has a decision saying `interrupted` that names the
   group in its reason. The kernel announces each take that went, `kernel.interrupted` about no consumer, `re` the
   message and `group` the group it was taken from, for whoever puts the work on the bus again (JetStream's `Term` and
   its advisory); takes that go together (every one at an open, every one a consumer and its helpers or a handle held as
@@ -128,7 +128,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   record. A call on a message that asks nothing (a verb asks nothing, whatever its flag) and is scheduled for later (a
   timer) answers at once, and a later refusal of it is the caller's to read. A call on a verb ends with what it made (a
   new consumer's id, say), carried out at once or released by its ask. A request's take hands its reader a token
-  that the end of its request without that reader's answer fires (its asker's withdrawal or end, or another taker's
+  that the end of its request without that reader's answer fires (its maker's withdrawal or end, or another taker's
   answer), and the notice of it is the take's, no read's and no call's: a caller that took its own broadcast in one
   group, answered by another group, has its call end with that answer. A call's cancel sends its consumer's own
   `kernel.withdraw`, judged like any message: carried out, the call ends `kernel.ended`; an answer already written wins.

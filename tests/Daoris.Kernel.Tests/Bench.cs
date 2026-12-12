@@ -41,7 +41,7 @@ sealed class Bench
         if (asks)
         {
             Group("asks", [Kinds.Ask], limit: 100);
-            Assert.Equal(Verdict.Delivered, Join("asks", Tester).Verdict);
+            Assert.Equal(Verdict.Admitted, Join("asks", Tester).Verdict);
         }
         return open;
     }
@@ -71,7 +71,7 @@ sealed class Bench
     public static Message Broadcast(string kind, string subject = "task-1") => new(kind, subject);
 
     /// <summary>The tester makes a group: one that takes, under its limit and its lease (the tests' where none is given), or one that watches.</summary>
-    public void Group(string name, string[] kinds, int limit = 1, TimeSpan? lease = null, bool watches = false) => Assert.Equal(Verdict.Delivered,
+    public void Group(string name, string[] kinds, int limit = 1, TimeSpan? lease = null, bool watches = false) => Assert.Equal(Verdict.Admitted,
         Send(Tester, Verb(Kinds.GroupCreate, new { name, kinds, limit, lease = (long)(lease ?? FakeClock.Lease).TotalMilliseconds, watches })).Verdict);
 
     /// <summary>A consumer joined to a group, by the tester or by the one given.</summary>
@@ -116,22 +116,22 @@ sealed class Bench
     public long Start(long? from = null) => Send(from ?? Tester, Verb(Kinds.ConsumerOpen, new { })).Made!.Value;
 
     /// <summary>Sets a consumer's attributes; what they mean is the test's.</summary>
-    public void SetAttrs(long consumer, object attrs) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.ConsumerAttrs, new { consumer, attrs })).Verdict);
+    public void SetAttrs(long consumer, object attrs) => Assert.Equal(Verdict.Admitted, Send(Tester, Verb(Kinds.ConsumerAttrs, new { consumer, attrs })).Verdict);
 
     public Sent Register(long from, string origin, params Condition[] set) => Send(from, new Message(Kinds.ConditionRegister, "kernel")
     {
         Body = new JsonObject { ["origin"] = origin, ["conditions"] = new JsonArray([.. set.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
     });
 
-    public void Policy(params Condition[] set) => Assert.Equal(Verdict.Delivered, Register(Tester, "policy", set).Verdict);
+    public void Policy(params Condition[] set) => Assert.Equal(Verdict.Admitted, Register(Tester, "policy", set).Verdict);
 
     public static Condition Rule(Effect effect, string kind, params Test[] when) => new(0, effect, new Match(kind, [.. when]));
 
     /// <summary>What waits in a group's reading.</summary>
-    public IEnumerable<long> Waiting(string group) => S.Lane(new Reading(group)).Values.Select(r => r.Seq);
+    public IEnumerable<long> Waiting(string group) => S.Rows(new Reading(group)).Values.Select(r => r.Seq);
 
     /// <summary>What is about a consumer and not yet settled, in memory only.</summary>
-    public IEnumerable<long> Unread(long consumer) => S.Lane(new Reading(null, consumer)).Values.Select(r => r.Seq);
+    public IEnumerable<long> Unread(long consumer) => S.Rows(new Reading(null, consumer)).Values.Select(r => r.Seq);
 
     public string Outcome(long seq) => All.Decisions.Last(d => d.Seq == seq).Outcome;
 

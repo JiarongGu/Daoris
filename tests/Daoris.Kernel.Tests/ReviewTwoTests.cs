@@ -6,9 +6,9 @@ namespace Daoris.Kernel.Tests;
 /// <summary>The end-of-phase review's findings (design 53, review 2, with Codex's wide review), each written to fail before its fix.</summary>
 public sealed class ReviewTwoTests
 {
-    static Message Note(long to, string subject = "task-1") => About(to, "note@1", subject);
+    static Message Note(long about, string subject = "task-1") => About(about, "note@1", subject);
 
-    static Message Request(long to, DateTimeOffset deadline, string subject = "task-1") => Note(to, subject) with { Request = true, Deadline = deadline };
+    static Message Request(long about, DateTimeOffset deadline, string subject = "task-1") => Note(about, subject) with { Request = true, Deadline = deadline };
 
     [Fact]
     public void A_registered_rule_cannot_answer_anyones_ask()
@@ -29,7 +29,7 @@ public sealed class ReviewTwoTests
         var helper = b.Start(from: parent);
         b.Send(parent, Note(parent));
         b.Answer(b.Tester, b.Asks.Single().Seq, "always");
-        Assert.Equal(Verdict.Delivered, b.Send(parent, Note(parent)).Verdict);
+        Assert.Equal(Verdict.Admitted, b.Send(parent, Note(parent)).Verdict);
         Assert.Equal(Verdict.Held, b.Send(helper, Note(parent)).Verdict);   // the parent's answer is not the helper's
         var deny = Rule(Effect.Deny, "*");
         Assert.Equal(Verdict.Denied, b.Answer(b.Tester, b.Asks.Last().Seq, "always", deny).Verdict);
@@ -59,7 +59,7 @@ public sealed class ReviewTwoTests
         b.Pass(TimeSpan.FromMinutes(5));
         Assert.Equal(("held", "timed_out"), (b.Outcome(held), b.Outcome(request)));   // taken: the ask's take-by time no longer runs, the request's own still does
         Assert.Equal((long?)its, b.Told(b.Tester, Kinds.Ended).Single().Message.Re);   // its ask ended with it, its taker told
-        Assert.Equal(Verdict.Delivered, b.Ack(b.Tester, ask, Said("once")).Verdict);
+        Assert.Equal(Verdict.Admitted, b.Ack(b.Tester, ask, Said("once")).Verdict);
         Assert.Equal("released", b.Outcome(held));
     }
 

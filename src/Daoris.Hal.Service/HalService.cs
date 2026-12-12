@@ -45,7 +45,7 @@ public sealed class HalService
     static async Task Verb(Handle handle, string kind, object body)
     {
         var sent = await handle.SendAsync(new Message(kind, HalProtocol.Machine) { Body = JsonSerializer.Serialize(body) }).ConfigureAwait(false);
-        if (sent.Verdict != Verdict.Delivered) throw new InvalidOperationException($"Hal's {kind} was refused: {sent.Reason}");
+        if (sent.Verdict != Verdict.Admitted) throw new InvalidOperationException($"Hal's {kind} was refused: {sent.Reason}");
     }
 
     /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end. Its groups' limit bounds how
@@ -97,7 +97,7 @@ public sealed class HalService
         async Task Renew()
         {
             TimeSpan next;
-            try { next = (await handle.Renew(receipt).ConfigureAwait(false)).Verdict == Verdict.Delivered ? every : Timeout.InfiniteTimeSpan; }
+            try { next = (await handle.Renew(receipt).ConfigureAwait(false)).Verdict == Verdict.Admitted ? every : Timeout.InfiniteTimeSpan; }
             catch (Exception e) { next = e is ObjectDisposedException or InvalidOperationException ? Timeout.InfiniteTimeSpan : TimeSpan.Zero; }
             try { timer.Change(next, Timeout.InfiniteTimeSpan); }
             catch (ObjectDisposedException) { }   // its work ended
@@ -151,7 +151,7 @@ public sealed class HalService
         {
             accepted = (await handle.Acknowledge(read.Receipt, reply.Fault is { } fault
                 ? new Message(HalProtocol.Fault, subject) { Attrs = Attrs.None.With(HalProtocol.AttrNames.Fault, fault), Text = reply.Said.ReplaceLineEndings(" ") }
-                : new Message(HalProtocol.Done, subject) { Body = reply.Said }, reply.Beside).ConfigureAwait(false)).Verdict == Verdict.Delivered;
+                : new Message(HalProtocol.Done, subject) { Body = reply.Said }, reply.Beside).ConfigureAwait(false)).Verdict == Verdict.Admitted;
         }
         finally
         {

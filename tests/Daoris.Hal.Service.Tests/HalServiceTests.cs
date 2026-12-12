@@ -865,7 +865,7 @@ public sealed class HalServiceTests
         public async Task<Sent> Verb(string kind, string body)
         {
             var sent = await Tester.SendAsync(new Message(kind, "kernel") { Body = body });
-            Assert.Equal(Verdict.Delivered, sent.Verdict);
+            Assert.Equal(Verdict.Admitted, sent.Verdict);
             return sent;
         }
 

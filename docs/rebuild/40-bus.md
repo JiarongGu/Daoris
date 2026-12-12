@@ -120,17 +120,18 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   the maker is told `kernel.ended`.
 - **The maker's end** ends every open request it made. Work that must outlive the one who put it on the bus (a task for
   a role) is no request: it waits for its group, whoever made it.
-- **The taker reads it.** When a taken request ends without its taker's answer (withdrawn, its maker ended, or another
-  taker's ending came first), the kernel appends `kernel.ended` about the taker, and its take's token fires, so an act
-  nobody waits for can stop. A request that ends untaken is skipped by every group.
+- **The taker learns it by its token.** When a taken request ends without its taker's answer (withdrawn, its maker
+  ended, or another taker's ending came first), its take's token fires, so an act nobody waits for can stop. The kernel
+  records `kernel.ended` about the taker, but no read takes that notice and no call ends with it: the token is the take's
+  word. A request that ends untaken is skipped by every group.
 - **A call** is a promise on the handle: it appends a request and resolves with the answer about the caller, or the
   kernel's word (refused, timed out, ended, interrupted). The kernel matches it by `re`, and nothing of a call reaches
   the caller's reads. Nothing blocks on it.
 - **Notices.** A service that started something for a consumer appends its notices about it, `re` the request
   (`proc.ended@1` about the program's starter, or about the consumer its `tell` names).
 - If two taking groups read one request's kind, a member of each may take it, and the request still ends once: the first
-  ending wins, an answer or an interruption, and the kernel appends `kernel.ended` about the other taker; a give-back by
-  one leaves it taken while the other holds it, since a request is untaken only once no take holds it. The rules and the
+  ending wins, an answer or an interruption, and the other taker's token fires (its `kernel.ended` recorded); a
+  give-back by one leaves it taken while the other holds it, since a request is untaken only once no take holds it. The rules and the
   charter avoid this; the kernel does not forbid it. A watching group on that kind changes nothing: it takes nothing, so
   it neither answers nor interrupts.
 
@@ -174,11 +175,12 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   - `attempts` is JetStream's delivery count; a cap and a dead letter are policy above the kernel.
 
 ## The one clock
-One small clock: a single heap of times, holding the take-by times of untaken requests (asks among them), timers' `due`
-times, the times given-back messages come back, the ends of takes' leases, and the ends of rules. The loop sets one
-timer to the earliest and steps every time that has come, as now. Nothing else waits on time: a take's one time is its
-lease, which its taker renews, and no read blocks on an answer. This is JavaScript's event loop and libuv's timer heap:
-one queue, readers take work when they are ready, one list of times (the person: "基本就一个小时钟。。其实这和js的那套内核有点接近").
+One small clock: the earliest time across the tables, of the take-by times of untaken requests (asks and held requests
+among them), timers' `due` times, the times given-back messages come back, the ends of takes' leases, and the ends of
+rules. No heap is built: at this scale a scan is the clock. The loop sets one timer to the earliest, and each step first
+settles every time that has come. Nothing else waits on time: a take's one time is its lease, which its taker renews,
+and no read blocks on an answer. This is JavaScript's event loop: one queue, readers take work when they are ready, one
+list of times (the person: "基本就一个小时钟。。其实这和js的那套内核有点接近").
 The bus is asynchronous, as message buses are ("这是异步处理"); it does not borrow an operating system's synchronous
 message passing.
 
@@ -221,7 +223,7 @@ for the patrolling agents to come.
   commit, and its take and its acknowledgement a commit each, which group commit shares under load.
 - **Memory**: the groups and their members; each group's waiting read positions, a number each, rebuilt from the record
   at the open (Sol's index by kind: a group never scans kinds it does not read); each consumer's unread messages; the
-  rules; the open requests; the clock's heap; the live objects.
+  rules; the open requests; the live objects. The clock keeps nothing of its own.
 
 ## What stays from D20
 - The gate's rules and levels: every level of the appender's chain judged by the same rules; a deny anywhere wins; a

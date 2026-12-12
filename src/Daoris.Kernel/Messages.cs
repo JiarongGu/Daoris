@@ -14,7 +14,7 @@ public sealed record Message(string Kind, string Subject)
     public string Body { get; init; } = "";
     /// <summary>The message this one follows from (the request an answer or a notice is about).</summary>
     public long? Re { get; init; }
-    /// <summary>A request: it ends once, by its taker's answer, withdrawn, with its sender or the consumer it is about, interrupted, unread where no taking
+    /// <summary>A request: it ends once, by its taker's answer, withdrawn, with its maker or the consumer it is about, interrupted, unread where no taking
     /// group reads it, or untaken at its deadline, which it must carry.</summary>
     public bool Request { get; init; }
     /// <summary>A request's take-by time: one no one has taken by then ends; one taken outlives it.</summary>
@@ -29,11 +29,11 @@ public sealed record Message(string Kind, string Subject)
 /// where the kernel itself wrote it: a notice or an ask, whose Re names what it follows from), and when.</summary>
 public sealed record Stored(long Seq, long? From, DateTimeOffset At, Message Message);
 
-/// <summary>Delivered (given its read position, carried out where it is a kernel verb, or accepted: an acknowledgement, an answer), scheduled (a timer, judged
+/// <summary>Admitted (given its read position, carried out where it is a kernel verb, or accepted: an acknowledgement, an answer), scheduled (a timer, judged
 /// again when it fires), held (asked through `gate.ask`), denied, or unread: about a consumer that ended, or a request no taking group reads.</summary>
-public enum Verdict { Delivered, Scheduled, Held, Denied, Unread }
+public enum Verdict { Admitted, Scheduled, Held, Denied, Unread }
 
-/// <summary>What a send or an acknowledgement came to: its sequence, its verdict, why where it was not delivered, and what a kernel verb made (a consumer's or a
+/// <summary>What a send or an acknowledgement came to: its sequence, its verdict, why where it was not admitted, and what a kernel verb made (a consumer's or a
 /// condition's id).</summary>
 public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null);
 

@@ -6,7 +6,7 @@ namespace Daoris.Kernel.Tests;
 /// <summary>Review 1's five holes in power (design 53, trial 1). Each was first written against the kernel before the change, and failed there.</summary>
 public sealed class HoleTests
 {
-    static Message Note(long to, string subject = "task-1") => About(to, "note@1", subject);
+    static Message Note(long about, string subject = "task-1") => About(about, "note@1", subject);
 
     [Fact]
     public void A_sender_allows_itself_no_more_than_it_holds()
@@ -30,6 +30,6 @@ public sealed class HoleTests
         Assert.Equal(Verdict.Denied, b.Send(a, Verb(Kinds.ConditionRetire, new { id = grant.Id })).Verdict);
         b.Register(a, "mine", Rule(Effect.Deny, "other@1"));
         var mine = b.S.Conditions.All.Single(x => x.SetBy == a);
-        Assert.Equal(Verdict.Delivered, b.Send(b.Tester, Verb(Kinds.ConditionRetire, new { id = mine.Id })).Verdict);   // a descends from the tester
+        Assert.Equal(Verdict.Admitted, b.Send(b.Tester, Verb(Kinds.ConditionRetire, new { id = mine.Id })).Verdict);   // a descends from the tester
     }
 }

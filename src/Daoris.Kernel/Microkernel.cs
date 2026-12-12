@@ -188,7 +188,7 @@ public sealed class Microkernel : IAsyncDisposable
             bool Detached(Work w) => w is Work.Do { By: { } by } && !handles.Contains(by) || w is Work.Reading r && !handles.Contains(r.Handle);
             Fail(batch.Where(Detached), new ObjectDisposedException(nameof(Handle)));
             batch.RemoveAll(Detached);
-            var kept = (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
+            var kept = (state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
             var changes = new Changes();
             var stepped = new List<(Work Work, Outcome Outcome)>();
             try
@@ -225,7 +225,7 @@ public sealed class Microkernel : IAsyncDisposable
                 {
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter, and what memory alone kept
                     Core.Apply(state, charter, lease);
-                    (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside) = kept;
+                    (state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside) = kept;
                 }
                 catch (Exception lost)
                 {

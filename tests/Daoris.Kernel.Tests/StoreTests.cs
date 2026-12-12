@@ -42,14 +42,14 @@ public sealed class StoreTests
         Assert.Equal(b.Tester, s.Conditions.All.Single().SetBy);
         Assert.Equal(b.S.Requests.Keys, s.Requests.Keys);
         static IEnumerable<(Reading, KeyValuePair<long, Row>[])> Groups(State state) =>
-            state.Lanes.Where(l => l.Key.Group is not null).OrderBy(l => l.Key.Group).Select(l => (l.Key, l.Value.ToArray()));
+            state.Readings.Where(l => l.Key.Group is not null).OrderBy(l => l.Key.Group).Select(l => (l.Key, l.Value.ToArray()));
         Assert.Equal(Groups(b.S), Groups(s));   // what a group gave back read back, and what it has not taken rebuilt after its cursor
         Assert.Equal([receipt, working], s.Takes.Keys.Order());   // a group's takes read back, the one of a request that ended among them
         Assert.Equal(new[] { held.Seq }, s.Held.Keys);
         Assert.Equal([released, timer.Seq], s.Timers.Keys.Order());
         Assert.Equal(allowed, s.Keys[(a, "k")]);
         Assert.Equal((about.Seq, (long?)c), (b.Unread(c).Single(), store.Get(about.Seq)!.Message.About));
-        Assert.Empty(s.Lane(new Reading(null, c)));   // what is about a consumer is never read back, taken or not: it lived one run
+        Assert.Empty(s.Rows(new Reading(null, c)));   // what is about a consumer is never read back, taken or not: it lived one run
         Core.Apply(s, Bench.Charter, FakeClock.Lease);
         var fired = Core.Step(s, new Command.Tick(), b.Now.AddHours(1)).Changes.Decisions;
         Assert.Contains(fired, d => d.Seq == released && d.Outcome == "fired");   // what its ask approved read back: not asked again

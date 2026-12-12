@@ -17,12 +17,12 @@ public sealed class GroupTests
         var members = Enumerable.Range(0, 6).Select(_ => b.Start()).ToList();
         b.Group("reviewers", ["work.*"]);
         b.Group("auditors", ["work.review@1"]);
-        foreach (var (member, i) in members.Select((m, i) => (m, i))) Assert.Equal(Verdict.Delivered, b.Join(i < 3 ? "reviewers" : "auditors", member).Verdict);
+        foreach (var (member, i) in members.Select((m, i) => (m, i))) Assert.Equal(Verdict.Admitted, b.Join(i < 3 ? "reviewers" : "auditors", member).Verdict);
         var work = b.Send(b.Tester, Broadcast("work.review@1")).Seq;
         var takes = members.Select(b.Read).ToList();
         Assert.Equal([work, work], takes.OfType<Take>().Select(t => t.Seq));
         Assert.Equal((1, 1), (takes[..3].Count(t => t is not null), takes[3..].Count(t => t is not null)));   // one member of each group
-        foreach (var take in takes.OfType<Take>()) Assert.Equal(Verdict.Delivered, b.Ack(take.Taker, take.Receipt).Verdict);
+        foreach (var take in takes.OfType<Take>()) Assert.Equal(Verdict.Admitted, b.Ack(take.Taker, take.Receipt).Verdict);
         Assert.All(members, member => Assert.Null(b.Read(member)));   // acknowledged in each group: read by no one again
     }
 
@@ -35,12 +35,12 @@ public sealed class GroupTests
         b.Group("reviewers", ["work.*"], limit: 2);
         b.Join("reviewers", first);
         var held = b.Take(first, b.Send(a, Broadcast("work.review@1")).Seq);
-        Assert.Equal(Verdict.Delivered, b.Send(b.Tester, Verb(Kinds.GroupLeave, new { group = "reviewers", consumer = first })).Verdict);
+        Assert.Equal(Verdict.Admitted, b.Send(b.Tester, Verb(Kinds.GroupLeave, new { group = "reviewers", consumer = first })).Verdict);
         var request = b.Send(a, Request(Broadcast("work.review@1", "task-2"), b.Now.AddMinutes(5))).Seq;
         Assert.Null(b.Read(first));   // left: it takes nothing new
-        Assert.Equal(Verdict.Delivered, b.Ack(first, held).Verdict);   // what it held stays its to acknowledge
+        Assert.Equal(Verdict.Admitted, b.Ack(first, held).Verdict);   // what it held stays its to acknowledge
         b.Join("reviewers", next);
-        Assert.Equal(Verdict.Delivered, b.Reply(next, request).Verdict);
+        Assert.Equal(Verdict.Admitted, b.Reply(next, request).Verdict);
         Assert.Equal("finished", b.Outcome(request));
     }
 
@@ -171,7 +171,7 @@ public sealed class GroupTests
         var request = b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5)));
         Assert.Equal((Verdict.Unread, "unread"), (request.Verdict, b.Outcome(request.Seq)));   // a watching group takes nothing
         var caught = b.Send(a, Broadcast("tool.edit@1"));   // a kind no group reads, a watching one either: an act carried out where it was caught
-        Assert.Equal((Verdict.Delivered, "allowed"), (caught.Verdict, b.Outcome(caught.Seq)));   // its verdict its permit
+        Assert.Equal((Verdict.Admitted, "allowed"), (caught.Verdict, b.Outcome(caught.Seq)));   // its verdict its permit
         Assert.All(b.S.Groups.Keys, g => Assert.DoesNotContain(caught.Seq, b.Waiting(g)));   // and no group can read it
         Assert.Empty(b.S.Requests);
     }
@@ -185,7 +185,7 @@ public sealed class GroupTests
         b.Group("vault", ["secret.*"]);
         b.Group("notes", ["note.*"]);
         Assert.Equal(Verdict.Denied, b.Join("vault", c, by: c).Verdict);   // judged over the group's kinds, which the kernel adds
-        Assert.Equal(Verdict.Delivered, b.Join("notes", c, by: c).Verdict);
+        Assert.Equal(Verdict.Admitted, b.Join("notes", c, by: c).Verdict);
         b.Send(a, Broadcast("secret.key@1"));
         Assert.Null(b.Read(c));
     }

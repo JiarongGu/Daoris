@@ -28,7 +28,7 @@ public static partial class Core
             Kinds.GroupLeave => Join(s, body, joins: false),
             _ => Withdraw(s, x, from, body, now),
         };
-        return wrong is null ? Fact(x, st.Seq, now, outcome, Verdict.Delivered, by, made: made) : Fact(x, st.Seq, now, "denied", Verdict.Denied, by, reason: wrong);
+        return wrong is null ? Fact(x, st.Seq, now, outcome, Verdict.Admitted, by, made: made) : Fact(x, st.Seq, now, "denied", Verdict.Denied, by, reason: wrong);
     }
 
     /// <summary>A new consumer is its opener's child, so it never does what its opener could not.</summary>
@@ -52,7 +52,7 @@ public static partial class Core
     }
 
     /// <summary>A consumer ends, and with it its helpers, each before its parent: all of them first, then their calls (interrupted) and their takes, together
-    /// (interrupted and announced, since their acts may have started); then for each the rules it set, the requests about it (their askers told it ended) and
+    /// (interrupted and announced, since their acts may have started); then for each the rules it set, the requests about it (their makers told it ended) and
     /// the requests it made (their takers told), what is about it, the groups it joined and what it left waiting; then the kernel broadcasts the end
     /// (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason), which <see cref="Kinds.Opened"/> marks.</summary>
     static void End(State s, Changes x, long id, string? reason, DateTimeOffset now)
@@ -68,12 +68,12 @@ public static partial class Core
         foreach (var gone in going)
         {
             foreach (var rule in s.Conditions.All.Where(c => c.SetBy == gone)) Remove(s, x, rule.Id, now);
-            foreach (var r in s.Requests.Values.Where(r => r.About == gone || r.Asker == gone).OrderBy(r => r.Seq).ToList())
+            foreach (var r in s.Requests.Values.Where(r => r.About == gone || r.Maker == gone).OrderBy(r => r.Seq).ToList())
             {
                 Close(s, x, r.Seq, now);
-                TellAsker(s, x, Kinds.Ended, r, now);
+                TellMaker(s, x, Kinds.Ended, r, now);
             }
-            s.Lanes = s.Lanes.Remove(new Reading(null, gone));
+            s.Readings = s.Readings.Remove(new Reading(null, gone));
             s.Joined = s.Joined.Remove(gone);
             foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == gone).ToList()) Drop(s, x, waiting, "cancelled", now, "its sender ended");
             if (reason is not null)
@@ -183,10 +183,10 @@ public static partial class Core
     static (long?, string?) Withdraw(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
         if (Number(b, "seq") is not { } seq) return (null, "a withdrawal names a seq");
-        if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null)
+        if (s.Requests.TryGetValue(seq, out var r) && r.Maker == from && r.Holds is null)
         {
             Close(s, x, r.Seq, now);
-            TellAsker(s, x, Kinds.Ended, r, now);
+            TellMaker(s, x, Kinds.Ended, r, now);
         }
         else if ((s.Held.TryGetValue(seq, out var waiting) || s.Timers.TryGetValue(seq, out waiting)) && waiting.From == from)
         {

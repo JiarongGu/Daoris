@@ -33,7 +33,7 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 
 | Layer | Takes in from the tree | State |
 |---|---|---|
-| 0. The kernel | Kernel | Landed 2026-12-09 (D20); its bus, read by consumers and groups, designed 2026-12-12 and rebuilt slice by slice (D26, `docs/rebuild/40-bus.md`) |
+| 0. The kernel | Kernel | Landed 2026-12-09 (D20); its bus rebuilt as consumers and groups on 2026-12-12 (design 61, D26, `docs/rebuild/40-bus.md`) |
 | 1. The platform (Hal): an abstraction and one implementation per system | Hal; the platform code and case-insensitive path comparison the old kernel held (reference area) | Built, its layer's end done 2026-12-11 (D22, D23, `docs/rebuild/37-platform.md`): files, folders, starting, stopping and ending a program (executables and batch files), groups, load, caps and watching |
 | 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | Begun 2026-12-11 with the Hal service, the one holder of the platform (D24, `docs/rebuild/38-hal-service.md`); configuration designed 2026-12-12, who each consumer is and what a session is given, from the settings by scope (D25, `docs/rebuild/39-configuration.md`) |
 | 3. The agent runtime and the driver interface | Sessions; Work's sessions | |
