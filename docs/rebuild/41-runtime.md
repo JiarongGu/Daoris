@@ -1,0 +1,264 @@
+# 41: the agent runtime and the driver interface (D27)
+
+Layer 3 is Daoris's one model of how an agent runs, the same for every provider. It plays the part an operating
+system's process manager plays. It was designed in design 62 from a purpose brief by two designers of different
+families. Fable's design was taken. The stronger designer was asked once more with the evidence it lacked, the bus
+and configuration as built, and it agreed with all four departures (below, "Settled with evidence").
+
+## In a few sentences
+A **session** is one agent on one piece of work. It is a fold over what the record keeps about it, nothing more. A
+session is in memory only while it has a **run**: one life of a provider's conversation, which a driver opens from a
+**context** the runtime assembles out of the session's kept **entries**. A run does **turns**. In a turn the agent
+proposes **acts**, and each act is written down as an intent, decided, then given an outcome. Every discontinuity is
+the same operation: close the run, assemble the context, open a run. That covers a crash, a restart, a long wait,
+compaction and a move to another provider. The provider's own memory of the conversation is a cache; the entries are
+the truth.
+
+## Its parts
+Five parts, each with one reason to change:
+
+| Part | Job | Follows |
+|---|---|---|
+| **Sessions** (the supervisor) | The session table and its state machine. It takes the `session.*` requests, opens and closes runs, and recovers after a restart. | A process table and scheduler; Erlang's supervisors (restart policy as data); event sourcing |
+| **Context** | Entries, the window (which entries a run is opened from), its fill, trimming and compaction | A write-ahead log with a materialised view; an operating system's paging |
+| **Acts** | The intent, decision and outcome of every act, and the cut-off rule | Durable execution (Temporal's activities: at most once, never replayed blindly) |
+| **The driver interface** | The contract and the card every provider's driver fills | Device drivers; the capability declarations of the language-server and debug-adapter protocols |
+| **Waits** | What a session waits for and what wakes it; parking | Unix `wait`; the kernel's own requests and timers, not a second scheduler |
+
+The nesting, outer to inner:
+- **session**: it lives for days;
+- **attempt**: configuration's (one consumer, one set of givens);
+- **run**: one provider conversation in memory;
+- **turn**: one input, until the agent yields;
+- **act**.
+
+A session's `State` is what the person reads: queued, starting, working, acting, waiting on a question, waiting on the
+person, waiting on a limit, done, failed or stopped. `Resident`, meaning a run exists, is separate from it. So "waiting,
+costing nothing" is a waiting state with no run. A failure or a wait carries its reason in plain text.
+
+The runtime keeps no number of its own. Its numbers form one `Policy` record, given when the runtime opens, as the
+kernel's retry span is: how long before a waiting run is parked, the compaction thresholds, the turns kept, retries
+and their back-off, the malformed reports allowed per turn, and how many runs may be resident (admission's stand-in).
+`OnLimit` and the compaction cast are a person's choices, and move into the settings with the limits and compaction
+slices.
+
+## The life of a session
+- **Start.** `session.start` (a role, a place, a brief, an optional cast) is a request that the runtime's taking group
+  takes. It is answered at once with the session's id. The runtime asks configuration to prepare (the session's id,
+  attempt 1, the role, the place), then writes `session.opened` and the first entries: the instructions from the
+  givens, and the brief. If as many runs are resident as the policy allows, the session is queued, first in, first out.
+- **A run opens.** Context assembles the window. The runtime picks the driver by the cast's provider, opens a run,
+  and writes `run.opened` with the program tree Hal started and the driver's resume mark. The provider's program is
+  started through the Hal service as the session's consumer, so the gate judges it like anything else the session
+  does.
+- **A turn.** An input arrives: the brief, a message, an answer, a taken piece of work, a helper's hand-back, or the
+  runtime's own `continue`. The runtime writes `turn.started` and gives the input to the run.
+  - As each thing the driver reports completes, it is written as an entry. Live text is shown to watchers as
+    `session.stream` and is not kept per fragment.
+  - The driver's first report in a turn is `Ran`: the provider, account, model and effort that actually ran.
+  - `turn.ended` keeps that, the usage, and why the turn ended: yielded, interrupted, limited, overflow, cut or
+    malformed.
+- **An act.** The driver reports a proposed act. Then, always in this order:
+  1. `act.intent` is written.
+  2. The decision is a publish by the session's consumer, which the gate judges.
+     - For one of Daoris's doors, it is a request `act.<door>` that the door's service takes and carries out.
+     - For the provider's own tool, held by the driver, it is a message `act.own.<class>` that nobody takes: being
+       allowed to publish it is the permission.
+     - A denial becomes the act's result, refused with the rule's reason, so the agent can do otherwise. An ask is
+       the kernel's `gate.ask`, and the session waits on the person.
+  3. `act.outcome` is written, and the result becomes an entry. A large result is kept in a file through the Hal
+     service, and the entry holds its head and a reference.
+
+  An act the driver could only see, not hold, gets its intent and outcome written after the fact, marked `seen`.
+- **The person's verbs.**
+  - `session.say` goes to the run at once if the driver can take a message mid-turn. Otherwise it is the next turn's
+    input. Either way it is an entry.
+  - `session.interrupt` ends the turn and keeps the run.
+  - `session.stop` closes the run and its helpers.
+  - `session.resume` opens a run again.
+- **A question to another agent.** The door `ask` takes a text, a role or one session, and a deadline. Its durable
+  identity is the question's id in the record; the request `work.ask` by the session's consumer is only its live
+  carrier.
+  - The door returns at once with the id, and the agent may keep working.
+  - The answer, the timeout or the interruption is a fact read by that id, and it becomes the asker's next turn
+    input.
+  - After a restart, the runtime makes the request again for each question still open, with the deadline left.
+  - On the other side, the runtime takes from a session's queues only while that session is between turns, so pulling
+    is the backpressure. The taken message is the turn's input, its lease is renewed while the turn runs, and the
+    turn's last text is the answer.
+- **A helper.** The door `helper.start` opens a consumer with `kind=helper` under the session's, and a child session
+  whose givens are the parent's, with only the cast replaced. A helper is its session (`32-helpers.md`).
+  - The child's window is its instructions and brief alone.
+  - Its hand-back, the fact `session.closed` about it, is the late outcome of the parent's open `helper.start` act.
+    That act is exempt from the cut-off rule, since the child supplies its outcome.
+  - The parent's stop or end closes the child and the child's children. The tree is the sessions' parents.
+- **A long wait and the wake.** When a session has yielded and only waits, and the policy's park time passes, the run
+  is closed: no process and no thread remain. What it waits on is already a kernel thing: a request's answer or
+  timeout, a message, or a timer set for a limit's reset. Each of these is read by the runtime and opens a run that
+  starts a turn with it as input.
+- **A move.** `session.move` takes a cast, or "as the settings say". The runtime closes the run, releases the attempt,
+  prepares attempt n+1, opens a run on the new driver from the same window, and writes a note entry saying what
+  changed.
+  - Another agent takes over by a new session started `from:` the other. Its window begins as a copy of the other's,
+    with its own instructions and brief. No one writes a summary.
+- **The end.** The door `hand_back(result)` writes `session.closed {result}`, closes the run, and asks configuration
+  to release. Whoever started the session reads the hand-back by the session's id. A turn that yields with nothing
+  open and no hand-back is waiting on the person. A session ends only by handing back, failing or being stopped.
+
+### Failures
+- **The provider's process dies mid-turn.** The turn ends cut. Text streamed so far is kept, marked partial. Acts on
+  Daoris's doors go on, and their outcomes still land as entries. Acts the provider was performing itself are cut
+  off, with a note: "this act was cut off; its effect is unknown; look before doing it again". A run opens again
+  after the policy's back-off, up to its retries. Past that the session has failed, with the exit and the last lines.
+- **Daoris restarts mid-act.** At its open, the runtime folds its kinds from the record's start.
+  - Every consumer lived one run (D26), so no session holds one now.
+  - For each session that had a run: Hal ends the program tree named in `run.opened`, `run.closed (lost)` is written,
+    and every intent without an outcome is cut off, never run again.
+  - A session that was working or acting prepares attempt n+1 and reopens with `continue`. A parked session prepares
+    only when something wakes it; until then the runtime's own consumer reads its wakes, as facts by id.
+  - The resume mark survives the new attempt if the cast is unchanged.
+  - An update takes the same path politely: `runtime.drain` interrupts at turn boundaries and parks everything first.
+- **A limit is hit.** The turn ends limited, and `account.limited` is written. Then the session either waits (a timer
+  at the reset, or a probe when the provider gave no time), or moves: a new attempt whose prepare is told which
+  account is limited.
+- **The provider sends something malformed.** Decoding is the driver's. What it cannot decode it reports as
+  `Malformed(raw)`, and the raw text is kept. The runtime never guesses an act from it. Beyond the policy's allowance,
+  the run is closed and opened once again. If that fails too, the session has failed, saying the provider spoke out of
+  form.
+
+## Context
+- **What a session is given, most stable first**, so that a provider's prefix cache holds:
+  1. the role's and the place's instructions, from configuration's givens (pinned);
+  2. the doors' descriptions, from the givens, passed beside the context;
+  3. sources other services offer (memory, the plan, skills), each a door, and one line in assembly when built;
+  4. the brief (pinned);
+  5. the conversation.
+- **Assembly** is a pure function: entries, spans and a limit in, a window out. The limit is the model's window as the
+  driver's card states it, less a reserve. The size is the provider's own count where it reports one, and otherwise
+  an estimate.
+- **Trimming and compaction** follow one rule for every provider, at a turn's boundary, when the fill passes the
+  policy's threshold. The cheapest steps come first:
+  1. old act results become their heads and references;
+  2. old thoughts leave the window;
+  3. the oldest unpinned span is replaced by a summary, written by a one-turn run whose cast is told.
+
+  Pinned entries, open questions, open acts, cut-off notes and the last turns are never touched. Nothing leaves the
+  record, since compaction changes only spans. A driver turns the provider's own compaction off, or says on its card
+  that it cannot.
+- **Passing to a provider.** A driver seeds a run natively, as the provider's own turns, or as the runtime's one plain
+  rendering; the card says which. A resume mark lets a warm reopen send only what came after it. It is an
+  optimisation, and may always be refused.
+- **What the person sees** (`session.context`):
+  - the window, entry by entry, with author, size and source;
+  - the fill;
+  - every compaction, with what was dropped;
+  - which run opened from which window, and how.
+
+## The driver interface
+A driver translates; it holds no session state and decides nothing. There is one per provider (layer 4).
+
+```csharp
+interface IDriver { Card Describe(); Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct); }
+interface IRun : IAsyncDisposable { Task Turn(Entry input); Task Say(Entry message); Task Decide(ActId act, bool allow, string? reason);
+    Task Result(ActId act, ActEnd end, string text); Task Interrupt(); }
+```
+
+**Reports.** Ready(mark), Ran(cast), Text, Thought, ActProposed, ActDone, Usage, Fill, ProviderCompacted,
+LimitHit(account, resets?), Malformed(raw), TurnEnded(reason) and RunEnded(reason, exit?, last lines). `IMachine` is
+the Hal service, as the session's consumer.
+
+**Its rules.**
+- `Ran` comes first in a turn. There is exactly one `TurnEnded` per turn and one `RunEnded` per run.
+- Every proposed act waits for its decision or its result.
+- It shows the provider the given doors and nothing else of Daoris.
+- Bytes it cannot decode become `Malformed`, never a guessed event.
+- It never retries, waits or restarts by itself.
+- Inside, it is a pure codec plus a launch description, so recorded provider output tests it without a process.
+
+**The card.** It holds the provider, its models (each with its window and efforts), how a run is seeded, whether a
+message can be taken mid-turn, whether runs resume, whether the provider's own compaction can be switched off, and
+whether fill and usage are reported. It also says whether the provider is restrictable, and, for each act class
+(`read`, `write`, `run`, `fetch`, `door`, `helper`, `other`), how far that class is caught:
+- `Decided`: Daoris decides before it happens.
+- `Seen`: reported, but it cannot be held.
+- `Unseen`.
+
+`door` is always decided. In restricted mode the driver switches the provider's own tools off; a provider that cannot
+is not restrictable, and a restricted session on it fails at its start, never running looser. In full mode the
+provider's tools stay as they are, and a tighter setting bites exactly where the card says decided. The window shows
+the card, and marks each act in the feed as decided or seen.
+
+## On the bus
+The runtime is one consumer, `runtime`, a charter member like the Hal service and configuration. It belongs to one
+taking group, which takes the requests, and one watching group, which reads facts from the record's start at its
+open. Each session's attempt has its consumer, opened by configuration and held by the runtime, and the driver and
+the agent act through it. Each helper has a consumer opened under its session's.
+
+| Kinds | Made by | Read by |
+|---|---|---|
+| `session.start`, `resume`, `stop`, `interrupt`, `say`, `move`, `context` | the window; sessions through doors | the runtime takes |
+| `runtime.drain` | the updater | the runtime takes |
+| `session.opened`, `state`, `closed`; `run.opened`, `closed`, `malformed`; `turn.started`, `ended` | the runtime | the window watches; the runtime folds |
+| `context.entry`, `context.compacted`; `act.intent`, `outcome`, `cutoff`; `account.limited` | the runtime | the same |
+| `session.stream` | the runtime | the window watches; not folded |
+| `act.<door>` (a request), `act.own.<class>` | the session's consumer | the door's service takes; the window watches |
+| `work.ask` (a request) | the session's consumer | a role's queue, or one session |
+
+The runtime's own requests are configuration's prepare and release, the Hal service's programs and files (made as
+the session), and kernel timers. It watches configuration's changes, the `gate.ask`s about its sessions, and the
+kernel's interruptions. The gate decides whether a session may publish each `act.*`, `work.ask` and Hal request, and
+take from each queue. The runtime adds no judgement of its own.
+
+## Settled with evidence (asked of Fable once)
+- **E1. A take does not outlive a run (D26).** `session.start` is therefore answered at once, and the hand-back is a
+  fact read by the session's id. A question's identity is its id in the record, made again after a restart. A
+  helper's hand-back is the late outcome of the parent's act.
+- **E2. Consumers do not outlive a run either.** After a restart a session prepares a new attempt, and only once it
+  reopens or is woken.
+- **E3. The fold needs the record from its start.** The kernel gains one thing: a group may be declared to read from
+  the record's start, as Kafka's `earliest` does. A table kept beside the record was rejected, since it would be a
+  second truth. A snapshot that bounds the replay comes when replay time is measured as a problem.
+- **E4. The runtime's numbers** come as one `Policy` at its open, and move into the settings once a person needs them
+  per role.
+
+## Tests
+Everything runs in memory: the real kernel on an in-memory record, a fake clock, the Hal service over the platform's
+stand-ins, configuration over in-memory settings, and a **scripted driver** (events per turn, with points where it
+dies, stalls, hits a limit or speaks out of form).
+- **Decisions in tables:** the state machine, assembly, and trimming are pure and tested in tables, without the bus.
+- **The bus:** one case per promise of the service. Each failure is one bus case. Drop the runtime and build a new one
+  on the same record in the middle of an act: the act is cut off, and nothing is performed twice.
+- **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
+  A card is tested for truth: for each class it calls decided, a denied act must not have happened.
+
+## Slices
+1. **One turn end to end.** `session.start` is taken, answered and prepared. The scripted driver opens and does one
+   turn. Entries and `turn.ended` with what ran are on the record. The hand-back is `session.closed`, followed by the
+   release. Folded live, the session comes back.
+2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`.
+3. **Acts:** intent, decision through the gate, outcome. One Daoris door and one held act of the provider's own; the
+   card, with its decided and seen marks.
+4. **Recovery.**
+   - The kernel's group that reads from the start: a kernel slice, made first.
+   - The run dies, or Daoris restarts. Acts are cut off, the session prepares again lazily, and retries follow the
+     policy.
+5. **Context:** assembly, the plain rendering, a cold reopen and then the resume mark, and `session.context`.
+6. **The first real driver** (layer 4), in full mode, on the contract suite with recorded output. It is built here so
+   that the interface is proven before it grows.
+7. **Questions, queues and waits:** `ask`, taking between turns, parking and waking.
+8. **Helpers and the tree.**
+9. **Compaction.** Its two steps without a model come first, then the summary run.
+10. **Limits and accounts:** wait, then move; usage as folds; `OnLimit` in the settings.
+11. **The other drivers and restricted mode.**
+
+## Left out, and to whom
+Each of these is a small piece added later:
+- memory, plans, to-do lists, skills and history as services; the runtime keeps only their slot, a door and a context
+  source;
+- admission from measured load; a count stands in;
+- search over the record;
+- carrying thoughts across providers;
+- helpers that outlive a turn as background work;
+- sharing one warm provider process among helpers;
+- rules a repository or a plugin brings;
+- anything about secrets, or guarding Daoris from itself.
