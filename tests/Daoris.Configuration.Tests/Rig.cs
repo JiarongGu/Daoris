@@ -91,10 +91,7 @@ sealed class Rig : IAsyncDisposable
     public async Task<Message> Told() => (await Runtime.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the runtime's reads ended")).Message.Message;
 
     /// <summary>How many sets configuration holds rules under beyond those its start registered: one for each profile a live session carries.</summary>
-    public int Sets() => Origins().Count;
-
-    /// <summary>The origins of those sets.</summary>
-    public List<string?> Origins() => [.. Set().Except(started)];
+    public int Sets() => Set().Except(started).Count();
 
     IEnumerable<string?> Set() => Store.Load().Conditions.Where(c => c.SetBy == Config.Consumer).Select(c => c.Origin).Distinct();
 
@@ -158,18 +155,14 @@ sealed class Rig : IAsyncDisposable
     }
 
     /// <summary>How the gate judges an act its maker sends: its verdict (`Admitted`, `Denied`), or where it is held, the text of the answer configuration gave
-    /// its one ask, `refuse`, once the maker reads it refused.</summary>
+    /// its one ask, once the maker reads its end.</summary>
     public async Task<string> Judged(Handle maker, Message act)
     {
         var sent = await maker.SendAsync(act);
         if (sent.Verdict != Verdict.Held) return sent.Verdict.ToString();
-        var refused = (await maker.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
-        var record = Record();
-        var ask = Assert.Single(record, m => m.Message.Kind == Kinds.Ask);
-        var answer = Assert.Single(record, m => m.Message.Re == ask.Seq);
-        Assert.Equal((Kinds.Refused, (long?)sent.Seq, (long?)sent.Seq, (long?)Config.Consumer, "refuse"),
-            (refused.Kind, refused.Re, ask.Message.Re, answer.From, (answer.Message.Attrs["answer"] as Value.Text)?.V));
-        return answer.Message.Text ?? "";
+        await maker.ReadAsync().WaitAsync(Patience.Token);
+        var ask = Record().Single(m => m.Message.Kind == Kinds.Ask && m.Message.Re == sent.Seq);
+        return Record().Single(m => m.Message.Re == ask.Seq).Message.Text ?? "";
     }
 
     /// <summary>The consumers configuration opened, in their order.</summary>

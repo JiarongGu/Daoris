@@ -48,19 +48,4 @@ public sealed class QueueTests
         Assert.Contains("reads other kinds", reply.Text);
         Assert.Equal((consumers, sets), (string.Join(" ", rig.Opened().Select(c => c.Ended is null ? "live" : "ended")), rig.Sets()));
     }
-
-    [Fact]
-    public async Task A_change_to_a_roles_queues_is_told_its_session_as_a_given_change_and_leaves_it_in_the_queues_it_joined()
-    {
-        await using var rig = await Running();
-        await using var session = await Session(rig, "a");
-
-        await rig.Edit(Machine, Reviews.Replace("true", "false"));
-
-        Assert.Equal(Changed, (await rig.Told()).Kind);
-        var told = (await session.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
-        Assert.Equal((GivenChanged, 0), (told.Kind, JsonNode.Parse(told.Body)!["queues"]!.AsObject().Count));
-        var work = await rig.Runtime.SendAdmittedAsync(new Message(Work, "work"));
-        Assert.Equal(work.Seq, (await session.ReadAsync().WaitAsync(Patience.Token))!.Message.Seq);
-    }
 }

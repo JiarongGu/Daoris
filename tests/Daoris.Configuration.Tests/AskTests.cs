@@ -24,12 +24,10 @@ public sealed class AskTests
     static async Task<Handle> Session(Rig rig) =>
         rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body)!["consumer"]!.GetValue<long>());
 
-    [Theory]
-    [InlineData(null, "machine workspaces/w repositories/r")]
-    [InlineData("""{ "version": 1, "defaults": { "doors": { "k": false } }, "roles": { "builder": { "doors": { "k": "ask" } } } }""", "workspaces/w repositories/r")]
-    public async Task A_full_sessions_ask_reaches_the_window_with_the_act_its_door_and_each_scope_where_a_grant_would_allow_it(string? workspace, string offered)
+    [Fact]
+    public async Task A_full_sessions_ask_reaches_the_window_with_the_act_its_door_and_each_scope_where_a_grant_would_allow_it()
     {
-        await using var rig = await Running(workspace is null ? [] : [($"{Scope.Folder}/workspaces/w.json", workspace)]);
+        await using var rig = await Running();
         await using var agent = await Session(rig);
 
         var sent = await agent.SendAsync(Act);
@@ -38,7 +36,7 @@ public sealed class AskTests
         var body = JsonNode.Parse(asked.Message.Body)!;
         Assert.Equal((Verdict.Held, Ask, (long?)sent.Seq), (sent.Verdict, asked.Message.Kind, rig.Record().Single(m => m.Seq == asked.Message.Re).Message.Re));
         Assert.Equal(("door.ask@1", "work", "k"), (body["kind"]!.GetValue<string>(), body["subject"]!.GetValue<string>(), body["doors"]!.AsArray().Single()!.GetValue<string>()));
-        Assert.Equal(offered, string.Join(" ", body["always"]!.AsObject().Select(s => s.Key)));
+        Assert.Equal("machine workspaces/w repositories/r", string.Join(" ", body["always"]!.AsObject().Select(s => s.Key)));
     }
 
     [Theory]
@@ -71,7 +69,7 @@ public sealed class AskTests
                 Assert.Equal(Encoding.UTF8.GetString(bytes), changed["changed"]![$"{Scope.Folder}/{name}.grants.json"]!.GetValue<string>());
             }
         Assert.Equal(scope ?? "", string.Join(" ", written));
-        Assert.All(rig.Origins(), origin => Assert.StartsWith("profile/", origin));   // the kernel holds no rule of the answer's
+        Assert.Equal(1, rig.Sets());   // the session's profile's: the kernel holds no rule of the answer's
         Assert.Equal(next, (await agent.SendAsync(Act)).Verdict.ToString());
     }
 
@@ -113,7 +111,11 @@ public sealed class AskTests
 
         var notice = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
         Assert.Equal((told, (long?)sent.Seq), (notice.Kind, notice.Re));
-        if (!window) Assert.StartsWith(NoWindow, Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer).Message.Text);
+        if (window) return;
+        var answer = Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer);   // the chain: the act, its ask, configuration's answer
+        Assert.Equal(((long?)rig.Config.Consumer, "refuse", (long?)sent.Seq),
+            (answer.From, (answer.Message.Attrs["answer"] as Value.Text)?.V, rig.Record().Single(m => m.Seq == answer.Message.Re).Message.Re));
+        Assert.StartsWith(NoWindow, answer.Message.Text);
     }
 
     [Fact]

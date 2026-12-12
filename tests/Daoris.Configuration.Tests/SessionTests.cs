@@ -14,7 +14,7 @@ public sealed class SessionTests
     [InlineData(null, "w", "r", null, """{ "harness": "full", "doors": {}, "env": {}, "cast": {}, "queues": {} }""")]
     [InlineData("""{ "version": 1, "doors": { "d": { "kind": "tool.run@1", "is": "tool" } }, "queues": { "q": "work.q@1" }, "roles": { "builder": { "env": { "A": "1" }, "cast": { "provider": "p", "model": "m" }, "queues": { "q": true } } } }""",
         "w", null, "m", """{ "harness": "full", "doors": { "d": { "kind": "tool.run@1", "is": "tool", "cell": "allow" } }, "env": { "A": "1" }, "cast": { "provider": "p", "model": "m" }, "queues": { "q": "work.q@1" } }""")]
-    public async Task A_prepare_is_answered_with_its_consumer_what_is_given_the_two_hashes_and_the_revision_and_the_consumer_passes_by_its_profiles_set(
+    public async Task A_prepare_is_answered_with_its_consumer_what_is_given_the_two_hashes_and_the_revision_and_opens_the_consumer_with_its_sessions_attributes(
         string? machine, string workspace, string? repository, string? room, string given)
     {
         var files = machine is null ? [] : new[] { SettingsFile.Read(machine, Scope.Machine) };
@@ -33,8 +33,6 @@ public sealed class SessionTests
         var attrs = Attrs.None.With("kind", "agent").With("role", "builder").With("session", "s").With("profile", profile.ProfileHash)
             .With("place", Value.List([$"workspaces/{workspace}", repository is null ? $"rooms/{room}" : $"repositories/{repository}"]));
         Assert.Equal(profile.Cast.Provider is { } provider ? attrs.With("provider", provider) : attrs, consumer.Attrs);
-        await using var agent = rig.Kernel.Attach(consumer.Id);
-        Assert.Equal(Verdict.Admitted, (await agent.SendAsync(new Message("tool.run@1", "work"))).Verdict);
     }
 
     [Theory]

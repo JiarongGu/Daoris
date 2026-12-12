@@ -87,6 +87,18 @@ public sealed class SettingsTests
         Assert.Equal(sentence, SettingsFile.Read(Text($$""" "queues": { "q": "{{kind}}" } """), Scope.Workspace("w")).Clash([SettingsFile.Read(Text(Queues), Scope.Machine)]));
 
     [Theory]
+    [InlineData(null, "machine workspaces/w repositories/r")]
+    [InlineData(""" "defaults": { "doors": { "k": false } }, "roles": { "builder": { "doors": { "k": "ask" } } } """, "workspaces/w repositories/r")]
+    public void Always_is_offered_at_each_scope_of_the_place_where_a_grant_of_the_doors_would_make_them_allow_and_no_narrower_cell_overrides_it(
+        string? workspace, string offered)
+    {
+        List<SettingsFile> files = [SettingsFile.Read(Text(""" "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } """), Scope.Machine)];
+        if (workspace is not null) files.Add(SettingsFile.Read(Text(workspace), Scope.Workspace("w")));
+
+        Assert.Equal(offered, string.Join(" ", Profile.Offered(files, new Place("w", Repository: "r"), "builder", ["k"]).Select(s => s.Name)));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void False_removes_and_a_narrower_entry_restores(bool restored)
