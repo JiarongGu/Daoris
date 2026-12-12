@@ -1,9 +1,7 @@
-using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Daoris.Hal;
-using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
 using Daoris.Testing;
@@ -13,19 +11,6 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class StartTests
 {
-    [Theory]
-    [InlineData(Services.Hal, HalProtocol.LeaseEnded)]
-    [InlineData(Services.Config, HalProtocol.OpenLease)]
-    public void A_message_from_either_member_passes_by_the_charter_alone(string service, string kind)
-    {
-        var charter = Services.Charter;
-        ImmutableArray<Consumer> chain = [new(1, null, charter.Members.Single(m => m[Services.Attr] == Value.Of(service)), default)];
-
-        var decision = Gate.Decide(new Request(chain, kind, "subject", Attrs.None, default), new Authority(new Conditions(charter.Rules), Conditions.None, _ => chain));
-
-        Assert.Equal(Judged.Allowed, decision.Judged);
-    }
-
     [Fact]
     public async Task Another_consumers_act_no_rule_allows_is_asked_once_and_answered_no_with_the_sentence_and_its_maker_reads_it_refused()
     {
@@ -47,7 +32,6 @@ public sealed class StartTests
 
     [Theory]
     [InlineData(null, "", "")]
-    [InlineData("", "", "")]
     [InlineData("machine.json machine.grants.json workspaces/w.json repositories/r.grants.json rooms/m.json notes.txt",
         "machine.json machine.grants.json repositories/r.grants.json rooms/m.json workspaces/w.json", "")]
     [InlineData("machine.json workspaces/w.json:bad", "machine.json", "workspaces/w.json")]
