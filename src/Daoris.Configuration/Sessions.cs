@@ -26,16 +26,19 @@ sealed class Sessions(Handle handle)
 {
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
 
-    /// <summary>An attempt prepared: its consumer, its profile, its reply, and whether a reply of it was accepted, which hands the consumer to the runtime to
-    /// release.</summary>
-    sealed record Session(long Consumer, Profile Profile, Message Reply)
+    /// <summary>Each profile's set in force, by the profile's hash: the origin it was registered under, none where it holds no rule.</summary>
+    readonly Dictionary<string, string?> sets = [];
+
+    /// <summary>An attempt prepared: its consumer, its profile's hash, its reply, and whether a reply of it was accepted, which hands the consumer to the
+    /// runtime to release.</summary>
+    sealed record Session(long Consumer, string Profile, Message Reply)
     {
         public bool Handed { get; set; }
     }
 
-    /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where no live session carries it, or the consumer a resend
-    /// finds; then answered with what is given. A reply refused late ends the consumer unless a reply of the attempt was accepted before: that one handed it
-    /// to the runtime, which may hold it, and which learns of an accepted reply it did not read only by sending again.</summary>
+    /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where none is in force, or the consumer a resend finds; then
+    /// answered with what is given. A reply refused late ends the consumer unless a reply of the attempt was accepted before: that one handed it to the
+    /// runtime, which may hold it, and which learns of an accepted reply it did not read only by sending again.</summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var m = read.Message.Message;
@@ -50,13 +53,13 @@ sealed class Sessions(Handle handle)
         if (!live.TryGetValue(key, out var session))
         {
             var profile = Profile.Resolve(settings, place, role);
-            if (!Carried(profile)) await Set(profile, Kinds.ConditionRegister).ConfigureAwait(false);
+            if (!sets.ContainsKey(profile.ProfileHash)) sets[profile.ProfileHash] = await Register(profile).ConfigureAwait(false);
             var attrs = Attrs.None.With("kind", "agent").With("role", role).With("place", Value.List(place.Names)).With("session", key.Session)
                 .With("profile", profile.ProfileHash);
             if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
             var id = (await handle.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" })
                 .ConfigureAwait(false)).Made!.Value;
-            live[key] = session = new(id, profile, new Message(ConfigurationService.Prepared, m.Subject)
+            live[key] = session = new(id, profile.ProfileHash, new Message(ConfigurationService.Prepared, m.Subject)
             {
                 Body = new Given(id, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.ProfileHash, profile.GivenHash, revision).ToBody(),
             });
@@ -83,19 +86,28 @@ sealed class Sessions(Handle handle)
         live.Remove(key, out var session);
         await handle.SendAdmittedAsync(new Message(Kinds.ConsumerEnd, key.Session) { Body = JsonSerializer.Serialize(new { consumer = session!.Consumer, reason }) })
             .ConfigureAwait(false);
-        if (!Carried(session.Profile)) await Set(session.Profile, Kinds.ConditionRetire).ConfigureAwait(false);
+        await Retire(session.Profile).ConfigureAwait(false);
     }
 
-    bool Carried(Profile profile) => live.Values.Any(s => s.Profile.ProfileHash == profile.ProfileHash);
-
-    /// <summary>The profile's set registered, or retired, under its origin, `profile/` and the profile's hash; a set with no rule is neither.</summary>
-    async Task Set(Profile profile, string verb)
+    /// <summary>The profile's set registered under its origin, `profile/` and the profile's hash, which is returned; none where the set holds no rule.</summary>
+    async Task<string?> Register(Profile profile)
     {
         var (rules, origin) = (Compiler.Compile(profile), $"profile/{profile.ProfileHash}");
-        if (rules.IsEmpty) return;
-        var body = new JsonObject { ["origin"] = origin };
-        if (verb == Kinds.ConditionRegister) body["conditions"] = new JsonArray([.. rules.Select(c => JsonNode.Parse(Rules.ToJson(c)))]);
-        await handle.SendAdmittedAsync(new Message(verb, origin) { Body = body.ToJsonString() }).ConfigureAwait(false);
+        if (rules.IsEmpty) return null;
+        await handle.SendAdmittedAsync(new Message(Kinds.ConditionRegister, origin)
+        {
+            Body = new JsonObject { ["origin"] = origin, ["conditions"] = new JsonArray([.. rules.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
+        }).ConfigureAwait(false);
+        return origin;
+    }
+
+    /// <summary>The profile's set retired by the origin it was registered under, where no live session carries it.</summary>
+    async Task Retire(string profile)
+    {
+        if (live.Values.Any(s => s.Profile == profile) || !sets.TryGetValue(profile, out var origin)) return;
+        if (origin is not null)
+            await handle.SendAdmittedAsync(new Message(Kinds.ConditionRetire, origin) { Body = JsonSerializer.Serialize(new { origin }) }).ConfigureAwait(false);
+        sets.Remove(profile);
     }
 
     static (string Session, double Attempt)? Key(Message m) => (Text(m, "session"), m.Attrs["attempt"]) is ({ } session, Value.Number attempt) ? (session, attempt.V) : null;
