@@ -24,6 +24,9 @@ public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictio
 /// reply refused late, the consumer ends, and a set no live session carries then is retired. Its requests come one at a time, as configuration reads them.</summary>
 sealed class Sessions(Handle handle)
 {
+    /// <summary>The kernel's reason when the consumer an end names is no longer live.</summary>
+    const string Gone = "only a live consumer ends";
+
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
 
     /// <summary>Each profile's set in force, by the profile's hash: the origin it was registered under, none where it holds no rule.</summary>
@@ -104,11 +107,15 @@ sealed class Sessions(Handle handle)
         await handle.Acknowledge(read.Receipt, answer).ConfigureAwait(false);
     }
 
+    /// <summary>The attempt's consumer ended, and only then the attempt forgotten and its profile's set retired where no live session carries it; an end
+    /// refused because the consumer already ended (it may end itself) counts as ended, and any other refusal throws, the attempt kept.</summary>
     async Task End((string Session, double Attempt) key, string reason)
     {
-        live.Remove(key, out var session);
-        await handle.SendAdmittedAsync(new Message(Kinds.ConsumerEnd, key.Session) { Body = JsonSerializer.Serialize(new { consumer = session!.Consumer, reason }) })
+        var session = live[key];
+        var sent = await handle.SendAsync(new Message(Kinds.ConsumerEnd, key.Session) { Body = JsonSerializer.Serialize(new { consumer = session.Consumer, reason }) })
             .ConfigureAwait(false);
+        if (sent.Verdict != Verdict.Admitted && sent.Reason != Gone) throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
+        live.Remove(key);
         await Retire(session.Profile).ConfigureAwait(false);
     }
 

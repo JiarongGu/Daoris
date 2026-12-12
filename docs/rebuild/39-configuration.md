@@ -87,7 +87,9 @@ by their attributes.
   lives at a time.
 - **Release.** `config.session.release@1` (the session's id and attempt) ends the consumer it opened, and its profile
   with it (a set no live session carries is retired), answered `config.session.released@1`; one naming no attempt
-  prepared is refused `config.refused@1`. A queue is a group, which outlives its members: what is put there while it
+  prepared is refused `config.refused@1`. The attempt is forgotten only once its end is admitted, or refused because
+  the consumer already ended (a session may end itself); an end refused otherwise is answered refused, the attempt
+  kept. A queue is a group, which outlives its members: what is put there while it
   has none waits for the next session configuration joins to it, which reads what waited.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
   is handed (cast, env). A given change registers no rule.
