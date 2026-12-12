@@ -239,8 +239,8 @@ Each leaves the solution building and green, and deletes what it replaces (`AGEN
 1. A deadline is a take-by time: a taken request outlives it; `kernel.cancel` becomes `kernel.withdraw`. No take hangs
    (a give-back untakes; a taker's leaving or its end interrupts its takes), and expiry comes first.
 2. Consumers: ids the kernel issues, and handles; names, principals that outlive a run and a second seat go.
-3. About: answers and notices about one consumer; the principal's own address and the parent's end notice go.
-4. A read is a take, with a receipt (a take id), and the answer is its acknowledgement; `Seat.Take`, the push of
+3. About: answers and notices about one consumer; the consumer's own box and the parent's end notice go.
+4. A read is a take, with a receipt (a take id), and the answer is its acknowledgement; `Handle.Take`, the push of
    deliveries and `ReplyTo` go. The lease comes with it: a take holds one, its taker renews it, and a lapse interrupts.
 5. Groups: kinds, cursors, limits, taking and watching, `gate.ask`, `unread`; `Message.To`, addresses, bind, sinks,
    observers, holders and the fallback go; the Hal service reads through its groups.
