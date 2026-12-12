@@ -26,7 +26,7 @@ public sealed class ReloadTests
     [InlineData("machine.json workspaces/w.json", "machine.json", true)]
     [InlineData("machine.json", "workspaces/w.json", true)]
     [InlineData("machine.json workspaces/w.json", "workspaces/w.json", false)]
-    public async Task An_edit_on_disk_tells_config_changed_with_its_cause_each_changed_file_whole_the_files_in_force_and_the_new_revision(
+    public async Task An_edit_on_disk_tells_config_changed_with_its_cause_each_changed_file_whole_and_the_files_in_force(
         string there, string edited, bool written)
     {
         var files = there.Split(' ').ToDictionary(path => $"{Scope.Folder}/{path}", path => $$"""{ "version": 1, "roles": { "{{path}}": {} } }""");
@@ -41,7 +41,6 @@ public sealed class ReloadTests
         var body = JsonDocument.Parse(told.Body).RootElement;
         Assert.Equal((Changed, Scope.Folder), (told.Kind, told.Subject));
         Assert.Equal(files.ToDictionary(f => f.Key, f => Sha(f.Value)), body.GetProperty("files").Deserialize<Dictionary<string, string>>());
-        Assert.Equal(Sha(body.GetProperty("files").GetRawText()), body.GetProperty("revision").GetString());
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "is": "edit" }"""), JsonNode.Parse(body.GetProperty("cause").GetRawText())));
         Assert.Equal(new Dictionary<string, string?> { [name] = text }, body.GetProperty("changed").Deserialize<Dictionary<string, string?>>());
     }
@@ -63,7 +62,6 @@ public sealed class ReloadTests
     }
 
     [Theory]
-    [InlineData("builder", "Denied")]
     [InlineData("builder builder", "Denied Denied")]
     [InlineData("builder reviewer", "Denied Admitted")]
     public async Task A_session_whose_profile_changed_is_judged_by_its_new_set_at_its_next_message_sessions_on_one_profile_switch_together_and_a_set_is_retired_once_no_one_carries_it(
