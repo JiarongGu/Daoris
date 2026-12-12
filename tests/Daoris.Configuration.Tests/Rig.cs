@@ -107,13 +107,13 @@ sealed class Rig : IAsyncDisposable
         Store.Dispose();
     }
 
-    /// <summary>The record, holding the first commit the one hold picks until the test lets it go, as a slow disk would: what is asked meanwhile is stepped
-    /// after it.</summary>
+    /// <summary>The record, holding the first commit the one hold picks until the test lets it go, as a slow disk would (what is asked meanwhile is stepped
+    /// after it), and refusing the first commit the one refusal picks, as a full disk would.</summary>
     public sealed class Held(IStore inner) : IStore
     {
         readonly TaskCompletionSource<Changes> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly TaskCompletionSource go = new();
-        Func<Changes, bool>? which;
+        Func<Changes, bool>? which, refusing;
 
         public Task<Changes> Hold(Func<Changes, bool> pick)
         {
@@ -123,8 +123,12 @@ sealed class Rig : IAsyncDisposable
 
         public void Go() => go.TrySetResult();
 
+        public void Refuse(Func<Changes, bool> pick) => Volatile.Write(ref refusing, pick);
+
         public void Commit(Changes changes)
         {
+            if (Volatile.Read(ref refusing) is { } refuse && refuse(changes) && Interlocked.CompareExchange(ref refusing, null, refuse) == refuse)
+                throw new IOException("the disk is full");
             if (Volatile.Read(ref which) is { } pick && pick(changes) && reached.TrySetResult(changes)) go.Task.Wait(Patience.Span);
             inner.Commit(changes);
         }

@@ -33,8 +33,6 @@ public sealed class StartTests
     [InlineData("machine.json machine.grants.json workspaces/w.json repositories/r.grants.json rooms/m.json notes.txt",
         "machine.json machine.grants.json repositories/r.grants.json rooms/m.json workspaces/w.json", "")]
     [InlineData("machine.json workspaces/w.json:bad", "machine.json", "workspaces/w.json")]
-    [InlineData("machine.json:bom", "machine.json", "")]
-    [InlineData("workspaces/w.json:bytes", "", "workspaces/w.json")]
     public async Task A_start_makes_its_folder_on_a_first_run_and_tells_each_file_it_loaded_by_its_hash_the_revision_over_them_and_each_file_refused(
         string? there, string loaded, string rejected)
     {
@@ -42,15 +40,7 @@ public sealed class StartTests
         foreach (var file in Split(there ?? ""))
         {
             var (path, how) = (file.Split(':')[0], file.Split(':').ElementAtOrDefault(1));
-            var good = Encoding.UTF8.GetBytes($$"""{ "version": 1, "roles": { "{{path}}": {} } }""");
-            byte[] content = how switch
-            {
-                "bad" => Encoding.UTF8.GetBytes("""{ "version": 2 }"""),
-                "bom" => [.. Encoding.UTF8.GetPreamble(), .. good],
-                "bytes" => [.. Encoding.UTF8.GetBytes("{ \"version\": 1, \"roles\": { \"r"), 0xFF, .. Encoding.UTF8.GetBytes("\": {} } }")],
-                _ => good,
-            };
-            written[$"{Scope.Folder}/{path}"] = content;
+            written[$"{Scope.Folder}/{path}"] = Encoding.UTF8.GetBytes(how == "bad" ? """{ "version": 2 }""" : $$"""{ "version": 1, "roles": { "{{path}}": {} } }""");
         }
 
         await using var rig = await Rig.Open(there is null ? null : await Rig.Holding(written.Select(w => (w.Key, w.Value))));

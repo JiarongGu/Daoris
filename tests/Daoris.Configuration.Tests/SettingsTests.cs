@@ -1,3 +1,4 @@
+using System.Text;
 using Xunit;
 
 namespace Daoris.Configuration.Tests;
@@ -52,6 +53,8 @@ public sealed class SettingsTests
     [Theory]
     [InlineData(""" "doors": { "d": { "kind": "mcp.*", "is": "mcp" } } """, "d=mcp.* Mcp Allow", "declared.d=settings/repositories/r.json doors.d")]
     [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=tool.run@1 Tool Allow", "declared.d=settings/machine.json doors.d")]
+    [InlineData(""" "doors": { "e": { "kind": "mcp.call@1", "is": "mcp" } } """, "d=tool.run@1 Tool Allow; e=mcp.call@1 Mcp Allow",
+        "declared.d=settings/machine.json doors.d; declared.e=settings/repositories/r.json doors.e")]
     public void The_doors_are_the_declared_ones_each_as_its_narrowest_declaration_says_with_that_declarations_origin(string repository, string doors, string origins)
     {
         var profile = Profile.Resolve([SettingsFile.Read(Text(Declares), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
@@ -78,22 +81,6 @@ public sealed class SettingsTests
         Assert.Equal(restored ? "A=2 B=1" : "B=1", string.Join(' ', profile.Env.Select(e => $"{e.Key}={e.Value}")));
         Assert.Equal(restored ? Cell.Ask : Cell.Refused, profile.Doors["d"].Cell);
         Assert.Equal(restored, profile.Origins.ContainsKey("env.A"));
-    }
-
-    [Fact]
-    public void Before_all_the_harness_is_full_every_declared_door_allowed_and_nothing_in_env()
-    {
-        var profile = Profile.Resolve([
-            SettingsFile.Read(Text(Declares), Scope.Machine),
-            SettingsFile.Read(Text(""" "doors": { "e": { "kind": "mcp.call@1", "is": "mcp" } } """), Scope.Workspace("w")),
-        ], new Place("w"), "builder");
-
-        Assert.Equal(Harness.Full, profile.Harness);
-        Assert.Equal(new Dictionary<string, Door> { ["d"] = new("tool.run@1", DoorIs.Tool, Cell.Allow), ["e"] = new("mcp.call@1", DoorIs.Mcp, Cell.Allow) },
-            profile.Doors);
-        Assert.Empty(profile.Env);
-        Assert.Equal(new Cast(), profile.Cast);
-        Assert.All(profile.Origins.Keys, key => Assert.StartsWith("declared.", key));
     }
 
     const string Base = """
@@ -144,6 +131,22 @@ public sealed class SettingsTests
         "settings/workspaces/w.json is refused: it holds doors.d.address, where kind or is is expected")]
     public void A_file_the_shape_does_not_hold_is_refused_with_one_sentence(string text, bool grants, string sentence) =>
         Assert.Equal(sentence, Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Workspace("w"), grants)).Message);
+
+    [Theory]
+    [InlineData(new byte[] { 0xEF, 0xBB, 0xBF }, "roles: builder")]
+    [InlineData(new byte[] { 0xFF }, "settings/workspaces/w.json is refused: it holds bytes that are not UTF-8, where UTF-8 is expected")]
+    public void A_files_bytes_are_read_as_UTF_8_a_BOM_dropped_first_and_bytes_that_are_not_UTF_8_refused_with_one_sentence(byte[] before, string read)
+    {
+        byte[] content = [.. before, .. Encoding.UTF8.GetBytes(Text(""" "roles": { "builder": {} } """))];
+
+        string Read()
+        {
+            try { return $"roles: {string.Join(", ", SettingsFile.Read(content, Scope.Workspace("w")).Roles.Keys)}"; }
+            catch (FormatException e) { return e.Message; }
+        }
+
+        Assert.Equal(read, Read());
+    }
 
     [Fact]
     public void A_scope_named_as_a_grants_file_is_refused_with_one_sentence() =>

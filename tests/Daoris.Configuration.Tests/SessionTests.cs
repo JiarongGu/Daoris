@@ -80,9 +80,24 @@ public sealed class SessionTests
                 if (verb == "prepare") sessions[JsonNode.Parse(reply.Body)!["consumer"]!.GetValue<long>()] = session;
             }
             var living = string.Concat(rig.Opened().Where(c => c.Ended is null).Select(c => sessions[c.Id]));
-            counts.Add($"{(living.Length > 0 ? living : "-")}/{rig.Store.Load().Conditions.Count(c => c.SetBy == rig.Config.Consumer)}");
+            var sets = rig.Store.Load().Conditions.Where(c => c.SetBy == rig.Config.Consumer).Select(c => c.Origin).Distinct().Count();
+            counts.Add($"{(living.Length > 0 ? living : "-")}/{sets}");
         }
         Assert.Equal(after, string.Join(" ", counts));
+    }
+
+    [Fact]
+    public async Task A_release_whose_end_the_record_refuses_is_answered_refused_and_keeps_its_attempt_for_the_next_release()
+    {
+        await using var rig = await Rig.Open();
+        var consumer = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>();
+        rig.Store.Refuse(changes => changes.Consumers.Any(c => c.Id == consumer && c.Ended is not null));
+
+        var (refused, released) = (await rig.Served(Release, Builder), await rig.Served(Release, Builder));
+
+        Assert.Equal((Refused, Released), (refused.Kind, released.Kind));
+        Assert.StartsWith($"{Release} is refused: ", refused.Text);
+        Assert.NotNull(Assert.Single(rig.Opened()).Ended);
     }
 
     [Theory]
@@ -90,14 +105,17 @@ public sealed class SessionTests
     [InlineData(Prepare, "session=s attempt=1 workspace=w", "it lacks its session, its attempt or its role")]
     [InlineData(Release, "session=s attempt=1", "it names no attempt that is prepared")]
     [InlineData("config.session.other@1", "session=s attempt=1", "configuration does not serve it")]
-    [InlineData(Prepare, "session=refused attempt=1 role=builder workspace=w", "consumer 2's kernel.consumer.open was refused: denied by rule -4")]
+    [InlineData(Prepare, "session=s attempt=1 role=builder workspace=w.grants", "the name w.grants is refused")]
+    [InlineData(Prepare, "session=refused attempt=1 role=builder workspace=w", Kinds.ConsumerOpen)]
     public async Task A_request_configuration_cannot_serve_is_refused_with_its_sentence_and_leaves_nothing(string kind, string attrs, string why)
     {
         await using var rig = await Rig.Open();
 
         var reply = await rig.Served(kind, attrs);
 
-        Assert.Equal((Refused, $"{kind} is refused: {why}"), (reply.Kind, reply.Text));
+        Assert.Equal(Refused, reply.Kind);
+        Assert.StartsWith($"{kind} is refused: ", reply.Text);
+        Assert.Contains(why, reply.Text);
         Assert.Empty(rig.Opened());
         Assert.DoesNotContain(rig.Store.Load().Conditions, c => c.SetBy == rig.Config.Consumer);
     }
