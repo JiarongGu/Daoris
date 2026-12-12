@@ -28,10 +28,12 @@ by their attributes.
   its steps in order: the set to register or retire, the consumer to open, switch or end, the queues to join, the
   attempt as it is then kept, what to tell, and the set a step refused after the open retires once that consumer is
   ended. An ask's plan is the session it reached, its doors, and the scopes offered or the sentence it is refused with
-  at once; the window's answer comes to the grant to write and how the kernel's ask is answered. `Sessions` carries a
-  plan out on the bus and records what each step came to (a set's first rule, the consumer opened, the attempt kept),
-  deciding nothing. Rejected: the kernel's model, one pure step over the whole state (`Core.Step`), since each of
-  configuration's steps waits on a kernel verdict before the next.
+  at once; the window's answer, or the kernel's word where none came, comes to the grant to write and how the kernel's
+  ask is answered or given back. `Sessions` carries a plan out on the bus and records what each step came to (a set's
+  first rule, the consumer opened, the attempt kept), deciding nothing but which queues to declare, which stays inline:
+  one loop over the queues the read found, declaring each new by its name or its kind. Rejected: the kernel's model,
+  one pure step over the whole state (`Core.Step`), since each of configuration's steps waits on a kernel verdict
+  before the next.
 - **Its files are its own.** Configuration holds a write lease and a watch on its folder under Daoris's home, through
   the Hal service (`38-hal-service.md`, section 8); no setting lives in a repository.
 - **Until it runs end to end, only permissions are judged** (`AGENTS.md`): a driver owns its agent's access to its
@@ -235,7 +237,7 @@ profile. A program already running behind a door later closed is the runtime's t
 A reload that fails partway leaves every session on one set. The new set is registered before the switch, and the
 switch is one verb, so a session is on its old set until its switch is admitted and on the new from then. A step that
 fails before the switch leaves its session as it was, on its old set (the set it registered judges no one, as at a
-prepare); one after it (the old set's retirement, the given change's tell) leaves it on the new. Either is told
+prepare); one after it (the given change's tell, then the old set's retirement) leaves it on the new. Either is told
 `config.rejected@1` with its sentence, its subject the session, naming the profile the session is judged by; the files
 read stay in force, so later prepares resolve from them. Only a failed switch is tried again at the next reload, since
 its session keeps its old revision; a refused tell of a given change is not, its session's revision being current
@@ -352,8 +354,10 @@ project when a caller outside it comes (the runtime, layer 3, or the window), as
 
 At configuration's end (2026-12-13) the decisions those slices built into `Sessions` and the ask's loop became the
 plans (Its shape): `Plans.Prepare`, `End`, `Late` and `Switch`, which `Sessions` carries out step by step, and
-`Plans.Ask` and `Answered`, which find what an ask reached and what the window's answer comes to. Nothing they do
-changed, and their bus cases became tables, one bus case kept per promise of the service.
+`Plans.Ask` and `Answered`, which find what an ask reached and what the window's answer or the kernel's word comes
+to; the sentences an ask is answered with (`Never`, `NoWindow`, `Overridden`) moved into `Plans` with them. What they
+do is as it was, but for a switch's tell of a given change, which now goes before the old set's retirement. Their bus
+cases became tables, a bus case or a table row kept per promise of the service.
 
 ## Left out, and to whom
 A repository's and a plugin's own rules (outside rules, this layer); how many sessions run (admission); applying what
