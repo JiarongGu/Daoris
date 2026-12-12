@@ -22,12 +22,12 @@ sealed class Bench
 
     public string TesterBox => Boxes.Of(Tester);
 
-    /// <summary>A run begins: the last one's consumers end, the charter's are made afresh, and the new tester binds `asks`.</summary>
+    /// <summary>A run begins: the last one's consumers end, the charter's are made afresh, and the new tester (its first member) binds `asks`.</summary>
     public Changes Reopen(Charter? charter = null)
     {
         var open = Core.Open(S, charter ?? Charter, Now);
         All.Add(open);
-        Tester = S.Members.Single();
+        Tester = S.Members.First();
         Bind("asks", Tester);
         return open;
     }

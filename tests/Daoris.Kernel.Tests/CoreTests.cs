@@ -304,16 +304,17 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void A_run_ends_every_consumer_of_the_last_and_makes_the_charters_afresh_with_new_ids()
+    public void A_run_ends_every_consumer_of_the_last_and_makes_the_charters_afresh_in_its_order_with_new_ids()
     {
         var b = new Bench();
         b.Policy(Rule(Effect.Allow, "*"));
         var (last, agent) = (b.Tester, b.Start());
         var helper = b.Start(from: agent);
         b.Send(helper, Note(agent) with { Request = true, Deadline = b.Now.AddHours(1) });
-        b.Reopen();
+        b.Reopen(Bench.Charter with { Members = [.. Bench.Charter.Members, Attrs.None.With("role", "hal")] });
         Assert.All(new[] { last, agent, helper }, id => Assert.NotNull(b.S.Consumers[id].Ended));
-        Assert.True(b.Tester > helper);   // the charter's member made again, its id never one used before
+        Assert.Equal(["tester", "hal"], b.S.Members.Select(id => (b.S.Consumers[id].Attrs["role"] as Value.Text)?.V));   // made in the charter's order
+        Assert.All(b.S.Members, id => Assert.True(id > helper));   // each made again, its id never one used before
         Assert.Empty(b.S.Requests);   // what the last run asked ended with it
     }
 

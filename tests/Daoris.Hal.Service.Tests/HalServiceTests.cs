@@ -460,9 +460,11 @@ public sealed class HalServiceTests
     public async Task After_a_restart_a_taken_write_is_interrupted_an_untaken_one_ends_with_its_maker_and_never_runs_and_the_old_tree_is_gone()
     {
         var held = new Held(new MemoryFiles());
-        await using var rig = await Rig.Open(held);
+        Loose loose = null!;
+        await using var rig = await Rig.Open(held, around: processes => loose = new Loose(processes));   // the first run's stand-in alone
         var started = (await rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!;
         using var streams = started.Streams!;
+        var tree = await loose.Next();
         var first = rig.Hal.WriteWholeAsync("/a.txt", Content("a"), rig.Until);
         Assert.Equal("/a.txt", (await held.Next()).Path.Text);   // taken: the platform holds it
         var second = rig.Hal.WriteWholeAsync("/b.txt", Content("b"), rig.Until);
@@ -470,6 +472,7 @@ public sealed class HalServiceTests
         await rig.Restart();
         Assert.All(await Task.WhenAll(first, second).WaitAsync(Patience.Token), r => Assert.Equal(Fault.Interrupted, r.Fault));   // a call is its run's
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync(started.Tree, rig.Until)).Fault);   // read by the new run's Hal after what waited for it
+        Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Patience.Token)).Kind);   // and the old tree is gone from the original stand-in too
 
         var record = rig.Record();
         long Asked(string path) => record.FindIndex(m => m.Kind == HalProtocol.Write && m.Subject == path) + 1;
