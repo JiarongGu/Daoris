@@ -46,7 +46,7 @@ sealed class Sessions(Handle handle)
 
     /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where it holds a rule and no live session carries it, or the
     /// consumer a resend finds; then answered with what is given. A step that fails (a resolution, or a verb the kernel refuses) is answered refused with its
-    /// sentence, the set the attempt registered retired; the open is its last step, so no failure leaves a consumer. A reply refused late ends the consumer
+    /// sentence; the open is its last step, so no failure leaves a consumer. A reply refused late ends the consumer
     /// unless a reply of the attempt was accepted before: the runtime may have read that one and hold the consumer, and learns of an accepted reply it did
     /// not read only by sending again. A resend after a change is answered with what is in force now.</summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
@@ -70,8 +70,7 @@ sealed class Sessions(Handle handle)
                     .With("profile", profile.ProfileHash);
                 if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
                 var open = new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" };
-                var opened = await Carry(profile.ProfileHash, rules, open).ConfigureAwait(false);
-                var id = opened.Verdict == Verdict.Admitted ? opened.Made!.Value : throw Refused(open, opened);
+                var id = (await Carry(profile.ProfileHash, rules, open).ConfigureAwait(false)).Made!.Value;
                 live[key] = consumers[id] = session = new(role, place, attrs, !rules.IsEmpty, Given.Of(id, profile, revision));
             }
             catch (Exception e)
@@ -90,8 +89,7 @@ sealed class Sessions(Handle handle)
     /// attributes whole (the one switch: its next message is judged by the new set, never by both and never by neither), then the old set retired where no
     /// live session carries it any more. Where its given hash changed, its consumer is told `config.given.changed@1`, what it is given now; that registers no
     /// rule. A step that fails is told `config.rejected@1` (its subject the session, its text the sentence, naming the profile it is judged by): one before
-    /// the switch leaves the session as it was, on its old set, the set it registered retired, for the next reload to switch again. A switch refused
-    /// because the session's consumer ended (it may end itself) forgets the session, as its release would, and tells nothing.</summary>
+    /// the switch leaves the session as it was, on its old set, for the next reload to switch again.</summary>
     public async Task ReloadAsync(IReadOnlyList<SettingsFile> settings, string revision)
     {
         foreach (var (key, was) in live.Where(s => s.Value.Given.Revision != revision).ToList())
@@ -104,12 +102,7 @@ sealed class Sessions(Handle handle)
                     Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = Given.Of(was.Consumer, profile, revision),
                 };
                 var attrs = new Message(Kinds.ConsumerAttrs, key.Session) { Body = $$"""{"consumer":{{was.Consumer}},"attrs":{{now.Attrs.ToJson()}}}""" };
-                if (now.Profile != was.Profile && await Carry(now.Profile, rules, attrs).ConfigureAwait(false) is { Verdict: not Verdict.Admitted } refused)
-                {
-                    if (refused.Reason != Core.OnlyLiveAttrs) throw Refused(attrs, refused);
-                    await Forget(key).ConfigureAwait(false);
-                    continue;
-                }
+                if (now.Profile != was.Profile) await Carry(now.Profile, rules, attrs).ConfigureAwait(false);
                 live[key] = consumers[was.Consumer] = now;
                 if (now.Profile != was.Profile && was.Ruled && !Carried(was.Profile)) await Retire(was.Profile).ConfigureAwait(false);
                 if (now.Given.GivenHash != was.Given.GivenHash)
@@ -120,27 +113,19 @@ sealed class Sessions(Handle handle)
             {
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, key.Session)
                 {
-                    Text = $"session {key.Session}'s settings are not all in force: {e.Message}; "
-                        + (live.TryGetValue(key, out var s) ? $"it is judged by profile {s.Profile}" : "it is forgotten"),
+                    Text = $"session {key.Session}'s settings are not all in force: {e.Message}; it is judged by profile {live[key].Profile}",
                 }).ConfigureAwait(false);
             }
     }
 
-    /// <summary>A profile's set registered where it holds a rule and no live session carries it, then the act that makes a session carry it, sent; an act
-    /// refused, or one that throws, retires the set it registered.</summary>
+    /// <summary>A profile's set registered where it holds a rule and no live session carries it, then the act that makes a session carry it, which throws
+    /// unless admitted. A set left by an act that failed tests a profile no live consumer carries, so it judges no one, and the next register of its
+    /// profile replaces it.</summary>
     async Task<Sent> Carry(string profile, ImmutableArray<Condition> rules, Message act)
     {
-        var registers = !rules.IsEmpty && !Carried(profile);
-        if (registers) await Register(Origin(profile), rules).ConfigureAwait(false);
-        Sent? sent = null;
-        try { return sent = await handle.SendAsync(act).ConfigureAwait(false); }
-        finally
-        {
-            if (registers && sent?.Verdict != Verdict.Admitted) await Retire(profile).ConfigureAwait(false);
-        }
+        if (!rules.IsEmpty && !Carried(profile)) await Register(Origin(profile), rules).ConfigureAwait(false);
+        return await handle.SendAdmittedAsync(act).ConfigureAwait(false);
     }
-
-    static InvalidOperationException Refused(Message act, Sent sent) => new($"{act.Kind} was refused: {sent.Reason}");
 
     /// <summary>A release: the attempt's consumer ended, and its profile's set retired where no live session carries it now; a verb the kernel refuses is
     /// answered refused with its sentence.</summary>
@@ -174,13 +159,6 @@ sealed class Sessions(Handle handle)
             .ConfigureAwait(false);
         if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
             throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
-        await Forget(key).ConfigureAwait(false);
-    }
-
-    /// <summary>The attempt forgotten, and its profile's set retired where no live session carries it now.</summary>
-    async Task Forget((string Session, double Attempt) key)
-    {
-        var session = live[key];
         live.Remove(key);
         consumers.Remove(session.Consumer);
         if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);

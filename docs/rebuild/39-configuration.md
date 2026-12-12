@@ -74,8 +74,9 @@ by their attributes.
   (the profile hash), joins it to the queues the role serves, groups that read the role's work kinds (slice 9), and
   replies `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast),
   the two hashes and the revision. A step that fails (a scope's name refused, a verb the kernel refuses) is answered
-  `config.refused@1` with its sentence, the set the attempt registered retired; the open is the last step, so no failure
-  leaves a consumer. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
+  `config.refused@1` with its sentence; the open is the last step, so no failure leaves a consumer. A set the attempt
+  registered stays: it tests a profile no live consumer carries, so it judges no one, and the next register of that
+  profile replaces it. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
   (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the prepare) the
   kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
   configuration, its answer refused, ends the consumer, unless a reply of that attempt was accepted before. Slice 4
@@ -149,9 +150,9 @@ second change waiting becomes the watch's one rescan, and either says only "read
 in force stays as it was, one still broken is told again, and one no longer there leaves. A read the platform refuses
 (on Windows an editor often holds the file while it saves) changes nothing and is told `config.rejected@1`, its
 subject the folder, with its sentence; the save's end is a change of its own, which reads again, so nothing retries. A
-watch that ends (its folder gone, or the system losing it) is opened again, once for that end, and the folder read
-again, so an edit no watch heard is read; one not given again is told `config.rejected@1`, its subject the folder,
-with its sentence, and configuration serves on without a watch, reading no edit on disk until it starts again.
+watch that ends (its folder gone, or the system losing it; Hal records why, `watch.ended@1`) is told
+`config.rejected@1`, its subject the folder, and configuration serves on without a watch, reading no edit on disk until
+it starts again.
 
 Then each live session not resolved from the revision now in force is resolved again, at its role and place. Where
 its profile hash changed, configuration registers the new set if no live session carries it, sets the session's
@@ -167,16 +168,15 @@ profile. A program already running behind a door later closed is the runtime's t
 
 A reload that fails partway leaves every session on one set. The new set is registered before the switch, and the
 switch is one verb, so a session is on its old set until its switch is admitted and on the new from then. A step that
-fails before the switch leaves its session as it was, on its old set, the set it registered retired; one after it (the
-old set's retirement, the given change's tell) leaves it on the new. Either is told `config.rejected@1` with its
-sentence, its subject the session, naming the profile the session is judged by; the files read stay in force, so later
-prepares resolve from them. Only a failed switch is tried again at the next reload, since its session keeps its old
-revision; a refused tell of a given change is not, its session's revision being current already. A switch the kernel
-refuses because the session's consumer ended (a session may end itself; `Core.OnlyLiveAttrs`) forgets the session, as
-a release that finds its consumer ended does: its sets are retired where no one carries them, and nothing is told.
-Rejected: undoing the sessions already switched when a later one fails, which adds steps that can fail and leaves the
-new settings in force for no one; and stopping at the first failure, which leaves every later session on its old set
-for one session's refusal.
+fails before the switch leaves its session as it was, on its old set (the set it registered judges no one, as at a
+prepare); one after it (the old set's retirement, the given change's tell) leaves it on the new. Either is told
+`config.rejected@1` with its sentence, its subject the session, naming the profile the session is judged by; the files
+read stay in force, so later prepares resolve from them. Only a failed switch is tried again at the next reload, since
+its session keeps its old revision; a refused tell of a given change is not, its session's revision being current
+already. A switch refused because the session's consumer ended (a session may end itself) is told as any other; the
+session is forgotten at its release, which finds the consumer ended. Rejected: undoing the sessions already switched
+when a later one fails, which adds steps that can fail and leaves the new settings in force for no one; and stopping
+at the first failure, which leaves every later session on its old set for one session's refusal.
 
 ## Asks and "always"
 Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once

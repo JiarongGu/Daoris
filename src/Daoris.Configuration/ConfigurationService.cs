@@ -30,13 +30,12 @@ public sealed class ConfigurationService
 
     readonly Handle handle;
     readonly ILease lease;
-    readonly Func<Task<CallResult<FolderWatch>>> watching;
+    readonly FolderWatch watch;
     readonly Folder settings;
     readonly Sessions sessions;
-    FolderWatch? watch;
 
-    ConfigurationService(Handle handle, ILease lease, Func<Task<CallResult<FolderWatch>>> watching, FolderWatch watch, Folder settings, Sessions sessions) =>
-        (this.handle, this.lease, this.watching, this.watch, this.settings, this.sessions) = (handle, lease, watching, watch, settings, sessions);
+    ConfigurationService(Handle handle, ILease lease, FolderWatch watch, Folder settings, Sessions sessions) =>
+        (this.handle, this.lease, this.watch, this.settings, this.sessions) = (handle, lease, watch, settings, sessions);
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
     /// start, and joined; the allow its sessions' helpers pass by registered; its lease on the settings folder, which a first run makes, and its watch there,
@@ -58,13 +57,12 @@ public sealed class ConfigurationService
         try
         {
             if (await held.StatAsync("").ConfigureAwait(false) is null) await held.CreateFolderAsync().ConfigureAwait(false);
-            Func<Task<CallResult<FolderWatch>>> watching = () => hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease);
-            var watched = await watching().ConfigureAwait(false);
+            var watched = await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease).ConfigureAwait(false);
             watch = watched.Value ?? throw new InvalidOperationException($"configuration's watch on {folder} was not given: {watched.Fault}, {watched.Reason}");
             var settings = new Folder(handle, held);
             await settings.ReadAsync().ConfigureAwait(false);
             await settings.TellLoadedAsync().ConfigureAwait(false);
-            return new ConfigurationService(handle, held, watching, watch, settings, sessions);
+            return new ConfigurationService(handle, held, watch, settings, sessions);
         }
         catch
         {
@@ -77,27 +75,30 @@ public sealed class ConfigurationService
     /// <summary>Serves until the handle's reads end, then lets its watch and its lease go. Its one loop waits for whichever comes first, the handle's next
     /// read or the watch's next change, each asked for once at a time, and carries it out to its end before asking that one again, so configuration's state
     /// has one writer. A prepare, a release or an ask is the sessions', an ask answered no, so the held message's maker reads it refused; any other request is
-    /// refused, and anything else read is acknowledged. A change reloads. A watch that ends is opened again, once for its end, and the folder read again.</summary>
+    /// refused, and anything else read is acknowledged. A change reloads. A watch that ends (Hal records why, `watch.ended@1`) is told `config.rejected@1`,
+    /// its subject the folder, and configuration serves on without one.</summary>
     public async Task RunAsync()
     {
         using var stop = new CancellationTokenSource();
         using (lease)
+        using (watch)
         {
-            IAsyncEnumerator<FolderChange>? changes = watch!.GetAsyncEnumerator(stop.Token);
+            var changes = watch.GetAsyncEnumerator(stop.Token);
             var (read, change) = (handle.ReadAsync(), (Task<bool>?)Next(changes));
             while (true)
                 if (change is not null && await Task.WhenAny(read, change).ConfigureAwait(false) == change)
                 {
-                    if (!await change.ConfigureAwait(false))
+                    if (await change.ConfigureAwait(false))
                     {
-                        await changes!.DisposeAsync().ConfigureAwait(false);
-                        watch!.Dispose();
-                        (watch, changes, change) = (await WatchAgainAsync().ConfigureAwait(false), null, null);
-                        if (watch is null) continue;
-                        changes = watch.GetAsyncEnumerator(stop.Token);
+                        await Quietly(ReloadAsync()).ConfigureAwait(false);
+                        change = Next(changes);
+                        continue;
                     }
-                    await Quietly(ReloadAsync()).ConfigureAwait(false);
-                    change = Next(changes!);
+                    change = null;
+                    await Quietly(handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder)
+                    {
+                        Text = $"{Scope.Folder}'s watch ended: no edit on disk is read until configuration starts again",
+                    })).ConfigureAwait(false);
                 }
                 else if (await read.ConfigureAwait(false) is { } taken)
                 {
@@ -107,26 +108,8 @@ public sealed class ConfigurationService
                 else break;
             stop.Cancel();
             if (change is not null) await change.ConfigureAwait(false);
-            if (changes is not null) await changes.DisposeAsync().ConfigureAwait(false);
-            watch?.Dispose();
+            await changes.DisposeAsync().ConfigureAwait(false);
         }
-    }
-
-    /// <summary>The watch opened again once the last ended; one not given is told `config.rejected@1`, its subject the folder, with its sentence, and
-    /// configuration serves on without a watch.</summary>
-    async Task<FolderWatch?> WatchAgainAsync()
-    {
-        try
-        {
-            var opened = await watching().ConfigureAwait(false);
-            if (opened.Value is { } again) return again;
-            await handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder)
-            {
-                Text = $"{Scope.Folder}'s watch ended and was not given again: {opened.Fault}, {opened.Reason}; no edit on disk is read until configuration starts again",
-            }).ConfigureAwait(false);
-        }
-        catch (Exception) { }   // the handle detached or the kernel stopped: the loop's reads end
-        return null;
     }
 
     Task ServeAsync(Read read)
