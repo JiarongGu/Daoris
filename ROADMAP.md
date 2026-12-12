@@ -41,9 +41,11 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 | 5. Programs, plugins and the work flow | Copies, Delivery, Map, Plugins; Work's flow | |
 | 6. The surface: the host, the window, the console | Host, Views, Page, Desktop | |
 
-An actor is whoever acts through Daoris: a person at the window, or an agent through its driver. Each is a principal
+An actor is whoever acts through Daoris, and there is no owner, as in IAM: what enters through the window is root,
+judged once at that entry, and holds every act. An agent has no window entry: it acts through its driver as a principal
 configuration makes (layer 2), with attributes, and may do what the rules compiled from the settings allow
-(`docs/rebuild/39-configuration.md`). The kernel and Hal have no actors: a principal there is an id and a box.
+(`docs/rebuild/39-configuration.md`). An agent a person lets operate the machine itself holds what root gave it: root
+granting another root. The kernel and Hal have no actors: a principal there is an id and a box.
 
 Beside the layers: the doctrine command (`daoris`, D6) and the tools. Knowledge needs no code (D9).
 
