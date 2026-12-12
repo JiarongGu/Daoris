@@ -62,7 +62,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   ends (it read the request about it or at an address bound to it), its taker's handle is disposed, or the kernel
   stops (the next open interrupts it). An act interrupted is never handed to another, since it may have started; its
   asker is told `kernel.interrupted`. A deadline is a take-by time (D26): once taken, a request outlives it, and no
-  time runs for the take; given back, it is untaken, read again, and its deadline holds again. A taken request that
+  time runs for the take; given back, it is untaken, read again, and its deadline holds again. A request about a
+  consumer that ends untaken is owed to it no more: its reader skips it (note 40). A taken request that
   ends by its asker's withdrawal or with its asker's end is told to its taker, which the request records
   (`kernel.ended` about it; a sink's taker is the consumer bound to it), so an act no one waits for can stop
   (`38-hal-service.md`). A held message remembers what its holders approved and is asked only what is new; a request

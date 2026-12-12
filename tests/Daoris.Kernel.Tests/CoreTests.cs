@@ -168,6 +168,7 @@ public sealed class CoreTests
         var second = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(5) });
         b.Pass(TimeSpan.FromMinutes(5));
         Assert.Equal(second.Seq, b.Told(a, Kinds.TimedOut).Single().Message.Re);
+        Assert.Empty(b.Unread(c));   // each ended untaken, and its reader skips it
     }
 
     [Fact]

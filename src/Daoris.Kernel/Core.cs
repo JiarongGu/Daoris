@@ -548,12 +548,13 @@ public static partial class Core
         Fact(x, held.Seq, now, outcome, Verdict.Denied, reason: reason);
     }
 
-    /// <summary>A request ends. One that was taken is owed no more: it was carried out, or it never will be.</summary>
+    /// <summary>A request ends. One that was taken is owed no more: it was carried out, or it never will be. Nor is one about a consumer, taken or not: its
+    /// reader skips it (note 40).</summary>
     static void Close(State s, Changes x, long seq)
     {
         if (!s.Requests.Remove(seq, out var r)) return;
         x.Closed.Add(seq);
-        if (r.TakenBy is not null) Unowe(s, x, r.About, r.Holder, seq);
+        if (r.TakenBy is not null || r.About is not null) Unowe(s, x, r.About, r.Holder, seq);
     }
 
     /// <summary>A request ends without its answer (withdrawn, or its asker ended): closed, and told to its taker, so an act no one waits for can stop.</summary>
