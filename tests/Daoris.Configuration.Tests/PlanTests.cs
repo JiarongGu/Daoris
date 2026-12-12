@@ -35,6 +35,7 @@ public sealed class PlanTests
     [InlineData("prepare a, prepare a, late a", "register:allow open join:q keep undo:allow | keep | end forget retire:allow")]
     [InlineData("prepare a, accept a, late a, end b", "register:allow open join:q keep undo:allow | - | -")]
     [InlineData("settings none, prepare a, settings allow, end a", "open keep | register:allow switch keep tell | end forget retire:allow")]
+    [InlineData("prepare a, settings env", "register:allow open join:q keep undo:allow | keep tell")]
     [InlineData("prepare a, prepare b, settings false, settings false",
         "register:allow open join:q keep undo:allow | open join:q keep | register:false switch keep | switch keep retire:allow | - | -")]
     [InlineData("prepare a, settings false, prepare b, settings env",
