@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json;
 
 namespace Daoris.Configuration;
@@ -69,6 +70,19 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
     /// <summary>A file's text in its shape; a grants file holds only its roles' doors, each `"allow"`. A version other than 1, a key the shape does
     /// not hold or a value of the wrong kind is refused with one sentence naming the file, the key's path and what was expected.</summary>
+    static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>A file's bytes, read as its text is: a UTF-8 BOM dropped first, and bytes that are not UTF-8 refused with one sentence naming the file.</summary>
+    public static SettingsFile Read(byte[] content, Scope scope, bool grants = false)
+    {
+        var bytes = content.AsSpan();
+        if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
+        string text;
+        try { text = Strict.GetString(bytes); }
+        catch (DecoderFallbackException) { throw new Reader(scope.File(grants), grants).Refused("it holds bytes that are not UTF-8", "UTF-8"); }
+        return Read(text, scope, grants);
+    }
+
     public static SettingsFile Read(string text, Scope scope, bool grants = false)
     {
         var reader = new Reader(scope.File(grants), grants);

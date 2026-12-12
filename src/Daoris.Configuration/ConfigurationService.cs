@@ -47,7 +47,7 @@ public sealed class ConfigurationService
                 if (Scope.Of(name) is not ({ } scope, var grants) || await held.ReadAsync(path).ConfigureAwait(false) is not { } bytes) continue;
                 try
                 {
-                    _ = SettingsFile.Read(Encoding.UTF8.GetString(bytes), scope, grants);
+                    _ = SettingsFile.Read(bytes, scope, grants);
                     hashes[name] = Hashes.Of(bytes);
                 }
                 catch (FormatException e)
