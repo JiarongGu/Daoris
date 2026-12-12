@@ -30,14 +30,15 @@ sealed class Bench
         return open;
     }
 
-    public Sent Send(long from, Message m)
-    {
-        var o = Core.Step(S, new Command.Send(from, m), Now);
-        All.Add(o.Changes);
-        return o.Sent!;
-    }
+    public Sent Send(long from, Message m) => Step(new Command.Send(from, m)).Sent!;
 
-    public void Step(Command c) => All.Add(Core.Step(S, c, Now).Changes);
+    /// <summary>A command stepped now, what it writes kept.</summary>
+    public Outcome Step(Command c)
+    {
+        var o = Core.Step(S, c, Now);
+        All.Add(o.Changes);
+        return o;
+    }
 
     public void Pass(TimeSpan span)
     {
@@ -62,8 +63,7 @@ sealed class Bench
     /// <summary>The take a read made, none where the consumer may read nothing.</summary>
     public Take? Read(long consumer)
     {
-        var o = Core.Step(S, new Command.Read(consumer), Now);
-        All.Add(o.Changes);
+        var o = Step(new Command.Read(consumer));
         if (o.Took is { } t) receipts[(consumer, t.Seq)] = t.Receipt;
         return o.Took;
     }
@@ -79,12 +79,7 @@ sealed class Bench
 
     readonly Dictionary<(long, long), long> receipts = [];
 
-    public Sent Ack(long consumer, long receipt, Message? answer = null)
-    {
-        var o = Core.Step(S, new Command.Ack(consumer, receipt, answer), Now);
-        All.Add(o.Changes);
-        return o.Sent!;
-    }
+    public Sent Ack(long consumer, long receipt, Message? answer = null) => Step(new Command.Ack(consumer, receipt, answer)).Sent!;
 
     /// <summary>The consumer takes the request and answers it.</summary>
     public Sent Reply(long by, long request, Message? answer = null) => Ack(by, Take(by, request), answer ?? Done());

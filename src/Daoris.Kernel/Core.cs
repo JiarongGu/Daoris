@@ -136,7 +136,7 @@ public static partial class Core
             case Command.Read read: return new(x, null, Read(s, x, read.Consumer, now));
             case Command.Ack ack: return new(x, Ack(s, x, ack.Consumer, ack.Receipt, ack.Answer, now));
             case Command.GiveBack back: return new(x, GiveBack(s, x, back.Consumer, back.Receipt, back.At, now));
-            case Command.Renew renew: return new(x, Renew(s, renew.Consumer, renew.Receipt, now));
+            case Command.Renew renew: return new(x, Renew(s, x, renew.Consumer, renew.Receipt, now));
             case Command.Cut cut:
                 Cut(s, x, cut, now);
                 return new(x, null);
@@ -619,7 +619,7 @@ public static partial class Core
         }
         foreach (var r in s.Requests.Values.Where(r => r.TakenBy is null && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
             if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
-        foreach (var take in s.Takes.Values.Where(t => t.Until <= now).OrderBy(t => t.Receipt).ToList()) Release(s, x, take, "its lease lapsed", now);
+        foreach (var take in s.Takes.Values.Where(t => t.Until <= now).OrderBy(t => t.Receipt).ToList()) Current(s, x, take.Taker, take.Receipt, now);   // lapsed
         foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Remove(s, x, c.Id, now);
     }
 
@@ -688,14 +688,21 @@ public static partial class Core
 
     static readonly Sent Stale = new(0, Verdict.Denied, "not a take this consumer holds");
 
-    /// <summary>The take a receipt names, where it is the consumer's: any other changes nothing.</summary>
-    static Take? Current(State s, long consumer, long receipt) => s.Takes.TryGetValue(receipt, out var t) && t.Taker == consumer ? t : null;
+    /// <summary>The take a receipt names, where it is the consumer's: any other changes nothing. A lapse comes first: one past its lease is released, as the
+    /// tick would, before a renewal, an acknowledgement or a give-back that reaches it ahead of the tick could revive it, answer it or put it back.</summary>
+    static Take? Current(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
+    {
+        if (!s.Takes.TryGetValue(receipt, out var t) || t.Taker != consumer) return null;
+        if (t.Until > now) return t;
+        Release(s, x, t, "its lease lapsed", now);
+        return null;
+    }
 
     /// <summary>A taker acknowledges its take, ending it. A request taken is acknowledged with its answer, which ends it answered and is about its maker, `re`
     /// the request (an ask's, refuse, once or always), refused late where the request already ended; anything else with none.</summary>
     static Sent Ack(State s, Changes x, long consumer, long receipt, Message? answer, DateTimeOffset now)
     {
-        if (Current(s, consumer, receipt) is not { } take) return Stale;
+        if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
         var open = take.Request && s.Requests.TryGetValue(take.Seq, out var r) && r.TakenBy == consumer ? r : null;
         if (answer is null)
         {
@@ -723,15 +730,15 @@ public static partial class Core
     /// <summary>A taker gives a message back with the time to read it again; a request taken is untaken, its deadline holding again.</summary>
     static Sent GiveBack(State s, Changes x, long consumer, long receipt, DateTimeOffset at, DateTimeOffset now)
     {
-        if (Current(s, consumer, receipt) is not { } take) return Stale;
+        if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
         Untake(s, x, take, acknowledged: false, at);
         if (take.Request && s.Requests.TryGetValue(take.Seq, out var r) && r.TakenBy == consumer) Mark(s, x, r with { TakenBy = null }, now, "given_back");
         return new Sent(take.Seq, Verdict.Delivered);
     }
 
-    static Sent Renew(State s, long consumer, long receipt, DateTimeOffset now)
+    static Sent Renew(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
     {
-        if (Current(s, consumer, receipt) is not { } take) return Stale;
+        if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
         Keep(s, take with { Until = now + s.Lease });
         return new Sent(take.Seq, Verdict.Delivered);
     }
@@ -751,7 +758,7 @@ public static partial class Core
     static void Cut(State s, Changes x, Command.Cut cut, DateTimeOffset now)
     {
         foreach (var receipt in cut.Takes)
-            if (Current(s, cut.Consumer, receipt) is { } take) Release(s, x, take, "its taker's handle detached", now);
+            if (Current(s, x, cut.Consumer, receipt, now) is { } take) Release(s, x, take, "its taker's handle detached", now);
         s.Calls = s.Calls.RemoveRange(cut.Calls.Where(seq => s.Calls.GetValueOrDefault(seq) == cut.Consumer));
     }
 

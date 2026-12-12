@@ -88,7 +88,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   nothing, so a late acknowledgement never ends a later take. A take holds a lease, the length its opener gives
   (`Microkernel.Open`, until groups give their own), which its taker renews (`Handle.Renew`) while it works; a lapse is
   its taker going: a request it took is interrupted, and, until design 61's slice 6, anything else is read again, as a
-  take whose handle detached is read by the consumer's next handle. A sender may attach a live object to a message
+  take whose handle detached is read by the consumer's next handle. A lapse comes first: a renewal, an acknowledgement
+  or a give-back that reaches a take past its lease ahead of the tick finds it released, as the tick would have left it,
+  and neither revives it, answers it nor puts it back. A sender may attach a live object to a message
   (`Attachments.cs`; a stream, say), and a taker to an answer: kept in memory only, it is given to the reader whose take
   of it the kernel accepts where it waits, never an observer, an answer's to the call it ends, and disposed when its
   message ends first or the kernel stops (`38-hal-service.md`). An act caught in place (an address bound as a sink) is

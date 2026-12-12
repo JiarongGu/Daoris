@@ -193,6 +193,13 @@ public sealed class CoreTests
         Assert.Equal(("interrupted", "started"), (b.Outcome(lapsed), b.Outcome(renewed)));
         Assert.Equal(lapsed, b.Told(a, Kinds.Interrupted).Single().Message.Re);   // its maker reads it
         Assert.Equal((note, 2), (b.Read(c)!.Seq, b.S.Takes.Values.Single(t => t.Seq == note).Attempt));   // a message that is no request is read again
+
+        long[] late = [Act("task-4"), Act("task-5"), Act("task-6")];
+        var taken = late.Select(seq => b.Take(c, seq)).ToList();
+        b.Now += FakeClock.Lease;   // no tick yet: what reaches each take first finds it lapsed, and neither answers it, renews it nor gives it back
+        Command[] first = [new Command.Ack(c, taken[0], Done()), new Command.Renew(c, taken[1]), new Command.GiveBack(c, taken[2], b.Now)];
+        Assert.All(first, command => Assert.Equal(Verdict.Denied, b.Step(command).Sent!.Verdict));
+        Assert.All(late, seq => Assert.Equal("interrupted", b.Outcome(seq)));
     }
 
     [Fact]
