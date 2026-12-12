@@ -26,8 +26,8 @@ public sealed record Door(string Kind, DoorIs Is, Cell Cell);
 
 /// <summary>What a session of a role at a place is given and allowed. Each key a file set keeps its origin under its name here (`harness`,
 /// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`, `queues.&lt;queue&gt;`), a key with none being Daoris's default, and each declaration
-/// of a door or a queue here under `declared.doors.&lt;door&gt;` or `declared.queues.&lt;queue&gt;`. The queues are those the role serves, each with the kind
-/// it reads.</summary>
+/// of a door or a queue here under `declared.doors.&lt;door&gt;` or `declared.queues.&lt;queue&gt;`, whether the role serves the queue or not. The queues are
+/// those the role serves, each with the kind it reads.</summary>
 public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env, Cast Cast,
     ImmutableSortedDictionary<string, string> Queues, ImmutableSortedDictionary<string, Origin> Origins)
 {
@@ -40,8 +40,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
     /// refused; a queue's `false` leaves it unserved. Before all, the full harness, every declared door `"allow"`, no queue served and nothing in
-    /// `env`. A door's or a queue's narrower declaration replaces a wider one whole; a cell of a door, or a queue served, that no file here declares is
-    /// not in the profile.</summary>
+    /// `env`. A door's narrower declaration replaces a wider one whole, and a queue's says the one kind every file gives it (`SettingsFile.Clash`); a
+    /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
     public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role)
     {
         var scopes = place.Scopes().ToList();
@@ -78,7 +78,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var queues = served.Where(queued.ContainsKey).ToImmutableSortedDictionary(q => q, q => queued[q], StringComparer.Ordinal);
         static bool Holds(string key, string prefix, Func<string, bool> holds) => !key.StartsWith(prefix, StringComparison.Ordinal) || holds(key[prefix.Length..]);
         return new(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
-            origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey) && Holds(o.Key, "declared.queues.", queues.ContainsKey))
+            origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
                 .ToImmutableSortedDictionary(StringComparer.Ordinal));
     }
 

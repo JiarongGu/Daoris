@@ -63,8 +63,8 @@ by their attributes.
   keeps its origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never
   silent. The defaults: `harness: full`, every declared door `"allow"`, no queue served, nothing in `env`. A narrower
   declaration of a door replaces a wider one whole, its origin kept as `declared.doors.<door>`; every declaration of a
-  queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`; a cell of a door, or a queue
-  served, that no file of the place declares is not in the profile.
+  queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`, kept whether the role serves it or
+  not, as a door's is; a cell of a door, or a queue served, that no file of the place declares is not in the profile.
 - **Who changes them.** Root (the window), or a role the settings give `config.write@1` (a door on it, or `full`'s
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
