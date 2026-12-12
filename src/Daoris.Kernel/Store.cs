@@ -9,20 +9,23 @@ namespace Daoris.Kernel;
 /// send and one more each time it waited and was settled.</summary>
 public sealed record DecisionRow(long Seq, DateTimeOffset At, string Outcome, ImmutableArray<long> By, string? Holders = null, string? Error = null, long? Made = null);
 
-/// <summary>A message owed where it is read, an address (none where it is about its reader: owed in memory only): how many times it was given back, and when
-/// it may be handed over again (the reader said).</summary>
+/// <summary>A message owed where it is read, an address (none where it is about its reader: owed in memory only): how many times it was read and not
+/// acknowledged, and when it may be read again (its taker's give-back said).</summary>
 public sealed record PendingRow(string? Reader, long Seq, int Attempts = 0, DateTimeOffset? NextAt = null);
 
-/// <summary>A request not yet ended: who asked (none where it is the kernel's ask); where it waits, an address whose reader answers it, or else the
-/// consumer it is about, which alone does; by when it must be taken; for an ask, the message it holds, the rules its holder is asked for, and the levels of
-/// the chain no rule allowed; and who took it (its act started, so its deadline no longer ends it, and a restart, its taker's handle detaching or its
-/// taker's end interrupts it; given back, it is untaken).</summary>
+/// <summary>A request not yet ended: who asked (none where it is the kernel's ask); where it waits, an address, or else the consumer it is about; by when it
+/// must be taken; for an ask, the message it holds, the rules its holder is asked for, and the levels of the chain no rule allowed; and who took it (its act
+/// started, so its deadline no longer ends it, and a restart or its taker's going interrupts it; given back, it is untaken).</summary>
 public sealed record OpenRequest(long Seq, long? Asker, string? Holder, long? About, string Subject, DateTimeOffset Deadline, long? Holds = null,
     ImmutableArray<long> Asking = default, ImmutableArray<long> Lacking = default, long? TakenBy = null, ImmutableArray<long> AskedAt = default);
 
-/// <summary>What one batch writes, in one transaction: the facts (messages and decisions) and the kernel's state beside them.</summary>
+/// <summary>What one batch writes, in one transaction: the facts (messages and decisions) and the kernel's state beside them; and, in memory only for the
+/// loop once the batch is in the record, the calls it ended, the takes whose tokens fire and the takes it ended.</summary>
 public sealed class Changes
 {
+    public List<Answer> Answers { get; } = [];
+    public List<long> Fired { get; } = [];
+    public List<long> Untaken { get; } = [];
     public List<Stored> Messages { get; } = [];
     public List<DecisionRow> Decisions { get; } = [];
     public List<PendingRow> Pending { get; } = [];
@@ -42,6 +45,7 @@ public sealed class Changes
         Messages.AddRange(other.Messages); Decisions.AddRange(other.Decisions); Pending.AddRange(other.Pending); Done.AddRange(other.Done);
         Opened.AddRange(other.Opened); Closed.AddRange(other.Closed); Consumers.AddRange(other.Consumers);
         Conditions.AddRange(other.Conditions); Retired.AddRange(other.Retired); Bound.AddRange(other.Bound);
+        Answers.AddRange(other.Answers); Fired.AddRange(other.Fired); Untaken.AddRange(other.Untaken);
     }
 }
 
@@ -93,7 +97,7 @@ public sealed class SqliteStore : IStore
     const string Schema = """
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, sender INTEGER,
-          recipient TEXT, about INTEGER, subject TEXT NOT NULL, reply_to INTEGER, re INTEGER, request INTEGER NOT NULL, deadline INTEGER, due INTEGER,
+          recipient TEXT, about INTEGER, subject TEXT NOT NULL, re INTEGER, request INTEGER NOT NULL, deadline INTEGER, due INTEGER,
           attrs TEXT NOT NULL, text TEXT, body TEXT NOT NULL, key TEXT);
         CREATE TABLE IF NOT EXISTS decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, seq INTEGER NOT NULL, at INTEGER NOT NULL, outcome TEXT NOT NULL,
           by TEXT NOT NULL, holders TEXT, error TEXT, made INTEGER);
@@ -162,9 +166,9 @@ public sealed class SqliteStore : IStore
         {
             using var tx = db.BeginTransaction(deferred: false);
             foreach (var m in c.Messages)
-                Exec(tx, $"INSERT INTO messages({Columns}) VALUES ($seq,$at,$kind,$sender,$to,$about,$subject,$reply,$re,$request,$deadline,$due,$attrs,$text,$body,$key)",
+                Exec(tx, $"INSERT INTO messages({Columns}) VALUES ($seq,$at,$kind,$sender,$to,$about,$subject,$re,$request,$deadline,$due,$attrs,$text,$body,$key)",
                     ("$seq", m.Seq), ("$at", Ms(m.At)), ("$kind", m.Message.Kind), ("$sender", m.From), ("$to", m.Message.To), ("$about", m.Message.About),
-                    ("$subject", m.Message.Subject), ("$reply", m.Message.ReplyTo), ("$re", m.Message.Re), ("$request", m.Message.Request ? 1 : 0),
+                    ("$subject", m.Message.Subject), ("$re", m.Message.Re), ("$request", m.Message.Request ? 1 : 0),
                     ("$deadline", Ms(m.Message.Deadline)), ("$due", Ms(m.Message.Due)), ("$attrs", m.Message.Attrs.ToJson()), ("$text", m.Message.Text),
                     ("$body", m.Message.Body), ("$key", m.Message.Key));
             foreach (var d in c.Decisions)
@@ -210,14 +214,13 @@ public sealed class SqliteStore : IStore
         SqliteConnection.ClearAllPools();
     }
 
-    const string Columns = "seq, at, kind, sender, recipient, about, subject, reply_to, re, request, deadline, due, attrs, text, body, key";
-    const string Prefixed = "m.seq, m.at, m.kind, m.sender, m.recipient, m.about, m.subject, m.reply_to, m.re, m.request, m.deadline, m.due, m.attrs, m.text, "
-        + "m.body, m.key";
+    const string Columns = "seq, at, kind, sender, recipient, about, subject, re, request, deadline, due, attrs, text, body, key";
+    const string Prefixed = "m.seq, m.at, m.kind, m.sender, m.recipient, m.about, m.subject, m.re, m.request, m.deadline, m.due, m.attrs, m.text, m.body, m.key";
 
     static Stored ReadStored(SqliteDataReader r) => new(r.GetInt64(0), N(r, 3), Time(r.GetInt64(1)), new Message(r.GetString(2), S(r, 4), r.GetString(6))
     {
-        About = N(r, 5), ReplyTo = N(r, 7), Re = N(r, 8), Request = r.GetInt64(9) != 0, Deadline = T(r, 10), Due = T(r, 11), Attrs = Attrs.FromJson(r.GetString(12)),
-        Text = S(r, 13), Body = r.GetString(14), Key = S(r, 15),
+        About = N(r, 5), Re = N(r, 7), Request = r.GetInt64(8) != 0, Deadline = T(r, 9), Due = T(r, 10), Attrs = Attrs.FromJson(r.GetString(11)),
+        Text = S(r, 12), Body = r.GetString(13), Key = S(r, 14),
     });
 
     void Run(string sql)

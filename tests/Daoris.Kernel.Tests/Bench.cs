@@ -4,9 +4,9 @@ using Xunit;
 
 namespace Daoris.Kernel.Tests;
 
-/// <summary>The core on a table: a state opened at a fixed time under a charter, each command stepped through <see cref="Core.Step"/>, and every change kept,
-/// so a test reads what the record would hold. No loop, no store, no thread. The charter is the tests' opener: one member, the tester (`role` `tester`), who
-/// holds every act firmly and reads `asks`, the address asked where nothing allows, which it binds at each open.</summary>
+/// <summary>The core on a table: a state opened at a fixed time under a charter and the tests' lease, each command stepped through <see cref="Core.Step"/>,
+/// and every change kept, so a test reads what the record would hold. No loop, no store, no thread. The charter is the tests' opener: one member, the tester
+/// (`role` `tester`), who holds every act firmly and reads `asks`, the address asked where nothing allows, which it binds at each open.</summary>
 sealed class Bench
 {
     public static readonly Charter Charter = new([Attrs.None.With("role", "tester")],
@@ -23,7 +23,7 @@ sealed class Bench
     /// <summary>A run begins: the last one's consumers end, the charter's are made afresh, and the new tester (its first member) binds `asks`.</summary>
     public Changes Reopen(Charter? charter = null)
     {
-        var open = Core.Open(S, charter ?? Charter, Now);
+        var open = Core.Open(S, charter ?? Charter, FakeClock.Lease, Now);
         All.Add(open);
         Tester = S.Members.First();
         Bind("asks", Tester);
@@ -50,8 +50,47 @@ sealed class Bench
     /// <summary>A message about one consumer, which it alone reads.</summary>
     public static Message About(long consumer, string kind, string subject = "task-1") => new(kind, null, subject) { About = consumer };
 
-    /// <summary>A reply to a request: it names no one, and the kernel makes it about the request's maker.</summary>
-    public static Message Reply(long request, string kind = "done@1", string subject = "task-1") => new(kind, null, subject) { ReplyTo = request };
+    /// <summary>An answer: it names no one, and the kernel makes it about the request's maker, `re` the request.</summary>
+    public static Message Done(string kind = "done@1", string subject = "task-1") => new(kind, null, subject);
+
+    /// <summary>An ask's answer, `refuse`, `once` or `always`, and the rule an always may carry.</summary>
+    public static Message Said(string answer, Condition? rule = null) => new("answer@1", null, "answer")
+    {
+        Attrs = Attrs.None.With("answer", answer), Body = rule is null ? "" : new JsonObject { ["rule"] = JsonNode.Parse(Rules.ToJson(rule)) }.ToJsonString(),
+    };
+
+    /// <summary>The take a read made, none where the consumer may read nothing.</summary>
+    public Take? Read(long consumer)
+    {
+        var o = Core.Step(S, new Command.Read(consumer), Now);
+        All.Add(o.Changes);
+        if (o.Took is { } t) receipts[(consumer, t.Seq)] = t.Receipt;
+        return o.Took;
+    }
+
+    /// <summary>The receipt of the consumer's take of a message: the one it holds, or else a new one, each take its reads make on the way held.</summary>
+    public long Take(long consumer, long seq)
+    {
+        if (receipts.TryGetValue((consumer, seq), out var held) && S.Takes.ContainsKey(held)) return held;
+        while (Read(consumer) is { } take)
+            if (take.Seq == seq) return take.Receipt;
+        throw new InvalidOperationException($"consumer {consumer} reads no {seq}");
+    }
+
+    readonly Dictionary<(long, long), long> receipts = [];
+
+    public Sent Ack(long consumer, long receipt, Message? answer = null)
+    {
+        var o = Core.Step(S, new Command.Ack(consumer, receipt, answer), Now);
+        All.Add(o.Changes);
+        return o.Sent!;
+    }
+
+    /// <summary>The consumer takes the request and answers it.</summary>
+    public Sent Reply(long by, long request, Message? answer = null) => Ack(by, Take(by, request), answer ?? Done());
+
+    /// <summary>The consumer takes the ask and answers it.</summary>
+    public Sent Answer(long by, long ask, string answer, Condition? rule = null) => Ack(by, Take(by, ask), Said(answer, rule));
 
     public long Start(long? from = null) => Send(from ?? Tester, Verb(Kinds.ConsumerOpen, new { })).Made!.Value;
 
@@ -69,12 +108,6 @@ sealed class Bench
     public void Policy(params Condition[] set) => Assert.Equal(Verdict.Delivered, Register(Tester, "policy", set).Verdict);
 
     public static Condition Rule(Effect effect, string kind, string to = "*", params Test[] when) => new(0, effect, new Match(kind, to, [.. when]));
-
-    public static Message Answer(long ask, string answer, Condition? rule = null) => new(Kinds.Answer, null, "answer")
-    {
-        ReplyTo = ask, Attrs = Attrs.None.With("answer", answer),
-        Body = rule is null ? "" : new JsonObject { ["rule"] = JsonNode.Parse(Rules.ToJson(rule)) }.ToJsonString(),
-    };
 
     /// <summary>What is owed at an address, in the record.</summary>
     public IEnumerable<long> Owed(string address) => S.Pending.TryGetValue(address, out var lane) ? lane.Keys : [];

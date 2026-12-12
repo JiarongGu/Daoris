@@ -15,9 +15,9 @@ sealed class Programs(Table table, IProcesses processes)
         m.Attrs[m.Kind switch { HalProtocol.OpenGroup => HalProtocol.AttrNames.In, HalProtocol.StopTree or HalProtocol.KillTree => HalProtocol.AttrNames.Tree, _ => HalProtocol.AttrNames.Group }]
             is Value.Text name ? [name.V] : [];
 
-    public async Task<Reply> Act(Taken taken, long asker)
+    public async Task<Reply> Act(Read taken, long asker)
     {
-        var (m, seq) = (taken.Request.Message, taken.Request.Seq);
+        var (m, seq) = (taken.Message.Message, taken.Message.Seq);
         try
         {
             switch (m.Kind)
@@ -61,7 +61,7 @@ sealed class Programs(Table table, IProcesses processes)
         {
             var held = group.Cap(caps);
             table.Hold(name, asker, group);
-            return new(null, HalProtocol.ToBody(new GroupOpened(name, Answered(held))), After: delivered => delivered ? Task.CompletedTask : table.Forget(name));
+            return new(null, HalProtocol.ToBody(new GroupOpened(name, Answered(held))), After: accepted => accepted ? Task.CompletedTask : table.Forget(name));
         }
         catch (Exception)
         {
@@ -70,7 +70,7 @@ sealed class Programs(Table table, IProcesses processes)
         }
     }
 
-    /// <summary>The tree is held before the answer, so a consumer's end or the stop reaches it; its end is awaited once the answer is delivered, so the
+    /// <summary>The tree is held before the answer, so a consumer's end or the stop reaches it; its end is awaited once the answer is accepted, so the
     /// record holds the start's done before its end, and a tree whose answer reached no one is forgotten, no end told.</summary>
     Reply Start(Message m, long seq, long asker)
     {
@@ -84,9 +84,9 @@ sealed class Programs(Table table, IProcesses processes)
         var name = group is null ? $"{seq}" : $"{group}/{seq}";
         table.Hold(name, asker, tree);
         return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Table.Quietly(tree)),
-            delivered =>
+            accepted =>
             {
-                if (!delivered) return table.Forget(name);
+                if (!accepted) return table.Forget(name);
                 _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, null, name)
                 {
                     About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, name).With(HalProtocol.AttrNames.Program, program).With(HalProtocol.AttrNames.For, asker),

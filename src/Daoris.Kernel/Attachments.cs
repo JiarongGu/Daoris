@@ -1,39 +1,35 @@
 namespace Daoris.Kernel;
 
-/// <summary>What senders attach to their messages (a stream, a large content), in memory only: kept beside a message its send wrote,
-/// never handed with a delivery, given to the reader the message was sent to once the kernel accepts its take of the request or its settling of the message,
+/// <summary>What senders attach to their messages (a stream, a large content) and takers to their answers, in memory only: kept beside a message its send or
+/// answer wrote, given to the reader whose take of it the kernel accepts where the message waits (never an observer's), an answer's to the call it ends,
 /// disposed when its message ends before that, and every one disposed when the kernel stops. One the loop steps through a batch with, and changes only once
 /// the batch is in the record.</summary>
 sealed class Attachments
 {
     readonly Dictionary<long, (Message Message, IDisposable Item)> kept = [];
     readonly List<(IDisposable Item, Stored? Kept)> given = [];
-    readonly List<(string? Reader, long Seq)> settled = [];
+    readonly List<(string? Reader, long Seq)> taken = [];
 
-    /// <summary>A step of the batch: a send's attachment, kept only beside a message the send wrote (a resend with a key already used writes none) and the
-    /// gate let through to a reader (a refused message may not even have an address); a take or settling the core accepted.</summary>
-    public void Stepped(Command command, IDisposable? item, Outcome outcome, long last)
+    /// <summary>A step of the batch: what a send or an answer carried, kept only beside a message it wrote (a resend with a key already used writes none)
+    /// and the kernel accepted (a refused message may not even have an address); a take, and a call's answer, each the reader's.</summary>
+    public void Stepped(IDisposable? item, Outcome outcome, long last)
     {
-        switch (command)
-        {
-            case Command.Send when item is not null:
-                given.Add((item, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.Unread) } sent && sent.Seq > last
-                    ? outcome.Changes.Messages.Find(m => m.Seq == sent.Seq) : null));
-                break;
-            case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((t.Reader, t.Seq)); break;
-            case Command.Ack a when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((a.Reader, a.Seq)); break;
-        }
+        if (item is not null)
+            given.Add((item, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.Unread) } sent && sent.Seq > last
+                ? outcome.Changes.Messages.Find(m => m.Seq == sent.Seq) : null));
+        if (outcome.Took is { } took) taken.Add((took.Reader, took.Seq));
+        taken.AddRange(outcome.Changes.Answers.Where(a => a.Reply is not null).Select(a => ((string?)null, a.Reply!.Seq)));
     }
 
     /// <summary>The batch is in the record, and its senders not yet answered: so one its message did not carry is gone by the time its sender hears.
-    /// Returns what the batch's takes and settlings made their readers'.</summary>
+    /// Returns what the batch's takes and answers made their readers'.</summary>
     public Dictionary<(string? Reader, long Seq), IDisposable> Committed(State state)
     {
         foreach (var (item, st) in given)
             if (st is not null) kept[st.Seq] = (st.Message, item);
             else Drop(item);
         var theirs = new Dictionary<(string? Reader, long Seq), IDisposable>();
-        foreach (var (reader, seq) in settled)
+        foreach (var (reader, seq) in taken)
             if (kept.TryGetValue(seq, out var at) && at.Message.To == reader && kept.Remove(seq)) theirs[(reader, seq)] = at.Item;
         foreach (var (seq, at) in kept.Where(p => !state.Awaits(p.Key, p.Value.Message)).ToList())
         {
@@ -48,7 +44,7 @@ sealed class Attachments
     public void Forget()
     {
         given.Clear();
-        settled.Clear();
+        taken.Clear();
     }
 
     public void Close()

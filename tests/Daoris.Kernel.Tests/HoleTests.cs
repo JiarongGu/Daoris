@@ -35,7 +35,7 @@ public sealed class HoleTests
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, Kinds.ConditionRetire), Rule(Effect.Allow, Kinds.ConditionRegister));
         b.Send(c, Note(a));
-        b.Send(b.Tester, Answer(b.Asks.Single().Seq, "always"));
+        b.Answer(b.Tester, b.Asks.Single().Seq, "always");
         var grant = b.S.Conditions.All.Single(x => x.Origin!.StartsWith("answer/", StringComparison.Ordinal));
         Assert.Equal(Verdict.Denied, b.Send(a, Verb(Kinds.ConditionRetire, new { id = grant.Id })).Verdict);
         b.Register(a, "mine", Rule(Effect.Deny, "other@1"));
@@ -52,8 +52,8 @@ public sealed class HoleTests
         b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" },
             Rule(Effect.Ask, "note@1") with { Holder = "asks" });
         b.Send(a, Note(c));
-        b.Send(reviewer, Answer(b.At("reviewers", Kinds.Ask).Single().Seq, "always"));
-        b.Send(b.Tester, Answer(b.Asks.Single().Seq, "once"));
+        b.Answer(reviewer, b.At("reviewers", Kinds.Ask).Single().Seq, "always");
+        b.Answer(b.Tester, b.Asks.Single().Seq, "once");
         b.Send(a, Note(c));
         Assert.Equal(2, b.Asks.Count());   // the second note still asks the other holder
     }
@@ -66,7 +66,7 @@ public sealed class HoleTests
         b.Bind("reviewers", reviewer);
         b.Policy(Rule(Effect.Ask, "note@1") with { Holder = "reviewers" });
         var sent = b.Send(a, Note(c));
-        b.Send(reviewer, Answer(b.At("reviewers", Kinds.Ask).Single().Seq, "once"));
+        b.Answer(reviewer, b.At("reviewers", Kinds.Ask).Single().Seq, "once");
         Assert.Equal("held", b.Outcome(sent.Seq));   // nothing allows note@1, so the fallback holder is asked too
     }
 }

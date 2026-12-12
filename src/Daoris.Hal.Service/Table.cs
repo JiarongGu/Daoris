@@ -30,14 +30,14 @@ sealed class Table(Handle handle)
         catch (Exception) { }   // the kernel stopped
     }
 
-    /// <summary>A consumer ended: what it holds leaves the table as the row is read, and is disposed off the reader, each end told; then the kernel's row
-    /// is settled.</summary>
-    public async Task Ended(long holder, Func<Task> settle)
+    /// <summary>A consumer ended: what it holds leaves the table as the note is read, and is disposed off the reader, each end told; then the note is
+    /// acknowledged.</summary>
+    public async Task Ended(long holder, Func<Task> acknowledge)
     {
         var theirs = Sweep(h => h.Holder == holder);
         await Task.Yield();
         await Task.WhenAll(theirs.Select(Quietly)).ConfigureAwait(false);
-        try { await settle().ConfigureAwait(false); }
+        try { await acknowledge().ConfigureAwait(false); }
         catch (Exception) { }   // the kernel stopped
     }
 

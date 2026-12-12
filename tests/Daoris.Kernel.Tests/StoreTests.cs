@@ -18,7 +18,7 @@ public sealed class StoreTests
         var held = b.Send(a, new Message("note@1", "team", "s2"));
         var timer = b.Send(a, About(c, "note@1", "s3") with { Attrs = Attrs.None.With("cmd", "git status"), Due = b.Now.AddHours(1) });
         var about = b.Send(a, About(c, "note@1", "s4") with { Attrs = Attrs.None.With("cmd", "git status") });
-        b.Step(new Command.Nack(c, "team", allowed.Seq));
+        b.Step(new Command.GiveBack(c, b.Take(c, allowed.Seq), b.Now.AddMinutes(1)));
 
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);
@@ -62,11 +62,11 @@ public sealed class StoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         var timer = b.Send(a, About(c, "note@1", "s") with { Due = b.Now.AddHours(1) });
-        b.Send(b.Tester, Answer(b.Asks.Single().Seq, "once"));
+        b.Answer(b.Tester, b.Asks.Single().Seq, "once");
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);
         var s = State.From(store.Load());
-        Core.Apply(s, Bench.Charter);
+        Core.Apply(s, Bench.Charter, FakeClock.Lease);
         var fired = Core.Step(s, new Command.Tick(), b.Now.AddHours(1)).Changes;
         Assert.Contains(fired.Decisions, d => d.Seq == timer.Seq && d.Outcome == "fired");   // not asked again once read back, as after a batch the record refused
     }

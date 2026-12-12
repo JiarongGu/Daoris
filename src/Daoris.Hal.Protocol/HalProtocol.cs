@@ -5,8 +5,8 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Protocol;
 
-/// <summary>Hal's address and its kinds (`38-hal-service.md`): each act a request to `hal` whose subject is the name it acts on, answered by a reply,
-/// `hal.done@1` or `hal.fault@1` (its `fault` the platform's kind). A file act's subject and attribute `path` are its path (a move adds `target`, a tree
+/// <summary>Hal's address and its kinds (`38-hal-service.md`): each act a request to `hal` whose subject is the name it acts on, answered as Hal acknowledges
+/// its take, `hal.done@1` or `hal.fault@1` (its `fault` the platform's kind). A file act's subject and attribute `path` are its path (a move adds `target`, a tree
 /// delete `recursive` and a write lease `write` as the text `true`; `msg.to` is the address); a group's or a program's act names its group or tree; and
 /// its events (`proc.ended@1`, `group.reached@1`, `lease.ended@1`, `watch.ended@1`) are Hal's own messages, about the consumer the act's `tell` names, or
 /// its asker.</summary>
@@ -45,9 +45,10 @@ public static class HalProtocol
 }
 
 /// <summary>The platform's kinds as the Hal service answered them, the files' and then a start's, then what the kernel said first: the gate or an ask's
-/// holder refused the act, or no one reads it; nobody took it by its deadline; it ended (withdrawn, or its reader ended before taking it); it was
-/// interrupted (Hal's handle detached or Hal ended holding it, the kernel stopped, or the caller's handle detached), which ends the call and not always
-/// its act: an act not yet taken when Daoris stopped ends with its maker, whom the next open ends, and never runs.</summary>
+/// holder refused the act, or no one reads it; nobody took it by its deadline; it ended (withdrawn, or, a request about one consumer, that consumer
+/// ended before taking it); it was interrupted (Hal's handle detached, its take's lease lapsed or Hal ended holding it, the kernel stopped, or the
+/// caller's handle detached), which ends the call and not always its act: an act not yet taken when Daoris stopped ends with its maker, whom the next
+/// open ends, and never runs.</summary>
 public enum Fault
 {
     NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, NotRunnable, NoWorkingFolder, Unrepresentable, GroupEnded, AtCap, System,

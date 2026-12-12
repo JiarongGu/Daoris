@@ -10,9 +10,9 @@ namespace Daoris.Hal.Service;
 /// asked or recorded.</summary>
 sealed class Leases(IFiles files, Table table)
 {
-    public async Task<Reply> Act(Taken taken, long asker)
+    public async Task<Reply> Act(Read taken, long asker)
     {
-        var (m, seq) = (taken.Request.Message, taken.Request.Seq);
+        var (m, seq) = (taken.Message.Message, taken.Message.Seq);
         try
         {
             var (path, name, lease) = (PathOf(m, HalProtocol.AttrNames.Path), $"{seq}", m.Kind == HalProtocol.OpenLease);
@@ -45,16 +45,16 @@ sealed class Leases(IFiles files, Table table)
     }
 
     /// <summary>A lease or a watch as the table holds it. It ends once, leaving the table once released, a repeated end returning the first's task so the
-    /// stop waits for an end in progress; and its end is told only once its open's reply was delivered, so the record holds the done before the end; one
-    /// whose reply reached no one is forgotten untold. A start keeps the same rule in its `Reply.After`, awaiting its tree's one source of an end, the
-    /// platform's `Exited`, once the reply is delivered; a lease's or a watch's end comes from many (its holder, its consumer's end, the stop, the watch's
-    /// reader) at any time, so it is kept here beside the delivery and told by whichever of the two comes second.</summary>
+    /// stop waits for an end in progress; and its end is told only once its open's answer was accepted, so the record holds the done before the end; one
+    /// whose answer reached no one is forgotten untold. A start keeps the same rule in its `Reply.After`, awaiting its tree's one source of an end, the
+    /// platform's `Exited`, once the answer is accepted; a lease's or a watch's end comes from many (its holder, its consumer's end, the stop, the watch's
+    /// reader) at any time, so it is kept here beside the acceptance and told by whichever of the two comes second.</summary>
     abstract class Kept(Table table, Message ended) : IAsyncDisposable
     {
         readonly object gate = new();
         (LeaseOrWatchEnd How, string? Why)? end;
         Task? ending;
-        bool? delivered;
+        bool? accepted;
 
         public string Name => ended.Subject;
 
@@ -70,7 +70,7 @@ sealed class Leases(IFiles files, Table table)
         {
             lock (gate)
             {
-                var tell = delivered == true;
+                var tell = accepted == true;
                 if (ending is null) (end, ending) = ((how, why), Task.Run(() => Ending(how, why, tell)));   // off the lock and off any caller's context
                 return ending;
             }
@@ -84,12 +84,12 @@ sealed class Leases(IFiles files, Table table)
             if (tell) await Tell(how, why).ConfigureAwait(false);
         }
 
-        public async Task Answered(bool delivered)
+        public async Task Answered(bool accepted)
         {
             (LeaseOrWatchEnd How, string? Why)? over;
             Task? closing;
-            lock (gate) (this.delivered, over, closing) = (delivered, end, ending);
-            if (!delivered) await table.Forget(Name).ConfigureAwait(false);
+            lock (gate) (this.accepted, over, closing) = (accepted, end, ending);
+            if (!accepted) await table.Forget(Name).ConfigureAwait(false);
             else if (over is { } e)
             {
                 await closing!.ConfigureAwait(false);   // told after its release, as an end after the answer is

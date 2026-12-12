@@ -6,25 +6,26 @@ different families, the stronger asked once more with the evidence it lacked (th
 kernel's verbs).
 
 ## Its shape
-- **One holder.** A consumer whose handle the surface attaches holds the platform and reads one address, `hal`: the
-  Hal service. Every other layer asks through its own handle, so the gate judges the asker's whole chain before the
-  service sees anything; the service carries the act out, checking only that what it names is valid.
+- **One holder.** A consumer whose handle the surface attaches holds the platform and reads two addresses, `hal`, its
+  acts, and `hal.ends`, the kernel's notes of consumers' ends: the Hal service. Every other layer asks through its own
+  handle, so the gate judges the asker's whole chain before the service sees anything; the service carries the act out,
+  checking only that what it names is valid.
 - **Three rules.** An agent's act is always asked, one request each, reads included, so the gate judges each path, one
   inside a repository too. A change is always asked: write, folder, move, delete, start, stop, kill, save a service's
   whole writes and folders under its write lease. A service's own looks and writes (configuration's own files, its
   store) go through a lease, judged and recorded once at its open, its uses not recorded, ended by its holder, its
   holder's end or Daoris's stop (section 8).
 - **Bytes are not acts.** A file's large content and a program's three streams travel as an attachment: a live object
-  the kernel hands to the receiver the message was sent to, never writes, and disposes if its message ends before that
-  receiver takes it.
+  the kernel hands to the reader that takes its message where it waits, never writes, and disposes if its message ends
+  before that reader takes it.
   Small reads come back inline. A program's start is the judged act; its bytes flow at their own pace.
 - **Events** are messages from the service about the consumer the ask's `tell` names, or its asker: a program's end, a
   cap reached, a lease's or a watch's end. A watch is its own act, not a lease's use: its flood stays the platform's channel, handed beside its
   reply, a rescan its recovery.
 - **Time is the kernel's.** Busy is an answer, "not before T", and the caller sends again as a timer. An act's
-  deadline is the time by which the service must take it (D26): once taken, the act runs to its answer. Its asker's
-  withdrawal or end reaches the act through the kernel telling its taker; the service turns that into the platform's
-  cancel.
+  deadline is the time by which the service must take it (D26): once taken, the act runs to its answer, the service
+  renewing its take's lease on the kernel's clock (section 5). Its asker's withdrawal or end reaches the act through
+  the kernel telling its taker; the service turns that into the platform's cancel.
 - **A restart** begins with the kernel's note `kernel.opened` in the record. It tells a taken act interrupted and
   never hands it out again; the caller settles it by looking (a write's hash, a move's two ends). A start is never
   started again by the joint: the runtime decides. An act asked and not yet taken ends with its asker, whom the open
@@ -42,11 +43,12 @@ kernel's verbs).
 
 ## The cost
 The rows and commits of each act are a test's (section 9). An act answered, a stat or a whole write, is six rows (the
-ask and its decision, the take, the answer and its decision, the request's end) in three commits (the ask, the take, the
-answer): the answer is about its caller, which reads it in memory, so the call's settling of it writes nothing (D26). A
-start and its end, a lease's life and a watch's life are each eight rows in four commits: the act's, then the event and
-its decision, which its reader reads in memory. A consumer's end is four rows (the verb, the kernel's note, and their
-decisions) in two commits up to Hal's settling of the note. A file's content and a program's bytes are never among
+ask and its decision, the take, the answer and its decision, the request's end) in three commits (the ask, Hal's read
+that takes it, the acknowledgement with its answer): the answer is its caller's call's, so nothing of it is read or
+written again (D26). A start and its end, a lease's life and a watch's life are each eight rows in four commits: the
+act's, then the event and its decision, which its reader reads in memory. A consumer's end is four rows (the verb, the
+kernel's note, and their decisions) in two commits up to Hal's acknowledgement of the note; renewing a lease writes
+nothing. A file's content and a program's bytes are never among
 them, though a start's environment is, in its act.
 Two numbers were measured once, on 2026-12-12, and no test pins them. A row is about 107 bytes on disk: a temporary
 case ran 1,000 stats of short paths through the service on a file, and the file's length once the record closed, over
@@ -60,8 +62,8 @@ retention. The record's period segments and the retention service (record reader
 1. The kernel tells a taker its request ended without its answer.
 2. The kernel's attachments.
 3. The Hal service and its protocol: a stat, a whole write, a move, a delete, faults, busy as "not before".
-4. The kernel's call: a request sent and its answer, or the kernel's word on it, awaited and matched in the kernel's
-   loop (seL4's `Call`, Zircon's `zx_channel_call`); a take hands its reader the request's cancel and its attachment.
+4. The kernel's call: a request sent and its answer, or the kernel's word on it, awaited and matched by the kernel
+   (seL4's `Call`, Zircon's `zx_channel_call`); a take hands its reader the request's cancel and its attachment.
 5. The platform's delete takes a cancel token; the tree delete goes through the service, which carries out many acts
    at once, in order per path, how many its opener's to give (configuration will seed it).
 6. Groups and starts, streams as attachments, the end and cap events, and each end reaching the programs.
@@ -75,15 +77,14 @@ taker, `kernel.ended` about the consumer that took it, which the request records
 Its deadline no longer ends it once taken (D26), so a taker is never told `kernel.timed_out`. Before, a long act (a
 tree delete, a start) ran on for no one. A taker that ended is told nothing; a sink's taker is the consumer bound to
 it; an asker that took its own request is told as any other, its take a wait apart from its call (slice 4). A request
-not yet taken has no taker to tell; its reader's take is refused.
+not yet taken has no taker to tell, and no read takes it once it ended.
 
 ## 2. Attachments
 A handle sends a message with an attachment beside it (`Handle.SendAsync(message, attachment)`): a live object (a
-stream, say), which the kernel keeps in memory only. It never goes with a delivery: it is given to the reader the
-message was sent to, and to no observer, when the kernel
-accepts that reader's take of the request (`Taken.Attachment`) or its settling of the message (what `Handle.Done`
-returns), and a reply's goes to its caller with the answer (slice 4). An address bound again leaves it, with what waits
-there, to its new reader; a take the record refused leaves it the kernel's. Only a send that writes a message keeps
+stream, say), which the kernel keeps in memory only. It is given to the reader that takes the message where it waits,
+and to no observer, once the kernel's record holds the take (`Read.Attachment`), and an answer's (`Handle.Acknowledge`'s)
+goes to its caller with the answer (slice 4). An address bound again leaves it, with what waits there, to its new
+reader; a take the record refused leaves it the kernel's. Only a send that writes a message keeps
 one (a resend with a key already used brings none). The kernel disposes one whose message ends first (refused,
 reaching no reader, a request ended untaken, its reader ended) and every one it holds when it stops, and
 goes on when one fails as it closes; a restart has none, so a reader whose take brings none where its kind needs one
@@ -101,51 +102,55 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   parses each path and acts on the parsed form, and refuses `BadName` one that does not parse or an attribute of
   another kind.
   A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
-- **The answers.** The service replies to the request, naming no one, and the kernel makes the reply about the asker:
+- **The answers.** The service acknowledges its take with the answer, naming no one, and the kernel makes the answer
+  about the asker, `re` the request:
   `hal.done@1` (a stat's entry in the body, its kind, length and
   time; an empty body where nothing is), or `hal.fault@1` with the attribute `fault` (the platform's kind: NotFound,
   Taken, Denied, Busy, NoSpace, BadName, Other; a start's besides, section 6) and a one-line reason as its text. A kind
-  the service does not know is answered `Other`. One delivery's failure is its own; the service goes on.
+  the service does not know is answered `Other`. One act's failure is its own; the service goes on.
 - **Busy** is that fault: the caller sends the act again as a timer (`Due`) at the time it chooses; the service and
   the platform decide no time. A timer the gate refuses when it fires, or one no one reads, is told to its sender as
   refused (the kernel's rule for any timer, and for a held message released to no reader).
 - **The service** reads what is at `hal` in order, through its handle, and carries out several acts at once (section
-  5): it takes a request as its act starts (the take hands it the act's attachment and a token that fires for each
-  cause `Taken` names, which bounds a whole write, its content's copy included, and a delete), acts, answers, then
-  settles it.
+  5): each read takes its act (the take hands it the act's attachment and a token that fires for each cause
+  `Read.Ended` names, which bounds a whole write, its content's copy included, and a delete); it acts, then acknowledges
+  the take with its answer.
 - **The calls** (`HalClient`) are each one call of the caller's own handle (`Handle.CallAsync`, slice 4) and return its
   outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
-  said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel matches the service's reply to its call,
-  so a caller needs no loop; a call's token withdraws the act. A reply it
+  said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel gives the service's answer to its
+  call, so a caller needs no loop; a call's token withdraws the act. An answer it
   cannot read (another kind, a body that does not parse) ends its call `Other`. A call cut by a restart ends
   `Interrupted` as its run's kernel stops; its act, taken, is interrupted, and one not yet taken ends with its caller
   at the next open and never runs (section 9). Paths cross as text: the protocol does not reference the platform.
 
 ## 4. The kernel's call
-A handle's call is matched in the kernel's loop (design 59), as seL4's `Call`, Zircon's `zx_channel_call` and QNX's
-reply to a `rcvid` match theirs: registered at the send's step, before anything the send caused is handed out,
-matched where rows are handed out, and completed as the loop settles the reply or notice about its caller, in memory
-(`36-microkernel.md`). A send refused at once (denied, read by no one, a key already used) completes at once. A take
-(`Handle.Take`) hands its reader the attachment and a token that fires for each cause `Taken` names; the reader's own
-answer ends it without firing. A caller's cancel steps the caller's own `kernel.withdraw`, which its rules must allow
-(the charter's or configuration's to give), or the call goes on, to its answer once taken, else to its deadline;
-carried out, the call ends `kernel.ended` and the taker's token fires, so an asker that took its own request has its act
-stopped too. The record gains nothing, and the call costs no commit of its own: what is about a consumer is settled in
-memory (section 9); a crash leaves the reply in the record, read by no one: its caller ended with the run.
+A handle's call is matched by the kernel (design 59), as seL4's `Call`, Zircon's `zx_channel_call` and QNX's reply to a
+`rcvid` match theirs: registered at the send's step, and given the answer or the kernel's word about its caller as
+that is written, which no read then takes; the loop completes it once the batch is in the record (`36-microkernel.md`).
+A send refused at once (denied, read by no one, a key already used) completes at once. A request's take (a read,
+`Handle.ReadAsync`) hands its reader the attachment and a token that fires for each cause `Read.Ended` names; the
+reader's own answer ends it without firing. A caller's cancel steps the caller's own `kernel.withdraw`, which its rules
+must allow (the charter's or configuration's to give), or the call goes on, to its answer once taken, else to its
+deadline; carried out, the call ends `kernel.ended` and the taker's token fires, so an asker that took its own request
+has its act stopped too. The record gains nothing, and the call costs no commit of its own (section 9); a crash leaves
+the answer in the record, read by no one: its caller ended with the run.
 
 ## 5. Many acts at once
 The service carries out at most a number of acts at once that its opener gives (configuration will seed it; below one
 is refused), as a server sets how many calls it serves (QNX's thread pool, Binder's 15 threads, Windows RPC's
-`MaxCalls`). It reads its inbox in order and waits for a free place before it reads on. Order is kept per place, as
+`MaxCalls`). It reads in order and waits for a free place before it reads on. Order is kept per place, as
 Binder keeps it per object and QNX per attribute structure: two acts overlap where a path of one is the other's or under
 it (a move's source and target both count, compared as the platform's path values),
 or a name of one is the other's or under it (section 6),
 and an act starts only once every earlier act it overlaps has finished, so acts on other paths run side by side. A
-request is taken as its act starts: one that ended while it waited is refused its take, and only settled. A tree delete
+request is taken as it is read, so its deadline no longer runs while it waits its turn, and from its read to its answer
+the service renews its take's lease at half the lease's length (`Handle.Lease`) on the kernel's clock, which its
+opener gives it beside the handle: a lease that lapsed would interrupt it. One whose request ended while it waited (its
+token fired) never runs: its take is only acknowledged. A tree delete
 is the platform's own walk (D24's second rejection), which reads the take's token before each entry, so a request's
 end stops it between entries, the tree perhaps part gone. An act waiting on an earlier one holds its place: acts queued
-behind a long one on their path can fill every place, and the rest wait. One act's failure is its own; when the inbox
-ends, the service waits for the acts in flight, then ends all it holds (sections 6 and 8).
+behind a long one on their path can fill every place, and the rest wait. One act's failure is its own; when its reads
+end, the service waits for the acts in flight, then ends all it holds (sections 6 and 8).
 
 ## 6. Groups and programs
 - **Names.** A group's name is its opening request's seq (`5120`), a group opened in it `5120/5133`, a tree started there
@@ -180,18 +185,18 @@ ends, the service waits for the acts in flight, then ends all it holds (sections
 - **Events**, Hal's own messages, so judged and kept by the record (one refused is a row all the same, and the service
   goes on):
   - `proc.ended@1` about the start's `tell` (absent: the asker): `tree`, `end` (`Finished`, `Stopped`, `Killed`),
-    `code`, `program`, `for` (the starter); its `Re` the start. Its tree's exit is awaited only once the kernel's verdict on the
-    start's reply is delivered, so the record holds a start's done before its end, and a start whose reply was refused
-    tells no end. A reply delivered in the batch that ends its caller has its streams dropped by the kernel: the tree
-    ends, and its end is told.
+    `code`, `program`, `for` (the starter); its `Re` the start. Its tree's exit is awaited only once the kernel accepted
+    the start's answer, so the record holds a start's done before its end, and a start whose answer was refused tells no
+    end. An answer accepted in the batch that ends its caller has its streams dropped by the kernel: the tree ends, and
+    its end is told.
     It carries no key: one wait for the exit sends it once, and the kernel would keep a key for ever.
   - `group.reached@1` about the open's `tell` (absent: the asker): `group`, `cap` (`MemoryNotice`, `Processes`),
     `for`; its `Re` the open. It ends and slows nothing: slowing is the hearer's `group.cap@1`.
 - **Streams.** Bytes flow straight between the caller and the platform; the service copies none. Disposing the streams
   releases the tree, disposed once, which kills it where it still runs; an ended tree is kept until its caller lets go.
   The protocol references the kernel only, so the service hands the streams what releases the tree. A caller's handle
-  disposed before the reply leaves the streams, with the reply, to its consumer's next handle; the consumer's end ends
-  the program.
+  disposed before the answer leaves the streams, with the answer, to its consumer's next handle to read; the consumer's
+  end ends the program.
 - **The table.** The service holds one, name to the group, tree, lease or watch (section 8) and the consumer that
   opened or started it, safe under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the wait for its exit. A tree leaves at its end, its event
   sent; a group at its end; a lease or a watch once its end has released it, or as a sweep (a consumer's end, the stop) takes it
@@ -199,27 +204,27 @@ ends, the service waits for the acts in flight, then ends all it holds (sections
 - **Each end reaches the programs.**
   - A consumer ends: the kernel writes its note `kernel.consumer.ended` (attribute `consumer`) to `record`. Whoever
     opens the service binds Hal's consumer an observer address, `hal.ends` (`HalProtocol.Ends`: kind
-    `kernel.consumer.ended`, to `record`), so the note reaches Hal and no notice about a request does. The inbox's reader
-    handles such a row itself once it reads it, taking no place (only a row with no sender, of that kind, carrying
-    `consumer`): the groups and trees that consumer opened or started leave the table
-    as the row is read and are disposed off the reader, each tree's `proc.ended@1` (`Killed`) following, and the row is settled.
+    `kernel.consumer.ended`, to `record`), so the note reaches Hal and no notice about a request does. The service's
+    reader handles such a note itself once it reads it, taking no place (only a message with no sender, of that kind,
+    carrying `consumer`): the groups and trees that consumer opened or started leave the table as the note is read and
+    are disposed off the reader, each tree's `proc.ended@1` (`Killed`) following, and the note is acknowledged.
   - A start is always answered. When Hal's own handle is disposed, each act it took is interrupted (D26), its asker told
     `kernel.interrupted`, never handed to another, and the take's token fires; a start does not read the token: the
-    kernel refuses its reply and disposes its streams, which releases the tree. The tree is held before the answer, so a consumer's end or the stop still reaches it; once the
-    reply is sent, the act is told whether it was delivered (a send that throws counts as not): a start's tree's exit is then
-    awaited, or the tree forgotten (out of the table, disposed, no end told), and an open's group is forgotten where its reply was
-    not delivered. A whole write, its content's copy included, and a delete are bounded by the take's token, and one it
+    kernel refuses its answer and disposes its streams, which releases the tree. The tree is held before the answer, so a
+    consumer's end or the stop still reaches it; once the answer is sent, the act is told whether it was accepted (an
+    acknowledgement that throws counts as not): a start's tree's exit is then awaited, or the tree forgotten (out of the
+    table, disposed, no end told), and an open's group is forgotten where its answer was not accepted. A whole write, its content's copy included, and a delete are bounded by the take's token, and one it
     cut answers `Busy`, cut before it finished, and sending it again finishes it: a cut whole write changes nothing
     (`IFiles.WriteWholeAsync`, `37-platform.md`), and a cut tree delete may have removed part of the tree, sending it
     again deleting what is there then. The kernel refuses that answer where the request truly ended; a start is not
-    cancelled, and a start whose request ended has its reply refused and its streams dropped by the kernel.
-  - Daoris stops: once the inbox ends, the service waits for its acts, then drains its table, disposing all in it once,
+    cancelled, and a start whose request ended has its answer refused and its streams dropped by the kernel.
+  - Daoris stops: once its reads end, the service waits for its acts, then drains its table, disposing all in it once,
     nested groups and trees included (so a tree in a group is disposed, not only killed by its group), and tells no
     end.
 - **The platform** gains a group's ask to stop (`IGroup.RequestStop`, over the trees `Group` already holds); a start
   gains no cancel token. Orca stops politely, then kills at graces it fixes; here the grace is the caller's (D23): the
-  service holds no clock and no number, stopping is `proc.stop@1`, then the caller's own `proc.kill@1`, and the
-  consumer's end is the backstop.
+  service decides no time and holds no number (its clock only renews its takes, section 5), stopping is `proc.stop@1`,
+  then the caller's own `proc.kill@1`, and the consumer's end is the backstop.
 
 ## 8. A service's own leases, and the watch
 A service reads and writes its own files (configuration's, its store's) too often to ask each, and hears a folder's
@@ -229,7 +234,7 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
   another kind than the act reads is refused `BadName`:
   - `lease.open@1`: `write` the text `true` (absent: the lease only looks; another `BadName`). The folder need not be
     there: a first run makes it through the lease; a file there is `Taken`. Done: an empty body (its name is the open's
-    seq, which the reply's `ReplyTo` carries), and beside the reply the lease (`ILease`).
+    seq, which the answer's `Re` carries), and beside the answer the lease (`ILease`).
   - `watch.open@1`: `most`, a whole number, one or more: how many changes may wait untaken before one rescan. Done:
     an empty body, its name the open's seq as a lease's, and beside the reply the watch (`FolderWatch`). A folder not there is
     `NotFound`, a file `Taken`.
@@ -254,8 +259,8 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
     reads for it, and its changes finish; one let go before that is told `LetGo`.
   - Daoris stops: the table's drain ends them all, waits for one already ending until it is released, and tells no end.
   - An ended lease refuses every later use, while a use in flight finishes; an ended watch's changes finish.
-  - As a start: held before the answer, its end told only once the open's reply was delivered, so the record holds the
-    done before the end; one whose reply reached no one is forgotten untold.
+  - As a start: held before the answer, its end told only once the open's answer was accepted, so the record holds the
+    done before the end; one whose answer reached no one is forgotten untold.
 - **Left out:** ending another's lease by name (when configuration changes a rule), expiry and renewal, streamed content,
   moves and deletes under a lease, links in a leased folder that lead out, and anything across a restart (a holder opens
   again).
@@ -270,7 +275,7 @@ A stop and a crash leave the same record, and the next open reads it back; what 
   its callers and their helpers alike, and this run's are made afresh: Hal's binds `hal` again. An act taken and not
   answered is closed at the open, recorded `interrupted`, its asker told `kernel.interrupted` in the record; it is
   never handed out again, so the platform saw it once. An act asked and not yet taken ends with its asker and never
-  runs: the new service reads it at `hal`, its take is refused, and it settles it. So nothing a run asked of the
+  runs: it is owed no more, so the new service never reads it. So nothing a run asked of the
   platform is carried out in another, and a start is never started again. The table is memory only: an act naming an
   old tree or group answers `NotFound`, and names are seqs, so no new thing takes an old one. A lease still held
   refuses `Ended`, ended by the old run's drain as by a stop: the stop case checks that, not the restart's.

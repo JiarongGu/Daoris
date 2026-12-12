@@ -15,7 +15,7 @@ public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condi
 /// <summary>What an observer reads: messages whose kind, address and subject match these globs.</summary>
 public sealed record Watch(string Kind = "*", string To = "*", string Subject = "*");
 
-/// <summary>A bound name: the consumer it is bound to reads it, and a new binding hands what waits there to the next. A sink is recorded and delivered to no one (an act
-/// performed where it was caught, by the consumer bound to it: its verdict is the answer); an observer reads, by its filter, every message to an address
-/// the gate let through.</summary>
+/// <summary>A bound name: the consumer it is bound to reads it, and the next one bound reads what waits there. A sink is read by no one: an act sent there is
+/// performed where it was caught, taken by the consumer bound to it as it is written, its verdict its permit; an observer reads, by its filter, every message
+/// to an address the gate let through.</summary>
 public sealed record Address(string Name, long Holder, bool Sink = false, Watch? Observes = null);

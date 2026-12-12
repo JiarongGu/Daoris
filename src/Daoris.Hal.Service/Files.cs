@@ -18,9 +18,9 @@ sealed class Files(IFiles files)
         catch (ArgumentException) { return []; }
     }
 
-    public async Task<Reply> Act(Taken taken)
+    public async Task<Reply> Act(Read taken)
     {
-        var (m, ended) = (taken.Request.Message, taken.Ended);
+        var (m, ended) = (taken.Message.Message, taken.Ended);
         FilePath path;
         FilePath? target;
         bool recursive;

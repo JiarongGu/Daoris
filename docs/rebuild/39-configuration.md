@@ -63,15 +63,15 @@ by their attributes.
   lives one run), sets `kind=agent`, `role`, `place`, `session`, `provider` (from the cast) and `profile`,
   binds the queues the role serves, and replies with the consumer's id, what is given (harness mode, doors,
   environment, cast) and the two hashes. The runtime, Daoris's own code, is given that consumer's handle by the wiring,
-  by its id (`Microkernel.Attach`), as Hal's is. A reply the kernel refuses (its request ended first: the runtime's
-  call cancelled, its deadline past, its asker ended) reaches no one, and configuration, its send refused, ends the
-  consumer. Which of two cases ends the consumer is slice 4's to settle: the reply to a resend refused after an
-  earlier reply was taken (a resend reuses the attempt's consumer, which the runtime then holds), and a reply
-  delivered but never taken (its consumer has no handle attached).
+  by its id (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the
+  prepare) the kernel refuses late (its request ended first: the runtime's call cancelled, or its asker ended) reaches
+  no one, and configuration, its answer refused, ends the consumer. Which of two cases ends the consumer is slice 4's
+  to settle: the reply to a resend refused after an earlier reply was read (a resend reuses the attempt's consumer,
+  which the runtime then holds), and a reply accepted but never read (its consumer has no handle attached).
 - **Release.** `config.session.release@1` ends the consumer it opened, and its profile with it (a set no live session
   carries is retired). The kernel's end leaves the queues bound to the ended consumer, and the kernel has no
-  unbind: what is sent to them waits there until configuration binds each to the next session serving the role,
-  which reads what waited.
+  unbind: what is put there waits until configuration binds each to the next session serving the role, which reads
+  what waited.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
   is handed (cast, env). A given change registers no rule.
 

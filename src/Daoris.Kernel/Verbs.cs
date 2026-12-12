@@ -46,14 +46,20 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A consumer ends, and with it its helpers, the rules it set, what is about it, the requests it took (their askers told interrupted), the
-    /// requests about it (their askers told it ended), the requests it made (their takers told), and what it left waiting; then the kernel notes the end
-    /// (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason), which <see cref="Kinds.Opened"/> marks.</summary>
+    /// <summary>A consumer ends, and with it its helpers, the rules it set, its calls (interrupted), what is about it, the requests it took (their askers told
+    /// interrupted) and its other takes (read again), the requests about it (their askers told it ended), the requests it made (their takers told), and what
+    /// it left waiting; then the kernel notes the end (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason), which
+    /// <see cref="Kinds.Opened"/> marks.</summary>
     static void End(State s, Changes x, long id, string? reason, DateTimeOffset now)
     {
         foreach (var child in s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
         Put(s, x, s.Consumers[id] with { Ended = now });
         foreach (var rule in s.Conditions.All.Where(c => c.SetBy == id)) Remove(s, x, rule.Id, now);
+        foreach (var call in s.Calls.Where(p => p.Value == id).Select(p => p.Key).ToList())
+        {
+            s.Calls = s.Calls.Remove(call);
+            x.Answers.Add(new Answer(call, null, Kinds.Interrupted, "its consumer ended", null));
+        }
         foreach (var r in s.Requests.Values.Where(r => r.TakenBy == id || r.About == id || r.Asker == id).OrderBy(r => r.Seq).ToList())
         {
             if (!s.Requests.ContainsKey(r.Seq)) continue;
@@ -65,6 +71,7 @@ public static partial class Core
                 TellAsker(s, x, Kinds.Ended, r, now);
             }
         }
+        foreach (var take in s.Takes.Values.Where(t => t.Taker == id).ToList()) Release(s, x, take, $"consumer {id}, its taker, ended", now);
         s.Unread = s.Unread.Remove(id);
         foreach (var held in s.Held.Values.Where(h => h.From == id).ToList()) Drop(s, x, held, "cancelled", now, "its sender ended");
         foreach (var timer in s.Timers.Values.Where(t => t.From == id).ToList())

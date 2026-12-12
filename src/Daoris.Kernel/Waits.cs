@@ -1,131 +1,63 @@
-using System.Collections.Frozen;
-
 namespace Daoris.Kernel;
 
-/// <summary>The kernel's waits, in memory only (note 36 says how they behave): the handles' calls, the readers' takes, and the rows about them the loop
-/// settles itself. The loop steps through a batch with it, as with <see cref="Attachments"/>; the state is given where it is read, since a batch not
-/// written replaces it.</summary>
+/// <summary>The kernel's waits, in memory only (note 36 says how they behave): the handles' calls, the tokens of their takes of requests, and their reads
+/// waiting for something to read. The core decides each (<see cref="State.Calls"/>, <see cref="State.Takes"/>); the loop, once a batch is in the record,
+/// completes them here.</summary>
 sealed class Waits
 {
-    static readonly FrozenSet<string> Notices = new[] { Kinds.Refused, Kinds.TimedOut, Kinds.Ended, Kinds.Released, Kinds.Interrupted }
-        .ToFrozenSet(StringComparer.Ordinal);
-
-    readonly HashSet<(string? Reader, long Seq)> settling = [];
     readonly Dictionary<long, Caller> calls = [];
     readonly Dictionary<long, Taker> takes = [];
+    readonly Dictionary<Handle, List<TaskCompletionSource<Read?>>> reads = [];
 
-    /// <summary>The takes ended here, for the loop to interrupt in the next batch written but one of its own settlings alone (<see cref="Command.Interrupt"/>):
-    /// an act whose handle detached may have started, so it is never handed to another. One its consumer's end or the kernel's open interrupted already is
-    /// interrupted no further.</summary>
-    public List<(long Consumer, long Seq)> Cut { get; } = [];
-
-    /// <summary>Whether a command, just before its step, is the loop's settling of a row about a call that ended first (its handle detached): it is not
-    /// stepped, and the row stays owed, a plain message to the consumer's next handle. A take's notice is settled still: its token has fired.</summary>
-    public bool Gone(Command command, Match? settles)
+    /// <summary>A call's send in the record: answered at once, or waiting by its seq.</summary>
+    public void Called(Caller caller, Outcome outcome)
     {
-        if (settles is not { Take: false } about || calls.ContainsKey(about.Wait) || command is not Command.Ack a) return false;
-        settling.Remove((a.Reader, a.Seq));
-        return true;
+        if (outcome.Answered is { } now) caller.Done.TrySetResult(now);
+        else calls[outcome.Sent!.Seq] = caller;
     }
 
-    /// <summary>A call's send, right after its step: nothing yet where something about it is still to come (an open request, a held message, a request
-    /// not yet due), else its answer at once: refused (denied, unread, or a resend of a key already used), or gone where it asks nothing.</summary>
-    public static Answer? AtOnce(bool request, Sent sent, long last, State state) =>
-        sent.Verdict is Verdict.Denied or Verdict.Unread ? new Answer(sent.Seq, null, Kinds.Refused, sent.Reason, null)
-        : sent.Seq <= last ? new Answer(sent.Seq, null, Kinds.Refused, "a resend of a key already used is no call", null)
-        : state.Requests.ContainsKey(sent.Seq) || state.Held.ContainsKey(sent.Seq) || request && state.Timers.ContainsKey(sent.Seq) ? null
-        : new Answer(sent.Seq, null, null, null, null);
-
-    /// <summary>A command of a batch not written: the loop's settling of a row, which is still owed, matched and settled again.</summary>
-    public void Forget(Command command, Match? settles)
+    /// <summary>A take in the record, as its reader is handed it: a request's with a token, which fires as <see cref="Read.Ended"/> says.</summary>
+    public Read Took(Handle handle, Take take, Stored message, IDisposable? attachment)
     {
-        if (settles is not null && command is Command.Ack a) settling.Remove((a.Reader, a.Seq));
+        if (!take.Request) return new Read(message, take.Receipt, take.Attempt, attachment, CancellationToken.None);
+        var taker = new Taker(handle);
+        takes[take.Receipt] = taker;
+        return new Read(message, take.Receipt, take.Attempt, attachment, taker.Ended);
     }
 
-    /// <summary>A command whose batch is in the record: the waits it makes or ends. Returns what its sender is given: what an accepted take or settling made
-    /// the reader's, none where the loop settled a row about a wait (a reply's attachment is its caller's then).</summary>
-    public IDisposable? Committed(Command command, Outcome outcome, Dictionary<(string? Reader, long Seq), IDisposable> theirs, Caller? caller, Answer? atOnce,
-        Taker? taker, Match? settles)
+    /// <summary>What a batch in the record ended: each take's token that fires, each take, whose token goes, and then, so a caller never hears its
+    /// request's end before its taker's token fires, each call with its answer (an answer's attachment its caller's, disposed where the call is gone).</summary>
+    public void Woke(Changes changes, Dictionary<(string? Reader, long Seq), IDisposable> theirs)
     {
-        IDisposable? given = null;
-        switch (command)
+        foreach (var receipt in changes.Fired) if (takes.TryGetValue(receipt, out var taker)) taker.Fire();
+        foreach (var receipt in changes.Untaken) takes.Remove(receipt);
+        foreach (var answer in changes.Answers)
         {
-            case Command.Send { Message.ReplyTo: { } to } send when outcome.Changes.Closed.Contains(to) && takes.Remove(to, out var answered):
-                if (answered.Handle.Consumer != send.From) answered.Fire();   // only its reader's own answer ends a take without firing it
-                break;
-            case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered && taker is { } take:
-                theirs.Remove((t.Reader, t.Seq), out given);
-                takes[t.Seq] = take;
-                break;
-            case Command.Nack n when outcome.Changes.Opened.Exists(r => r.Seq == n.Seq && r.TakenBy is null):
-                takes.Remove(n.Seq);   // given back: no longer this reader's take, and nothing of it fires
-                break;
-            case Command.Ack a:
-                var done = outcome.Sent?.Verdict == Verdict.Delivered;
-                if (done) theirs.Remove((a.Reader, a.Seq), out given);
-                if (settles is not { } about) break;
-                settling.Remove((a.Reader, a.Seq));
-                if (done) Settled(about, given);
-                given = null;
-                break;
+            var item = answer.Reply is { } reply && theirs.Remove((null, reply.Seq), out var given) ? given : null;
+            if (calls.Remove(answer.Seq, out var call)) call.Done.TrySetResult(answer with { Attachment = item });
+            else Attachments.Drop(item);
         }
-        if (caller is { } call)
-            if (atOnce is not null) call.Done.TrySetResult(atOnce);
-            else calls[outcome.Sent!.Seq] = call;
-        return given;
     }
 
-    /// <summary>The consumers a batch in the record ended, their helpers among them: the waits of their handles end.</summary>
-    public void Ended(Changes changes)
+    /// <summary>A read that found nothing: it waits, in the order it was asked.</summary>
+    public void Park(Handle handle, TaskCompletionSource<Read?> read)
     {
-        var ended = changes.Consumers.Where(p => p.Ended is not null).Select(p => p.Id).ToHashSet();
-        if (ended.Count > 0) Interrupt(h => ended.Contains(h.Consumer), "its consumer ended");
+        if (!reads.TryGetValue(handle, out var waiting)) reads[handle] = waiting = [];
+        waiting.Add(read);
     }
 
-    /// <summary>Whether the loop is settling a row itself.</summary>
-    public bool Settling(string? reader, long seq) => settling.Contains((reader, seq));
-
-    /// <summary>What wait a row is about, if any: the loop settles such a row itself from now on.</summary>
-    public Match? About(string? reader, Stored st)
+    /// <summary>The reads of each handle that waits, taken out to be stepped again.</summary>
+    public IEnumerable<(Handle Handle, List<TaskCompletionSource<Read?>> Reads)> Waiting(Func<Handle, bool> which)
     {
-        if (Find(reader, st) is not { } about) return null;
-        settling.Add((reader, st.Seq));
-        return about;
-    }
-
-    /// <summary>What wait a row is about, read as what is about its consumer: the end of a take by that consumer, not told yet (a take is served before a
-    /// call of the same consumer), whose token fires now; else a reply to that consumer's call or a notice of the kernel's naming it. A request's release is
-    /// progress: it ends no call.</summary>
-    Match? Find(string? reader, Stored st)
-    {
-        var m = st.Message;
-        if (reader is not null || m.About is not { } about) return null;
-        if (st.From is null && m.Re is { } re && Notices.Contains(m.Kind))
+        foreach (var handle in reads.Keys.Where(which).ToList())
         {
-            if (m.Kind == Kinds.Ended && takes.TryGetValue(re, out var take) && take.Handle.Consumer == about && (take.Told ?? st.Seq) == st.Seq)
-            {
-                take.Told = st.Seq;
-                take.Fire();
-                return new Match(re, st, Take: true, Ends: true);
-            }
-            return calls.TryGetValue(re, out var call) && call.Handle.Consumer == about ? new Match(re, st, false, m.Kind != Kinds.Released || !call.Request) : null;
+            reads.Remove(handle, out var waiting);
+            yield return (handle, waiting!);
         }
-        return st.From is not null && m.ReplyTo is { } to && calls.TryGetValue(to, out var asked) && asked.Handle.Consumer == about ? new Match(to, st, false, true) : null;
     }
 
-    /// <summary>A row about a wait, settled by the loop: a take's notice ends the take; a reply, or a notice that ends a call, completes it, the reply's
-    /// attachment its caller's (disposed where the call is gone).</summary>
-    void Settled(Match about, IDisposable? given)
-    {
-        if (about.Take && takes.TryGetValue(about.Wait, out var take) && take.Told == about.Row.Seq) takes.Remove(about.Wait);
-        if (!about.Take && about.Ends && calls.Remove(about.Wait, out var call))
-            call.Done.TrySetResult(about.Row.From is null ? new Answer(about.Wait, null, about.Row.Message.Kind, null, null)
-                : new Answer(about.Wait, about.Row, null, null, given));
-        else Attachments.Drop(given);
-    }
-
-    /// <summary>The waits of the handles a predicate picks (one detached, those of a consumer ended, every one where the kernel stopped): a call ends
-    /// interrupted, a take's token fires and the take is cut.</summary>
+    /// <summary>The waits of the handles a predicate picks (one detached, every one where the kernel stopped): a call ends interrupted, a take's token fires,
+    /// and a read waiting ends with nothing.</summary>
     public void Interrupt(Func<Handle, bool> whose, string reason)
     {
         foreach (var (seq, call) in calls.Where(p => whose(p.Value.Handle)).ToList())
@@ -133,30 +65,27 @@ sealed class Waits
             calls.Remove(seq);
             call.Done.TrySetResult(new Answer(seq, null, Kinds.Interrupted, reason, null));
         }
-        foreach (var (seq, take) in takes.Where(p => whose(p.Value.Handle)).ToList())
+        foreach (var (receipt, take) in takes.Where(p => whose(p.Value.Handle)).ToList())
         {
-            takes.Remove(seq);
+            takes.Remove(receipt);
             take.Fire();
-            Cut.Add((take.Handle.Consumer, seq));
         }
+        foreach (var (_, waiting) in Waiting(whose).ToList())
+            foreach (var read in waiting) read.TrySetResult(null);
     }
 
     /// <summary>A handle awaiting a send's answer.</summary>
-    public sealed record Caller(Handle Handle, bool Request)
+    public sealed record Caller(Handle Handle)
     {
         public TaskCompletionSource<Answer> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    /// <summary>A request a handle took, its token, and the notice that told it ended.</summary>
+    /// <summary>A request a handle took, and its token.</summary>
     public sealed class Taker(Handle handle)
     {
         readonly CancellationTokenSource ended = new();
         public Handle Handle => handle;
-        public long? Told { get; set; }
         public CancellationToken Ended => ended.Token;
         public void Fire() => _ = ended.CancelAsync();   // the token's callbacks are the reader's, never run on the loop
     }
-
-    /// <summary>A row lent to the loop: the wait it is about (a take's, or a call's, and whether it ends the call).</summary>
-    public sealed record Match(long Wait, Stored Row, bool Take, bool Ends);
 }

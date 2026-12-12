@@ -29,11 +29,11 @@ public sealed class ReviewTwoTests
         b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1") with { Holder = "asks" });
         var helper = b.Start(from: parent);
         b.Send(parent, Note(parent));
-        b.Send(b.Tester, Answer(b.Asks.Single().Seq, "always"));
+        b.Answer(b.Tester, b.Asks.Single().Seq, "always");
         Assert.Equal(Verdict.Delivered, b.Send(parent, Note(parent)).Verdict);
         Assert.Equal(Verdict.Held, b.Send(helper, Note(parent)).Verdict);   // the parent's answer is not the helper's
         var deny = Rule(Effect.Deny, "*");
-        Assert.Equal(Verdict.Denied, b.Send(b.Tester, Answer(b.Asks.Last().Seq, "always", deny)).Verdict);
+        Assert.Equal(Verdict.Denied, b.Answer(b.Tester, b.Asks.Last().Seq, "always", deny).Verdict);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class ReviewTwoTests
         var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
         b.Bind("reviewers", reviewer);
         var timer = b.Send(a, Note(c) with { Due = b.Now.AddMinutes(10) });
-        b.Send(b.Tester, Answer(b.Asks.Single().Seq, "once"));
+        b.Answer(b.Tester, b.Asks.Single().Seq, "once");
         b.Policy(Rule(Effect.Allow, Kinds.AddressBind), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" });
         b.Pass(TimeSpan.FromMinutes(10));
         Assert.Equal("held", b.Outcome(timer.Seq));
@@ -78,27 +78,23 @@ public sealed class ReviewTwoTests
     }
 
     [Fact]
-    public void Only_the_holder_takes_a_request_and_no_one_takes_an_ask()
+    public void An_ask_is_taken_and_answered_by_acknowledging_it_and_an_observers_copy_is_not_the_act()
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"));
+        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "other@1") with { Holder = "asks", AskFor = TimeSpan.FromMinutes(5) });
         b.Bind("team", c);
         b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.Tester, observes = new { kind = "*" } }));
-        var act = b.Send(a, new Message("note@1", "team", "task-1") { Request = true, Deadline = b.Now.AddHours(1) });
-        Assert.Equal(Verdict.Denied, Take(b, b.Tester, "window", act.Seq).Verdict);   // the observer's copy is not the act
-        var ask = b.Send(a, Note(c, "t2") with { Kind = "other@1" });
-        Assert.Equal(Verdict.Held, ask.Verdict);
-        var put = b.Asks.Single();
-        Assert.Equal(Verdict.Denied, Take(b, b.Tester, "asks", put.Seq).Verdict);   // an ask is answered, never taken
-        Assert.Equal(Verdict.Delivered, Take(b, c, "team", act.Seq).Verdict);
-    }
-
-    static Sent Take(Bench b, long by, string? reader, long seq)
-    {
-        var o = Core.Step(b.S, new Command.Take(by, reader, seq), b.Now);
-        b.All.Add(o.Changes);
-        return o.Sent!;
+        var act = b.Send(a, new Message("note@1", "team", "task-1") { Request = true, Deadline = b.Now.AddHours(1) }).Seq;
+        Assert.Equal(Verdict.Denied, b.Ack(b.Tester, b.Take(b.Tester, act), Done()).Verdict);   // the observer's copy is not the act
+        var held = b.Send(a, Note(c, "t2") with { Kind = "other@1" }).Seq;
+        var ask = b.Take(b.Tester, b.Asks.Single().Seq);
+        b.Pass(TimeSpan.FromMinutes(5));
+        Assert.Equal("held", b.Outcome(held));   // taken: the ask's take-by time no longer runs
+        Assert.Equal(Verdict.Delivered, b.Ack(b.Tester, ask, Said("once")).Verdict);
+        Assert.Equal("released", b.Outcome(held));
+        b.Take(c, act);
+        Assert.Equal(c, b.S.Requests[act].TakenBy);
     }
 
     [Fact]
@@ -108,8 +104,10 @@ public sealed class ReviewTwoTests
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "note@1"));
         var ask = b.Send(a, Request(c, b.Now.AddHours(1)));
-        var sneaky = Reply(ask.Seq, "other@1") with { Request = true, Deadline = b.Now.AddHours(1) };
-        Assert.Equal(Verdict.Denied, b.Send(c, sneaky).Verdict);
+        var taken = b.Take(c, ask.Seq);
+        foreach (var sneaky in new[] { Done("other@1") with { Request = true, Deadline = b.Now.AddHours(1) }, Done() with { Key = "k" } })
+            Assert.Equal(Verdict.Denied, b.Ack(c, taken, sneaky).Verdict);
+        Assert.Contains(ask.Seq, b.S.Requests.Keys);
     }
 
     [Fact]
@@ -121,7 +119,7 @@ public sealed class ReviewTwoTests
         b.Bind("reviewers", r1);
         var ask = b.Send(a, new Message("note@1", "reviewers", "task-1") { Request = true, Deadline = b.Now.AddHours(1) });
         b.Bind("reviewers", r2);
-        Assert.Equal(Verdict.Delivered, b.Send(r2, Reply(ask.Seq)).Verdict);
+        Assert.Equal(Verdict.Delivered, b.Reply(r2, ask.Seq).Verdict);
     }
 
     [Fact]
