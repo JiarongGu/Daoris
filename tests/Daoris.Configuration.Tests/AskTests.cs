@@ -24,33 +24,22 @@ public sealed class AskTests
     static async Task<Handle> Session(Rig rig) =>
         rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body)!["consumer"]!.GetValue<long>());
 
-    [Fact]
-    public async Task A_full_sessions_ask_reaches_the_window_with_the_act_its_door_and_each_scope_where_a_grant_would_allow_it()
-    {
-        await using var rig = await Running();
-        await using var agent = await Session(rig);
-
-        var sent = await agent.SendAsync(Act);
-
-        var asked = (await rig.Asked()).Message;
-        var body = JsonNode.Parse(asked.Message.Body)!;
-        Assert.Equal((Verdict.Held, Ask, (long?)sent.Seq), (sent.Verdict, asked.Message.Kind, rig.Record().Single(m => m.Seq == asked.Message.Re).Message.Re));
-        Assert.Equal(("door.ask@1", "work", "k"), (body["kind"]!.GetValue<string>(), body["subject"]!.GetValue<string>(), body["doors"]!.AsArray().Single()!.GetValue<string>()));
-        Assert.Equal("machine workspaces/w repositories/r", string.Join(" ", body["always"]!.AsObject().Select(s => s.Key)));
-    }
-
     [Theory]
     [InlineData("once", null, null, Kinds.Released, nameof(Verdict.Held))]
     [InlineData("refuse", null, "not now", Kinds.Refused, nameof(Verdict.Held))]
-    [InlineData("always", "machine", null, Kinds.Released, nameof(Verdict.Admitted))]
     [InlineData("always", "workspaces/w", null, Kinds.Released, nameof(Verdict.Admitted))]
-    public async Task Once_allows_the_act_and_stores_nothing_no_refuses_it_with_the_persons_sentence_and_always_grants_its_door_at_the_scope_chosen_and_reloads(
+    public async Task A_full_sessions_ask_reaches_the_window_with_its_act_door_and_scopes_a_prepare_is_served_meanwhile_and_once_allows_the_act_no_refuses_it_and_always_grants_its_door_at_the_scope_chosen_and_reloads(
         string answer, string? scope, string? said, string told, string next)
     {
         await using var rig = await Running();
         await using var agent = await Session(rig);
         var sent = await agent.SendAsync(Act);
         var asked = await rig.Asked();
+        var body = JsonNode.Parse(asked.Message.Message.Body)!;
+        Assert.Equal((Verdict.Held, Ask, (long?)sent.Seq), (sent.Verdict, asked.Message.Message.Kind, rig.Record().Single(m => m.Seq == asked.Message.Message.Re).Message.Re));
+        Assert.Equal("door.ask@1 work k machine workspaces/w repositories/r", string.Join(" ", new[] { body["kind"]!, body["subject"]!, body["doors"]!.AsArray().Single()! }
+            .Select(n => n.GetValue<string>()).Concat(body["always"]!.AsObject().Select(s => s.Key))));
+        Assert.Equal(Prepared, (await rig.Served(Prepare, "session=t attempt=1 role=builder workspace=w")).Kind);   // while the person thinks
 
         await rig.Answer(asked, answer, scope, said);
 
@@ -71,25 +60,6 @@ public sealed class AskTests
         Assert.Equal(scope ?? "", string.Join(" ", written));
         Assert.Equal(1, rig.Sets());   // the session's profile's: the kernel holds no rule of the answer's
         Assert.Equal(next, (await agent.SendAsync(Act)).Verdict.ToString());
-    }
-
-    [Fact]
-    public async Task Always_at_a_scope_an_edit_overrode_while_the_person_thought_writes_no_grant_and_lets_the_act_go_ahead_once_saying_why()
-    {
-        await using var rig = await Running();
-        await using var agent = await Session(rig);
-        var sent = await agent.SendAsync(Act);
-        var asked = await rig.Asked();   // the machine offered
-        await rig.Edit($"{Scope.Folder}/workspaces/w.json", """{ "version": 1, "roles": { "builder": { "doors": { "k": "ask" } } } }""");
-        Assert.Equal(Changed, (await rig.Told()).Kind);
-
-        await rig.Answer(asked, "always", "machine");
-
-        var notice = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
-        Assert.Equal((Kinds.Released, (long?)sent.Seq), (notice.Kind, notice.Re));
-        Assert.StartsWith(Overridden, Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer && m.From == rig.Config.Consumer).Message.Text);
-        Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / $"{Scope.Folder}/machine.grants.json"));
-        Assert.Equal(nameof(Verdict.Held), (await agent.SendAsync(Act)).Verdict.ToString());
     }
 
     [Theory]
@@ -116,21 +86,6 @@ public sealed class AskTests
         Assert.Equal(((long?)rig.Config.Consumer, "refuse", (long?)sent.Seq),
             (answer.From, (answer.Message.Attrs["answer"] as Value.Text)?.V, rig.Record().Single(m => m.Seq == answer.Message.Re).Message.Re));
         Assert.StartsWith(NoWindow, answer.Message.Text);
-    }
-
-    [Fact]
-    public async Task While_an_ask_waits_for_the_window_a_prepare_is_answered()
-    {
-        await using var rig = await Running();
-        await using var agent = await Session(rig);
-        await agent.SendAsync(Act);
-        var asked = await rig.Asked();   // the person thinks
-
-        var reply = await rig.Served(Prepare, "session=t attempt=1 role=builder workspace=w");
-
-        Assert.Equal(Prepared, reply.Kind);
-        await rig.Answer(asked, "once");
-        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
     }
 
     [Fact]

@@ -75,7 +75,7 @@ public sealed class PlanTests
     }
 
     [Fact]
-    public void A_switch_sets_the_attributes_the_open_gave_whole_with_the_new_profile_and_tells_what_a_resend_is_then_answered_with()
+    public void A_prepare_opens_with_the_sessions_attributes_a_switch_sets_them_whole_with_the_new_profile_and_what_it_tells_a_resend_is_then_answered_with()
     {
         var (live, key) = (new Dictionary<(string, double), Session>(), ("a", 1.0));
         var open = Plans.Prepare(live, new Dictionary<string, (string, string?)>(), key, ("builder", Place), Settings("allow"), "allow");
@@ -83,8 +83,10 @@ public sealed class PlanTests
 
         var (switched, told) = (Plans.Switch(live, key, Settings("false"), "false")!, Plans.Switch(live, key, Settings("env"), "env")!);
 
-        Assert.Equal(open.Steps.OfType<Step.Open>().Single().Attrs.With("profile", Named.Single(n => n.Value == "false").Key),
-            switched.Steps.OfType<Step.Switch>().Single().Attrs);
+        var attrs = Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "repositories/r"])).With("session", "a");
+        string Hash(string word) => Named.Single(n => n.Value == word).Key;
+        Assert.Equal((attrs.With("profile", Hash("allow")), attrs.With("profile", Hash("false"))),
+            (open.Steps.OfType<Step.Open>().Single().Attrs, switched.Steps.OfType<Step.Switch>().Single().Attrs));
         var given = told.Steps.OfType<Step.Tell>().Single().Given;
         Assert.Equal((live[key].Consumer, "2", "env"), (given.Consumer!.Value, given.Env["A"], given.Revision));
         Assert.Equal(given.ToBody(), told.Steps.OfType<Step.Keep>().Single().Session!.Given.ToBody());

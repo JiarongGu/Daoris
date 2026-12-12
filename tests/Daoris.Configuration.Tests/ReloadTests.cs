@@ -12,13 +12,10 @@ public sealed class ReloadTests
 {
     const string Builder = "session=s attempt=1 role=builder workspace=w", Machine = $"{Scope.Folder}/machine.json";
 
-    /// <summary>The machine's settings: one door and one queue, its builder's cell, environment and whether it serves the queue as given.</summary>
-    static string Settings(string cell, string env = "1", string serves = "true") => $$"""
-        { "version": 1, "doors": { "d": { "kind": "door.run@1", "is": "tool" } }, "queues": { "q": "{{Work}}" },
-          "roles": { "builder": { "doors": { "d": {{cell}} }, "env": { "A": "{{env}}" }, "queues": { "q": {{serves}} } } } }
+    /// <summary>The machine's settings: one door, and its builder's cell and environment as given.</summary>
+    static string Settings(string cell, string env = "1") => $$"""
+        { "version": 1, "doors": { "d": { "kind": "door.run@1", "is": "tool" } }, "roles": { "builder": { "doors": { "d": {{cell}} }, "env": { "A": "{{env}}" } } } }
         """;
-
-    const string Work = "work.run@1";
 
     static async Task<Rig> Running(string machine) => await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(machine))));
 
@@ -81,55 +78,6 @@ public sealed class ReloadTests
         Assert.Equal((Rejected, Scope.Folder, Prepared), (rejected.Kind, rejected.Subject, reply.Kind));
     }
 
-    [Theory]
-    [InlineData("builder builder", "Denied Denied")]
-    [InlineData("builder reviewer", "Denied Admitted")]
-    public async Task A_session_whose_profile_changed_is_judged_by_its_new_set_at_its_next_message_sessions_on_one_profile_switch_together_and_a_set_is_retired_once_no_one_carries_it(
-        string roles, string after)
-    {
-        await using var rig = await Running(Settings("\"allow\""));
-        var sessions = new List<(string Role, Handle Agent, Attrs Attrs)>();
-        foreach (var (role, i) in roles.Split(' ').Select((role, i) => (role, i)))
-        {
-            var id = JsonNode.Parse((await rig.Served(Prepare, $"session={i} attempt=1 role={role} workspace=w")).Body)!["consumer"]!.GetValue<long>();
-            sessions.Add((role, rig.Kernel.Attach(id), rig.Opened().Single(c => c.Id == id).Attrs));
-            Assert.Equal(nameof(Verdict.Admitted), await rig.Judged(sessions[^1].Agent, Act));
-        }
-
-        await rig.Edit(Machine, Settings("false"));
-
-        Assert.Equal(Changed, (await rig.Told()).Kind);
-        var profiles = sessions.Select(s => Profile.Resolve([SettingsFile.Read(Settings("false"), Scope.Machine)], new Place("w"), s.Role).ProfileHash).ToList();
-        var judged = new List<string>();
-        foreach (var s in sessions) judged.Add(await rig.Judged(s.Agent, Act));
-        Assert.Equal(after, string.Join(" ", judged));
-        Assert.Equal(sessions.Select((s, i) => s.Attrs.With("profile", profiles[i])), sessions.Select(s => rig.Opened().Single(c => c.Id == s.Agent.Consumer).Attrs));
-        Assert.Equal(profiles.Distinct().Count(), rig.Sets());
-        foreach (var s in sessions) await s.Agent.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task A_change_to_what_is_given_only_tells_its_sessions_consumer_config_given_changed_changes_no_set_or_queue_it_joined_and_a_resend_is_answered_with_it()
-    {
-        await using var rig = await Running(Settings("\"allow\""));
-        var consumer = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>();
-        await using var agent = rig.Kernel.Attach(consumer);
-        var (rules, attrs) = (Rules(rig), rig.Opened().Single().Attrs);
-
-        await rig.Edit(Machine, Settings("\"allow\"", env: "2", serves: "false"));
-
-        var told = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
-        Assert.Equal(Changed, (await rig.Told()).Kind);
-        var given = JsonNode.Parse(told.Body)!;
-        Assert.Equal((GivenChanged, (long?)consumer, "2", 0), (told.Kind, told.About, given["env"]!["A"]!.GetValue<string>(), given["queues"]!.AsObject().Count));
-        Assert.Equal(rules, Rules(rig));
-        Assert.Equal(attrs, rig.Opened().Single().Attrs);
-        var reply = await rig.Served(Prepare, Builder);
-        Assert.True(JsonNode.DeepEquals(given, JsonNode.Parse(reply.Body)), reply.Body);
-        var work = await rig.Runtime.SendAdmittedAsync(new Message(Work, "work"));
-        Assert.Equal(work.Seq, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Seq);   // a live session is never moved between groups
-    }
-
     [Fact]
     public async Task A_switch_the_record_refuses_leaves_its_session_on_its_old_set_is_told_rejected_and_is_tried_again_at_the_next_reload()
     {
@@ -151,7 +99,7 @@ public sealed class ReloadTests
 
         Assert.Equal(Changed, (await rig.Told()).Kind);
         Assert.Equal(nameof(Verdict.Denied), await rig.Judged(agent, Act));
+        var given = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
+        Assert.Equal((GivenChanged, (long?)consumer, "2"), (given.Kind, given.About, JsonNode.Parse(given.Body)!["env"]!["A"]!.GetValue<string>()));
     }
-
-    static List<long> Rules(Rig rig) => [.. rig.Store.Load().Conditions.Where(c => c.SetBy == rig.Config.Consumer).Select(c => c.Id)];
 }

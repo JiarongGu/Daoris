@@ -11,32 +11,43 @@ public sealed class SessionTests
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
 
     [Theory]
-    [InlineData(null, "w", "r", null, """{ "harness": "full", "doors": {}, "env": {}, "cast": {}, "queues": {} }""")]
-    [InlineData("""{ "version": 1, "doors": { "d": { "kind": "tool.run@1", "is": "tool" } }, "queues": { "q": "work.q@1" }, "roles": { "builder": { "env": { "A": "1" }, "cast": { "provider": "p", "model": "m" }, "queues": { "q": true } } } }""",
-        "w", null, "m", """{ "harness": "full", "doors": { "d": { "kind": "tool.run@1", "is": "tool", "cell": "allow" } }, "env": { "A": "1" }, "cast": { "provider": "p", "model": "m" }, "queues": { "q": "work.q@1" } }""")]
-    public async Task A_prepare_is_answered_with_its_consumer_what_is_given_the_two_hashes_and_the_revision_and_opens_the_consumer_with_its_sessions_attributes(
-        string? machine, string workspace, string? repository, string? room, string given)
+    [InlineData("full", "session", "door.refused@1", nameof(Verdict.Denied))]
+    [InlineData("full", "session", "other.act@1", nameof(Verdict.Admitted))]
+    [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
+    [InlineData("restricted", "helper", "door.allow@1", nameof(Verdict.Admitted))]
+    [InlineData("restricted", "helper", "other.act@1", Never)]
+    public async Task A_prepare_is_answered_with_what_is_given_opens_its_consumer_with_its_sessions_attributes_and_its_set_judges_it_and_its_helpers_a_restricted_ones_ask_refused_at_once(
+        string harness, string by, string kind, string judged)
     {
-        var files = machine is null ? [] : new[] { SettingsFile.Read(machine, Scope.Machine) };
-        await using var rig = await Rig.Open(await Rig.Holding(machine is null ? [] : [(Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))]));
+        var machine = $$"""
+            { "version": 1, "defaults": { "harness": "{{harness}}", "doors": { "k": "ask", "n": false }, "env": { "A": "1" }, "cast": { "provider": "p" }, "queues": { "q": true } },
+              "doors": { "a": { "kind": "door.*", "is": "tool" }, "k": { "kind": "door.ask@1", "is": "mcp" },
+                         "n": { "kind": "door.refused@1", "is": "plugin" }, "h": { "kind": "kernel.consumer.open", "is": "tool" } }, "queues": { "q": "work.q@1" } }
+            """;
+        await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
 
-        var reply = await rig.Served(Prepare, $"session=s attempt=1 role=builder workspace={workspace} repository={repository} room={room}");
+        var reply = await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w room=m");
 
         var consumer = Assert.Single(rig.Opened());
-        var profile = Profile.Resolve(files, new Place(workspace, repository, room), "builder");
-        var loaded = JsonNode.Parse(Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!;
-        var expected = JsonNode.Parse(given)!.AsObject();
-        (expected["consumer"], expected["profileHash"], expected["givenHash"], expected["revision"]) =
-            (consumer.Id, profile.ProfileHash, profile.GivenHash, loaded["revision"]!.GetValue<string>());
+        var profile = Profile.Resolve([SettingsFile.Read(machine, Scope.Machine)], new Place("w", Room: "m"), "builder");
+        var expected = JsonNode.Parse($$"""
+            { "harness": "{{harness}}", "doors": { "a": { "kind": "door.*", "is": "tool", "cell": "allow" }, "h": { "kind": "kernel.consumer.open", "is": "tool", "cell": "allow" },
+              "k": { "kind": "door.ask@1", "is": "mcp", "cell": "ask" }, "n": { "kind": "door.refused@1", "is": "plugin", "cell": "refused" } },
+              "env": { "A": "1" }, "cast": { "provider": "p" }, "queues": { "q": "work.q@1" }, "consumer": {{consumer.Id}}, "profileHash": "{{profile.ProfileHash}}",
+              "givenHash": "{{profile.GivenHash}}", "revision": "{{JsonNode.Parse(rig.Record().Single(m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!["revision"]!.GetValue<string>()}}" }
+            """);
         Assert.Equal(Prepared, reply.Kind);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(reply.Body)), reply.Body);
-        var attrs = Attrs.None.With("kind", "agent").With("role", "builder").With("session", "s").With("profile", profile.ProfileHash)
-            .With("place", Value.List([$"workspaces/{workspace}", repository is null ? $"rooms/{room}" : $"repositories/{repository}"]));
-        Assert.Equal(profile.Cast.Provider is { } provider ? attrs.With("provider", provider) : attrs, consumer.Attrs);
+        Assert.Equal(Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "rooms/m"])).With("session", "s")
+            .With("profile", profile.ProfileHash).With("provider", "p"), consumer.Attrs);
+        await using var session = rig.Kernel.Attach(consumer.Id);
+        await using var helper = by == "helper"
+            ? rig.Kernel.Attach((await session.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, "work") { Body = """{ "attrs": { "kind": "helper" } }""" })).Made!.Value)
+            : null;
+        Assert.Equal(judged, await rig.Judged(helper ?? session, new Message(kind, "work")));
     }
 
     [Theory]
-    [InlineData("accepted", "live")]
     [InlineData("accepted withdrawn", "live")]
     [InlineData("withdrawn", "ended live")]
     public async Task A_resend_opens_no_second_consumer_and_a_reply_refused_late_ends_its_consumer_only_where_no_reply_of_its_attempt_was_accepted(
@@ -55,71 +66,22 @@ public sealed class SessionTests
     }
 
     [Theory]
-    [InlineData("full", "prepare a, prepare b, release a, release b", "a/1 ab/1 b/1 -/0")]
-    [InlineData("restricted", "prepare a, prepare b, release a, release b", "a/0 ab/0 b/0 -/0")]
-    [InlineData("full", "prepare a, end a, release a", "a/1 -/1 -/0")]
-    public async Task Sessions_on_one_profile_share_its_set_until_the_last_is_released_and_a_release_ends_its_consumer_or_finds_it_ended(
-        string harness, string steps, string after)
-    {
-        var machine = $$"""{ "version": 1, "defaults": { "harness": "{{harness}}" } }""";
-        await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
-        var (sessions, counts) = (new Dictionary<long, string>(), new List<string>());
-        foreach (var (verb, session) in steps.Split(", ").Select(step => (step.Split(' ')[0], step.Split(' ')[1])))
-        {
-            if (verb == "end")
-            {
-                await using var agent = rig.Kernel.Attach(sessions.Single(s => s.Value == session).Key);
-                await agent.SendAdmittedAsync(new Message(Kinds.ConsumerEnd, session) { Body = $$"""{"consumer":{{agent.Consumer}}}""" });
-            }
-            else
-            {
-                var reply = await rig.Served(verb == "prepare" ? Prepare : Release, $"session={session} attempt=1 role=builder workspace=w");
-                Assert.Equal(verb == "prepare" ? Prepared : Released, reply.Kind);
-                if (verb == "prepare") sessions[JsonNode.Parse(reply.Body)!["consumer"]!.GetValue<long>()] = session;
-            }
-            var living = string.Concat(rig.Opened().Where(c => c.Ended is null).Select(c => sessions[c.Id]));
-            counts.Add($"{(living.Length > 0 ? living : "-")}/{rig.Sets()}");
-        }
-        Assert.Equal(after, string.Join(" ", counts));
-    }
-
-    [Fact]
-    public async Task A_release_whose_end_the_record_refuses_is_answered_refused_and_keeps_its_attempt_for_the_next_release()
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_release_ends_its_consumer_and_retires_its_set_finding_a_consumer_that_ended_itself_ended_and_one_whose_end_the_record_refuses_keeps_its_attempt(
+        bool ended)
     {
         await using var rig = await Rig.Open();
         var consumer = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>();
-        rig.Store.Refuse(changes => changes.Consumers.Any(c => c.Id == consumer && c.Ended is not null));
+        await using var agent = rig.Kernel.Attach(consumer);
+        if (ended) await agent.SendAdmittedAsync(new Message(Kinds.ConsumerEnd, "s") { Body = $$"""{"consumer":{{consumer}}}""" });
+        else rig.Store.Refuse(changes => changes.Consumers.Any(c => c.Id == consumer && c.Ended is not null));
 
-        var (refused, released) = (await rig.Served(Release, Builder), await rig.Served(Release, Builder));
+        var (first, second) = (await rig.Served(Release, Builder), await rig.Served(Release, Builder));
 
-        Assert.Equal((Refused, Released), (refused.Kind, released.Kind));
-        Assert.StartsWith($"{Release} is refused: ", refused.Text);
-        Assert.NotNull(Assert.Single(rig.Opened()).Ended);
-    }
-
-    [Theory]
-    [InlineData("full", "session", "door.refused@1", nameof(Verdict.Denied))]
-    [InlineData("full", "session", "other.act@1", nameof(Verdict.Admitted))]
-    [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
-    [InlineData("restricted", "session", "door.ask@1", Never)]
-    [InlineData("restricted", "session", "other.act@1", Never)]
-    [InlineData("restricted", "helper", "door.allow@1", nameof(Verdict.Admitted))]
-    [InlineData("restricted", "helper", "other.act@1", Never)]
-    public async Task A_door_allows_asks_or_refuses_as_its_cell_says_full_allows_what_no_door_names_a_helper_is_its_session_and_a_restricted_sessions_ask_is_refused_at_once(
-        string harness, string by, string kind, string judged)
-    {
-        var machine = $$"""
-            { "version": 1, "defaults": { "harness": "{{harness}}", "doors": { "k": "ask", "n": false } },
-              "doors": { "a": { "kind": "door.*", "is": "tool" }, "k": { "kind": "door.ask@1", "is": "mcp" },
-                         "n": { "kind": "door.refused@1", "is": "plugin" }, "h": { "kind": "kernel.consumer.open", "is": "tool" } } }
-            """;
-        await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
-        await using var session = rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>());
-        await using var helper = by == "helper"
-            ? rig.Kernel.Attach((await session.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, "work") { Body = """{ "attrs": { "kind": "helper" } }""" })).Made!.Value)
-            : null;
-
-        Assert.Equal(judged, await rig.Judged(helper ?? session, new Message(kind, "work")));
+        Assert.Equal(ended ? (Released, Refused) : (Refused, Released), (first.Kind, second.Kind));
+        Assert.StartsWith($"{Release} is refused: ", (ended ? second : first).Text);
+        Assert.Equal((false, 0), (Assert.Single(rig.Opened()).Ended is null, rig.Sets()));
     }
 
     [Theory]

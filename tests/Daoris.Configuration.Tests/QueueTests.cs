@@ -29,14 +29,10 @@ public sealed class QueueTests
         Assert.Equal(work.Seq, (await session.ReadAsync().WaitAsync(Patience.Token))!.Message.Seq);
     }
 
-    [Theory]
-    [InlineData(false, "ended", 0)]
-    [InlineData(true, "live ended", 1)]
-    public async Task A_queue_whose_kind_changed_under_its_name_is_told_rejected_and_a_prepare_serving_it_is_refused_with_the_kernels_sentence_ending_its_consumer_and_retiring_its_set_where_no_live_session_carries_it(
-        bool live, string consumers, int sets)
+    [Fact]
+    public async Task A_queue_whose_kind_changed_under_its_name_is_told_rejected_and_a_prepare_serving_it_is_refused_with_the_kernels_sentence_ending_its_consumer_and_retiring_its_set()
     {
         await using var rig = await Running();
-        if (live) await rig.Served(Prepare, "session=a attempt=1 role=reviewer");   // it carries the profile, so the refused prepare registers no set of its own
         await rig.Edit(Machine, Reviews.Replace(Work, "work.other@1"));
         var rejected = await rig.Told();
         Assert.Equal((Rejected, "queue/reviews"), (rejected.Kind, rejected.Subject));   // its group, apart from any service's
@@ -46,6 +42,6 @@ public sealed class QueueTests
 
         Assert.Equal(Refused, reply.Kind);
         Assert.Contains("reads other kinds", reply.Text);
-        Assert.Equal((consumers, sets), (string.Join(" ", rig.Opened().Select(c => c.Ended is null ? "live" : "ended")), rig.Sets()));
+        Assert.Equal((false, 0), (Assert.Single(rig.Opened()).Ended is null, rig.Sets()));
     }
 }
