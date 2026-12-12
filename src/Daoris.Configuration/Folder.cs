@@ -8,10 +8,10 @@ namespace Daoris.Configuration;
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
 /// scope's left out. Each read reads them all again against those in force: a file whose bytes are those in force stays as it was; one that parses is in
 /// force; one that does not is told `config.rejected@1` (its subject the file, its text the sentence) and keeps its last good in force, none at a start;
-/// and one no longer there leaves.</summary>
+/// and one no longer there leaves. A read that fails changes nothing.</summary>
 sealed class Folder(Handle handle, ILease lease)
 {
-    readonly SortedDictionary<string, (SettingsFile File, string Hash)> inForce = new(StringComparer.Ordinal);
+    SortedDictionary<string, (SettingsFile File, string Hash)> inForce = new(StringComparer.Ordinal);
 
     /// <summary>The files in force as told: each by its name and the SHA-256 of its bytes.</summary>
     string listing = "{}";
@@ -24,30 +24,27 @@ sealed class Folder(Handle handle, ILease lease)
     /// <summary>Reads every file again; returns each whose version in force changed, its text whole, or none where it left.</summary>
     public async Task<SortedDictionary<string, string?>> ReadAsync()
     {
-        var (changed, there) = (new SortedDictionary<string, string?>(StringComparer.Ordinal), new HashSet<string>());
+        var (next, changed) = (new SortedDictionary<string, (SettingsFile File, string Hash)>(StringComparer.Ordinal),
+            new SortedDictionary<string, string?>(StringComparer.Ordinal));
         foreach (var path in await Listed().ConfigureAwait(false))
         {
             var name = $"{Scope.Folder}/{path}";
             if (Scope.Of(name) is not ({ } scope, var grants) || await lease.ReadAsync(path).ConfigureAwait(false) is not { } bytes) continue;
-            there.Add(name);
-            var hash = Hashes.Of(bytes);
-            if (inForce.GetValueOrDefault(name).Hash == hash) continue;
+            var (hash, was) = (Hashes.Of(bytes), inForce.GetValueOrDefault(name));
             try
             {
-                inForce[name] = (SettingsFile.Read(bytes, scope, grants), hash);
-                changed[name] = Encoding.UTF8.GetString(bytes);
+                next[name] = was.Hash == hash ? was : (SettingsFile.Read(bytes, scope, grants), hash);
+                if (was.Hash != hash) changed[name] = Encoding.UTF8.GetString(bytes);
             }
             catch (FormatException e)
             {
+                if (was.File is not null) next[name] = was;
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, name) { Text = e.Message }).ConfigureAwait(false);
             }
         }
-        foreach (var gone in inForce.Keys.Where(name => !there.Contains(name)).ToList())
-        {
-            inForce.Remove(gone);
-            changed[gone] = null;
-        }
-        listing = JsonSerializer.Serialize(new SortedDictionary<string, string>(inForce.ToDictionary(f => f.Key, f => f.Value.Hash), StringComparer.Ordinal));
+        foreach (var gone in inForce.Keys.Except(next.Keys)) changed[gone] = null;
+        inForce = next;
+        listing = JsonSerializer.Serialize(new SortedDictionary<string, string>(next.ToDictionary(f => f.Key, f => f.Value.Hash), StringComparer.Ordinal));
         return changed;
     }
 
