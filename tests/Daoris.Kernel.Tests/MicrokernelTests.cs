@@ -267,6 +267,35 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_reply_whose_settling_shares_a_batch_the_record_refuses_ends_its_call_while_the_record_still_refuses()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
+        var (root, caller, reader) = await Callers(kernel);
+        var doer = kernel.Attach(await Start(root));
+        var cut = caller.CallAsync(Act(doer.Consumer, "task-2"));
+        Assert.NotNull(await doer.Take(await doer.Inbox.ReadAsync(Patience.Token)));
+        var call = caller.CallAsync(Act(reader.Consumer));
+        var act = (await reader.Inbox.ReadAsync(Patience.Token)).Message;
+        Task<Sent>? beside = null;
+        store.Written = changes =>
+        {
+            if (beside is not null || !changes.Messages.Exists(m => m.Message.ReplyTo == act.Seq)) return;
+            store.Refuse = true;   // the reply is written: its settling, next, shares a batch with this send and a take cut, which the record refuses
+            beside = root.SendAsync(Note(reader.Consumer, "task-3"));
+            _ = doer.DisposeAsync();
+        };
+        await reader.SendAsync(Reply(act, "done"));
+        Assert.Equal("done", (await call.WaitAsync(Patience.Token)).Reply?.Message.Body);   // settled in memory, with no write
+        await Assert.ThrowsAsync<IOException>(() => beside!);
+        store.Refuse = false;
+        await clock.UntilWaiting(clock.Now + FakeClock.Retry, Patience.Token);
+        clock.Now += FakeClock.Retry;
+        Assert.Equal(Kinds.Interrupted, (await cut.WaitAsync(Patience.Token)).Word);   // the take cut is still written, once the record takes a batch
+    }
+
+    [Fact]
     public async Task A_tick_the_record_refuses_is_tried_once_each_retry_span_while_a_send_is_tried_at_once()
     {
         using var inner = new SqliteStore(":memory:");
@@ -549,12 +578,13 @@ public sealed class MicrokernelTests
         }
     }
 
-    /// <summary>The record, refusing every write (and, when told, every read) while told to, as a full or vanished disk would, and counting the writes
-    /// it refused.</summary>
+    /// <summary>The record, refusing every write (and, when told, every read) while told to, as a full or vanished disk would, counting the writes it
+    /// refused, and showing the test each batch it wrote, on the loop, before the loop goes on.</summary>
     sealed class Refusing(IStore inner) : IStore
     {
         int refused;
         public bool Refuse, RefuseLoad, RefuseGet;
+        public Action<Changes>? Written;
         public int Refused => Volatile.Read(ref refused);
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public void Commit(Changes changes)
@@ -565,6 +595,7 @@ public sealed class MicrokernelTests
                 throw new IOException("the disk is full");
             }
             inner.Commit(changes);
+            Written?.Invoke(changes);
         }
         public Stored? Get(long seq) => RefuseGet ? throw new IOException("the disk is gone") : inner.Get(seq);
         public void Dispose() { }

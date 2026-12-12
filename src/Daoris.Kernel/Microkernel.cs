@@ -7,7 +7,7 @@ namespace Daoris.Kernel;
 /// <summary>The microkernel running (design 52): one loop, the record's one writer. It takes what the handles send in batches (group commit), steps the
 /// core through each, writes the batch in one transaction and only then answers the senders and hands out what is owed: no record, no delivery. A batch that
 /// cannot be written is undone by reading the record again, and each of its senders is told; what is about each consumer, kept in memory only, is kept as it
-/// was before that batch. Delivery is from the record, at least once, in order: a reader is handed
+/// was before that batch and handed out again at once. Delivery is from the record, at least once, in order: a reader is handed
 /// each message owed to it once, settles it (done, or given back with the time to hand it over again), and how it orders its own work is its own. One timer,
 /// set to what falls due next and never further than a minute, ticks the core; after a batch the record refused, no sooner than the retry span its opener
 /// gave, until a batch is written (a handle's send is still tried at once). What a sender attaches to a message is the <see cref="Attachments"/>', and
@@ -168,10 +168,12 @@ public sealed class Microkernel : IAsyncDisposable
             }
             batch.RemoveAll(Detached);
             var unread = state.Unread;
+            // a batch of the loop's own settlings alone writes nothing, so the record never refuses it: what a refused batch held is settled at the next
+            var settling = batch.Count > 0 && batch.TrueForAll(w => w is Work.Do { Settles: not null });
             try
             {
-                // the takes whose handles detached, stepped again in each batch until one with them is written
-                foreach (var (consumer, seq) in waits.Cut) changes.Add(Core.Step(state, new Command.Interrupt(consumer, seq), now).Changes);
+                // the takes whose handles detached, stepped again in each other batch until one with them is written
+                if (!settling) foreach (var (consumer, seq) in waits.Cut) changes.Add(Core.Step(state, new Command.Interrupt(consumer, seq), now).Changes);
                 foreach (var d in batch.OfType<Work.Do>())
                 {
                     if (waits.Gone(d.Command, d.Settles)) continue;
@@ -186,7 +188,7 @@ public sealed class Microkernel : IAsyncDisposable
                     store.Commit(changes);
                     refused = false;
                 }
-                waits.Cut.Clear();
+                if (!settling) waits.Cut.Clear();
             }
             catch (Exception e)
             {
@@ -203,6 +205,7 @@ public sealed class Microkernel : IAsyncDisposable
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter
                     Core.Apply(state, charter);
                     state.Unread = unread;
+                    Dispatch(now);   // and handed out again at once: a settling the batch held needs no write, so a reply it held still ends its call
                 }
                 catch (Exception lost)
                 {

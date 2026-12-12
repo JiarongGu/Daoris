@@ -14,8 +14,9 @@ sealed class Waits
     readonly Dictionary<long, Caller> calls = [];
     readonly Dictionary<long, Taker> takes = [];
 
-    /// <summary>The takes ended here, for the loop to interrupt in the next batch written (<see cref="Command.Interrupt"/>): an act whose handle detached may
-    /// have started, so it is never handed to another. One its consumer's end or the kernel's open interrupted already is interrupted no further.</summary>
+    /// <summary>The takes ended here, for the loop to interrupt in the next batch written but one of its own settlings alone (<see cref="Command.Interrupt"/>):
+    /// an act whose handle detached may have started, so it is never handed to another. One its consumer's end or the kernel's open interrupted already is
+    /// interrupted no further.</summary>
     public List<(long Consumer, long Seq)> Cut { get; } = [];
 
     /// <summary>Whether a command, just before its step, is the loop's settling of a row about a call that ended first (its handle detached): it is not

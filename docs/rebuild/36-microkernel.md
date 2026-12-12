@@ -96,11 +96,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   written wins. Calls and takes are the run's: a handle detaching, its consumer ending or the kernel stopping ends its
   calls interrupted and fires its takes' tokens, and a reply still owed at a restart is read by no one, its caller
   ended with the run. A handle disposed has its takes interrupted too: the loop steps its own `Command.Interrupt` for
-  each in its next batch, and again until a batch with them is written; a call whose request is interrupted ends
-  `kernel.interrupted`.
+  each in its next batch, and again until a batch with them is written, save a batch of its own settlings alone, which
+  writes nothing and so is never refused; a call whose request is interrupted ends `kernel.interrupted`.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them. A batch the record refuses is undone and its senders told, and
-  what is about each consumer is owed as it was before it; the
+  what is about each consumer is owed as it was before it and handed out again at once: its settling writes nothing,
+  so a reply whose settling the batch held still ends its call while the record refuses. The
   kernel's own tick then waits no less than the retry span its opener gives (configuration will seed it) until a batch
   is written, while a handle's send is still tried at once. A batch that writes nothing does not end that wait, so while
   the record refuses, a message given back is handed over again no sooner than the span either.
