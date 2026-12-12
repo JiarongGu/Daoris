@@ -116,22 +116,24 @@ public sealed class GroupTests
     [Fact]
     public void Every_group_whose_take_of_a_request_went_with_its_taker_is_announced_and_no_taker_is_told_it_ended()
     {
-        foreach (var way in new[] { "end", "detach", "open" })
+        foreach (var way in new[] { "end", "detach", "open", "lapse", "family" })
         {
             var b = new Bench();
             b.Policy(Rule(Effect.Allow, "*"));
             var (a, c) = (b.Start(), b.Start());
-            foreach (var group in new[] { "reviewers", "auditors" })
-            {
-                b.Group(group, ["work.*"]);
-                b.Join(group, c);
-            }
+            var other = way == "family" ? b.Start(from: c) : c;   // the second take its helper's, which ends with it
+            b.Group("reviewers", ["work.*"]);
+            b.Group("auditors", ["work.*"]);
+            b.Join("reviewers", c);
+            b.Join("auditors", other);
             var request = b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5))).Seq;
-            long[] takes = [b.Read(c)!.Receipt, b.Read(c)!.Receipt];   // one in each group
+            long[] takes = [b.Read(c)!.Receipt, b.Read(other)!.Receipt];   // one in each group
+            b.Now += way == "lapse" ? FakeClock.Lease : TimeSpan.Zero;
             var went = way switch
             {
-                "end" => b.Step(new Command.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = c }))).Changes,
+                "end" or "family" => b.Step(new Command.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = c }))).Changes,
                 "detach" => b.Step(new Command.Cut(c, [.. takes], [])).Changes,
+                "lapse" => b.Step(new Command.Tick()).Changes,   // both leases lapse in one tick
                 _ => b.Reopen(),   // the kernel stopped and opened again
             };
             var told = went.Messages.Select(m => m.Message).Where(m => m.Re == request).ToList();

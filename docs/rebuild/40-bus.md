@@ -50,9 +50,9 @@ text and body are as in note 36, and its key makes a resend the first append, as
 
 ## Consumers and groups
 Each of these is an act: a message of a `kernel.` kind, judged by the gate as any other and carried out by the kernel.
-- `kernel.consumer.open {attrs}`: a new consumer, the opener's child, at most 32 deep. Its result carries the id, by
-  which Daoris's own wiring attaches its handle (`Microkernel.Attach`, D25's note), one at a time. Configuration opens
-  one for each session attempt.
+- `kernel.consumer.open {attrs}`: a new consumer, the opener's child, at most 32 deep. Its result carries the id, as does
+  a call's answer where it went through an ask, by which Daoris's own wiring attaches its handle (`Microkernel.Attach`,
+  D25's note), one at a time. Configuration opens one for each session attempt.
 - `kernel.consumer.attrs {consumer, attrs}`: its attributes, replaced whole (configuration's one switch of a profile).
 - `kernel.consumer.end {consumer}`: it ends, and the consumers it opened and the rules it set with it (a stored rule
   ends with its setter). The kernel then appends `kernel.consumer.ended {consumer}` with no id; a service that holds
@@ -91,7 +91,7 @@ judges it, and then:
 - **allowed**: it gets the next read position (a timer when it comes due, judged again then, as now);
 - **refused**: it never gets one, and a request's maker is told `kernel.refused`;
 - **asked** (a rule asks, or a level of the chain no rule allows): it is held. The kernel appends `gate.ask` with no id,
-  a request whose `re` is the held message, listing in its body the rules asked, the levels they stood at and the levels
+  a request whose `re` is the held message, listing in its body each rule asked with the level it stood at and the levels
   no rule allowed, its take-by time the ask's wait. Configuration's taking group reads that kind; the taker answers by
   acknowledging it `refuse`, `once` or `always` (an always may carry its rule, as now). On once or always the held
   message is judged again under the rules now, asked only what is new, then given the next read position; on refuse it

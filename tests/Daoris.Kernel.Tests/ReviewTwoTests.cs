@@ -71,20 +71,22 @@ public sealed class ReviewTwoTests
         b.Policy(Rule(Effect.Ask, "note@1"));
         b.Pass(TimeSpan.FromMinutes(10));
         Assert.Equal("held", b.Outcome(timer.Seq));
-        var fresh = b.S.Requests[b.Asks.Last().Seq];
-        Assert.Equal((2, b.S.Conditions.All.Single().Id, 0), (b.Asks.Count(), fresh.Asking.Single(), fresh.Lacking.Length));   // the level approved before is not asked again
+        Assert.Equal((2, $"{b.S.Conditions.All.Single().Id}@{a}"), (b.Asks.Count(), Asked(b.Asks.Last()).Single()));   // the level approved before is not asked again
     }
 
     [Fact]
-    public void An_ask_is_taken_and_answered_by_acknowledging_it()
+    public void An_ask_is_taken_and_answered_by_acknowledging_it_and_a_held_request_keeps_its_own_deadline()
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "other@1") with { AskFor = TimeSpan.FromMinutes(5) });
         var held = b.Send(a, Note(c, "t2") with { Kind = "other@1" }).Seq;
-        var ask = b.Take(b.Tester, b.Asks.Single().Seq);
+        var request = b.Send(a, Request(c, b.Now.AddMinutes(3)) with { Kind = "other@1" }).Seq;
+        var (ask, its) = (b.Take(b.Tester, b.Asks.First().Seq), b.Asks.Last().Seq);
+        b.Take(b.Tester, its);
         b.Pass(TimeSpan.FromMinutes(5));
-        Assert.Equal("held", b.Outcome(held));   // taken: the ask's take-by time no longer runs
+        Assert.Equal(("held", "timed_out"), (b.Outcome(held), b.Outcome(request)));   // taken: the ask's take-by time no longer runs, the request's own still does
+        Assert.Equal((long?)its, b.Told(b.Tester, Kinds.Ended).Single().Message.Re);   // its ask ended with it, its taker told
         Assert.Equal(Verdict.Delivered, b.Ack(b.Tester, ask, Said("once")).Verdict);
         Assert.Equal("released", b.Outcome(held));
     }

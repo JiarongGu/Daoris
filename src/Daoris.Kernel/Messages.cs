@@ -45,9 +45,9 @@ public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long
 public sealed record Read(Stored Message, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended);
 
 /// <summary>What a call came to: its send's seq, and the answer with what its taker attached, or else the kernel's word (a notice's kind; none where a
-/// message that is no request went at once) and why where the kernel said. A call on a message that asks nothing and is scheduled for later (a timer)
-/// answers at once, and a later refusal of it is the caller's to read.</summary>
-public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reason, IDisposable? Attachment);
+/// message that is no request went at once) and why where the kernel said; and what a kernel verb made, carried out at once or released by its ask. A call
+/// on a message that asks nothing and is scheduled for later (a timer) answers at once, and a later refusal of it is the caller's to read.</summary>
+public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reason, IDisposable? Attachment, long? Made = null);
 
 /// <summary>The kernel's own kinds: its verbs (its acts, which it carries out), its notices (about one consumer), its ask and its broadcasts.</summary>
 public static class Kinds

@@ -69,11 +69,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   groups read its kind) is told to that taker, `kernel.ended` about it, and its take's token fires, so an act no one
   waits for can stop (`38-hal-service.md`); its take lasts, holding its place in its group's limit, until the taker
   acknowledges it or gives it back, and an answer then is refused late. A held message's one ask, `gate.ask` with no
-  consumer it is about, shows the act in its body and lists there every rule asked (`rules`), the levels they stood at
-  (`levels`) and the levels no rule allowed (`lacking`), so an "always" may name a rule it asked; it is refused at once
-  where no taking group reads `gate.ask`. A held message remembers what its ask approved and is asked only what is new;
-  a request held is asked no longer than its own deadline, at which it ends timed out with its ask. An ask is a request:
-  taken by reading it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its
+  consumer it is about, shows the act in its body and lists there each rule asked with the level it stood at (`asked`)
+  and the levels no rule allowed (`lacking`), so an "always" may name a rule it asked; it is refused at once where no
+  taking group reads `gate.ask`. A held message remembers what its ask approved, each rule at its level and each level,
+  and is asked only what is new, such as a rule that now stands at another level too; a request held is asked no longer
+  than its own deadline, at which it ends timed out with its ask, taken or not. An ask is a request: taken by reading
+  it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its
   held message's end, its taker is told. A timer is judged again when it fires; one refused then, or read by no one, is
   told to its sender as refused, as is a held message released to no reader. A sender that withdraws what it left
   waiting (a request, a held message, a timer) is told it ended. Expiry comes first: a request past its deadline that no
@@ -106,8 +107,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   request it took is interrupted, its asker told; anything else has a decision saying `interrupted` that names the
   group in its reason. The kernel announces each take that went, `kernel.interrupted` about no consumer, `re` the
   message and `group` the group it was taken from, for whoever puts the work on the bus again (JetStream's `Term` and
-  its advisory); takes that go together (every one at an open, every one a consumer or a handle held as it went) are
-  each announced, so a request whose takes in two groups go together is announced for each. A take of a request that
+  its advisory); takes that go together (every one at an open, every one a consumer and its helpers or a handle held as
+  they went, every one whose lease lapsed by one tick) are gathered before any request ends, and each announced, so a
+  request whose takes in two groups go together is announced for each. A take of a request that
   ended first ends with nothing more: its taker was told. A lapse comes first: a renewal, an acknowledgement or a
   give-back that reaches a take past its lease ahead of the tick finds it interrupted, as the tick would have left it,
   and neither revives it, answers it nor puts it back. A sender may attach a live object to a message (`Attachments.cs`;
@@ -123,7 +125,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   step (`State.Calls`) and, as the request's answer or the kernel's word on it is written about the caller, gives it to
   the call and to no read, so a caller needs no loop; the loop completes the call (`Waits.cs`) once that batch is in the
   record. A call on a message that asks nothing (a verb asks nothing, whatever its flag) and is scheduled for later (a
-  timer) answers at once, and a later refusal of it is the caller's to read. A request's take hands its reader a token
+  timer) answers at once, and a later refusal of it is the caller's to read. A call on a verb ends with what it made (a
+  new consumer's id, say), carried out at once or released by its ask. A request's take hands its reader a token
   that the end of its request without that reader's answer fires (its asker's withdrawal or end, or another taker's
   answer), and the notice of it is the take's, no read's and no call's: a caller that took its own broadcast in one
   group, answered by another group, has its call end with that answer. A call's cancel sends its consumer's own

@@ -51,32 +51,39 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A consumer ends, and with it its helpers, the rules it set, its calls (interrupted), its takes (interrupted and announced, since its act may
-    /// have started), then the requests about it (their askers told it ended) and the requests it made (their takers told), what is about it, the groups it
-    /// joined and what it left waiting; then the kernel broadcasts the end (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason),
-    /// which <see cref="Kinds.Opened"/> marks.</summary>
+    /// <summary>A consumer ends, and with it its helpers, each before its parent: all of them first, then their calls (interrupted) and their takes, together
+    /// (interrupted and announced, since their acts may have started); then for each the rules it set, the requests about it (their askers told it ended) and
+    /// the requests it made (their takers told), what is about it, the groups it joined and what it left waiting; then the kernel broadcasts the end
+    /// (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason), which <see cref="Kinds.Opened"/> marks.</summary>
     static void End(State s, Changes x, long id, string? reason, DateTimeOffset now)
     {
-        foreach (var child in s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
-        Put(s, x, s.Consumers[id] with { Ended = now });
-        foreach (var rule in s.Conditions.All.Where(c => c.SetBy == id)) Remove(s, x, rule.Id, now);
-        foreach (var call in s.Calls.Where(p => p.Value == id).Select(p => p.Key).ToList())
+        var going = Family(s, id).ToList();
+        foreach (var gone in going) Put(s, x, s.Consumers[gone] with { Ended = now });
+        foreach (var call in s.Calls.Where(p => going.Contains(p.Value)).Select(p => p.Key).ToList())
         {
             s.Calls = s.Calls.Remove(call);
             x.Answers.Add(new Answer(call, null, Kinds.Interrupted, "its consumer ended", null));
         }
-        Abandon(s, x, [.. s.Takes.Values.Where(t => t.Taker == id).OrderBy(t => t.Receipt)], $"consumer {id}, its taker, ended", now);
-        foreach (var r in s.Requests.Values.Where(r => r.About == id || r.Asker == id).OrderBy(r => r.Seq).ToList())
+        Abandon(s, x, [.. s.Takes.Values.Where(t => going.Contains(t.Taker)).OrderBy(t => t.Receipt)], $"its taker ended with consumer {id}", now);
+        foreach (var gone in going)
         {
-            Close(s, x, r.Seq, now);
-            if (r.Asker != id) TellAsker(s, x, Kinds.Ended, r, now);
+            foreach (var rule in s.Conditions.All.Where(c => c.SetBy == gone)) Remove(s, x, rule.Id, now);
+            foreach (var r in s.Requests.Values.Where(r => r.About == gone || r.Asker == gone).OrderBy(r => r.Seq).ToList())
+            {
+                Close(s, x, r.Seq, now);
+                TellAsker(s, x, Kinds.Ended, r, now);
+            }
+            s.Lanes = s.Lanes.Remove(new Reading(null, gone));
+            s.Joined = s.Joined.Remove(gone);
+            foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == gone).ToList()) Drop(s, x, waiting, "cancelled", now, "its sender ended");
+            if (reason is not null)
+                Emit(s, x, new Message(Kinds.ConsumerEnded, Itself) { Attrs = Attrs.None.With("consumer", gone).With("reason", reason) }, now);
         }
-        s.Lanes = s.Lanes.Remove(new Reading(null, id));
-        s.Joined = s.Joined.Remove(id);
-        foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == id).ToList()) Drop(s, x, waiting, "cancelled", now, "its sender ended");
-        if (reason is not null)
-            Emit(s, x, new Message(Kinds.ConsumerEnded, Itself) { Attrs = Attrs.None.With("consumer", id).With("reason", reason) }, now);
     }
+
+    /// <summary>A live consumer and its live helpers, each helper before its parent.</summary>
+    static IEnumerable<long> Family(State s, long id) =>
+        s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList().SelectMany(child => Family(s, child)).Append(id);
 
     /// <summary>A consumer's attributes, replaced whole. What they mean is their setter's; the kernel only lets rules compare them.</summary>
     static (long?, string?) SetAttrs(State s, Changes x, JsonObject b)

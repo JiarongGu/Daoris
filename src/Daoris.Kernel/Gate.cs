@@ -38,8 +38,8 @@ public sealed record Condition(long Id, Effect Effect, Match Match)
 
 public enum Judged { Allowed, Asked, Denied }
 
-/// <summary>What one ask lists: every rule asked and the levels of the chain they stood at, and the levels no rule allowed.</summary>
-public sealed record Asked(ImmutableArray<long> Rules, ImmutableArray<long> Lacking, ImmutableArray<long> At);
+/// <summary>What one ask lists: every rule asked, each with the level of the chain it stood at, and the levels no rule allowed.</summary>
+public sealed record Asked(ImmutableArray<(long Rule, long Level)> Rules, ImmutableArray<long> Lacking);
 
 /// <summary>What the gate said: allowed, asked (one ask, through `gate.ask`), or denied; the rules that decided; the tests it could not evaluate; and how long
 /// the strictest ask may wait.</summary>
@@ -116,7 +116,7 @@ public static class Gate
         if (standing.Count == 0 && lacking.Count == 0) return new(Judged.Allowed, [.. allows.Distinct()], errors.ToImmutable());
         var rules = standing.Select(x => x.Rule).DistinctBy(c => c.Id).ToList();
         return new(Judged.Asked, [.. rules.Select(c => c.Id)], errors.ToImmutable(),
-            new Asked([.. rules.Select(c => c.Id)], [.. lacking], [.. standing.Select(x => x.Level).Distinct()]), rules.Select(c => c.AskFor).Min());
+            new Asked([.. standing.Select(x => (x.Rule.Id, x.Level)).Distinct()], [.. lacking]), rules.Select(c => c.AskFor).Min());
     }
 
     static List<Condition> InForce(Conditions all, Request r) => [.. all.For(r.Kind).Where(c => c.Expires is not { } end || end > r.Now)];

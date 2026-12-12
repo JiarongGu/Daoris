@@ -108,14 +108,41 @@ public sealed class CoreTests
         b.Policy(Rule(Effect.Ask, "note@1"), Rule(Effect.Ask, "note@1", new Test("msg.subject", Op.Eq, Value.Of("task-1"))));
         var sent = b.Send(a, Note(c));
         var ask = b.Asks.Single();
-        var open = b.S.Requests[ask.Seq];
-        Assert.Equal((2, a, a), (open.Asking.Length, open.AskedAt.Single(), open.Lacking.Single()));   // both rules where they stood, and the level nothing allowed
+        var rules = b.S.Conditions.All.Where(r => r.Effect == Effect.Ask).Select(r => r.Id).ToList();
+        Assert.Equal([$"{rules[0]}@{a}", $"{rules[1]}@{a}", $"@{a}"], Asked(ask));   // both rules where they stood, and the level nothing allowed
         Assert.Throws<InvalidOperationException>(() => b.Take(c, ask.Seq));   // read by the group that reads gate.ask: not c's to answer
         var taken = b.Take(b.Tester, ask.Seq);
         b.Ack(b.Tester, taken, Said("always"));
         Assert.Equal("released", b.Outcome(sent.Seq));
         Assert.Equal(Verdict.Denied, b.Ack(b.Tester, taken, Said("once")).Verdict);   // its take ended with its answer
         Assert.Equal(Verdict.Delivered, b.Send(a, Note(c)).Verdict);   // each rule and the lacking level granted, for exactly this act
+    }
+
+    [Fact]
+    public void A_rule_approved_at_one_level_is_asked_again_where_it_newly_stands_at_another()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1", new Test("consumer.flag", Op.Eq, Value.Of("x"))));
+        var parent = b.Start();
+        var helper = b.Start(from: parent);
+        b.SetAttrs(helper, new { flag = "x" });
+        var sent = b.Send(helper, Note(parent)).Seq;
+        b.SetAttrs(parent, new { flag = "x" });   // the rule now stands at the parent's level too
+        b.Answer(b.Tester, b.Asks.Single().Seq, "once");
+        Assert.Equal("held", b.Outcome(sent));
+        Assert.Equal([$"{b.S.Conditions.All.Single(r => r.Effect == Effect.Ask).Id}@{parent}"], Asked(b.Asks.Last()));   // only what was not approved
+    }
+
+    [Fact]
+    public void A_call_on_an_open_ends_with_the_id_it_issued_whether_carried_out_at_once_or_released_by_its_ask()
+    {
+        var b = new Bench();
+        var a = b.Start();
+        var now = b.Step(new Command.Send(b.Tester, Verb(Kinds.ConsumerOpen, new { }), Call: true));
+        Assert.Equal(now.Sent!.Made, now.Answered!.Made);
+        var held = b.Step(new Command.Send(a, Verb(Kinds.ConsumerOpen, new { }), Call: true)).Sent!.Seq;
+        b.Answer(b.Tester, b.Asks.Single().Seq, "once");
+        Assert.Equal(a, b.S.Consumers[b.All.Answers.Single(x => x.Seq == held).Made!.Value].Parent);   // the one its release made, for its caller to attach
     }
 
     [Fact]

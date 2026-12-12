@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using static Daoris.Kernel.Tests.Bench;
 using Xunit;
@@ -126,9 +125,7 @@ public sealed class MicrokernelTests
 
         Assert.Equal(Verdict.Held, (await handleA.SendAsync(Note(c))).Verdict);
         var ask = await Next(root);
-        var body = JsonNode.Parse(ask.Message.Message.Body)!;
-        string Ids(string name) => string.Join(",", body[name]?.AsArray().Select(n => n!.GetValue<long>()) ?? []);
-        Assert.Equal((Kinds.Ask, $"{asked}", $"{a}", $"{a}"), (ask.Message.Message.Kind, Ids("rules"), Ids("levels"), Ids("lacking")));   // the rule, where it stood, and the level no rule allowed
+        Assert.Equal([$"{asked}@{a}", $"@{a}"], Asked(ask.Message));   // the rule, where it stood, and the level no rule allowed
         Assert.Equal(Verdict.Delivered, (await root.Acknowledge(ask.Receipt, Said("always", Rule(Effect.Allow, "note@1") with { Answers = asked }))).Verdict);
         Assert.Equal("note@1", (await Next(handleC)).Message.Message.Kind);
         Assert.Equal(Kinds.Released, (await Next(handleA)).Message.Message.Kind);

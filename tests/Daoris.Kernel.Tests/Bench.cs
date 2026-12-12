@@ -133,4 +133,11 @@ sealed class Bench
 
     /// <summary>The asks the kernel put, one for each holding.</summary>
     public IEnumerable<Stored> Asks => All.Messages.Where(m => m.Message.Kind == Kinds.Ask);
+
+    /// <summary>What an ask's body asks: each rule at the level it stood at (`rule@level`), then each level no rule allowed (`@level`).</summary>
+    public static string[] Asked(Stored ask)
+    {
+        var body = JsonNode.Parse(ask.Message.Body)!;
+        return [.. body["asked"]!.AsArray().Select(p => $"{p!["rule"]}@{p["level"]}"), .. body["lacking"]!.AsArray().Select(l => $"@{l}")];
+    }
 }

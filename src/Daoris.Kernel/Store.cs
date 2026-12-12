@@ -16,10 +16,10 @@ public sealed record DecisionRow(long Seq, DateTimeOffset At, string Outcome, Im
 public sealed record Row(long Seq, int Attempts = 0, DateTimeOffset? NextAt = null);
 
 /// <summary>A request not yet ended: who asked (none where it is the kernel's ask); the consumer it is about, if any; its read position; by when it must be
-/// taken; for an ask, the message it holds, the rules it asks and the levels of the chain they stood at, and the levels no rule allowed; and whether a take
-/// holds it (its act started, so its deadline no longer ends it, and a restart or a taker's going interrupts it; untaken once no take holds it).</summary>
+/// taken; for an ask, the message it holds, the rules it asks, each with the level of the chain it stood at, and the levels no rule allowed; and whether a
+/// take holds it (its act started, so its deadline no longer ends it, and a restart or a taker's going interrupts it; untaken once no take holds it).</summary>
 public sealed record OpenRequest(long Seq, long? Asker, long? About, long Pos, string Subject, DateTimeOffset Deadline, long? Holds = null,
-    ImmutableArray<long> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, ImmutableArray<long> AskedAt = default);
+    ImmutableArray<(long Rule, long Level)> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false);
 
 /// <summary>What one batch writes, in one transaction: the facts (messages and decisions) and the kernel's state beside them; and, in memory only for the
 /// loop once the batch is in the record, the calls it ended, the takes whose tokens fire and the takes it ended.</summary>
@@ -123,7 +123,7 @@ public sealed class SqliteStore : IStore
         CREATE TABLE IF NOT EXISTS groups (name TEXT PRIMARY KEY, kinds TEXT NOT NULL, watches INTEGER NOT NULL, lim INTEGER NOT NULL, lease INTEGER NOT NULL,
           cursor INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
-          deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL, asked_at TEXT NOT NULL);
+          deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
           taker INTEGER NOT NULL, until INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS given_back (grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempts INTEGER NOT NULL, retry INTEGER,
@@ -148,9 +148,9 @@ public sealed class SqliteStore : IStore
                 });
             var groups = Rows("SELECT name, kinds, watches, lim, lease, cursor FROM groups", r => new Group(r.GetString(0),
                 [.. JsonSerializer.Deserialize<string[]>(r.GetString(1))!], r.GetInt64(2) != 0, (int)r.GetInt64(3), TimeSpan.FromMilliseconds(r.GetInt64(4)), r.GetInt64(5)));
-            var requests = Rows("SELECT seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken, asked_at FROM requests", r => new OpenRequest(
-                r.GetInt64(0), N(r, 1), N(r, 2), r.GetInt64(3), r.GetString(4), Time(r.GetInt64(5)), N(r, 6), [.. JsonSerializer.Deserialize<long[]>(r.GetString(7))!],
-                [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetInt64(9) != 0, [.. JsonSerializer.Deserialize<long[]>(r.GetString(10))!]));
+            var requests = Rows("SELECT seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken FROM requests", r => new OpenRequest(r.GetInt64(0),
+                N(r, 1), N(r, 2), r.GetInt64(3), r.GetString(4), Time(r.GetInt64(5)), N(r, 6), [.. JsonSerializer.Deserialize<long[][]>(r.GetString(7))!.Select(p => (p[0], p[1]))],
+                [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetInt64(9) != 0));
             // a take as it was made (a renewal writes nothing), whether its message is a request read from the message
             var takes = Rows("SELECT t.receipt, t.taker, t.grp, t.pos, t.seq, m.request, t.attempt, t.until FROM takes t JOIN messages m ON m.seq = t.seq", r => new Take(
                 r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5) != 0, (int)r.GetInt64(6), Time(r.GetInt64(7))));
@@ -203,12 +203,11 @@ public sealed class SqliteStore : IStore
                     ("$kinds", JsonSerializer.Serialize(g.Kinds.ToArray())), ("$watches", g.Watches ? 1 : 0), ("$lim", g.Limit), ("$lease", (long)g.Lease.TotalMilliseconds),
                     ("$cursor", g.Cursor));
             foreach (var o in c.Opened)
-                Exec(tx, "INSERT OR REPLACE INTO requests(seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken, asked_at) "
-                    + "VALUES ($seq,$asker,$about,$pos,$subject,$deadline,$holds,$asking,$lacking,$taken,$at)",
+                Exec(tx, "INSERT OR REPLACE INTO requests(seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken) "
+                    + "VALUES ($seq,$asker,$about,$pos,$subject,$deadline,$holds,$asking,$lacking,$taken)",
                     ("$seq", o.Seq), ("$asker", o.Asker), ("$about", o.About), ("$pos", o.Pos), ("$subject", o.Subject), ("$deadline", Ms(o.Deadline)),
-                    ("$holds", o.Holds), ("$asking", JsonSerializer.Serialize(o.Asking.IsDefault ? [] : o.Asking.ToArray())),
-                    ("$lacking", JsonSerializer.Serialize(o.Lacking.IsDefault ? [] : o.Lacking.ToArray())), ("$taken", o.Taken ? 1 : 0),
-                    ("$at", JsonSerializer.Serialize(o.AskedAt.IsDefault ? [] : o.AskedAt.ToArray())));
+                    ("$holds", o.Holds), ("$asking", JsonSerializer.Serialize((o.Asking.IsDefault ? [] : o.Asking).Select(p => new[] { p.Rule, p.Level }))),
+                    ("$lacking", JsonSerializer.Serialize(o.Lacking.IsDefault ? [] : o.Lacking.ToArray())), ("$taken", o.Taken ? 1 : 0));
             foreach (var seq in c.Closed) Exec(tx, "DELETE FROM requests WHERE seq=$seq", ("$seq", seq));
             var (taken, untaken) = (c.Taken.Where(t => t.Group is not null).ToList(), c.Untaken.Where(t => t.Group is not null));   // a group's: the record's
             foreach (var t in taken)   // each receipt is made once and ended once, so the takes made go in before the takes ended go out

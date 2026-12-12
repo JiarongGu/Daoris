@@ -57,7 +57,8 @@ public sealed class State
     public long LastTake { get; set; }
     public Dictionary<long, Stored> Held { get; } = [];
     public Dictionary<long, Stored> Timers { get; } = [];
-    /// <summary>What each waiting message's asks already approved (`rule:&lt;id&gt;`, `level:&lt;consumer&gt;`): judged again, it is asked only what is new.</summary>
+    /// <summary>What each waiting message's asks already approved (`&lt;rule&gt;@&lt;level&gt;`, and `@&lt;level&gt;` for a level no rule allowed): judged again,
+    /// it is asked only what is new.</summary>
     public Dictionary<long, HashSet<string>> Approved { get; } = [];
     /// <summary>The waiting messages a live object goes beside, so each is checked again for its one possible reader when it is admitted: in memory only, as the
     /// objects are, and kept by the loop as it was before a batch the record refuses.</summary>
@@ -110,10 +111,10 @@ public sealed class State
         return false;
     }
 
-    /// <summary>When something next falls due: a timer, the deadline of a request no one has taken, a take's lease, a rule's end (a tick settles each of
-    /// these, so one past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
+    /// <summary>When something next falls due: a timer, the deadline of a request no one has taken (a held one's among them), a take's lease, a rule's end (a
+    /// tick settles each of these, so one past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
     public DateTimeOffset? NextDue(DateTimeOffset now) => Timers.Values.Select(t => t.Message.Due)
-        .Concat(Requests.Values.Where(r => !r.Taken).Select(r => (DateTimeOffset?)r.Deadline))
+        .Concat(Requests.Values.Where(r => !r.Taken).Select(r => (DateTimeOffset?)r.Deadline)).Concat(Held.Values.Select(h => h.Message.Deadline))
         .Concat(Takes.Values.Select(t => (DateTimeOffset?)t.Until))
         .Concat(Conditions.All.Select(c => c.Expires))
         .Concat(Lanes.Values.SelectMany(l => l.Values).Select(r => r.NextAt).Where(t => t > now))
@@ -206,12 +207,12 @@ public static partial class Core
     }
 
     /// <summary>A call on a send waits where something about it is still to come (an open request, a held message, a request not yet due); else it ends at
-    /// once, with this: refused (denied, unread, or a resend of a key already used), or gone where it asks nothing.</summary>
+    /// once, with this: refused (denied, unread, or a resend of a key already used), or gone where it asks nothing, with what a verb made.</summary>
     static Answer? Wait(State s, long from, Sent sent, long last)
     {
         if (sent.Verdict is Verdict.Denied or Verdict.Unread) return new(sent.Seq, null, Kinds.Refused, sent.Reason, null);
         if (sent.Seq <= last) return new(sent.Seq, null, Kinds.Refused, "a resend of a key already used is no call", null);
-        if (!Waiting(s, sent.Seq) && !s.Held.ContainsKey(sent.Seq)) return new(sent.Seq, null, null, null, null);
+        if (!Waiting(s, sent.Seq) && !s.Held.ContainsKey(sent.Seq)) return new(sent.Seq, null, null, null, null, sent.Made);
         s.Calls = s.Calls.SetItem(sent.Seq, from);
         return null;
     }
@@ -354,8 +355,7 @@ public static partial class Core
         foreach (var at in readers) Put(s, x, at, pos, new Row(st.Seq));
         if (m.Request)
         {
-            var open = new OpenRequest(st.Seq, st.From, m.About, pos, m.Subject, m.Deadline!.Value, ask is null ? null : m.Re, ask?.Rules ?? [], ask?.Lacking ?? [],
-                AskedAt: ask?.At ?? []);
+            var open = new OpenRequest(st.Seq, st.From, m.About, pos, m.Subject, m.Deadline!.Value, ask is null ? null : m.Re, ask?.Rules ?? [], ask?.Lacking ?? []);
             s.Requests[st.Seq] = open;
             x.Opened.Add(open);
         }
@@ -386,30 +386,31 @@ public static partial class Core
         Route(s, x, Record(s, x, null, m, now), [], now, "allowed", ask);
 
     /// <summary>A notice of the kernel's about a message (its Re), about one consumer, written only while that consumer lives.</summary>
-    static void Tell(State s, Changes x, string kind, long? about, string subject, long re, DateTimeOffset now)
+    static void Tell(State s, Changes x, string kind, long? about, string subject, long re, DateTimeOffset now, long? made = null)
     {
-        if (about is { } id && s.Live(id)) Told(s, x, Record(s, x, null, new Message(kind, subject) { About = id, Re = re }, now), kind, now);
+        if (about is { } id && s.Live(id)) Told(s, x, Record(s, x, null, new Message(kind, subject) { About = id, Re = re }, now), kind, now, made);
     }
 
     /// <summary>The kernel's word on a request, or its answer, about one consumer: its call's where it calls on the request, read by no read; else a row of
     /// what is about it.</summary>
-    static Sent Told(State s, Changes x, Stored st, string? word, DateTimeOffset now) =>
-        Called(s, x, st, word) ? Fact(x, st.Seq, now, "allowed", Verdict.Delivered) : Route(s, x, st, [], now, "allowed");
+    static Sent Told(State s, Changes x, Stored st, string? word, DateTimeOffset now, long? made = null) =>
+        Called(s, x, st, word, made) ? Fact(x, st.Seq, now, "allowed", Verdict.Delivered) : Route(s, x, st, [], now, "allowed");
 
     /// <summary>Whether a message about one consumer, the kernel's word on a request or its answer, is that consumer's call on the request, which ends with it
-    /// save at the release of what still waits. A taker's notice is never a call's: its take's (<see cref="Close"/>).</summary>
-    static bool Called(State s, Changes x, Stored st, string? word)
+    /// (and what a verb released made) save at the release of what still waits. A taker's notice is never a call's: its take's (<see cref="Close"/>).</summary>
+    static bool Called(State s, Changes x, Stored st, string? word, long? made)
     {
         if (st.Message is not { About: { } about, Re: { } re } || !s.Calls.TryGetValue(re, out var caller) || caller != about) return false;
         if (word != Kinds.Released || !Waiting(s, re))
         {
             s.Calls = s.Calls.Remove(re);
-            x.Answers.Add(new Answer(re, word is null ? st : null, word, null, null));
+            x.Answers.Add(new Answer(re, word is null ? st : null, word, null, null, made));
         }
         return true;
     }
 
-    static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now) => Tell(s, x, kind, about.From, about.Message.Subject, about.Seq, now);
+    static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, long? made = null) =>
+        Tell(s, x, kind, about.From, about.Message.Subject, about.Seq, now, made);
 
     static void TellAsker(State s, Changes x, string kind, OpenRequest r, DateTimeOffset now) => Tell(s, x, kind, r.Asker, r.Subject, r.Seq, now);
 
@@ -423,19 +424,19 @@ public static partial class Core
     // ---- asks: a held message, put in one `gate.ask`; released once its taker allows it, refused if it refuses ----
 
     /// <summary>A message held by one `gate.ask`, whose body shows the act (its kind, the consumer it is about, its subject, its sender, the attributes the gate
-    /// read and its body) and what is asked of it: the rules asked, the levels they stood at and the levels no rule allowed, so its reader may name an asked
-    /// rule in an "always".</summary>
+    /// read and its body) and what is asked of it: each rule asked with the level it stood at (`asked`), and the levels no rule allowed (`lacking`), so its
+    /// reader may name an asked rule in an "always".</summary>
     static Sent Hold(State s, Changes x, Stored st, Decision d, DateTimeOffset now)
     {
         if (!s.Taking(Kinds.Ask).Any()) return Drop(s, x, st, "denied", now, $"it is asked and no taking group reads {Kinds.Ask}", d.By);
         s.Held[st.Seq] = st;
         var sent = Fact(x, st.Seq, now, "held", Verdict.Held, d.By);
         var m = st.Message;
-        static JsonArray Ids(ImmutableArray<long> ids) => new([.. ids.Select(id => (JsonNode?)id)]);
         var shown = new JsonObject
         {
             ["kind"] = m.Kind, ["about"] = m.About, ["subject"] = m.Subject, ["from"] = st.From, ["attrs"] = JsonNode.Parse(Facts(s, m).ToJson()), ["body"] = m.Body,
-            ["rules"] = Ids(d.Ask!.Rules), ["levels"] = Ids(d.Ask.At), ["lacking"] = Ids(d.Ask.Lacking),
+            ["asked"] = new JsonArray([.. d.Ask!.Rules.Select(p => (JsonNode?)new JsonObject { ["rule"] = p.Rule, ["level"] = p.Level })]),
+            ["lacking"] = new JsonArray([.. d.Ask.Lacking.Select(l => (JsonNode?)l)]),
         }.ToJsonString();
         var held = Attrs.None.With("held.kind", m.Kind).With("held.from", st.From!.Value);
         if (m.About is { } about) held = held.With("held.about", about);
@@ -466,7 +467,7 @@ public static partial class Core
             return sent;
         }
         if (!s.Approved.TryGetValue(held, out var approved)) s.Approved[held] = approved = [];
-        approved.UnionWith(open.Asking.Select(r => $"rule:{r}").Concat(open.Lacking.Select(l => $"level:{l}")));
+        approved.UnionWith([.. open.Asking.Select(p => Approval(p.Rule, p.Level)), .. open.Lacking.Select(l => Approval(null, l))]);
         if (answer == "always") Always(s, x, st, open, waiting, carried);
         Release(s, x, waiting, now);
         return sent;
@@ -481,11 +482,11 @@ public static partial class Core
         catch (FormatException e) { return (null, $"the rule does not read: {e.Message}"); }
         if (Gate.Validate(rule) is { Length: > 0 } errors) return (null, string.Join("; ", errors));
         if (rule.Effect != Effect.Allow) return (null, "an answer adds an allow, never a deny or an ask");
-        if (rule.Answers is { } a && !open.Asking.Contains(a)) return (null, "an answer's rule answers only a rule its ask asked");
+        if (rule.Answers is { } a && !open.Asking.Any(p => p.Rule == a)) return (null, "an answer's rule answers only a rule its ask asked");
         return (rule, null);
     }
 
-    /// <summary>"Always": the rule the answer carries, or else a grant discharging each rule its ask asked at each level it stood at, and the exact act for each
+    /// <summary>"Always": the rule the answer carries, or else a grant discharging each rule its ask asked at the level it stood at, and the exact act for each
     /// level no rule allowed, all for the same sender. Each is set by the answerer, so an allow among them counts as far as the answerer holds the act.</summary>
     static void Always(State s, Changes x, Stored answer, OpenRequest open, Stored waiting, Condition? carried)
     {
@@ -497,9 +498,8 @@ public static partial class Core
             return;
         }
         var sender = waiting.From!.Value;
-        foreach (var asked in open.Asking)
-            foreach (var level in open.AskedAt)
-                Add(s, x, new Condition(++s.LastCondition, Effect.Allow, Exactly(s, waiting.Message, level, sender)) { Answers = asked, SetBy = by, Origin = origin });
+        foreach (var (asked, level) in open.Asking)
+            Add(s, x, new Condition(++s.LastCondition, Effect.Allow, Exactly(s, waiting.Message, level, sender)) { Answers = asked, SetBy = by, Origin = origin });
         foreach (var level in open.Lacking)
             Add(s, x, new Condition(++s.LastCondition, Effect.Allow, Exactly(s, waiting.Message, level, sender)) { SetBy = by, Origin = origin });
     }
@@ -532,7 +532,7 @@ public static partial class Core
             return;
         }
         var sent = Pass(s, x, st, d.By, now, "released");
-        Notify(s, x, sent.Verdict is Verdict.Denied or Verdict.Unread ? Kinds.Refused : Kinds.Released, st, now);
+        Notify(s, x, sent.Verdict is Verdict.Denied or Verdict.Unread ? Kinds.Refused : Kinds.Released, st, now, sent.Made);
     }
 
     /// <summary>The part of an ask a waiting message's asks have not approved yet, none where they approved it all.</summary>
@@ -540,9 +540,12 @@ public static partial class Core
     {
         if (d.Ask is not { } ask) return d;
         var approved = s.Approved.GetValueOrDefault(seq) ?? [];
-        var fresh = ask with { Rules = [.. ask.Rules.Where(r => !approved.Contains($"rule:{r}"))], Lacking = [.. ask.Lacking.Where(l => !approved.Contains($"level:{l}"))] };
+        var fresh = new Asked([.. ask.Rules.Where(p => !approved.Contains(Approval(p.Rule, p.Level)))], [.. ask.Lacking.Where(l => !approved.Contains(Approval(null, l)))]);
         return d with { Ask = fresh.Rules.Length + fresh.Lacking.Length > 0 ? fresh : null };
     }
+
+    /// <summary>What an answer approves, one at a time: a rule at the level it stood at, or a level no rule allowed.</summary>
+    static string Approval(long? rule, long level) => $"{rule}@{level}";
 
     /// <summary>Expiry comes first: a request waiting (held, or a timer) whose deadline has passed ends timed out, its sender told, whatever reaches it
     /// first (its release, a late tick, its withdrawal).</summary>
@@ -609,7 +612,8 @@ public static partial class Core
         }
         foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
             if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
-        foreach (var take in s.Takes.Values.Where(t => t.Until <= now).OrderBy(t => t.Receipt).ToList()) Current(s, x, take.Taker, take.Receipt, now);   // lapsed
+        foreach (var held in s.Held.Values.Where(h => h.Message.Deadline <= now).OrderBy(h => h.Seq).ToList()) Lapsed(s, x, held, now);   // its ask taken, its own deadline runs
+        Abandon(s, x, [.. s.Takes.Values.Where(t => t.Until <= now).OrderBy(t => t.Receipt)], "its lease lapsed", now);   // the leases that lapsed, together
         foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Remove(s, x, c.Id, now);
     }
 

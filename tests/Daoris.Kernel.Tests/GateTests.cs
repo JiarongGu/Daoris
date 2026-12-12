@@ -50,7 +50,7 @@ public sealed class GateTests
         var b = C(Effect.Ask) with { AskFor = TimeSpan.FromMinutes(5) };
         var own = C(Effect.Ask);
         var d = Decide(R(), [C(Effect.Allow), a, b, own]);
-        Assert.Equal((Judged.Asked, $"{a.Id} {b.Id} {own.Id}", 7L), (d.Judged, string.Join(' ', d.Ask!.Rules), d.Ask.At.Single()));
+        Assert.Equal((Judged.Asked, $"{a.Id}@7 {b.Id}@7 {own.Id}@7"), (d.Judged, string.Join(' ', d.Ask!.Rules.Select(p => $"{p.Rule}@{p.Level}"))));
         Assert.Equal(TimeSpan.FromMinutes(5), d.AskFor);
     }
 
