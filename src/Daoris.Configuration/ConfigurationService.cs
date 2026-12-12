@@ -17,6 +17,9 @@ public sealed class ConfigurationService
     /// the sentence.</summary>
     public const string Prepare = "config.session.prepare@1", Release = "config.session.release@1", Prepared = "config.session.prepared@1",
         Released = "config.session.released@1", Refused = "config.refused@1";
+    /// <summary>The requests slice 8 serves, write and explain: declared with the group now, since a group's kinds never change under its name, and refused
+    /// until then.</summary>
+    public const string Write = "config.write@1", Explain = "config.explain@1";
 
     /// <summary>What every ask is answered with until then.</summary>
     public const string Later = "asks come later: until then configuration answers every ask no";
@@ -40,7 +43,7 @@ public sealed class ConfigurationService
     /// refuses, or a lease Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock)
     {
-        await handle.DeclareAndJoinAsync(Requests, ["config.session.*"], 1, lease).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Requests, ["config.session.*", Write, Explain], 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], 1, lease).ConfigureAwait(false);
         var folder = $"{home.TrimEnd('/')}/{Scope.Folder}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);

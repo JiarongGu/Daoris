@@ -16,10 +16,12 @@ by their attributes.
 
 ## Its shape
 - **One service.** A charter member, configuration's consumer, reads the kinds it serves through a group of its own,
-  `config` (note 40), each kind coming with the slice that serves it (`config.session.*` with slice 4, `config.write@1`
-  with slice 8); never `config.*`, which would match what configuration itself sends (`config.loaded@1`,
-  `config.ask@1`). It opens every session's consumer, sets its attributes, registers the rules its settings compile to,
-  and joins each session to the groups it serves. The runtime asks it for a session; nothing else reads the settings.
+  `config` (note 40): `config.session.*`, `config.write@1` and `config.explain@1`, all declared at slice 4, since a
+  group's kinds never change under its name, and each served by its slice (the sessions' by slice 4, write and explain
+  by slice 8), refused with a sentence until then; never `config.*`, which would match what configuration itself
+  sends (`config.loaded@1`, `config.ask@1`). It opens every session's consumer, sets its attributes, registers the
+  rules its settings compile to, and joins each session to the groups it serves. The runtime asks it for a session;
+  nothing else reads the settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
   role, each key's origin), the compiler (a profile into one rule set) and the charter (fixed) are functions with no
   bus, tested alone.
@@ -160,14 +162,14 @@ comes (the runtime, layer 3), as Hal's did.
    and leaves out a file named as no scope's is; every ask `config.asks` takes is answered `refuse` (`config.answer@1`,
    its text saying asks come later), so the held message's maker is told `kernel.refused`, until slice 7.
 4. Prepare and release: the consumer per attempt, its attributes, the open profile's rule set, its id in the reply.
-   Built 2026-12-13: `Sessions` and `Compiler` in `Daoris.Configuration`, and the group `config` on
-   `config.session.*`; any other request it reads is refused `config.refused@1`. The compiler holds so far what the
+   Built 2026-12-13: `Sessions` and `Compiler` in `Daoris.Configuration`, and the group `config` on all its kinds;
+   any other request than a prepare or a release is refused `config.refused@1`. The compiler holds so far what the
    defaults need: `full` an allow of everything else, `restricted` nothing, so a restricted profile registers no set;
    the doors come with slice 5.
 5. Doors in full and restricted mode; a restricted session's ask refused.
 6. A change while running.
 7. Asks to root, and "always".
-8. Write and explain, for the window and the assistant.
+8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`).
 9. Queues.
 
 ## Left out, and to whom
