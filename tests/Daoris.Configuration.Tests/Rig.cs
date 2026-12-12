@@ -1,0 +1,134 @@
+using System.Globalization;
+using System.Text.Json;
+using Daoris.Hal;
+using Daoris.Hal.Service;
+using Daoris.Kernel;
+using Daoris.Testing;
+using Xunit.Sdk;
+
+namespace Daoris.Configuration.Tests;
+
+/// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the runtime (layer 3,
+/// not built) whose messages pass as a member's do; its members attached by their ids in the charter's order, as the surface attaches them: the Hal service
+/// over the platform's stand-ins, then configuration over Daoris's home in them, then the runtime's stand-in.</summary>
+sealed class Rig : IAsyncDisposable
+{
+    public const string Home = "/daoris";
+
+    static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "runtime")],
+        [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("runtime"))]))]);
+
+    readonly List<Task> runs = [];
+
+    Rig(MemoryFiles files)
+    {
+        Files = files;
+        Kernel = Microkernel.Open(Store, Clock, Charter, FakeClock.Retry, FakeClock.Lease);
+        (Hal, Config, Runtime) = (Kernel.Attach(Kernel.Members[0]), Kernel.Attach(Kernel.Members[1]), Kernel.Attach(Kernel.Members[2]));
+    }
+
+    public FakeClock Clock { get; } = new();
+    public Held Store { get; } = new(new SqliteStore(":memory:"));
+    public MemoryFiles Files { get; }
+    public Microkernel Kernel { get; }
+    public Handle Hal { get; }
+    public Handle Config { get; }
+    public Handle Runtime { get; }
+
+    public static async Task<Rig> Open(MemoryFiles? files = null)
+    {
+        var rig = new Rig(files ?? new MemoryFiles());
+        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Files, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
+        rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock)).RunAsync());
+        return rig;
+    }
+
+    /// <summary>Daoris's home holding its settings folder and each file given by its name under the home.</summary>
+    public static async Task<MemoryFiles> Holding(params IEnumerable<(string Name, byte[] Content)> settings)
+    {
+        var files = new MemoryFiles();
+        await files.CreateFolderAsync(FilePath.Parse(Home) / Scope.Folder);
+        foreach (var (name, content) in settings)
+        {
+            await files.CreateFolderAsync((FilePath.Parse(Home) / name).Parent!.Value);
+            await files.WriteWholeAsync(FilePath.Parse(Home) / name, content);
+        }
+        return files;
+    }
+
+    /// <summary>A request of the runtime's, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` a number), its
+    /// subject its session.</summary>
+    public Message Request(string kind, string attrs)
+    {
+        var named = attrs.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(a => a.Split('=', 2)).Where(a => a[1].Length > 0).ToList();
+        return new Message(kind, named.FirstOrDefault(a => a[0] == "session")?[1] ?? kind)
+        {
+            Request = true, Deadline = Clock.Now.AddHours(1),
+            Attrs = named.Aggregate(Attrs.None, (all, a) => a[0] == "attempt" ? all.With(a[0], int.Parse(a[1], CultureInfo.InvariantCulture)) : all.With(a[0], a[1])),
+        };
+    }
+
+    /// <summary>The runtime's call, and configuration's reply; the kernel's word instead fails the test, saying what it was.</summary>
+    public async Task<Message> Served(string kind, string attrs)
+    {
+        var answer = await Runtime.CallAsync(Request(kind, attrs)).WaitAsync(Patience.Token);
+        return answer.Reply?.Message ?? throw new XunitException($"{kind} was answered {answer.Word}: {answer.Reason}");
+    }
+
+    /// <summary>The runtime's call, withdrawn once configuration has taken it and before it answers: the take's commit is held while the withdrawal is asked,
+    /// so it is stepped first.</summary>
+    public async Task<Answer> Withdrawn(string kind, string attrs)
+    {
+        var taken = Store.Hold(c => c.Taken.Any(t => t.Taker == Config.Consumer));
+        var call = Runtime.CallAsync(Request(kind, attrs)).WaitAsync(Patience.Token);
+        if (await Task.WhenAny(taken, call) != taken) throw new XunitException($"{kind} was answered {(await call).Word} before configuration took it");
+        var seq = (await taken).Taken.First(t => t.Taker == Config.Consumer).Seq;
+        var withdrawing = Runtime.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = JsonSerializer.Serialize(new { seq }) });
+        Store.Go();
+        await withdrawing;
+        return await call;
+    }
+
+    /// <summary>The consumers configuration opened, in their order.</summary>
+    public List<Consumer> Opened() => [.. Store.Load().Consumers.Where(c => c.Parent == Config.Consumer).OrderBy(c => c.Id)];
+
+    /// <summary>Every message the record holds, in its order.</summary>
+    public List<Stored> Record() => [.. Enumerable.Range(1, (int)Store.Load().LastSeq).Select(seq => Store.Get(seq)!)];
+
+    public async ValueTask DisposeAsync()
+    {
+        await Runtime.DisposeAsync();
+        await Config.DisposeAsync();
+        await Hal.DisposeAsync();
+        await Task.WhenAll(runs).WaitAsync(Patience.Token);
+        await Kernel.DisposeAsync();
+        Store.Dispose();
+    }
+
+    /// <summary>The record, holding the first commit the one hold picks until the test lets it go, as a slow disk would: what is asked meanwhile is stepped
+    /// after it.</summary>
+    public sealed class Held(IStore inner) : IStore
+    {
+        readonly TaskCompletionSource<Changes> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly TaskCompletionSource go = new();
+        Func<Changes, bool>? which;
+
+        public Task<Changes> Hold(Func<Changes, bool> pick)
+        {
+            Volatile.Write(ref which, pick);
+            return reached.Task.WaitAsync(Patience.Token);
+        }
+
+        public void Go() => go.TrySetResult();
+
+        public void Commit(Changes changes)
+        {
+            if (Volatile.Read(ref which) is { } pick && pick(changes) && reached.TrySetResult(changes)) go.Task.Wait(Patience.Span);
+            inner.Commit(changes);
+        }
+
+        public Loaded Load() => inner.Load();
+        public Stored? Get(long seq) => inner.Get(seq);
+        public void Dispose() => inner.Dispose();
+    }
+}
