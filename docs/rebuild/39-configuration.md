@@ -59,9 +59,9 @@ by their attributes.
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
   empty for a file that does not exist yet) and the file's whole text as its body. The gate judges the sender, and
-  nothing else does. The hash is checked against the
-  file on disk now, not the one in force, so an edit on disk is never overwritten unseen, one the watch has yet to
-  report or one that does not parse; a stale hash is refused `config.refused@1` with a sentence naming the file's hash
+  nothing else does. The hash is checked against the file on disk now, not the one in force, so an edit on disk before
+  the write is not overwritten, one the watch has yet to report or one that does not parse; a save that lands between
+  the check and the write is lost. A stale hash is refused `config.refused@1` with a sentence naming the file's hash
   now, and a text that does not parse with the sentence a file's read gives, nothing written either way. Otherwise the
   file is written whole through the lease and configuration reloads, its cause the write and its sender, answering
   `config.written@1` with the revision then in force and whether the write is (`inForce`): one whose reload cannot read
@@ -77,7 +77,9 @@ by their attributes.
   is given from the settings in force, as prepare's reply says it but with no consumer, since explain opens none; each
   key's origin (`origins`, the file and the key's path in it, by the profile's names of its keys); the two hashes; and
   every file in force by the SHA-256 of its bytes, with the revision, as `config.loaded@1` tells them, so a writer knows
-  the hash it replaces. Rejected: a live session's consumer id, which explains only a place a session already runs
+  the hash it replaces. These are the hashes in force, while a write's stale refusal names the hash on disk: they
+  differ where an edit on disk does not parse or the watch has yet to report it, and a writer that means to replace it
+  sends again with the hash the refusal names. Rejected: a live session's consumer id, which explains only a place a session already runs
   at, while the window's settings and the assistant ask what a role would be given before any session runs there. A
   running session's consumer names the profile it is judged by (`profile`), which the answer's profile hash can be
   compared with, and `config.rejected@1` names a session a failed switch left on an older one.
@@ -177,8 +179,8 @@ sentence; the save's end is a change of its own, which reads again, so nothing r
 so refused keeps its cause, and the next reload that brings a change into force (the watch's report of the write's own
 change, once the file is let go) is told with it, so the record still says who. A watch that ends (its folder
 gone, or the system losing it; Hal records why, `watch.ended@1`) is told `config.rejected@1`, its subject the folder,
-and configuration serves on without a watch: an edit on disk no longer reloads until it starts again, though a grant's
-reload still reads the folder whole.
+and configuration serves on without a watch: an edit on disk no longer reloads until it starts again, though a write's
+or a grant's reload still reads the folder whole.
 
 Then each live session not resolved from the revision now in force is resolved again, at its role and place. Where
 its profile hash changed, configuration registers the new set if no live session carries it, sets the session's
@@ -278,7 +280,8 @@ project when a caller outside it comes (the runtime, layer 3, or the window), as
    message's maker is told `kernel.refused`, until slice 7.
 4. Prepare and release: the consumer per attempt, its attributes, the open profile's rule set, its id in the reply.
    Built 2026-12-13: `Sessions` and `Compiler` in `Daoris.Configuration`, and the group `config` on all its kinds;
-   any other request than a prepare or a release is refused `config.refused@1`. The compiler then held what the
+   a request of a kind configuration does not serve is refused `config.refused@1`, as writes and explains were until
+   slice 8. The compiler then held what the
    defaults need (`full` an allow of everything else, `restricted` nothing); the doors came with slice 5.
 5. Doors in full and restricted mode; a restricted session's ask refused. Built 2026-12-13: `Compiler` turns each
    declared door into one rule on its kind, an allow, an ask or a deny as its cell says, beside `full`'s allow of
