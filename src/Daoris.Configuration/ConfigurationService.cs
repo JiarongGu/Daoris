@@ -19,7 +19,12 @@ public sealed class ConfigurationService
     readonly Handle handle;
     readonly ILease lease;
 
-    ConfigurationService(Handle handle, ILease lease) => (this.handle, this.lease) = (handle, lease);
+    /// <summary>What was loaded, the files in force and their revision, for prepare (slice 4) to resolve a profile from and name in its reply.</summary>
+    readonly IReadOnlyList<SettingsFile> settings;
+    readonly string revision;
+
+    ConfigurationService(Handle handle, ILease lease, IReadOnlyList<SettingsFile> settings, string revision) =>
+        (this.handle, this.lease, this.settings, this.revision) = (handle, lease, settings, revision);
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its group declared, as at every
     /// start, and joined; its lease on the settings folder, which a first run makes; each settings file there read, one that does not parse told
@@ -36,14 +41,14 @@ public sealed class ConfigurationService
         try
         {
             if (await held.StatAsync("").ConfigureAwait(false) is null) await held.CreateFolderAsync().ConfigureAwait(false);
-            var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            var (settings, hashes) = (new List<SettingsFile>(), new SortedDictionary<string, string>(StringComparer.Ordinal));
             foreach (var path in await Listed(held).ConfigureAwait(false))
             {
                 var name = $"{Scope.Folder}/{path}";
                 if (Scope.Of(name) is not ({ } scope, var grants) || await held.ReadAsync(path).ConfigureAwait(false) is not { } bytes) continue;
                 try
                 {
-                    _ = SettingsFile.Read(bytes, scope, grants);
+                    settings.Add(SettingsFile.Read(bytes, scope, grants));
                     hashes[name] = Hashes.Of(bytes);
                 }
                 catch (FormatException e)
@@ -52,15 +57,16 @@ public sealed class ConfigurationService
                 }
             }
             var files = JsonSerializer.SerializeToUtf8Bytes(hashes);
-            await handle.SendAdmittedAsync(new Message(Loaded, Scope.Folder) { Body = $$"""{"revision":"{{Hashes.Of(files)}}","files":{{Encoding.UTF8.GetString(files)}}}""" })
+            var revision = Hashes.Of(files);
+            await handle.SendAdmittedAsync(new Message(Loaded, Scope.Folder) { Body = $$"""{"revision":"{{revision}}","files":{{Encoding.UTF8.GetString(files)}}}""" })
                 .ConfigureAwait(false);
+            return new ConfigurationService(handle, held, settings, revision);
         }
         catch
         {
             held.Dispose();
             throw;
         }
-        return new ConfigurationService(handle, held);
     }
 
     /// <summary>What the lease's folder holds, and what each folder in it holds, each path under it.</summary>
