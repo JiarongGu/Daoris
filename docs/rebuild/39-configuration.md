@@ -168,7 +168,9 @@ switch is one verb, so a session is on its old set until its switch is admitted 
 fails before the switch leaves its session as it was, on its old set, the set it registered retired; one after it (the
 old set's retirement, the given change's tell) leaves it on the new. Either is told `config.rejected@1` with its
 sentence, its subject the session, naming the profile the session is judged by; the files read stay in force, so later
-prepares resolve from them, and the next reload tries the switch again. Rejected: undoing the sessions already
+prepares resolve from them, and the next reload tries the switch again. A switch the kernel refuses because the
+session's consumer ended (a session may end itself; `Core.OnlyLiveAttrs`) forgets the session, as a release that finds
+its consumer ended does: its sets are retired where no one carries them, and nothing is told. Rejected: undoing the sessions already
 switched when a later one fails, which adds steps that can fail and leaves the new settings in force for no one; and
 stopping at the first failure, which leaves every later session on its old set for one session's refusal.
 

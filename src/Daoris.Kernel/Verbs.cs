@@ -12,8 +12,8 @@ public static partial class Core
     /// <summary>The longest a group's lease holds unrenewed, in milliseconds: a year.</summary>
     const long Year = 365L * 24 * 60 * 60 * 1000;
 
-    /// <summary>Why an end is refused where the consumer it names is not live: never opened, or ended already.</summary>
-    public const string OnlyLiveEnds = "only a live consumer ends";
+    /// <summary>Why an end, or a setting of attributes, is refused where the consumer it names is not live: never opened, or ended already.</summary>
+    public const string OnlyLiveEnds = "only a live consumer ends", OnlyLiveAttrs = "only a live consumer's attributes are set";
 
     static Sent Verb(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome)
     {
@@ -91,7 +91,7 @@ public static partial class Core
     /// <summary>A consumer's attributes, replaced whole. What they mean is their setter's; the kernel only lets rules compare them.</summary>
     static (long?, string?) SetAttrs(State s, Changes x, JsonObject b)
     {
-        if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, "only a live consumer's attributes are set");
+        if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, OnlyLiveAttrs);
         if (b["attrs"] is not JsonObject o) return (null, "attributes are a JSON object");
         Attrs attrs;
         try { attrs = Attrs.FromJson(o.ToJsonString()); }

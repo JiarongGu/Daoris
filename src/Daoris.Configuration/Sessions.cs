@@ -70,8 +70,8 @@ sealed class Sessions(Handle handle)
                     .With("profile", profile.ProfileHash);
                 if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
                 var open = new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" };
-                long id = 0;
-                await Carry(profile.ProfileHash, rules, async () => id = (await handle.SendAdmittedAsync(open).ConfigureAwait(false)).Made!.Value).ConfigureAwait(false);
+                var opened = await Carry(profile.ProfileHash, rules, open).ConfigureAwait(false);
+                var id = opened.Verdict == Verdict.Admitted ? opened.Made!.Value : throw Refused(open, opened);
                 live[key] = consumers[id] = session = new(role, place, attrs, !rules.IsEmpty, Given.Of(id, profile, revision));
             }
             catch (Exception e)
@@ -90,7 +90,8 @@ sealed class Sessions(Handle handle)
     /// attributes whole (the one switch: its next message is judged by the new set, never by both and never by neither), then the old set retired where no
     /// live session carries it any more. Where its given hash changed, its consumer is told `config.given.changed@1`, what it is given now; that registers no
     /// rule. A step that fails is told `config.rejected@1` (its subject the session, its text the sentence, naming the profile it is judged by): one before
-    /// the switch leaves the session as it was, on its old set, the set it registered retired, for the next reload to switch again.</summary>
+    /// the switch leaves the session as it was, on its old set, the set it registered retired, for the next reload to switch again. A switch refused
+    /// because the session's consumer ended (it may end itself) forgets the session, as its release would, and tells nothing.</summary>
     public async Task ReloadAsync(IReadOnlyList<SettingsFile> settings, string revision)
     {
         foreach (var (key, was) in live.Where(s => s.Value.Given.Revision != revision).ToList())
@@ -103,7 +104,12 @@ sealed class Sessions(Handle handle)
                     Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = Given.Of(was.Consumer, profile, revision),
                 };
                 var attrs = new Message(Kinds.ConsumerAttrs, key.Session) { Body = $$"""{"consumer":{{was.Consumer}},"attrs":{{now.Attrs.ToJson()}}}""" };
-                if (now.Profile != was.Profile) await Carry(now.Profile, rules, () => handle.SendAdmittedAsync(attrs)).ConfigureAwait(false);
+                if (now.Profile != was.Profile && await Carry(now.Profile, rules, attrs).ConfigureAwait(false) is { Verdict: not Verdict.Admitted } refused)
+                {
+                    if (refused.Reason != Core.OnlyLiveAttrs) throw Refused(attrs, refused);
+                    await Forget(key).ConfigureAwait(false);
+                    continue;
+                }
                 live[key] = consumers[was.Consumer] = now;
                 if (now.Profile != was.Profile && was.Ruled && !Carried(was.Profile)) await Retire(was.Profile).ConfigureAwait(false);
                 if (now.Given.GivenHash != was.Given.GivenHash)
@@ -114,24 +120,27 @@ sealed class Sessions(Handle handle)
             {
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, key.Session)
                 {
-                    Text = $"session {key.Session}'s settings are not all in force: {e.Message}; it is judged by profile {live[key].Profile}",
+                    Text = $"session {key.Session}'s settings are not all in force: {e.Message}; "
+                        + (live.TryGetValue(key, out var s) ? $"it is judged by profile {s.Profile}" : "it is forgotten"),
                 }).ConfigureAwait(false);
             }
     }
 
-    /// <summary>A profile's set registered where it holds a rule and no live session carries it, then the step that makes a session carry it; a step that
-    /// fails retires the set it registered, and throws.</summary>
-    async Task Carry(string profile, ImmutableArray<Condition> rules, Func<Task> step)
+    /// <summary>A profile's set registered where it holds a rule and no live session carries it, then the act that makes a session carry it, sent; an act
+    /// refused, or one that throws, retires the set it registered.</summary>
+    async Task<Sent> Carry(string profile, ImmutableArray<Condition> rules, Message act)
     {
         var registers = !rules.IsEmpty && !Carried(profile);
         if (registers) await Register(Origin(profile), rules).ConfigureAwait(false);
-        try { await step().ConfigureAwait(false); }
-        catch
+        Sent? sent = null;
+        try { return sent = await handle.SendAsync(act).ConfigureAwait(false); }
+        finally
         {
-            if (registers) await Retire(profile).ConfigureAwait(false);
-            throw;
+            if (registers && sent?.Verdict != Verdict.Admitted) await Retire(profile).ConfigureAwait(false);
         }
     }
+
+    static InvalidOperationException Refused(Message act, Sent sent) => new($"{act.Kind} was refused: {sent.Reason}");
 
     /// <summary>A release: the attempt's consumer ended, and its profile's set retired where no live session carries it now; a verb the kernel refuses is
     /// answered refused with its sentence.</summary>
@@ -165,6 +174,13 @@ sealed class Sessions(Handle handle)
             .ConfigureAwait(false);
         if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
             throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
+        await Forget(key).ConfigureAwait(false);
+    }
+
+    /// <summary>The attempt forgotten, and its profile's set retired where no live session carries it now.</summary>
+    async Task Forget((string Session, double Attempt) key)
+    {
+        var session = live[key];
         live.Remove(key);
         consumers.Remove(session.Consumer);
         if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);
