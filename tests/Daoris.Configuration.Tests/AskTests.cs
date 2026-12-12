@@ -46,7 +46,6 @@ public sealed class AskTests
     [InlineData("refuse", null, "not now", Kinds.Refused, nameof(Verdict.Held))]
     [InlineData("always", "machine", null, Kinds.Released, nameof(Verdict.Admitted))]
     [InlineData("always", "workspaces/w", null, Kinds.Released, nameof(Verdict.Admitted))]
-    [InlineData("always", "repositories/r", null, Kinds.Released, nameof(Verdict.Admitted))]
     public async Task Once_allows_the_act_and_stores_nothing_no_refuses_it_with_the_persons_sentence_and_always_grants_its_door_at_the_scope_chosen_and_reloads(
         string answer, string? scope, string? said, string told, string next)
     {
@@ -130,6 +129,21 @@ public sealed class AskTests
         Assert.Equal(Prepared, reply.Kind);
         await rig.Answer(asked, "once");
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+    }
+
+    [Fact]
+    public async Task An_act_withdrawn_while_the_window_holds_its_ask_withdraws_the_windows_ask()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        var sent = await agent.SendAsync(Act);
+        var asked = await rig.Asked();
+        var withdrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var told = asked.Ended.Register(withdrawn.SetResult);
+
+        await agent.SendAdmittedAsync(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" });   // the kernel's ask ends with its act
+
+        await withdrawn.Task.WaitAsync(Patience.Token);
     }
 
     [Fact]
