@@ -563,22 +563,26 @@ public static partial class Core
 
     // ---- time ----
 
-    /// <summary>What has fallen due, first in every step, so expiry and lapse come before anything that would reach them: a request no one took by its deadline
-    /// times out, one held (its ask taken or not) or waiting as a timer among them; the takes whose leases lapsed go together; a rule past its end leaves;
-    /// then each timer due is judged again, and one past its deadline has already timed out, never given a read position a group would take.</summary>
+    /// <summary>What has fallen due, first in every step, so expiry and lapse come before anything that would reach them, and in the order it fell due, the
+    /// earliest time first, so a late step settles it as steps on time would have, each recorded now. At each time: a request no one took by it times out,
+    /// one held (its ask taken or not) or waiting as a timer among them; the takes whose leases lapsed go together; a rule past its end leaves; then each timer
+    /// due is judged again. Each time settles everything due by it, and the clock is the earliest left, so the times only rise.</summary>
     static void Due(State s, Changes x, DateTimeOffset now)
     {
-        foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
-            if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
-        foreach (var w in s.Held.Values.Concat(s.Timers.Values).Where(w => w.Message.Request && w.Message.Deadline <= now).OrderBy(w => w.Seq).ToList())
+        for (var due = s.NextDue(now); due <= now; due = s.NextDue(now))
         {
-            Drop(s, x, w, "timed_out", now, "its deadline passed while it waited");
-            Notify(s, x, Kinds.TimedOut, w, now);
+            foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= due).OrderBy(r => r.Seq).ToList())
+                if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
+            foreach (var w in s.Held.Values.Concat(s.Timers.Values).Where(w => w.Message.Request && w.Message.Deadline <= due).OrderBy(w => w.Seq).ToList())
+            {
+                Drop(s, x, w, "timed_out", now, "its deadline passed while it waited");
+                Notify(s, x, Kinds.TimedOut, w, now);
+            }
+            Abandon(s, x, [.. s.Takes.Values.Where(t => t.Until <= due).OrderBy(t => t.Receipt)], "its lease lapsed", now);
+            foreach (var c in s.Conditions.All.Where(c => c.Expires <= due).ToList()) Remove(s, x, c.Id, now);
+            foreach (var t in s.Timers.Values.Where(t => t.Message.Due <= due).OrderBy(t => t.Seq).ToList())
+                if (s.Timers.ContainsKey(t.Seq)) Again(s, x, t, now, "fired");   // unless one due before it withdrew it or ended its sender
         }
-        Abandon(s, x, [.. s.Takes.Values.Where(t => t.Until <= now).OrderBy(t => t.Receipt)], "its lease lapsed", now);
-        foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Remove(s, x, c.Id, now);
-        foreach (var t in s.Timers.Values.Where(t => t.Message.Due <= now).OrderBy(t => t.Seq).ToList())
-            if (s.Timers.ContainsKey(t.Seq)) Again(s, x, t, now, "fired");   // unless one due before it withdrew it or ended its sender
     }
 
     /// <summary>A request no one took by its deadline ends: an ask with the message it holds, any other told to its maker.</summary>

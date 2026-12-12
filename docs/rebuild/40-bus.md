@@ -178,9 +178,10 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 One small clock: the earliest time across the tables, of the take-by times of untaken requests (asks and held requests
 among them), timers' `due` times, the times given-back messages come back, the ends of takes' leases, and the ends of
 rules. No heap is built: at this scale a scan is the clock. The loop sets one timer to the earliest, and each step first
-settles every time that has come. Nothing else waits on time: a take's one time is its lease, which its taker renews,
-and no read blocks on an answer. This is JavaScript's event loop: one queue, readers take work when they are ready, one
-list of times (the person: "基本就一个小时钟。。其实这和js的那套内核有点接近").
+settles every time that has come, the earliest first, so a loop that wakes late settles them as it would have on time.
+Nothing else waits on time: a take's one time is its lease, which its taker renews, and no read blocks on an answer.
+This is JavaScript's event loop: one queue, readers take work when they are ready, one list of times
+(the person: "基本就一个小时钟。。其实这和js的那套内核有点接近").
 The bus is asynchronous, as message buses are ("这是异步处理"); it does not borrow an operating system's synchronous
 message passing.
 

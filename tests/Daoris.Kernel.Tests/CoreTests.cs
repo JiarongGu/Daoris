@@ -258,11 +258,8 @@ public sealed class CoreTests
             (held, five, tick),   // a held message's ask nobody takes
             (held, five, (b, _, _, _) => Assert.Null(b.Read(b.Tester))),   // its ask, the tester's to read, ends at the read, and nothing is taken
             (unallowed, Core.AskWait, tick),   // the ask for want of an allow, at the wait an ask has where its rules give none
-            (public_, five, (b, a, c, seq) =>   // a late tick: never given a read position, which its group would take
-            {
-                tick(b, a, c, seq);
-                Assert.Equal(["scheduled", "timed_out"], b.All.Decisions.Where(d => d.Seq == seq).Select(d => d.Outcome));
-            }),
+            (public_, five, (b, _, _, seq) => Assert.Contains(b.Step(new Command.Tick()).Changes.Messages,
+                m => m.Message.Re == seq && m.Message.Kind == Kinds.TimedOut)),   // one late step: due, then past its deadline, both settled before any read
         ];
         foreach (var (sent, wait, door) in doors)   // each on a bench of its own, asserted once its door is passed, so no tick but its own door reaches it
         {
@@ -295,6 +292,18 @@ public sealed class CoreTests
         Assert.Equal("fired", b.Outcome(timer.Seq));
         Assert.Equal("denied", b.Outcome(stopped.Seq));
         Assert.Equal(new[] { timer.Seq }, b.Unread(c));
+    }
+
+    [Fact]
+    public void What_fell_due_is_settled_in_the_order_it_fell_due()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, "*"));
+        var request = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
+        b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = c }) with { Due = b.Now.AddMinutes(3) });
+        b.Pass(TimeSpan.FromMinutes(10));   // one late step: c ended before the request's deadline came
+        Assert.Equal([Kinds.Ended], b.All.Messages.Where(m => m.Message.About == a && m.Message.Re == request).Select(m => m.Message.Kind));
     }
 
     [Fact]

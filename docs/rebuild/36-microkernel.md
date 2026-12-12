@@ -79,11 +79,11 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   taking group reads, or one about a consumer that ended: any other broadcast no group reads stays in the record), is
   told to its sender as refused, and so is a held message released unread. A sender that withdraws what it left waiting
   (a request, a held message, a timer) is told it ended. Expiry comes first: each step first settles what has fallen
-  due, so a request past its deadline that no one took ends timed out, its maker told so, whatever reaches it (its
-  release, its withdrawal, a read, its own timer firing late, which would give it a read position a group takes). The
-  kernel's notices (`kernel.refused`, `timed_out`, `ended`, `interrupted`, `released`) are about one consumer, the
-  maker, and for `kernel.ended` the taker as well, and are written only while it lives; `kernel.interrupted` is also
-  broadcast for each take interrupted (Reading).
+  due, the earliest first, as steps on time would have, so a request past its deadline that no one took ends timed out,
+  its maker told so, whatever reaches it (its release, its withdrawal, a read), and one whose timer a late step fires
+  times out in that same step, before any group could take it. The kernel's notices (`kernel.refused`, `timed_out`,
+  `ended`, `interrupted`, `released`) are about one consumer, the maker, and for `kernel.ended` the taker as well, and
+  are written only while it lives; `kernel.interrupted` is also broadcast for each take interrupted (Reading).
 - **Reading** (`Core.cs`, `Microkernel.cs`) is note 40's (D26): at least once, in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
   (`decisions.pos`); a group's rows are rebuilt at the open after its cursor, beside its tables in the record of its
