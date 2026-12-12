@@ -292,7 +292,9 @@ A stop and a crash leave the same record, and the next open reads it back; what 
   refuses `Ended`, ended by the old run's drain as by a stop: the stop case checks that, not the restart's.
 - **A record that refuses.** A batch the record refuses is undone and its senders told; the kernel's own tick then waits
   no less than the retry span `Microkernel.Open` requires of its opener (no default: configuration will seed it) until a
-  batch is written, so an overdue timer is tried once a span, while a handle's send is still tried at once (D20's note).
+  batch is written, while a handle's send is still tried at once (D20's note). Since every step first settles what has
+  fallen due, an overdue timer is tried once a span by that tick, and in the batch of any send between, which is tried
+  anyway, so it adds no write.
 - **The rows measured** (the cost, above): one test runs each act alone through a record that counts the rows and the
   commits it writes, then the mix. The mix's rows are the sum of its acts' (nothing grows with a session); its commits
   are not asserted. Afterwards the three queues the kernel reads back at its open are empty: no open request, no take

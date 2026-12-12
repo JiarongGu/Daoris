@@ -109,7 +109,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   group in its reason. The kernel announces each take that went, `kernel.interrupted` about no consumer, `re` the
   message and `group` the group it was taken from, for whoever puts the work on the bus again (JetStream's `Term` and
   its advisory); takes that go together (every one at an open, every one a consumer and its helpers or a handle held as
-  they went, every one whose lease lapsed by one tick) are gathered before any request ends, and each announced, so a
+  they went, every one whose lease lapsed by any step) are gathered before any request ends, and each announced, so a
   request whose takes in two groups go together is announced for each. A take of a request that
   ended first ends with nothing more: its taker was told. A lapse comes first, in that same first part of a step: a
   renewal, an acknowledgement or a give-back that reaches a take past its lease finds it interrupted, and neither
