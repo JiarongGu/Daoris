@@ -48,11 +48,11 @@ sealed class Rig : IAsyncDisposable
     public Handle Runtime { get; }
 
     /// <summary>The stand-in for the window's entry, where root comes in: what it answers is the person's answer.</summary>
-    public Handle Window { get; }
+    public Handle Window { get; private set; }
 
-    /// <summary>The rig, its members started; then the runtime's stand-in joins a group watching what configuration tells while it runs, and the window's
-    /// joins its group, which takes one ask at a time.</summary>
-    public static async Task<Rig> Open(MemoryFiles? files = null)
+    /// <summary>The rig, its members started; then the runtime's stand-in joins a group watching what configuration tells while it runs, and the window's,
+    /// unless there is to be none, joins its group, which takes one ask at a time.</summary>
+    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true)
     {
         var rig = new Rig(files ?? new MemoryFiles());
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
@@ -63,8 +63,15 @@ sealed class Rig : IAsyncDisposable
             Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { ConfigurationService.Changed, ConfigurationService.Rejected }, watches = true }),
         });
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Runtime.Consumer }) });
-        await rig.Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
+        if (window) await rig.Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
         return rig;
+    }
+
+    /// <summary>The window's entry goes, holding what it took, and comes back: a new handle on its consumer, still in its group.</summary>
+    public async Task WindowComesBack()
+    {
+        await Window.DisposeAsync();
+        Window = Kernel.Attach(Window.Consumer);
     }
 
     /// <summary>The next ask configuration puts to the window, as the window's group takes it.</summary>

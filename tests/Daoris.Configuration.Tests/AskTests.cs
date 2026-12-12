@@ -10,15 +10,15 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class AskTests
 {
-    const string Machine = $"{Scope.Folder}/machine.json";
+    const string Machine = $"{Scope.Folder}/machine.json", NoWindow = "no window reads configuration's asks";
 
     /// <summary>The machine's settings: one door, `k`, whose cell is "ask".</summary>
     const string Asking = """{ "version": 1, "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""";
 
     static Message Act => new("door.ask@1", "work");
 
-    static async Task<Rig> Running(params (string Name, string Text)[] files) =>
-        await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(Asking)), .. files.Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))]));
+    static async Task<Rig> Running((string Name, string Text)[]? files = null, bool window = true) =>
+        await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(Asking)), .. (files ?? []).Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))]), window);
 
     /// <summary>A builder's session at workspace `w` and repository `r`, its consumer attached.</summary>
     static async Task<Handle> Session(Rig rig) =>
@@ -74,6 +74,28 @@ public sealed class AskTests
         Assert.Equal(scope ?? "", string.Join(" ", written));
         Assert.All(rig.Origins(), origin => Assert.StartsWith("profile/", origin));   // the kernel holds no rule of the answer's
         Assert.Equal(next, (await agent.SendAsync(Act)).Verdict.ToString());
+    }
+
+    [Theory]
+    [InlineData(false, Kinds.Refused)]
+    [InlineData(true, Kinds.Released)]
+    public async Task An_ask_no_window_reads_is_refused_at_once_and_one_whose_window_went_holding_it_is_put_to_the_window_again(bool window, string told)
+    {
+        await using var rig = await Running(window: window);
+        await using var agent = await Session(rig);
+        var sent = await agent.SendAsync(Act);
+        if (window)
+        {
+            var first = await rig.Asked();
+            await rig.WindowComesBack();   // its take of the ask went with it: the window's request ends interrupted
+            var again = await rig.Asked();
+            Assert.Equal(first.Message.Message.Re, again.Message.Message.Re);
+            await rig.Answer(again, "once");
+        }
+
+        var notice = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
+        Assert.Equal((told, (long?)sent.Seq), (notice.Kind, notice.Re));
+        if (!window) Assert.StartsWith(NoWindow, Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer).Message.Text);
     }
 
     [Fact]
