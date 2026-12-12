@@ -73,13 +73,7 @@ public static partial class Core
         }
         s.Lanes = s.Lanes.Remove(new Reading(null, id));
         s.Joined = s.Joined.Remove(id);
-        foreach (var held in s.Held.Values.Where(h => h.From == id).ToList()) Drop(s, x, held, "cancelled", now, "its sender ended");
-        foreach (var timer in s.Timers.Values.Where(t => t.From == id).ToList())
-        {
-            s.Timers.Remove(timer.Seq);
-            s.Approved.Remove(timer.Seq);
-            Fact(x, timer.Seq, now, "cancelled", Verdict.Denied, reason: "its sender ended");
-        }
+        foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == id).ToList()) Drop(s, x, waiting, "cancelled", now, "its sender ended");
         if (reason is not null)
             Emit(s, x, new Message(Kinds.ConsumerEnded, Itself) { Attrs = Attrs.None.With("consumer", id).With("reason", reason) }, now);
     }
@@ -192,7 +186,6 @@ public static partial class Core
         }
         else if ((s.Held.TryGetValue(seq, out var waiting) || s.Timers.TryGetValue(seq, out waiting)) && waiting.From == from)
         {
-            s.Timers.Remove(seq);
             if (!Lapsed(s, x, waiting, now))
             {
                 Drop(s, x, waiting, "cancelled", now, "its sender withdrew it");

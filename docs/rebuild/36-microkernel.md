@@ -106,8 +106,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   a taker to an answer: kept in memory only, it is given to the reader whose take of it the kernel accepts, never a
   watching group's, and taken back with a give-back for the next take, an answer's to the call it ends, and disposed
   when its message ends first or the kernel stops (`38-hal-service.md`). A message carrying one needs exactly one
-  possible reader, the consumer it is about or the one taking group that reads its kind, else it is refused. An act
-  caught in place is a broadcast no group reads, its verdict its permit.
+  possible reader, the consumer it is about or the one taking group that reads its kind, else it is refused; one held or
+  scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads its kind.
+  An act caught in place is a broadcast no group reads, its verdict its permit.
 - **A call** (`Handle.CallAsync`) sends a message and awaits its answer or the kernel's word on it (refused, timed out,
   ended, interrupted; released or refused for a held message that is no request). The core registers it at the send's
   step (`State.Calls`) and, as the request's answer or the kernel's word on it is written about the caller, gives it to
@@ -128,11 +129,11 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   fires.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them. A batch the record refuses is undone and its senders told, and
-  what memory alone keeps (the readings' rows, the groups each consumer joined, the takes, the calls, the last receipt)
-  is kept as it was before it; a read in it waits on. The kernel's own tick then waits no less than the retry span its
-  opener gives (configuration will seed it) until a batch is written, while a handle's send is still tried at once. A
-  batch that writes nothing does not end that wait, so while the record refuses, a read whose take it refused, or a
-  message given back, is taken again no sooner than the span either.
+  what memory alone keeps (the readings' rows, the groups each consumer joined, the takes, the calls, the last receipt,
+  the waiting messages a live object goes beside) is kept as it was before it; a read in it waits on. The kernel's own
+  tick then waits no less than the retry span its opener gives (configuration will seed it) until a batch is written,
+  while a handle's send is still tried at once. A batch that writes nothing does not end that wait, so while the record
+  refuses, a read whose take it refused, or a message given back, is taken again no sooner than the span either.
 
 ## Tests
 All of them run in memory with a fake clock and one lease, except four cases on a file, for durability. The core is

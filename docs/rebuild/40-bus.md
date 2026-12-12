@@ -187,7 +187,9 @@ enters the record: the kernel keeps it in memory by its message's `seq`. The obj
 shared, as a descriptor passed over a Unix socket.
 - It is handed to the reader in the take of its message, and by no other path: a watching group's read never brings it.
 - It needs exactly one possible reader: its message is about one consumer, or its kind is read by exactly one taking
-  group at the append; a watching group is never counted. Otherwise the append is refused and the object disposed.
+  group at the append; a watching group is never counted. Otherwise the append is refused and the object disposed. One
+  held or scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads
+  its kind.
 - A give-back takes it back into the kernel's keeping; an interruption does not, since it went with its taker.
 - The kernel disposes it when its message is refused or `unread`, ends untaken, or is held and refused, and every one it
   keeps when it stops. A restart has none: a request that carried one ended with its maker, and a reader whose take of

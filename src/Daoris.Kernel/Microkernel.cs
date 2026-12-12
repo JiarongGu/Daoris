@@ -6,13 +6,13 @@ namespace Daoris.Kernel;
 
 /// <summary>The microkernel running (design 52): one loop, the record's one writer. It takes what the handles ask in batches (group commit), steps the core
 /// through each, writes the batch in one transaction and only then answers them: no record, no read. A batch that cannot be written is undone by reading the
-/// record again, and each of its senders is told; what memory alone keeps (the readings' rows, the groups each consumer joined, the takes, the calls) is kept
-/// as it was before that batch, and a read in it waits on. A read takes (D26): it waits until its consumer may read something, the loop steps its take, and
-/// the reader has the message once the take is in the record, at least once and in read-position order; it acknowledges, gives back or renews the take by
-/// its receipt. One
-/// timer, set to what falls due next and never further than a minute, ticks the core; after a batch the record refused, no sooner than the retry span its
-/// opener gave, until a batch is written (a handle's send is still tried at once). What a sender attaches to a message is the <see cref="Attachments"/>', and
-/// a handle's calls, its takes' tokens and its waiting reads are the <see cref="Waits"/>' (design 59).</summary>
+/// record again, and each of its senders is told; what memory alone keeps (the readings' rows, the groups each consumer joined, the takes, the calls, the
+/// waiting messages a live object goes beside) is kept as it was before that batch, and a read in it waits on. A read takes (D26): it waits until its
+/// consumer may read something, the loop steps its take, and the reader has the message once the take is in the record, at least once and in read-position
+/// order; it acknowledges, gives back or renews the take by its receipt. One timer, set to what falls due next and never further than a minute, ticks the
+/// core; after a batch the record refused, no sooner than the retry span its opener gave, until a batch is written (a handle's send is still tried at once).
+/// What a sender attaches to a message is the <see cref="Attachments"/>', and a handle's calls, its takes' tokens and its waiting reads are the
+/// <see cref="Waits"/>' (design 59).</summary>
 public sealed class Microkernel : IAsyncDisposable
 {
     const int Batch = 256;
@@ -176,7 +176,7 @@ public sealed class Microkernel : IAsyncDisposable
                 }
                 else ((Work.Reading)w).Done.TrySetResult(null);
             batch.RemoveAll(Detached);
-            var kept = (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake);
+            var kept = (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
             var changes = new Changes();
             var stepped = new List<(Work Work, Outcome Outcome)>();
             try
@@ -223,7 +223,7 @@ public sealed class Microkernel : IAsyncDisposable
                 {
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter, and what memory alone kept
                     Core.Apply(state, charter, lease);
-                    (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake) = kept;
+                    (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside) = kept;
                 }
                 catch (Exception lost)
                 {

@@ -85,8 +85,9 @@ A handle sends a message with an attachment beside it (`Handle.SendAsync(message
 stream, say), which the kernel keeps in memory only. It is given to the reader that takes the message, and to no
 watching group's read, once the kernel's record holds the take (`Read.Attachment`), and an answer's
 (`Handle.Acknowledge`'s) goes to its caller with the answer (slice 4). Its message has exactly one possible reader, the
-consumer it is about or the one taking group that reads its kind (note 40), else the send is refused; work for a group
-with no members waits with it for the group's next member. A take the record refused leaves it the kernel's, and a take
+consumer it is about or the one taking group that reads its kind (note 40), else the send is refused, and again at its
+admission where it was held or scheduled; work for a group with no members waits with it for the group's next member. A
+take the record refused leaves it the kernel's, and a take
 given back returns it to the kernel for the next. Only a send that writes a message keeps one (a resend with a key
 already used brings none). The kernel disposes one whose message ends first (refused, reaching no reader, a request
 ended untaken, its reader ended)

@@ -106,6 +106,23 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void A_live_object_held_or_scheduled_is_refused_ambiguous_at_its_admission_where_a_second_taking_group_now_reads_its_kind()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "write@1", new Test("msg.subject", Op.Eq, Value.Of("held"))));
+        var a = b.Start();
+        b.Group("files", ["write@*"]);
+        Sent Carried(Message m) => b.Step(new Command.Send(a, m, Attached: true)).Sent!;
+        var (held, timer) = (Carried(Broadcast("write@1", "held")), Carried(Broadcast("write@1", "later") with { Due = b.Now.AddMinutes(1) }));
+        Assert.Equal((Verdict.Held, Verdict.Scheduled), (held.Verdict, timer.Verdict));   // one taking group reads its kind as it is sent
+        b.Group("copies", ["write@*"]);
+        b.Answer(b.Tester, b.Asks.Single().Seq, "once");
+        b.Pass(TimeSpan.FromMinutes(1));
+        Assert.Equal(["ambiguous", "ambiguous"], new[] { held.Seq, timer.Seq }.Select(b.Outcome));
+        Assert.Equal(2, b.Told(a, Kinds.Refused).Count());
+    }
+
+    [Fact]
     public void A_request_no_taking_group_reads_ends_unread_and_any_other_broadcast_no_group_reads_is_recorded_only()
     {
         var b = new Bench();

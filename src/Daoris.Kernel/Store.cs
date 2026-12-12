@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 namespace Daoris.Kernel;
 
 /// <summary>A decision as the record keeps it: the message it is about, when, its outcome (`allowed`, `scheduled`, `held`, `released`, `fired`, `refused`,
-/// `denied`, `timed_out`, `cancelled`, `late`, `unread`), the conditions that decided, what a waiting message's ask already approved, why, what a verb made,
+/// `denied`, `timed_out`, `cancelled`, `late`, `unread`, `ambiguous`), the conditions that decided, what a waiting message's ask already approved, why, what a verb made,
 /// and the read position the gate's admission gave it. A message has one decision at its send and one more each time it waited and was settled.</summary>
 public sealed record DecisionRow(long Seq, DateTimeOffset At, string Outcome, ImmutableArray<long> By, string? Approved = null, string? Error = null,
     long? Made = null, long? Pos = null);

@@ -59,6 +59,9 @@ public sealed class State
     public Dictionary<long, Stored> Timers { get; } = [];
     /// <summary>What each waiting message's asks already approved (`rule:&lt;id&gt;`, `level:&lt;consumer&gt;`): judged again, it is asked only what is new.</summary>
     public Dictionary<long, HashSet<string>> Approved { get; } = [];
+    /// <summary>The waiting messages a live object goes beside, so each is checked again for its one possible reader when it is admitted: in memory only, as the
+    /// objects are, and kept by the loop as it was before a batch the record refuses.</summary>
+    public ImmutableHashSet<long> Beside { get; set; } = [];
     public Dictionary<(long From, string Key), Sent> Keys { get; } = [];
 
     public static State From(Loaded l)
@@ -217,21 +220,28 @@ public static partial class Core
         s.Requests.ContainsKey(seq) || s.Timers.TryGetValue(seq, out var t) && t.Message.Request && !Kinds.Verbs.Contains(t.Message.Kind);
 
     /// <summary>A message about a consumer that ended is refused before it can be held or wait as a timer; a live object beside it needs exactly one possible
-    /// reader, the consumer it is about or the one taking group that reads its kind (a watching group is never one); the gate decides the rest.</summary>
+    /// reader, the consumer it is about or the one taking group that reads its kind (a watching group is never one), checked again when one held or scheduled
+    /// is admitted; the gate decides the rest.</summary>
     static Sent Admit(State s, Changes x, Stored st, bool attached, DateTimeOffset now)
     {
         var m = st.Message;
         if (m.About is { } about && !s.Live(about)) return Unread(x, st, [], now);
-        if (attached && m.About is null && s.Taking(m.Kind).Count() != 1)
-            return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: "what goes beside a message has exactly one possible reader: one consumer, or one taking group");
+        if (attached && Ambiguous(s, m)) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: OneReader);
         var d = Judge(s, st, now);
-        return d.Judged switch
+        var sent = d.Judged switch
         {
             Judged.Denied => Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d)),
             Judged.Asked => Hold(s, x, st, d, now),
             _ => Pass(s, x, st, d.By, now, "allowed"),
         };
+        if (attached && sent.Verdict is Verdict.Held or Verdict.Scheduled) s.Beside = s.Beside.Add(st.Seq);
+        return sent;
     }
+
+    const string OneReader = "what goes beside a message has exactly one possible reader: one consumer, or one taking group";
+
+    /// <summary>Whether a broadcast has other than one possible reader of what goes beside it: one taking group that reads its kind.</summary>
+    static bool Ambiguous(State s, Message m) => m.About is null && s.Taking(m.Kind).Count() != 1;
 
     /// <summary>What makes a sent message, or an answer, unsendable whatever the rules say.</summary>
     static string? Shape(Message m, DateTimeOffset now, bool answer = false)
@@ -326,12 +336,16 @@ public static partial class Core
         return Route(s, x, st, by, now, outcome);
     }
 
-    /// <summary>The gate's admission gives a message its read position: one about a live consumer is a row of what is about it alone; a broadcast is a row of
-    /// each group that reads its kind. One about a consumer that ended while it waited, or a request no taking group reads, is unread; any other broadcast no
-    /// group reads stays in the record.</summary>
+    /// <summary>The gate's admission gives a message its read position, and it waits no more: one about a live consumer is a row of what is about it alone; a
+    /// broadcast is a row of each group that reads its kind. One about a consumer that ended while it waited, or a request no taking group reads, is unread;
+    /// one held or scheduled with a live object beside it whose kind another taking group now reads is refused `ambiguous`; any other broadcast no group reads
+    /// stays in the record.</summary>
     static Sent Route(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome, Asked? ask = null)
     {
         var m = st.Message;
+        var beside = s.Beside.Contains(st.Seq);
+        Forget(s, st.Seq);
+        if (beside && Ambiguous(s, m)) return Fact(x, st.Seq, now, "ambiguous", Verdict.Denied, by, reason: OneReader);
         if (Kinds.Verbs.Contains(m.Kind)) return Verb(s, x, st, by, now, outcome);
         Reading[] readers = m.About is { } about ? s.Live(about) ? [new(null, about)] : [] : [.. s.Groups.Values.Where(g => g.Reads(m.Kind)).Select(g => new Reading(g.Name))];
         if (m.About is not null && readers.Length == 0 || m.Request && m.About is null && !s.Taking(m.Kind).Any()) return Unread(x, st, by, now);
@@ -412,7 +426,7 @@ public static partial class Core
     /// rule in an "always".</summary>
     static Sent Hold(State s, Changes x, Stored st, Decision d, DateTimeOffset now)
     {
-        if (!s.Taking(Kinds.Ask).Any()) return Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: $"it is asked and no taking group reads {Kinds.Ask}");
+        if (!s.Taking(Kinds.Ask).Any()) return Drop(s, x, st, "denied", now, $"it is asked and no taking group reads {Kinds.Ask}", d.By);
         s.Held[st.Seq] = st;
         var sent = Fact(x, st.Seq, now, "held", Verdict.Held, d.By);
         var m = st.Message;
@@ -507,8 +521,7 @@ public static partial class Core
         var d = Judge(s, st, now);
         if (d.Judged == Judged.Denied)
         {
-            s.Approved.Remove(st.Seq);
-            Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d));
+            Drop(s, x, st, "denied", now, Why(d), d.By);
             Notify(s, x, Kinds.Refused, st, now);
             return;
         }
@@ -518,7 +531,6 @@ public static partial class Core
             return;
         }
         var sent = Pass(s, x, st, d.By, now, "released");
-        if (sent.Verdict != Verdict.Scheduled) s.Approved.Remove(st.Seq);
         Notify(s, x, sent.Verdict is Verdict.Denied or Verdict.Unread ? Kinds.Refused : Kinds.Released, st, now);
     }
 
@@ -541,13 +553,22 @@ public static partial class Core
         return true;
     }
 
-    /// <summary>A held message ended without release: its ask closed, and the decision recorded.</summary>
-    static void Drop(State s, Changes x, Stored held, string outcome, DateTimeOffset now, string reason)
+    /// <summary>A message held, or a timer, ended without its admission: its ask closed, what it waited with forgotten, and the decision recorded.</summary>
+    static Sent Drop(State s, Changes x, Stored waiting, string outcome, DateTimeOffset now, string reason, ImmutableArray<long> by = default)
     {
-        foreach (var r in s.Requests.Values.Where(r => r.Holds == held.Seq).ToList()) Close(s, x, r.Seq, now);
-        s.Held.Remove(held.Seq);
-        s.Approved.Remove(held.Seq);
-        Fact(x, held.Seq, now, outcome, Verdict.Denied, reason: reason);
+        foreach (var r in s.Requests.Values.Where(r => r.Holds == waiting.Seq).ToList()) Close(s, x, r.Seq, now);
+        Forget(s, waiting.Seq);
+        return Fact(x, waiting.Seq, now, outcome, Verdict.Denied, by, reason: reason);
+    }
+
+    /// <summary>A message admitted or ended waits no more: it is held or a timer no more, and what it waited with (what its asks approved, the live object
+    /// beside it) is forgotten. The one place a waiting message's state goes.</summary>
+    static void Forget(State s, long seq)
+    {
+        s.Held.Remove(seq);
+        s.Timers.Remove(seq);
+        s.Approved.Remove(seq);
+        s.Beside = s.Beside.Remove(seq);
     }
 
     /// <summary>The receipt no take has, for an interruption whose takers all went: the kernel stopped.</summary>
@@ -582,11 +603,10 @@ public static partial class Core
             var fresh = d.Judged == Judged.Asked ? Unapproved(s, t.Seq, d) : d;
             var fired = d.Judged switch
             {
-                Judged.Denied => Fact(x, t.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d)),
+                Judged.Denied => Drop(s, x, t, "denied", now, Why(d), d.By),
                 Judged.Asked when fresh.Ask is not null => Hold(s, x, t, fresh, now),   // only what was not approved before
                 _ => Route(s, x, t, d.By, now, "fired"),
             };
-            if (fired.Verdict != Verdict.Held) s.Approved.Remove(t.Seq);
             if (fired.Verdict is Verdict.Denied or Verdict.Unread) Notify(s, x, Kinds.Refused, t, now);
         }
         foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
