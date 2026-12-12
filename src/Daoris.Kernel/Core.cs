@@ -110,7 +110,7 @@ public sealed class State
     /// <summary>When something next falls due: a timer, the deadline of a request no one has taken, a take's lease, a rule's end (a tick settles each of
     /// these, so one past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
     public DateTimeOffset? NextDue(DateTimeOffset now) => Timers.Values.Select(t => t.Message.Due)
-        .Concat(Requests.Values.Where(r => r.TakenBy is null).Select(r => (DateTimeOffset?)r.Deadline))
+        .Concat(Requests.Values.Where(r => !r.Taken).Select(r => (DateTimeOffset?)r.Deadline))
         .Concat(Takes.Values.Select(t => (DateTimeOffset?)t.Until))
         .Concat(Conditions.All.Select(c => c.Expires))
         .Concat(Lanes.Values.SelectMany(l => l.Values).Select(r => r.NextAt).Where(t => t > now))
@@ -160,7 +160,7 @@ public static partial class Core
     {
         var x = new Changes();
         Emit(s, x, new Message(Kinds.Opened, Itself), now);
-        foreach (var r in s.Requests.Values.Where(r => r.TakenBy is not null).OrderBy(r => r.Seq).ToList())
+        foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList())
             Interrupt(s, x, r, now, "the kernel stopped while it was being carried out", Stopped);
         foreach (var a in s.Consumers.Values.Where(a => a.Ended is null).OrderBy(a => a.Id).ToList())
             if (s.Live(a.Id)) End(s, x, a.Id, null, now);
@@ -586,7 +586,7 @@ public static partial class Core
             if (fired.Verdict != Verdict.Held) s.Approved.Remove(t.Seq);
             if (fired.Verdict is Verdict.Denied or Verdict.Unread) Notify(s, x, Kinds.Refused, t, now);
         }
-        foreach (var r in s.Requests.Values.Where(r => r.TakenBy is null && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
+        foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
             if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
         foreach (var take in s.Takes.Values.Where(t => t.Until <= now).OrderBy(t => t.Receipt).ToList()) Current(s, x, take.Taker, take.Receipt, now);   // lapsed
         foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Remove(s, x, c.Id, now);
@@ -630,7 +630,7 @@ public static partial class Core
         {
             var group = at.Group is { } name ? s.Groups[name] : null;
             var open = s.Requests.GetValueOrDefault(row.Seq);
-            if (group is not { Watches: true } && open is { TakenBy: null } && open.Deadline <= now)
+            if (group is not { Watches: true } && open is { Taken: false } && open.Deadline <= now)
             {
                 TimeOut(s, x, open, now);
                 continue;
@@ -638,7 +638,7 @@ public static partial class Core
             Clear(s, x, at, pos);
             if (group is not null) Advance(s, x, group, pos);
             if (group is { Watches: true }) return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now);
-            if (open is { TakenBy: null }) Mark(s, x, open with { TakenBy = consumer }, now, "started");
+            if (open is { Taken: false }) Mark(s, x, open with { Taken = true }, now, "started");
             var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1, now + (group?.Lease ?? s.Lease));
             s.Takes = s.Takes.SetItem(take.Receipt, take);
             x.Taken.Add(take);
@@ -702,14 +702,12 @@ public static partial class Core
         return Told(s, x, st, null, now);
     }
 
-    /// <summary>A taker gives a message back with the time to read it again; a request it took first is untaken, its deadline holding again, unless another
-    /// taker still holds it.</summary>
+    /// <summary>A taker gives a message back with the time to read it again; a request is untaken, its deadline holding again, only once no take holds it.</summary>
     static Sent GiveBack(State s, Changes x, long consumer, long receipt, DateTimeOffset at, DateTimeOffset now)
     {
         if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
         Untake(s, x, take, at);
-        if (take.Request && s.Requests.TryGetValue(take.Seq, out var r) && r.TakenBy == consumer)
-            Mark(s, x, r with { TakenBy = s.Takes.Values.FirstOrDefault(t => t.Request && t.Seq == r.Seq)?.Taker }, now, "given_back");
+        if (s.Requests.TryGetValue(take.Seq, out var r) && !s.Takes.Values.Any(t => t.Seq == r.Seq)) Mark(s, x, r with { Taken = false }, now, "given_back");
         return new Sent(take.Seq, Verdict.Delivered);
     }
 

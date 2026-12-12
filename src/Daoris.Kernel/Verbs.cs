@@ -51,10 +51,10 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A consumer ends, and with it its helpers, the rules it set, its calls (interrupted), what is about it, the groups it joined, the requests it took
-    /// (their askers told interrupted) and its other takes (read again), the requests about it (their askers told it ended), the requests it made (their takers
-    /// told), and what it left waiting; then the kernel broadcasts the end (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason),
-    /// which <see cref="Kinds.Opened"/> marks.</summary>
+    /// <summary>A consumer ends, and with it its helpers, the rules it set, its calls (interrupted), its takes (a request it took interrupted, its askers told,
+    /// since its act may have started; anything else read again), then the requests about it (their askers told it ended) and the requests it made (their
+    /// takers told), what is about it, the groups it joined and what it left waiting; then the kernel broadcasts the end (<see cref="Kinds.ConsumerEnded"/>,
+    /// with the reason), save at the open (no reason), which <see cref="Kinds.Opened"/> marks.</summary>
     static void End(State s, Changes x, long id, string? reason, DateTimeOffset now)
     {
         foreach (var child in s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
@@ -65,18 +65,12 @@ public static partial class Core
             s.Calls = s.Calls.Remove(call);
             x.Answers.Add(new Answer(call, null, Kinds.Interrupted, "its consumer ended", null));
         }
-        foreach (var r in s.Requests.Values.Where(r => r.TakenBy == id || r.About == id || r.Asker == id).OrderBy(r => r.Seq).ToList())
-        {
-            if (!s.Requests.ContainsKey(r.Seq)) continue;
-            if (r.TakenBy == id) Interrupt(s, x, r, now, $"consumer {id}, its taker, ended");   // its act may have started: never handed to another
-            else if (r.Asker == id) Close(s, x, r.Seq, now);
-            else
-            {
-                Close(s, x, r.Seq, now);
-                TellAsker(s, x, Kinds.Ended, r, now);
-            }
-        }
         foreach (var take in s.Takes.Values.Where(t => t.Taker == id).OrderBy(t => t.Receipt).ToList()) Release(s, x, take, $"consumer {id}, its taker, ended", now);
+        foreach (var r in s.Requests.Values.Where(r => r.About == id || r.Asker == id).OrderBy(r => r.Seq).ToList())
+        {
+            Close(s, x, r.Seq, now);
+            if (r.Asker != id) TellAsker(s, x, Kinds.Ended, r, now);
+        }
         s.Lanes = s.Lanes.Remove(new Reading(null, id));
         s.Joined = s.Joined.Remove(id);
         foreach (var held in s.Held.Values.Where(h => h.From == id).ToList()) Drop(s, x, held, "cancelled", now, "its sender ended");
@@ -189,7 +183,7 @@ public static partial class Core
         if (Number(b, "seq") is not { } seq) return (null, "a withdrawal names a seq");
         if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null)
         {
-            if (r.TakenBy is null && r.Deadline <= now) TimeOut(s, x, r, now);
+            if (!r.Taken && r.Deadline <= now) TimeOut(s, x, r, now);
             else
             {
                 Close(s, x, r.Seq, now);

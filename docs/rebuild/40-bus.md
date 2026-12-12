@@ -127,10 +127,11 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   the caller's reads. Nothing blocks on it.
 - **Notices.** A service that started something for a consumer appends its notices about it, `re` the request
   (`proc.ended@1` about the program's starter, or about the consumer its `tell` names).
-- If two taking groups read one request's kind, a member of each may take it, and the request still ends once: the
-  first ending wins, an answer or an interruption, and the kernel appends `kernel.ended` about the other taker. The
-  rules and the charter avoid this; the kernel does not forbid it. A watching group on that kind changes nothing: it
-  takes nothing, so it neither answers nor interrupts.
+- If two taking groups read one request's kind, a member of each may take it, and the request still ends once: the first
+  ending wins, an answer or an interruption, and the kernel appends `kernel.ended` about the other taker; a give-back by
+  one leaves it taken while the other holds it, since a request is untaken only once no take holds it. The rules and the
+  charter avoid this; the kernel does not forbid it. A watching group on that kind changes nothing: it takes nothing, so
+  it neither answers nor interrupts.
 
 ## Reading
 - **A read** takes the message with the lowest read position among what is about the consumer and untaken, and, for

@@ -67,6 +67,27 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void A_request_two_taking_groups_read_is_untaken_only_once_no_take_holds_it()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var (a, c, d) = (b.Start(), b.Start(), b.Start());
+        b.Group("reviewers", ["work.*"]);
+        b.Group("auditors", ["work.*"]);
+        b.Join("reviewers", c);
+        b.Join("auditors", d);
+        var request = b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5))).Seq;
+        var (first, second) = (b.Take(c, request), b.Take(d, request));
+        string Said() => string.Join(", ", b.All.Decisions.Where(x => x.Seq == request).Select(x => x.Outcome));
+        b.Step(new Command.GiveBack(c, first, b.Now));
+        b.Pass(TimeSpan.FromMinutes(5));
+        Assert.Equal("allowed, started", Said());   // the other taker holds it: still taken, so its deadline no longer ends it
+        b.Step(new Command.GiveBack(d, second, b.Now));
+        b.Pass(TimeSpan.Zero);
+        Assert.Equal(("allowed, started, given_back", (long?)request), (Said(), b.Told(a, Kinds.TimedOut).Single().Message.Re));   // no take holds it: untaken
+    }
+
+    [Fact]
     public void A_request_no_taking_group_reads_ends_unread_and_any_other_broadcast_no_group_reads_is_recorded_only()
     {
         var b = new Bench();

@@ -174,7 +174,7 @@ public sealed class CoreTests
         Assert.Equal(Verdict.Denied, b.Ack(a, later[0]).Verdict);   // nor is another's take its to end
         Assert.Equal(before, (b.All.Messages.Count, b.All.Decisions.Count, b.All.Rows.Count));
         Assert.Equal(later.Order(), b.S.Takes.Keys.Order());
-        Assert.Equal((c, Verdict.Delivered), (b.S.Requests[act].TakenBy!.Value, b.Ack(c, later[1], Done()).Verdict));
+        Assert.Equal((true, Verdict.Delivered), (b.S.Requests[act].Taken, b.Ack(c, later[1], Done()).Verdict));
     }
 
     [Fact]
