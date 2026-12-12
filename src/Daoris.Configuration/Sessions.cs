@@ -251,8 +251,8 @@ sealed class Sessions(Handle handle, TimeSpan lease)
 
     static string Origin(string profile) => $"profile/{profile}";
 
-    /// <summary>A queue's group.</summary>
-    static string Group(string queue) => queue;
+    /// <summary>A queue's group, in a namespace of its own, so no queue takes a service's work (`hal.ends`, `config.asks`).</summary>
+    static string Group(string queue) => $"queue/{queue}";
 
     static (string Session, double Attempt)? Key(Message m) => (Text(m, "session"), m.Attrs["attempt"]) is ({ } session, Value.Number attempt) ? (session, attempt.V) : null;
 

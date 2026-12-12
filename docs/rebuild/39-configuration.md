@@ -131,7 +131,8 @@ by their attributes.
   prepared is refused `config.refused@1`. The attempt is forgotten only once its end is admitted, or refused because
   the consumer already ended (a session may end itself); an end refused otherwise is answered refused, the attempt
   kept. The consumer leaves its queues as it ends, and each queue stays.
-- **Queues.** A queue is a taking group of its name on its kind (note 40). Configuration declares every queue the
+- **Queues.** A queue is a taking group `queue/<name>` on its kind (note 40), in a namespace of its own, so that no
+  queue named as a service's group (`hal.ends`, `config.asks`) takes its work. Configuration declares every queue the
   settings declare as it reads them: at its start, and at each reload for a queue new since the last read, before it
   resolves the live sessions again. Made again with its kind, a group keeps its cursor and takes configuration's limit
   and lease. So what is put there before any session serves it, or while it has no member, waits for the next session
