@@ -113,6 +113,7 @@ public static class Machine
         (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, new Entry(s.Entries.Count + 1, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null)),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
+        (_, Verb.Stop) when s.Open.Values.Any(i => i.Door == Session.HandBack) => Refused("it is handing back"),
         (Queued, Verb.Stop) => Moved(s, Stopped, new Do.Release(), new Do.Answer()),
         (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close()),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
