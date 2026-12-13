@@ -96,11 +96,12 @@ public sealed class AskTests
     }
 
     [Fact]
-    public async Task A_providers_own_class_can_be_granted_always_without_being_shown_as_a_door()
+    public async Task A_providers_own_class_is_explained_after_a_grant_without_being_offered_to_the_run()
     {
         const string own = """{ "version": 1, "doors": { "run": { "kind": "act.own.run@1", "is": "own" } }, "defaults": { "doors": { "run": "ask" } } }""";
         await using var rig = await Running([(Scope.Workspace("w").File(false), own)]);
-        var given = Given.FromBody((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w")).Body);
+        const string session = "session=s attempt=1 role=builder workspace=w";
+        var given = Given.FromBody((await rig.Served(Prepare, session)).Body);
         await using var agent = rig.Kernel.Attach(given.Consumer!.Value);
         var act = new Message("act.own.run@1", "work");
 
@@ -110,6 +111,9 @@ public sealed class AskTests
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
         Assert.Equal(Verdict.Admitted, (await agent.SendAsync(act)).Verdict);
         Assert.Equal(["k"], given.Doors.Keys);
+        Assert.Equal(given.Doors.Keys, Given.FromBody((await rig.Served(Prepare, session)).Body).Doors.Keys);
+        var explained = Given.FromBody((await rig.Served(Explain, "role=builder workspace=w")).Body);
+        Assert.Equal(new Door(act.Kind, DoorIs.Own, Cell.Allow), explained.Doors["run"]);
     }
 
     [Fact]
