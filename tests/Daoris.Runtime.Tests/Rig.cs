@@ -24,6 +24,7 @@ sealed class Rig : IAsyncDisposable
         [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("window"))]))]);
 
     readonly List<Task> runs = [];
+    readonly List<Stored> watched = [];
     readonly FakeClock clock = new();
     readonly Recorded store = new(new SqliteStore(":memory:"));
     readonly Microkernel kernel;
@@ -75,13 +76,14 @@ sealed class Rig : IAsyncDisposable
         return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
     }
 
-    /// <summary>What the window's watch reads from here on, in its order, up to and with the first the test waits for.</summary>
+    /// <summary>What the window's watch has read, in its order, up to and with the first the test waits for, read on until it comes. A request answered
+    /// before the watch reaches it is no read of the watch's: the record holds it.</summary>
     public async Task<List<Stored>> Until(Func<Stored, bool> waited)
     {
-        var read = new List<Stored>();
-        while (read.Count == 0 || !waited(read[^1]))
-            read.Add((await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended")).Message);
-        return read;
+        int at;
+        while ((at = watched.FindIndex(m => waited(m))) < 0)
+            watched.Add((await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended")).Message);
+        return [.. watched.Take(at + 1)];
     }
 
     /// <summary>A message of the kind about the session.</summary>

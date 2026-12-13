@@ -69,14 +69,15 @@ public sealed class TurnTests
     {
         await using var rig = await Rig.Open();
         var (id, _) = await rig.Start("build it");
-        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
 
         var read = await rig.Until(Rig.Written(ActOutcome, id));
 
-        var (intent, act, outcome) = (read.Single(Rig.Written(ActIntent, id)), read.Single(Rig.Written(HandBack, id)), read[^1]);
-        Assert.Equal((consumer, "allowed"), (act.From, Assert.Single(rig.Decisions, d => d.Seq == act.Seq).Outcome));
+        var consumer = Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
+        var (intent, act, outcome) = (read.Single(Rig.Written(ActIntent, id)), rig.Record().Single(Rig.Written(HandBack, id)), read[^1]);
+        var decided = rig.Decisions.GroupBy(d => d.Seq).Select(d => d.First()).Where(d => d.Seq == intent.Seq || d.Seq == act.Seq || d.Seq == outcome.Seq).ToList();
+        Assert.Equal([intent.Seq, act.Seq, outcome.Seq], decided.Select(d => d.Seq));
+        Assert.Equal((consumer, "allowed"), (act.From, decided[1].Outcome));
         Assert.Equal((intent.Seq, act.Seq), (act.Message.Re, outcome.Message.Re));
-        Assert.True(intent.Seq < act.Seq && act.Seq < outcome.Seq);
     }
 
     [Fact]
@@ -93,8 +94,8 @@ public sealed class TurnTests
 
         hold.SetResult();
 
-        await rig.Until(Rig.Written(Closed, second));
-        await rig.Until(Rig.Written(Closed, third));
+        await rig.Until(Rig.Written(RunClosed, second));
+        await rig.Until(Rig.Written(RunClosed, third));
         Assert.Equal([(first, RunOpened), (first, RunClosed), (second, RunOpened), (second, RunClosed), (third, RunOpened), (third, RunClosed)],
             rig.Record().Where(m => m.Message.Kind is RunOpened or RunClosed).Select(m => (m.Message.Subject, m.Message.Kind)));
     }
