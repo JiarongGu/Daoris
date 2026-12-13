@@ -47,55 +47,107 @@ public abstract record Do
     public sealed record Refuse(string Why) : Do;
 }
 
-/// <summary>The sessions' state machine (note 41): what a verb or a report does to a session in its state. A report comes as the fact the runtime makes of it:
-/// a run opened, an entry, an act's intent or outcome, a turn's end, a run closed. The step is the facts written, in their order, with the session's next
-/// state last where it changes, as `session.state`, the one fact the fold reads the state from; or, for a verb the state does not allow, the sentence it is
-/// refused with.</summary>
+/// <summary>The sessions' state machine (note 41), the one place a session's transitions are decided: from a session as folded, the verb in hand and an
+/// input (a verb, the fact the runtime makes of a run's report, or another <see cref="Input"/>), the step: the facts written, in their order, the session's
+/// next state among them where it changes, as `session.state`, the one fact the fold reads the state from; then the actions the runtime carries out, which
+/// decide nothing. A verb its session's state does not allow is refused with its sentence. What a run made is read only while that run is the session's:
+/// opened, or opening.</summary>
 public static class Machine
 {
     public sealed record Step(ImmutableArray<SessionFact> Written, ImmutableArray<Do> Then);
 
-    public static Step On(Session? s, Verb? held, object input, bool midTurn = false) => throw new NotImplementedException();
+    static readonly Step Nothing = new([], []);
 
-    internal sealed record Was(ImmutableArray<SessionFact> Written, string? Refused = null);
-
-    /// <summary>The step a verb or a fact comes to. A message said is an entry: given to the running turn where <paramref name="midTurn"/>, its run's card,
-    /// says it takes one, otherwise waiting as a turn's input, and starting one where the session waits on the person. An interrupt asks the running turn to
-    /// end, and writes nothing until it has; a stop is decided at once, the session stopped while its run closes; a resume is carried out by preparing the next
-    /// attempt.</summary>
-    internal static Was Old(Session? s, object happened, bool midTurn = false) => (s, happened) switch
+    /// <summary>The step an input comes to, the verb in hand <paramref name="held"/> (a verb is taken into hand as it comes); a message said goes to the
+    /// running turn where <paramref name="midTurn"/>, its run's card, says it takes one.</summary>
+    public static Step On(Session? s, Verb? held, object input, bool midTurn = false) => (s, input) switch
     {
-        (null, _) => new([], "it names no session of the runtime's"),
-        ({ State: Done }, Verb) => new([], "it is done"),
-        ({ State: Failed }, Verb) => new([], "it failed"),
-        ({ State: Stopped }, Verb.Resume) => new([]),
-        (_, Verb.Resume) => new([], "it is not stopped"),
-        ({ State: Stopped }, Verb) => new([], "it is stopped"),
-        (_, Verb.Say say) => Then(s, new SessionFact.Entered(s.Id, new Entry(s.Entries.Count + 1, Entry.Message, say.Text), midTurn && Turning(s) ? s.Turn : null)),
-        (_, Verb.Interrupt) => Turning(s) ? new([]) : new([], "no turn of it is running"),
-        (_, Verb.Stop) => new([new SessionFact.Became(s.Id, Stopped)]),
-        (_, SessionFact fact) => Then(s, fact),
-        _ => throw new ArgumentException($"{happened} is neither a verb nor a fact", nameof(happened)),
+        (null, Input.Prepared p) => new([p.Opened, new SessionFact.Entered(p.Opened.Session, new Entry(1, Entry.Instructions, "", Pinned: true)),
+            new SessionFact.Entered(p.Opened.Session, new Entry(2, Entry.Brief, p.Brief ?? "", Pinned: true)),
+            new SessionFact.Became(p.Opened.Session, Starting)], [new Do.Admit()]),
+        ({ } at, Input.Prepared p) => new([p.Opened, new SessionFact.Became(at.Id, Starting)], [.. Answered(held is Verb.Resume), new Do.Admit()]),
+        (null, Input.Unprepared u) => new([new SessionFact.Closed(u.Session, Failed: $"it is not prepared: {u.Why}"),
+            new SessionFact.Became(u.Session, Failed, $"it is not prepared: {u.Why}")], []),
+        (_, Input.Unprepared u) => Refused($"it is not prepared: {u.Why}"),
+        (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
+        ({ } at, Verb verb) => Asked(at, verb, midTurn),
+        ({ State: Failed }, _) => Nothing,
+        ({ State: Done }, Input.Failed) => Nothing,
+        ({ } at, Input.Failed f) => Fail(at, held, f.Why),
+        ({ } at, Input.Admission a) when a.Attempt != at.Attempt || at.State is not (Starting or Queued) => Nothing,
+        ({ } at, Input.Admission { Given: false }) => Moved(at, Queued),
+        ({ } at, Input.Admission) => Moved(at, Starting, new Do.Open()),
+        ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
+        ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
+        ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
+        ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
+        _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };
 
-    /// <summary>A fact, then what follows from it: a turn that ends with a result handed back closes the session; a session between turns, its run opened or
-    /// its turn ended or a message said while it waits, starts its next turn from its oldest input waiting, or waits on the person; a stopped one starts
-    /// nothing.</summary>
-    static Was Then(Session s, SessionFact fact)
+    /// <summary>A verb: refused where its session's state does not allow it; otherwise carried out, and answered once it is. A say is an entry, given to the
+    /// running turn or waiting as a turn's input, which starts one where the session waits on the person. An interrupt asks the running turn to end and is
+    /// answered at its end. A stop after a hand-back is refused, since the hand-back wins; otherwise it is decided at once: a running turn is interrupted, a
+    /// resident run closed, a queued attempt released. A resume prepares the next attempt from what the fold keeps.</summary>
+    static Step Asked(Session s, Verb verb, bool midTurn) => (s.State, verb) switch
+    {
+        (Done, _) => Refused("it is done"),
+        (Failed, _) => Refused("it failed"),
+        (Stopped, Verb.Resume) => new([], [new Do.Prepare(s.Attempt + 1, s.Role, s.Place, s.Asked)]),
+        (_, Verb.Resume) => Refused("it is not stopped"),
+        (Stopped, _) => Refused("it is stopped"),
+        (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, new Entry(s.Entries.Count + 1, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null)),
+        (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
+        (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
+        (Queued, Verb.Stop) => Moved(s, Stopped, new Do.Release(), new Do.Answer()),
+        (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn) : new Do.Close()),
+        _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
+    };
+
+    /// <summary>A fact, then what follows from it. A turn that ends with a result handed back closes the session, a stop in hand refused since the hand-back
+    /// won; one that ends while the session is stopped closes its run. A session between turns, its run opened, its turn ended or a message said while it
+    /// waits, starts its next turn from its oldest input waiting, or waits on the person; an interrupt in hand is answered at its turn's end. A run that
+    /// closes as its session stopped releases the attempt, the stop then answered, and as it is done releases it; one that closes on its own fails the
+    /// session. An act's intent is decided through its door, and its outcome given to the run. A stopped session starts nothing.</summary>
+    static Step Then(Session s, Verb? held, SessionFact fact)
     {
         var after = Session.Fold(s, fact);
-        (SessionState Next, SessionFact? Follows) then = (s.State, fact) switch
+        Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
+        return (s.State, fact) switch
         {
-            (Stopped, _) => (Stopped, null),
-            (_, SessionFact.ActIntended) => (Acting, null),
-            (_, SessionFact.ActEnded) => (Working, null),
-            (_, SessionFact.TurnEnded) when after.Result is { } result => (Done, new SessionFact.Closed(s.Id, result)),
-            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered) => after.Waiting.IsEmpty ? (WaitingOnPerson, null)
-                : (Working, new SessionFact.TurnStarted(s.Id, after.Run, after.Turn + 1, after.Waiting[0])),
-            _ => (s.State, null),
+            (_, SessionFact.TurnEnded) when after.Result is { } result => Write(s, [fact, new SessionFact.Closed(s.Id, result)], Done, [new Do.Close(),
+                .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : answering]),
+            (Stopped, SessionFact.TurnEnded) => new([fact], [new Do.Close()]),
+            (Stopped, SessionFact.RunClosed) => new([fact], [new Do.Release(), new Do.Answer()]),
+            (Done, SessionFact.RunClosed) => new([fact], [new Do.Release()]),
+            (_, SessionFact.RunClosed c) => Fail(after, held, $"its run ended: {c.Reason}", fact),
+            (Stopped, SessionFact.ActIntended i) => new([fact], [new Do.Decide(i)]),
+            (_, SessionFact.ActIntended i) => Write(s, [fact], Acting, [new Do.Decide(i)]),
+            (Stopped, SessionFact.ActEnded o) => new([fact], [new Do.Result(o.Act, o.End, o.Text)]),
+            (_, SessionFact.ActEnded o) => Write(s, [fact], Working, [new Do.Result(o.Act, o.End, o.Text)]),
+            (Stopped, _) => new([fact], []),
+            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered) => after.Waiting.IsEmpty
+                ? Write(s, [fact], WaitingOnPerson, [.. Answered(held is Verb.Say), .. answering])
+                : Write(s, [fact, new SessionFact.TurnStarted(s.Id, after.Run, after.Turn + 1, after.Waiting[0])], Working,
+                    [new Do.Turn(after.Turn + 1, after.Entries[after.Waiting[0] - 1]), .. Answered(held is Verb.Say), .. answering]),
+            (_, SessionFact.Entered { Turn: { } turn } e) => new([fact], [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
+            _ => new([fact], [.. Answered(held is Verb.Say)]),
         };
-        return new([.. new[] { fact, then.Follows, then.Next == s.State ? null : new SessionFact.Became(s.Id, then.Next) }.OfType<SessionFact>()]);
     }
 
-    static bool Turning(Session s) => s.State is Working or Acting;
+    /// <summary>A session that fails, after the fact given where one came first: its run, where it has one, told closed by the runtime and closed; the session
+    /// closed with its reason and its state failed; its attempt released, and the verb in hand refused.</summary>
+    static Step Fail(Session s, Verb? held, string why, SessionFact? first = null) => new(
+        [.. new[] { first, s.Resident ? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime") : null }.OfType<SessionFact>(),
+            new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
+        [new Do.Close(), new Do.Release(), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
+
+    /// <summary>The facts given, then the state where it changes, then the actions.</summary>
+    static Step Write(Session s, SessionFact[] facts, SessionState next, Do[] then) =>
+        new([.. facts, .. next == s.State ? [] : new SessionFact[] { new SessionFact.Became(s.Id, next) }], [.. then]);
+
+    static Step Moved(Session s, SessionState next, params Do[] then) => Write(s, [], next, then);
+
+    static Step Refused(string why) => new([], [new Do.Refuse(why)]);
+
+    static Do[] Answered(bool answering) => answering ? [new Do.Answer()] : [];
 }

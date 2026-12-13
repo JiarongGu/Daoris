@@ -7,8 +7,8 @@ and configuration as built, and it agreed with all four departures (below, "Sett
 
 ## In a few sentences
 A **session** is one agent on one piece of work. It is a fold over what the record keeps about it, nothing more. A
-session is in memory only while it has a **run**: one life of a provider's conversation, which a driver opens from a
-**context** the runtime assembles out of the session's kept **entries**. A run does **turns**. In a turn the agent
+session is resident only while it has a **run**, which a stopped session never keeps: one life of a provider's
+conversation, which a driver opens from a **context** the runtime assembles out of the session's kept **entries**. A run does **turns**. In a turn the agent
 proposes **acts**, and each act is written down as an intent, decided, then given an outcome. Every discontinuity is
 the same operation: close the run, assemble the context, open a run. That covers a crash, a restart, a long wait,
 compaction and a move to another provider. The provider's own memory of the conversation is a cache; the entries are
@@ -278,8 +278,9 @@ dies, stalls, hits a limit or speaks out of form).
    - The runtime reads prepare's reply with `Given.FromBody`. Configuration's kinds and `Given` stay in its project,
      which the runtime references; their move into a protocol project (note 39) is a change of its own.
 2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`. Built
-   2026-12-13: the state machine `Machine.On`, the verbs `Verb`, and the driver interface's `IRun.Say`, `IRun.Interrupt`,
-   the card's `MidTurn` and the report `Partial`. Settled:
+   2026-12-13: the state machine `Machine.On`, the verbs `Verb`, its inputs `Input` and its actions `Do`, and the driver
+   interface's `IRun.Say` and `IRun.Interrupt`, which with `Turn` name their turn, the card's `MidTurn` and the report
+   `Partial`. Settled:
    - The verbs are requests whose subject is the session's id: `session.say@1` (its body the message), `interrupt`,
      `stop` and `resume`. Each is answered `runtime.done@1` once carried out, or refused `runtime.refused@1` with the
      sentence its session's state gives: any verb once the session is done or failed, a resume of a session not
@@ -290,19 +291,34 @@ dies, stalls, hits a limit or speaks out of form).
    - The runtime's group takes as many requests at once as come, since a verb is held while it is carried out and a
      session's hand-back must still be taken meanwhile. A session's `Life` lasts from its start until it is done or
      failed, its stops and resumes within, and carries out one verb at a time, in order: one that comes while another is
-     in hand waits behind it. A verb about a session no life holds is refused as its state gives.
-   - The state machine is a pure function: from a session as folded and a verb, or the fact the runtime makes of a
-     report, to the facts written with the next state last where it changes, or a refusal. **`session.state` is
-     written where the machine decides a state, and the fold's state is derived from it alone**, never from the other
-     facts: queued and stopped have no other fact to be read from, and a state read two ways could disagree. The life
-     writes the states that are no verb's or report's where they happen: queued or starting at an attempt's opening,
-     starting when a queued session's run may open, and failed with its reason.
+     in hand waits behind it. A verb is taken into hand before anything is carried out for it, so one whose driver call
+     throws is still answered once. A verb about a session no life holds is refused as its state gives.
+   - **The machine is the one place a session's transitions are decided.** `Machine.On` is a pure function: from a
+     session as folded, the verb in hand and an input (a verb, the fact the runtime makes of a run's report, a
+     prepare's outcome, an admission, or a failure, a call's or the runtime's own) to the facts written, the next state
+     among them, and the actions the life carries out, deciding nothing: prepare, admit, open, turn, say, interrupt,
+     decide, result, close, release, answer and refuse. **`session.state` is written where the machine decides a
+     state, and the fold's state is derived from it alone**, never from the other facts: queued and stopped have no
+     other fact to be read from, and a state read two ways could disagree.
+   - A step's facts are separate commits, so recovery (slice 4) finishes a step it finds cut short by running
+     `Machine.On` again on that step's last fact.
+   - What a run made, its reports and its calls' failures, is read as that run's, by its number, and only while it is
+     the session's run, open or opening: a late report or fault of a closed run is passed by, and a run's token is
+     cancelled once it is closed. A run's first report is Ready, or the session fails; a run that ends on its own fails
+     its session until slice 4 opens it again.
+   - Each attempt is prepared from what the fold keeps: its role, its place, the cast asked and the attempt after the
+     last. Prepared, the session is starting, and queued where no run may open yet. A run's place belongs to its
+     attempt: an admission for an earlier attempt, or one that reaches a stopped session, is passed by, and a queued
+     session that is stopped leaves the queue, handing on a place given to it as it left; resumed, it queues again.
    - The brief, and each message not given to a running turn, wait as a turn's input, oldest first; `context.entry@1`
-     carries `turn` for a message given to a running turn. A turn's end, whatever its reason, starts the next turn from
-     the oldest input waiting; with none, the session waits on the person. A run opens from the entries but those
-     waiting.
-   - A stop is decided at once (`session.state` stopped): a running turn is interrupted first, then the run is closed,
-     then the attempt released; a queued session leaves the queue. So a stopped session always last ended its turn.
+     carries `turn` for a message given to a running turn. A turn's end starts the next turn from the oldest input
+     waiting, unless the session is stopped or has handed back; with none, the session waits on the person. A run opens
+     from the entries but those waiting.
+   - A stop is decided as the life reads it, so an act in flight holds it until the act's outcome: a running turn is
+     interrupted first, then the run is closed, then the attempt released; a queued session leaves the queue. So a
+     stopped session always last ended its turn. The hand-back wins: a stop after one is refused, "it has already
+     handed back", and one that lands while a stop waits for its turn's end still closes the session with its result,
+     the stop refused the same way. A result left pending never crosses attempts.
    - **A resume with no input waiting opens its run and waits on the person; it never starts with `continue`.** The
      person stopped the session, and the stop left it as an interrupt does, waiting on them; resuming restores that.
      `continue` stays the runtime's input for reopening work nobody halted (slice 4's recovery). An input waiting, the
@@ -312,9 +328,8 @@ dies, stalls, hits a limit or speaks out of form).
    - The driver's `Partial` is written `session.stream@1`, its text, and never folded; only the completed `Text` is an
      entry.
    - Left for later: a verb's take is held unrenewed while it is carried out (slice 4); an act in flight holds the
-     session's verbs until its outcome (slice 3); a run that ends on its own leaves its session without a life, and a
-     verb to it is refused (slice 4); a message given mid-turn as that turn ends reaches a run with no turn running,
-     which the first real driver settles (slice 6).
+     session's verbs until its outcome (slice 3); a message given mid-turn as that turn ends names a turn no longer
+     running, which the driver passes by, and which the first real driver settles (slice 6).
 3. **Acts:** the outcome as an entry, one held act of the provider's own, and the card, with its decided and seen marks.
    The act path for Daoris's doors, intent, decision through the gate and outcome, is slice 1's, with `hand_back`.
 4. **Recovery.**

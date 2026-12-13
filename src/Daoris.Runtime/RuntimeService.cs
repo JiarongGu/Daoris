@@ -10,9 +10,10 @@ namespace Daoris.Runtime;
 public sealed record Policy(int Resident, TimeSpan Ending);
 
 /// <summary>The runtime on the bus (note 41), a charter member. At its start it declares and joins its taking group; then it serves `session.start`, each
-/// session living beside its loop, hands each of the person's verbs to its session's life, and carries out the door `hand_back` as its service. A session is
-/// prepared by configuration at each attempt, run by the driver of its cast's provider and acts through the consumer configuration opened for the attempt;
-/// what the runtime writes about it, it folds into its table as it writes.</summary>
+/// session living beside its loop, hands each of the person's verbs to its session's life, and carries out the door `hand_back` as its service. A session's
+/// life reads what comes to it in order, gives each to the machine, writes the facts the machine names, folding each into the table as it writes, and
+/// carries out its actions: preparing each attempt with configuration, the run of its cast's provider's driver, and acts through the consumer configuration
+/// opened for the attempt.</summary>
 public sealed class RuntimeService
 {
     public const string Requests = "runtime";
@@ -48,11 +49,11 @@ public sealed class RuntimeService
     readonly TimeSpan lease;
     readonly TimeProvider clock;
     readonly Lock gate = new();
-    readonly List<Life> queued = [];
+    readonly List<(Life Life, int Attempt)> queued = [];
+    readonly HashSet<Life> holding = [];
     readonly Dictionary<string, Life> living = [];
     readonly CancellationTokenSource stop = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
-    int resident;
 
     RuntimeService(Handle handle, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TimeSpan lease, TimeProvider clock) =>
         (this.handle, this.attach, this.drivers, this.policy, this.lease, this.clock) = (handle, attach, drivers, policy, lease, clock);
@@ -82,7 +83,7 @@ public sealed class RuntimeService
                     await (!read.Request ? handle.Acknowledge(read.Receipt)
                         : m.Kind == Start ? StartAsync(read)
                         : m.Kind == HandBack ? HandBackAsync(read)
-                        : VerbOf(m) is { } verb ? AskAsync(read, verb)
+                        : VerbOf(m) is { } verb ? AskAsync(new Asked(read, verb))
                         : handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet"))).ConfigureAwait(false);
                 }
                 catch (ObjectDisposedException) { }
@@ -112,15 +113,11 @@ public sealed class RuntimeService
     }
 
     /// <summary>A verb, handed to its session's life; one about a session no life holds, ended or never started, is refused as its state gives.</summary>
-    Task AskAsync(Read read, Verb verb)
-    {
-        var m = read.Message.Message;
-        return living.TryGetValue(m.Subject, out var life) && life.Ask(new(read, verb)) ? Task.CompletedTask : Refuse(new(read, verb));
-    }
+    Task AskAsync(Asked asked) => living.TryGetValue(asked.Read.Message.Message.Subject, out var life) && life.Ask(asked) ? Task.CompletedTask : Refuse(asked);
 
-    /// <summary>A verb about a session no life holds, refused as its state gives, or as a session left without a life where its run ended on its own.</summary>
+    /// <summary>A verb no life will carry out, refused as the machine says its session's state gives.</summary>
     Task<Sent> Refuse(Asked asked) =>
-        Reply(asked, Machine.Old(Table().GetValueOrDefault(asked.Read.Message.Message.Subject), asked.Verb).Refused ?? "the runtime holds no life of it");
+        Reply(asked, Machine.On(Table().GetValueOrDefault(asked.Read.Message.Message.Subject), asked.Verb, asked.Verb).Then.OfType<Do.Refuse>().First().Why);
 
     /// <summary>The door `hand_back`, carried out as its service: done for a session the runtime holds, which closes with its result at its turn's end;
     /// refused for any other maker.</summary>
@@ -131,214 +128,167 @@ public sealed class RuntimeService
         return handle.Acknowledge(read.Receipt, known ? new Message(Done, m.Subject) { Text = "handed back" } : Refusal(m, "only a session the runtime holds hands back"));
     }
 
-    /// <summary>A session's life: each attempt prepared by configuration, lived and released. Stopped, the session waits for its resume, which prepares the
-    /// next attempt. A failure ends the session with its reason, its first prepare refused among them; a later prepare refused refuses the resume, and the
-    /// session stays stopped. The runtime's stop ends it quietly; otherwise, at its end, what is still asked of it is refused as its state gives.</summary>
+    /// <summary>A session's life: its first attempt prepared as the start names it, then what comes to it fed to the machine in order, until it is done or
+    /// failed and holds nothing; what is still asked of it then is refused as its state gives. The runtime's stop ends it as it stands, its run closed and its
+    /// attempt released, its state left for recovery.</summary>
     async Task LiveAsync(string id, Message start, Life life)
     {
         try
         {
-            var attempt = 1;
-            while (true)
-            {
-                var prepared = await Configured(ConfigurationService.Prepare, id, attempt, start, life.Token).ConfigureAwait(false);
-                if (prepared.Reply?.Message is { Kind: ConfigurationService.Prepared } reply)
-                {
-                    if (!await AttemptAsync(id, attempt++, start, Given.FromBody(reply.Body), life).ConfigureAwait(false)) break;
-                    await Reply(life).ConfigureAwait(false);
-                }
-                else
-                {
-                    var why = $"it is not prepared: {prepared.Reply?.Message.Text ?? prepared.Reason}";
-                    if (attempt == 1)
-                    {
-                        await Fail(id, why).ConfigureAwait(false);
-                        break;
-                    }
-                    await Reply(life, why).ConfigureAwait(false);
-                }
-                await ResumedAsync(id, life).ConfigureAwait(false);
-            }
+            await Feed(id, life, new Do.Prepare(1, Text(start, "role")!, new Place(Text(start, "workspace"), Text(start, "repository"), Text(start, "room")),
+                new Cast(Text(start, "provider"), Text(start, "model"), Text(start, "effort")) is var named && named != new Cast() ? named : null, start.Body))
+                .ConfigureAwait(false);
+            while (Table().GetValueOrDefault(id) is not { State: SessionState.Done or SessionState.Failed } || life.Agent is not null)
+                await Feed(id, life, await life.Next().ConfigureAwait(false)).ConfigureAwait(false);
             foreach (var left in life.Left()) await Refuse(left).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is ObjectDisposedException or OperationCanceledException) { }
-    }
-
-    /// <summary>A stopped session's wait for its resume, which it takes in hand; any other verb is refused as its state gives.</summary>
-    async Task ResumedAsync(string id, Life life)
-    {
-        while (true)
+        catch (Exception e) when (e is ObjectDisposedException or OperationCanceledException)
         {
-            var asked = (Asked)await life.Next(verbs: true).ConfigureAwait(false);
-            if (Machine.Old(Table()[id], asked.Verb).Refused is not { } why)
-            {
-                life.InHand = asked;
-                return;
-            }
-            await Reply(asked, why).ConfigureAwait(false);
+            try { await StoppedAsync(id, life).ConfigureAwait(false); }
+            catch (Exception gone) when (gone is ObjectDisposedException or OperationCanceledException) { }
         }
     }
 
-    /// <summary>An attempt prepared, lived and, whatever comes of it, released; a failure ends the session with its reason. Whether the session was stopped.
-    /// </summary>
-    async Task<bool> AttemptAsync(string id, int attempt, Message start, Given given, Life life)
+    /// <summary>What comes to a life, given to the machine, and what it names carried out; anything that fails as it is carried out is given to the machine
+    /// next, as the session's failure.</summary>
+    async Task Feed(string id, Life life, object item)
     {
-        try { return await OpenedAsync(id, attempt, start, given, life).ConfigureAwait(false); }
+        try { await StepAsync(id, life, item).ConfigureAwait(false); }
         catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException))
         {
-            await Fail(id, e.Message).ConfigureAwait(false);
-            return false;
+            await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
         }
-        finally { await Configured(ConfigurationService.Release, id, attempt, start).ConfigureAwait(false); }
     }
 
-    /// <summary>A prepared attempt: its consumer attached and `session.opened` written; at the first attempt the entries, the instructions and the brief, and
-    /// at a later one its resume answered; then, where its cast names a provider a driver serves, its turns.</summary>
-    async Task<bool> OpenedAsync(string id, int attempt, Message start, Given given, Life life)
+    /// <summary>One step: what came made the machine's input, a verb taken into hand first; the facts the machine names written in their order, the first
+    /// following from the message given; then its actions carried out. The start's first prepare is an action carried out as it is.</summary>
+    async Task StepAsync(string id, Life life, object item, long? re = null)
     {
-        Cast? asked = new Cast(Text(start, "provider"), Text(start, "model"), Text(start, "effort")) is var named && named != new Cast() ? named : null;
-        var cast = asked ?? given.Cast;
-        await using var agent = attach(given.Consumer!.Value);
-        var place = new Place(Text(start, "workspace"), Text(start, "repository"), Text(start, "room"));
-        await Write(new SessionFact.Opened(id, attempt, Text(start, "role")!, place, asked, agent.Consumer)).ConfigureAwait(false);
-        if (attempt == 1)
+        if (item is Do first)
         {
-            await Write(new SessionFact.Entered(id, new Entry(1, Entry.Instructions, "", Pinned: true))).ConfigureAwait(false);
-            await Write(new SessionFact.Entered(id, new Entry(2, Entry.Brief, start.Body, Pinned: true))).ConfigureAwait(false);
+            await CarryAsync(id, life, first, []).ConfigureAwait(false);
+            return;
         }
-        await Reply(life).ConfigureAwait(false);
-        var provider = cast.Provider ?? throw new InvalidOperationException("no provider is cast for it");
-        var driver = drivers.GetValueOrDefault(provider) ?? throw new InvalidOperationException($"no driver serves the provider {provider}");
-        return await TurnsAsync(id, life, agent, driver, cast).ConfigureAwait(false);
-    }
-
-    /// <summary>An attempt's turns, read in their order from its life: queued until a run may be resident, then a run opened from the entries but those waiting
-    /// as a turn's input. Each report is written as the machine says, `run.opened` once the run is ready and what ran kept for `turn.ended`, and each verb is
-    /// carried out as the machine allows or refused with its sentence. A turn started is given its input, a message said mid-turn is given to the running
-    /// turn; an interrupt, and a stop of a running turn, interrupt it; a session done or stopped closes its run. Calls take the life's token, and none is
-    /// waited on: what the run reports is, so a call that stalls holds nothing up. A run the runtime closes itself, as its session fails or the runtime stops,
-    /// is told closed by the runtime. Whether the session was stopped.</summary>
-    async Task<bool> TurnsAsync(string id, Life life, Handle agent, IDriver driver, Cast cast)
-    {
-        var midTurn = driver.Describe().MidTurn;
-        var admitted = Admitted(life);
-        IRun? run = null;
-        var (ready, closed) = (false, false);
-        Report.Ran? ran = null;
-        try
+        var s = Table().GetValueOrDefault(id);
+        if (item is Asked asked) life.Hold(asked);
+        var input = item switch
         {
-            await Write(new SessionFact.Became(id, admitted ? SessionState.Starting : SessionState.Queued)).ConfigureAwait(false);
-            if (admitted) run = await Open().ConfigureAwait(false);
-            while (true)
+            Asked a => a.Verb,
+            Life.Reported { From: var run, Report: var report } => new Input.FromRun(run.Number, report switch
             {
-                var next = await life.Next().ConfigureAwait(false);
+                Report.Ready ready => new SessionFact.RunOpened(id, run.Number, life.Cast!.Provider!, ready.Mark),
+                Report.Partial part => new SessionFact.Streamed(id, part.Part),
+                Report.Text text => new SessionFact.Entered(id, new Entry(s!.Entries.Count + 1, Entry.Said, text.Said)),
+                Report.ActProposed act => new SessionFact.ActIntended(id, s!.Run, s.Turn, act.Act, act.Door, act.Input),
+                Report.TurnEnded ended => new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, ended.Reason),
+                Report.RunEnded ended => (object)new SessionFact.RunClosed(id, run.Number, ended.Reason),
+                _ => throw new InvalidOperationException($"{report} is no report a run makes"),
+            }),
+            Life.Faulted { From: var run, Error: var error } => new Input.FromRun(run.Number, new Input.Failed(error.Message)),
+            _ => item,
+        };
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Driver?.Describe().MidTurn ?? false);
+        Dictionary<SessionFact, long> seqs = [];
+        foreach (var fact in step.Written)
+            seqs[fact] = (await Write(fact, input is Input.FromRun { What: var what } && ReferenceEquals(what, fact) ? re : null).ConfigureAwait(false)).Seq;
+        foreach (var action in step.Then) await CarryAsync(id, life, action, seqs).ConfigureAwait(false);
+    }
+
+    /// <summary>An action the machine named, carried out.</summary>
+    async Task CarryAsync(string id, Life life, Do action, Dictionary<SessionFact, long> seqs)
+    {
+        switch (action)
+        {
+            case Do.Prepare p:
+                await PrepareAsync(id, life, p).ConfigureAwait(false);
+                break;
+            case Do.Admit:
+                var provider = life.Cast!.Provider ?? throw new InvalidOperationException("no provider is cast for it");
+                life.Driver = drivers.GetValueOrDefault(provider) ?? throw new InvalidOperationException($"no driver serves the provider {provider}");
+                var attempt = Table()[id].Attempt;
+                await StepAsync(id, life, new Input.Admission(attempt, Admitted(life, attempt))).ConfigureAwait(false);
+                break;
+            case Do.Open:
                 var at = Table()[id];
-                switch (next)
-                {
-                    case Life.Admitted:
-                        admitted = true;
-                        await Write(new SessionFact.Became(id, SessionState.Starting)).ConfigureAwait(false);
-                        run = await Open().ConfigureAwait(false);
-                        break;
-                    case Report.Ready r when !ready:
-                        ready = true;
-                        await Happened(new SessionFact.RunOpened(id, at.Run + 1, cast.Provider!, r.Mark)).ConfigureAwait(false);
-                        break;
-                    case Report when !ready:
-                        throw new InvalidOperationException("its run's first report was not Ready");
-                    case Report.Ran r:
-                        ran = r;
-                        break;
-                    case Report.Partial p:
-                        await handle.SendAdmittedAsync(new SessionFact.Streamed(id, p.Part).ToMessage()).ConfigureAwait(false);
-                        break;
-                    case Report.Text t:
-                        await Happened(new SessionFact.Entered(id, new Entry(at.Entries.Count + 1, Entry.Said, t.Said))).ConfigureAwait(false);
-                        break;
-                    case Report.ActProposed a:
-                        await ActAsync(at, a).ConfigureAwait(false);
-                        break;
-                    case Report.TurnEnded e:
-                        await Happened(new SessionFact.TurnEnded(id, at.Run, at.Turn, ran!, e.Reason)).ConfigureAwait(false);
-                        if (life.InHand?.Verb is Verb.Interrupt) await Reply(life).ConfigureAwait(false);
-                        if (Table()[id].State is SessionState.Done or SessionState.Stopped) await Close().ConfigureAwait(false);
-                        break;
-                    case Report.RunEnded e:
-                        await Happened(new SessionFact.RunClosed(id, at.Run, e.Reason)).ConfigureAwait(false);
-                        return Table()[id].State == SessionState.Stopped;
-                    case Asked asked:
-                        var step = Machine.Old(at, asked.Verb, midTurn);
-                        if (step.Refused is { } why)
-                        {
-                            await Reply(asked, why).ConfigureAwait(false);
-                            break;
-                        }
-                        await Carry(step).ConfigureAwait(false);
-                        if (asked.Verb is Verb.Say)
-                        {
-                            await Reply(asked, null).ConfigureAwait(false);
-                            break;
-                        }
-                        life.InHand = asked;
-                        if (at.State is SessionState.Working or SessionState.Acting) life.Calling(run!.Interrupt(at.Turn, life.Token));
-                        else if (run is null) return true;
-                        else await Close().ConfigureAwait(false);
-                        break;
-                }
-            }
+                var running = life.Open(at.Run + 1);
+                running.Run = await life.Driver!.Open(new RunStart(id, life.Cast!, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), running, running.Token)
+                    .ConfigureAwait(false);
+                break;
+            case Do.Turn t:
+                life.Current!.Turning();
+                life.Current.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
+                break;
+            case Do.Say say:
+                life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));
+                break;
+            case Do.Interrupt i:
+                life.Current!.Call((run, ct) => run.Interrupt(i.Running, ct));
+                break;
+            case Do.Decide d:
+                await DecideAsync(id, life, d.Intent, seqs[d.Intent]).ConfigureAwait(false);
+                break;
+            case Do.Result r:
+                life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
+                break;
+            case Do.Close when life.Current is { } closing:
+                life.Current = null;
+                await closing.CloseAsync().ConfigureAwait(false);
+                break;
+            case Do.Release when life.Agent is { } agent:
+                Leave(life);
+                (life.Agent, life.Cast, life.Driver) = (null, null, null);
+                await agent.DisposeAsync().ConfigureAwait(false);
+                await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
+                break;
+            case Do.Answer:
+                if (life.Answered() is { } answered) await Reply(answered, null).ConfigureAwait(false);
+                break;
+            case Do.Refuse f:
+                if (life.Answered() is { } refused) await Reply(refused, f.Why).ConfigureAwait(false);
+                break;
         }
-        finally
-        {
-            if (run is not null && !closed) await run.DisposeAsync().ConfigureAwait(false);
-            if (Table()[id].Resident) await Write(new SessionFact.RunClosed(id, Table()[id].Run, "closed by the runtime")).ConfigureAwait(false);
-            if (admitted || !Unqueued(life)) Freed();
-        }
+    }
 
-        async Task<IRun> Open()
+    /// <summary>An attempt prepared by configuration, as the action names its role, its place and the cast asked; prepared, its consumer is attached and the
+    /// cast in force kept, the start's where it asked one and the settings' otherwise; either way the machine is told.</summary>
+    async Task PrepareAsync(string id, Life life, Do.Prepare p)
+    {
+        var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token).ConfigureAwait(false);
+        if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
         {
-            var at = Table()[id];
-            return await driver.Open(new RunStart(id, cast, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), life, life.Token).ConfigureAwait(false);
+            await StepAsync(id, life, new Input.Unprepared(id, p.Attempt, prepared.Reply?.Message.Text ?? $"{prepared.Word}: {prepared.Reason}")).ConfigureAwait(false);
+            return;
         }
+        var given = Given.FromBody(reply.Body);
+        (life.Agent, life.Cast) = (attach(given.Consumer!.Value), p.Asked ?? given.Cast);
+        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer), p.Brief))
+            .ConfigureAwait(false);
+    }
 
-        async Task Close()
+    /// <summary>An act on one of Daoris's doors, decided: the door's request published by the session's consumer, which the gate judges and the door's service
+    /// takes, following from the intent; its outcome, following from the request, given to the machine. A refusal, the gate's or the service's, is the act's
+    /// result; the runtime's stop withdraws the request.</summary>
+    async Task DecideAsync(string id, Life life, SessionFact.ActIntended intent, long seq)
+    {
+        var answer = await life.Agent!.CallAsync(new Message(Act(intent.Door), id)
         {
-            if (closed) return;
-            closed = true;
-            await run!.DisposeAsync().ConfigureAwait(false);
-        }
+            Request = true, Deadline = clock.GetUtcNow() + lease, Re = seq, Body = intent.Input,
+        }, cancel: life.Token).ConfigureAwait(false);
+        var (end, text) = answer.Reply?.Message is { Kind: Done } done ? (ActEnd.Done, done.Text ?? "")
+            : (ActEnd.Refused, answer.Reply?.Message.Text ?? $"{answer.Word}: {answer.Reason}");
+        await StepAsync(id, life, new Input.FromRun(intent.Run, new SessionFact.ActEnded(id, intent.Act, end, text)), answer.Seq).ConfigureAwait(false);
+    }
 
-        async Task<Sent> Happened(SessionFact fact, long? re = null) => (await Carry(Machine.Old(Table()[id], fact), re).ConfigureAwait(false))!;
-
-        /// <summary>A step's facts written, the first following from the message given, and what they ask of the run: a turn started is given its input,
-        /// a message said mid-turn is given to the running turn. The first fact's send.</summary>
-        async Task<Sent?> Carry(Machine.Was step, long? re = null)
+    /// <summary>The runtime's stop: the session's run closed and told closed by the runtime, and its attempt released, its state left as it stands.</summary>
+    async Task StoppedAsync(string id, Life life)
+    {
+        if (life.Current is { } running)
         {
-            Sent? first = null;
-            foreach (var fact in step.Written)
-            {
-                var sent = await Write(fact, first is null ? re : null).ConfigureAwait(false);
-                first ??= sent;
-                if (fact is SessionFact.TurnStarted t) life.Calling(run!.Turn(t.Turn, Table()[id].Entries[t.Input - 1], life.Token));
-                if (fact is SessionFact.Entered { Turn: not null } e) life.Calling(run!.Say(e.Turn!.Value, e.Entry, life.Token));
-            }
-            return first;
+            life.Current = null;
+            await running.CloseAsync().ConfigureAwait(false);
         }
-
-        /// <summary>An act on one of Daoris's doors, written ahead: its intent; then its decision, the door's request published by the session's consumer,
-        /// which the gate judges and the door's service takes, following from the intent; then its outcome, following from the request, and its result given
-        /// to the run. A refusal, the gate's or the service's, is the act's result; the runtime's stop withdraws the request.</summary>
-        async Task ActAsync(Session at, Report.ActProposed act)
-        {
-            var intent = await Happened(new SessionFact.ActIntended(id, at.Run, at.Turn, act.Act, act.Door, act.Input)).ConfigureAwait(false);
-            var answer = await agent.CallAsync(new Message(Act(act.Door), id)
-            {
-                Request = true, Deadline = clock.GetUtcNow() + lease, Re = intent.Seq, Body = act.Input,
-            }, cancel: life.Token).ConfigureAwait(false);
-            var (end, text) = answer.Reply?.Message is { Kind: Done } done ? (ActEnd.Done, done.Text ?? "")
-                : (ActEnd.Refused, answer.Reply?.Message.Text ?? $"{answer.Word}: {answer.Reason}");
-            await Happened(new SessionFact.ActEnded(id, act.Act, end, text), answer.Seq).ConfigureAwait(false);
-            life.Calling(run!.Result(act.Act, end, text, life.Token));
-        }
+        if (Table().GetValueOrDefault(id) is { Resident: true } s) await Write(new SessionFact.RunClosed(id, s.Run, "closed by the runtime")).ConfigureAwait(false);
+        await CarryAsync(id, life, new Do.Release(), []).ConfigureAwait(false);
     }
 
     /// <summary>A fact written, then folded into the table.</summary>
@@ -354,72 +304,48 @@ public sealed class RuntimeService
         lock (gate) return table;
     }
 
-    /// <summary>A session that fails: closed with its reason, which its state carries.</summary>
-    async Task Fail(string id, string why)
-    {
-        await Write(new SessionFact.Closed(id, Failed: why)).ConfigureAwait(false);
-        await Write(new SessionFact.Became(id, SessionState.Failed, why)).ConfigureAwait(false);
-    }
-
-    /// <summary>The verb in hand answered, done or refused with the sentence given.</summary>
-    async Task Reply(Life life, string? refused = null)
-    {
-        if (life.InHand is not { } asked) return;
-        life.InHand = null;
-        await Reply(asked, refused).ConfigureAwait(false);
-    }
-
+    /// <summary>A verb answered: done, or refused with the sentence given.</summary>
     Task<Sent> Reply(Asked asked, string? refused)
     {
         var m = asked.Read.Message.Message;
         return handle.Acknowledge(asked.Read.Receipt, refused is null ? new Message(CarriedOut, m.Subject) : Refusal(m, refused));
     }
 
-    /// <summary>Whether a run may open now, fewer being resident than the policy allows; otherwise the life waits its turn, first in, first out, and is told
-    /// when it comes.</summary>
-    bool Admitted(Life life)
+    /// <summary>Whether an attempt's run may open now, fewer being resident than the policy allows; otherwise its life waits its turn, first in, first out, and
+    /// is told when it comes.</summary>
+    bool Admitted(Life life, int attempt)
     {
         lock (gate)
         {
-            if (resident < policy.Resident)
-            {
-                resident++;
-                return true;
-            }
-            queued.Add(life);
+            if (holding.Count < policy.Resident) return holding.Add(life);
+            queued.Add((life, attempt));
             return false;
         }
     }
 
-    /// <summary>A run gone: the life that waited longest may open its run in its place.</summary>
-    void Freed()
+    /// <summary>A life's place let go as its attempt is released: a place it holds handed to the life that waited longest, which is told; one it waits for
+    /// left.</summary>
+    void Leave(Life life)
     {
         lock (gate)
         {
-            if (queued.Count == 0)
-            {
-                resident--;
-                return;
-            }
-            queued[0].Admit();
+            queued.RemoveAll(q => q.Life == life);
+            if (!holding.Remove(life) || queued.Count == 0) return;
+            var (next, attempt) = queued[0];
             queued.RemoveAt(0);
+            holding.Add(next);
+            next.Admit(attempt);
         }
     }
 
-    /// <summary>A life that waited leaves the queue, stopped or with the runtime: false where its turn came as it left, which it then passes on.</summary>
-    bool Unqueued(Life life)
-    {
-        lock (gate) return queued.Remove(life);
-    }
-
-    /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place as the start does, withdrawn where it
-    /// is stopped; what a refusal leads to is slice 4's.</summary>
-    Task<Answer> Configured(string kind, string id, int attempt, Message start, CancellationToken stopped = default)
+    /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped; what a
+    /// refusal leads to is slice 4's.</summary>
+    Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default)
     {
         var attrs = Attrs.None.With("session", id).With("attempt", attempt);
-        if (kind == ConfigurationService.Prepare)
-            foreach (var name in (string[])["role", "workspace", "repository", "room"])
-                if (start.Attrs[name] is { } value) attrs = attrs.With(name, value);
+        foreach (var (name, value) in (ReadOnlySpan<(string, string?)>)[("role", role), ("workspace", place?.Workspace), ("repository", place?.Repository),
+            ("room", place?.Room)])
+            if (value is not null) attrs = attrs.With(name, value);
         return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + lease, Attrs = attrs }, cancel: stopped);
     }
 

@@ -9,7 +9,7 @@ public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, D
 
 /// <summary>A session as the fold of the facts written about it: its attempt and the consumer configuration opened for it, its role, its place and the cast
 /// its start asked, its state and why, whether a run of it is resident and the mark its run was opened with, its entries and those waiting as a turn's input,
-/// oldest first, its run and its turn, the acts it proposed that have no outcome yet, and the result it handed back.</summary>
+/// oldest first, its run, its turn and whether that turn is running, the acts it proposed that have no outcome yet, and the result it handed back.</summary>
 public sealed record Session(string Id)
 {
     /// <summary>The door by which a session ends, handing back its result.</summary>
@@ -33,26 +33,31 @@ public sealed record Session(string Id)
     public string? Why { get; init; }
 
     /// <summary>A fact folded into the session it is about, the one before it (none before it opened). A later attempt's opening takes its attempt and its
-    /// consumer onto the session already there, which keeps its entries, its runs and its turns. The brief, and a message not given to a running turn, wait
-    /// as a turn's input until a turn starts from them. An act's outcome keeps a hand-back done as the session's result, which it closes with. The state is
-    /// what `session.state` last told; no other fact moves it. A session closed that never opened (its prepare refused) is the closing's.</summary>
+    /// consumer onto the session already there, which keeps its entries, its runs and its turns, and no result an earlier attempt left pending. The brief,
+    /// and a message not given to a running turn, wait as a turn's input until a turn starts from them. A turn runs from its start to its end or its run's
+    /// close. An act's outcome keeps a hand-back done as the session's result, which it closes with. The state is what `session.state` last told; no other
+    /// fact moves it. A session closed that never opened (its prepare refused) is the closing's. Live text passes by.</summary>
     public static Session Fold(Session? was, SessionFact fact) => (was, fact) switch
     {
-        (_, SessionFact.Opened o) => (was ?? new(o.Session)) with { Attempt = o.Attempt, Consumer = o.Consumer, Role = o.Role, Place = o.Place, Asked = o.Asked },
+        (_, SessionFact.Opened o) => (was ?? new(o.Session)) with
+        {
+            Attempt = o.Attempt, Consumer = o.Consumer, Role = o.Role, Place = o.Place, Asked = o.Asked, Result = null,
+        },
         ({ } s, SessionFact.Entered e) => s with
         {
             Entries = s.Entries.Add(e.Entry), Waiting = e is { Entry.Kind: Entry.Brief or Entry.Message, Turn: null } ? s.Waiting.Add(e.Entry.N) : s.Waiting,
         },
         ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Mark = r.Mark },
-        ({ } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Waiting = s.Waiting.Remove(t.Input) },
+        ({ } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, i) },
         ({ } s, SessionFact.ActEnded o) => s with
         {
             Open = s.Open.Remove(o.Act), Result = o.End == ActEnd.Done && s.Open[o.Act] is { Door: HandBack } act ? act.Input : s.Result,
         },
-        ({ } s, SessionFact.TurnEnded) => s,
+        ({ } s, SessionFact.TurnEnded) => s with { Turning = false },
         (_, SessionFact.Closed c) => (was ?? new(c.Session)) with { Result = c.Result },
-        ({ } s, SessionFact.RunClosed) => s with { Resident = false },
+        ({ } s, SessionFact.RunClosed) => s with { Resident = false, Turning = false },
+        ({ } s, SessionFact.Streamed) => s,
         ({ } s, SessionFact.Became b) => s with { State = b.State, Why = b.Why },
         _ => throw new InvalidOperationException($"{fact.Kind} is folded only into a session opened before it"),
     };

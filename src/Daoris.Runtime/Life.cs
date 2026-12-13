@@ -1,14 +1,13 @@
-using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
+using Daoris.Configuration;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
-/// <summary>A session's life while the runtime holds it, from its start to its end, its stops and resumes within: where its runs report, its verbs come and its
-/// turn for a run is told, read in order, and the token its runs' calls take, which the runtime's stop cancels. The runtime waits on what is reported, never
-/// on a call returning: a call that fails is read as the next report, and one that stalls holds nothing up. One verb is carried out at a time; one that comes
-/// while another is in hand waits behind it, in its order.</summary>
-sealed class Life(CancellationToken stopping) : IRunSink, IDisposable
+/// <summary>A session's life while the runtime holds it, from its start to its end, its stops and resumes within: what comes to it, read in order (its verbs,
+/// its turn for a run, and what its runs report), the verb in hand, what its attempt holds, and the token its runs' calls take, which the runtime's stop
+/// cancels. It decides nothing: the machine does. One verb is in hand at a time; one that comes meanwhile waits behind it, in its order.</summary>
+sealed class Life(CancellationToken stopping) : IDisposable
 {
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
     readonly Queue<Asked> behind = [];
@@ -19,36 +18,45 @@ sealed class Life(CancellationToken stopping) : IRunSink, IDisposable
     /// <summary>The life itself, once it is under way.</summary>
     public Task Ended { get; set; } = Task.CompletedTask;
 
-    /// <summary>The verb being carried out, answered once it is.</summary>
-    public Asked? InHand { get; set; }
+    /// <summary>The verb in hand, taken as it comes, before anything is carried out for it.</summary>
+    public Asked? InHand { get; private set; }
 
-    public void Report(Report report) => inbox.Writer.TryWrite(report);
+    /// <summary>The attempt's: the consumer it acts through, its cast and the driver of its provider.</summary>
+    public Handle? Agent { get; set; }
+    public Cast? Cast { get; set; }
+    public IDriver? Driver { get; set; }
+
+    /// <summary>The session's run, while one is open or opening.</summary>
+    public Running? Current { get; set; }
 
     /// <summary>A verb for the session; false once its life has ended.</summary>
     public bool Ask(Asked asked) => inbox.Writer.TryWrite(asked);
 
-    /// <summary>The session's turn for a run has come.</summary>
-    public void Admit() => inbox.Writer.TryWrite(new Admitted());
+    /// <summary>The attempt's turn for a run has come.</summary>
+    public void Admit(int attempt) => inbox.Writer.TryWrite(new Input.Admission(attempt, Given: true));
 
-    /// <summary>A call of the run's, which no one waits on: if it fails, its failure is read next.</summary>
-    public void Calling(Task call) =>
-        call.ContinueWith(c => inbox.Writer.TryWrite(new Failed(c.Exception!.InnerException!)), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
+    public void Hold(Asked asked) => InHand = asked;
 
-    /// <summary>The next report, verb or admission, or the failure of a call, thrown; where <paramref name="verbs"/>, as a stopped session reads, only the next
-    /// verb, what its closed run left being passed over.</summary>
-    public async Task<object> Next(bool verbs = false)
+    /// <summary>The verb in hand, let go to be answered.</summary>
+    public Asked? Answered()
+    {
+        var asked = InHand;
+        InHand = null;
+        return asked;
+    }
+
+    /// <summary>A run opening, by its number, the session's from now on.</summary>
+    public Running Open(int number) => Current = new Running(this, number);
+
+    /// <summary>What comes next: a verb, unless one is in hand, an admission, or what a run made.</summary>
+    public async Task<object> Next()
     {
         while (true)
         {
             if (InHand is null && behind.TryDequeue(out var waited)) return waited;
             var next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
             if (next is Asked asked && InHand is not null) behind.Enqueue(asked);
-            else if (next is Asked || !verbs)
-            {
-                if (next is Failed failed) ExceptionDispatchInfo.Throw(failed.Error);
-                return next;
-            }
+            else return next;
         }
     }
 
@@ -56,7 +64,7 @@ sealed class Life(CancellationToken stopping) : IRunSink, IDisposable
     public IEnumerable<Asked> Left()
     {
         inbox.Writer.TryComplete();
-        if (InHand is { } held) yield return held;
+        if (Answered() is { } held) yield return held;
         foreach (var waited in behind) yield return waited;
         while (inbox.Reader.TryRead(out var next))
             if (next is Asked asked) yield return asked;
@@ -64,9 +72,47 @@ sealed class Life(CancellationToken stopping) : IRunSink, IDisposable
 
     public void Dispose() => stop.Dispose();
 
-    public sealed record Admitted;
+    /// <summary>A run as the life holds it, by its number: the sink its reports come through and the calls made of it, each read as its own, so a report, a
+    /// call's failure or a cancel of a run gone never reaches another; what ran in its turn, kept for the turn's end; and the token its calls take, cancelled
+    /// once it is closed.</summary>
+    public sealed class Running(Life life, int number) : IRunSink
+    {
+        readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
 
-    sealed record Failed(Exception Error);
+        public int Number => number;
+        public CancellationToken Token => closed.Token;
+        public IRun? Run { get; set; }
+        public Report.Ran? Ran { get; private set; }
+
+        public void Report(Report report)
+        {
+            if (report is Report.Ran ran) Ran = ran;
+            else life.inbox.Writer.TryWrite(new Reported(this, report));
+        }
+
+        /// <summary>A turn about to start: nothing has run in it yet.</summary>
+        public void Turning() => Ran = null;
+
+        /// <summary>A call of the run's, which no one waits on: if it fails, as it is called or later, its failure is read as the run's.</summary>
+        public void Call(Func<IRun, CancellationToken, Task> call)
+        {
+            Task made;
+            try { made = call(Run!, closed.Token); }
+            catch (Exception e) { made = Task.FromException(e); }
+            made.ContinueWith(c => life.inbox.Writer.TryWrite(new Faulted(this, c.Exception!.InnerException!)), CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+
+        public async Task CloseAsync()
+        {
+            await closed.CancelAsync().ConfigureAwait(false);
+            if (Run is { } run) await run.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    public sealed record Reported(Running From, Report Report);
+
+    public sealed record Faulted(Running From, Exception Error);
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>
