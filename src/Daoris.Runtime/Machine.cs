@@ -15,10 +15,9 @@ public abstract record Verb
     public sealed record Resume : Verb;
 }
 
-/// <summary>What the runtime is told besides the person's verbs and the facts it makes of its runs' reports: an attempt prepared, as `session.opened`
-/// tells it, with the brief at the first; one configuration refused, and why; an attempt's place for a run, given or to wait for; a failure, a call's or the
-/// runtime's own carrying out of an action; a stop's wait for its turn's end run out, with the end the runtime writes; what a run made, by its number;
-/// and the answer to a published act.</summary>
+/// <summary>Besides the person's verbs the machine reads how configuration answered a prepare (the brief with the first opening), whether the attempt
+/// got a place for a run, a call or action's failure, runtime shutdown, the turn end the runtime writes when a stop's wait runs out, what a run made
+/// by its number, and the answer to a published act.</summary>
 public abstract record Input
 {
     public sealed record Prepared(SessionFact.Opened Opened, string? Brief) : Input;
@@ -33,8 +32,8 @@ public abstract record Input
 
 /// <summary>What a step has the runtime carry out, in its order: prepare an attempt as the fold names it, ask for its place for a run, open the run, start a
 /// turn, give a running turn a message, interrupt it (a stop's wait for its end bounded by the policy), publish an act for the gate to judge (a door's
-/// request, or the message of the provider's own act's class), tell the run an act of the provider's own is allowed or refused with the reason, give the run
-/// a door's act's result, close the run, release the attempt, and answer or refuse the verb in hand.</summary>
+/// request, or the message of the provider's own act's class), give a running turn a decision or door result, close the run, leave its place while
+/// keeping the consumer, release the attempt, and answer or refuse the verb in hand.</summary>
 public abstract record Do
 {
     public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked, string? Brief = null) : Do;
@@ -56,9 +55,9 @@ public abstract record Do
 /// <summary>The sessions' state machine (note 41), the one place a session's transitions are decided: from a session as folded, the verb in hand and an
 /// input (a verb, the fact the runtime makes of a run's report, or another <see cref="Input"/>), the step: the facts written, in their order, the session's
 /// next state among them where it changes, as `session.state`, the one fact the fold reads the state from; then the actions the runtime carries out, which
-/// decide nothing. A verb its session's state does not allow is refused with its sentence. What a run made is read only while that run is the session's:
-/// opened, or opening. A stop's wait run out, its turn still running, is that turn's end, `interrupted`, as the runtime writes it. The gate's decision on an
-/// act of the provider's own tells the run: allowed, the provider does it; refused, its outcome is written refused with the reason first.</summary>
+/// decide nothing. A verb its session's state does not allow is refused with its sentence. A run's reports are read until `run.closed`. When a stop's
+/// wait runs out the runtime ends the running turn as `interrupted`. The gate's decision on an act of the provider's own reaches only its running turn.
+/// On refusal the machine writes the outcome with the reason first.</summary>
 public static class Machine
 {
     public sealed record Step(ImmutableArray<SessionFact> Written, ImmutableArray<Do> Then);

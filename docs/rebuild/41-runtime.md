@@ -115,8 +115,8 @@ slices.
   after the policy's back-off, up to its retries. Past that the session has failed, with the exit and the last lines.
 - **Daoris restarts mid-act.** At its open, the runtime folds its kinds from the record's start.
   - Every consumer lived one run (D26), so no session holds one now.
-  - For each session that had a run: Hal ends the program tree named in `run.opened`, `run.closed (lost)` is written,
-    and every intent without an outcome is cut off, never run again.
+  - For each resident session Hal ends the program tree named in `run.opened` and the runtime writes `run.closed (lost)`.
+    The runtime cuts off every open intent across all sessions and never runs it again.
   - A session that was working or acting prepares attempt n+1 and reopens with `continue`. A parked session prepares
     only when something wakes it; until then the runtime's own consumer reads its wakes, as facts by id.
   - The resume mark survives the new attempt if the cast is unchanged.
@@ -186,7 +186,9 @@ own compaction, fill and usage add those fields as they need them. For each act 
 - `Seen`: reported, but it cannot be held.
 - `Unseen`.
 
-`door` is always decided. In restricted mode the driver switches the provider's own tools off; a provider that cannot
+`door` is always decided. The driver promises to use each act id only once within a turn and to perform an act of
+its own in a decided class only after `Decide` allows it. The runtime trusts both promises.
+In restricted mode the driver switches the provider's own tools off. A provider that cannot
 is not restrictable, and a restricted session on it fails at its start, never running looser. In full mode the
 provider's tools stay as they are, and a tighter setting bites exactly where the card says decided. The window shows
 the card, and marks each act in the feed as decided or seen.
@@ -302,8 +304,8 @@ dies, stalls, hits a limit or speaks out of form).
      session as folded, the verb in hand and an input (a verb, the fact the runtime makes of a run's report, a
      prepare's outcome, an admission, or a failure, a call's or the runtime's own) to the facts written, the next state
      among them, and the actions the life carries out, deciding nothing: prepare, admit, open, turn, say, interrupt,
-     decide, result, close, release, answer and refuse. **`session.state` is written where the machine decides a
-     state, and the fold's state is derived from it alone**, never from the other facts: queued and stopped have no
+     publish, decide, result, close, leave, release, answer and refuse. **`session.state` is written where the machine
+     decides a state, and the fold's state is derived from it alone**, never from the other facts: queued and stopped have no
      other fact to be read from, and a state read two ways could disagree.
    - A step's facts are separate commits, so recovery (slice 4) finishes a step it finds cut short by running
      `Machine.On` again on that step's last fact.
@@ -400,8 +402,9 @@ dies, stalls, hits a limit or speaks out of form).
      sentence naming the act and the refusal stays its only outcome.
 4. **Recovery.**
    - The kernel's group that reads from the start: a kernel slice, made first.
-   - The run dies, or Daoris restarts. Acts are cut off, the session prepares again lazily, and retries follow the
-     policy.
+   - When a run dies or Daoris restarts, the session prepares again lazily and retries follow the policy.
+     After a restart recovery settles every open intent, even for a session no longer resident after a crash
+     between `run.closed` and `act.cutoff` or a shutdown with doors open.
 5. **Context:** assembly, the plain rendering, a cold reopen and then the resume mark, and `session.context`.
    A result entry names its act so native seeding can send the call and its result as a pair.
 6. **The first real driver** (layer 4), in full mode, on the contract suite with recorded output. It is built here so

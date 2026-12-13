@@ -59,7 +59,7 @@ public enum Catch { Decided, Seen, Unseen }
 /// session's entries before the first turn's input.</summary>
 public sealed record RunStart(string Session, int Run, Cast Cast, Harness Harness, ImmutableArray<Entry> Window);
 
-/// <summary>The driver may reuse its id in another turn.</summary>
+/// <summary>An act's run, turn and the driver's id within that turn. The driver may reuse the id in another turn.</summary>
 public sealed record ActId(int Run, int Turn, string Id);
 
 /// <summary>One entry of a session's context, numbered in its order: its kind (`instructions` or `brief`, each pinned, the agent's `text`, the person's
