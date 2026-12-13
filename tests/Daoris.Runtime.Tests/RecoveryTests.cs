@@ -15,7 +15,7 @@ public sealed class RecoveryTests
     [InlineData(true)]
     public async Task Restart_cuts_off_an_open_act_and_continues_the_work_without_repeating_it(bool door)
     {
-        var driver = new Scripted(Rig.Provider, door ? new TaskCompletionSource().Task : null, Scripted.Unfinished, acts: [ActClass.Run]);
+        var driver = new Scripted(Rig.Provider, door ? new TaskCompletionSource().Task : null, Scripted.Unfinished, acts: [ActClass.Run], resumes: true);
         await using var first = await Rig.Open(drivers: driver);
         if (door) await first.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await first.Start("build it");
@@ -52,7 +52,8 @@ public sealed class RecoveryTests
         }
         else
         {
-            var note = start.Window[^1];
+            Assert.Equal("mark", start.Mark);
+            var note = Assert.Single(start.Window);
             Assert.Equal((Assert.Single(driver.Happened), "Run it"), (note.Act, note.Call?.Input));
         }
     }
@@ -99,9 +100,9 @@ public sealed class RecoveryTests
     }
 
     [Fact]
-    public async Task A_session_waiting_on_the_person_prepares_again_only_at_the_next_say()
+    public async Task A_session_waiting_on_the_person_wakes_at_the_next_say_without_replaying_its_marked_turn()
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false);
+        var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);
         await using var first = await Rig.Open(drivers: driver);
         var (id, _) = await first.Start("build it");
         await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
@@ -113,6 +114,8 @@ public sealed class RecoveryTests
         await again.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) && m.Seq > answer.Seq);
         var prepare = again.Record().Last(m => m.Message.Kind == ConfigurationService.Prepare);
         Assert.True(prepare.Seq > answer.Seq);
+        Assert.Equal("mark", driver.Starts.Last().Mark);
+        Assert.Empty(driver.Starts.Last().Window);
         Assert.Equal(["build it", "test it"], driver.Turns.Select(t => t.Input.Text));
     }
 

@@ -27,7 +27,7 @@ public abstract record RunPlan
 
         var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill);
         if (card.Resumes && session.Runs.LastOrDefault() is { Mark: { } mark } last && last.Cast == cast
-            && window.PrefixLength(last.Window.SelectMany(s => s.Numbers())) is { } skip)
+            && window.PrefixLength(session.ThroughTurn ?? last.Window.SelectMany(s => s.Numbers())) is { } skip)
             return Send(window, opened with { How = Opening.Warm }, given.Harness, given.Doors, skip, mark);
         return Send(window, opened, given.Harness, given.Doors);
     }

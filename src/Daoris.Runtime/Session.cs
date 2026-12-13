@@ -27,6 +27,7 @@ public sealed record Session(string Id)
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
     public ImmutableList<Entry> Entries { get; init; } = [];
     public ImmutableList<int> Delivered { get; init; } = [];
+    internal ImmutableList<int>? ThroughTurn { get; init; }
     public ImmutableList<int> Waiting { get; init; } = [];
     public int Run { get; init; }
     public int Turn { get; init; }
@@ -54,7 +55,7 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Result = null, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
-        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Runs = s.Runs.Add(r) },
+        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Runs = s.Runs.Add(r), ThroughTurn = null },
         ({ } s, SessionFact.TurnStarted t) => s with
         {
             Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
@@ -66,7 +67,8 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
         ({ } s, SessionFact.TurnEnded t) => s with
         {
-            Turning = false, Ran = null, Fragments = [], Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0, PendingFailure = t.Failed,
+            ThroughTurn = s.Delivered, Turning = false, Ran = null, Fragments = [],
+            Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0, PendingFailure = t.Failed,
         },
         ({ } s, SessionFact.Closed c) => s with { Result = c.Result, PendingBrief = null, PendingFailure = null },
         ({ } s, SessionFact.RunClosed c) => s with

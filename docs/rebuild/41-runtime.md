@@ -132,7 +132,7 @@ slices.
     n+1 and reopen with `continue`. Starting and queued sessions keep the input waiting for them. A session
     waiting on the person prepares only at the next `say` and starts its turn with that message. Stopped,
     done and failed sessions stay so.
-  - The resume mark survives a restart and a new attempt where the cast is unchanged. Slice 7 adds parking and wakes.
+  - The fold recovers each opening and the last run's coverage across a restart. Slice 7 adds parking and wakes.
   - An update takes the same path politely: `runtime.drain` interrupts at turn boundaries and parks everything first.
 - **A limit is hit.** The turn ends limited, and `account.limited` is written. Then the session either waits (a timer
   at the reset, or a probe when the provider gave no time), or moves: a new attempt whose prepare is told which
@@ -179,7 +179,10 @@ slices.
   A plain driver gets only the runtime's rendering in `RunStart.Plain`. Each block starts with the entry
   kind in brackets and a newline, with a blank line between blocks. A call and its result or cut-off share one block,
   labelled with run, turn and id so a reused id stays unambiguous. The labels leave authored text intact.
-  - A cold open sends the whole window. A mark given at `Ready` covers exactly the window just seeded.
+  - A cold open sends the whole window. A mark given at `Ready` initially covers that opening's window.
+    At each `turn.ended` the fold keeps the delivery order through that turn, including its input and
+    replies. Later entries, such as a cut-off after the turn ends, are additions. A run with no ended
+    turn still covers just its opening.
     `RunPlan.Decide` chooses warm only if the card takes marks, the last opening has one for the same
     provider, model and effort, and the covered entries form an exact prefix in delivery order.
     The driver receives that mark and the remaining suffix. A driver unable to restore that window refuses the mark
@@ -189,8 +192,7 @@ slices.
   `session.window@1` from the fold even after the session ends, or refuses an unknown id.
   - `entries` gives each number, author, size, source kind, how the size was counted, pin, text and act
     details where present. `fill` is their sum. The latest run opening supplies the `limit` in tokens
-    once a run has opened. `waiting` lists the
-    inputs still to go to a turn.
+    once a run has opened. `waiting` lists the inputs still to go to a turn.
   - `runs` gives each opening's cast, fill, limit, full `window` and the ranges actually `sent`, with
     `seeding` (native or plain) and `how` (cold, warm or refused). Slice 9 adds the compactions and what each dropped.
 

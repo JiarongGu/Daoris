@@ -113,7 +113,7 @@ public sealed class ContextTests
         var runs = view["runs"]!.AsArray();
         Assert.Equal([(1, "cold", 1), (2, "warm", 3)], runs.Select(r =>
             (r!["run"]!.GetValue<int>(), r["how"]!.GetValue<string>(), r["window"]![0]!["last"]!.GetValue<int>())));
-        Assert.Equal(driver.Starts.Last().Window[0].N, runs[^1]!["sent"]![0]!["first"]!.GetValue<int>());
+        Assert.Empty(runs[^1]!["sent"]!.AsArray());
     }
 
     [Theory]
