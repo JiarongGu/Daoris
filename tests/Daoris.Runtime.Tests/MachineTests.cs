@@ -19,6 +19,8 @@ public sealed class MachineTests
     [InlineData("Working", "say", "Working", "context.entry / answer")]
     [InlineData("Working", "say mid-turn", "Working", "context.entry>1 / say:1 answer")]
     [InlineData("WaitingOnPerson", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
+    [InlineData("Working", "unknown miss", "Failed", "turn.ended run.closed session.closed session.state / close release")]
+    [InlineData("Working", "second miss", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Working", "interrupt", "Working", "/ interrupt:1")]
     [InlineData("WaitingOnPerson", "interrupt", "WaitingOnPerson", "/ refuse: no turn of it is running")]
     [InlineData("Working", "stop", "Stopped", "session.state / interrupt:1 bounded")]
@@ -104,7 +106,8 @@ public sealed class MachineTests
             Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
-        if (happened == "say missed") session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
+        if (happened is "say missed" or "second miss") session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
+        if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
         if (words.Contains("after-cut")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
@@ -133,7 +136,7 @@ public sealed class MachineTests
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
                 "text" => new Report.Text("it is built"),
-                "say missed" => new SessionFact.Deferred("s", 3),
+                "say missed" or "unknown miss" or "second miss" => new SessionFact.Deferred("s", 3),
                 "intent" => Intent,
                 "seen intent" => Own with { Caught = Catch.Seen },
                 "done" => new Report.ActDone(Own.Act, "it ran"),

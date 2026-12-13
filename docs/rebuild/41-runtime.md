@@ -419,8 +419,9 @@ dies, stalls, hits a limit or speaks out of form).
    - The fold keeps the driver's `Partial` fragments (`session.stream@1`) until a completed `Text` becomes an
      entry or the turn ends. A cut writes unfinished text as one entry. Folding that entry clears the fragments
      so a crash before `turn.ended` leaves the text once.
-   - Since 6a the driver reports a message the ending turn missed. The machine starts its turn at once
-     if the session already waits on the person.
+   - Since 6a the driver confirms or returns each mid-turn offer once. The machine starts a missed
+     message's turn at once if the session already waits on the person. Reporting either answer
+     without a pending offer breaks the card and fails the session.
 3. **Acts:** the outcome as an entry, one held act of the provider's own, and the card, with its decided and seen marks.
    The act path for Daoris's doors, intent, decision through the gate and outcome, is slice 1's, with `hand_back`.
    Built 2026-12-13: the card `Card` with its act classes `ActClass` and catches `Catch`, `IRun.Decide`, the reports
