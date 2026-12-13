@@ -106,7 +106,7 @@ public sealed class ActTests
     {
         IRunSink? run = null;
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf, opened: (_, sink) => run = sink);
-        await using var rig = await Rig.Open(drivers: driver);
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver);
         await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
@@ -118,10 +118,12 @@ public sealed class ActTests
         run.Report(new Report.RunEnded("died"));
 
         await rig.Until(Rig.Written(RunClosed, id));
+        var (second, _) = await rig.Start("next");
+        await rig.Until(Rig.Written(TurnStarted, second));
+        Assert.True(driver.Turns.First().Token.IsCancellationRequested);
         var reply = await rig.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
         Assert.Equal(Verdict.Admitted, reply.Verdict);
         var released = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded);
-        Assert.True(Assert.Single(driver.Turns).Token.IsCancellationRequested);
         Assert.DoesNotContain(released, Rig.Written(ActCutOff, id).Invoke);
         if (stop is not null) Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
         var outcome = released.Single(Rig.Written(ActOutcome, id));

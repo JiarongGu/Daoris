@@ -319,13 +319,13 @@ dies, stalls, hits a limit or speaks out of form).
      carries `turn` for a message given to a running turn. A turn's end starts the next turn from the oldest input
      waiting, unless the session is stopped or has handed back; with none, the session waits on the person. A run opens
      from the entries but those waiting.
-   - A stop is decided as the life reads it, an act in flight or not (slice 3): a running turn is interrupted first, then the run is closed, then the attempt released; a queued session leaves the queue. The stop
-     waits for the interrupted turn's end at most the policy's `Ending`; past it the runtime writes the turn's end,
-     `interrupted`, and closes the run itself. So a stopped session always last ended its turn. The hand-back wins.
+   - The machine decides a stop as the life reads it, even with an act in flight (slice 3). It interrupts a running turn,
+     closes the run and releases the attempt. A queued session leaves the queue. The stop waits for the interrupted
+     turn's end at most the policy's `Ending`. Past that the runtime writes the turn's end, `interrupted`, and
+     closes the run itself. If the provider exits first, its exit closes the run and ends its calls. The hand-back wins.
      A stop while `hand_back` is open is refused with "it is handing back", and after one with "it has already handed
-     back". A hand-back that lands while a stop waits for its turn's end
-     still closes the session with its result, the stop refused the same way. A result left pending never crosses
-     attempts.
+     back". A hand-back that lands while a stop waits for its turn's end still closes the session with its result,
+     the stop refused the same way. A result left pending never crosses attempts.
    - **A resume with no input waiting opens its run and waits on the person; it never starts with `continue`.** The
      person stopped the session, and the stop left it as an interrupt does, waiting on them; resuming restores that.
      `continue` stays the runtime's input for reopening work nobody halted (slice 4's recovery). An input waiting, the
