@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Daoris.Configuration;
-using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
@@ -10,18 +9,6 @@ namespace Daoris.Runtime.Tests;
 public sealed class RecoveryTests
 {
     static readonly Policy Policy = new(4, Rig.Ending, Retries: 2) { Backoff = FakeClock.Retry };
-
-    [Fact]
-    public async Task A_start_sent_at_the_first_replay_waits_for_the_runtime()
-    {
-        Task<Answer>? answer = null;
-        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), Policy, [], r => r.Store.Wrote = m =>
-        {
-            if (Rig.Written(Kinds.GroupCreate, "runtime.facts")(m)) answer = r.Window.CallAsync(r.Starting("build it"));
-        });
-        var started = await answer!.WaitAsync(Patience.Token);
-        Assert.Equal(Started, started.Reply?.Message.Kind ?? started.Word);
-    }
 
     [Theory]
     [InlineData(false)]
@@ -119,51 +106,36 @@ public sealed class RecoveryTests
         Assert.Equal("continue", driver.Turns.Last().Input.Kind);
     }
 
-    [Fact]
-    public async Task A_hand_back_landing_in_backoff_closes_the_session_before_its_consumer_ends()
-    {
-        IRunSink? run = null;
-        await using var rig = await Rig.Open(Policy, new Scripted(Rig.Provider, opened: (_, sink) => run = sink));
-        rig.Store.Taken = take =>
-        {
-            if (take.Taker == rig.Runtime && rig.Store.Get(take.Seq)!.Message.Kind == HandBack) run!.Report(new Report.RunEnded(Scripted.Fell));
-        };
-        var (id, _) = await rig.Start("build it");
-        var read = await rig.Until(Rig.Written(ActOutcome, id));
-        Assert.True(read.Single(Rig.Written(RunClosed, id)).Seq < read[^1].Seq);
-        Assert.Contains("it is done", (await rig.Call(Stop, id)).Reply!.Message.Text);
-        var consumer = Value.Of(Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>());
-        var released = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == consumer);
-        Assert.Equal(Scripted.Result, Rig.Body(released.Single(Rig.Written(Closed, id)))["result"]!.GetValue<string>());
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Repeated_deaths_fail_the_session_with_the_last_reason_after_the_allowed_retries(bool beforeReady)
     {
         IRunSink? current = null;
+        var last = Policy.Retries + 1;
         Report.RunEnded Fell(int run) => new($"{Scripted.Fell} in run {run}");
         await using var rig = await Rig.Open(Policy, new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>
         {
             current = sink;
             if (beforeReady && start.Run > 1) sink.Report(Fell(start.Run));
         }));
+        rig.Store.Wrote = m =>
+        {
+            if (m.Message.Kind == TurnRan) current!.Report(Fell(Rig.Body(m)["run"]!.GetValue<int>()));
+            if (m.Message.Kind == TurnEnded && Rig.Body(m)["run"]!.GetValue<int>() == last) _ = rig.DropRuntime();
+        };
         var (id, _) = await rig.Start("build it");
 
-        for (var run = 1; run <= Policy.Retries + 1; run++)
+        for (var run = 1; run < last; run++)
         {
-            if (!beforeReady || run == 1)
-            {
-                await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == run);
-                current!.Report(Fell(run));
-            }
             var read = await rig.Until(m => m.Message.Kind == Closed || m.Message.Kind == RunClosed && Rig.Body(m)["run"]!.GetValue<int>() == run);
             Assert.Equal(Fell(run).Reason, Rig.Body(read[^1])["reason"]?.GetValue<string>() ?? Rig.Body(read[^1])["failed"]!.GetValue<string>());
-            if (run <= Policy.Retries) await Advance(rig);
+            await Advance(rig);
         }
-        var failed = await rig.Until(Rig.Became(id, SessionState.Failed));
-        Assert.Contains($"{Scripted.Fell} in run {Policy.Retries + 1}", Rig.Body(failed[^1])["why"]!.GetValue<string>());
+        if (!beforeReady) await rig.Until(m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == last);
+        await using var again = beforeReady ? null : await rig.Restart(new Scripted(Rig.Provider));
+        var failed = await (again ?? rig).Until(m => Rig.Became(id, SessionState.Failed)(m) || Rig.Became(id, SessionState.Done)(m));
+        Assert.Contains(Fell(last).Reason, Rig.Body(failed[^1])["why"]?.GetValue<string>());
     }
 
     static async Task Advance(Rig rig)

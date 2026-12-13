@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Configuration;
 using Daoris.Hal;
@@ -50,10 +49,7 @@ sealed class Rig : IAsyncDisposable
 
     public long Runtime => runtime.Consumer;
 
-    public void DropAfter(Func<Stored, bool> written) => Store.Wrote = m =>
-    {
-        if (written(m)) _ = runtime.DisposeAsync();
-    };
+    public ValueTask DropRuntime() => runtime.DisposeAsync();
 
     public FakeClock Clock => clock;
 
@@ -86,11 +82,7 @@ sealed class Rig : IAsyncDisposable
         opening?.Invoke(rig);
         rig.running = (await RuntimeService.OpenAsync(rig.runtime, Home, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)],
             policy ?? new(4, Ending), FakeClock.Lease, rig.clock)).RunAsync(rig.stopping.Token);
-        await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
-        {
-            Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { "session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded }, watches = true }),
-        });
-        await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Window.Consumer }) });
+        await rig.Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded], fromStart: false);
         await rig.Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
         return rig;
     }

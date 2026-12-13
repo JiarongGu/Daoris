@@ -11,14 +11,19 @@ public sealed class TurnTests
     const string Restricted = "a restricted session on a driver that cannot restrict";
 
     [Fact]
-    public async Task A_start_survives_a_crash_at_its_answer_before_configuration_is_asked_to_prepare_it()
+    public async Task A_start_sent_at_the_first_replay_survives_a_crash_at_its_answer_before_prepare()
     {
-        await using var rig = await Rig.Open();
-        rig.DropAfter(m => m.Message.Kind == Started);
         var cast = new Cast(Rig.Provider, "asked");
-        var (id, answer) = await rig.Start("build it", cast);
+        Task<(string, Stored)>? start = null;
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), null, [], r => r.Store.Wrote = m =>
+        {
+            if (Rig.Written(Kinds.GroupCreate, "runtime.facts")(m)) start = r.Start("build it", cast);
+            if (m.Message.Kind == Started) _ = r.DropRuntime();
+        });
+        var (id, answer) = await start!;
 
-        Assert.Contains(rig.Record(), m => m.From == rig.Runtime && m.Message.Subject == id && m.Seq < answer.Seq);
+        Assert.Equal(Started, answer.Message.Kind);
+        Assert.True(rig.Record().Single(Rig.Written(Requested, id)).Seq < answer.Seq);
         var driver = new Scripted(Rig.Provider);
         await using var again = await rig.Restart(driver);
 
@@ -78,23 +83,35 @@ public sealed class TurnTests
         Assert.Equal([(Entry.Instructions, 1), (Entry.Brief, 2), (Entry.Said, 3)], entries.Select(e => (e["kind"]!.GetValue<string>(), e["n"]!.GetValue<int>())));
         Assert.Equal(["build it", Scripted.Said], entries.Skip(1).Select(e => e["text"]!.GetValue<string>()));
         Assert.Equal(2, Rig.Body(written.Single(m => m.Message.Kind == TurnStarted))["input"]!.GetValue<int>());
-        Assert.Equal(asked, Rig.Body(written[0])["asked"].Deserialize<Cast>(JsonSerializerOptions.Web));
+        Assert.Equal(asked, Rig.Body(written.Single(m => m.Message.Kind == Opened))["asked"].Deserialize<Cast>(JsonSerializerOptions.Web));
         Assert.Equal(driver.Ran, Rig.Body(written.Single(m => m.Message.Kind == TurnEnded))["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
         Assert.Equal(Scripted.Result, Rig.Body(written[^1])["result"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task A_closed_session_is_released_its_consumer_ending_once_its_run_closed()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_hand_back_closes_the_session_before_release_even_when_it_lands_in_backoff(bool dies)
     {
-        await using var rig = await Rig.Open();
+        IRunSink? run = null;
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, opened: (_, sink) => run = sink));
+        if (dies) rig.Store.Wrote = m =>
+        {
+            if (m.Message.Kind == HandBack) run!.Report(new Report.RunEnded(Scripted.Fell));
+        };
         var (id, _) = await rig.Start("build it");
-        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
+        var outcome = await rig.Until(Rig.Written(ActOutcome, id));
+        if (dies) Assert.Contains("it is done", (await rig.Call(Stop, id)).Reply!.Message.Text);
+        var consumer = Rig.Body(outcome.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
 
         var read = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
 
         var release = Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Release);
+        Assert.Equal(Scripted.Result, Rig.Body(read.Single(Rig.Written(Closed, id)))["result"]!.GetValue<string>());
         Assert.Equal((Value.Of(id), Value.Of(1)), (release.Message.Attrs["session"], release.Message.Attrs["attempt"]));
-        Assert.True(read.Single(Rig.Written(RunClosed, id)).Seq < release.Seq && release.Seq < read[^1].Seq);
+        var closed = read.Single(Rig.Written(RunClosed, id)).Seq;
+        Assert.Equal(dies, closed < outcome[^1].Seq);
+        Assert.True(closed < release.Seq && release.Seq < read[^1].Seq);
     }
 
     [Theory]

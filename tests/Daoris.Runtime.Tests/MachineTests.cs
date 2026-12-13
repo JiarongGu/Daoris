@@ -11,17 +11,6 @@ public sealed class MachineTests
     static readonly SessionFact.ActIntended Intent = new("s", new(1, 1, "a"), ActClass.Door, Session.HandBack, "built", Catch.Decided),
         Own = new("s", new(1, 1, "o"), ActClass.Run, null, "make test", Catch.Decided);
 
-    [Fact]
-    public void A_crash_at_the_last_cut_preserves_the_failure()
-    {
-        var session = new Session("s") { State = Working, Resident = true, Turning = true, Run = 1, Turn = 1 };
-        var death = new Input.Died(new SessionFact.RunClosed("s", 1, "fell"), 0);
-        var cut = Machine.On(session, null, new Input.FromRun(1, death)).Written.First();
-        var repair = Machine.On(Session.Fold(session, cut), null, cut);
-        Assert.Contains("fell", repair.Written.OfType<SessionFact.Closed>().Single().Failed);
-        Assert.Empty(repair.Then);
-    }
-
     /// <summary>A row: the session's state and what else it holds (an input waiting, a result handed back, a turn running, a second run or attempt, the verb in
     /// hand, the door's act `a` or the provider's own act `o` open), what happens, the state it comes to, and what is written, then, after the slash, what
     /// the runtime carries out.</summary>
