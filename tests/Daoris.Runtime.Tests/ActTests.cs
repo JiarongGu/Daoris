@@ -85,6 +85,19 @@ public sealed class ActTests
     }
 
     [Fact]
+    public async Task Runtime_shutdown_settles_the_held_act_once_as_the_run_closes()
+    {
+        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "ask")), drivers: new Scripted(Rig.Provider, acts: [ActClass.Run]));
+        var (id, _) = await rig.Start("build it");
+        await rig.Asked();
+
+        await rig.Stop();
+
+        Assert.Equal([RunClosed, ActCutOff], rig.Record().Where(m => m.Message.Subject == id && m.Message.Kind is RunClosed or ActCutOff or ActOutcome)
+            .Select(m => m.Message.Kind));
+    }
+
+    [Fact]
     public async Task A_stop_reaches_a_session_whose_act_waits_on_the_person_and_the_act_is_cut_off_without_happening()
     {
         var driver = new Scripted(Rig.Provider, acts: [ActClass.Run]);
