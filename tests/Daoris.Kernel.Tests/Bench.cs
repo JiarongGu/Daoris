@@ -26,7 +26,7 @@ sealed class Bench
 
     public long Tester { get; private set; }
 
-    void WithRecord(Action<IStore> read)
+    public void WithRecord(Action<IStore> read)
     {
         using var store = new SqliteStore(":memory:");
         store.Commit(All);
