@@ -2,10 +2,10 @@ namespace Daoris.Runtime.Tests;
 
 /// <summary>The scripted driver (note 41's tests), for its provider: a run reports it is ready at its open and its end when it closes, and plays one turn: what
 /// ran, a text, then the hand-back, which waits for its result before the turn ends, yielded. A stall given holds each turn before it plays, as a provider
-/// still at work does.</summary>
-sealed class Scripted(string provider, Task? stall = null) : IDriver
+/// still at work does. Broken, its run first reports a text where it is not ready, or its turn throws.</summary>
+sealed class Scripted(string provider, Task? stall = null, string? breaks = null) : IDriver
 {
-    public const string Said = "it is built", Result = "built, and the checks pass";
+    public const string Said = "it is built", Result = "built, and the checks pass", NotReady = "not ready", Throws = "turn throws", Fell = "the provider fell over";
 
     /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
     public Report.Ran Ran { get; } = new(provider, "account", "model-that-ran", "high");
@@ -14,16 +14,17 @@ sealed class Scripted(string provider, Task? stall = null) : IDriver
 
     public Task<IRun> Open(RunStart start, IRunSink sink)
     {
-        sink.Report(new Report.Ready("mark"));
-        return Task.FromResult<IRun>(new Run([Ran, new Report.Text(Said), new Report.ActProposed("act-1", Session.HandBack, Result)], sink, stall));
+        sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready("mark"));
+        return Task.FromResult<IRun>(new Run([Ran, new Report.Text(Said), new Report.ActProposed("act-1", Session.HandBack, Result)], sink, stall, breaks));
     }
 
-    sealed class Run(Report[] turn, IRunSink sink, Task? stall) : IRun
+    sealed class Run(Report[] turn, IRunSink sink, Task? stall, string? breaks) : IRun
     {
         int next;
 
         public async Task Turn(Entry input)
         {
+            if (breaks == Throws) throw new InvalidOperationException(Fell);
             if (stall is not null) await stall.WaitAsync(Patience.Token);
             Play();
         }

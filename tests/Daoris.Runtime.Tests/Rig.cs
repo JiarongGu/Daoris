@@ -63,11 +63,11 @@ sealed class Rig : IAsyncDisposable
         return rig;
     }
 
-    /// <summary>The window starts a session of a builder in a workspace, with the brief and the cast where one is given: the session's id, and the answer as the
-    /// record holds it.</summary>
-    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null)
+    /// <summary>The window starts a session of a builder in a workspace, with the brief and the cast where one is given, and in a repository and a room both
+    /// where asked, a place configuration refuses: the session's id, and the answer as the record holds it.</summary>
+    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null, bool both = false)
     {
-        var answer = await Window.CallAsync(Starting(brief, cast)).WaitAsync(Patience.Token);
+        var answer = await Window.CallAsync(Starting(brief, cast, both)).WaitAsync(Patience.Token);
         var reply = answer.Reply ?? throw new XunitException($"the start was answered {answer.Word}: {answer.Reason}");
         return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
     }
@@ -77,7 +77,7 @@ sealed class Rig : IAsyncDisposable
     public async Task<Answer> Withdrawn(string brief)
     {
         var taken = store.Hold(c => c.Taken.Any(t => t.Taker == runtime.Consumer));
-        var call = Window.CallAsync(Starting(brief, null)).WaitAsync(Patience.Token);
+        var call = Window.CallAsync(Starting(brief, null, false)).WaitAsync(Patience.Token);
         if (await Task.WhenAny(taken, call) != taken) throw new XunitException($"the start was answered {(await call).Word} before the runtime took it");
         var seq = (await taken).Taken.First(t => t.Taker == runtime.Consumer).Seq;
         var withdrawing = Window.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = JsonSerializer.Serialize(new { seq }) });
@@ -86,11 +86,12 @@ sealed class Rig : IAsyncDisposable
         return await call;
     }
 
-    Message Starting(string brief, Cast? cast)
+    Message Starting(string brief, Cast? cast, bool both)
     {
         var attrs = Attrs.None.With("role", "builder").With("workspace", "w");
         if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (cast?.Model is { } model) attrs = attrs.With("model", model);
+        if (both) attrs = attrs.With("repository", "r").With("room", "m");
         return new Message(RuntimeService.Start, "work") { Request = true, Deadline = clock.Now.AddHours(1), Attrs = attrs, Body = brief };
     }
 

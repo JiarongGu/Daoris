@@ -78,6 +78,26 @@ public sealed class TurnTests
         Assert.True(read.Single(Rig.Written(RunClosed, id)).Seq < release.Seq && release.Seq < read[^1].Seq);
     }
 
+    [Theory]
+    [InlineData("a cast with no provider", Opened + " " + Entered + " " + Entered + " " + Closed, "no provider is cast for it")]
+    [InlineData("an unknown driver", Opened + " " + Entered + " " + Entered + " " + Closed, "no driver serves the provider nobody")]
+    [InlineData("a refused prepare", Closed, "its place names both a repository and a room")]
+    [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + Closed, "its run's first report was not Ready")]
+    [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + RunClosed + " " + Closed, Scripted.Fell)]
+    public async Task A_session_that_fails_ends_with_its_reason_and_once_prepared_is_released(string failure, string written, string why)
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, breaks: failure));
+
+        var (id, _) = await rig.Start("build it", failure switch { "a cast with no provider" => new Cast(Model: "m"), "an unknown driver" => new Cast("nobody"), _ => null },
+            both: failure == "a refused prepare");
+
+        var facts = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Subject == id).ToList();
+        Assert.Equal(written.Split(' '), facts.Select(m => m.Message.Kind));
+        Assert.Contains(why, Rig.Body(facts[^1])["failed"]?.GetValue<string>());
+        if (facts[0].Message.Kind == Opened)
+            await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(Rig.Body(facts[0])["consumer"]!.GetValue<long>()));
+    }
+
     [Fact]
     public async Task An_acts_intent_is_on_the_record_before_its_decision_and_its_decision_before_its_outcome()
     {
