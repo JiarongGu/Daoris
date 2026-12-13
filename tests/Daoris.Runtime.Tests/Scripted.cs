@@ -12,7 +12,8 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null) : IDriver
 {
     public const string Said = "it is built", Result = "built, and the checks pass", Output = "it ran", NotReady = "not ready", Throws = "turn throws",
-        Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal";
+        Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal",
+        Unfinished = "no outcome for the brief's own act";
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
 
@@ -35,6 +36,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public ConcurrentQueue<(Entry Input, CancellationToken Token)> Turns { get; } = new();
     public ConcurrentQueue<Entry> Heard { get; } = new();
     public ConcurrentQueue<ActId> Happened { get; } = new();
+    public TaskCompletionSource Unsettled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>An act of its own happened, and is reported done with its output.</summary>
     void Did(IRunSink sink, ActId act)
@@ -66,11 +68,16 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             if (breaks == Throws) throw new InvalidOperationException(Fell);
             running = number;
             sink.Report(driver.Ran);
+            if (breaks == Fell)
+            {
+                sink.Report(new Report.RunEnded($"{Fell} in run {run}"));
+                return;
+            }
             var interrupted = interrupt = CancellationTokenSource.CreateLinkedTokenSource(ct);
             if (stall is not null)
                 try { await stall.WaitAsync(interrupted.Token).WaitAsync(Patience.Token); }
                 catch (OperationCanceledException) when (interrupted.IsCancellationRequested) { return; }
-            turn = driver.Script(run, number);
+            turn = breaks == Unfinished && input.Kind != Entry.Brief ? [] : driver.Script(run, number);
             next = 0;
             Play();
         }
@@ -93,6 +100,12 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public Task Decide(ActId act, bool allow, string? reason, CancellationToken ct)
         {
             if (act.Run != run || act.Turn != running) return Task.CompletedTask;
+            if (allow && breaks == Unfinished)
+            {
+                driver.Happened.Enqueue(act);
+                driver.Unsettled.TrySetResult();
+                return Task.CompletedTask;
+            }
             if (allow || breaks == Defies) driver.Did(sink, act);
             Play();
             return Task.CompletedTask;

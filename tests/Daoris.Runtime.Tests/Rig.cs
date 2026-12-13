@@ -30,14 +30,16 @@ sealed class Rig : IAsyncDisposable
     readonly List<Task> runs = [];
     readonly CancellationTokenSource stopping = new();
     Task running = Task.CompletedTask;
+    bool dropped;
     readonly List<Read> watched = [];
     readonly FakeClock clock = new();
-    public Recorded Store { get; } = new();
+    public Recorded Store { get; }
     readonly Microkernel kernel;
     readonly Handle hal, config, runtime;
 
-    Rig()
+    Rig(Recorded store)
     {
+        Store = store;
         kernel = Microkernel.Open(Store, clock, Charter, FakeClock.Retry, FakeClock.Lease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
             kernel.Attach(kernel.Members[3]));
@@ -58,9 +60,19 @@ sealed class Rig : IAsyncDisposable
     public static Task<Rig> Open(Policy? policy = null, params IDriver[] drivers) => Open(Machine(), policy, drivers);
 
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
-    public static async Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers)
+    public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
+
+    public async Task<Rig> Restart(IDriver driver)
     {
-        var rig = new Rig();
+        await kernel.DisposeAsync().AsTask().WaitAsync(Patience.Token);
+        await Task.WhenAll([running, .. runs]).WaitAsync(Patience.Token);
+        dropped = true;
+        return await Open(Store, Machine(), null, [driver]).WaitAsync(Patience.Token);
+    }
+
+    static async Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers)
+    {
+        var rig = new Rig(store);
         var settings = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
         await rig.Files.CreateFolderAsync(settings.Parent!.Value);
         await rig.Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
@@ -164,6 +176,7 @@ sealed class Rig : IAsyncDisposable
         await config.DisposeAsync();
         await hal.DisposeAsync();
         await Task.WhenAll(runs).WaitAsync(Patience.Token);
+        if (dropped) return;
         await kernel.DisposeAsync();
         Store.Dispose();
     }

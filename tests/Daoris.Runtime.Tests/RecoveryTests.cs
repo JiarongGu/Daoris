@@ -1,0 +1,107 @@
+using Daoris.Configuration;
+using Daoris.Testing;
+using Xunit;
+using static Daoris.Runtime.RuntimeService;
+
+namespace Daoris.Runtime.Tests;
+
+public sealed class RecoveryTests
+{
+    static readonly Policy Policy = new(4, Rig.Ending, Retries: 2) { Backoff = FakeClock.Retry };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restart_cuts_off_an_open_act_and_continues_the_work_without_repeating_it(bool door)
+    {
+        IRunSink? run = null;
+        var driver = new Scripted(Rig.Provider, door ? new TaskCompletionSource().Task : null, Scripted.Unfinished,
+            acts: [ActClass.Run], opened: (_, sink) => run = sink);
+        await using var first = await Rig.Open(drivers: driver);
+        if (door) await first.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
+        var (id, _) = await first.Start("build it");
+        if (door)
+        {
+            await first.Until(Rig.Written(TurnStarted, id));
+            run!.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
+            await first.Asked(kind: Act("build"));
+        }
+        else await driver.Unsettled.Task.WaitAsync(Patience.Token);
+
+        var next = door ? new Scripted(Rig.Provider, handsBack: false) : driver;
+        await using var again = await first.Restart(next);
+
+        Assert.Equal("lost", Rig.Body(again.Record().Single(Rig.Written(RunClosed, id)))["reason"]!.GetValue<string>());
+        await again.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var record = again.Record();
+        var intent = record.Single(Rig.Written(ActIntent, id));
+        Assert.Equal(Rig.Body(intent)["act"]!.ToJsonString(), Rig.Body(record.Single(Rig.Written(ActCutOff, id)))["act"]!.ToJsonString());
+        Assert.DoesNotContain(record, Rig.Written(ActOutcome, id).Invoke);
+        Assert.Equal([1, 2], record.Where(Rig.Written(Opened, id)).Select(m => Rig.Body(m)["attempt"]!.GetValue<int>()));
+        Assert.Equal("continue", next.Turns.Last().Input.Kind);
+        if (door) Assert.Single(record, Rig.Written(Act("build"), id).Invoke);
+        else Assert.Single(driver.Happened);
+    }
+
+    [Fact]
+    public async Task A_session_waiting_on_the_person_prepares_again_only_at_the_next_say()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false);
+        await using var first = await Rig.Open(drivers: driver);
+        var (id, _) = await first.Start("build it");
+        await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await using var again = await first.Restart(driver);
+
+        var answer = await again.Call(Say, id, "test it");
+
+        Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
+        await again.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) && m.Seq > answer.Seq);
+        var prepare = again.Record().Last(m => m.Message.Kind == ConfigurationService.Prepare);
+        Assert.True(prepare.Seq > answer.Seq);
+        Assert.Equal(["build it", "test it"], driver.Turns.Select(t => t.Input.Text));
+    }
+
+    [Fact]
+    public async Task A_dead_run_leaves_its_partial_text_and_its_own_acts_note_in_the_next_runs_window_after_backoff()
+    {
+        var runs = new List<(RunStart Start, IRunSink Sink)>();
+        var driver = new Scripted(Rig.Provider, breaks: Scripted.Unfinished, acts: [ActClass.Run], opened: (start, sink) => runs.Add((start, sink)));
+        await using var rig = await Rig.Open(Policy, driver);
+        var (id, _) = await rig.Start("build it");
+        await driver.Unsettled.Task.WaitAsync(Patience.Token);
+        var run = runs[0].Sink;
+        run.Report(new Report.Partial("still "));
+        run.Report(new Report.Partial("working"));
+        run.Report(new Report.RunEnded(Scripted.Fell));
+
+        var read = await rig.Until(Rig.Written(RunClosed, id));
+        Assert.Equal("cut", Rig.Body(read.Single(Rig.Written(TurnEnded, id)))["reason"]!.GetValue<string>());
+        await Advance(rig);
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        Assert.Equal([("partial", "still working"), (Entry.CutOff, Machine.CutOffNote)], runs[1].Start.Window.TakeLast(2).Select(e => (e.Kind, e.Text)));
+        Assert.Equal("continue", driver.Turns.Last().Input.Kind);
+    }
+
+    [Fact]
+    public async Task Repeated_deaths_fail_the_session_with_the_last_reason_after_the_allowed_retries()
+    {
+        await using var rig = await Rig.Open(Policy, new Scripted(Rig.Provider, breaks: Scripted.Fell));
+        var (id, _) = await rig.Start("build it");
+
+        for (var run = 1; run <= Policy.Retries; run++)
+        {
+            var read = await rig.Until(m => m.Message.Kind == Closed || m.Message.Kind == TurnEnded && Rig.Body(m)["run"]!.GetValue<int>() == run);
+            Assert.NotEqual(Closed, read[^1].Message.Kind);
+            await Advance(rig);
+        }
+        var failed = await rig.Until(Rig.Became(id, SessionState.Failed));
+        Assert.Contains($"{Scripted.Fell} in run {Policy.Retries + 1}", Rig.Body(failed[^1])["why"]!.GetValue<string>());
+    }
+
+    static async Task Advance(Rig rig)
+    {
+        var due = rig.Clock.Now + Policy.Backoff;
+        await rig.Clock.UntilWaiting(due, Patience.Token);
+        rig.Clock.Now = due;
+    }
+}

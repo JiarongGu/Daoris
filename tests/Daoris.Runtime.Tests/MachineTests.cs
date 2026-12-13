@@ -70,6 +70,13 @@ public sealed class MachineTests
     [InlineData("Stopped holding-stop", "run closed", "Stopped", "run.closed / release answer")]
     [InlineData("Done", "run closed", "Done", "run.closed / release")]
     [InlineData("WaitingOnPerson", "run closed", "Failed", "run.closed session.closed session.state / close release")]
+    [InlineData("Acting o-open a-open", "lost", "Acting", "run.closed act.cutoff act.cutoff context.entry / prepare:2")]
+    [InlineData("Working between", "fold ends at yield", "WaitingOnPerson", "session.state run.closed /")]
+    [InlineData("Acting o-open a-open", "died", "Starting", "turn.ended act.cutoff run.closed session.state / close leave backoff")]
+    [InlineData("Working", "died exhausted", "Failed", "turn.ended run.closed session.closed session.state / close release")]
+    [InlineData("Starting after-cut", "backoff ended", "Starting", "context.entry / admit")]
+    [InlineData("Starting continuing", "run opened", "Working", "run.opened turn.started:3 session.state / turn:3")]
+    [InlineData("WaitingOnPerson cold", "say", "WaitingOnPerson", "context.entry / answer prepare:2")]
     [InlineData("Working second-run", "fault", "Working", "/")]
     [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended / close")]
     [InlineData("Stopped holding-stop", "overdue", "Stopped", "/")]
@@ -78,15 +85,17 @@ public sealed class MachineTests
     {
         var words = state.Split(' ');
         SessionState? at = words[0] == "none" ? null : Enum.Parse<SessionState>(words[0]);
-        var resident = at is Working or Acting or WaitingOnPerson or Done || words.Contains("holding-stop");
+        var resident = !words.Contains("cold") && (at is Working or Acting or WaitingOnPerson or Done || words.Contains("holding-stop"));
         var session = at is not { } now ? null : new Session("s")
         {
-            State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident, Run = words.Contains("second-run") ? 2 : resident ? 1 : 0,
-            Turn = 1, Turning = now is Working or Acting || words.Contains("turning"), Role = "builder", Place = new Place("w"),
+            State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident,
+            Run = words.Contains("second-run") ? 2 : resident || words.Contains("after-cut") ? 1 : 0,
+            Turn = 1, Turning = now is Working or Acting && !words.Contains("between") || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, "", Pinned: true), new Entry(2, Entry.Brief, "build it", Pinned: true)],
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
             Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
+        if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
             : words.Contains("holding-resume") ? new Verb.Resume() : null;
         object what = happened switch
@@ -98,6 +107,9 @@ public sealed class MachineTests
             "prepared" => new Input.Prepared(new SessionFact.Opened("s", (session?.Attempt ?? 0) + 1, "builder", new Place("w"), null, 7),
                 session is null ? "build it" : null),
             "unprepared" => new Input.Unprepared("s", (session?.Attempt ?? 0) + 1, "busy"),
+            "lost" => new SessionFact.Became("s", session!.State),
+            "fold ends at yield" => new SessionFact.TurnEnded("s", 1, 1, null, "yielded"),
+            "backoff ended" => new Input.Retry(1, 1),
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
             "admitted" => new Input.Admission(session!.Attempt, Given: true),
             "an earlier attempt's admission" => new Input.Admission(session!.Attempt - 1, Given: true),
@@ -115,7 +127,7 @@ public sealed class MachineTests
                 "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
-                _ => (object)new SessionFact.RunClosed("s", 1, "closed"),
+                _ => (object)new Input.Died(new SessionFact.RunClosed("s", 1, "fell"), null, "", happened == "died exhausted" ? 0 : 1),
             }),
         };
 

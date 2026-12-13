@@ -105,7 +105,7 @@ public sealed class ActTests
     {
         IRunSink? run = null;
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf, opened: (_, sink) => run = sink);
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Whole: 5), driver);
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Whole: 5, Retries: 0), driver);
         await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
