@@ -8,9 +8,8 @@ using Key = (string Session, double Attempt);
 namespace Daoris.Configuration;
 
 /// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment, cast and
-/// queues, the profile's two hashes, and the revision of the settings it was resolved from. Explain answers with the same, with no consumer, since it opens
-/// none, and with each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it
-/// replaces.</summary>
+/// queues, the profile's two hashes, and the revision of the settings it was resolved from. Explain opens no consumer and includes the provider's own
+/// classes, each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it replaces.</summary>
 public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env,
     Cast Cast, ImmutableSortedDictionary<string, string> Queues, string ProfileHash, string GivenHash, string Revision)
 {
@@ -27,11 +26,8 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     /// <summary>What is given, read back from a reply's body as <see cref="ToBody"/> wrote it: how the runtime reads prepare's reply.</summary>
     public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
 
-    internal static Given Of(long? consumer, Profile profile, string revision)
-    {
-        var doors = profile.Doors.RemoveRange(profile.Doors.Where(d => d.Value.Is == DoorIs.Own).Select(d => d.Key));
-        return new(consumer, profile.Harness, doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision);
-    }
+    internal static Given Of(long? consumer, Profile profile, string revision) =>
+        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision);
 }
 
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that

@@ -48,7 +48,7 @@ static class Plans
         if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
         var register = Registers(live, profile, rules);
         return new([.. register, new Step.Open(attrs, subject), .. profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused)),
-            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, Given.Of(null, profile, revision)))], register.OfType<Step.Register>().FirstOrDefault()?.Profile);
+            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, ForRun(null, profile, revision)))], register.OfType<Step.Register>().FirstOrDefault()?.Profile);
     }
 
     /// <summary>A reload's switch, none for a session resolved from this revision: where its profile changed, the new set registered, its attributes set
@@ -59,10 +59,18 @@ static class Plans
         if (was.Given.Revision == revision) return null;
         var profile = Profile.Resolve(settings, was.Place, was.Role);
         var rules = Compiler.Compile(profile);
-        var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = Given.Of(was.Consumer, profile, revision) };
+        var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = ForRun(was.Consumer, profile, revision) };
         var switches = now.Profile != was.Profile;
         return new([.. If(switches, [.. Registers(live, profile, rules), new Step.Switch(now.Attrs)]), new Step.Keep(now, now.Given.GivenHash != was.Given.GivenHash),
             .. If(switches, Retires(live, key))]);
+    }
+
+    /// <summary>The profile hash covers every rule. Only the doors offered to the run omit the provider's own classes.</summary>
+    static Given ForRun(long? consumer, Profile profile, string revision)
+    {
+        var given = Given.Of(consumer, profile, revision);
+        var own = given.Doors.Where(d => d.Value.Is == DoorIs.Own).Select(d => d.Key);
+        return given with { Doors = given.Doors.RemoveRange(own) };
     }
 
     /// <summary>An end: the consumer ended, the attempt forgotten and its set retired; none for an attempt not live.</summary>

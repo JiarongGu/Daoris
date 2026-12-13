@@ -362,7 +362,7 @@ dies, stalls, hits a limit or speaks out of form).
      marked `seen` and its outcome at its `ActDone`, and never published: the gate does not decide it. A driver reports
      it as it reports a held one, without waiting.
    - A setting holds a class of the provider's own acts by declaring `"is": "own"` on its kind (`act.own.run@1`,
-     for example) and setting its cell as for a door (note 39). It stays out of `Given.Doors`. In full mode
+     for example) and setting its cell as for a door (note 39). Explain shows the cell. The run's doors omit it. In full mode
      every other class stays allowed by `full`'s allow of everything else.
    - **The outcome carries its result as an entry** (`result`), which the fold adds to the session's entries: one fact,
      so the result is told once. A running turn also receives its door's result through `Result`. The provider holds

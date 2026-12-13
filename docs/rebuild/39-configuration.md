@@ -60,7 +60,7 @@ by their attributes.
   does not win. To set a class of the provider's own acts, declare its kind there, for example
   `"run": { "kind": "act.own.run@1", "is": "own" }`, and set `run` in the role's or defaults' `doors` to
   `"ask"`, `"allow"` or `false`. The compiler, the ask and "always" use the same cell as for a door. The class
-  stays in the profile and out of `Given.Doors`, so the run is never offered its own tool through Daoris.
+  stays in the profile and in explain. Prepare and reload omit it from the doors offered to the run.
   Only the compiler writes the gate's fields. A queue is declared
   once too (`"queues"` at a scope's top, each by its name, the kind it reads, a kind or a glob and never empty as a
   door's is): the work its roles' sessions take (Sessions, Queues). A queue is one name with one kind across the
@@ -97,9 +97,9 @@ by their attributes.
   one in force and is told `config.rejected@1`.
 - **What applies, and why.** `config.explain@1` names a role and a place as a prepare does (`role`, `workspace`, and
   `repository` or `room`; one naming no role, or both a repository and a room, is refused as a prepare is), and the
-  gate judges it as it judges a write. It is answered `config.explained@1`: what a session of that role at that place
-  is given from the settings in force, as prepare's reply says it but with no consumer, since explain opens none; each
-  key's origin (`origins`, the file and the key's path in it, by the profile's names of its keys); the two hashes; and
+  gate judges it as it judges a write. The reply `config.explained@1` gives the settings in force for that role and
+  place, including the provider's own classes. Explain opens no consumer. It includes each key's origin
+  (`origins`, the file and the key's path in it, by the profile's names of its keys), the two hashes, and
   every file in force by the SHA-256 of its bytes, with the revision, as `config.loaded@1` tells them, so a writer knows
   the hash it replaces. These are the hashes in force, while a write's stale refusal names the hash on disk: they
   differ where an edit on disk does not parse or the watch has yet to report it, and a writer that means to replace it
