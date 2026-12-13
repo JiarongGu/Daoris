@@ -96,6 +96,23 @@ public sealed class AskTests
     }
 
     [Fact]
+    public async Task A_providers_own_class_can_be_granted_always_without_being_shown_as_a_door()
+    {
+        const string own = """{ "version": 1, "doors": { "run": { "kind": "act.own.run@1", "is": "own" } }, "defaults": { "doors": { "run": "ask" } } }""";
+        await using var rig = await Running([(Scope.Workspace("w").File(false), own)]);
+        var given = Given.FromBody((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w")).Body);
+        await using var agent = rig.Kernel.Attach(given.Consumer!.Value);
+        var act = new Message("act.own.run@1", "work");
+
+        Assert.Equal(Verdict.Held, (await agent.SendAsync(act)).Verdict);
+        await rig.Answer(await rig.Asked(), "always", "machine");
+
+        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        Assert.Equal(Verdict.Admitted, (await agent.SendAsync(act)).Verdict);
+        Assert.Equal(["k"], given.Doors.Keys);
+    }
+
+    [Fact]
     public async Task An_act_withdrawn_while_the_window_holds_its_ask_withdraws_the_windows_ask()
     {
         await using var rig = await Running();
