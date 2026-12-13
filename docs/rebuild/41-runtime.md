@@ -270,14 +270,51 @@ dies, stalls, hits a limit or speaks out of form).
    - The end, in order: the hand-back's outcome, its result given to the run, `turn.ended`, `session.closed`, the run
      closed and `run.closed`, then configuration's release. The session closes at its turn's end, so no turn is left
      without its end.
-   - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out,
-     and folds as starting until `session.state` (slice 2) says it is queued.
-   - Left out of the driver interface until a slice needs them: `IMachine`, `Say`, `Decide`, `Interrupt`, the card's
-     other fields and the other reports; an act is named by the driver's own id, a text, where this note has `ActId`;
-     and `RunEnded` carries its reason alone, its exit and last lines left for slice 4's failures.
+   - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out.
+   - Left out of the driver interface until a slice needs them: `IMachine`, `Decide`, the card's other fields and the
+     other reports (slice 2 added `Say`, `Interrupt`, the card's `MidTurn` and the report `Partial`); an act is named by
+     the driver's own id, a text, where this note has `ActId`; and `RunEnded` carries its reason alone, its exit and
+     last lines left for slice 4's failures.
    - The runtime reads prepare's reply with `Given.FromBody`. Configuration's kinds and `Given` stay in its project,
      which the runtime references; their move into a protocol project (note 39) is a change of its own.
-2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`.
+2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`. Built
+   2026-12-13: the state machine `Machine.On`, the verbs `Verb`, and the driver interface's `IRun.Say`, `IRun.Interrupt`,
+   the card's `MidTurn` and the report `Partial`. Settled:
+   - The verbs are requests whose subject is the session's id: `session.say@1` (its body the message), `interrupt`,
+     `stop` and `resume`. Each is answered `runtime.done@1` once carried out, or refused `runtime.refused@1` with the
+     sentence its session's state gives: any verb once the session is done or failed, a resume of a session not
+     stopped, any other verb of a stopped one, an interrupt with no turn running, and a verb naming no session. A say
+     is carried out once its entry is written; an interrupt once its turn's end is; a stop once the attempt is
+     released; a resume once the next attempt is prepared and opened. A resume whose prepare is refused is refused with
+     its sentence, and the session stays stopped.
+   - The runtime's group takes as many requests at once as come, since a verb is held while it is carried out and a
+     session's hand-back must still be taken meanwhile. A session's `Life` lasts from its start until it is done or
+     failed, its stops and resumes within, and carries out one verb at a time, in order: one that comes while another is
+     in hand waits behind it. A verb about a session no life holds is refused as its state gives.
+   - The state machine is a pure function: from a session as folded and a verb, or the fact the runtime makes of a
+     report, to the facts written with the next state last where it changes, or a refusal. **`session.state` is
+     written where the machine decides a state, and the fold's state is derived from it alone**, never from the other
+     facts: queued and stopped have no other fact to be read from, and a state read two ways could disagree. The life
+     writes the states that are no verb's or report's where they happen: queued or starting at an attempt's opening,
+     starting when a queued session's run may open, and failed with its reason.
+   - The brief, and each message not given to a running turn, wait as a turn's input, oldest first; `context.entry@1`
+     carries `turn` for a message given to a running turn. A turn's end, whatever its reason, starts the next turn from
+     the oldest input waiting; with none, the session waits on the person. A run opens from the entries but those
+     waiting.
+   - A stop is decided at once (`session.state` stopped): a running turn is interrupted first, then the run is closed,
+     then the attempt released; a queued session leaves the queue. So a stopped session always last ended its turn.
+   - **A resume with no input waiting opens its run and waits on the person; it never starts with `continue`.** The
+     person stopped the session, and the stop left it as an interrupt does, waiting on them; resuming restores that.
+     `continue` stays the runtime's input for reopening work nobody halted (slice 4's recovery). An input waiting, the
+     brief of a session stopped before its first turn or a message said while a turn ran, starts the turn.
+   - A resume prepares attempt n+1; its `session.opened` folds onto the session, which keeps its entries, runs and
+     turns, and its run opens from those entries.
+   - The driver's `Partial` is written `session.stream@1`, its text, and never folded; only the completed `Text` is an
+     entry.
+   - Left for later: a verb's take is held unrenewed while it is carried out (slice 4); an act in flight holds the
+     session's verbs until its outcome (slice 3); a run that ends on its own leaves its session without a life, and a
+     verb to it is refused (slice 4); a message given mid-turn as that turn ends reaches a run with no turn running,
+     which the first real driver settles (slice 6).
 3. **Acts:** the outcome as an entry, one held act of the provider's own, and the card, with its decided and seen marks.
    The act path for Daoris's doors, intent, decision through the gate and outcome, is slice 1's, with `hand_back`.
 4. **Recovery.**

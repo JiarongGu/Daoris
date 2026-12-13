@@ -8,8 +8,8 @@ namespace Daoris.Runtime;
 public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, Done, Failed, Stopped }
 
 /// <summary>A session as the fold of the facts written about it: its attempt and the consumer configuration opened for it, its role, its place and the cast
-/// its start asked, its state, whether a run of it is resident and the mark its run was opened with, its entries, its run and its turn, the acts it proposed
-/// that have no outcome yet, the result it handed back, and why it failed.</summary>
+/// its start asked, its state and why, whether a run of it is resident and the mark its run was opened with, its entries and those waiting as a turn's input,
+/// oldest first, its run and its turn, the acts it proposed that have no outcome yet, and the result it handed back.</summary>
 public sealed record Session(string Id)
 {
     /// <summary>The door by which a session ends, handing back its result.</summary>
@@ -32,30 +32,27 @@ public sealed record Session(string Id)
     public string? Why { get; init; }
 
     /// <summary>A fact folded into the session it is about, the one before it (none before it opened). A later attempt's opening takes its attempt and its
-    /// consumer onto the session already there, which keeps its entries, its runs and its turns. An act's outcome keeps a hand-back done as the session's
-    /// result, which it closes with at its turn's end; a turn that ends with nothing handed back waits on the person. A session that fails is closed with
-    /// its reason, one that never opened (its prepare refused) among them.</summary>
+    /// consumer onto the session already there, which keeps its entries, its runs and its turns. The brief, and a message not given to a running turn, wait
+    /// as a turn's input until a turn starts from them. An act's outcome keeps a hand-back done as the session's result, which it closes with. The state is
+    /// what `session.state` last told; no other fact moves it. A session closed that never opened (its prepare refused) is the closing's.</summary>
     public static Session Fold(Session? was, SessionFact fact) => (was, fact) switch
     {
-        (_, SessionFact.Opened o) => (was ?? new(o.Session)) with
+        (_, SessionFact.Opened o) => (was ?? new(o.Session)) with { Attempt = o.Attempt, Consumer = o.Consumer, Role = o.Role, Place = o.Place, Asked = o.Asked },
+        ({ } s, SessionFact.Entered e) => s with
         {
-            Attempt = o.Attempt, Consumer = o.Consumer, Role = o.Role, Place = o.Place, Asked = o.Asked, State = SessionState.Starting,
+            Entries = s.Entries.Add(e.Entry), Waiting = e is { Entry.Kind: Entry.Brief or Entry.Message, Turn: null } ? s.Waiting.Add(e.Entry.N) : s.Waiting,
         },
-        ({ } s, SessionFact.Entered e) => s with { Entries = s.Entries.Add(e.Entry) },
         ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Mark = r.Mark },
-        ({ } s, SessionFact.TurnStarted t) => s with { State = SessionState.Working, Turn = t.Turn },
-        ({ } s, SessionFact.ActIntended i) => s with { State = SessionState.Acting, Open = s.Open.SetItem(i.Act, i) },
+        ({ } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Waiting = s.Waiting.Remove(t.Input) },
+        ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, i) },
         ({ } s, SessionFact.ActEnded o) => s with
         {
-            State = SessionState.Working, Open = s.Open.Remove(o.Act),
-            Result = o.End == ActEnd.Done && s.Open[o.Act] is { Door: HandBack } act ? act.Input : s.Result,
+            Open = s.Open.Remove(o.Act), Result = o.End == ActEnd.Done && s.Open[o.Act] is { Door: HandBack } act ? act.Input : s.Result,
         },
-        ({ } s, SessionFact.TurnEnded) => s.Result is null ? s with { State = SessionState.WaitingOnPerson } : s,
-        (_, SessionFact.Closed c) => (was ?? new(c.Session)) with
-        {
-            State = c.Failed is null ? SessionState.Done : SessionState.Failed, Result = c.Result, Why = c.Failed,
-        },
+        ({ } s, SessionFact.TurnEnded) => s,
+        (_, SessionFact.Closed c) => (was ?? new(c.Session)) with { Result = c.Result },
         ({ } s, SessionFact.RunClosed) => s with { Resident = false },
+        ({ } s, SessionFact.Became b) => s with { State = b.State, Why = b.Why },
         _ => throw new InvalidOperationException($"{fact.Kind} is folded only into a session opened before it"),
     };
 }

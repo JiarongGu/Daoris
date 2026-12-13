@@ -14,8 +14,8 @@ public interface IDriver
 
 /// <summary>One life of a provider's conversation. A turn starts from its input and its reports follow, <see cref="Report.Ran"/> first and
 /// <see cref="Report.TurnEnded"/> last; an act it proposes on one of Daoris's doors waits for its result. A message said while a turn runs is given to it
-/// where the card says it takes one; an interrupt ends the running turn, reported ended `interrupted`, and keeps the run. Disposed, it closes and reports
-/// <see cref="Report.RunEnded"/>.</summary>
+/// where the card says it takes one; an interrupt ends the running turn, reported ended `interrupted`, and keeps the run, and does nothing where no turn
+/// runs. Disposed, it closes and reports <see cref="Report.RunEnded"/>.</summary>
 public interface IRun : IAsyncDisposable
 {
     Task Turn(Entry input, CancellationToken ct);
