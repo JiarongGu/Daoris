@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Testing;
@@ -28,11 +29,17 @@ public sealed class RecoveryTests
             await first.Asked(kind: Act("build"));
         }
         else await driver.Unsettled.Task.WaitAsync(Patience.Token);
+        run!.Report(new Report.Partial("unfinished"));
+        await first.Until(m => Rig.Written(Streamed, id)(m) && Rig.Body(m)["text"]!.GetValue<string>() == "unfinished");
 
         var next = door ? new Scripted(Rig.Provider, handsBack: false) : driver;
         await using var again = await first.Restart(next);
 
-        Assert.Equal("lost", Rig.Body(again.Record().Single(Rig.Written(RunClosed, id)))["reason"]!.GetValue<string>());
+        var lost = again.Record().Single(Rig.Written(RunClosed, id));
+        Assert.Equal("lost", Rig.Body(lost)["reason"]!.GetValue<string>());
+        var cut = again.Record().Single(m => Rig.Written(TurnEnded, id)(m) && m.Seq < lost.Seq);
+        Assert.Equal(("cut", driver.Ran), (Rig.Body(cut)["reason"]!.GetValue<string>(), Rig.Body(cut)["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web)));
+        Assert.Equal("unfinished", Rig.Body(again.Record().Last(m => Rig.Written(Entered, id)(m) && m.Seq < cut.Seq))["entry"]!["text"]!.GetValue<string>());
         await again.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var record = again.Record();
         var intent = record.Single(Rig.Written(ActIntent, id));

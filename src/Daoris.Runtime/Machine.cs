@@ -27,7 +27,7 @@ public abstract record Input
     public sealed record Shutdown : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
     public sealed record FromRun(int Run, object What) : Input;
-    public sealed record Died(SessionFact.RunClosed Closed, Report.Ran? Ran, string Partial, int Retries) : Input;
+    public sealed record Died(SessionFact.RunClosed Closed, int Retries) : Input;
     public sealed record Retry(int Attempt, int Run) : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
 }
@@ -96,7 +96,7 @@ public static class Machine
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
-        ({ } at, Input.FromRun { What: Input.Died d }) => at.Turning && at.State != Stopped ? Died(at, held, d) : Then(at, held, d.Closed),
+        ({ } at, Input.FromRun { What: Input.Died d }) => Died(at, held, d),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
         ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said))),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
@@ -144,6 +144,7 @@ public static class Machine
         {
             (_, SessionFact.TurnEnded) when after.Result is not null => HandedBack(after, held, [fact, .. cuts]),
             (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close()]),
+            (_, SessionFact.RunClosed c) when s.Turning && s.Result is not null => HandedBack(after, held, [.. Closed(s, c)]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
                 [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held)]),
             (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
@@ -180,7 +181,6 @@ public static class Machine
         if (s.PendingBrief is { } brief)
             foreach (var entry in FirstEntries(s.Id, brief).Skip(s.Entries.Count)) Add(entry);
         if (s.PendingFailure is { } why) Add(last = new SessionFact.Closed(s.Id, Failed: why));
-        if (last is not SessionFact.Closed && s.Result is { } result && s.State is not (Done or Failed)) Add(last = new SessionFact.Closed(s.Id, result));
         var state = last switch
         {
             SessionFact.Closed c => c.Failed is null ? Done : Failed,
@@ -193,8 +193,12 @@ public static class Machine
             _ => s.State,
         };
         if (state != s.State) Add(new SessionFact.Became(s.Id, state, (last as SessionFact.Closed)?.Failed));
-        if (s.Resident) Add(new SessionFact.RunClosed(s.Id, s.Run, "lost"));
-        foreach (var cut in Cuts(s, doors: true)) Add(cut);
+        foreach (var fact in Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"), doors: true)) Add(fact);
+        if (s.Result is { } result && s.State is not (Done or Failed))
+        {
+            Add(new SessionFact.Closed(s.Id, result));
+            Add(new SessionFact.Became(s.Id, Done));
+        }
 
         if (s.State is Stopped or Done or Failed || s.State == WaitingOnPerson && s.Waiting.IsEmpty)
             return new(written.ToImmutable(), []);
@@ -205,20 +209,9 @@ public static class Machine
     /// <summary>A death cuts the turn, including its unfinished text and own acts. A retry keeps the attempt for its doors, giving up the run's place.</summary>
     static Step Died(Session s, Verb? held, Input.Died death)
     {
-        var ended = new SessionFact.TurnEnded(s.Id, s.Run, s.Turn, death.Ran, "cut");
-        SessionFact[] partial = death.Partial.Length == 0 ? [] : [new SessionFact.Entered(s.Id, Next(s, Entry.Partial, death.Partial))];
-        SessionFact[] written = [.. partial, ended, .. Cuts(s, ended, offset: partial.Length)];
-        var after = written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
-        var close = death.Closed;
-        if (after.Result is { } result)
-            return new([.. written, new SessionFact.Closed(s.Id, result), new SessionFact.Became(s.Id, Done), close],
-                [new Do.Close(), .. Release(after), .. Answered(held is Verb.Interrupt)]);
-        if (after.Cuts > death.Retries)
-        {
-            var failed = Fail(after, held, $"its run ended: {close.Reason}", close);
-            return new([.. written, .. failed.Written], failed.Then);
-        }
-        return Write(s, [.. written, close], Starting, [new Do.Close(), new Do.Leave(), new Do.Backoff(), .. Answered(held is Verb.Interrupt)]);
+        if (!s.Turning || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
+            return Then(s, held, death.Closed);
+        return Write(s, [.. Closed(s, death.Closed)], Starting, [new Do.Close(), new Do.Leave(), new Do.Backoff(), .. Answered(held is Verb.Interrupt)]);
     }
 
     static Step Published(Session s, Verb? held, ActId act, Answer answer)
@@ -251,7 +244,7 @@ public static class Machine
 
     static Step HandedBack(Session s, Verb? held, SessionFact[] facts) =>
         Write(s, [.. facts, new SessionFact.Closed(s.Id, s.Result)], Done,
-            [.. s.Resident ? [new Do.Close()] : Release(s),
+            [new Do.Close(), .. s.Resident ? [] : Release(s),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Answered(held is Verb.Interrupt)]);
 
     /// <summary>The state an act's intent or outcome leaves: working, an act open, is acting, and acting, none open, working; any other state stays.</summary>
@@ -267,15 +260,25 @@ public static class Machine
 
     static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, Next(s, Entry.CutOff, CutOffNote, offset));
 
-    static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null, string? failed = null)
+    static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null, string? failed = null, bool doors = false)
     {
-        if (!s.Resident) yield break;
-        yield return new SessionFact.RunClosed(s.Id, s.Run, report?.Reason ?? "closed by the runtime", failed);
-        foreach (var cut in Cuts(s)) yield return cut;
+        if (s.Turning)
+        {
+            if (s.Fragments.Count > 0)
+            {
+                var partial = new SessionFact.Entered(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
+                yield return partial;
+                s = Session.Fold(s, partial);
+            }
+            yield return new SessionFact.TurnEnded(s.Id, s.Run, s.Turn, s.Ran, "cut");
+        }
+        if (s.Resident) yield return new SessionFact.RunClosed(s.Id, s.Run, report?.Reason ?? "closed by the runtime", failed);
+        foreach (var cut in Cuts(s, doors: doors)) yield return cut;
     }
 
-    static IEnumerable<SessionFact.CutOff> Cuts(Session s, SessionFact.TurnEnded? turn = null, bool doors = false, int offset = 0)
+    static IEnumerable<SessionFact.CutOff> Cuts(Session s, SessionFact.TurnEnded? turn = null, bool doors = false)
     {
+        var offset = 0;
         foreach (var open in s.Open.Values.OrderBy(i => i.Seq))
         {
             var act = open.Intent.Act;

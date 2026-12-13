@@ -34,7 +34,7 @@ public sealed class RuntimeService
         CarriedOut = "runtime.done@1";
     public const string Opened = "session.opened@1", Entered = "context.entry@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
         ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
-        Became = "session.state@1", Streamed = "session.stream@1";
+        Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
 
@@ -239,16 +239,17 @@ public sealed class RuntimeService
             Life.Reported { From: var run, Report: var report } => new Input.FromRun(run.Number, report switch
             {
                 Report.Ready ready => new SessionFact.RunOpened(id, run.Number, run.Card.Provider, ready.Mark),
+                Report.Ran ran => new SessionFact.TurnRan(id, run.Number, s!.Turn, ran),
                 Report.Partial part => new SessionFact.Streamed(id, part.Part),
                 Report.Text or Report.ActDone => report,
                 Report.ActProposed act => new SessionFact.ActIntended(id, act.Act, act.Class, act.Door, act.Input,
                     run.Card.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
-                Report.TurnEnded ended => new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, ended.Reason),
-                Report.RunEnded ended => (object)new Input.Died(new SessionFact.RunClosed(id, run.Number, ended.Reason), run.Ran, run.Partial, policy.Retries),
+                Report.TurnEnded ended => new SessionFact.TurnEnded(id, s!.Run, s.Turn, s.Ran, ended.Reason),
+                Report.RunEnded ended => (object)new Input.Died(new SessionFact.RunClosed(id, run.Number, ended.Reason), policy.Retries),
                 _ => throw new InvalidOperationException($"{report} is no report a run makes"),
             }),
             Life.Faulted { From: var run, Error: var error } => new Input.FromRun(run.Number, new Input.Failed(error.Message)),
-            Life.Due { From: var run } => new Input.FromRun(run.Number, new Input.Overdue(new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, "interrupted"))),
+            Life.Due { From: var run } => new Input.FromRun(run.Number, new Input.Overdue(new SessionFact.TurnEnded(id, s!.Run, s.Turn, s.Ran, "interrupted"))),
             _ => item,
         };
         var step = Machine.On(s, life.InHand?.Verb, input, life.Current?.Card.MidTurn ?? false);
@@ -310,8 +311,7 @@ public sealed class RuntimeService
                     .ConfigureAwait(false);
                 break;
             case Do.Turn t:
-                life.Current!.Turning();
-                life.Current.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
+                life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
             case Do.Say say:
                 life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));

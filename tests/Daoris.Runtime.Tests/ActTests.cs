@@ -142,7 +142,7 @@ public sealed class ActTests
 
         await rig.Stop();
 
-        Assert.Equal([RunClosed, ActCutOff], rig.Record().Where(m => m.Message.Subject == id && m.Message.Kind is RunClosed or ActCutOff or ActOutcome)
+        Assert.Equal([TurnEnded, RunClosed, ActCutOff], rig.Record().Where(m => m.Message.Subject == id && m.Message.Kind is TurnEnded or RunClosed or ActCutOff or ActOutcome)
             .Select(m => m.Message.Kind));
     }
 

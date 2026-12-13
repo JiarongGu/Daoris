@@ -1,4 +1,3 @@
-using System.Text;
 using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Kernel;
@@ -94,36 +93,17 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it or for its acts and a stop's wait for its
     /// turn's end, each read as its own, so a report, a call's answer or failure, a wait run out or a cancel of a run gone never reaches another; what ran in
-    /// its turn, kept for the turn's end; and the token its calls and its wait take, cancelled once it is closed.</summary>
+    /// its turn goes through the same inbox. Its calls and wait take a token cancelled once it is closed.</summary>
     public sealed class Running(Life life, int number) : IRunSink
     {
         readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
-        readonly StringBuilder partial = new();
 
         public int Number => number;
         public Card Card { get; } = life.Driver!.Describe();
         public CancellationToken Token => closed.Token;
         public IRun? Run { get; set; }
-        public Report.Ran? Ran { get; private set; }
-        public string Partial => partial.ToString();
 
-        public void Report(Report report)
-        {
-            if (report is Report.Ran ran) Ran = ran;
-            else
-            {
-                if (report is Report.Partial p) partial.Append(p.Part);
-                if (report is Report.Text) partial.Clear();
-                life.inbox.Writer.TryWrite(new Reported(this, report));
-            }
-        }
-
-        /// <summary>A turn about to start: nothing has run in it yet.</summary>
-        public void Turning()
-        {
-            Ran = null;
-            partial.Clear();
-        }
+        public void Report(Report report) => life.inbox.Writer.TryWrite(new Reported(this, report));
 
         /// <summary>A call of the run's, which no one waits on: if it fails, as it is called or later, its failure is read as the run's.</summary>
         public void Call(Func<IRun, CancellationToken, Task> call) => Await(async ct =>

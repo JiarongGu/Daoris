@@ -58,10 +58,10 @@ public sealed class MachineTests
     [InlineData("Acting o-open", "done", "Working", "act.outcome:done session.state /")]
     [InlineData("Stopped holding-stop o-open", "run closed", "Stopped", "run.closed act.cutoff / release answer")]
     [InlineData("Stopped holding-stop a-open o-open", "run closed", "Stopped", "run.closed act.cutoff / leave answer")]
-    [InlineData("Stopped a-open", "outcome", "Done", "act.outcome:done session.closed session.state / release")]
+    [InlineData("Stopped a-open", "outcome", "Done", "act.outcome:done session.closed session.state / close release")]
     [InlineData("Starting handed-back after-cut", "lost", "Done", "session.closed session.state /")]
     [InlineData("Working second-run a-open", "outcome", "Working", "act.outcome:done /")]
-    [InlineData("Acting o-open holding-interrupt", "fault", "Failed", "run.closed act.cutoff session.closed session.state / close release refuse: it failed")]
+    [InlineData("Acting o-open holding-interrupt", "fault", "Failed", "turn.ended run.closed act.cutoff session.closed session.state / close release refuse: it failed")]
     [InlineData("Working handed-back", "turn ended", "Done", "turn.ended session.closed session.state / close")]
     [InlineData("Stopped handed-back holding-stop", "turn ended", "Done", "turn.ended session.closed session.state / close refuse: it has already handed back")]
     [InlineData("Working waiting holding-interrupt", "turn ended", "Working", "turn.ended turn.started:2 / turn:2 answer")]
@@ -71,9 +71,11 @@ public sealed class MachineTests
     [InlineData("Stopped holding-stop", "run closed", "Stopped", "run.closed / release answer")]
     [InlineData("Done", "run closed", "Done", "run.closed / release")]
     [InlineData("WaitingOnPerson", "run closed", "Failed", "run.closed session.closed session.state / close release")]
-    [InlineData("Acting o-open a-open", "lost", "Acting", "run.closed act.cutoff act.cutoff context.entry / prepare:2")]
+    [InlineData("Acting o-open a-open", "lost", "Acting", "turn.ended run.closed act.cutoff act.cutoff context.entry / prepare:2")]
+    [InlineData("Stopped turning holding-stop", "died", "Stopped", "turn.ended run.closed / close release answer")]
     [InlineData("Working between", "fold ends at yield", "WaitingOnPerson", "session.state run.closed /")]
-    [InlineData("Acting o-open a-open", "died", "Starting", "turn.ended act.cutoff run.closed session.state / close leave backoff")]
+    [InlineData("Acting o-open a-open", "died", "Starting", "turn.ended run.closed act.cutoff session.state / close leave backoff")]
+    [InlineData("Working handed-back", "died", "Done", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Working", "died exhausted", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Starting after-cut", "backoff ended", "Starting", "context.entry / admit")]
     [InlineData("Starting continuing", "run opened", "Working", "run.opened turn.started:3 session.state / turn:3")]
@@ -128,7 +130,7 @@ public sealed class MachineTests
                 "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
-                _ => (object)new Input.Died(new SessionFact.RunClosed("s", 1, "fell"), null, "", happened == "died exhausted" ? 0 : 1),
+                _ => (object)new Input.Died(new SessionFact.RunClosed("s", 1, "fell"), happened == "died exhausted" ? 0 : 1),
             }),
         };
 

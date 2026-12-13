@@ -56,8 +56,9 @@ slices.
 - **A turn.** An input arrives: the brief, a message, an answer, a taken piece of work, a helper's hand-back, or the
   runtime's own `continue`. The runtime writes `turn.started` and gives the input to the run.
   - As each thing the driver reports completes, it is written as an entry. Live text is shown to watchers as
-    `session.stream` and is not kept per fragment.
-  - The driver's first report in a turn is `Ran`: the provider, account, model and effort that actually ran.
+    `session.stream`. The fold holds the fragments until the text completes or the turn ends.
+  - The driver's first report in a turn is `Ran`. The runtime writes `turn.ran` with the provider, account,
+    model and effort that actually ran.
   - `turn.ended` keeps that, the usage, and why the turn ended: yielded, interrupted, limited, overflow, cut or
     malformed.
 - **An act.** The driver proposes an act during a turn. A decided act follows these steps.
@@ -110,15 +111,16 @@ slices.
 
 ### Failures
 - **The provider's process dies mid-turn.** The runtime keeps the fragments since the last completed text together
-  as one `partial` entry and ends the turn `cut` with what ran. It cuts off the provider's own acts with their notes
-  and closes the run with its reason. Acts on Daoris's doors go on. Their outcomes still land as entries, even
+  as one `partial` entry and ends the turn `cut` with what ran. It closes the run with its reason and cuts off
+  the provider's own acts with their notes. Acts on Daoris's doors go on. Their outcomes still land as entries, even
   during back-off. The attempt keeps its consumer and gives up the run's place. After the policy's back-off the
   session seeks a place again and opens a new run with `continue`. Past the retries it fails with the last run's
   reason. A hand-back already landed wins, and a stop in hand stays a stop. A hand-back that lands with no
   turn running closes the session at once with its result, even during back-off.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
   - Every consumer lived one kernel run (D26), so no session holds one now. The kernel ended their requests.
-  - For each resident session the runtime writes `run.closed` with reason `lost`. The scripted driver starts no
+  - For each resident session the runtime writes `run.closed` with reason `lost`. Any running turn first gets the
+    same partial entry and `turn.ended` cut as on a provider death, even during a stop. The scripted driver starts no
     program. Ending the program tree named in `run.opened` through Hal comes with the first real driver (slice 6).
   - The runtime cuts off open intents, including a door's and one left after a run closed, except for
     `helper.start` whose child supplies its outcome. It never publishes one again. All sessions' cut-offs
@@ -212,9 +214,8 @@ its session's.
 |---|---|---|
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `move`, `context` | the window; sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
-| `session.opened`, `state`, `closed`; `run.opened`, `closed`, `malformed`; `turn.started`, `ended` | the runtime | the window watches; the runtime folds |
+| `session.opened`, `state`, `closed`, `stream`; `run.opened`, `closed`, `malformed`; `turn.started`, `ran`, `ended` | the runtime | the window watches; the runtime folds |
 | `context.entry`, `context.compacted`; `act.intent`, `outcome`, `cutoff`; `account.limited` | the runtime | the same |
-| `session.stream` | the runtime | the window watches; not folded |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the door's service takes; the window watches |
 | `work.ask` (a request) | the session's consumer | a role's queue, or one session |
 
@@ -339,7 +340,7 @@ dies, stalls, hits a limit or speaks out of form).
    - The machine decides a stop as the life reads it, even with an act in flight (slice 3). It interrupts a running turn,
      closes the run and releases its place. A queued session leaves the queue. The stop waits for the interrupted
      turn's end at most the policy's `Ending`. Past that the runtime writes the turn's end, `interrupted`, and
-     closes the run itself. If the provider exits first, its exit closes the run and ends its calls. The hand-back wins.
+     closes the run itself. If the provider exits first, the turn ends cut and the session stays stopped. The hand-back wins.
      A stop or interrupt while `hand_back` is open is refused with "it is handing back". After it lands, a stop is
      refused with "it has already handed back". A hand-back that lands while a stop waits for the turn to end still
      closes the session with its result, the stop refused the same way. A result left pending never crosses attempts.
@@ -349,8 +350,9 @@ dies, stalls, hits a limit or speaks out of form).
      brief of a session stopped before its first turn or a message said while a turn ran, starts the turn.
    - A resume prepares attempt n+1; its `session.opened` folds onto the session, which keeps its entries, runs and
      turns, and its run opens from those entries.
-   - The driver's `Partial` is written `session.stream@1` and never folded. A completed `Text` becomes an entry.
-     Slice 4 keeps unfinished text as one entry if the run dies mid-turn.
+   - The fold keeps the driver's `Partial` fragments (`session.stream@1`) until a completed `Text` becomes an
+     entry or the turn ends. A cut writes unfinished text as one entry. Folding that entry clears the fragments
+     so a crash before `turn.ended` leaves the text once.
    - Left for later: a message given mid-turn as that turn ends names a turn no longer running, which the driver passes
      by, and which the first real driver settles (slice 6).
 3. **Acts:** the outcome as an entry, one held act of the provider's own, and the card, with its decided and seen marks.
@@ -433,7 +435,8 @@ dies, stalls, hits a limit or speaks out of form).
      refusing a recovery prepare fails the session with its sentence.
    - `continue` is an entry waiting ahead of new messages because it takes up the interrupted work first.
      A second crash before `turn.started` leaves that input waiting once. A stop drops it from the queue.
-   - `Input.Died` brings the reason, what ran, the unfinished text and the retry allowance. `Policy.Retries`
+   - `Input.Died` brings the reason and the retry allowance. The fold keeps `turn.ran@1` so a cut after a
+     restart names what actually ran if the report landed. `Policy.Retries`
      defaults to two retries, enough to try again after a transient fault and confirm a repeat without
      keeping a broken provider in a loop. A turn that ends normally or a fresh attempt resets the count.
      `Policy.Backoff` defaults to two seconds, a short pause between process starts with four seconds of

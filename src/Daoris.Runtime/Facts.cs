@@ -6,7 +6,7 @@ using Daoris.Kernel;
 namespace Daoris.Runtime;
 
 /// <summary>What the runtime writes about a session (note 41), each a broadcast whose subject is the session's id and whose body is the fact: the kinds the
-/// window watches and the runtime folds into its table, save live text, which it never folds.</summary>
+/// window watches and the runtime folds into its table.</summary>
 public abstract record SessionFact(string Session)
 {
     /// <summary>The session opened at an attempt, for its role at its place, with the cast its start asked (none where it asked none) and the consumer
@@ -17,6 +17,7 @@ public abstract record SessionFact(string Session)
     public sealed record RunOpened(string Session, int Run, string Provider, string? Mark) : SessionFact(Session);
     /// <summary>A turn of the run started, its input the entry of that number.</summary>
     public sealed record TurnStarted(string Session, int Run, int Turn, int Input) : SessionFact(Session);
+    public sealed record TurnRan(string Session, int Run, int Turn, Report.Ran Ran) : SessionFact(Session);
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris
     /// decides it or only saw it.</summary>
     public sealed record ActIntended(string Session, ActId Act, ActClass Class, string? Door, string Input, Catch Caught)
@@ -33,7 +34,7 @@ public abstract record SessionFact(string Session)
     /// <summary>The session's state changed: the fact the window watches, and the one the fold reads the state from, with its reason where it carries one.
     /// </summary>
     public sealed record Became(string Session, SessionState State, string? Why = null) : SessionFact(Session);
-    /// <summary>Live text, a part of a text the turn has not completed: shown to watchers, never folded.</summary>
+    /// <summary>Live text, kept in the fold until the text completes or the turn ends.</summary>
     public sealed record Streamed(string Session, string Text) : SessionFact(Session);
 
     static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
@@ -47,6 +48,7 @@ public abstract record SessionFact(string Session)
         [typeof(Entered)] = RuntimeService.Entered,
         [typeof(RunOpened)] = RuntimeService.RunOpened,
         [typeof(TurnStarted)] = RuntimeService.TurnStarted,
+        [typeof(TurnRan)] = RuntimeService.TurnRan,
         [typeof(ActIntended)] = RuntimeService.ActIntent,
         [typeof(ActEnded)] = RuntimeService.ActOutcome,
         [typeof(CutOff)] = RuntimeService.ActCutOff,
@@ -57,7 +59,7 @@ public abstract record SessionFact(string Session)
         [typeof(Streamed)] = RuntimeService.Streamed,
     };
 
-    static readonly Dictionary<string, Type> Kept = Kinds.Where(k => k.Key != typeof(Streamed)).ToDictionary(k => k.Value, k => k.Key);
+    static readonly Dictionary<string, Type> Kept = Kinds.ToDictionary(k => k.Value, k => k.Key);
 
     internal static IEnumerable<string> Watched => Kept.Keys;
 

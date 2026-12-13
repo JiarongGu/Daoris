@@ -65,7 +65,7 @@ public sealed class TurnTests
         var (id, _) = await rig.Start("build it", asked);
 
         var written = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Kind is not (Became or Streamed)).ToList();
-        Assert.Equal([Opened, Entered, Entered, RunOpened, TurnStarted, Entered, ActIntent, ActOutcome, TurnEnded, Closed], written.Select(m => m.Message.Kind));
+        Assert.Equal([Opened, Entered, Entered, RunOpened, TurnStarted, TurnRan, Entered, ActIntent, ActOutcome, TurnEnded, Closed], written.Select(m => m.Message.Kind));
         var entries = written.Where(m => m.Message.Kind == Entered).Select(m => Rig.Body(m)["entry"]!).ToList();
         Assert.Equal([(Entry.Instructions, 1), (Entry.Brief, 2), (Entry.Said, 3)], entries.Select(e => (e["kind"]!.GetValue<string>(), e["n"]!.GetValue<int>())));
         Assert.Equal(["build it", Scripted.Said], entries.Skip(1).Select(e => e["text"]!.GetValue<string>()));
@@ -94,7 +94,7 @@ public sealed class TurnTests
     [InlineData("an unknown driver", Opened + " " + Entered + " " + Entered + " " + Closed, "no driver serves the provider nobody")]
     [InlineData("a refused prepare", Closed, "its place names both a repository and a room")]
     [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + Closed, "its run's first report was not Ready")]
-    [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + RunClosed + " " + Closed, Scripted.Fell)]
+    [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + TurnEnded + " " + RunClosed + " " + Closed, Scripted.Fell)]
     [InlineData(Restricted, Opened + " " + Entered + " " + Entered + " " + Closed, "cannot switch its provider's own tools off")]
     public async Task A_session_that_fails_ends_with_its_reason_and_once_prepared_is_released(string failure, string written, string why)
     {

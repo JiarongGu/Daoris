@@ -30,6 +30,8 @@ public sealed record Session(string Id)
     public int Run { get; init; }
     public int Turn { get; init; }
     public bool Turning { get; init; }
+    internal Report.Ran? Ran { get; init; }
+    internal ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
     public string? Why { get; init; }
@@ -40,10 +42,10 @@ public sealed record Session(string Id)
 
     /// <summary>A fact folded into the session it is about, the one before it (none before it opened). A later attempt's opening takes its attempt and its
     /// consumer onto the session already there, which keeps its entries, its runs and its turns, and no result an earlier attempt left pending. The brief,
-    /// and a message not given to a running turn, wait as a turn's input. A continue takes up the cut turn ahead of them. A turn runs from its start to its end or its run's
-    /// close. An act is open from its intent until its outcome, whose result is an entry and which keeps a hand-back done as the session's result, which it
+    /// and a message not given to a running turn, wait as a turn's input. A continue takes up the cut turn ahead of them. A turn keeps what ran and its
+    /// unfinished text until its end. An act is open from its intent until its outcome, whose result is an entry and which keeps a hand-back done as the session's result, which it
     /// closes with, or until it is cut off, its note an entry. The state is what `session.state` last told; no other fact moves it. A session closed that
-    /// never opened (its prepare refused) is the closing's. Live text passes by.</summary>
+    /// never opened (its prepare refused) is the closing's.</summary>
     public static Session Fold(Session? was, SessionFact fact, long seq = 0) => (was, fact) switch
     {
         (_, SessionFact.Opened o) => (was ?? new(o.Session)) with
@@ -53,6 +55,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Entered e) => s with
         {
             Entries = s.Entries.Add(e.Entry), PendingBrief = e.Entry.Kind == Entry.Brief ? null : s.PendingBrief,
+            Fragments = e.Entry.Kind is Entry.Said or Entry.Partial ? [] : s.Fragments,
             Waiting = e switch
             {
                 { Entry.Kind: Entry.Brief or Entry.Message, Turn: null } => s.Waiting.Add(e.Entry.N),
@@ -62,6 +65,8 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Mark = r.Mark },
         ({ } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input) },
+        ({ } s, SessionFact.TurnRan r) => s with { Ran = r.Ran },
+        ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded o) => s with
         {
@@ -69,10 +74,9 @@ public sealed record Session(string Id)
             Result = o.End == ActEnd.Done && s.Open[o.Act].Intent is { Door: HandBack } act ? act.Input : s.Result,
         },
         ({ } s, SessionFact.CutOff c) => s with { Open = s.Open.Remove(c.Act), Entries = s.Entries.Add(c.Note) },
-        ({ } s, SessionFact.TurnEnded t) => s with { Turning = false, Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0 },
+        ({ } s, SessionFact.TurnEnded t) => s with { Turning = false, Ran = null, Fragments = [], Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0 },
         (_, SessionFact.Closed c) => (was ?? new(c.Session)) with { Result = c.Result, PendingFailure = null },
-        ({ } s, SessionFact.RunClosed c) => s with { Resident = false, Turning = false, PendingFailure = c.Failed },
-        ({ } s, SessionFact.Streamed) => s,
+        ({ } s, SessionFact.RunClosed c) => s with { Resident = false, PendingFailure = c.Failed },
         ({ } s, SessionFact.Became b) => s with
         {
             State = b.State, Why = b.Why, QueuedAt = b.State == SessionState.Queued ? seq : 0,
