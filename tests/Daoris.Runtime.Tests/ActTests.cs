@@ -98,13 +98,14 @@ public sealed class ActTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_door_finishes_after_the_run_dies_and_its_outcome_lands_before_release(bool stopping)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_door_finishes_after_the_run_dies_and_its_outcome_lands_before_release_even_if_the_file_write_fails(bool stopping, bool blocked)
     {
         IRunSink? run = null;
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf, opened: (_, sink) => run = sink);
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver);
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Whole: 5), driver);
         await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
@@ -120,12 +121,16 @@ public sealed class ActTests
         await rig.Until(Rig.Written(TurnStarted, second));
         Assert.True(driver.Turns.First().Token.IsCancellationRequested);
         if (stop is not null) Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
-        var reply = await rig.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
+        if (blocked) await rig.Files.CreateFolderAsync(FilePath.Parse(Rig.Home) / Results / id / $"{door.Message.Message.Re}.txt");
+        var reply = await rig.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = blocked ? "built in full" : "built" });
         Assert.Equal(Verdict.Admitted, reply.Verdict);
-        var released = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded);
+        var released = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded || stopping && Rig.Written(Closed, id)(m));
+        Assert.Equal(Kinds.ConsumerEnded, released[^1].Message.Kind);
         Assert.DoesNotContain(released, Rig.Written(ActCutOff, id).Invoke);
         var outcome = released.Single(Rig.Written(ActOutcome, id));
-        Assert.Equal((door.Message.Seq, "built"), (outcome.Message.Re, Rig.Body(outcome)["result"]!["text"]!.GetValue<string>()));
+        var result = Rig.Body(outcome)["result"]!;
+        Assert.Equal((door.Message.Seq, "built"), (outcome.Message.Re, result["text"]!.GetValue<string>()));
+        if (blocked) Assert.Contains("is a folder", result["notKept"]!.GetValue<string>());
     }
 
     [Fact]
