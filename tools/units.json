@@ -18,7 +18,8 @@
     "hal-protocol",
     "hal-service",
     "configuration",
-    "runtime"
+    "runtime",
+    "driver-claude"
   ],
   "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census). Sessions joined in 1b, once its tests ran the stub agent in memory (docs/rebuild/35-core-and-hal.md).",
   "units": [
@@ -142,6 +143,23 @@
         "production": 1912,
         "tests": 1901,
         "ratio": 1
+      }
+    },
+    {
+      "id": "driver-claude",
+      "references": [
+        "runtime"
+      ],
+      "paths": [
+        "src/Daoris.Driver.Claude/"
+      ],
+      "tests": [
+        "tests/Daoris.Driver.Claude.Tests/"
+      ],
+      "ceiling": {
+        "production": 474,
+        "tests": 259,
+        "ratio": 0.55
       }
     },
     {
