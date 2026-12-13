@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Daoris.Configuration;
 using Xunit;
@@ -7,26 +8,53 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class ContextTests
 {
-    [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    public void Assembly_puts_the_pins_first_and_counts_the_delivered_entries_against_the_models_remaining_window(int reserve, bool over)
+    [Fact]
+    public void Assembly_puts_the_pins_first_and_counts_the_delivered_entries()
     {
         Entry[] entries = [new(1, Entry.Message, "道衍"), new(2, Entry.Said, "outside"), new(3, Entry.Brief, "build"),
             new(4, Entry.Instructions, "read"), new(5, Entry.Said, "done", Tokens: 7)];
-        var card = new Scripted(Rig.Provider).Describe();
-
-        var window = Window.Assemble(entries, [1, 3, 4, 5], card.Resolve("small")!.Window - reserve);
+        var window = Window.Assemble(entries, [1, 3, 4, 5]);
 
         Assert.Equal([(4, true), (3, true), (1, false), (5, false)], window.Entries.Select(e => (e.N, e.Pinned)));
-        Assert.Equal((12L, 12 - reserve, over), (window.Fill, window.Limit, window.Over));
+        Assert.Equal(12, window.Fill);
+    }
+
+    [Theory]
+    [InlineData(2, 4, "warm 3")]
+    [InlineData(2, 3, "cold 1,2,4,3")]
+    [InlineData(3, 4, "next input")]
+    [InlineData(4, 4, "window needs")]
+    public void Opening_checks_the_whole_window_then_the_next_input_and_sends_only_a_suffix_of_an_exact_match(int reserve, int marked, string expected)
+    {
+        var cast = new Cast(Rig.Provider, "small");
+        var empty = ImmutableSortedDictionary<string, string>.Empty;
+        var given = new Given(1, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, empty, cast, empty, "", "", "");
+        var card = new Scripted(Rig.Provider, resumes: true).Describe();
+        var session = new Session("s")
+        {
+            Entries = [new(1, Entry.Instructions, ""), new(2, Entry.Brief, "go"), new(3, Entry.Message, "more"),
+                new(4, Entry.Said, "done", Tokens: 7), new(5, Entry.Message, "next")],
+            Delivered = [1, 2, 4, 3], Waiting = [5],
+        };
+        var last = new SessionFact.RunOpened("s", 1, cast, "m", Opening.Cold, Seeding.Native, [new(1, 2), new(marked, marked)], 12, 8);
+        session = Session.Fold(session, last);
+
+        var plan = RunPlan.Decide(session, card, given, reserve);
+
+        if (plan is RunPlan.Failure failure) Assert.Contains(expected, failure.Why);
+        else
+        {
+            var seed = Assert.IsType<RunPlan.Seed>(plan);
+            Assert.Equal(expected, $"{seed.Opened.How.ToString().ToLowerInvariant()} {string.Join(',', seed.Start.Window.Select(e => e.N))}");
+            Assert.Equal(seed.Start.Window.Select(e => e.N), seed.Opened.Sent.SelectMany(s => s.Numbers()));
+        }
     }
 
     [Fact]
     public void Plain_keeps_the_call_with_its_result()
     {
         var result = new Entry(3, Entry.ActResult, "ok", Act: new(1, 2, "a")) { Call = new(ActClass.Run, null, "make", ActEnd.Done) };
-        var window = Window.Assemble([new(1, Entry.Instructions, "read"), new(2, Entry.Brief, "build"), result], [1, 2, 3], 100);
+        var window = Window.Assemble([new(1, Entry.Instructions, "read"), new(2, Entry.Brief, "build"), result], [1, 2, 3]);
 
         Assert.Equal("[instructions]\nread\n\n[brief]\nbuild\n\n[call 1/2/a run]\nmake\n[result 1/2/a done]\nok", window.Plain());
     }
@@ -64,7 +92,7 @@ public sealed class ContextTests
     }
 
     [Fact]
-    public async Task A_warm_reopen_sends_only_the_entries_after_the_mark_and_context_remembers_each_window_across_restart()
+    public async Task Session_context_reports_the_entries_and_each_opening_across_restart()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);
         var policy = new Policy(1, Rig.Ending) { Reserve = 10 };
@@ -76,9 +104,6 @@ public sealed class ContextTests
 
         await ResumeAndWait(rig, id);
 
-        var warm = driver.Starts.Last();
-        Assert.Equal("mark", warm.Mark);
-        Assert.Equal([Entry.Brief, Entry.Said], warm.Window.Select(e => e.Kind));
         var view = Rig.Body((await rig.Call(Context, id)).Reply!);
         var entries = view["entries"]!.AsArray();
         Assert.Equal(["configuration", "person", "agent"], entries.Select(e => e!["author"]!.GetValue<string>()));
@@ -88,7 +113,7 @@ public sealed class ContextTests
         var runs = view["runs"]!.AsArray();
         Assert.Equal([(1, "cold", 1), (2, "warm", 3)], runs.Select(r =>
             (r!["run"]!.GetValue<int>(), r["how"]!.GetValue<string>(), r["window"]![0]!["last"]!.GetValue<int>())));
-        Assert.Equal(warm.Window[0].N, runs[^1]!["sent"]![0]!["first"]!.GetValue<int>());
+        Assert.Equal(driver.Starts.Last().Window[0].N, runs[^1]!["sent"]![0]!["first"]!.GetValue<int>());
     }
 
     [Theory]

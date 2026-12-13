@@ -71,42 +71,20 @@ sealed class Life : IDisposable
         return asked;
     }
 
-    public async Task OpenAsync(Session session)
+    public async Task OpenAsync(RunPlan.Seed seed)
     {
         Token.ThrowIfCancellationRequested();
-        var given = Given!;
-        var limit = session.Limit ?? throw new InvalidOperationException($"no window for model {given.Cast.Model} on {given.Cast.Provider}");
-        var window = session.Assemble();
-        if (window.Over)
-            throw new InvalidOperationException($"the window needs {window.Fill} tokens, past the limit of {limit}");
-        if (!session.Waiting.IsEmpty && window.Fill + Window.Size(session.Entries[session.Waiting[0] - 1]) > limit)
-            throw new InvalidOperationException($"the window with its next input is past the limit of {limit} tokens");
-
-        var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, given.Cast, null, Opening.Cold, Card!.Seeding, window.Spans, limit, window.Fill);
-        var running = Current = new Running(this, opened);
-        Task<IRun> Seed(Window seed, string? mark)
+        var running = Current = new Running(this, seed.Opened);
+        try
         {
-            var plain = running.Card.Seeding == Seeding.Plain;
-            var start = new RunStart(session.Id, running.Number, given.Cast, given.Harness, given.Doors,
-                plain ? [] : seed.Entries, plain ? seed.Plain() : null, mark);
-            return Driver!.Open(start, running, running.Token);
+            running.Run = await Driver!.Open(seed.Start, running, running.Token).ConfigureAwait(false);
         }
-
-        if (running.Card.Resumes && session.Runs.LastOrDefault() is { Mark: { } mark } last && last.Cast == given.Cast)
+        catch (MarkRefusedException) when (seed.Start.Mark is not null)
         {
-            try
-            {
-                var additions = session.Assemble(last.Window);
-                running.Run = await Seed(additions, mark).ConfigureAwait(false);
-                running.Opened = opened with { How = Opening.Warm, Sent = additions.Spans };
-                return;
-            }
-            catch (MarkRefusedException)
-            {
-                running.Opened = opened with { How = Opening.Refused };
-            }
+            var retry = seed.Refused();
+            running.Opened = retry.Opened;
+            running.Run = await Driver!.Open(retry.Start, running, running.Token).ConfigureAwait(false);
         }
-        running.Run = await Seed(window, null).ConfigureAwait(false);
     }
 
     /// <summary>What comes next: a verb, unless one is in hand, an admission, or what a run made.</summary>
@@ -146,7 +124,6 @@ sealed class Life : IDisposable
 
         public SessionFact.RunOpened Opened { get; set; } = opened;
         public int Number => Opened.Run;
-        public Card Card { get; } = life.Card!;
         public CancellationToken Token => closed.Token;
         public IRun? Run { get; set; }
 

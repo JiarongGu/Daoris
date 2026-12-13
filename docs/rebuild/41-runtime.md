@@ -149,8 +149,10 @@ slices.
   3. sources other services offer (memory, the plan, skills), each a door, and one line in assembly when built;
   4. the brief (pinned);
   5. the conversation.
-- **Assembly.** The pure function `Window.Assemble` takes the entries, their numbers in delivery order and a limit. The limit is
-  the model's window on the card less `Policy.Reserve`. The reserve defaults to 4,096 tokens, room for a reply
+- **Assembly.** The pure function `Window.Assemble` takes the entries and their numbers in delivery order.
+  `RunPlan.Decide` takes the folded session, card, givens and reserve. It returns the window, opening fact
+  and driver input, or the reason opening failed. The limit is the model's window on the card less
+  `Policy.Reserve`. The reserve defaults to 4,096 tokens, room for a reply
   about the size of one whole result (slice 3) and the provider's framing. The first model on the card is the
   default for a cast without a model. That same model sets the limit and names the model in `RunStart`,
   `run.opened` and the cast compared for resume. A cast with no matching window fails before the driver opens.
@@ -178,15 +180,16 @@ slices.
   kind in brackets and a newline, with a blank line between blocks. A call and its result or cut-off share one block,
   labelled with run, turn and id so a reused id stays unambiguous. The labels leave authored text intact.
   - A cold open sends the whole window. A mark given at `Ready` covers exactly the window just seeded.
-    `Life.OpenAsync` has both the card and the folded openings when the machine asks it to open. If the
-    card takes marks and the last opening has one for the same provider, model and effort, the life sends
-    the mark and only entries outside its spans. A driver unable to restore that window refuses the mark
+    `RunPlan.Decide` chooses warm only if the card takes marks, the last opening has one for the same
+    provider, model and effort, and the covered entries form an exact prefix in delivery order.
+    The driver receives that mark and the remaining suffix. A driver unable to restore that window refuses the mark
     with `MarkRefusedException` before reporting anything. The life opens cold once with the same run number.
     Other failures take the usual failure path.
 - **What the person sees.** `session.context@1` names the session as its subject. The runtime answers
   `session.window@1` from the fold even after the session ends, or refuses an unknown id.
   - `entries` gives each number, author, size, source kind, how the size was counted, pin, text and act
-    details where present. `fill` is their sum against the prepared `limit` in tokens. `waiting` lists the
+    details where present. `fill` is their sum. The latest run opening supplies the `limit` in tokens
+    once a run has opened. `waiting` lists the
     inputs still to go to a turn.
   - `runs` gives each opening's cast, fill, limit, full `window` and the ranges actually `sent`, with
     `seeding` (native or plain) and `how` (cold, warm or refused). Slice 9 adds the compactions and what each dropped.
@@ -272,7 +275,7 @@ runtime adds no judgement of its own.
 Everything runs in memory: the real kernel on an in-memory record, a fake clock, the Hal service over the platform's
 stand-ins, configuration over in-memory settings, and a **scripted driver** (events per turn, with points where it
 dies, stalls, hits a limit or speaks out of form).
-- **Decisions in tables:** the state machine, assembly, and trimming are pure and tested in tables, without the bus.
+- **Decisions in tables:** the state machine, assembly, opening and trimming are pure and tested in tables, without the bus.
 - **The bus:** one case per promise of the service. Each failure is one bus case. Drop the runtime and build a new one
   on the same record in the middle of an act: the act is cut off, and nothing is performed twice.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
@@ -296,9 +299,9 @@ dies, stalls, hits a limit or speaks out of form).
      prepare. Recovery takes a recorded start with neither an opening nor a close as work to prepare, even if
      the runtime went down before its answer.
    - Each fact is a versioned kind whose subject is the session and whose body is the fact: `session.opened@1` (the
-     attempt, the role, the place, the cast the start asked, the consumer and the limit where known),
+     attempt, the role, the place, the cast the start asked and the consumer),
      `context.entry@1` (number, kind, text, pin and any reported count), `run.opened@1` (the run, cast,
-     opening and mark as in slice 5),
+     opening, limit and mark as in slice 5),
      `turn.started@1` (the input's entry), `act.intent@1`, `act.outcome@1`, `turn.ended@1` (what ran, why),
      `session.closed@1` (the result, or `failed` and why) and `run.closed@1` (why).
    - The fold keeps the role, the place, the cast asked and every run opening. A later `session.opened` gives

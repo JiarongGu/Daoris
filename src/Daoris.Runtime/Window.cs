@@ -23,29 +23,37 @@ public readonly record struct EntrySpan(int First, int Last)
 
 public sealed class Window
 {
-    Window(ImmutableArray<Entry> entries, int? limit)
+    Window(ImmutableArray<Entry> entries)
     {
         Entries = entries;
         Spans = EntrySpan.Of(entries);
-        Limit = limit;
         Fill = entries.Sum(Size);
     }
 
     public ImmutableArray<Entry> Entries { get; }
     public ImmutableArray<EntrySpan> Spans { get; }
-    public int? Limit { get; }
     public long Fill { get; }
-    public bool Over => Fill > Limit;
 
-    public static Window Assemble(IReadOnlyList<Entry> entries, IEnumerable<int> delivered, int? limit) =>
-        new([.. delivered.Select(n => entries[n - 1]).OrderBy(e => e.Kind switch { Entry.Instructions => 0, Entry.Brief => 1, _ => 2 })], limit);
+    public static Window Assemble(IReadOnlyList<Entry> entries, IEnumerable<int> delivered) =>
+        new([.. delivered.Select(n => entries[n - 1]).OrderBy(e => e.Kind switch { Entry.Instructions => 0, Entry.Brief => 1, _ => 2 })]);
 
     internal static long Size(Entry entry) => (entry.Tokens ?? Estimate(entry.Text)) + Estimate(entry.Call?.Input)
         + Estimate(entry.Kept) + Estimate(entry.NotKept);
 
     static long Estimate(string? text) => text is null ? 0 : (Encoding.UTF8.GetByteCount(text) + 3L) / 4;
 
-    public string Plain() => string.Join("\n\n", Entries.Select(Render));
+    internal int? PrefixLength(IEnumerable<int> covered)
+    {
+        var length = 0;
+        foreach (var number in covered)
+        {
+            if (length == Entries.Length || Entries[length].N != number) return null;
+            length++;
+        }
+        return length;
+    }
+
+    public string Plain(int skip = 0) => string.Join("\n\n", Entries.Skip(skip).Select(Render));
 
     static string Render(Entry entry)
     {

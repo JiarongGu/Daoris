@@ -24,7 +24,6 @@ public sealed record Session(string Id)
     public Cast? Asked { get; init; }
     public SessionState State { get; init; }
     public bool Resident { get; init; }
-    public int? Limit { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
     public ImmutableList<Entry> Entries { get; init; } = [];
     public ImmutableList<int> Delivered { get; init; } = [];
@@ -53,7 +52,7 @@ public sealed record Session(string Id)
         {
             Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief,
         },
-        ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Limit = o.Limit, Result = null, Cuts = 0 },
+        ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Result = null, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
         ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Runs = s.Runs.Add(r) },
         ({ } s, SessionFact.TurnStarted t) => s with
@@ -111,8 +110,7 @@ public sealed record Session(string Id)
         };
     }
 
-    public Window Assemble(IEnumerable<EntrySpan>? marked = null) =>
-        Window.Assemble(Entries, marked is null ? Delivered : Delivered.Except(marked.SelectMany(s => s.Numbers())), Limit);
+    public Window Assemble() => Window.Assemble(Entries, Delivered);
 
     internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
 }

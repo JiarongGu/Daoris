@@ -12,7 +12,7 @@ internal static class SessionContext
         {
             Entries = window.Entries.Select(Describe),
             window.Fill,
-            window.Limit,
+            Limit = session.Runs.LastOrDefault()?.Limit,
             Waiting = session.Waiting.Select(n => Describe(session.Entries[n - 1])),
             session.Runs,
         }, SessionFact.Wire);

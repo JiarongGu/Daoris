@@ -6,6 +6,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
+/// <summary>A full seed, a resume with additions, or a full seed after the driver refused the mark.</summary>
 public enum Opening { Cold, Warm, Refused }
 
 /// <summary>What the runtime writes about a session (note 41), each a broadcast whose subject is the session's id and whose body is the fact: the kinds the
@@ -15,7 +16,7 @@ public abstract record SessionFact(string Session)
     /// <summary>What the start asked, written before its answer so the first prepare can be made after a restart.</summary>
     public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked) : SessionFact(Session);
     /// <summary>The session opened at an attempt, with the consumer configuration opened for it.</summary>
-    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, int? Limit = null) : SessionFact(Session);
+    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer) : SessionFact(Session);
     /// <summary>An entry, a message among them given to the running turn of its number where it went mid-turn.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);
     public sealed record RunOpened(string Session, int Run, Cast Cast, string? Mark, Opening How, Seeding Seeding,

@@ -281,7 +281,7 @@ public sealed class RuntimeService
                 Report.Partial part => new SessionFact.Streamed(id, part.Part),
                 Report.Text or Report.ActDone => report,
                 Report.ActProposed act => new SessionFact.ActIntended(id, act.Act, act.Class, act.Door, act.Input,
-                    run.Card.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
+                    life.Card?.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
                 Report.TurnEnded ended => new SessionFact.TurnEnded(id, s.Run, s.Turn, s.Ran, ended.Reason),
                 Report.RunEnded ended => (object)new Input.Died(new SessionFact.RunClosed(id, run.Number, ended.Reason), policy.Retries),
                 _ => throw new InvalidOperationException($"{report} is no report a run makes"),
@@ -290,7 +290,7 @@ public sealed class RuntimeService
             Life.Due { From: var run } => new Input.FromRun(run.Number, new Input.Overdue(new SessionFact.TurnEnded(id, s.Run, s.Turn, s.Ran, "interrupted"))),
             _ => item,
         };
-        var step = Machine.On(s, life.InHand?.Verb, input, life.Current?.Card.MidTurn ?? false);
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false);
         await WriteAsync(step, item is Input.Published published ? published.Answer.Seq : null).ConfigureAwait(false);
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
     }
@@ -338,7 +338,9 @@ public sealed class RuntimeService
                 await AdmitAsync(id, life).ConfigureAwait(false);
                 break;
             case Do.Open:
-                await life.OpenAsync(Table()[id]).ConfigureAwait(false);
+                var plan = RunPlan.Decide(Table()[id], life.Card!, life.Given!, policy.Reserve);
+                if (plan is RunPlan.Failure failure) await StepAsync(id, life, new Input.Failed(failure.Why)).ConfigureAwait(false);
+                else await life.OpenAsync((RunPlan.Seed)plan).ConfigureAwait(false);
                 break;
             case Do.Turn t:
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
@@ -401,10 +403,8 @@ public sealed class RuntimeService
         life.Agent = attach(given.Consumer!.Value);
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
-        var model = life.Card?.Resolve(cast.Model);
-        life.Given = given with { Cast = model is null ? cast : cast with { Model = model.Name } };
-        var limit = model?.Window - policy.Reserve;
-        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer, limit)))
+        life.Given = given with { Cast = cast };
+        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer)))
             .ConfigureAwait(false);
     }
 
