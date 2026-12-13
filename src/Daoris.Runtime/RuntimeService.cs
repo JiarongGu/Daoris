@@ -1,22 +1,26 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text;
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
 /// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27); how long a stop waits for
-/// its interrupted turn to end before the runtime ends it; and the most characters of an act's result its entry holds whole.</summary>
+/// its interrupted turn to end before the runtime ends it; and the most characters of an act's result its entry holds whole, past which the result is kept in
+/// a file and its entry holds its head, that many, and where it is kept (note 41 chose <see cref="WholeResult"/>).</summary>
 public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult)
 {
     public const int WholeResult = 16384;
 }
 
-/// <summary>The runtime on the bus (note 41), a charter member. At its start it declares and joins its taking group; then it serves `session.start`, each
-/// session living beside its loop, hands each of the person's verbs to its session's life, and carries out the door `hand_back` as its service. A session's
-/// life reads what comes to it in order, gives each to the machine, writes the facts the machine names, folding each into the table as it writes, and
-/// carries out its actions: preparing each attempt with configuration, the run of its cast's provider's driver, and acts through the consumer configuration
-/// opened for the attempt.</summary>
+/// <summary>The runtime on the bus (note 41), a charter member. At its start it declares and joins its taking group and takes its write lease on the folder
+/// it keeps results in; then it serves `session.start`, each session living beside its loop, hands each of the person's verbs to its session's life, and
+/// carries out the door `hand_back` as its service. A session's life reads what comes to it in order, gives each to the machine, writes the facts the machine
+/// names, folding each into the table as it writes, and carries out its actions: preparing each attempt with configuration, the run of its cast's
+/// provider's driver, and acts published through the consumer configuration opened for the attempt, whose answers it reads as they come, beside the verbs.
+/// </summary>
 public sealed class RuntimeService
 {
     public const string Requests = "runtime";
@@ -37,8 +41,12 @@ public sealed class RuntimeService
     /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
     public static string Act(string door) => $"act.{door}@1";
 
-    /// <summary>The message a session's consumer publishes for an act of the provider's own, by its class, which nobody takes.</summary>
+    /// <summary>The message a session's consumer publishes for an act of the provider's own, by its class, which nobody takes: being allowed to publish it is
+    /// the permission.</summary>
     public static string Own(ActClass of) => $"act.own.{of.ToString().ToLowerInvariant()}@1";
+
+    /// <summary>The folder under Daoris's home where results too large for their entries are kept, each as `results/session/entry.txt`.</summary>
+    public const string Results = "results";
 
     /// <summary>The door `hand_back`'s request, its body the result.</summary>
     public static readonly string HandBack = Act(Session.HandBack);
@@ -49,6 +57,7 @@ public sealed class RuntimeService
         Act("helper.start")];
 
     readonly Handle handle;
+    readonly ILease results;
     readonly Func<long, Handle> attach;
     readonly IReadOnlyDictionary<string, IDriver> drivers;
     readonly Policy policy;
@@ -61,22 +70,28 @@ public sealed class RuntimeService
     readonly CancellationTokenSource stop = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
-    RuntimeService(Handle handle, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TimeSpan lease, TimeProvider clock) =>
-        (this.handle, this.attach, this.drivers, this.policy, this.lease, this.clock) = (handle, attach, drivers, policy, lease, clock);
+    RuntimeService(Handle handle, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TimeSpan lease,
+        TimeProvider clock) =>
+        (this.handle, this.results, this.attach, this.drivers, this.policy, this.lease, this.clock) = (handle, results, attach, drivers, policy, lease, clock);
 
-    /// <summary>The service at its start: its group declared, as at every start, and joined, taking as many requests at once as come, since a verb is held
-    /// until it is carried out while a session's hand-back must still be taken. <paramref name="attach"/> is the wiring's, which hands it a session's consumer
-    /// by its id; each driver serves the provider its card names. <paramref name="lease"/> is how long a take of its group holds unrenewed and how soon
-    /// configuration and a door's service must take its requests; <paramref name="clock"/> is the kernel's.</summary>
+    /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its group declared, as at every
+    /// start, and joined, taking as many requests at once as come, since a verb is held until it is carried out while a session's hand-back must still be
+    /// taken; then its write lease on <see cref="Results"/> there, which a first keep makes. <paramref name="attach"/> is the wiring's, which hands it a
+    /// session's consumer by its id; each driver serves the provider its card names. <paramref name="lease"/> is how long a take of its group holds
+    /// unrenewed and how soon configuration, a door's service and Hal must take its requests; <paramref name="clock"/> is the kernel's. A lease Hal does not
+    /// give is refused.</summary>
     public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
         TimeSpan lease, TimeProvider clock)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease).ConfigureAwait(false);
-        return new RuntimeService(handle, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, lease, clock);
+        var folder = $"{home.TrimEnd('/')}/{Results}";
+        var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
+        var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
+        return new RuntimeService(handle, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, lease, clock);
     }
 
     /// <summary>Serves until it is stopped or the handle's reads end, then stops the sessions it holds, each releasing what it was given while the handle
-    /// lives, and waits for them.</summary>
+    /// lives, waits for them, and lets its lease go.</summary>
     public async Task RunAsync(CancellationToken stopping = default)
     {
         try
@@ -100,6 +115,7 @@ public sealed class RuntimeService
         await Task.WhenAll(living.Values.Select(l => l.Ended)).ConfigureAwait(false);
         foreach (var life in living.Values) life.Dispose();
         stop.Dispose();
+        results.Dispose();
     }
 
     /// <summary>A start, answered at once with the session's id, the seq of the start itself; the session then lives beside the loop, once the answer is
@@ -167,7 +183,8 @@ public sealed class RuntimeService
     }
 
     /// <summary>One step: what came made the machine's input, a verb taken into hand first; the facts the machine names written in their order, the first
-    /// following from the message given; then its actions carried out. The start's first prepare is an action carried out as it is.</summary>
+    /// following from the message given, an act's publish where its answer came; then its actions carried out. The start's first prepare is an action
+    /// carried out as it is. An act the card does not call decided is written seen.</summary>
     async Task StepAsync(string id, Life life, object item, long? re = null)
     {
         if (item is Do first)
@@ -185,20 +202,49 @@ public sealed class RuntimeService
                 Report.Ready ready => new SessionFact.RunOpened(id, run.Number, life.Cast!.Provider!, ready.Mark),
                 Report.Partial part => new SessionFact.Streamed(id, part.Part),
                 Report.Text text => new SessionFact.Entered(id, new Entry(s!.Entries.Count + 1, Entry.Said, text.Said)),
-                Report.ActProposed act => new SessionFact.ActIntended(id, s!.Run, s.Turn, act.Act, act.Class, act.Door, act.Input, Catch.Decided),
+                Report.ActProposed act => new SessionFact.ActIntended(id, s!.Run, s.Turn, act.Act, act.Class, act.Door, act.Input,
+                    life.Driver!.Describe().Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
+                Report.ActDone done => new SessionFact.ActEnded(id, done.Act, ActEnd.Done, Result(s!, done.Result)),
                 Report.TurnEnded ended => new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, ended.Reason),
                 Report.RunEnded ended => (object)new SessionFact.RunClosed(id, run.Number, ended.Reason),
                 _ => throw new InvalidOperationException($"{report} is no report a run makes"),
             }),
+            Life.Published { From: var run, Intent: var intent, Answer: var answer } => new Input.FromRun(run.Number, Decision(s!, intent, answer)),
             Life.Faulted { From: var run, Error: var error } => new Input.FromRun(run.Number, new Input.Failed(error.Message)),
             Life.Due { From: var run } => new Input.FromRun(run.Number, new Input.Overdue(new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, "interrupted"))),
             _ => item,
         };
         var step = Machine.On(s, life.InHand?.Verb, input, life.Driver?.Describe().MidTurn ?? false);
+        if (item is Life.Published published) re = published.Answer.Seq;
         Dictionary<SessionFact, long> seqs = [];
         foreach (var fact in step.Written)
-            seqs[fact] = (await Write(fact, input is Input.FromRun { What: var what } && ReferenceEquals(what, fact) ? re : null).ConfigureAwait(false)).Seq;
+            seqs[fact] = (await Write(await Kept(fact).ConfigureAwait(false), seqs.Count == 0 ? re : null).ConfigureAwait(false)).Seq;
         foreach (var action in step.Then) await CarryAsync(id, life, action, seqs).ConfigureAwait(false);
+    }
+
+    /// <summary>What a published act's answer comes to: for one of Daoris's doors its outcome, done where its service answered it done and otherwise refused,
+    /// its result the answer's text or the kernel's word; for one of the provider's own the gate's decision, allowed where its message went or was released,
+    /// and otherwise refused with the gate's word.</summary>
+    static object Decision(Session s, SessionFact.ActIntended intent, Answer answer)
+    {
+        if (intent.Door is null) return new Input.Decided(intent.Act, answer.Word is null or Kinds.Released ? null : Why(answer));
+        var (end, text) = answer.Reply?.Message is { } reply ? (reply.Kind == Done ? ActEnd.Done : ActEnd.Refused, reply.Text ?? "") : (ActEnd.Refused, Why(answer));
+        return new SessionFact.ActEnded(s.Id, intent.Act, end, Result(s, text));
+    }
+
+    /// <summary>An act's result, the session's next entry.</summary>
+    static Entry Result(Session s, string text) => new(s.Entries.Count + 1, Entry.ActResult, text);
+
+    /// <summary>A fact as it is written: an act's result longer than the policy holds whole kept whole in a file through the runtime's lease, its entry
+    /// holding its head and where it is kept; anything else as it is.</summary>
+    async Task<SessionFact> Kept(SessionFact fact)
+    {
+        if (fact is not SessionFact.ActEnded { Result: var result } ended || result.Text.Length <= policy.Whole) return fact;
+        var path = $"{ended.Session}/{result.N}.txt";
+        await results.CreateFolderAsync(ended.Session).ConfigureAwait(false);
+        await results.WriteWholeAsync(path, Encoding.UTF8.GetBytes(result.Text)).ConfigureAwait(false);
+        var head = char.IsHighSurrogate(result.Text[policy.Whole - 1]) ? policy.Whole - 1 : policy.Whole;
+        return ended with { Result = result with { Text = result.Text[..head], Kept = $"{Results}/{path}" } };
     }
 
     /// <summary>An action the machine named, carried out.</summary>
@@ -212,13 +258,15 @@ public sealed class RuntimeService
             case Do.Admit:
                 var provider = life.Cast!.Provider ?? throw new InvalidOperationException("no provider is cast for it");
                 life.Driver = drivers.GetValueOrDefault(provider) ?? throw new InvalidOperationException($"no driver serves the provider {provider}");
+                if (life.Harness == Harness.Restricted && !life.Driver.Describe().Restrictable)
+                    throw new InvalidOperationException($"it is restricted, and the driver of {provider} cannot switch its provider's own tools off");
                 var attempt = Table()[id].Attempt;
                 await StepAsync(id, life, new Input.Admission(attempt, Admitted(life, attempt))).ConfigureAwait(false);
                 break;
             case Do.Open:
                 var at = Table()[id];
                 var running = life.Open(at.Run + 1);
-                running.Run = await life.Driver!.Open(new RunStart(id, life.Cast!, Harness.Full, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), running, running.Token)
+                running.Run = await life.Driver!.Open(new RunStart(id, life.Cast!, life.Harness, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), running, running.Token)
                     .ConfigureAwait(false);
                 break;
             case Do.Turn t:
@@ -232,8 +280,12 @@ public sealed class RuntimeService
                 life.Current!.Call((run, ct) => run.Interrupt(i.Running, ct));
                 if (i.Bounded) life.Current.Bound(policy.Ending, clock);
                 break;
-            case Do.Publish d:
-                await DecideAsync(id, life, d.Intent, seqs[d.Intent]).ConfigureAwait(false);
+            case Do.Publish p:
+                var (publishing, agent, act) = (life.Current!, life.Agent!, Publication(id, p.Intent, seqs[p.Intent]));
+                publishing.Await(async ct => new Life.Published(publishing, p.Intent, await agent.CallAsync(act, cancel: ct).ConfigureAwait(false)));
+                break;
+            case Do.Decide d:
+                life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
                 break;
             case Do.Result r:
                 life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
@@ -242,10 +294,10 @@ public sealed class RuntimeService
                 life.Current = null;
                 await closing.CloseAsync().ConfigureAwait(false);
                 break;
-            case Do.Release when life.Agent is { } agent:
+            case Do.Release when life.Agent is { } releasing:
                 Leave(life);
                 (life.Agent, life.Cast, life.Driver) = (null, null, null);
-                await agent.DisposeAsync().ConfigureAwait(false);
+                await releasing.DisposeAsync().ConfigureAwait(false);
                 await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
                 break;
             case Do.Answer:
@@ -264,29 +316,21 @@ public sealed class RuntimeService
         var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token).ConfigureAwait(false);
         if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
         {
-            await StepAsync(id, life, new Input.Unprepared(id, p.Attempt, prepared.Reply?.Message.Text ?? $"{prepared.Word}: {prepared.Reason}")).ConfigureAwait(false);
+            await StepAsync(id, life, new Input.Unprepared(id, p.Attempt, prepared.Reply?.Message.Text ?? Why(prepared))).ConfigureAwait(false);
             return;
         }
         var given = Given.FromBody(reply.Body);
-        (life.Agent, life.Cast) = (attach(given.Consumer!.Value), p.Asked ?? given.Cast);
+        (life.Agent, life.Cast, life.Harness) = (attach(given.Consumer!.Value), p.Asked ?? given.Cast, given.Harness);
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer), p.Brief))
             .ConfigureAwait(false);
     }
 
-    /// <summary>An act on one of Daoris's doors, decided: the door's request published by the session's consumer, which the gate judges and the door's service
-    /// takes, following from the intent; its outcome, following from the request, given to the machine. A refusal, the gate's or the service's, is the act's
-    /// result; the runtime's stop withdraws the request.</summary>
-    async Task DecideAsync(string id, Life life, SessionFact.ActIntended intent, long seq)
-    {
-        var answer = await life.Agent!.CallAsync(new Message(Act(intent.Door!), id)
-        {
-            Request = true, Deadline = clock.GetUtcNow() + lease, Re = seq, Body = intent.Input,
-        }, cancel: life.Token).ConfigureAwait(false);
-        var (end, text) = answer.Reply?.Message is { Kind: Done } done ? (ActEnd.Done, done.Text ?? "")
-            : (ActEnd.Refused, answer.Reply?.Message.Text ?? $"{answer.Word}: {answer.Reason}");
-        await StepAsync(id, life, new Input.FromRun(intent.Run, new SessionFact.ActEnded(id, intent.Act, end, new Entry(Table()[id].Entries.Count + 1, Entry.ActResult, text))),
-            answer.Seq).ConfigureAwait(false);
-    }
+    /// <summary>An act as the session's consumer publishes it for the gate to judge, following from its intent: for one of Daoris's doors the door's request,
+    /// which the door's service takes; for one of the provider's own the message of its class, which nobody takes. Its answer is waited for beside the
+    /// session's verbs, a person's among them, and the run's close withdraws it.</summary>
+    Message Publication(string id, SessionFact.ActIntended intent, long seq) => intent.Door is { } door
+        ? new Message(Act(door), id) { Request = true, Deadline = clock.GetUtcNow() + lease, Re = seq, Body = intent.Input }
+        : new Message(Own(intent.Class), id) { Re = seq, Body = intent.Input };
 
     /// <summary>The runtime's stop: the session's run closed and told closed by the runtime, and its attempt released, its state left as it stands.</summary>
     async Task StoppedAsync(string id, Life life)
@@ -376,6 +420,9 @@ public sealed class RuntimeService
     };
 
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
+
+    /// <summary>The kernel's word on a message, with why where it said.</summary>
+    static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
 
     static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
 }

@@ -35,8 +35,9 @@ public sealed record Session(string Id)
     /// <summary>A fact folded into the session it is about, the one before it (none before it opened). A later attempt's opening takes its attempt and its
     /// consumer onto the session already there, which keeps its entries, its runs and its turns, and no result an earlier attempt left pending. The brief,
     /// and a message not given to a running turn, wait as a turn's input until a turn starts from them. A turn runs from its start to its end or its run's
-    /// close. An act's outcome keeps a hand-back done as the session's result, which it closes with. The state is what `session.state` last told; no other
-    /// fact moves it. A session closed that never opened (its prepare refused) is the closing's. Live text passes by.</summary>
+    /// close. An act is open from its intent until its outcome, whose result is an entry and which keeps a hand-back done as the session's result, which it
+    /// closes with, or until it is cut off, its note an entry. The state is what `session.state` last told; no other fact moves it. A session closed that
+    /// never opened (its prepare refused) is the closing's. Live text passes by.</summary>
     public static Session Fold(Session? was, SessionFact fact) => (was, fact) switch
     {
         (_, SessionFact.Opened o) => (was ?? new(o.Session)) with
@@ -52,8 +53,10 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, i) },
         ({ } s, SessionFact.ActEnded o) => s with
         {
-            Open = s.Open.Remove(o.Act), Result = o.End == ActEnd.Done && s.Open[o.Act] is { Door: HandBack } act ? act.Input : s.Result,
+            Open = s.Open.Remove(o.Act), Entries = s.Entries.Add(o.Result),
+            Result = o.End == ActEnd.Done && s.Open[o.Act] is { Door: HandBack } act ? act.Input : s.Result,
         },
+        ({ } s, SessionFact.CutOff c) => s with { Open = s.Open.Remove(c.Act), Entries = s.Entries.Add(c.Note) },
         ({ } s, SessionFact.TurnEnded) => s with { Turning = false },
         (_, SessionFact.Closed c) => (was ?? new(c.Session)) with { Result = c.Result },
         ({ } s, SessionFact.RunClosed) => s with { Resident = false, Turning = false },

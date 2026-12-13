@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The runtime (D27, docs/rebuild/41-runtime.md): Daoris's one model of how an agent runs, and the driver interface every provider's driver fills. It
-       references the kernel and configuration, whose prepare and release it asks for each session. -->
+       references the kernel, configuration, whose prepare and release it asks for each session, and Hal's protocol, through which it keeps large results. -->
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
   </ItemGroup>
 </Project>

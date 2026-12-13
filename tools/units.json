@@ -129,6 +129,7 @@
       "references": [
         "kernel",
         "configuration",
+        "hal-protocol",
         "hal-service"
       ],
       "paths": [
