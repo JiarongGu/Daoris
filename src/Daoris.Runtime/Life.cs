@@ -71,20 +71,10 @@ sealed class Life : IDisposable
         return asked;
     }
 
-    public async Task OpenAsync(RunPlan.Seed seed)
+    public void Open(RunPlan.Seed seed, IMachine machine)
     {
         Token.ThrowIfCancellationRequested();
-        var running = Current = new Running(this, seed.Opened);
-        try
-        {
-            running.Run = await Driver!.Open(seed.Start, running, running.Token).ConfigureAwait(false);
-        }
-        catch (MarkRefusedException) when (seed.Start.Mark is not null)
-        {
-            var retry = seed.Refused();
-            running.Opened = retry.Opened;
-            running.Run = await Driver!.Open(retry.Start, running, running.Token).ConfigureAwait(false);
-        }
+        Current = new Running(this, seed, machine);
     }
 
     /// <summary>What comes next: a verb, unless one is in hand, an admission, or what a run made.</summary>
@@ -94,6 +84,7 @@ sealed class Life : IDisposable
         {
             if (InHand is null && behind.TryDequeue(out var waited)) return waited;
             var next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
+            if (next is FromRun sent && sent.From != Current) continue;
             if (next is Asked asked && InHand is not null) behind.Enqueue(asked);
             else return next;
         }
@@ -118,21 +109,31 @@ sealed class Life : IDisposable
     /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it or for its acts and a stop's wait for its
     /// turn's end, each read as its own, so a report, a call's answer or failure, a wait run out or a cancel of a run gone never reaches another; what ran in
     /// its turn goes through the same inbox. Its calls and wait take a token cancelled once it is closed.</summary>
-    public sealed class Running(Life life, SessionFact.RunOpened opened) : IRunSink
+    public sealed class Running
     {
-        readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
+        readonly Life life;
+        readonly CancellationTokenSource closed;
+        readonly RunOpening opening;
+        readonly Task launched;
+        Task? closing;
 
-        public SessionFact.RunOpened Opened { get; set; } = opened;
-        public int Number => Opened.Run;
-        public CancellationToken Token => closed.Token;
-        public IRun? Run { get; set; }
+        public Running(Life life, RunPlan.Seed seed, IMachine machine)
+        {
+            this.life = life;
+            closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
+            opening = new RunOpening(seed.Opened, Send);
+            var driver = life.Driver!;
+            launched = Task.Run(() => opening.StartAsync(seed, driver, machine, closed.Token));
+        }
 
-        public void Report(Report report) => life.inbox.Writer.TryWrite(new Reported(this, report));
+        public SessionFact.RunOpened Opened => opening.Opened;
+
+        void Send(object what) => life.inbox.Writer.TryWrite(new FromRun(this, what));
 
         /// <summary>A call of the run's, which no one waits on: if it fails, as it is called or later, its failure is read as the run's.</summary>
         public void Call(Func<IRun, CancellationToken, Task> call) => Await(async ct =>
         {
-            await call(Run!, ct).ConfigureAwait(false);
+            await call(opening.Run!, ct).ConfigureAwait(false);
             return null;
         });
 
@@ -145,26 +146,29 @@ sealed class Life : IDisposable
             catch (Exception e) { made = Task.FromException<object?>(e); }
             made.ContinueWith(c =>
             {
-                if (c.IsFaulted) life.inbox.Writer.TryWrite(new Faulted(this, c.Exception!.InnerException!));
+                if (c.IsFaulted) Send(c.Exception!.InnerException!);
                 else if (c.IsCompletedSuccessfully && c.Result is { } came) life.inbox.Writer.TryWrite(came);
             }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
         /// <summary>A stop's wait for the turn's end, bounded: once the span has passed on the clock, the run not closed first, it is read as run out.</summary>
-        public void Bound(TimeSpan span, TimeProvider clock) => _ = life.AfterAsync(new Due(this), Task.Delay(span, clock, closed.Token));
+        public void Bound(TimeSpan span, TimeProvider clock) => _ = life.AfterAsync(new FromRun(this, new Due()), Task.Delay(span, clock, closed.Token));
 
-        public async Task CloseAsync()
+        public Task CloseAsync() => closing ??= EndAsync();
+
+        async Task EndAsync()
         {
-            await closed.CancelAsync().ConfigureAwait(false);
-            if (Run is { } run) await run.DisposeAsync().ConfigureAwait(false);
+            using (closed)
+            {
+                await closed.CancelAsync().ConfigureAwait(false);
+                await launched.ConfigureAwait(false);
+                if (opening.Run is { } run) await run.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 
-    public sealed record Reported(Running From, Report Report);
-
-    public sealed record Faulted(Running From, Exception Error);
-
-    public sealed record Due(Running From);
+    public sealed record FromRun(Running From, object What);
+    public sealed record Due;
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>

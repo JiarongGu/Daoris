@@ -19,15 +19,23 @@ public abstract record SessionFact(string Session)
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer) : SessionFact(Session);
     /// <summary>An entry, a message among them given to the running turn of its number where it went mid-turn.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);
+    /// <summary>A message offered mid-turn that the driver could not deliver. Its entry number stays the same.</summary>
+    public sealed record Deferred(string Session, int Entry) : SessionFact(Session);
     public sealed record RunOpened(string Session, int Run, Cast Cast, string? Mark, Opening How, Seeding Seeding,
         ImmutableArray<EntrySpan> Window, int Limit, long Fill) : SessionFact(Session)
     {
         public ImmutableArray<EntrySpan> Sent { get; init; } = Window;
+        public bool NativeRefusalReason { get; init; }
         public string Provider => Cast.Provider!;
     }
     /// <summary>A turn of the run started, its input the entry of that number.</summary>
     public sealed record TurnStarted(string Session, int Run, int Turn, int Input) : SessionFact(Session);
     public sealed record TurnRan(string Session, int Run, int Turn, Report.Ran Ran) : SessionFact(Session);
+    public sealed record Used(string Session, int Run, int Turn, Report.Usage Usage) : SessionFact(Session);
+    public sealed record Filled(string Session, int Run, Report.Fill Live) : SessionFact(Session);
+    public sealed record Compacted(string Session, int Run, int Turn) : SessionFact(Session);
+    public sealed record Limited(string Session, int Run, string Account, DateTimeOffset? Resets) : SessionFact(Session);
+    public sealed record Malformed(string Session, int Run, int Turn, string Raw) : SessionFact(Session);
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris
     /// decides it or only saw it.</summary>
     public sealed record ActIntended(string Session, ActId Act, ActClass Class, string? Door, string Input, Catch Caught)
@@ -36,11 +44,19 @@ public abstract record SessionFact(string Session)
     public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result) : SessionFact(Session);
     /// <summary>An act settled without an outcome, with the note it leaves as an entry.</summary>
     public sealed record CutOff(string Session, ActId Act, Entry Note) : SessionFact(Session);
-    /// <summary>A turn ended: what actually ran, as its run reported it first, and why it ended.</summary>
-    public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason, string? Failed = null) : SessionFact(Session);
+    /// <summary>Detail belongs to the turn. Failed is a session failure recovery still has to finish.</summary>
+    public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason, string? Failed = null) : SessionFact(Session)
+    {
+        public string? Detail { get; init; }
+        public Report.Usage? Usage { get; init; }
+    }
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);
-    public sealed record RunClosed(string Session, int Run, string Reason, string? Failed = null) : SessionFact(Session);
+    public sealed record RunClosed(string Session, int Run, string Reason, string? Failed = null) : SessionFact(Session)
+    {
+        public int? Exit { get; init; }
+        public ImmutableArray<string>? LastLines { get; init; }
+    }
     /// <summary>The session's state changed: the fact the window watches, and the one the fold reads the state from, with its reason where it carries one.
     /// </summary>
     public sealed record Became(string Session, SessionState State, string? Why = null) : SessionFact(Session);
@@ -57,9 +73,15 @@ public abstract record SessionFact(string Session)
         [typeof(Requested)] = RuntimeService.Requested,
         [typeof(Opened)] = RuntimeService.Opened,
         [typeof(Entered)] = RuntimeService.Entered,
+        [typeof(Deferred)] = RuntimeService.Deferred,
         [typeof(RunOpened)] = RuntimeService.RunOpened,
         [typeof(TurnStarted)] = RuntimeService.TurnStarted,
         [typeof(TurnRan)] = RuntimeService.TurnRan,
+        [typeof(Used)] = RuntimeService.Used,
+        [typeof(Filled)] = RuntimeService.Filled,
+        [typeof(Compacted)] = RuntimeService.Compacted,
+        [typeof(Limited)] = RuntimeService.Limited,
+        [typeof(Malformed)] = RuntimeService.Malformed,
         [typeof(ActIntended)] = RuntimeService.ActIntent,
         [typeof(ActEnded)] = RuntimeService.ActOutcome,
         [typeof(CutOff)] = RuntimeService.ActCutOff,

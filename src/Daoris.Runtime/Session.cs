@@ -33,6 +33,8 @@ public sealed record Session(string Id)
     public int Turn { get; init; }
     public bool Turning { get; init; }
     internal Report.Ran? Ran { get; init; }
+    internal Report.Usage? Usage { get; init; }
+    internal Report.Fill? Live { get; init; }
     internal ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
@@ -55,25 +57,26 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Result = null, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
-        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Runs = s.Runs.Add(r), ThroughTurn = null },
+        ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
+        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Runs = s.Runs.Add(r), ThroughTurn = null, Live = null },
         ({ } s, SessionFact.TurnStarted t) => s with
         {
             Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
         },
-        ({ } s, SessionFact.TurnRan r) => s with { Ran = r.Ran },
+        ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
+        ({ } s, SessionFact.Used u) => s with { Usage = u.Usage },
+        ({ } s, SessionFact.Filled f) => s with { Live = f.Live },
+        ({ } s, SessionFact.Compacted) => s with { Live = null },
+        ({ } s, SessionFact.Limited or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End),
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
-        ({ } s, SessionFact.TurnEnded t) => s with
-        {
-            ThroughTurn = s.Delivered, Turning = false, Ran = null, Fragments = [],
-            Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0, PendingFailure = t.Failed,
-        },
+        ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
         ({ } s, SessionFact.Closed c) => s with { Result = c.Result, PendingBrief = null, PendingFailure = null },
         ({ } s, SessionFact.RunClosed c) => s with
         {
-            Resident = false, Run = c.Run, PendingFailure = c.Failed ?? s.PendingFailure,
+            Resident = false, Run = c.Run, PendingFailure = c.Failed ?? s.PendingFailure, Live = null,
             Cuts = c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
         },
         ({ } s, SessionFact.Became b) => s with
@@ -83,6 +86,36 @@ public sealed record Session(string Id)
         },
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),
     };
+
+    Report.Ran Refine(Report.Ran evidence) => evidence with
+    {
+        Account = evidence.Account ?? Ran?.Account,
+        Model = evidence.Model ?? Ran?.Model,
+        Effort = evidence.Effort ?? Ran?.Effort,
+    };
+
+    Session Finish(SessionFact.TurnEnded end) => this with
+    {
+        ThroughTurn = end.Ran is null ? ThroughTurn : Delivered,
+        Turning = false,
+        Ran = null,
+        Usage = null,
+        Fragments = [],
+        Cuts = end.Reason == "cut" ? Cuts + 1 : 0,
+        PendingFailure = end.Failed,
+    };
+
+    // A miss can reach the inbox after the turn end, even after another message missed the same turn.
+    Session Defer(int number)
+    {
+        var before = Waiting.FindIndex(n => n > number && Entries[n - 1].Kind == Entry.Message);
+        return this with
+        {
+            Delivered = Delivered.Remove(number),
+            ThroughTurn = ThroughTurn?.Remove(number),
+            Waiting = before < 0 ? Waiting.Add(number) : Waiting.Insert(before, number),
+        };
+    }
 
     Session Enter(Entry entry, int? turn = null)
     {
@@ -113,6 +146,9 @@ public sealed record Session(string Id)
     }
 
     public Window Assemble(Seeding seeding = Seeding.Native) => Window.Assemble(Entries, Delivered, seeding);
+
+    internal SessionFact.TurnEnded EndTurn(string reason, string? detail = null, string? failed = null) =>
+        new(Id, Run, Turn, Ran, reason, failed) { Detail = detail, Usage = Usage };
 
     internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
 }

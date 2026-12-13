@@ -59,10 +59,11 @@ slices.
   runtime's own `continue`. The runtime writes `turn.started` and gives the input to the run.
   - As each thing the driver reports completes, it is written as an entry. Live text is shown to watchers as
     `session.stream`. The fold holds the fragments until the text completes or the turn ends.
-  - The driver's first report in a turn is `Ran`. The runtime writes `turn.ran` with the provider, account,
-    model and effort that actually ran.
-  - `turn.ended` keeps that, the usage, and why the turn ended: yielded, interrupted, limited, overflow, cut or
-    malformed.
+  - The driver's first report in a turn is `Ran`. Each `turn.ran` tells what is known of the provider,
+    account, model and effort that actually ran. Later evidence refines the fields it names.
+  - `turn.ended` keeps the best evidence, the turn's usage and why it ended. A turn can yield, be
+    interrupted, limited, cut, overflow or end malformed. A provider failure can end just the turn
+    (`providerFailed` with its detail). The run can take the next input.
 - **An act.** The driver proposes an act during a turn. A decided act follows these steps.
   1. `act.intent` is written.
   2. The decision is a publish by the session's consumer, which the gate judges.
@@ -77,8 +78,8 @@ slices.
 
   An act the driver could only see, not hold, gets its intent and outcome written after the fact, marked `seen`.
 - **The person's verbs.**
-  - `session.say` goes to the run at once if the driver can take a message mid-turn. Otherwise it is the next turn's
-    input. Either way it is an entry.
+  - `session.say` goes to the run at once if the driver can take a message mid-turn. Otherwise, or if that
+    turn misses it, it is the next turn's input. Either way there is one entry.
   - `session.interrupt` ends the turn and keeps the run.
   - `session.stop` closes the run and its helpers.
   - `session.resume` opens a run again.
@@ -145,18 +146,18 @@ slices.
 ## Context
 - **What a session is given, most stable first**, so that a provider's prefix cache holds:
   1. the role's and the place's instructions, from configuration's givens (pinned);
-  2. the doors' descriptions, from the givens, passed beside the context;
+  2. the doors in the givens, with descriptions and input schemas, passed beside the context;
   3. sources other services offer (memory, the plan, skills), each a door, and one line in assembly when built;
   4. the brief (pinned);
   5. the conversation.
 - **Assembly.** The pure function `Window.Assemble` takes the entries, their numbers in delivery order and the seed format.
-  `RunPlan.Decide` takes the folded session, card, givens and reserve. It returns the window, opening fact
+  `RunPlan.Decide` takes the folded session, card, givens, reserve and working folder. It returns the window, opening fact
   and driver input, or the reason opening failed. The limit is the model's window on the card less
   `Policy.Reserve`. The reserve defaults to 4,096 tokens, room for a reply
   about the size of one whole result (slice 3) and the provider's framing. The first model on the card is the
   default for a cast without a model. The same model sets the limit and appears in `RunStart`,
   `run.opened` and the cast compared for resume. A cast with no matching window fails before the driver opens.
-  - For native entries, `Text` and `ActDone` can report the token count of their text. Otherwise count one token per four UTF-8
+  - For native entries, `Text`, `Thought` and `ActDone` can report the token count of their text. Otherwise count one token per four UTF-8
     bytes, rounding each piece up. This keeps slice 3's approximation for English and gives more weight to
     multibyte text without needing a provider's tokenizer. A shortened result counts its head and the path or
     write error afresh. The call input counts beside its result or cut-off.
@@ -164,7 +165,8 @@ slices.
     labels, act ids, door names and separators. Each block contributes the increase in that total.
     The driver takes the next input separately through `Turn`, so that input counts as a native entry.
   - A waiting input joins the window at `turn.started`, after any reports that arrived while it waited.
-    A mid-turn message joins at its entry. Each span groups consecutive numbers in that order.
+    A mid-turn message joins at its entry. A miss removes it from delivery and mark coverage until its
+    turn takes it. Each span groups consecutive numbers in that order.
     The full window must fit, including on a warm open. The next input must fit beside it. Either
     excess fails the session with the limit before the driver opens.
 - **Trimming and compaction** (slice 9) follow one rule for every provider, at a turn's boundary, when the fill passes the
@@ -176,16 +178,16 @@ slices.
   Pinned entries, open questions, open acts, cut-off notes and the last turns are never touched. Nothing leaves the
   record, since compaction changes only spans. A driver turns the provider's own compaction off, or says on its card
   that it cannot.
-- **Passing to a provider.** `RunStart.Doors` carries the descriptions configuration gave the attempt beside
-  either seed. A native driver translates `RunStart.Window` to the provider's own turns. A result or cut-off
+- **Passing to a provider.** `RunStart.Doors` carries the offered doors beside either seed.
+  A native driver translates `RunStart.Window` to the provider's own turns. A result or cut-off
   names its `ActId`. The fold joins the intent's class, door and input to either entry before retiring the act.
   A plain driver gets only the runtime's rendering in `RunStart.Plain`. Each block starts with the entry
   kind in brackets and a newline, with a blank line between blocks. A call and its result or cut-off share one block,
   labelled with run, turn and id so a reused id stays unambiguous. The labels leave authored text intact.
   - A cold open sends the whole window. A mark given at `Ready` initially covers that opening's window.
-    At each `turn.ended` the fold keeps the delivery order through that turn, including its input and
-    replies. Later entries, such as a cut-off after the turn ends, are additions. A run with no ended
-    turn still covers just its opening.
+    At `turn.ended` the fold advances coverage through the turn only if `Ran` confirmed delivery.
+    A cut before that evidence leaves the previous prefix in force. Later entries, such as a cut-off
+    after the turn ends, are additions. A run with no confirmed turn still covers just its opening.
     `RunPlan.Decide` chooses warm only if the card takes marks, the last opening has one for the same
     provider, model and effort, and the covered entries form an exact prefix in delivery order.
     The driver receives that mark and the remaining suffix. A driver unable to restore that window refuses the mark
@@ -195,36 +197,57 @@ slices.
   `session.window@1` from the fold even after the session ends, or refuses an unknown id.
   - `entries` gives each number, author, size, source kind, how the size was counted, pin, text and act
     details where present. `fill` is their sum. The latest run opening supplies the `limit` in tokens
-    once a run has opened. `waiting` lists the inputs still to go to a turn.
+    once a run has opened. The provider's `live` count and window stand beside that estimate while known.
+    `waiting` lists the inputs still to go to a turn.
   - `runs` gives each opening's cast, fill, limit, full `window` and the ranges actually `sent`, with
     `seeding` (native or plain) and `how` (cold, warm or refused). Slice 9 adds the compactions and what each dropped.
 
 ## The driver interface
-A driver translates; it holds no session state and decides nothing. There is one per provider (layer 4).
+A driver translates and decides nothing. It holds no session state. There is one per provider (layer 4).
+`IDriver.Describe` gives its card. `Open(start, sink, machine, ct)` gives one `IRun`, disposed to close it.
 
-```csharp
-interface IDriver { Card Describe(); Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct); }
-interface IRun : IAsyncDisposable { Task Turn(Entry input); Task Say(Entry message); Task Decide(ActId act, bool allow, string? reason);
-    Task Result(ActId act, ActEnd end, string text); Task Interrupt(); }
-```
+- **The start.** The wiring resolves the place's folder. The attempt supplies `Given.Env` and its offered
+  doors. Beside the session and run numbers, cast, harness, seed and mark, `RunStart` gives that folder,
+  environment and each door by name, with its kind, description and input schema. A refused door is left
+  out. `IMachine` makes Hal's calls as the session's consumer.
+- **The opening.** The life reads its inbox while the opening is under way. A stop cancels it and gives up
+  its place even if no Ready came. Reports made inside `Open` keep their order until the run is in hand.
+  Only that opening can use them, since a cancelled opening leaves its number free.
+- **The calls.** `Turn(number, input)`, `Say(number, message)` and `Interrupt(number)` name the turn.
+  `Decide(act, allow, reason)` and `Result(act, end, text)` name the act. Each takes the run's token.
+  An interrupt ends the running turn and keeps the run. A late interrupt or decision does nothing.
+- **The reports**, in order through `IRunSink`:
 
-**Reports.** Ready(mark), Ran(cast), Text, Thought, ActProposed, ActDone, Usage, Fill, ProviderCompacted,
-LimitHit(account, resets?), Malformed(raw), TurnEnded(reason) and RunEnded(reason, exit?, last lines). `IMachine` is
-the Hal service, as the session's consumer.
+  | Report | Where it goes |
+  |---|---|
+  | `Ready(mark)` | The opening, with the mark it can offer next time |
+  | `Ran(provider, account, model, effort)` | Each observation in `turn.ran`, the latest known fields together at turn end |
+  | `Partial`, `Text`, `Thought` | Live text to the stream, completed texts and thoughts to entries by the agent |
+  | `SayNotTaken(entry)` | `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |
+  | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
+  | `Usage(input, output)` | `turn.usage` with the turn's totals so far, the latest kept at its end, even a cut |
+  | `Fill(tokens, window)` | `context.fill` with the live count and capacity, cleared on the provider's compaction or close |
+  | `ProviderCompacted` | `context.compacted` records where the provider compacted |
+  | `LimitHit(account, resets?)` | `account.limited` with the reset where known |
+  | `Malformed(raw)` | `run.malformed` keeps the line whole |
+  | `TurnEnded(reason, detail?)` | The end of this turn alone, including a provider failure |
+  | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence even on the last retry |
 
 **Its rules.**
-- `Ran` comes first in a turn. There is one `RunEnded` per run. A turn ends with one `TurnEnded` unless the run
+- Ready comes first unless the run dies opening. `Ran` comes first in a turn and can be refined.
+  There is one `RunEnded` per run. A turn ends with one `TurnEnded` unless the run
   dies first, in which case the runtime supplies the cut.
 - A decided act waits for its decision or its result. A seen act never waits.
 - A refused mark starts no run.
 - It shows the provider the given doors and nothing else of Daoris.
 - Bytes it cannot decode become `Malformed`, never a guessed event.
-- It never retries, waits or restarts by itself.
+- It never retries, waits out a limit or restarts by itself.
 - Inside, it is a pure codec plus a launch description, so recorded provider output tests it without a process.
 
 **The card.** It holds the provider, its models with their windows in tokens, how to seed a run, whether it
-takes a resume mark, whether a message can be taken mid-turn and whether the provider is restrictable.
-Efforts, control of the provider's own compaction, fill and usage join as their slices need them. For each act class
+takes a resume mark, whether a message can be taken mid-turn, whether a refusal's reason reaches the agent
+natively and whether the provider is restrictable. The opening keeps `nativeRefusalReason` for the window.
+Efforts and control of the provider's own compaction join as their slices need them. For each act class
 (`read`, `write`, `run`, `fetch`, `door`, `helper`, `other`), the card says how far it is caught.
 - `Decided`: Daoris decides before it happens.
 - `Seen`: reported, but it cannot be held.
@@ -248,8 +271,8 @@ its session's.
 |---|---|---|
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `move`, `context` | the window; sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
-| `session.requested`, `opened`, `state`, `closed`, `stream`; `run.opened`, `closed`, `malformed`; `turn.started`, `ran`, `ended` | the runtime | the window watches; the runtime folds |
-| `context.entry`, `context.compacted`; `act.intent`, `outcome`, `cutoff`; `account.limited` | the runtime | the same |
+| `session.requested`, `opened`, `state`, `closed`, `stream`; `run.opened`, `closed`, `malformed`; `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
+| `context.entry`, `deferred`, `fill`, `compacted`; `act.intent`, `outcome`, `cutoff`; `account.limited` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the door's service takes; the window watches |
 | `work.ask` (a request) | the session's consumer | a role's queue, or one session |
 
@@ -315,7 +338,7 @@ dies, stalls, hits a limit or speaks out of form).
      `failed` and the sentence: a cast with no provider, a provider no driver serves, a refused prepare (which leaves
      nothing to release), a run that reports work before Ready, a call that throws. A run the runtime closes itself is
      written `run.closed`, closed by the runtime.
-   - Each session lives on its `Life`: its run's sink, where the reports are read in order, and the token its run's
+   - Each session lives on its `Life`, which holds its run's sink, where the reports are read in order, and the token its run's
      calls take. The runtime waits on what is reported, never on a call returning: a call that fails is read as the next
      report, and one that stalls holds nothing up. The runtime is stopped by a token before its handle goes; each life
      then closes its run and releases its attempt. The lives are kept by session, so slice 2's verbs reach a session
@@ -329,9 +352,9 @@ dies, stalls, hits a limit or speaks out of form).
      closed and `run.closed`, then configuration's release. If the turn ended before the outcome, the outcome
      closes the session. No turn is left without its end.
    - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out.
-   - Left out of the driver interface until a slice needs them: `IMachine` and the other reports (slice 2 added `Say`,
-     `Interrupt`, the card's `MidTurn` and the report `Partial`; slice 3 `Decide`, the card's `Restrictable`, `Catches` and
-     `ActDone`). `RunEnded` carries its reason alone. Exit and last lines come with the first real driver (slice 6).
+   - Slice 2 added `Say`, `Interrupt`, the card's `MidTurn` and the report `Partial`. Slice 3 added `Decide`,
+     the card's `Restrictable`, `Catches` and `ActDone`. Slice 6a added `IMachine`, the remaining reports,
+     exit and last lines.
    - The runtime reads prepare's reply with `Given.FromBody`. Configuration's kinds and `Given` stay in its project,
      which the runtime references; their move into a protocol project (note 39) is a change of its own.
 2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`. Built
@@ -392,8 +415,8 @@ dies, stalls, hits a limit or speaks out of form).
    - The fold keeps the driver's `Partial` fragments (`session.stream@1`) until a completed `Text` becomes an
      entry or the turn ends. A cut writes unfinished text as one entry. Folding that entry clears the fragments
      so a crash before `turn.ended` leaves the text once.
-   - Left for later: a message given mid-turn as that turn ends names a turn no longer running, which the driver passes
-     by, and which the first real driver settles (slice 6).
+   - Since 6a the driver reports a message the ending turn missed. The machine starts its turn at once
+     if the session already waits on the person.
 3. **Acts:** the outcome as an entry, one held act of the provider's own, and the card, with its decided and seen marks.
    The act path for Daoris's doors, intent, decision through the gate and outcome, is slice 1's, with `hand_back`.
    Built 2026-12-13: the card `Card` with its act classes `ActClass` and catches `Catch`, `IRun.Decide`, the reports
@@ -496,8 +519,10 @@ dies, stalls, hits a limit or speaks out of form).
    Native and plain seeds carry the call with its result or cut-off. `run.opened@1` keeps
    ranges of entry numbers so the fold can answer `session.context@1` without copying the conversation
    at each opening. The scripted driver exercises both formats, resume across a restart and a refused mark.
-6. **The first real driver** (layer 4), in full mode, on the contract suite with recorded output. It is built here so
-   that the interface is proven before it grows.
+6. **Claude Code over stream-json** (layer 4, design 63, D28, `42-claude-driver.md`). Prove the interface in
+   full mode with recorded output. **6a built 2026-12-14.** The interface above and the shared
+   `DriverContract` run with the scripted driver. The note takes 6b through 6g from the codec to recordings
+   and the launch through Hal. Codex over app-server comes second.
 7. **Questions, queues and waits:** `ask`, taking between turns, parking and waking.
 8. **Helpers and the tree.**
 9. **Compaction.** Its two steps without a model come first, then the summary run. A span will carry its

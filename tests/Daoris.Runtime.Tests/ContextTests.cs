@@ -22,11 +22,13 @@ public sealed class ContextTests
 
     [Theory]
     [InlineData(2, 4, "warm 3")]
+    [InlineData(2, 4, "warm 3,5", false, true)]
     [InlineData(2, 3, "cold 1,2,4,3")]
     [InlineData(3, 4, "next input")]
     [InlineData(4, 4, "window needs")]
     [InlineData(0, 4, "window needs", true)]
-    public void Opening_checks_the_window_and_next_input_then_sends_the_uncovered_suffix(int reserve, int marked, string expected, bool plain = false)
+    public void Opening_checks_the_window_and_next_input_then_sends_the_uncovered_suffix(int reserve, int marked, string expected,
+        bool plain = false, bool cutBeforeRan = false)
     {
         var cast = new Cast(Rig.Provider, "small");
         var empty = ImmutableSortedDictionary<string, string>.Empty;
@@ -40,6 +42,11 @@ public sealed class ContextTests
         };
         var last = new SessionFact.RunOpened("s", 1, cast, "m", Opening.Cold, card.Seeding, [new(1, 2), new(marked, marked)], 12, 8);
         session = Session.Fold(session, last);
+        if (cutBeforeRan)
+        {
+            session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 5));
+            session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
+        }
 
         var plan = RunPlan.Decide(session, card, given, reserve, "/work");
 

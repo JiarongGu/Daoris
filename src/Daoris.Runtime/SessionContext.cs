@@ -14,6 +14,7 @@ internal static class SessionContext
             Entries = window.Items.Select(Describe),
             window.Fill,
             Limit = last?.Limit,
+            session.Live,
             Waiting = session.Waiting.Select(n => Describe(Window.Native(session.Entries[n - 1]))),
             session.Runs,
         }, SessionFact.Wire);
@@ -26,7 +27,7 @@ internal static class SessionContext
         {
             Entry.Instructions => "configuration",
             Entry.Brief or Entry.Message => "person",
-            Entry.Said or Entry.Partial => "agent",
+            Entry.Said or Entry.Partial or Entry.Thought => "agent",
             Entry.ActResult => item.Entry.Call?.Door ?? "provider",
             _ => "runtime",
         },

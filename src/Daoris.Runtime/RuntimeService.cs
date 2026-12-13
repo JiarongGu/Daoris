@@ -38,6 +38,8 @@ public sealed class RuntimeService
         RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
         ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
         Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
+    public const string Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
+        Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
 
@@ -62,6 +64,7 @@ public sealed class RuntimeService
     readonly Handle handle;
     readonly ILease results;
     readonly Func<long, Handle> attach;
+    readonly Func<Place, string> folderOf;
     readonly IReadOnlyDictionary<string, IDriver> drivers;
     readonly Policy policy;
     readonly TimeSpan lease;
@@ -73,11 +76,12 @@ public sealed class RuntimeService
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
     RuntimeService(Handle handle, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TimeSpan lease,
-        TimeProvider clock)
+        TimeProvider clock, Func<Place, string> folderOf)
     {
         this.handle = handle;
         this.results = results;
         this.attach = attach;
+        this.folderOf = folderOf;
         this.drivers = drivers;
         this.policy = policy;
         this.lease = lease;
@@ -87,11 +91,12 @@ public sealed class RuntimeService
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its write lease on
     /// <see cref="Results"/>, its fold and its taking group, taking as many requests at once as come. <paramref name="attach"/> is the wiring's, which hands it a
-    /// session's consumer by its id; each driver serves the provider its card names. <paramref name="lease"/> is how long a take of its group holds
+    /// session's consumer by its id. The wiring resolves the place's working folder with <paramref name="folderOf"/>.
+    /// Each driver serves the provider its card names. <paramref name="lease"/> is how long a take of its group holds
     /// unrenewed and how soon configuration, a door's service and Hal must take its requests; <paramref name="clock"/> is the kernel's. A lease Hal does not
     /// give is refused.</summary>
     public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TimeSpan lease, TimeProvider clock)
+        TimeSpan lease, TimeProvider clock, Func<Place, string> folderOf)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
@@ -101,7 +106,7 @@ public sealed class RuntimeService
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
-            var service = new RuntimeService(handle, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, lease, clock);
+            var service = new RuntimeService(handle, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, lease, clock, folderOf);
             await service.ReplayAsync().ConfigureAwait(false);
             return service;
         }
@@ -274,20 +279,7 @@ public sealed class RuntimeService
         var input = item switch
         {
             Asked a => a.Verb,
-            Life.Reported { From: var run, Report: var report } => new Input.FromRun(run.Number, report switch
-            {
-                Report.Ready ready => run.Opened with { Mark = ready.Mark },
-                Report.Ran ran => new SessionFact.TurnRan(id, run.Number, s.Turn, ran),
-                Report.Partial part => new SessionFact.Streamed(id, part.Part),
-                Report.Text or Report.ActDone => report,
-                Report.ActProposed act => new SessionFact.ActIntended(id, act.Act, act.Class, act.Door, act.Input,
-                    life.Card?.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
-                Report.TurnEnded ended => new SessionFact.TurnEnded(id, s.Run, s.Turn, s.Ran, ended.Reason),
-                Report.RunEnded ended => (object)new Input.Died(new SessionFact.RunClosed(id, run.Number, ended.Reason), policy.Retries),
-                _ => throw new InvalidOperationException($"{report} is no report a run makes"),
-            }),
-            Life.Faulted { From: var run, Error: var error } => new Input.FromRun(run.Number, new Input.Failed(error.Message)),
-            Life.Due { From: var run } => new Input.FromRun(run.Number, new Input.Overdue(new SessionFact.TurnEnded(id, s.Run, s.Turn, s.Ran, "interrupted"))),
+            Life.FromRun sent => RunReports.Read(s, life.Card!, sent, policy.Retries),
             _ => item,
         };
         var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false);
@@ -338,9 +330,10 @@ public sealed class RuntimeService
                 await AdmitAsync(id, life).ConfigureAwait(false);
                 break;
             case Do.Open:
-                var plan = RunPlan.Decide(Table()[id], life.Card!, life.Given!, policy.Reserve);
+                var session = Table()[id];
+                var plan = RunPlan.Decide(session, life.Card!, life.Given!, policy.Reserve, folderOf(session.Place));
                 if (plan is RunPlan.Failure failure) await StepAsync(id, life, new Input.Failed(failure.Why)).ConfigureAwait(false);
-                else await life.OpenAsync((RunPlan.Seed)plan).ConfigureAwait(false);
+                else life.Open((RunPlan.Seed)plan, new RunMachine(life.Agent!, clock, lease));
                 break;
             case Do.Turn t:
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
@@ -363,16 +356,18 @@ public sealed class RuntimeService
                 life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
                 break;
             case Do.Close when life.Current is { } closing:
-                life.Current = null;
+                if (!Table()[id].Resident) life.Current = null;
                 await closing.CloseAsync().ConfigureAwait(false);
                 break;
             case Do.Leave:
+                life.Current = null;
                 admission.Leave(life);
                 break;
             case Do.Backoff b:
                 life.Backoff(new Input.Retry(b.Attempt, b.Run), policy.Backoff, clock);
                 break;
             case Do.Release:
+                life.Current = null;
                 admission.Leave(life);
                 if (life.Agent is not { } releasing) break;
                 (life.Agent, life.Given, life.Driver) = (null, null, null);

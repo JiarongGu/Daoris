@@ -93,10 +93,11 @@ public static class Machine
         ({ } at, Input.Admission) => Moved(at, Starting, new Do.Open()),
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, Input.FromRun { What: Input.Died d }) => Died(at, held, d),
-        ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
+        ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
         ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said) with { Tokens = t.Tokens })),
+        ({ } at, Input.FromRun { What: Report.Thought t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Thought, t.Content) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
             ? Outcome(at, held, d.Act, ActEnd.Done, d.Result, d.Tokens)
             : Fail(at, held, $"the driver broke its card by reporting ActDone for {d.Act.Id} in run {d.Act.Run}, turn {d.Act.Turn}, with no such act of its own open"),
@@ -123,6 +124,7 @@ public static class Machine
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
         (_, Verb.Stop) when !s.Resident && (s.State is Queued or WaitingOnPerson || InBackoff(s)) =>
             Moved(s, Stopped, [.. s.Continuing ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, verb)]),
+        (Starting, Verb.Stop) when !s.Resident => Moved(s, Stopped, [new Do.Close(), .. Release(s, verb)]),
         (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close()),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
     };
@@ -152,7 +154,7 @@ public static class Machine
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
             (Stopped, _) => new([fact], []),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident => new([fact], [new Do.Answer(), Prepare(s)]),
-            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered) => after.Waiting.IsEmpty
+            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered or SessionFact.Deferred) => after.Waiting.IsEmpty
                 ? Write(s, [fact, .. cuts], WaitingOnPerson, [.. Answered(held is Verb.Say), .. answering])
                 : Write(s, [fact, .. cuts, new SessionFact.TurnStarted(s.Id, after.Run, after.Turn + 1, after.Waiting[0])], Working,
                     [new Do.Turn(after.Turn + 1, after.Entries[after.Waiting[0] - 1]), .. Answered(held is Verb.Say), .. answering]),
@@ -283,10 +285,10 @@ public static class Machine
                 yield return partial;
                 s = Session.Fold(s, partial);
             }
-            yield return new SessionFact.TurnEnded(s.Id, s.Run, s.Turn, s.Ran, "cut", failed);
+            yield return s.EndTurn("cut", failed: failed);
         }
         if (s.Resident || report?.Run > s.Run)
-            yield return new SessionFact.RunClosed(s.Id, report?.Run ?? s.Run, report?.Reason ?? "closed by the runtime", failed);
+            yield return report is null ? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime", failed) : report with { Failed = failed };
         foreach (var cut in Cuts(s, doors: doors)) yield return cut;
     }
 

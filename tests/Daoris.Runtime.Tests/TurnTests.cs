@@ -23,7 +23,7 @@ public sealed class TurnTests
         sink.Report(new Report.Thought("plan", 6));
         sink.Report(new Report.Usage(20, 4));
         sink.Report(new Report.Fill(17, 99));
-        sink.Report(new Report.TurnEnded("providerFailed", "busy"));
+        sink.Report(Report.TurnEnded.ProviderFailure("busy"));
 
         var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var end = Rig.Body(read.Single(Rig.Written(TurnEnded, id)));
