@@ -106,12 +106,12 @@ public sealed class RuntimeService
             var prepared = await Configured(ConfigurationService.Prepare, id, start).ConfigureAwait(false);
             var given = prepared.Reply?.Message is { Kind: ConfigurationService.Prepared } reply ? Given.FromBody(reply.Body)
                 : throw new InvalidOperationException($"session {id} is not prepared: {prepared.Reply?.Message.Text ?? prepared.Reason}");
-            var asked = new Cast(Text(start, "provider"), Text(start, "model"), Text(start, "effort"));
-            var cast = asked == new Cast() ? given.Cast : asked;
+            Cast? asked = new Cast(Text(start, "provider"), Text(start, "model"), Text(start, "effort")) is var named && named != new Cast() ? named : null;
+            var cast = asked ?? given.Cast;
             await using (var agent = attach(given.Consumer!.Value))
             {
                 var place = new Place(Text(start, "workspace"), Text(start, "repository"), Text(start, "room"));
-                await Write(new SessionFact.Opened(id, 1, Text(start, "role")!, place, cast, agent.Consumer)).ConfigureAwait(false);
+                await Write(new SessionFact.Opened(id, 1, Text(start, "role")!, place, asked, agent.Consumer)).ConfigureAwait(false);
                 await Write(new SessionFact.Entered(id, new Entry(1, Entry.Instructions, "", Pinned: true))).ConfigureAwait(false);
                 var brief = new Entry(2, Entry.Brief, start.Body, Pinned: true);
                 await Write(new SessionFact.Entered(id, brief)).ConfigureAwait(false);

@@ -29,13 +29,17 @@ public sealed record Session(string Id)
     public ImmutableDictionary<string, SessionFact.ActIntended> Open { get; init; } = ImmutableDictionary<string, SessionFact.ActIntended>.Empty;
     public string? Result { get; init; }
 
-    /// <summary>A fact folded into the session it is about, the one before it (none before it opened). An act's outcome keeps a hand-back done as the
-    /// session's result, which it closes with at its turn's end; a turn that ends with nothing handed back waits on the person.</summary>
+    /// <summary>A fact folded into the session it is about, the one before it (none before it opened). A later attempt's opening takes its attempt and its
+    /// consumer onto the session already there, which keeps its entries, its runs and its turns. An act's outcome keeps a hand-back done as the session's
+    /// result, which it closes with at its turn's end; a turn that ends with nothing handed back waits on the person.</summary>
     public static Session Fold(Session? was, SessionFact fact) => (was, fact) switch
     {
-        (_, SessionFact.Opened o) => new(o.Session) { Attempt = o.Attempt, Consumer = o.Consumer },
+        (_, SessionFact.Opened o) => (was ?? new(o.Session)) with
+        {
+            Attempt = o.Attempt, Consumer = o.Consumer, Role = o.Role, Place = o.Place, Asked = o.Asked, State = SessionState.Starting,
+        },
         ({ } s, SessionFact.Entered e) => s with { Entries = s.Entries.Add(e.Entry) },
-        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run },
+        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Mark = r.Mark },
         ({ } s, SessionFact.TurnStarted t) => s with { State = SessionState.Working, Turn = t.Turn },
         ({ } s, SessionFact.ActIntended i) => s with { State = SessionState.Acting, Open = s.Open.SetItem(i.Act, i) },
         ({ } s, SessionFact.ActEnded o) => s with
