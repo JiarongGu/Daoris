@@ -234,7 +234,35 @@ dies, stalls, hits a limit or speaks out of form).
 ## Slices
 1. **One turn end to end.** `session.start` is taken, answered and prepared. The scripted driver opens and does one
    turn. Entries and `turn.ended` with what ran are on the record. The hand-back is `session.closed`, followed by the
-   release. Folded live, the session comes back.
+   release. Folded live, the session comes back. Built 2026-12-13: `RuntimeService`, the fold `Session.Fold` over
+   `SessionFact` and the driver interface (`IDriver`, `IRun`, `IRunSink`, `Report`, `Card`) in `Daoris.Runtime`; the
+   scripted driver is the tests'. Settled:
+   - The runtime's taking group, `runtime`, reads every request this note names, by its kind, since a group's kinds
+     never change under its name: `session.start@1`, `resume`, `stop`, `interrupt`, `say`, `move` and `context`,
+     `runtime.drain@1`, and its doors' `act.hand_back@1`, `act.ask@1` and `act.helper.start@1`. Never `session.*`, which
+     would take the runtime's own facts, as configuration's `config` is never `config.*`. One not served yet is refused
+     `runtime.refused@1`.
+   - A start carries the role and the place as prepare names them, a cast where it asks one (`provider`, `model`,
+     `effort`), which replaces the settings' whole, and the brief as its body. It is answered `session.started@1`, its
+     `session` the session's id: the seq of the start itself, which the record issues once.
+   - Each fact is a versioned kind whose subject is the session and whose body is the fact: `session.opened@1` (the
+     attempt, the role, the place, the cast asked, the consumer), `context.entry@1` (its number, kind, text and whether
+     pinned), `run.opened@1` (the run, the provider, the mark), `turn.started@1` (the input's entry), `act.intent@1`,
+     `act.outcome@1`, `turn.ended@1` (what ran, why), `session.closed@1` (the result) and `run.closed@1` (why).
+   - The instructions are the first entry, pinned, with no text until configuration gives a session instructions. A run
+     opens from the entries before the brief, which is its first turn's input.
+   - A door's act is the request `act.<door>@1`, `re` its intent, published by the session's consumer; its outcome
+     follows from that request. The gate's decision is the first the record takes about the request. A refusal, the
+     gate's or the door service's, is the act's result.
+   - The end, in order: the hand-back's outcome, its result given to the run, `turn.ended`, `session.closed`, the run
+     closed and `run.closed`, then configuration's release. The session closes at its turn's end, so no turn is left
+     without its end.
+   - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out,
+     and folds as starting until `session.state` (slice 2) says it is queued.
+   - Left out of the driver interface until a slice needs them: `IMachine` and `Open`'s cancel, `Say`, `Decide`,
+     `Interrupt`, the card's other fields and the other reports.
+   - The runtime reads prepare's reply with `Given.FromBody`. Configuration's kinds and `Given` stay in its project,
+     which the runtime references; their move into a protocol project (note 39) is a change of its own.
 2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`.
 3. **Acts:** intent, decision through the gate, outcome. One Daoris door and one held act of the provider's own; the
    card, with its decided and seen marks.

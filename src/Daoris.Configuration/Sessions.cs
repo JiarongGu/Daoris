@@ -24,6 +24,9 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 
     public string ToBody() => JsonSerializer.Serialize(this, Wire);
 
+    /// <summary>What is given, read back from a reply's body as <see cref="ToBody"/> wrote it: how the runtime reads prepare's reply.</summary>
+    public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
+
     internal static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision);
 }
