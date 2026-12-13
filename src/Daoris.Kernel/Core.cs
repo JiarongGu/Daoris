@@ -114,8 +114,10 @@ public sealed class State
     /// <summary>The charter's members of this run, in the charter's order: the consumers the open made, the only ones with no parent.</summary>
     public IEnumerable<long> Members => Consumers.Values.Where(c => c.Parent is null && c.Ended is null).OrderBy(c => c.Id).Select(c => c.Id);
 
-    /// <summary>Whether a message still waits: held, as a timer, an open request, or a row of a reading.</summary>
-    internal bool Awaits(long seq) => Held.ContainsKey(seq) || Timers.ContainsKey(seq) || Requests.ContainsKey(seq) || Readings.Values.Any(l => l.Values.Any(r => r.Seq == seq));
+    /// <summary>Only a row that can be taken can carry an attachment or a give-back time.</summary>
+    IEnumerable<Row> TakingRows => Readings.Where(p => p.Key.Group is not { } name || !Groups[name].Watches).SelectMany(p => p.Value.Values);
+
+    internal bool Awaits(long seq) => Held.ContainsKey(seq) || Timers.ContainsKey(seq) || Requests.ContainsKey(seq) || TakingRows.Any(r => r.Seq == seq);
 
     /// <summary>When something next falls due: a timer, the deadline of a request no one has taken (a held request's among them), a take's lease, a rule's end
     /// (a step settles each of these, so one past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
@@ -123,7 +125,7 @@ public sealed class State
         .Concat(Requests.Values.Where(r => !r.Taken).Select(r => (DateTimeOffset?)r.Deadline)).Concat(Held.Values.Where(h => h.Message.Request).Select(h => h.Message.Deadline))
         .Concat(Takes.Values.Select(t => (DateTimeOffset?)t.Until))
         .Concat(Conditions.All.Select(c => c.Expires))
-        .Concat(Readings.Values.SelectMany(l => l.Values).Select(r => r.NextAt).Where(t => t > now))
+        .Concat(TakingRows.Select(r => r.NextAt).Where(t => t > now))
         .Where(t => t is not null).Min();
 }
 
