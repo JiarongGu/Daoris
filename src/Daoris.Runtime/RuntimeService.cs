@@ -166,7 +166,7 @@ public sealed class RuntimeService
         }
         catch (Exception e) when (e is ObjectDisposedException or OperationCanceledException)
         {
-            try { await StoppedAsync(id, life).ConfigureAwait(false); }
+            try { await StepAsync(id, life, new Input.Shutdown()).ConfigureAwait(false); }
             catch (Exception gone) when (gone is ObjectDisposedException or OperationCanceledException) { }
         }
     }
@@ -317,18 +317,6 @@ public sealed class RuntimeService
     Message Publication(string id, SessionFact.ActIntended intent, long seq) => intent.Door is { } door
         ? new Message(Act(door), id) { Request = true, Deadline = clock.GetUtcNow() + lease, Re = seq, Body = intent.Input }
         : new Message(Own(intent.Class), id) { Re = seq, Body = intent.Input };
-
-    /// <summary>The runtime's stop: the session's run closed and told closed by the runtime, and its attempt released, its state left as it stands.</summary>
-    async Task StoppedAsync(string id, Life life)
-    {
-        if (life.Current is { } running)
-        {
-            life.Current = null;
-            await running.CloseAsync().ConfigureAwait(false);
-        }
-        if (Table().GetValueOrDefault(id) is { Resident: true } s) await Write(new SessionFact.RunClosed(id, s.Run, "closed by the runtime")).ConfigureAwait(false);
-        await CarryAsync(id, life, new Do.Release(), []).ConfigureAwait(false);
-    }
 
     /// <summary>A fact written, then folded into the table.</summary>
     async Task<Sent> Write(SessionFact fact, long? re = null)

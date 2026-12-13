@@ -25,6 +25,7 @@ public abstract record Input
     public sealed record Unprepared(string Session, int Attempt, string Why) : Input;
     public sealed record Admission(int Attempt, bool Given) : Input;
     public sealed record Failed(string Why) : Input;
+    public sealed record Shutdown : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
     public sealed record FromRun(int Run, object What) : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
@@ -79,6 +80,7 @@ public static class Machine
         (_, Input.Unprepared u) => Refused($"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn),
+        ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
         ({ State: Failed }, _) => Nothing,
         ({ State: Done }, Input.Failed) => Nothing,
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
@@ -130,9 +132,8 @@ public static class Machine
             (_, SessionFact.TurnEnded) when after.Result is { } result => Write(s, [fact, new SessionFact.Closed(s.Id, result)], Done, [new Do.Close(),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : answering]),
             (Stopped, SessionFact.TurnEnded) => new([fact], [new Do.Close()]),
-            (Stopped, SessionFact.RunClosed) => new([fact, .. Cut(s)], [new Do.Release(), new Do.Answer()]),
-            (Done, SessionFact.RunClosed) => new([fact, .. Cut(s)], [new Do.Release()]),
-            (_, SessionFact.RunClosed c) => Fail(after, held, $"its run ended: {c.Reason}", fact),
+            (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)], [new Do.Release(), .. Answered(held is Verb.Stop)]),
+            (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(s, after), i.Caught == Catch.Decided ? [new Do.Publish(i)] : []),
             (_, SessionFact.CutOff) => Write(s, [fact], Acted(s, after), []),
             (Stopped, _) => new([fact], []),
@@ -180,13 +181,19 @@ public static class Machine
 
     static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, new Entry(s.Entries.Count + 1 + offset, Entry.CutOff, CutOffNote));
 
-    static IEnumerable<SessionFact> Cut(Session s) => s.Open.Keys.OrderBy(a => a.Turn).ThenBy(a => a.Id, StringComparer.Ordinal).Select((act, i) => Cut(s, act, i));
+    static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null)
+    {
+        if (!s.Resident) yield break;
+        yield return report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime");
+        var offset = 0;
+        foreach (var act in s.Open.Keys.OrderBy(a => a.Turn).ThenBy(a => a.Id, StringComparer.Ordinal))
+            yield return Cut(s, act, offset++);
+    }
 
     /// <summary>A session that fails, after the fact given where one came first: its run, where it has one, told closed by the runtime and closed, each act
     /// still open cut off; the session closed with its reason and its state failed; its attempt released, and the verb in hand refused.</summary>
-    static Step Fail(Session s, Verb? held, string why, SessionFact? first = null) => new(
-        [.. new[] { first, s.Resident ? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime") : null }.OfType<SessionFact>(), .. Cut(s),
-            new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
+    static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null) => new(
+        [.. Closed(s, report), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
         [new Do.Close(), new Do.Release(), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>
