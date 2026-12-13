@@ -103,7 +103,7 @@ public static class Machine
 
     /// <summary>A verb: refused where its session's state does not allow it; otherwise carried out, and answered once it is. A say is an entry, given to the
     /// running turn or waiting as a turn's input, which starts one where the session waits on the person. An interrupt asks the running turn to end and is
-    /// answered at its end. A stop after a hand-back is refused, since the hand-back wins; otherwise it is decided as it is read: a running turn is
+    /// answered at its end. A hand-back in progress wins over a stop or interrupt. Otherwise a stop before hand-back is decided as it is read. A running turn is
     /// interrupted, its end waited for no longer than the policy says, a resident run closed, a queued attempt released. A resume prepares the next attempt
     /// from what the fold keeps.</summary>
     static Step Asked(Session s, Verb verb, bool midTurn) => (s.State, verb) switch
@@ -114,9 +114,9 @@ public static class Machine
         (_, Verb.Resume) => Refused("it is not stopped"),
         (Stopped, _) => Refused("it is stopped"),
         (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null)),
-        (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
-        (_, Verb.Stop) when s.Open.Values.Any(i => i.Intent.Door == Session.HandBack) => Refused("it is handing back"),
+        (_, Verb.Stop or Verb.Interrupt) when s.Open.Values.Any(i => i.Intent.Door == Session.HandBack) => Refused("it is handing back"),
+        (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
         (Queued, Verb.Stop) => Moved(s, Stopped, new Do.Release(), new Do.Answer()),
         (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close()),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),

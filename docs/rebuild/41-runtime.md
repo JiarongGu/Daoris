@@ -324,8 +324,8 @@ dies, stalls, hits a limit or speaks out of form).
      closes the run and releases the attempt. A queued session leaves the queue. The stop waits for the interrupted
      turn's end at most the policy's `Ending`. Past that the runtime writes the turn's end, `interrupted`, and
      closes the run itself. If the provider exits first, its exit closes the run and ends its calls. The hand-back wins.
-     A stop while `hand_back` is open is refused with "it is handing back", and after one with "it has already handed
-     back". A hand-back that lands while a stop waits for its turn's end still closes the session with its result,
+     A stop or interrupt while `hand_back` is open is refused with "it is handing back". After it lands, a stop is
+     refused with "it has already handed back". A hand-back that lands while a stop waits still closes the session with its result,
      the stop refused the same way. A result left pending never crosses attempts.
    - **A resume with no input waiting opens its run and waits on the person; it never starts with `continue`.** The
      person stopped the session, and the stop left it as an interrupt does, waiting on them; resuming restores that.
