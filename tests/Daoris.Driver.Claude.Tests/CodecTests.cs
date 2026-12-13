@@ -1,0 +1,209 @@
+using Daoris.Runtime;
+using Xunit;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Claude.Tests;
+
+public class CodecTests
+{
+    const string Sdk = "claude-agent-sdk-python@fbab8c5abe4a/src/claude_agent_sdk/";
+    const string Parser = Sdk + "_internal/message_parser.py:";
+    const string Query = Sdk + "_internal/query.py:";
+    const string Types = Sdk + "types.py:";
+    const string Docs = "Claude Code 2.1.346 https://code.claude.com/docs/en/";
+    const string Ts = Docs + "agent-sdk/typescript#";
+    const string Stream = Docs + "agent-sdk/streaming-output";
+    const string Ask = Types + "3190";
+    const string Tool = Parser + "178";
+    const string Done = Parser + "124";
+    const string Result = Ts + "sdkresultmessage";
+    const string Inferred = "inferred from ";
+
+    record Line(string Source, string? Wire, params Report[] Expected)
+    {
+        public Action<Reading>? Check { get; init; }
+    }
+
+    static Line Bad(string source, string wire) => new(source, wire, new Malformed(wire))
+    {
+        Check = read => Assert.Equal(Turning, read.State)
+    };
+
+    static readonly Protocol Opening = new(2);
+    static readonly Protocol Turning = Opening with { SessionId = "s", Turn = 7 };
+    static readonly Ran Model = new("claude", null, "m", null);
+    static readonly Protocol Running = Turning with { Evidence = Model };
+    static readonly ActId A = new(2, 7, "a");
+    static readonly ActId B = new(2, 7, "b");
+
+    static IEnumerable<(string Name, Protocol Start, Line[] Lines)> Cases()
+    {
+        const string init = """{"type":"system","subtype":"init","uuid":"i","session_id":"s","model":"default","tools":["Read","Task","mcp__daoris__hand_back"]}""";
+        const string unknown = """{"type":"system","subtype":"init","session_id":"s","tools":["NewTool","Agent","Another"]}""";
+        yield return ("mark", Opening, [
+            new(Ts + "sdksystemmessage", init, new Ready("s")) { Check = read => Assert.Equal("s", read.State.SessionId) },
+            new(Inferred + Stream, init)
+        ]);
+        yield return ("inventory", Opening, [
+            new(Ts + "sdksystemmessage", unknown, new Ready("s"), new Malformed(unknown))
+                { Check = read => Assert.Equal(["NewTool", "Another"], read.State.UnknownTools) }
+        ]);
+
+        const string delta = """{"type":"stream_event","uuid":"d","session_id":"s","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hel"}}}""";
+        const string text = """{"type":"assistant","uuid":"t","message":{"id":"msg","model":"m","content":[{"type":"text","text":"hello"}]}}""";
+        yield return ("stream", Turning, [
+            new(Stream, """{"type":"stream_event","session_id":"s","uuid":"s1","event":{"type":"message_start","message":{"model":"m"}}}""", Model),
+            new(Stream, delta, new Partial("hel")),
+            new(Inferred + Stream, delta),
+            new(Stream, text, new Text("hello")),
+            new(Inferred + Stream, text),
+            new(Parser + "171", """{"type":"assistant","uuid":"t2","message":{"id":"msg","model":"m","content":[{"type":"thinking","thinking":"why","signature":"sig"},{"type":"text","text":"ok"}]}}""",
+                new Thought("why"), new Text("ok")),
+            new(Stream, """{"type":"stream_event","session_id":"s","uuid":"s2","event":{"type":"message_stop"}}""")
+        ]);
+        yield return ("refinement", Turning, [
+            new(Inferred + Stream, delta, new Ran("claude", null, null, null), new Partial("hel")),
+            new(Parser + "210", text, Model, new Text("hello")),
+            new(Parser + "210", """{"type":"assistant","message":{"model":"next","content":[]}}""", Model with { Model = "next" })
+        ]);
+        yield return ("incomplete tool", Running, [
+            new(Stream, """{"type":"stream_event","uuid":"1","session_id":"s","event":{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"a","name":"Bash","input":{}}}}"""),
+            new(Stream, """{"type":"stream_event","uuid":"2","session_id":"s","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{"}}}"""),
+            new(Ts + "sdkassistantmessage", """{"type":"assistant","aborted":true,"message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"Bash","input":{}}]}}"""),
+            new(Types + "1982", """{"type":"result","subtype":"success","is_error":false,"terminal_reason":"aborted_streaming"}""", new TurnEnded("interrupted"))
+        ]);
+
+        foreach (var (name, of) in new (string, ActClass)[] {
+            ("Write", ActClass.Write), ("Edit", ActClass.Write), ("NotebookEdit", ActClass.Write),
+            ("Bash", ActClass.Run), ("PowerShell", ActClass.Run), ("Monitor", ActClass.Run),
+            ("Read", ActClass.Read), ("Glob", ActClass.Read), ("Grep", ActClass.Read),
+            ("WebFetch", ActClass.Fetch), ("WebSearch", ActClass.Fetch), ("Agent", ActClass.Helper),
+            ("mcp__elsewhere__read", ActClass.Other), ("NewTool", ActClass.Other)
+        })
+            yield return (name, Running, [
+                new(Ask, $$$$"""{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_use_id":"a","tool_name":"{{{{name}}}}","input":{}}}""",
+                    new ActProposed(A, of, null, "{}")) { Check = read => Assert.Equal("a", read.State.Pending["q"].ToolUseId) }
+            ]);
+
+        const string uses = """{"type":"assistant","uuid":"tools","message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"Write","input":{"file_path":"note"}},{"type":"tool_use","id":"b","name":"Read","input":{}}]}}""";
+        const string ask = """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_use_id":"a","tool_name":"Write","input":{"file_path":"note"}}}""";
+        const string results = """{"type":"user","uuid":"done","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"found"},{"type":"tool_result","tool_use_id":"a","content":"written"}]}}""";
+        var write = new ActProposed(A, ActClass.Write, null, """{"file_path":"note"}""");
+        yield return ("held and seen", Running, [
+            new(Tool, uses) { Check = read => Assert.False(read.State.Open["b"].Held) },
+            new(Ask, ask, write) { Check = read => Assert.True(read.State.Open["a"].Held) },
+            new(Done, results, new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), new ActDone(A, "written"))
+                { Check = read => { Assert.Empty(read.State.Open); Assert.Empty(read.State.Pending); } },
+            new(Inferred + Done, results)
+        ]);
+        yield return ("ask first", Running, [
+            new(Inferred + Ask, ask, write),
+            new(Inferred + Tool, uses),
+            new(Query + "714", """{"type":"control_cancel_request","request_id":"q"}""") { Check = read => Assert.Empty(read.State.Pending) },
+            new(Types + "1982", """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"aborted_tools"}""", new TurnEnded("interrupted"))
+                { Check = read => Assert.Empty(read.State.Open) }
+        ]);
+        yield return ("child", Running, [
+            new(Docs + "headless#follow-subagent-messages", """{"type":"assistant","parent_tool_use_id":"a","message":{"model":"child","content":[{"type":"text","text":"hidden"},{"type":"tool_use","id":"b","name":"Glob","input":{}}]}}"""),
+            new(Types + "1462", """{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":[{"type":"text","text":"x"}]}]}}""",
+                new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, """[{"type":"text","text":"x"}]""")),
+            new(Inferred + Result, """{"type":"result","parent_tool_use_id":"a","subtype":"success","is_error":false,"usage":{"input_tokens":3,"output_tokens":2}}"""),
+            new(Parser + "210", text, new Text("hello"))
+        ]);
+        var doors = Running.Doors.Add("hand_back", RunDoor.Of("hand_back", new("act.hand_back@1", Configuration.DoorIs.Tool, Configuration.Cell.Allow)));
+        yield return ("door", Running with { Doors = doors }, [
+            new(Docs + "agent-sdk/custom-tools", """{"type":"assistant","message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"mcp__daoris__hand_back","input":{"result":"ok"}}]}}"""),
+            new(Inferred + Query + "962", """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"hand_back","arguments":{"result":"ok"},"_meta":{"claudecode/toolUseId":"a"}}}}}""",
+                new ActProposed(A, ActClass.Door, "hand_back", "ok")) { Check = read => Assert.Equal("a", read.State.Pending["q"].ToolUseId) },
+            new(Inferred + Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"ok"}]}}""")
+        ]);
+        yield return ("MCP setup", Opening, [
+            new(Inferred + Query + "1059", """{"type":"control_request","request_id":"list","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":1,"method":"tools/list"}}}""")
+                { Check = read => Assert.Null(read.State.Pending["list"].ToolUseId) }
+        ]);
+
+        var offers = Turning.Offers.Add("one", 12).Add("two", 14);
+        yield return ("delivery", Turning with { Offers = offers, Awaiting = Turning.Awaiting.Add("stop", Control.Interrupt) }, [
+            new(Ts + "sdkusermessagereplay", """{"type":"user","uuid":"one","isReplay":true,"message":{"content":"queued"}}"""),
+            new(Types + "1644", """{"type":"assistant","user_message_uuids":["start","one"],"message":{"model":"m","content":[]}}""", Model, new SayTaken(12)),
+            new(Ts + "sdkcontrolinterruptresponse", """{"type":"control_response","response":{"subtype":"success","request_id":"stop","response":{"cancelled":["two","foreign"],"still_queued":[]}}}""",
+                new SayNotTaken(14)) { Check = read => Assert.Empty(read.State.Offers) }
+        ]);
+        yield return ("queued", Running with { Offers = offers, Awaiting = Running.Awaiting.Add("q", Control.Interrupt) }, [
+            new(Ts + "sdkcontrolinterruptresponse", """{"type":"control_response","response":{"subtype":"success","request_id":"q","response":{"still_queued":["two"]}}}"""),
+            new(Types + "2011", """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["one"]}""", new SayTaken(12), new TurnEnded("yielded"))
+                { Check = read => Assert.Equal(14, read.State.Offers["two"]) }
+        ]);
+        yield return ("control replies", Running with { Awaiting = Running.Awaiting.Add("ctx", Control.ContextUsage).Add("stop", Control.Interrupt) }, [
+            new(Types + "1084", """{"type":"control_response","response":{"subtype":"success","request_id":"ctx","response":{"totalTokens":310,"maxTokens":1000,"rawMaxTokens":2000}}}""",
+                new Fill(310, 1000)) { Check = read => Assert.Equal("stop", Assert.Single(read.State.Awaiting).Key) },
+            new(Types + "3284", """{"type":"control_response","response":{"subtype":"error","request_id":"stop","error":"late"}}""")
+                { Check = read => Assert.Equal("late", read.Reply!.Error) }
+        ]);
+        yield return ("context", Running, [
+            new(Ts + "sdkcontextusage", """{"type":"assistant","message":{"model":"m","content":[]},"context_usage":{"total_tokens":310,"raw_max_tokens":1000}}""", new Fill(310, 1000)),
+            new(Ts + "sdkcompactboundarymessage", """{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":310}}""", new ProviderCompacted())
+        ]);
+        const string finish = """{"type":"result","uuid":"end","subtype":"success","is_error":false,"terminal_reason":"completed","result":"hello","usage":{"input_tokens":5,"output_tokens":2,"cache_read_input_tokens":100},"modelUsage":{"m":{"inputTokens":99,"contextWindow":1000}}}""";
+        yield return ("totals", Running, [
+            new(Result, finish, new Usage(5, 2), new TurnEnded("yielded")) { Check = read => Assert.Null(read.State.Evidence) },
+            new(Inferred + Result, finish)
+        ]);
+        yield return ("rejected", Running, [
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning"}}"""),
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""", new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
+            new(Inferred + Result, """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded("limited"))
+        ]);
+        yield return ("blocked", Turning, [
+            new(Result, """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"blocking_limit"}""", new LimitHit(), new TurnEnded("limited"))
+        ]);
+        yield return ("overflow", Running, [
+            new(Result, """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"prompt_too_long"}""", new TurnEnded("overflow"))
+        ]);
+        yield return ("failure", Turning, [
+            new(Result, """{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["failed","details"]}""", TurnEnded.ProviderFailure("failed\ndetails"))
+        ]);
+        yield return ("API failure", Running, [
+            new(Types + "1977", """{"type":"result","subtype":"success","is_error":true,"result":"unavailable","api_error_status":529}""", TurnEnded.ProviderFailure("unavailable"))
+        ]);
+        yield return ("result confirmation", Turning with { Offers = offers }, [
+            new(Types + "1998", """{"type":"result","subtype":"success","is_error":false,"user_message_uuid":"one"}""",
+                new Ran("claude", null, null, null), new SayTaken(12), new TurnEnded("yielded"))
+        ]);
+        yield return ("replay with another block", Running, [
+            new(Parser + "168", text, new Text("hello")),
+            new(Inferred + Parser + "168", """{"type":"assistant","uuid":"t","message":{"id":"msg","model":"m","content":[{"type":"text","text":"hello"},{"type":"text","text":"again"}]}}""", new Text("again"))
+        ]);
+        yield return ("EOF", Running, [
+            new(Query + "1499", null, new RunEnded("end of stream")),
+            new(Query + "1499", null)
+        ]);
+
+        yield return ("broken", Turning, [Bad(Docs + "headless", "{?")]);
+        yield return ("type", Turning, [Bad(Parser + "397", """{"type":"future"}""")]);
+        yield return ("request", Turning, [Bad(Query + "982", """{"type":"control_request","request_id":"x","request":{"subtype":"future"}}""")]);
+        yield return ("response", Turning, [Bad(Types + "3290", """{"type":"control_response","response":{"subtype":"future","request_id":"x"}}""")]);
+        yield return ("atomic", Turning, [Bad(Parser + "168", """{"type":"assistant","uuid":"t","message":{"model":"m","content":[{"type":"tool_use","name":"Read","id":"a","input":{}},{"type":"text","text":1}]}}""")]);
+        yield return ("bad control", Turning, [Bad(Ask, """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","input":{}}}""")]);
+        yield return ("orphan", Turning, [Bad(Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"?"}]}}""")]);
+        yield return ("unknown end", Turning, [Bad(Result, """{"type":"result","subtype":"success","is_error":false,"terminal_reason":"future"}""")]);
+        yield return ("bad time", Turning, [Bad(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":9223372036854775807}}""")]);
+        yield return ("session", Turning, [Bad(Ts + "sdksystemmessage", """{"type":"result","session_id":"another","subtype":"success","is_error":false}""")]);
+    }
+
+    public static IEnumerable<object[]> Names() => Cases().Select(row => new object[] { row.Name });
+
+    [Theory, MemberData(nameof(Names))]
+    public void Reads_each_line_in_order(string name)
+    {
+        var (_, state, lines) = Cases().Single(row => row.Name == name);
+        foreach (var line in lines)
+        {
+            var read = Codec.Read(state, line.Wire);
+            Assert.True(line.Expected.SequenceEqual(read.Reports),
+                $"{line.Source} gave [{string.Join<Report>(", ", read.Reports)}], expected [{string.Join<Report>(", ", line.Expected)}]");
+            line.Check?.Invoke(read);
+            state = read.State;
+        }
+    }
+}
