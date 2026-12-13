@@ -1,0 +1,101 @@
+# 42: the first real driver, Claude Code (D28)
+
+Layer 3 proves its interface (note 41) by building one driver of layer 4 in full mode. Design 63 began with
+one purpose brief and two designers of different families. Claude Code comes first, Codex over app-server
+second. The test of a driver is what the agent could do after Daoris said no.
+
+## Its parts
+- **The codec.** From the program's lines to reports, and from the run's calls to lines. It knows the
+  protocol, including which control request a reply goes with. It translates and decides nothing.
+- **The launch.** From the start of the run to the program, arguments, folder and environment Hal takes.
+  A replay can read that description and play both sides of stdio without starting Claude.
+- **One run.** It joins the two. It holds the program's streams, the turn's number and the calls still
+  awaiting their answers. The session, its entries, the decision to retry and the clock belong to the runtime.
+
+Orca drives Claude through the Agent SDK. We take the use of its two-way stream for permission asks,
+served tools and limits, and the separate home for each account. Hal starts the program. The control
+protocol is described through the SDKs. Read it in Anthropic's Python SDK source, then settle it on the
+wire. The shapes below are what to try until the recordings prove them.
+
+## The card in full mode
+The provider's own tools stay on. The settings can hold a class where its every tool asks before acting.
+One tool that goes ahead on its own is enough to lose that claim for the class.
+
+| Class | What the card can say | Evidence to keep |
+|---|---|---|
+| `write` | Decided through inline `permissions.ask` | Each write tool waits, and a refusal leaves its target alone |
+| `run` | Seen until proved decided | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
+| `door` | Decided | The SDK MCP server waits for Daoris's result |
+| `read` | Seen | A read and its result pass without a decision |
+| `fetch`, `helper`, `other` | Settle each separately | Put its tools on the ask list and prove the hold, or declare the class seen |
+
+Capture compares the tools in `system/init` with the classified set. An unknown tool fails the capture.
+There is no `Catch.Mixed`. A class is held as a whole or seen. The card also says whether a refusal's
+reason reaches the agent natively. Try a distinctive sentence and look for it on the agent's side.
+
+Each act id is used once in a turn. An ask on the provider's own tool becomes an `ActProposed` and waits for
+`Decide`. On allow, the result becomes `ActDone`. On refusal the runtime already has the outcome.
+A seen act goes by without waiting. The gate judges the session's publish in each decided case (note 41).
+
+## The launch
+The session's consumer asks Hal through `IMachine`. Run `claude -p` in the place's folder, with these givens.
+
+- Stream-json in and out, partial messages included.
+- `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write and execution
+  tools in `permissions.ask`.
+- `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Check in capture that no
+  `CLAUDE.md` or settings file was read.
+- The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
+- Exactly Hal's environment plus the givens, including `CLAUDE_CONFIG_DIR` for the account's dedicated home.
+
+An interrupt ends a turn and keeps the run. To end the run, interrupt work still going on, close stdin,
+ask Hal to stop the tree and finally to kill it if it still lives. Each wait has a bound. Report the end
+once with the reason, exit when known and last lines. Recovery ends the tree named at the opening.
+
+## The window and its mark
+A cold run gets the plain rendering of note 41. Try a `client_composed` user envelope with `shouldQuery:false`
+so seeding the conversation starts no turn. **Inferred until captured.** If the CLI cannot do this, put the
+rendering before the first turn's input. In either case the brief goes once.
+
+The session UUID is the resume mark. The runtime checks the cast and the exact prefix. Before launch the
+driver checks for the transcript under this account's home. A missing transcript refuses the mark. A warm
+launch that exits before `init` also refuses it, without reporting a death or spending a retry. The runtime
+opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage only on confirmed
+delivery. Capture must establish what confirms a seed, a turn input and a mid-turn message. A message
+the turn missed goes to the next turn.
+
+## Doors
+Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with
+`hand_back(result)`. Try a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control
+requests. A call becomes a door proposal. The driver waits for `Result` and returns the answer, including
+a refusal, through the server. The service behind the door does the work.
+
+## The recordings and the contract
+Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,
+what it reported, what the agent heard and whether the act happened. An unknown line or control subtype
+becomes `Malformed` with its raw text. Never infer an act from it. The first evidence of what ran comes
+first in a turn. Later evidence can refine the model, account or effort. Usage is the turn's totals.
+Fill carries both tokens used and the live window. A provider failure can end just the turn.
+
+Every driver runs `DriverContract`. Its fixture supplies the driver, a machine and the provider's side of
+each case. The same assertions read the ordered reports and check the effects independently. The runtime's
+bus tests cover the publish, its judgement, the record and recovery. No account is needed for either suite.
+
+## Slices
+Each lands alone.
+
+1. **6a. The interface and its suite.** Built 2026-12-14 in the runtime and its tests. The scripted driver
+   passes the suite. The life can take a stop while the driver is opening.
+2. **6b. Reading.** The Claude codec's read half on lines written from the Python SDK source.
+3. **6c. Writing.** The other half, the launch description and a replay machine.
+4. **6d. Capture.** Build the tool. With the person's go-ahead a person runs it on a real account. Keep the
+   first recordings and correct the codec by them.
+5. **6e. Acts.** The holds, the doors and the truth of the card, class by class.
+6. **6f. Through Hal.** Wire the launch, the exit in `RunEnded` and the end of a lost tree on recovery.
+   A person checks one real turn from the desktop.
+7. **6g. The remaining recordings.** Seed, resume, interrupt, a limit, compaction and malformed input.
+
+## Left out, and to whom
+Codex settles the late proposal of a seen act at its completion. Restricted mode comes with the other
+drivers. The runtime decides trimming and compaction in slice 9, and what to do at a limit in slice 10.
+Account setup and sign-in stay with the account work. No provider code or capture belongs to 6a.
