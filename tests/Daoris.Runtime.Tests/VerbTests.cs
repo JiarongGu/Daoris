@@ -64,6 +64,24 @@ public sealed class VerbTests
     }
 
     [Fact]
+    public async Task A_verb_held_while_it_is_carried_out_holds_up_no_other_sessions_request()
+    {
+        var (deaf, hold) = (new Scripted("deaf", new TaskCompletionSource().Task, Scripted.Deaf), new TaskCompletionSource());
+        await using var rig = await Rig.Open(null, deaf, new Scripted(Rig.Provider, hold.Task));
+        var (first, _) = await rig.Start("first", new Cast("deaf"));
+        await rig.Until(Rig.Written(TurnStarted, first));
+        var (second, _) = await rig.Start("second");
+        await rig.Until(Rig.Written(TurnStarted, second));
+        var interrupting = rig.Call(Interrupt, first);
+        await deaf.Interrupted.WaitAsync(Patience.Token);
+
+        hold.SetResult();
+
+        await rig.Until(Rig.Written(Closed, second));
+        Assert.False(interrupting.IsCompleted);
+    }
+
+    [Fact]
     public async Task A_resume_prepares_the_next_attempt_and_opens_a_run_from_the_entries_kept_then_waits_on_the_person()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false);

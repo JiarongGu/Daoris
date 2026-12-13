@@ -6,10 +6,11 @@ namespace Daoris.Runtime.Tests;
 /// ran, then plays: its text streamed in two parts and completed, then, where it hands back, the hand-back, which waits for its result; then its end, yielded.
 /// A stall given holds each turn after what ran, as a provider still at work does, and an interrupt ends the turn there; it keeps the token of the turn last
 /// called. Its card says whether it takes a message mid-turn. It keeps what each run opened from, each turn's input and each message said mid-turn. Broken,
-/// its run first reports a text where it is not ready, or its turn throws.</summary>
+/// its run first reports a text where it is not ready, its turn throws, or it is deaf to an interrupt, which ends nothing.</summary>
 sealed class Scripted(string provider, Task? stall = null, string? breaks = null, bool handsBack = true, bool midTurn = false) : IDriver
 {
-    public const string Said = "it is built", Result = "built, and the checks pass", NotReady = "not ready", Throws = "turn throws", Fell = "the provider fell over";
+    public const string Said = "it is built", Result = "built, and the checks pass", NotReady = "not ready", Throws = "turn throws", Fell = "the provider fell over",
+        Deaf = "deaf to an interrupt";
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
 
@@ -18,10 +19,11 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public Card Describe() => new(provider, midTurn);
 
-    readonly TaskCompletionSource turned = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly TaskCompletionSource turned = new(TaskCreationOptions.RunContinuationsAsynchronously), interrupted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>A turn was called, and the token it was given.</summary>
+    /// <summary>A turn was called, and the token it was given; an interrupt was called.</summary>
     public Task Turned => turned.Task;
+    public Task Interrupted => interrupted.Task;
     public CancellationToken Token { get; private set; }
 
     public ConcurrentQueue<RunStart> Opened { get; } = new();
@@ -64,6 +66,8 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
         public async Task Interrupt(CancellationToken ct)
         {
+            driver.interrupted.TrySetResult();
+            if (breaks == Deaf) return;
             await interrupt!.CancelAsync();
             sink.Report(new Report.TurnEnded("interrupted"));
         }
