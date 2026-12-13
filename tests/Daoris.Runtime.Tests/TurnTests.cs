@@ -117,12 +117,11 @@ public sealed class TurnTests
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(drivers: driver);
         var (id, _) = await rig.Start("build it");
-        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
-        await driver.Turned.WaitAsync(Patience.Token);
+        var consumer = Rig.Body((await rig.Until(Rig.Written(TurnStarted, id))).Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
 
         await rig.Stop();
 
-        Assert.True(driver.Token.IsCancellationRequested);
+        Assert.True(Assert.Single(driver.Turns).Token.IsCancellationRequested);
         await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
     }
 

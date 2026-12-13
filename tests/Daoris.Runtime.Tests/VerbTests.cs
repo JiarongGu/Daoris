@@ -26,7 +26,7 @@ public sealed class VerbTests
         var said = rig.Record().Single(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Message);
         Assert.Equal((CarriedOut, true), (answer.Reply?.Message.Kind, said.Seq < answer.Reply!.Seq));
         string[] inputs = midTurn ? ["build it"] : ["build it", "and test it"], heard = midTurn ? ["and test it"] : [];
-        Assert.Equal(inputs, driver.Inputs.Select(e => e.Text));
+        Assert.Equal(inputs, driver.Turns.Select(t => t.Input.Text));
         Assert.Equal(heard, driver.Heard.Select(e => e.Text));
     }
 
@@ -105,7 +105,8 @@ public sealed class VerbTests
     [Fact]
     public async Task A_resume_opens_the_next_attempt_from_the_entries_kept_waits_on_the_person_and_ignores_the_previous_run()
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false);
+        var runs = new List<(RunStart Start, IRunSink Sink)>();
+        var driver = new Scripted(Rig.Provider, handsBack: false, opened: (start, sink) => runs.Add((start, sink)));
         await using var rig = await Rig.Open(drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
@@ -117,10 +118,10 @@ public sealed class VerbTests
         var read = await rig.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) && m.Seq > answer.Reply!.Seq);
         Assert.Equal([Value.Of(1), Value.Of(2)], rig.Record().Where(m => m.Message.Kind == ConfigurationService.Prepare).Select(m => m.Message.Attrs["attempt"]));
         Assert.Equal(2, Rig.Body(read.Last(Rig.Written(Opened, id)))["attempt"]!.GetValue<int>());
-        Assert.Equal(read.Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!["n"]!.GetValue<int>()), driver.Opened.Last().Window.Select(e => e.N));
+        Assert.Equal(read.Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!["n"]!.GetValue<int>()), runs[1].Start.Window.Select(e => e.N));
         Assert.Single(read, Rig.Written(TurnStarted, id).Invoke);
 
-        driver.Sinks.First().Report(new Report.TurnEnded("late"));
+        runs[0].Sink.Report(new Report.TurnEnded("late"));
         await rig.Call(Say, id, "go on");
         var next = await rig.Until(m => Rig.Written(TurnStarted, id)(m) && m.Seq > answer.Reply!.Seq);
         Assert.DoesNotContain(next, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["reason"]!.GetValue<string>() == "late");

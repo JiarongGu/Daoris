@@ -7,13 +7,9 @@ namespace Daoris.Runtime.Tests;
 /// ran, then plays: its text streamed in two parts and completed, then each act of the provider's own it is given, then, where it hands back, the hand-back,
 /// which waits for its result; then its end, yielded. An act of its own that its card calls decided waits for its decision, and only one allowed happens; one
 /// it only sees happens as it is proposed; either, once it happened, is reported done with its result. A stall given holds each turn after what ran, as a
-/// provider still at work does, and an interrupt of the running turn ends it there; it keeps the token of the turn last called. Its card fills every field,
-/// saying whether it takes a message mid-turn and whether it can be restricted; a message, an interrupt or a decision naming a turn that is not running does
-/// nothing. It keeps what each run opened from and reported to, each turn's input, each message said to a running turn and each act that happened. Broken,
-/// its run first reports a text where it is not ready, its turn throws, it is deaf to an interrupt, which ends nothing, or its say throws as it is called.
-/// </summary>
+/// provider still at work does, and an interrupt of the running turn ends it there.</summary>
 sealed class Scripted(string provider, Task? stall = null, string? breaks = null, bool handsBack = true, bool midTurn = false, ActClass[]? acts = null,
-    string output = Scripted.Output, bool restrictable = true) : IDriver
+    string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null) : IDriver
 {
     public const string Said = "it is built", Result = "built, and the checks pass", Output = "it ran", NotReady = "not ready", Throws = "turn throws",
         Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal";
@@ -33,16 +29,10 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         }),
     };
 
-    readonly TaskCompletionSource turned = new(TaskCreationOptions.RunContinuationsAsynchronously), interrupted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly TaskCompletionSource interrupted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>A turn was called, and the token it was given; an interrupt was called.</summary>
-    public Task Turned => turned.Task;
     public Task Interrupted => interrupted.Task;
-    public CancellationToken Token { get; private set; }
-
-    public ConcurrentQueue<RunStart> Opened { get; } = new();
-    public ConcurrentQueue<IRunSink> Sinks { get; } = new();
-    public ConcurrentQueue<Entry> Inputs { get; } = new();
+    public ConcurrentQueue<(Entry Input, CancellationToken Token)> Turns { get; } = new();
     public ConcurrentQueue<Entry> Heard { get; } = new();
     public ConcurrentQueue<ActId> Happened { get; } = new();
 
@@ -55,8 +45,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public Task<IRun> Open(RunStart start, IRunSink sink, CancellationToken ct)
     {
-        Opened.Enqueue(start);
-        Sinks.Enqueue(sink);
+        opened?.Invoke(start, sink);
         sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready("mark"));
         return Task.FromResult<IRun>(new Run(this, start.Run, sink, stall, breaks));
     }
@@ -73,13 +62,11 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
         public async Task Turn(int number, Entry input, CancellationToken ct)
         {
-            driver.Inputs.Enqueue(input);
-            driver.Token = ct;
-            driver.turned.TrySetResult();
+            driver.Turns.Enqueue((input, ct));
             if (breaks == Throws) throw new InvalidOperationException(Fell);
             running = number;
             sink.Report(driver.Ran);
-            var interrupted = interrupt = new CancellationTokenSource();
+            var interrupted = interrupt = CancellationTokenSource.CreateLinkedTokenSource(ct);
             if (stall is not null)
                 try { await stall.WaitAsync(interrupted.Token).WaitAsync(Patience.Token); }
                 catch (OperationCanceledException) when (interrupted.IsCancellationRequested) { return; }

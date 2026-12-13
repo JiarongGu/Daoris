@@ -102,13 +102,13 @@ public sealed class ActTests
     [Fact]
     public async Task A_door_finishes_after_the_run_dies_and_its_outcome_lands_before_release()
     {
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        IRunSink? run = null;
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (_, sink) => run = sink);
         await using var rig = await Rig.Open(drivers: driver);
         await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
-        var run = driver.Sinks.Single();
-        run.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
+        run!.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
         var door = await rig.Asked(kind: Act("build"));
 
         run.Report(new Report.RunEnded("died"));
