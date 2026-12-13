@@ -105,7 +105,7 @@ public sealed class AskTests
         var act = new Message("act.own.run@1", "work");
 
         Assert.Equal(Verdict.Held, (await agent.SendAsync(act)).Verdict);
-        await rig.Answer(await rig.Asked(), "always", "machine");
+        await rig.Answer(await rig.Asked(), "always", "workspaces/w");
 
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
         Assert.Equal(Verdict.Admitted, (await agent.SendAsync(act)).Verdict);
