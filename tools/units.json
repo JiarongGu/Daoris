@@ -32,9 +32,9 @@
         "tests/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 2264,
-        "tests": 1814,
-        "ratio": 0.81
+        "production": 2292,
+        "tests": 1870,
+        "ratio": 0.82
       }
     },
     {
