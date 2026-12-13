@@ -82,7 +82,7 @@ sealed class Rig : IAsyncDisposable
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.config, Home, FakeClock.Lease, rig.clock)).RunAsync());
         opening?.Invoke(rig);
         rig.running = (await RuntimeService.OpenAsync(rig.runtime, Home, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)],
-            policy ?? new(4, Ending), FakeClock.Lease, rig.clock)).RunAsync(rig.stopping.Token);
+            policy ?? new(4, Ending), FakeClock.Lease, rig.clock, place => $"/work/{place.Workspace}")).RunAsync(rig.stopping.Token);
         await rig.Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded], fromStart: false);
         await rig.Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
         return rig;
@@ -93,7 +93,10 @@ sealed class Rig : IAsyncDisposable
     public static string Machine(bool restricted = false, params (ActClass Class, string Cell)[] doors) => new JsonObject
     {
         ["version"] = 1,
-        ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeService.Own(d.Class), ["is"] = "own" }))),
+        ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeService.Own(d.Class), ["is"] = "own" })))
+        {
+            [Session.HandBack] = new JsonObject { ["kind"] = RuntimeService.HandBack, ["is"] = "tool" },
+        },
         ["defaults"] = new JsonObject
         {
             ["harness"] = restricted ? "restricted" : "full",

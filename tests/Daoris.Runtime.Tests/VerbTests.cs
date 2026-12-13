@@ -9,12 +9,13 @@ namespace Daoris.Runtime.Tests;
 public sealed class VerbTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_message_said_is_an_entry_given_to_the_running_turn_where_the_card_takes_one_and_otherwise_the_next_turns_input(bool midTurn)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task A_message_said_is_one_entry_and_becomes_the_next_input_unless_taken_mid_turn(bool midTurn, bool missed)
     {
         var hold = new TaskCompletionSource();
-        var driver = new Scripted(Rig.Provider, hold.Task, handsBack: false, midTurn: midTurn);
+        var driver = new Scripted(Rig.Provider, hold.Task, missed ? Scripted.Missed : null, handsBack: false, midTurn: midTurn);
         await using var rig = await Rig.Open(drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
@@ -25,9 +26,30 @@ public sealed class VerbTests
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var said = rig.Record().Single(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Message);
         Assert.Equal((CarriedOut, true), (answer.Reply?.Message.Kind, said.Seq < answer.Reply!.Seq));
-        string[] inputs = midTurn ? ["build it"] : ["build it", "and test it"], heard = midTurn ? ["and test it"] : [];
+        var taken = midTurn && !missed;
+        string[] inputs = taken ? ["build it"] : ["build it", "and test it"], heard = taken ? ["and test it"] : [];
         Assert.Equal(inputs, driver.Turns.Select(t => t.Input.Text));
         Assert.Equal(heard, driver.Heard.Select(e => e.Text));
+        var entries = Rig.Body((await rig.Call(Context, id)).Reply!)["entries"]!.AsArray();
+        Assert.Single(entries, e => e!["text"]!.GetValue<string>() == "and test it");
+    }
+
+    [Fact]
+    public async Task Stop_cancels_an_open_in_the_same_life_and_gives_its_place_to_the_queue()
+    {
+        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var driver = new Scripted("held", opened: (_, _) => opening.SetResult(), launch: new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
+        var (id, _) = await rig.Start("first", new Cast("held"));
+        await opening.Task.WaitAsync(Patience.Token);
+        var (next, _) = await rig.Start("next");
+        await rig.Until(Rig.Became(next, SessionState.Queued));
+
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+
+        var read = await rig.Until(Rig.Became(next, SessionState.Done));
+        Assert.DoesNotContain(read, Rig.Written(RunOpened, id).Invoke);
+        Assert.True(driver.Opening.IsCancellationRequested);
     }
 
     [Fact]

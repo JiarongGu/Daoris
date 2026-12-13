@@ -23,6 +23,7 @@ public sealed class SessionTests
     [InlineData("opened entry said message", "waiting=2,4")]
     [InlineData("opened entry message run turn", "waiting=4")]
     [InlineData("opened instructions entry run turn waiting reply ended next", "window=1,2,4,3")]
+    [InlineData("opened instructions entry run turn said reply ended missed", "window=1,2,4 waiting=3")]
     [InlineData("opened instructions entry run turn ended gone retry queued stopped reopened", "waiting= window=1,2")]
     public void A_session_is_the_fold_of_what_was_written_about_it_its_state_as_session_state_last_told_it(string facts, string kept)
     {
@@ -39,6 +40,7 @@ public sealed class SessionTests
             "queued" => new SessionFact.Became("s", SessionState.Queued),
             "stopped" => new SessionFact.Became("s", SessionState.Stopped),
             "said" => new SessionFact.Entered("s", new Entry(3, Entry.Message, "and test it"), Turn: 1),
+            "missed" => new SessionFact.Deferred("s", 3),
             "message" => new SessionFact.Entered("s", new Entry(4, Entry.Message, "and land it")),
             "run" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
             "turn" => new SessionFact.TurnStarted("s", 1, 1, 2),

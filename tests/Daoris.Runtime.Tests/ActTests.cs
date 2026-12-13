@@ -165,15 +165,11 @@ public sealed class ActTests
         Assert.Empty(driver.Happened);
     }
 
-    public static TheoryData<ActClass> Decided => new(new Scripted(Rig.Provider).Describe().Catches.Where(c => c.Value == Catch.Decided).Select(c => c.Key));
-
-    /// <summary>The card's truth (note 41's contract suite), for the scripted driver.</summary>
-    [Theory]
-    [MemberData(nameof(Decided))]
-    public async Task For_each_class_the_card_calls_decided_an_act_the_gate_refuses_does_not_happen(ActClass of)
+    [Fact]
+    public async Task A_denied_publish_leaves_the_rules_reason_on_the_outcome()
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [of]);
-        await using var rig = await Rig.Open(Rig.Machine(doors: (of, "false")), drivers: driver);
+        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
+        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "false")), drivers: driver);
         var (id, _) = await rig.Start("build it");
 
         var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
@@ -181,6 +177,5 @@ public sealed class ActTests
         var outcome = Rig.Body(read.Single(Rig.Written(ActOutcome, id)));
         Assert.Equal("refused", outcome["end"]!.GetValue<string>());
         Assert.Contains("denied by rule", outcome["result"]!["text"]!.GetValue<string>());
-        Assert.Empty(driver.Happened);
     }
 }

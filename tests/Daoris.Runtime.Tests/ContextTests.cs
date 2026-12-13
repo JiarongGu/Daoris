@@ -41,7 +41,7 @@ public sealed class ContextTests
         var last = new SessionFact.RunOpened("s", 1, cast, "m", Opening.Cold, card.Seeding, [new(1, 2), new(marked, marked)], 12, 8);
         session = Session.Fold(session, last);
 
-        var plan = RunPlan.Decide(session, card, given, reserve);
+        var plan = RunPlan.Decide(session, card, given, reserve, "/work");
 
         if (plan is RunPlan.Failure failure) Assert.Contains(expected, failure.Why);
         else
@@ -78,9 +78,11 @@ public sealed class ContextTests
     [Fact]
     public async Task A_cold_resume_gives_native_turns_with_the_call_and_result_and_the_doors_beside_them()
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
+        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run], probe: true);
         var settings = JsonNode.Parse(Rig.Machine())!;
-        settings["doors"]!["build"] = new JsonObject { ["kind"] = Act("build"), ["is"] = "tool" };
+        settings["defaults"]!["env"] = new JsonObject { ["MODE"] = "quick" };
+        settings["doors"]!["hidden"] = new JsonObject { ["kind"] = Act("hidden"), ["is"] = "tool" };
+        settings["defaults"]!["doors"]!["hidden"] = false;
         await using var rig = await Rig.Open(settings.ToJsonString(), drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
@@ -88,7 +90,15 @@ public sealed class ContextTests
         var start = await Reopen(rig, id, driver);
 
         Assert.Null(start.Mark);
-        Assert.Equal(Act("build"), Assert.Single(start.Doors).Value.Kind);
+        Assert.Equal(("/work/w", "quick"), (start.Folder, start.Env["MODE"]));
+        var door = Assert.Single(start.Doors).Value;
+        Assert.Equal(HandBack, door.Kind);
+        Assert.NotEmpty(door.Description);
+        Assert.Equal("string", door.InputSchema.GetProperty("properties").GetProperty("result").GetProperty("type").GetString());
+        var record = rig.Record();
+        Assert.Equal(record.Where(Rig.Written(Opened, id)).Select(m => Rig.Body(m)["consumer"]!.GetValue<long>()),
+            record.Where(m => m.Message.Kind == Hal.Protocol.HalProtocol.Environment).Select(m => m.From!.Value));
+        Assert.True(Rig.Body(record.Last(Rig.Written(RunOpened, id)))["nativeRefusalReason"]!.GetValue<bool>());
         Assert.Equal([Entry.Instructions, Entry.Brief, Entry.Said, Entry.ActResult], start.Window.Select(e => e.Kind));
         var result = start.Window[^1];
         Assert.Equal((Assert.Single(driver.Happened), "Run it", Scripted.Output), (result.Act, result.Call?.Input, result.Text));

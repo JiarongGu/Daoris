@@ -11,6 +11,62 @@ public sealed class TurnTests
     const string Restricted = "a restricted session on a driver that cannot restrict";
 
     [Fact]
+    public async Task A_provider_failure_keeps_the_run_and_ends_only_its_turn_with_the_latest_evidence()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Until(Rig.Written(TurnRan, id));
+        var actual = driver.Ran with { Model = "another" };
+        var sink = driver.Current;
+        sink.Report(actual with { Effort = null });
+        sink.Report(new Report.Thought("plan", 6));
+        sink.Report(new Report.Usage(20, 4));
+        sink.Report(new Report.Fill(17, 99));
+        sink.Report(new Report.TurnEnded("providerFailed", "busy"));
+
+        var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var end = Rig.Body(read.Single(Rig.Written(TurnEnded, id)));
+        Assert.Equal(("providerFailed", "busy"), (end["reason"]!.GetValue<string>(), end["detail"]!.GetValue<string>()));
+        Assert.Equal(actual, end["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
+        Assert.Equal(new Report.Usage(20, 4), end["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
+        var view = Rig.Body((await rig.Call(Context, id)).Reply!);
+        Assert.Equal(new Report.Fill(17, 99), view["live"].Deserialize<Report.Fill>(JsonSerializerOptions.Web));
+        var thought = view["entries"]!.AsArray().Last()!;
+        Assert.Equal(("agent", "thought", 6), (thought["author"]!.GetValue<string>(), thought["source"]!.GetValue<string>(), thought["size"]!.GetValue<int>()));
+
+        await rig.Call(Say, id, "again");
+        await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
+        Assert.Single(driver.Starts);
+    }
+
+    [Fact]
+    public async Task Provider_events_survive_replay_and_a_cut_keeps_the_usage_and_exit_evidence()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Retries: 0), driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Until(Rig.Written(TurnRan, id));
+        var sink = driver.Current;
+        sink.Report(new Report.Malformed("{?"));
+        sink.Report(new Report.ProviderCompacted());
+        sink.Report(new Report.LimitHit("account", rig.Clock.Now));
+        sink.Report(new Report.Usage(30, 9));
+        sink.Report(new Report.RunEnded("died", 12, ["last"]));
+        await rig.Until(Rig.Became(id, SessionState.Failed));
+
+        await using var again = await rig.Restart(driver);
+        var record = again.Record();
+        JsonElement Fact(string kind) => JsonSerializer.Deserialize<JsonElement>(record.Single(Rig.Written(kind, id)).Message.Body);
+        Assert.Equal("{?", Fact("run.malformed@1").GetProperty("raw").GetString());
+        Assert.Equal(1, Fact("context.compacted@1").GetProperty("run").GetInt32());
+        Assert.Equal(rig.Clock.Now, Fact("account.limited@1").GetProperty("resets").GetDateTimeOffset());
+        Assert.Equal(9, Fact(TurnEnded).GetProperty("usage").GetProperty("output").GetInt32());
+        var closed = Fact(RunClosed);
+        Assert.Equal((12, "last"), (closed.GetProperty("exit").GetInt32(), closed.GetProperty("lastLines")[0].GetString()));
+    }
+
+    [Fact]
     public async Task A_start_sent_at_the_first_replay_survives_a_crash_at_its_answer_before_prepare()
     {
         var cast = new Cast(Rig.Provider, "asked");
