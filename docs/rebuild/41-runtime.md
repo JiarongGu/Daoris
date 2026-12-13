@@ -60,7 +60,7 @@ slices.
   - The driver's first report in a turn is `Ran`: the provider, account, model and effort that actually ran.
   - `turn.ended` keeps that, the usage, and why the turn ended: yielded, interrupted, limited, overflow, cut or
     malformed.
-- **An act.** The driver reports a proposed act. Then, always in this order:
+- **An act.** The driver proposes an act during a turn. A decided act follows these steps.
   1. `act.intent` is written.
   2. The decision is a publish by the session's consumer, which the gate judges.
      - For one of Daoris's doors, it is a request `act.<door>` that the door's service takes and carries out.
@@ -307,10 +307,11 @@ dies, stalls, hits a limit or speaks out of form).
      other fact to be read from, and a state read two ways could disagree.
    - A step's facts are separate commits, so recovery (slice 4) finishes a step it finds cut short by running
      `Machine.On` again on that step's last fact.
-   - What a run made, its reports and its calls' failures, is read as that run's, by its number, and only while it is
-     the session's run, open or opening: a late report or fault of a closed run is passed by, and a run's token is
-     cancelled once it is closed. A run's first report is Ready, or the session fails; a run that ends on its own fails
-     its session until slice 4 opens it again.
+   - The runtime reads a run's reports and call failures by run number until `run.closed`, even after closing the
+     driver and cancelling the run's token. With no turn running it writes an intent and cuts it off at once, even
+     for a door, since nothing was asked. After `run.closed` it passes that run's reports and faults by. A run's
+     first report is Ready, or the session fails. A run that ends on its own fails its session until slice 4 opens
+     it again.
    - Each attempt is prepared from what the fold keeps: its role, its place, the cast asked and the attempt after the
      last. Prepared, the session is starting, and queued where no run may open yet. A run's place belongs to its
      attempt: an admission for an earlier attempt, or one that reaches a stopped session, is passed by, and a queued
@@ -348,7 +349,7 @@ dies, stalls, hits a limit or speaks out of form).
      `fetch`, `door`, `helper`, `other`), with its door where it is a door's. `act.intent@1` keeps the class beside the
      door, in place, and `caught`: `decided` where the card's `Catches` say so of the class, a door's always, and
      otherwise `seen`. The feed marks each act by it.
-   - **A decided act is published** by the session's consumer, `re` its intent: a door's as the request
+   - **A running turn's decided act is published** by the session's consumer, `re` its intent: a door's as the request
      `act.<door>@1`, the provider's own as the message `act.own.<class>@1`, which nobody takes, so being allowed to
      publish it is the permission. Allowed (it went, or its ask released it), the run is told `Decide(act, true)` and
      the provider does it. Its outcome is written at the driver's `ActDone`. A refusal is written as the outcome,

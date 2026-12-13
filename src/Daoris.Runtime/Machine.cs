@@ -65,7 +65,7 @@ public static class Machine
 
     static readonly Step Nothing = new([], []);
 
-    /// <summary>The note an act leaves that its run's close cut off (note 41).</summary>
+    /// <summary>The note a cut-off act leaves (note 41).</summary>
     public const string CutOffNote = "this act was cut off; its effect is unknown; look before doing it again";
 
     /// <summary>The step an input comes to, the verb in hand <paramref name="held"/> (a verb is taken into hand as it comes); a message said goes to the
@@ -126,7 +126,7 @@ public static class Machine
     /// won; one that ends while the session is stopped closes its run. A session between turns, its run opened, its turn ended or a message said while it
     /// waits, starts its next turn from its oldest input waiting, or waits on the person; an interrupt in hand is answered at its turn's end. A run that
     /// closes cuts off the provider's open acts and releases the attempt once its doors have answered, the stop then answered. A run that
-    /// closes on its own fails the session. An act's intent the card calls decided is published for the gate; one it only sees is not. A session working
+    /// closes on its own fails the session. Only a running turn publishes an act the card calls decided. A session working
     /// while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
     static Step Then(Session s, Verb? held, SessionFact fact)
     {
@@ -140,6 +140,7 @@ public static class Machine
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
                 [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held is Verb.Stop)]),
             (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
+            (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(s, after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
             (_, SessionFact.CutOff) => Write(s, [fact], Acted(s, after), []),
             (Stopped, _) => new([fact], []),
