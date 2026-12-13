@@ -93,7 +93,9 @@ public static class Machine
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
-        ({ } at, Input.FromRun { What: Report.ActDone d }) => Outcome(at, d.Act, ActEnd.Done, d.Result),
+        ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Door: null }
+            ? Outcome(at, d.Act, ActEnd.Done, d.Result)
+            : Fail(at, held, $"the driver broke its card by reporting ActDone for {d.Act.Id} in run {d.Act.Run}, turn {d.Act.Turn}, with no such act of its own open"),
         ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };

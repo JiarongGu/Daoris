@@ -394,7 +394,8 @@ dies, stalls, hits a limit or speaks out of form).
      is not restrictable fails at its start, before a run opens, with the sentence "it is restricted, and the driver of
      `<provider>` cannot switch its provider's own tools off", so it never runs looser.
    - The card's truth is tested for the scripted driver: for each class it calls decided, an act the gate refuses did
-     not happen.
+     not happen. A driver reporting `ActDone` after a refusal has broken its card. The session fails with the
+     sentence naming the act and the refusal stays its only outcome.
 4. **Recovery.**
    - The kernel's group that reads from the start: a kernel slice, made first.
    - The run dies, or Daoris restarts. Acts are cut off, the session prepares again lazily, and retries follow the
