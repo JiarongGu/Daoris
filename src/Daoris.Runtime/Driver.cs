@@ -63,9 +63,9 @@ public sealed record RunStart(string Session, int Run, Cast Cast, Harness Harnes
 public sealed record ActId(int Run, int Turn, string Id);
 
 /// <summary>One entry of a session's context, numbered in its order: its kind (`instructions` or `brief`, each pinned, the agent's `text`, the person's
-/// `message`, an act's `result`, or the note an act `cutoff` leaves) and its text; a result too large to hold whole holds its head, and where the whole is
-/// kept, under Daoris's home.</summary>
-public sealed record Entry(int N, string Kind, string Text, bool Pinned = false, string? Kept = null)
+/// `message`, an act's `result`, or the note an act `cutoff` leaves) and its text. A large result holds its head and where the whole is kept under
+/// Daoris's home or why it could not be kept.</summary>
+public sealed record Entry(int N, string Kind, string Text, bool Pinned = false, string? Kept = null, string? NotKept = null)
 {
     public const string Instructions = "instructions", Brief = "brief", Said = "text", Message = "message", ActResult = "result", CutOff = "cutoff";
 }

@@ -70,7 +70,7 @@ slices.
        acting during an ask. Configuration reads the kernel's `gate.ask` and puts a full session's `config.ask@1` to
        the window.
   3. `act.outcome` is written, and the result becomes an entry. A large result is kept in a file through the Hal
-     service, and the entry holds its head and a reference.
+     service, and the entry holds its head and a reference or the reason the write failed.
 
   An act the driver could only see, not hold, gets its intent and outcome written after the fact, marked `seen`.
 - **The person's verbs.**
@@ -368,9 +368,10 @@ dies, stalls, hits a limit or speaks out of form).
      so the result is told once. A running turn also receives its door's result through `Result`. The provider holds
      its own.
    - **A large result.** An entry holds at most `Policy.Whole` characters of a result, 16,384 (`Policy.WholeResult`).
-     A longer one is kept whole in `results/<session>/<intent-seq>.txt` under Daoris's home, through the runtime's own write
-     lease on `results`, taken at its open as configuration takes its on `settings`, and its entry holds its first
-     16,384 characters and `kept`, that path. The run is given the whole. The file is written before the outcome.
+     Before writing the outcome the runtime tries to keep a longer result in `results/<session>/<intent-seq>.txt`
+     under Daoris's home, through its own write lease on `results`, taken at its open. The entry holds the head and
+     either the path in `kept` or Hal's reason in `notKept`. Either way the act settles and a running turn gets
+     the whole result.
      The fold keeps the intent's seq, so recovery can remove the file if the outcome never landed. The fold reads
      the record from its start at every open (E3) and the window watches every fact, so an entry's size is paid at
      each replay and by each watcher. One result should fill a small part of a window. 16,384 characters is about 4,000

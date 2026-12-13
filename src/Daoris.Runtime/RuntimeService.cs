@@ -9,7 +9,7 @@ namespace Daoris.Runtime;
 
 /// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27); how long a stop waits for
 /// its interrupted turn to end before the runtime ends it; and the most characters of an act's result its entry holds whole, past which the result is kept in
-/// a file and its entry holds its head, that many, and where it is kept (note 41 chose <see cref="WholeResult"/>).</summary>
+/// a file and its entry holds its head and the path or the reason the write failed (note 41 chose <see cref="WholeResult"/>).</summary>
 public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult)
 {
     public const int WholeResult = 16384;
@@ -223,15 +223,23 @@ public sealed class RuntimeService
     }
 
     /// <summary>A fact as it is written: an act's result longer than the policy holds whole kept whole in a file through the runtime's lease, its entry
-    /// holding its head and where it is kept; anything else as it is.</summary>
+    /// holding its head and the path or the reason the write failed. Other facts pass through unchanged.</summary>
     async Task<SessionFact> Kept(SessionFact fact)
     {
         if (fact is not SessionFact.ActEnded { Result: var result } ended || result.Text.Length <= policy.Whole) return fact;
         var path = $"{ended.Session}/{Table()[ended.Session].Open[ended.Act].Seq}.txt";
-        await results.CreateFolderAsync(ended.Session).ConfigureAwait(false);
-        await results.WriteWholeAsync(path, Encoding.UTF8.GetBytes(result.Text)).ConfigureAwait(false);
-        var head = char.IsHighSurrogate(result.Text[policy.Whole - 1]) ? policy.Whole - 1 : policy.Whole;
-        return ended with { Result = result with { Text = result.Text[..head], Kept = $"{Results}/{path}" } };
+        var length = char.IsHighSurrogate(result.Text[policy.Whole - 1]) ? policy.Whole - 1 : policy.Whole;
+        var head = result with { Text = result.Text[..length] };
+        try
+        {
+            await results.CreateFolderAsync(ended.Session).ConfigureAwait(false);
+            await results.WriteWholeAsync(path, Encoding.UTF8.GetBytes(result.Text)).ConfigureAwait(false);
+            return ended with { Result = head with { Kept = $"{Results}/{path}" } };
+        }
+        catch (HalFault fault)
+        {
+            return ended with { Result = head with { NotKept = fault.Message } };
+        }
     }
 
     /// <summary>An action the machine named, carried out.</summary>
