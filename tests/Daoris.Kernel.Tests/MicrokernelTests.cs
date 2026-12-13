@@ -322,6 +322,19 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task Replaying_a_watch_needs_no_reload_of_the_kernel()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var reader = kernel.Attach(kernel.Members[0]);
+        var fact = await reader.SendAdmittedAsync(Broadcast("work.opened@1"));
+        store.RefuseLoad = true;
+        await reader.DeclareAndJoinAsync("history", ["work.*"], fromStart: true);
+        Assert.Equal(fact.Seq, (await Next(reader)).Message.Seq);
+    }
+
+    [Fact]
     public async Task A_kernel_that_cannot_read_back_its_record_or_what_a_read_took_stops_and_every_send_and_read_learns_it()
     {
         foreach (var taken in new[] { false, true })
