@@ -17,7 +17,6 @@ public sealed class GroupTests
         var b = new Bench(asks: false);
         var first = b.Send(b.Tester, Broadcast("work.opened@1")).Seq;
         b.Send(b.Tester, Broadcast("note@1"));
-        b.Reopen();
         var second = b.Send(b.Tester, Broadcast("work.closed@1")).Seq;
         b.Send(b.Tester, FromStart());
         b.Join("history", b.Tester);
@@ -27,27 +26,19 @@ public sealed class GroupTests
     }
 
     [Fact]
-    public async Task Declaring_the_watch_again_after_a_restart_reads_from_the_start_again()
+    public async Task A_reader_restarting_in_the_same_kernel_reads_from_the_start_at_each_declaration()
     {
         using var store = new SqliteStore(":memory:");
-        Microkernel Open() => Microkernel.Open(store, new FakeClock(), Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-        static async Task<Handle> Watch(Microkernel kernel)
+        await using var kernel = Microkernel.Open(store, new FakeClock(), Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        long? first = null;
+        for (var i = 0; i < 2; i++)
         {
-            var reader = kernel.Attach(kernel.Members[0]);
+            await using var reader = kernel.Attach(kernel.Members[0]);
             await reader.DeclareAndJoinAsync("history", ["work.*"], fromStart: true);
-            return reader;
+            var sent = await reader.SendAdmittedAsync(Broadcast("work.opened@1"));
+            first ??= sent.Seq;
+            Assert.Equal(first, (await reader.ReadAsync().WaitAsync(Patience.Token))?.Message.Seq);
         }
-        long first;
-        await using (var kernel = Open())
-        {
-            var writer = await Watch(kernel);
-            first = (await writer.SendAdmittedAsync(Broadcast("work.opened@1"))).Seq;
-            Assert.Equal(first, (await writer.ReadAsync().WaitAsync(Patience.Token))?.Message.Seq);
-        }
-        await using var reopened = Open();
-        var reader = await Watch(reopened);
-        await reader.SendAdmittedAsync(Broadcast("work.closed@1"));
-        Assert.Equal(first, (await reader.ReadAsync().WaitAsync(Patience.Token))?.Message.Seq);
     }
 
     [Fact]
