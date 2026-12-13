@@ -51,13 +51,13 @@ sealed class Bench
 
     public Sent Send(long from, Message m) => Step(new Command.Send(from, m)).Sent!;
 
-    /// <summary>A command stepped now, what it writes kept.</summary>
-    public Outcome Step(Command c)
+    /// <summary>Steps one batch, keeps what it writes and returns the last command's outcome.</summary>
+    public Outcome Step(params Command[] batch)
     {
-        var o = Core.Step(S, c, Now);
-        All.Add(o.Changes);
+        var steps = batch.Select(c => Core.Step(S, c, Now)).ToList();
+        foreach (var step in steps) All.Add(step.Changes);
         if (S.Replaying.Count > 0) S.Replay(Load());
-        return o;
+        return steps[^1];
     }
 
     public void Pass(TimeSpan span)

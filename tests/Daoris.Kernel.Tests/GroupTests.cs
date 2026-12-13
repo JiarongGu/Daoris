@@ -42,6 +42,19 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void A_read_in_the_batch_declaring_a_watch_waits_for_the_earlier_broadcasts()
+    {
+        var b = new Bench(asks: false);
+        var first = b.Send(b.Tester, Broadcast("work.opened@1")).Seq;
+        b.Send(b.Tester, FromStart());
+        b.Join("history", b.Tester);
+        b.Read(b.Tester);
+        var read = b.Step(new Command.Send(b.Tester, FromStart()), new Command.Send(b.Tester, Broadcast("work.closed@1")), new Command.Read(b.Tester));
+        Assert.Null(read.Took);
+        Assert.Equal(first, b.Read(b.Tester)?.Seq);
+    }
+
+    [Fact]
     public void An_ordinary_watch_starts_at_the_end_and_cannot_change_to_read_from_the_start()
     {
         var b = new Bench();
