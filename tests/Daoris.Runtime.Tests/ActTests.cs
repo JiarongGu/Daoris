@@ -59,6 +59,19 @@ public sealed class ActTests
     }
 
     [Fact]
+    public async Task Done_after_a_denial_breaks_the_card_and_leaves_the_refusal_as_the_only_outcome()
+    {
+        var driver = new Scripted(Rig.Provider, breaks: Scripted.Defies, acts: [ActClass.Run]);
+        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "false")), drivers: driver);
+        var (id, _) = await rig.Start("build it");
+
+        var read = await rig.Until(Rig.Written(Closed, id));
+
+        Assert.Contains("card", Rig.Body(read[^1])["failed"]!.GetValue<string>());
+        Assert.Equal("refused", Rig.Body(read.Single(Rig.Written(ActOutcome, id)))["end"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task An_act_the_card_only_sees_is_written_marked_seen_with_its_outcome_and_is_never_put_to_the_gate()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Other]);

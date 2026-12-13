@@ -16,7 +16,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     string output = Scripted.Output, bool restrictable = true) : IDriver
 {
     public const string Said = "it is built", Result = "built, and the checks pass", Output = "it ran", NotReady = "not ready", Throws = "turn throws",
-        Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws";
+        Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal";
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
 
@@ -106,7 +106,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public Task Decide(ActId act, bool allow, string? reason, CancellationToken ct)
         {
             if (act.Run != run || act.Turn != running) return Task.CompletedTask;
-            if (allow) driver.Did(sink, act);
+            if (allow || breaks == Defies) driver.Did(sink, act);
             Play();
             return Task.CompletedTask;
         }
