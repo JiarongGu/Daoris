@@ -7,6 +7,8 @@ namespace Daoris.Runtime;
 /// waiting on the person, done, failed with its reason, or stopped.</summary>
 public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, Done, Failed, Stopped }
 
+public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent);
+
 /// <summary>A session as the fold of the facts written about it: its attempt and the consumer configuration opened for it, its role, its place and the cast
 /// its start asked, its state and why, whether a run of it is resident and the mark its run was opened with, its entries and those waiting as a turn's input,
 /// oldest first, its run, its turn and whether that turn is running, the acts it proposed that have no outcome yet, and the result it handed back.</summary>
@@ -28,7 +30,7 @@ public sealed record Session(string Id)
     public int Run { get; init; }
     public int Turn { get; init; }
     public bool Turning { get; init; }
-    public ImmutableDictionary<ActId, SessionFact.ActIntended> Open { get; init; } = ImmutableDictionary<ActId, SessionFact.ActIntended>.Empty;
+    public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
     public string? Why { get; init; }
 
@@ -38,7 +40,7 @@ public sealed record Session(string Id)
     /// close. An act is open from its intent until its outcome, whose result is an entry and which keeps a hand-back done as the session's result, which it
     /// closes with, or until it is cut off, its note an entry. The state is what `session.state` last told; no other fact moves it. A session closed that
     /// never opened (its prepare refused) is the closing's. Live text passes by.</summary>
-    public static Session Fold(Session? was, SessionFact fact) => (was, fact) switch
+    public static Session Fold(Session? was, SessionFact fact, long seq = 0) => (was, fact) switch
     {
         (_, SessionFact.Opened o) => (was ?? new(o.Session)) with
         {
@@ -50,11 +52,11 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Mark = r.Mark },
         ({ } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input) },
-        ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, i) },
+        ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded o) => s with
         {
             Open = s.Open.Remove(o.Act), Entries = s.Entries.Add(o.Result),
-            Result = o.End == ActEnd.Done && s.Open[o.Act] is { Door: HandBack } act ? act.Input : s.Result,
+            Result = o.End == ActEnd.Done && s.Open[o.Act].Intent is { Door: HandBack } act ? act.Input : s.Result,
         },
         ({ } s, SessionFact.CutOff c) => s with { Open = s.Open.Remove(c.Act), Entries = s.Entries.Add(c.Note) },
         ({ } s, SessionFact.TurnEnded) => s with { Turning = false },

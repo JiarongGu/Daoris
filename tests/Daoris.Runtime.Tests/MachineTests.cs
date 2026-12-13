@@ -83,7 +83,7 @@ public sealed class MachineTests
             Turn = 1, Turning = now is Working or Acting || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, "", Pinned: true), new Entry(2, Entry.Brief, "build it", Pinned: true)],
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
-            Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act),
+            Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
             : words.Contains("holding-resume") ? new Verb.Resume() : null;

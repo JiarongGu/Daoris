@@ -43,7 +43,7 @@ public abstract record Do
     public sealed record Turn(int Number, Entry Input) : Do;
     public sealed record Say(int Running, Entry Message) : Do;
     public sealed record Interrupt(int Running, bool Bounded = false) : Do;
-    public sealed record Publish(SessionFact.ActIntended Intent) : Do;
+    public sealed record Publish(ActId Act) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close : Do;
@@ -93,7 +93,7 @@ public static class Machine
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
-        ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Door: null }
+        ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
             ? Outcome(at, d.Act, ActEnd.Done, d.Result)
             : Fail(at, held, $"the driver broke its card by reporting ActDone for {d.Act.Id} in run {d.Act.Run}, turn {d.Act.Turn}, with no such act of its own open"),
         ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
@@ -115,7 +115,7 @@ public static class Machine
         (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, new Entry(s.Entries.Count + 1, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null)),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
-        (_, Verb.Stop) when s.Open.Values.Any(i => i.Door == Session.HandBack) => Refused("it is handing back"),
+        (_, Verb.Stop) when s.Open.Values.Any(i => i.Intent.Door == Session.HandBack) => Refused("it is handing back"),
         (Queued, Verb.Stop) => Moved(s, Stopped, new Do.Release(), new Do.Answer()),
         (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close()),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
@@ -138,7 +138,7 @@ public static class Machine
             (Stopped, SessionFact.TurnEnded) => new([fact], [new Do.Close()]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)], [.. Release(s, held is Verb.Stop)]),
             (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
-            (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(s, after), i.Caught == Catch.Decided ? [new Do.Publish(i)] : []),
+            (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(s, after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
             (_, SessionFact.CutOff) => Write(s, [fact], Acted(s, after), []),
             (Stopped, _) => new([fact], []),
             (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered) => after.Waiting.IsEmpty
@@ -152,9 +152,9 @@ public static class Machine
 
     static Step Published(Session s, ActId act, Answer answer)
     {
-        if (!s.Open.TryGetValue(act, out var intent)) return Nothing;
+        if (!s.Open.TryGetValue(act, out var open)) return Nothing;
         var current = s.State != Stopped && s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
-        if (intent.Door is null)
+        if (open.Intent.Door is null)
         {
             if (s.State == Stopped || answer.Word == Kinds.Ended) return Nothing;
             if (!current) return Then(s, null, Cut(s, act));
@@ -192,12 +192,12 @@ public static class Machine
         if (!s.Resident) yield break;
         yield return report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime");
         var offset = 0;
-        foreach (var act in s.Open.Values.Where(i => i.Door is null).Select(i => i.Act).OrderBy(a => a.Turn).ThenBy(a => a.Id, StringComparer.Ordinal))
-            yield return Cut(s, act, offset++);
+        foreach (var open in s.Open.Values.Where(i => i.Intent.Door is null).OrderBy(i => i.Seq))
+            yield return Cut(s, open.Intent.Act, offset++);
     }
 
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
-    static Do[] Release(Session s, bool stop) => s.Open.Values.Any(i => i.Door is not null) ? [new Do.Leave()] : [new Do.Release(), .. Answered(stop)];
+    static Do[] Release(Session s, bool stop) => s.Open.Values.Any(i => i.Intent.Door is not null) ? [new Do.Leave()] : [new Do.Release(), .. Answered(stop)];
 
     static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null) => new(
         [.. Closed(s, report), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],

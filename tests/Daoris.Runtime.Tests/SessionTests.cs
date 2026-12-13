@@ -47,7 +47,7 @@ public sealed class SessionTests
             _ => new SessionFact.RunClosed("s", 1, "closed"),
         };
 
-        var session = facts.Split(' ').Select(Of).Aggregate((Session?)null, Session.Fold)!;
+        var session = facts.Split(' ').Select(Of).Aggregate((Session?)null, (s, fact) => Session.Fold(s, fact))!;
 
         var keys = kept.Split(' ').Select(k => k.Split('=')[0]).ToList();
         Assert.Equal(kept.Split(' '), keys.Select(k => $"{k}=" + k switch

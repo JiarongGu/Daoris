@@ -364,10 +364,10 @@ dies, stalls, hits a limit or speaks out of form).
    - **The outcome carries its result as an entry** (`result`), which the fold adds to the session's entries: one fact,
      so the result is told once. A door's result is also given to the run (`Result`); the provider holds its own.
    - **A large result.** An entry holds at most `Policy.Whole` characters of a result, 16,384 (`Policy.WholeResult`).
-     A longer one is kept whole in `results/<session>/<entry>.txt` under Daoris's home, through the runtime's own write
+     A longer one is kept whole in `results/<session>/<intent-seq>.txt` under Daoris's home, through the runtime's own write
      lease on `results`, taken at its open as configuration takes its on `settings`, and its entry holds its first
-     16,384 characters and `kept`, that path. The run is given the whole. The keeping is done as the outcome is
-     written, since it changes where the text lives and not what happened. Why the number: the fold reads the record
+     16,384 characters and `kept`, that path. The run is given the whole. The file is written before the outcome.
+     The fold keeps the intent's seq, so recovery can remove the file if the outcome never landed. Why the number: the fold reads the record
      from its start at every open (E3) and the window watches every fact, so an entry's size is paid at each replay
      and by each watcher; and one result should fill a small part of a window, and 16,384 characters is about 4,000
      tokens, a fiftieth of a 200,000-token window. Below it a result is held whole, needing no second read. Characters,

@@ -45,7 +45,7 @@ public sealed class RuntimeService
     /// the permission.</summary>
     public static string Own(ActClass of) => $"act.own.{of.ToString().ToLowerInvariant()}@1";
 
-    /// <summary>The folder under Daoris's home where results too large for their entries are kept, each as `results/session/entry.txt`.</summary>
+    /// <summary>The folder under Daoris's home where results too large for their entries are kept, each as `results/session/intent-seq.txt`.</summary>
     public const string Results = "results";
 
     /// <summary>The door `hand_back`'s request, its body the result.</summary>
@@ -189,7 +189,7 @@ public sealed class RuntimeService
     {
         if (item is Do first)
         {
-            await CarryAsync(id, life, first, []).ConfigureAwait(false);
+            await CarryAsync(id, life, first).ConfigureAwait(false);
             return;
         }
         var s = Table().GetValueOrDefault(id);
@@ -215,10 +215,12 @@ public sealed class RuntimeService
         };
         var step = Machine.On(s, life.InHand?.Verb, input, life.Driver?.Describe().MidTurn ?? false);
         long? re = item is Input.Published published ? published.Answer.Seq : null;
-        Dictionary<SessionFact, long> seqs = [];
         foreach (var fact in step.Written)
-            seqs[fact] = (await Write(await Kept(fact).ConfigureAwait(false), seqs.Count == 0 ? re : null).ConfigureAwait(false)).Seq;
-        foreach (var action in step.Then) await CarryAsync(id, life, action, seqs).ConfigureAwait(false);
+        {
+            await Write(await Kept(fact).ConfigureAwait(false), re).ConfigureAwait(false);
+            re = null;
+        }
+        foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
     }
 
     /// <summary>A fact as it is written: an act's result longer than the policy holds whole kept whole in a file through the runtime's lease, its entry
@@ -226,7 +228,7 @@ public sealed class RuntimeService
     async Task<SessionFact> Kept(SessionFact fact)
     {
         if (fact is not SessionFact.ActEnded { Result: var result } ended || result.Text.Length <= policy.Whole) return fact;
-        var path = $"{ended.Session}/{result.N}.txt";
+        var path = $"{ended.Session}/{Table()[ended.Session].Open[ended.Act].Seq}.txt";
         await results.CreateFolderAsync(ended.Session).ConfigureAwait(false);
         await results.WriteWholeAsync(path, Encoding.UTF8.GetBytes(result.Text)).ConfigureAwait(false);
         var head = char.IsHighSurrogate(result.Text[policy.Whole - 1]) ? policy.Whole - 1 : policy.Whole;
@@ -234,7 +236,7 @@ public sealed class RuntimeService
     }
 
     /// <summary>An action the machine named, carried out.</summary>
-    async Task CarryAsync(string id, Life life, Do action, Dictionary<SessionFact, long> seqs)
+    async Task CarryAsync(string id, Life life, Do action)
     {
         switch (action)
         {
@@ -267,8 +269,8 @@ public sealed class RuntimeService
                 if (i.Bounded) life.Current.Bound(policy.Ending, clock);
                 break;
             case Do.Publish p:
-                var (publishing, agent, act) = (life.Current!, life.Agent!, Publication(id, p.Intent, seqs[p.Intent]));
-                publishing.Await(async ct => new Input.Published(p.Intent.Act, await agent.CallAsync(act, cancel: act.Request ? life.Token : ct).ConfigureAwait(false)));
+                var (publishing, agent, act) = (life.Current!, life.Agent!, Publication(Table()[id].Open[p.Act]));
+                publishing.Await(async ct => new Input.Published(p.Act, await agent.CallAsync(act, cancel: act.Request ? life.Token : ct).ConfigureAwait(false)));
                 break;
             case Do.Decide d:
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
@@ -317,16 +319,15 @@ public sealed class RuntimeService
     /// <summary>An act as the session's consumer publishes it for the gate to judge, following from its intent: for one of Daoris's doors the door's request,
     /// which the door's service takes; for one of the provider's own the message of its class, which nobody takes. Its answer is waited for beside the
     /// session's verbs. A door's request lives with the attempt, the provider's own with the run.</summary>
-    Message Publication(string id, SessionFact.ActIntended intent, long seq) => intent.Door is { } door
-        ? new Message(Act(door), id) { Request = true, Deadline = clock.GetUtcNow() + lease, Re = seq, Body = intent.Input }
-        : new Message(Own(intent.Class), id) { Re = seq, Body = intent.Input };
+    Message Publication(OpenAct open) => open.Intent.Door is { } door
+        ? new Message(Act(door), open.Intent.Session) { Request = true, Deadline = clock.GetUtcNow() + lease, Re = open.Seq, Body = open.Intent.Input }
+        : new Message(Own(open.Intent.Class), open.Intent.Session) { Re = open.Seq, Body = open.Intent.Input };
 
     /// <summary>A fact written, then folded into the table.</summary>
-    async Task<Sent> Write(SessionFact fact, long? re = null)
+    async Task Write(SessionFact fact, long? re)
     {
         var sent = await handle.SendAdmittedAsync(fact.ToMessage(re)).ConfigureAwait(false);
-        lock (gate) table = table.SetItem(fact.Session, Session.Fold(table.GetValueOrDefault(fact.Session), fact));
-        return sent;
+        lock (gate) table = table.SetItem(fact.Session, Session.Fold(table.GetValueOrDefault(fact.Session), fact, sent.Seq));
     }
 
     ImmutableDictionary<string, Session> Table()
