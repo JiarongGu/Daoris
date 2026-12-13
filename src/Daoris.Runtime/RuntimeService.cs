@@ -77,11 +77,13 @@ public sealed class RuntimeService
         stop.Dispose();
     }
 
-    /// <summary>A start, answered at once with the session's id, the seq of the start itself; the session then lives beside the loop.</summary>
+    /// <summary>A start, answered at once with the session's id, the seq of the start itself; the session then lives beside the loop, once the answer is
+    /// admitted: a start withdrawn or whose take lapsed is neither prepared nor run.</summary>
     async Task StartAsync(Read read)
     {
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
-        await handle.Acknowledge(read.Receipt, new Message(Started, id) { Attrs = Attrs.None.With("session", id) }).ConfigureAwait(false);
+        var answered = await handle.Acknowledge(read.Receipt, new Message(Started, id) { Attrs = Attrs.None.With("session", id) }).ConfigureAwait(false);
+        if (answered.Verdict != Verdict.Admitted) return;
         lives.RemoveAll(t => t.IsCompleted);
         lives.Add(LiveAsync(id, read.Message.Message));
     }
