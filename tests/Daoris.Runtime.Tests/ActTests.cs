@@ -35,7 +35,7 @@ public sealed class ActTests
     }
 
     [Fact]
-    public async Task An_answer_after_an_interrupt_cuts_off_its_own_act_even_when_the_next_turn_reuses_the_id()
+    public async Task An_interrupt_cuts_off_its_own_act_before_an_answer_even_when_the_next_turn_reuses_the_id()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
         await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "ask")), drivers: driver);
@@ -43,13 +43,11 @@ public sealed class ActTests
         var first = await rig.Asked();
         await rig.Call(Interrupt, id);
         await rig.Call(Say, id, "go on");
-        await rig.Until(m => Rig.Written(ActIntent, id)(m) && m.Seq > first.Message.Seq);
+        var next = await rig.Until(m => Rig.Written(ActIntent, id)(m) && m.Seq > first.Message.Seq);
+        Assert.Equal(1, Rig.Body(next.Single(Rig.Written(ActCutOff, id)))["act"]!["turn"]!.GetValue<int>());
 
         await rig.Answer(first, "once");
 
-        var settled = (await rig.Until(m => m.Message.Kind is ActCutOff or ActOutcome))[^1];
-        Assert.Equal(ActCutOff, settled.Message.Kind);
-        Assert.Equal(1, Rig.Body(settled)["act"]!["turn"]!.GetValue<int>());
         await rig.Answer(await rig.Asked(first.Message.Seq), "once");
         var done = (await rig.Until(Rig.Written(ActOutcome, id)))[^1];
         Assert.Equal(2, Rig.Body(done)["act"]!["turn"]!.GetValue<int>());
@@ -158,7 +156,7 @@ public sealed class ActTests
         var act = Rig.Body(record.Single(Rig.Written(ActIntent, id)))["act"]!;
         Assert.Equal((CarriedOut, act.ToJsonString(), Entry.CutOff),
             (answer.Reply?.Message.Kind, Rig.Body(cut)["act"]!.ToJsonString(), Rig.Body(cut)["note"]!["kind"]!.GetValue<string>()));
-        Assert.True(record.Single(Rig.Written(RunClosed, id)).Seq < cut.Seq && cut.Seq < answer.Reply!.Seq);
+        Assert.True(cut.Seq < record.Single(Rig.Written(RunClosed, id)).Seq && cut.Seq < answer.Reply!.Seq);
         Assert.Empty(driver.Happened);
     }
 

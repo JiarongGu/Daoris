@@ -51,7 +51,7 @@ public sealed class MachineTests
     [InlineData("Acting o-open", "allowed", "Acting", "/ decide:allow")]
     [InlineData("Stopped turning holding-stop o-open", "allowed", "Stopped", "/")]
     [InlineData("Acting o-open", "withdrawn", "Acting", "/")]
-    [InlineData("WaitingOnPerson o-open", "refused", "WaitingOnPerson", "act.cutoff /")]
+    [InlineData("Acting a-open o-open holding-interrupt", "turn ended", "WaitingOnPerson", "turn.ended act.cutoff session.state / answer")]
     [InlineData("Acting o-open", "refused", "Working", "act.outcome:refused session.state / decide:refuse")]
     [InlineData("Acting o-open", "done", "Working", "act.outcome:done session.state /")]
     [InlineData("Stopped holding-stop o-open", "run closed", "Stopped", "run.closed act.cutoff / release answer")]
