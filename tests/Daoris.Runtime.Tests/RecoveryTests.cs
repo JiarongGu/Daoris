@@ -1,4 +1,5 @@
 using Daoris.Configuration;
+using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
@@ -80,6 +81,24 @@ public sealed class RecoveryTests
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         Assert.Equal([("partial", "still working"), (Entry.CutOff, Machine.CutOffNote)], runs[1].Start.Window.TakeLast(2).Select(e => (e.Kind, e.Text)));
         Assert.Equal("continue", driver.Turns.Last().Input.Kind);
+    }
+
+    [Fact]
+    public async Task A_hand_back_landing_in_backoff_closes_the_session_before_its_consumer_ends()
+    {
+        IRunSink? run = null;
+        await using var rig = await Rig.Open(Policy, new Scripted(Rig.Provider, opened: (_, sink) => run = sink));
+        rig.Store.Taken = take =>
+        {
+            if (take.Taker == rig.Runtime && rig.Store.Get(take.Seq)!.Message.Kind == HandBack) run!.Report(new Report.RunEnded(Scripted.Fell));
+        };
+        var (id, _) = await rig.Start("build it");
+        var read = await rig.Until(Rig.Written(ActOutcome, id));
+        Assert.True(read.Single(Rig.Written(RunClosed, id)).Seq < read[^1].Seq);
+        Assert.Contains("it is done", (await rig.Call(Stop, id)).Reply!.Message.Text);
+        var consumer = Value.Of(Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>());
+        var released = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == consumer);
+        Assert.Equal(Scripted.Result, Rig.Body(released.Single(Rig.Written(Closed, id)))["result"]!.GetValue<string>());
     }
 
     [Fact]

@@ -142,8 +142,7 @@ public static class Machine
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
-            (_, SessionFact.TurnEnded) when after.Result is { } result => Write(s, [fact, .. cuts, new SessionFact.Closed(s.Id, result)], Done, [new Do.Close(),
-                .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : answering]),
+            (_, SessionFact.TurnEnded) when after.Result is not null => HandedBack(after, held, [fact, .. cuts]),
             (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close()]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
                 [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held)]),
@@ -181,7 +180,7 @@ public static class Machine
         if (s.PendingBrief is { } brief)
             foreach (var entry in FirstEntries(s.Id, brief).Skip(s.Entries.Count)) Add(entry);
         if (s.PendingFailure is { } why) Add(last = new SessionFact.Closed(s.Id, Failed: why));
-        if (last is not SessionFact.Closed && s.Result is { } result && s.State is Working or Acting) Add(last = new SessionFact.Closed(s.Id, result));
+        if (last is not SessionFact.Closed && s.Result is { } result && s.State is not (Done or Failed)) Add(last = new SessionFact.Closed(s.Id, result));
         var state = last switch
         {
             SessionFact.Closed c => c.Failed is null ? Done : Failed,
@@ -244,9 +243,16 @@ public static class Machine
     {
         var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text));
         var after = Session.Fold(s, fact);
+        if (!after.Turning && s.Result is null && after.Result is not null && s.State is not (Done or Failed))
+            return HandedBack(after, held, [fact]);
         if (!after.Resident && after.Open.IsEmpty && after.State is Stopped or Done or Failed) then = Release(after, held);
         return Write(s, [fact], Acted(after), then);
     }
+
+    static Step HandedBack(Session s, Verb? held, SessionFact[] facts) =>
+        Write(s, [.. facts, new SessionFact.Closed(s.Id, s.Result)], Done,
+            [.. s.Resident ? [new Do.Close()] : Release(s),
+                .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Answered(held is Verb.Interrupt)]);
 
     /// <summary>The state an act's intent or outcome leaves: working, an act open, is acting, and acting, none open, working; any other state stays.</summary>
     static SessionState Acted(Session after) => after.State switch

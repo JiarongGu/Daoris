@@ -114,13 +114,15 @@ slices.
   and closes the run with its reason. Acts on Daoris's doors go on. Their outcomes still land as entries, even
   during back-off. The attempt keeps its consumer and gives up the run's place. After the policy's back-off the
   session seeks a place again and opens a new run with `continue`. Past the retries it fails with the last run's
-  reason. A hand-back already landed wins, and a stop in hand stays a stop.
+  reason. A hand-back already landed wins, and a stop in hand stays a stop. A hand-back that lands with no
+  turn running closes the session at once with its result, even during back-off.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
   - Every consumer lived one kernel run (D26), so no session holds one now. The kernel ended their requests.
   - For each resident session the runtime writes `run.closed` with reason `lost`. The scripted driver starts no
     program. Ending the program tree named in `run.opened` through Hal comes with the first real driver (slice 6).
-  - The runtime cuts off every open intent, including a door's and one left after a run closed. It never publishes
-    one again. All sessions' cut-offs are written before any run reopens.
+  - The runtime cuts off open intents, including a door's and one left after a run closed, except for
+    `helper.start` whose child supplies its outcome. It never publishes one again. All sessions' cut-offs
+    are written before any run reopens.
   - Working and acting sessions prepare attempt n+1 and reopen with `continue`. Starting and queued sessions
     keep the input waiting for them. A session waiting on the person prepares only at the next `say` and starts
     its turn with that message. Stopped, done and failed sessions stay so.
@@ -286,8 +288,8 @@ dies, stalls, hits a limit or speaks out of form).
      follows from that request. The gate's decision is the first the record takes about the request. A refusal, the
      gate's or the door service's, is the act's result.
    - The end, in order: the hand-back's outcome, its result given to the run, `turn.ended`, `session.closed`, the run
-     closed and `run.closed`, then configuration's release. The session closes at its turn's end, so no turn is left
-     without its end.
+     closed and `run.closed`, then configuration's release. If the turn ended before the outcome, the outcome
+     closes the session. No turn is left without its end.
    - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out.
    - Left out of the driver interface until a slice needs them: `IMachine` and the other reports (slice 2 added `Say`,
      `Interrupt`, the card's `MidTurn` and the report `Partial`; slice 3 `Decide`, the card's `Restrictable`, `Catches` and
