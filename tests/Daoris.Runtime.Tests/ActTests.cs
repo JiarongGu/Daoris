@@ -93,9 +93,11 @@ public sealed class ActTests
         await using var rig = await Rig.Open(new Policy(4, Rig.Ending, Whole: 8), new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run], output: whole));
         var (id, _) = await rig.Start("build it");
 
-        var result = Rig.Body((await rig.Until(Rig.Written(ActOutcome, id)))[^1])["result"]!;
+        var read = await rig.Until(Rig.Written(ActOutcome, id));
+        var result = Rig.Body(read[^1])["result"]!;
 
         Assert.Equal(whole[..8], result["text"]!.GetValue<string>());
+        Assert.Equal($"{Results}/{id}/{read.Single(Rig.Written(ActIntent, id)).Seq}.txt", result["kept"]!.GetValue<string>());
         Assert.Equal(whole, Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / result["kept"]!.GetValue<string>()))!));
     }
 
