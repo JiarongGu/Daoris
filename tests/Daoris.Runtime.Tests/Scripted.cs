@@ -9,11 +9,12 @@ namespace Daoris.Runtime.Tests;
 /// it only sees happens as it is proposed; either, once it happened, is reported done with its result. A stall given holds each turn after what ran, as a
 /// provider still at work does, and an interrupt of the running turn ends it there.</summary>
 sealed class Scripted(string provider, Task? stall = null, string? breaks = null, bool handsBack = true, bool midTurn = false, ActClass[]? acts = null,
-    string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null, Task? launch = null) : IDriver
+    string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null, Task? launch = null,
+    bool resumes = false, bool plain = false) : IDriver
 {
     public const string Said = "it is built", Result = "built, and the checks pass", Output = "it ran", NotReady = "not ready", Throws = "turn throws",
         Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal",
-        Unfinished = "no outcome for the brief's own act";
+        Unfinished = "no outcome for the brief's own act", RefusesMark = "mark refused";
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
 
@@ -22,6 +23,8 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public Card Describe() => new(provider)
     {
+        Models = [new(Ran.Model!, 200_000), new("asked", 32_000), new("model-asked", 16_000), new("small", 12)],
+        Resumes = resumes, Seeding = plain ? Seeding.Plain : Seeding.Native,
         MidTurn = midTurn, Restrictable = restrictable,
         Catches = ImmutableDictionary.CreateRange(new Dictionary<ActClass, Catch>
         {
@@ -33,6 +36,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     readonly TaskCompletionSource interrupted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public Task Interrupted => interrupted.Task;
+    public ConcurrentQueue<RunStart> Starts { get; } = new();
     public ConcurrentQueue<(Entry Input, CancellationToken Token)> Turns { get; } = new();
     public ConcurrentQueue<Entry> Heard { get; } = new();
     public ConcurrentQueue<ActId> Happened { get; } = new();
@@ -47,6 +51,8 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public async Task<IRun> Open(RunStart start, IRunSink sink, CancellationToken ct)
     {
+        Starts.Enqueue(start);
+        if (start.Mark is not null && breaks == RefusesMark) throw new MarkRefusedException();
         var run = new Run(this, start.Run, sink, stall, breaks);
         opened?.Invoke(start, run);
         if (launch is not null) await launch.WaitAsync(ct).WaitAsync(Patience.Token);
@@ -54,7 +60,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         return run;
     }
 
-    Report[] Script(int run, int turn) => [.. Parts.Select(p => new Report.Partial(p)), new Report.Text(Said),
+    Report[] Script(int run, int turn) => [.. Parts.Select(p => new Report.Partial(p)), new Report.Text(Said, Tokens: 7),
         .. (acts ?? []).Select((c, i) => new Report.ActProposed(new(run, turn, $"own-{i + 1}"), c, null, $"{c} it")),
         .. handsBack ? [new Report.ActProposed(new(run, turn, "act-1"), ActClass.Door, Session.HandBack, Result)] : Array.Empty<Report>()];
 

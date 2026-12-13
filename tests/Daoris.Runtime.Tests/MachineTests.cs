@@ -97,7 +97,7 @@ public sealed class MachineTests
             State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident,
             Run = words.Contains("second-run") ? 2 : resident || words.Contains("after-cut") ? 1 : 0,
             Turn = 1, Turning = now is Working or Acting && !words.Contains("between") || words.Contains("turning"), Role = "builder", Place = new Place("w"),
-            Entries = [new Entry(1, Entry.Instructions, "", Pinned: true), new Entry(2, Entry.Brief, "build it", Pinned: true)],
+            Entries = [new Entry(1, Entry.Instructions, ""), new Entry(2, Entry.Brief, "build it")],
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
             Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
@@ -128,7 +128,7 @@ public sealed class MachineTests
             "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null)),
             _ => new Input.FromRun(1, happened switch
             {
-                "run opened" => new SessionFact.RunOpened("s", 1, "p", "m"),
+                "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, [], 100, 0),
                 "text" => new Report.Text("it is built"),
                 "intent" => Intent,
                 "seen intent" => Own with { Caught = Catch.Seen },
