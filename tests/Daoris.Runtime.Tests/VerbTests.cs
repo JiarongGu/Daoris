@@ -166,13 +166,14 @@ public sealed class VerbTests
     [Theory]
     [InlineData("its session's life", Interrupt, "no turn of it is running")]
     [InlineData("no life", Stop, "it names no session")]
-    public async Task A_verb_its_sessions_state_does_not_allow_is_refused_with_the_sentence_why_through(string route, string verb, string why)
+    [InlineData("no life", Context, "it names no session")]
+    public async Task An_invalid_request_is_refused_with_the_sentence_why(string route, string kind, string why)
     {
         await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
 
-        var answer = await rig.Call(verb, route == "no life" ? "nobody" : id);
+        var answer = await rig.Call(kind, route == "no life" ? "nobody" : id);
 
         Assert.Equal(Refused, answer.Reply?.Message.Kind);
         Assert.Contains(why, answer.Reply!.Message.Text);

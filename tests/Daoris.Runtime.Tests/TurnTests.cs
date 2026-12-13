@@ -117,6 +117,7 @@ public sealed class TurnTests
     [Theory]
     [InlineData("a cast with no provider", Opened + " " + Entered + " " + Entered + " " + Closed, "no provider is cast for it")]
     [InlineData("an unknown driver", Opened + " " + Entered + " " + Entered + " " + Closed, "no driver serves the provider nobody")]
+    [InlineData("unknown model", Opened + " " + Entered + " " + Entered + " " + Closed, "no window for model missing")]
     [InlineData("a refused prepare", Closed, "its place names both a repository and a room")]
     [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + Closed, "its run's first report was not Ready")]
     [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + TurnEnded + " " + RunClosed + " " + Closed, Scripted.Fell)]
@@ -126,8 +127,13 @@ public sealed class TurnTests
         await using var rig = await Rig.Open(Rig.Machine(restricted: failure == Restricted), drivers: new Scripted(Rig.Provider, breaks: failure,
             restrictable: failure != Restricted));
 
-        var (id, _) = await rig.Start("build it", failure switch { "a cast with no provider" => new Cast(Model: "m"), "an unknown driver" => new Cast("nobody"), _ => null },
-            both: failure == "a refused prepare");
+        var (id, _) = await rig.Start("build it", failure switch
+        {
+            "a cast with no provider" => new Cast(Model: "m"),
+            "an unknown driver" => new Cast("nobody"),
+            "unknown model" => new Cast(Rig.Provider, "missing"),
+            _ => null,
+        }, both: failure == "a refused prepare");
 
         var facts = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Subject == id && m.Message.Kind is not (Became or Requested)).ToList();
         Assert.Equal(written.Split(' '), facts.Select(m => m.Message.Kind));
