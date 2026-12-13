@@ -1,0 +1,101 @@
+using System.Text.Json;
+using Daoris.Configuration;
+using Daoris.Kernel;
+using Xunit;
+using static Daoris.Runtime.RuntimeService;
+
+namespace Daoris.Runtime.Tests;
+
+public sealed class TurnTests
+{
+    [Fact]
+    public async Task A_start_is_answered_with_the_sessions_id_before_configuration_is_asked_to_prepare_it()
+    {
+        await using var rig = await Rig.Open();
+
+        var (id, answer) = await rig.Start("build it");
+
+        await rig.Until(Rig.Written(Opened, id));
+        var prepare = Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Prepare);
+        Assert.Equal((Value.Of(id), true), (prepare.Message.Attrs["session"], answer.Seq < prepare.Seq));
+    }
+
+    [Fact]
+    public async Task One_turn_is_on_the_record_in_order_the_entries_then_its_end_with_what_actually_ran()
+    {
+        var driver = new Scripted(Rig.Provider);
+        await using var rig = await Rig.Open(drivers: driver);
+        var asked = new Cast(Rig.Provider, "model-asked");
+
+        var (id, _) = await rig.Start("build it", asked);
+
+        var written = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime).ToList();
+        Assert.Equal([Opened, Entered, Entered, RunOpened, TurnStarted, Entered, ActIntent, ActOutcome, TurnEnded, Closed], written.Select(m => m.Message.Kind));
+        var entries = written.Where(m => m.Message.Kind == Entered).Select(m => Rig.Body(m)["entry"]!).ToList();
+        Assert.Equal([(Entry.Instructions, 1), (Entry.Brief, 2), (Entry.Said, 3)], entries.Select(e => (e["kind"]!.GetValue<string>(), e["n"]!.GetValue<int>())));
+        Assert.Equal(["build it", Scripted.Said], entries.Skip(1).Select(e => e["text"]!.GetValue<string>()));
+        Assert.Equal(2, Rig.Body(written.Single(m => m.Message.Kind == TurnStarted))["input"]!.GetValue<int>());
+        Assert.Equal(asked, Rig.Body(written[0])["cast"].Deserialize<Cast>(JsonSerializerOptions.Web));
+        Assert.Equal(driver.Ran, Rig.Body(written.Single(m => m.Message.Kind == TurnEnded))["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public async Task The_hand_back_closes_the_session_with_its_result_which_its_starter_reads_by_the_sessions_id()
+    {
+        await using var rig = await Rig.Open();
+
+        var (id, _) = await rig.Start("build it");
+
+        var closed = (await rig.Until(Rig.Written(Closed, id)))[^1];
+        Assert.Equal(Scripted.Result, Rig.Body(closed)["result"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_closed_session_is_released_its_consumer_ending_once_its_run_closed()
+    {
+        await using var rig = await Rig.Open();
+        var (id, _) = await rig.Start("build it");
+        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
+
+        var read = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
+
+        var release = Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Release);
+        Assert.Equal((Value.Of(id), Value.Of(1)), (release.Message.Attrs["session"], release.Message.Attrs["attempt"]));
+        Assert.True(read.Single(Rig.Written(RunClosed, id)).Seq < release.Seq && release.Seq < read[^1].Seq);
+    }
+
+    [Fact]
+    public async Task An_acts_intent_is_on_the_record_before_its_decision_and_its_decision_before_its_outcome()
+    {
+        await using var rig = await Rig.Open();
+        var (id, _) = await rig.Start("build it");
+        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
+
+        var read = await rig.Until(Rig.Written(ActOutcome, id));
+
+        var (intent, act, outcome) = (read.Single(Rig.Written(ActIntent, id)), read.Single(Rig.Written(HandBack, id)), read[^1]);
+        Assert.Equal((consumer, "allowed"), (act.From, Assert.Single(rig.Decisions, d => d.Seq == act.Seq).Outcome));
+        Assert.Equal((intent.Seq, act.Seq), (act.Message.Re, outcome.Message.Re));
+        Assert.True(intent.Seq < act.Seq && act.Seq < outcome.Seq);
+    }
+
+    [Fact]
+    public async Task Past_the_policys_resident_runs_a_session_opens_its_run_once_one_closes_first_in_first_out()
+    {
+        var hold = new TaskCompletionSource();
+        await using var rig = await Rig.Open(new Policy(Resident: 1), new Scripted("held", hold.Task), new Scripted(Rig.Provider));
+        var (first, _) = await rig.Start("first", new Cast("held"));
+        await rig.Until(Rig.Written(TurnStarted, first));
+        var (second, _) = await rig.Start("second");
+        await rig.Until(m => Rig.Written(Entered, second)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Brief);
+        var (third, _) = await rig.Start("third");
+        await rig.Until(m => Rig.Written(Entered, third)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Brief);
+
+        hold.SetResult();
+
+        await rig.Until(Rig.Written(Closed, second));
+        await rig.Until(Rig.Written(Closed, third));
+        Assert.Equal([(first, RunOpened), (first, RunClosed), (second, RunOpened), (second, RunClosed), (third, RunOpened), (third, RunClosed)],
+            rig.Record().Where(m => m.Message.Kind is RunOpened or RunClosed).Select(m => (m.Message.Subject, m.Message.Kind)));
+    }
+}

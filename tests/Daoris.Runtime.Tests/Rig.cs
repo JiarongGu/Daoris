@@ -1,0 +1,124 @@
+using System.Collections.Concurrent;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Daoris.Configuration;
+using Daoris.Hal;
+using Daoris.Hal.Service;
+using Daoris.Kernel;
+using Daoris.Testing;
+using Xunit.Sdk;
+
+namespace Daoris.Runtime.Tests;
+
+/// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the window's entry (the
+/// surface, not built), whose messages pass as a member's do; the members attached in the charter's order, as the surface attaches them: the Hal service over
+/// the platform's stand-ins, configuration over Daoris's home in them, whose machine settings cast the scripted provider, and the runtime with the drivers
+/// given. The window watches what the runtime writes, the acts and the consumers' ends.</summary>
+sealed class Rig : IAsyncDisposable
+{
+    public const string Provider = "scripted";
+    const string Home = "/daoris", Watching = "window.watch";
+
+    static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "window")],
+        [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("window"))]))]);
+
+    readonly List<Task> runs = [];
+    readonly FakeClock clock = new();
+    readonly Recorded store = new(new SqliteStore(":memory:"));
+    readonly Microkernel kernel;
+    readonly Handle hal, config, runtime;
+
+    Rig()
+    {
+        kernel = Microkernel.Open(store, clock, Charter, FakeClock.Retry, FakeClock.Lease);
+        (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
+            kernel.Attach(kernel.Members[3]));
+    }
+
+    /// <summary>The stand-in for the window's entry, which starts sessions and watches.</summary>
+    public Handle Window { get; }
+
+    public long Runtime => runtime.Consumer;
+
+    /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
+    /// policy given; then the window joins its watching group.</summary>
+    public static async Task<Rig> Open(Policy? policy = null, params IDriver[] drivers)
+    {
+        var rig = new Rig();
+        var files = new MemoryFiles();
+        var machine = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
+        await files.CreateFolderAsync(machine.Parent!.Value);
+        await files.WriteWholeAsync(machine, Encoding.UTF8.GetBytes($$"""{ "version": 1, "defaults": { "cast": { "provider": "{{Provider}}" } } }"""));
+        rig.runs.Add((await HalService.OpenAsync(rig.hal, files, new FakeProcesses(files), 1, FakeClock.Lease, rig.clock)).RunAsync());
+        rig.runs.Add((await ConfigurationService.OpenAsync(rig.config, Home, FakeClock.Lease, rig.clock)).RunAsync());
+        rig.runs.Add((await RuntimeService.OpenAsync(rig.runtime, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)], policy ?? new(4),
+            FakeClock.Lease, rig.clock)).RunAsync());
+        await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
+        {
+            Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { "session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded }, watches = true }),
+        });
+        await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Window.Consumer }) });
+        return rig;
+    }
+
+    /// <summary>The window starts a session of a builder in a workspace, with the brief and the cast where one is given: the session's id, and the answer as the
+    /// record holds it.</summary>
+    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null)
+    {
+        var attrs = Attrs.None.With("role", "builder").With("workspace", "w");
+        if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
+        if (cast?.Model is { } model) attrs = attrs.With("model", model);
+        var answer = await Window.CallAsync(new Message(RuntimeService.Start, "work") { Request = true, Deadline = clock.Now.AddHours(1), Attrs = attrs, Body = brief })
+            .WaitAsync(Patience.Token);
+        var reply = answer.Reply ?? throw new XunitException($"the start was answered {answer.Word}: {answer.Reason}");
+        return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
+    }
+
+    /// <summary>What the window's watch reads from here on, in its order, up to and with the first the test waits for.</summary>
+    public async Task<List<Stored>> Until(Func<Stored, bool> waited)
+    {
+        var read = new List<Stored>();
+        while (read.Count == 0 || !waited(read[^1]))
+            read.Add((await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended")).Message);
+        return read;
+    }
+
+    /// <summary>A message of the kind about the session.</summary>
+    public static Func<Stored, bool> Written(string kind, string session) => m => m.Message.Kind == kind && m.Message.Subject == session;
+
+    public static JsonNode Body(Stored m) => JsonNode.Parse(m.Message.Body)!;
+
+    /// <summary>Every message the record holds, in its order.</summary>
+    public List<Stored> Record() => [.. Enumerable.Range(1, (int)store.Load().LastSeq).Select(seq => store.Get(seq)!)];
+
+    /// <summary>Every decision the record took, in its order.</summary>
+    public IReadOnlyCollection<DecisionRow> Decisions => store.Decisions;
+
+    public async ValueTask DisposeAsync()
+    {
+        await Window.DisposeAsync();
+        await runtime.DisposeAsync();
+        await config.DisposeAsync();
+        await hal.DisposeAsync();
+        await Task.WhenAll(runs).WaitAsync(Patience.Token);
+        await kernel.DisposeAsync();
+        store.Dispose();
+    }
+
+    /// <summary>The record, keeping each decision as it commits.</summary>
+    sealed class Recorded(IStore inner) : IStore
+    {
+        public ConcurrentQueue<DecisionRow> Decisions { get; } = new();
+
+        public void Commit(Changes changes)
+        {
+            inner.Commit(changes);
+            foreach (var decision in changes.Decisions) Decisions.Enqueue(decision);
+        }
+
+        public Loaded Load() => inner.Load();
+        public Stored? Get(long seq) => inner.Get(seq);
+        public void Dispose() => inner.Dispose();
+    }
+}

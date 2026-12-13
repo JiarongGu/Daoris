@@ -1,0 +1,54 @@
+namespace Daoris.Runtime.Tests;
+
+/// <summary>The scripted driver (note 41's tests), for its provider: a run reports it is ready at its open and its end when it closes, and plays one turn: what
+/// ran, a text, then the hand-back, which waits for its result before the turn ends, yielded. A stall given holds each turn before it plays, as a provider
+/// still at work does.</summary>
+sealed class Scripted(string provider, Task? stall = null) : IDriver
+{
+    public const string Said = "it is built", Result = "built, and the checks pass";
+
+    /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
+    public Report.Ran Ran { get; } = new(provider, "account", "model-that-ran", "high");
+
+    public Card Describe() => new(provider);
+
+    public Task<IRun> Open(RunStart start, IRunSink sink)
+    {
+        sink.Report(new Report.Ready("mark"));
+        return Task.FromResult<IRun>(new Run([Ran, new Report.Text(Said), new Report.ActProposed("act-1", Session.HandBack, Result)], sink, stall));
+    }
+
+    sealed class Run(Report[] turn, IRunSink sink, Task? stall) : IRun
+    {
+        int next;
+
+        public async Task Turn(Entry input)
+        {
+            if (stall is not null) await stall.WaitAsync(Patience.Token);
+            Play();
+        }
+
+        public Task Result(string act, ActEnd end, string text)
+        {
+            Play();
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            sink.Report(new Report.RunEnded("closed"));
+            return ValueTask.CompletedTask;
+        }
+
+        /// <summary>The turn's reports up to the next act proposed, or to its end.</summary>
+        void Play()
+        {
+            while (next < turn.Length)
+            {
+                sink.Report(turn[next]);
+                if (turn[next++] is Report.ActProposed) return;
+            }
+            sink.Report(new Report.TurnEnded("yielded"));
+        }
+    }
+}
