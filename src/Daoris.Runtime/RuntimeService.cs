@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Kernel;
 
@@ -39,7 +38,7 @@ public sealed class RuntimeService
     readonly TimeProvider clock;
     readonly Lock gate = new();
     readonly Queue<TaskCompletionSource> queued = [];
-    readonly List<Task> lives = [];
+    readonly Dictionary<string, Life> living = [];
     readonly CancellationTokenSource stop = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
     int resident;
@@ -57,23 +56,29 @@ public sealed class RuntimeService
         return new RuntimeService(handle, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, lease, clock);
     }
 
-    /// <summary>Serves until the handle's reads end, then stops the sessions it holds and waits for them.</summary>
+    /// <summary>Serves until it is stopped or the handle's reads end, then stops the sessions it holds, each releasing what it was given while the handle
+    /// lives, and waits for them.</summary>
     public async Task RunAsync(CancellationToken stopping = default)
     {
-        while (await handle.ReadAsync().ConfigureAwait(false) is { } read)
+        try
         {
-            var m = read.Message.Message;
-            try
+            while (await handle.ReadAsync().WaitAsync(stopping).ConfigureAwait(false) is { } read)
             {
-                await (!read.Request ? handle.Acknowledge(read.Receipt)
-                    : m.Kind == Start ? StartAsync(read)
-                    : m.Kind == HandBack ? HandBackAsync(read)
-                    : handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet"))).ConfigureAwait(false);
+                var m = read.Message.Message;
+                try
+                {
+                    await (!read.Request ? handle.Acknowledge(read.Receipt)
+                        : m.Kind == Start ? StartAsync(read)
+                        : m.Kind == HandBack ? HandBackAsync(read)
+                        : handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet"))).ConfigureAwait(false);
+                }
+                catch (ObjectDisposedException) { }
             }
-            catch (ObjectDisposedException) { }
         }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested) { }
         await stop.CancelAsync().ConfigureAwait(false);
-        await Task.WhenAll(lives).ConfigureAwait(false);
+        await Task.WhenAll(living.Values.Select(l => l.Ended)).ConfigureAwait(false);
+        foreach (var life in living.Values) life.Dispose();
         stop.Dispose();
     }
 
@@ -84,8 +89,13 @@ public sealed class RuntimeService
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var answered = await handle.Acknowledge(read.Receipt, new Message(Started, id) { Attrs = Attrs.None.With("session", id) }).ConfigureAwait(false);
         if (answered.Verdict != Verdict.Admitted) return;
-        lives.RemoveAll(t => t.IsCompleted);
-        lives.Add(LiveAsync(id, read.Message.Message));
+        foreach (var (ended, gone) in living.Where(l => l.Value.Ended.IsCompleted).ToList())
+        {
+            living.Remove(ended);
+            gone.Dispose();
+        }
+        var life = living[id] = new Life(stop.Token);
+        life.Ended = LiveAsync(id, read.Message.Message, life);
     }
 
     /// <summary>The door `hand_back`, carried out as its service: done for a session the runtime holds, which closes with its result at its turn's end;
@@ -99,17 +109,17 @@ public sealed class RuntimeService
 
     /// <summary>A session's life: prepared by configuration at attempt 1, then lived and, whatever comes of it, released. A failure, its prepare refused
     /// among them, ends the session with its reason; the runtime's stop ends it quietly.</summary>
-    async Task LiveAsync(string id, Message start)
+    async Task LiveAsync(string id, Message start, Life life)
     {
         try
         {
-            var prepared = await Configured(ConfigurationService.Prepare, id, start).ConfigureAwait(false);
+            var prepared = await Configured(ConfigurationService.Prepare, id, start, life.Token).ConfigureAwait(false);
             if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
             {
                 await Write(new SessionFact.Closed(id, Failed: $"it is not prepared: {prepared.Reply?.Message.Text ?? prepared.Reason}")).ConfigureAwait(false);
                 return;
             }
-            try { await PreparedAsync(id, start, Given.FromBody(reply.Body)).ConfigureAwait(false); }
+            try { await PreparedAsync(id, start, Given.FromBody(reply.Body), life).ConfigureAwait(false); }
             catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException))
             {
                 await Write(new SessionFact.Closed(id, Failed: e.Message)).ConfigureAwait(false);
@@ -121,7 +131,7 @@ public sealed class RuntimeService
 
     /// <summary>A prepared session: its consumer attached; `session.opened`, then its entries, the instructions and the brief; then, where its cast names a
     /// provider a driver serves, a run once one may be resident, which does its turns.</summary>
-    async Task PreparedAsync(string id, Message start, Given given)
+    async Task PreparedAsync(string id, Message start, Given given, Life life)
     {
         Cast? asked = new Cast(Text(start, "provider"), Text(start, "model"), Text(start, "effort")) is var named && named != new Cast() ? named : null;
         var cast = asked ?? given.Cast;
@@ -133,31 +143,30 @@ public sealed class RuntimeService
         await Write(new SessionFact.Entered(id, brief)).ConfigureAwait(false);
         var provider = cast.Provider ?? throw new InvalidOperationException("no provider is cast for it");
         var driver = drivers.GetValueOrDefault(provider) ?? throw new InvalidOperationException($"no driver serves the provider {provider}");
-        await Admitted().ConfigureAwait(false);
-        try { await RunTurnsAsync(id, agent, driver, cast, brief).ConfigureAwait(false); }
+        await Admitted(life.Token).ConfigureAwait(false);
+        try { await RunTurnsAsync(id, life, agent, driver, cast, brief).ConfigureAwait(false); }
         finally { Freed(); }
     }
 
     /// <summary>A run, opened from the entries before the brief, `run.opened` written once it reports it is ready; then one turn, the brief its input: each
-    /// completed report written as it comes, what ran kept for `turn.ended`. A turn that ends with a hand-back closes the session, then its run. A run the
-    /// runtime closes itself, as its session fails or the runtime stops, is told closed by the runtime.</summary>
-    async Task RunTurnsAsync(string id, Handle agent, IDriver driver, Cast cast, Entry brief)
+    /// completed report written as it comes, what ran kept for `turn.ended`. Its calls take the life's token, and none is waited on: what the run reports is,
+    /// so a call that stalls holds nothing up. A turn that ends with a hand-back closes the session, then its run. A run the runtime closes itself, as its
+    /// session fails or the runtime stops, is told closed by the runtime.</summary>
+    async Task RunTurnsAsync(string id, Life life, Handle agent, IDriver driver, Cast cast, Entry brief)
     {
-        var reports = Channel.CreateUnbounded<Report>();
-        var run = await driver.Open(new RunStart(id, cast, [.. Table()[id].Entries.Remove(brief)]), new Sink(reports.Writer), CancellationToken.None).ConfigureAwait(false);
+        var run = await driver.Open(new RunStart(id, cast, [.. Table()[id].Entries.Remove(brief)]), life, life.Token).ConfigureAwait(false);
         var (number, turn) = (Table()[id].Run + 1, Table()[id].Turn + 1);
         var (open, resident) = (true, false);
         try
         {
-            if (await reports.Reader.ReadAsync(stop.Token).ConfigureAwait(false) is not Report.Ready ready)
-                throw new InvalidOperationException("its run's first report was not Ready");
+            if (await life.Next().ConfigureAwait(false) is not Report.Ready ready) throw new InvalidOperationException("its run's first report was not Ready");
             await Write(new SessionFact.RunOpened(id, number, cast.Provider!, ready.Mark)).ConfigureAwait(false);
             resident = true;
             await Write(new SessionFact.TurnStarted(id, number, turn, brief.N)).ConfigureAwait(false);
-            await run.Turn(brief, CancellationToken.None).ConfigureAwait(false);
+            life.Calling(run.Turn(brief, life.Token));
             Report.Ran? ran = null;
             while (true)
-                switch (await reports.Reader.ReadAsync(stop.Token).ConfigureAwait(false))
+                switch (await life.Next().ConfigureAwait(false))
                 {
                     case Report.Ran r:
                         ran = r;
@@ -166,7 +175,7 @@ public sealed class RuntimeService
                         await Write(new SessionFact.Entered(id, new Entry(Table()[id].Entries.Count + 1, Entry.Said, t.Said))).ConfigureAwait(false);
                         break;
                     case Report.ActProposed a:
-                        await ActAsync(id, agent, run, a).ConfigureAwait(false);
+                        await ActAsync(id, life, agent, run, a).ConfigureAwait(false);
                         break;
                     case Report.TurnEnded e:
                         await Write(new SessionFact.TurnEnded(id, number, turn, ran!, e.Reason)).ConfigureAwait(false);
@@ -190,19 +199,19 @@ public sealed class RuntimeService
 
     /// <summary>An act on one of Daoris's doors, written ahead: its intent; then its decision, the door's request published by the session's consumer, which
     /// the gate judges and the door's service takes, following from the intent; then its outcome, following from the request, and its result given to the
-    /// run. A refusal, the gate's or the service's, is the act's result.</summary>
-    async Task ActAsync(string id, Handle agent, IRun run, Report.ActProposed act)
+    /// run. A refusal, the gate's or the service's, is the act's result; the runtime's stop withdraws the request.</summary>
+    async Task ActAsync(string id, Life life, Handle agent, IRun run, Report.ActProposed act)
     {
         var at = Table()[id];
         var intent = await Write(new SessionFact.ActIntended(id, at.Run, at.Turn, act.Act, act.Door, act.Input)).ConfigureAwait(false);
         var answer = await agent.CallAsync(new Message($"act.{act.Door}@1", id)
         {
             Request = true, Deadline = clock.GetUtcNow() + lease, Re = intent.Seq, Body = act.Input,
-        }).ConfigureAwait(false);
+        }, cancel: life.Token).ConfigureAwait(false);
         var (end, text) = answer.Reply?.Message is { Kind: Done } done ? (ActEnd.Done, done.Text ?? "")
             : (ActEnd.Refused, answer.Reply?.Message.Text ?? $"{answer.Word}: {answer.Reason}");
         await Write(new SessionFact.ActEnded(id, act.Act, end, text), answer.Seq).ConfigureAwait(false);
-        await run.Result(act.Act, end, text, CancellationToken.None).ConfigureAwait(false);
+        life.Calling(run.Result(act.Act, end, text, life.Token));
     }
 
     /// <summary>A fact written, then folded into the table.</summary>
@@ -218,8 +227,9 @@ public sealed class RuntimeService
         lock (gate) return table;
     }
 
-    /// <summary>A run may open while fewer are resident than the policy allows; otherwise its session waits its turn, first in, first out.</summary>
-    Task Admitted()
+    /// <summary>A run may open while fewer are resident than the policy allows; otherwise its session waits its turn, first in, first out, until it is stopped.
+    /// </summary>
+    Task Admitted(CancellationToken stopped)
     {
         lock (gate)
         {
@@ -230,7 +240,7 @@ public sealed class RuntimeService
             }
             var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             queued.Enqueue(waiting);
-            return waiting.Task.WaitAsync(stop.Token);
+            return waiting.Task.WaitAsync(stopped);
         }
     }
 
@@ -242,24 +252,18 @@ public sealed class RuntimeService
             else resident--;
     }
 
-    /// <summary>Configuration's answer to a request about the session's first attempt, a prepare naming its role and its place as the start does; what a
-    /// refusal leads to is slice 4's.</summary>
-    Task<Answer> Configured(string kind, string id, Message start)
+    /// <summary>Configuration's answer to a request about the session's first attempt, a prepare naming its role and its place as the start does, withdrawn
+    /// where it is stopped; what a refusal leads to is slice 4's.</summary>
+    Task<Answer> Configured(string kind, string id, Message start, CancellationToken stopped = default)
     {
         var attrs = Attrs.None.With("session", id).With("attempt", 1);
         if (kind == ConfigurationService.Prepare)
             foreach (var name in (string[])["role", "workspace", "repository", "room"])
                 if (start.Attrs[name] is { } value) attrs = attrs.With(name, value);
-        return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + lease, Attrs = attrs });
+        return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + lease, Attrs = attrs }, cancel: stopped);
     }
 
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
 
     static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
-
-    /// <summary>Where a run reports: into its session's channel, read in order by its life.</summary>
-    sealed class Sink(ChannelWriter<Report> writer) : IRunSink
-    {
-        public void Report(Report report) => writer.TryWrite(report);
-    }
 }
