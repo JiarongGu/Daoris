@@ -378,7 +378,8 @@ dies, stalls, hits a limit or speaks out of form).
    - **A stop during an act cuts the act off.** The stop interrupts the turn and closes the run; the run's close
      withdraws a publish still waiting (its call takes the run's token), and every act still open as its run closes is
      cut off: `act.cutoff@1`, the act and its note, an entry (`cutoff`, "this act was cut off; its effect is unknown;
-     look before doing it again"). A gate's answer that comes after is a closed run's, and passes by. Rejected: the act
+     look before doing it again"). Once the stop is accepted, the run receives no decision, even while its
+     interrupted turn is ending. The withdrawal's `kernel.ended` leaves the act for the cut-off. Rejected: the act
      answered by the gate first, which would hold the stop on a person. A run that closes as its session fails cuts its
      open acts off the same way. An interrupt ends the turn and leaves its act open. A gate decision for a turn
      that has ended cuts off the provider's act. Only a running turn receives its own decisions and door results.

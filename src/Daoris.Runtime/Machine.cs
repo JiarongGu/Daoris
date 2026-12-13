@@ -148,9 +148,10 @@ public static class Machine
     static Step Published(Session s, ActId act, Answer answer)
     {
         if (!s.Open.TryGetValue(act, out var intent)) return Nothing;
-        var current = s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
+        var current = s.State != Stopped && s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
         if (intent.Door is null)
         {
+            if (s.State == Stopped || answer.Word == Kinds.Ended) return Nothing;
             if (!current) return Then(s, null, Cut(s, act));
             if (answer.Word is null or Kinds.Released) return new([], [new Do.Decide(act, true, null)]);
             var why = Why(answer);
