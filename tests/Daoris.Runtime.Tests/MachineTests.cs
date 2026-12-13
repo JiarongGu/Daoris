@@ -48,6 +48,8 @@ public sealed class MachineTests
     [InlineData("Working", "own intent", "Acting", "act.intent session.state / publish")]
     [InlineData("Working", "seen intent", "Acting", "act.intent session.state /")]
     [InlineData("Acting o-open", "allowed", "Acting", "/ decide:allow")]
+    [InlineData("Stopped turning holding-stop o-open", "allowed", "Stopped", "/")]
+    [InlineData("Acting o-open", "withdrawn", "Acting", "/")]
     [InlineData("WaitingOnPerson o-open", "refused", "WaitingOnPerson", "act.cutoff /")]
     [InlineData("Acting o-open", "refused", "Working", "act.outcome:refused session.state / decide:refuse")]
     [InlineData("Acting o-open", "done", "Working", "act.outcome:done session.state /")]
@@ -94,6 +96,7 @@ public sealed class MachineTests
             "admitted" => new Input.Admission(session!.Attempt, Given: true),
             "an earlier attempt's admission" => new Input.Admission(session!.Attempt - 1, Given: true),
             "allowed" => new Input.Published(Own.Act, new(7, null, null, null, null)),
+            "withdrawn" => new Input.Published(Own.Act, new(7, null, Kinds.Ended, null, null)),
             "refused" => new Input.Published(Own.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
             "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null)),
             _ => new Input.FromRun(1, happened switch
