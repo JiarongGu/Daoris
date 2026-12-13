@@ -288,8 +288,8 @@ dies, stalls, hits a limit or speaks out of form).
      `stop` and `resume`. Each is answered `runtime.done@1` once carried out, or refused `runtime.refused@1` with the
      sentence its session's state gives: any verb once the session is done or failed, a resume of a session not
      stopped, any other verb of a stopped one, an interrupt with no turn running, and a verb naming no session. A say
-     is carried out once its entry is written; an interrupt once its turn's end is; a stop once the attempt is
-     released; a resume once the next attempt is prepared and opened. A resume whose prepare is refused is refused with
+     is carried out once its entry is written, an interrupt once its turn's end is, a stop once its run is closed
+     and its place released, and a resume once the next attempt is prepared and opened. A refused prepare returns
      its sentence, and the session stays stopped.
    - The runtime's group takes as many requests at once as come, since a verb is held while it is carried out and a
      session's hand-back must still be taken meanwhile. A held verb's take is renewed each half lease on the kernel's
@@ -321,7 +321,7 @@ dies, stalls, hits a limit or speaks out of form).
      waiting, unless the session is stopped or has handed back; with none, the session waits on the person. A run opens
      from the entries but those waiting.
    - The machine decides a stop as the life reads it, even with an act in flight (slice 3). It interrupts a running turn,
-     closes the run and releases the attempt. A queued session leaves the queue. The stop waits for the interrupted
+     closes the run and releases its place. A queued session leaves the queue. The stop waits for the interrupted
      turn's end at most the policy's `Ending`. Past that the runtime writes the turn's end, `interrupted`, and
      closes the run itself. If the provider exits first, its exit closes the run and ends its calls. The hand-back wins.
      A stop or interrupt while `hand_back` is open is refused with "it is handing back". After it lands, a stop is
@@ -387,9 +387,10 @@ dies, stalls, hits a limit or speaks out of form).
      run's token) and cuts off any remaining acts of the provider's own. The withdrawal's `kernel.ended` leaves
      the act for the cut-off. Waiting for the gate first would hold the stop on a person. A session failure and
      the runtime's own shutdown take the same close step. Shutdown leaves the session's state for recovery.
-   - **A door's request lives with the attempt.** It takes the attempt's token. When the run closes, its place
-     goes at once. A door still at work keeps its consumer until the last outcome lands, even after a failure,
-     since release would interrupt the call. A stop is answered at release as before.
+   - **A door's request takes the session life's token** (`life.Token`) so it survives the run's close and can
+     still be cancelled at runtime shutdown. When the run closes, it gives up its place and the stop is answered.
+     A door still at work keeps the attempt's consumer until the last outcome lands, even after a failure, since
+     release would interrupt the call. Until then a resume is refused with "a door of its last attempt is still open".
    - **The card** holds the provider, `MidTurn`, `Restrictable` and `Catches` per class. The scripted driver
      fills it. A run opens with the attempt's harness, as configuration gives it. A restricted session on a driver that
      is not restrictable fails at its start, before a run opens, with the sentence "it is restricted, and the driver of

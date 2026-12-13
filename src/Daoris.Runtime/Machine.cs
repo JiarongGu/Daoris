@@ -82,7 +82,7 @@ public static class Machine
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
-        ({ } at, Input.Published p) => Published(at, p.Act, p.Answer),
+        ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
         ({ State: Failed }, _) => Nothing,
         ({ State: Done }, Input.Failed) => Nothing,
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
@@ -95,7 +95,7 @@ public static class Machine
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
         ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said))),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
-            ? Outcome(at, d.Act, ActEnd.Done, d.Result)
+            ? Outcome(at, held, d.Act, ActEnd.Done, d.Result)
             : Fail(at, held, $"the driver broke its card by reporting ActDone for {d.Act.Id} in run {d.Act.Run}, turn {d.Act.Turn}, with no such act of its own open"),
         ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
@@ -110,6 +110,7 @@ public static class Machine
     {
         (Done, _) => Refused("it is done"),
         (Failed, _) => Refused("it failed"),
+        (Stopped, Verb.Resume) when DoorOpen(s) => Refused("a door of its last attempt is still open"),
         (Stopped, Verb.Resume) => new([], [new Do.Prepare(s.Attempt + 1, s.Role, s.Place, s.Asked)]),
         (_, Verb.Resume) => Refused("it is not stopped"),
         (Stopped, _) => Refused("it is stopped"),
@@ -125,7 +126,7 @@ public static class Machine
     /// <summary>A fact, then what follows from it. A turn that ends with a result handed back closes the session, a stop in hand refused since the hand-back
     /// won; one that ends while the session is stopped closes its run. A session between turns, its run opened, its turn ended or a message said while it
     /// waits, starts its next turn from its oldest input waiting, or waits on the person. A turn's end cuts off its own acts and answers an interrupt in hand.
-    /// A run's close cuts off any remaining own acts and releases the attempt once its doors have answered, the stop then answered. A run that
+    /// A run's close cuts off any remaining own acts, gives up its place and answers a stop. The last door to answer releases the attempt. A run that
     /// closes on its own fails the session. Only a running turn publishes an act the card calls decided. A session working
     /// while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
     static Step Then(Session s, Verb? held, SessionFact fact)
@@ -139,7 +140,7 @@ public static class Machine
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : answering]),
             (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close()]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
-                [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held is Verb.Stop)]),
+                [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held)]),
             (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
             (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(s, after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
@@ -153,7 +154,7 @@ public static class Machine
         };
     }
 
-    static Step Published(Session s, ActId act, Answer answer)
+    static Step Published(Session s, Verb? held, ActId act, Answer answer)
     {
         if (!s.Open.TryGetValue(act, out var open)) return Nothing;
         if (open.Intent.Door is null)
@@ -161,21 +162,21 @@ public static class Machine
             if (s.State == Stopped || answer.Word == Kinds.Ended) return Nothing;
             if (answer.Word is null or Kinds.Released) return new([], [new Do.Decide(act, true, null)]);
             var why = Why(answer);
-            return Outcome(s, act, ActEnd.Refused, why, new Do.Decide(act, false, why));
+            return Outcome(s, held, act, ActEnd.Refused, why, new Do.Decide(act, false, why));
         }
         var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
         var current = s.State != Stopped && s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
-        return Outcome(s, act, end, text, current ? [new Do.Result(act, end, text)] : []);
+        return Outcome(s, held, act, end, text, current ? [new Do.Result(act, end, text)] : []);
     }
 
     internal static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
 
-    static Step Outcome(Session s, ActId act, ActEnd end, string text, params Do[] then)
+    static Step Outcome(Session s, Verb? held, ActId act, ActEnd end, string text, params Do[] then)
     {
         var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text));
         var after = Session.Fold(s, fact);
-        if (!after.Resident && after.Open.IsEmpty) then = Release(after, after.State == Stopped);
+        if (!after.Resident && after.Open.IsEmpty) then = Release(after, held);
         return Write(s, [fact], Acted(s, after), then);
     }
 
@@ -210,12 +211,14 @@ public static class Machine
         }
     }
 
+    static bool DoorOpen(Session s) => s.Open.Values.Any(i => i.Intent.Door is not null);
+
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
-    static Do[] Release(Session s, bool stop) => s.Open.Values.Any(i => i.Intent.Door is not null) ? [new Do.Leave()] : [new Do.Release(), .. Answered(stop)];
+    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(), .. Answered(held is Verb.Stop)];
 
     static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null) => new(
         [.. Closed(s, report), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
-        [new Do.Close(), .. Release(s, false), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
+        [new Do.Close(), .. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>
     static Step Write(Session s, SessionFact[] facts, SessionState next, Do[] then) =>
