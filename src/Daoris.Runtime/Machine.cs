@@ -124,29 +124,29 @@ public static class Machine
 
     /// <summary>A fact, then what follows from it. A turn that ends with a result handed back closes the session, a stop in hand refused since the hand-back
     /// won; one that ends while the session is stopped closes its run. A session between turns, its run opened, its turn ended or a message said while it
-    /// waits, starts its next turn from its oldest input waiting, or waits on the person; an interrupt in hand is answered at its turn's end. A run that
-    /// closes cuts off the provider's open acts and releases the attempt once its doors have answered, the stop then answered. A run that
+    /// waits, starts its next turn from its oldest input waiting, or waits on the person. A turn's end cuts off its own acts and answers an interrupt in hand.
+    /// A run's close cuts off any remaining own acts and releases the attempt once its doors have answered, the stop then answered. A run that
     /// closes on its own fails the session. Only a running turn publishes an act the card calls decided. A session working
     /// while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
     static Step Then(Session s, Verb? held, SessionFact fact)
     {
         var after = Session.Fold(s, fact);
+        var cuts = fact is SessionFact.TurnEnded ended ? Cuts(s, ended) : [];
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
-            (_, SessionFact.TurnEnded) when after.Result is { } result => Write(s, [fact, new SessionFact.Closed(s.Id, result)], Done, [new Do.Close(),
+            (_, SessionFact.TurnEnded) when after.Result is { } result => Write(s, [fact, .. cuts, new SessionFact.Closed(s.Id, result)], Done, [new Do.Close(),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : answering]),
-            (Stopped, SessionFact.TurnEnded) => new([fact], [new Do.Close()]),
+            (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close()]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
                 [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held is Verb.Stop)]),
             (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
             (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(s, after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
-            (_, SessionFact.CutOff) => Write(s, [fact], Acted(s, after), []),
             (Stopped, _) => new([fact], []),
             (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered) => after.Waiting.IsEmpty
-                ? Write(s, [fact], WaitingOnPerson, [.. Answered(held is Verb.Say), .. answering])
-                : Write(s, [fact, new SessionFact.TurnStarted(s.Id, after.Run, after.Turn + 1, after.Waiting[0])], Working,
+                ? Write(s, [fact, .. cuts], WaitingOnPerson, [.. Answered(held is Verb.Say), .. answering])
+                : Write(s, [fact, .. cuts, new SessionFact.TurnStarted(s.Id, after.Run, after.Turn + 1, after.Waiting[0])], Working,
                     [new Do.Turn(after.Turn + 1, after.Entries[after.Waiting[0] - 1]), .. Answered(held is Verb.Say), .. answering]),
             (_, SessionFact.Entered { Turn: { } turn } e) => new([fact], [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
             _ => new([fact], [.. Answered(held is Verb.Say)]),
@@ -156,17 +156,16 @@ public static class Machine
     static Step Published(Session s, ActId act, Answer answer)
     {
         if (!s.Open.TryGetValue(act, out var open)) return Nothing;
-        var current = s.State != Stopped && s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
         if (open.Intent.Door is null)
         {
             if (s.State == Stopped || answer.Word == Kinds.Ended) return Nothing;
-            if (!current) return Then(s, null, Cut(s, act));
             if (answer.Word is null or Kinds.Released) return new([], [new Do.Decide(act, true, null)]);
             var why = Why(answer);
             return Outcome(s, act, ActEnd.Refused, why, new Do.Decide(act, false, why));
         }
         var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
+        var current = s.State != Stopped && s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
         return Outcome(s, act, end, text, current ? [new Do.Result(act, end, text)] : []);
     }
 
@@ -197,9 +196,18 @@ public static class Machine
     {
         if (!s.Resident) yield break;
         yield return report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime");
+        foreach (var cut in Cuts(s)) yield return cut;
+    }
+
+    static IEnumerable<SessionFact.CutOff> Cuts(Session s, SessionFact.TurnEnded? turn = null)
+    {
         var offset = 0;
-        foreach (var open in s.Open.Values.Where(i => i.Intent.Door is null).OrderBy(i => i.Seq))
-            yield return Cut(s, open.Intent.Act, offset++);
+        foreach (var open in s.Open.Values.OrderBy(i => i.Seq))
+        {
+            var act = open.Intent.Act;
+            if (open.Intent.Door is null && (turn is null || (act.Run, act.Turn) == (turn.Run, turn.Turn)))
+                yield return Cut(s, act, offset++);
+        }
     }
 
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>

@@ -378,15 +378,15 @@ dies, stalls, hits a limit or speaks out of form).
    - **The act's wait is beside the loop.** A publish's answer reaches the machine by the act's full id, so `stop`,
      `interrupt` and `say` reach a session while its act waits, on the person or on a door's service. A session working
      while an act is open is acting, and acting while none is open, working.
-   - **Closing a run cuts off the provider's own acts.** The stop interrupts the turn and closes the run. Its close
-     withdraws a permission still waiting (its call takes the run's token), and each of the provider's own open acts is
-     cut off: `act.cutoff@1`, the act and its note, an entry (`cutoff`, "this act was cut off; its effect is unknown;
-     look before doing it again"). Once the stop is accepted, the run receives no decision, even while its
-     interrupted turn is ending. The withdrawal's `kernel.ended` leaves the act for the cut-off. Rejected: the act
-     answered by the gate first, which would hold the stop on a person. A session failure and the runtime's own
-     shutdown take the same close step. Shutdown leaves the session's state for recovery. An interrupt ends the
-     turn and leaves its act open. A gate decision for a turn that has ended cuts off the provider's act. Only a
-     running turn receives its own decisions and door results.
+   - **A turn's end cuts off the provider's own open acts from that turn**, in intent order, before another turn
+     starts. Each `act.cutoff@1` names the act and adds a note entry (`cutoff`, "this act was cut off; its effect
+     is unknown; look before doing it again"). A late answer finds no open act and does nothing. Only a running
+     turn receives its own decisions and door results.
+     A stop interrupts the turn and closes the run. Once the stop is accepted, the run receives no decision, even
+     while its interrupted turn is ending. Closing the run withdraws a permission still waiting (its call takes the
+     run's token) and cuts off any remaining acts of the provider's own. The withdrawal's `kernel.ended` leaves
+     the act for the cut-off. Waiting for the gate first would hold the stop on a person. A session failure and
+     the runtime's own shutdown take the same close step. Shutdown leaves the session's state for recovery.
    - **A door's request lives with the attempt.** It takes the attempt's token. When the run closes, its place
      goes at once. A door still at work keeps its consumer until the last outcome lands, even after a failure,
      since release would interrupt the call. A stop is answered at release as before.
