@@ -7,36 +7,37 @@ internal static class SessionContext
 {
     public static string Of(Session session)
     {
-        var window = session.Assemble();
+        var last = session.Runs.LastOrDefault();
+        var window = session.Assemble(last?.Seeding ?? Seeding.Native);
         return JsonSerializer.Serialize(new
         {
-            Entries = window.Entries.Select(Describe),
+            Entries = window.Items.Select(Describe),
             window.Fill,
-            Limit = session.Runs.LastOrDefault()?.Limit,
-            Waiting = session.Waiting.Select(n => Describe(session.Entries[n - 1])),
+            Limit = last?.Limit,
+            Waiting = session.Waiting.Select(n => Describe(Window.Native(session.Entries[n - 1]))),
             session.Runs,
         }, SessionFact.Wire);
     }
 
-    static object Describe(Entry entry) => new
+    static object Describe(Window.Item item) => new
     {
-        entry.N,
-        Author = entry.Kind switch
+        item.Entry.N,
+        Author = item.Entry.Kind switch
         {
             Entry.Instructions => "configuration",
             Entry.Brief or Entry.Message => "person",
             Entry.Said or Entry.Partial => "agent",
-            Entry.ActResult => entry.Call?.Door ?? "provider",
+            Entry.ActResult => item.Entry.Call?.Door ?? "provider",
             _ => "runtime",
         },
-        Size = Window.Size(entry),
-        SizeSource = entry.Tokens is null ? "estimate" : entry.Call is null ? "provider" : "provider and estimate",
-        Source = entry.Kind,
-        entry.Pinned,
-        entry.Text,
-        entry.Act,
-        entry.Call,
-        entry.Kept,
-        entry.NotKept,
+        item.Size,
+        item.SizeSource,
+        Source = item.Entry.Kind,
+        item.Entry.Pinned,
+        item.Entry.Text,
+        item.Entry.Act,
+        item.Entry.Call,
+        item.Entry.Kept,
+        item.Entry.NotKept,
     };
 }

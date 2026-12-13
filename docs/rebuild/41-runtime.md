@@ -149,17 +149,20 @@ slices.
   3. sources other services offer (memory, the plan, skills), each a door, and one line in assembly when built;
   4. the brief (pinned);
   5. the conversation.
-- **Assembly.** The pure function `Window.Assemble` takes the entries and their numbers in delivery order.
+- **Assembly.** The pure function `Window.Assemble` takes the entries, their numbers in delivery order and the seed format.
   `RunPlan.Decide` takes the folded session, card, givens and reserve. It returns the window, opening fact
   and driver input, or the reason opening failed. The limit is the model's window on the card less
   `Policy.Reserve`. The reserve defaults to 4,096 tokens, room for a reply
   about the size of one whole result (slice 3) and the provider's framing. The first model on the card is the
-  default for a cast without a model. That same model sets the limit and names the model in `RunStart`,
+  default for a cast without a model. The same model sets the limit and appears in `RunStart`,
   `run.opened` and the cast compared for resume. A cast with no matching window fails before the driver opens.
-  - `Text` and `ActDone` can report the token count of their text. Otherwise count one token per four UTF-8
+  - For native entries, `Text` and `ActDone` can report the token count of their text. Otherwise count one token per four UTF-8
     bytes, rounding each piece up. This keeps slice 3's approximation for English and gives more weight to
     multibyte text without needing a provider's tokenizer. A shortened result counts its head and the path or
-    write error afresh. The call input counts beside its result.
+    write error afresh. The call input counts beside its result or cut-off.
+  - For plain seeds, count the entire rendering at one token per four UTF-8 bytes rounded up, including
+    labels, act ids, door names and separators. Each block contributes the increase in that total.
+    The driver takes the next input separately through `Turn`, so that input counts as a native entry.
   - A waiting input joins the window at `turn.started`, after any reports that arrived while it waited.
     A mid-turn message joins at its entry. Each span groups consecutive numbers in that order.
     The full window must fit, including on a warm open. The next input must fit beside it. Either

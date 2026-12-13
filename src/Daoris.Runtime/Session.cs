@@ -112,7 +112,7 @@ public sealed record Session(string Id)
         };
     }
 
-    public Window Assemble() => Window.Assemble(Entries, Delivered);
+    public Window Assemble(Seeding seeding = Seeding.Native) => Window.Assemble(Entries, Delivered, seeding);
 
     internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
 }

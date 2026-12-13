@@ -19,10 +19,10 @@ public abstract record RunPlan
             return new Failure($"no window for model {given.Cast.Model} on {given.Cast.Provider}");
         var cast = given.Cast with { Model = model.Name };
         var limit = model.Window - reserve;
-        var window = session.Assemble();
+        var window = session.Assemble(card.Seeding);
         if (window.Fill > limit)
             return new Failure($"the window needs {window.Fill} tokens, past the limit of {limit}");
-        if (!session.Waiting.IsEmpty && window.Fill + Window.Size(session.Entries[session.Waiting[0] - 1]) > limit)
+        if (!session.Waiting.IsEmpty && window.Fill + Window.Native(session.Entries[session.Waiting[0] - 1]).Size > limit)
             return new Failure($"the window with its next input is past the limit of {limit} tokens");
 
         var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill);
@@ -35,10 +35,9 @@ public abstract record RunPlan
     static Seed Send(Window window, SessionFact.RunOpened opened, Harness harness, ImmutableSortedDictionary<string, Door> doors,
         int skip = 0, string? mark = null)
     {
-        var sent = skip == 0 ? window.Entries : window.Entries[skip..];
-        var spans = skip == 0 ? window.Spans : EntrySpan.Of(sent);
         var plain = opened.Seeding == Seeding.Plain;
-        var start = new RunStart(opened.Session, opened.Run, opened.Cast, harness, doors, plain ? [] : sent, plain ? window.Plain(skip) : null, mark);
-        return new(window, opened with { Sent = spans }, start);
+        var start = new RunStart(opened.Session, opened.Run, opened.Cast, harness, doors,
+            plain ? [] : [.. window.Entries.Skip(skip)], plain ? window.Plain(skip) : null, mark);
+        return new(window, opened with { Sent = window.SpansAfter(skip) }, start);
     }
 }

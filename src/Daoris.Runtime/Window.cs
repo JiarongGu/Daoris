@@ -8,14 +8,14 @@ public readonly record struct EntrySpan(int First, int Last)
 {
     public IEnumerable<int> Numbers() => Enumerable.Range(First, Last - First + 1);
 
-    internal static ImmutableArray<EntrySpan> Of(ImmutableArray<Entry> entries)
+    internal static ImmutableArray<EntrySpan> Of(ReadOnlySpan<Window.Item> items)
     {
         var spans = ImmutableArray.CreateBuilder<EntrySpan>();
-        for (var i = 0; i < entries.Length; i++)
+        for (var i = 0; i < items.Length; i++)
         {
-            var first = entries[i].N;
-            while (i + 1 < entries.Length && entries[i + 1].N == entries[i].N + 1) i++;
-            spans.Add(new(first, entries[i].N));
+            var first = items[i].Entry.N;
+            while (i + 1 < items.Length && items[i + 1].Entry.N == items[i].Entry.N + 1) i++;
+            spans.Add(new(first, items[i].Entry.N));
         }
         return spans.ToImmutable();
     }
@@ -23,37 +23,68 @@ public readonly record struct EntrySpan(int First, int Last)
 
 public sealed class Window
 {
-    Window(ImmutableArray<Entry> entries)
+    const string Separator = "\n\n";
+
+    internal readonly record struct Item(Entry Entry, long Size, string? Block = null)
     {
-        Entries = entries;
-        Spans = EntrySpan.Of(entries);
-        Fill = entries.Sum(Size);
+        public string SizeSource => Block is not null || Entry.Tokens is null ? "estimate"
+            : Entry.Call is null ? "provider" : "provider and estimate";
     }
 
-    public ImmutableArray<Entry> Entries { get; }
+    Window(IEnumerable<Entry> entries, Seeding seeding)
+    {
+        var items = ImmutableArray.CreateBuilder<Item>();
+        long bytes = 0;
+        foreach (var entry in entries)
+        {
+            if (seeding == Seeding.Native)
+            {
+                var item = Native(entry);
+                items.Add(item);
+                Fill += item.Size;
+                continue;
+            }
+
+            var block = Render(entry);
+            if (items.Count > 0) bytes += Separator.Length;
+            bytes += Encoding.UTF8.GetByteCount(block);
+            var total = Tokens(bytes);
+            items.Add(new(entry, total - Fill, block));
+            Fill = total;
+        }
+        Items = items.ToImmutable();
+        Spans = EntrySpan.Of(Items.AsSpan());
+    }
+
+    internal ImmutableArray<Item> Items { get; }
+    public IEnumerable<Entry> Entries => Items.Select(item => item.Entry);
     public ImmutableArray<EntrySpan> Spans { get; }
     public long Fill { get; }
 
-    public static Window Assemble(IReadOnlyList<Entry> entries, IEnumerable<int> delivered) =>
-        new([.. delivered.Select(n => entries[n - 1]).OrderBy(e => e.Kind switch { Entry.Instructions => 0, Entry.Brief => 1, _ => 2 })]);
+    public static Window Assemble(IReadOnlyList<Entry> entries, IEnumerable<int> delivered, Seeding seeding = Seeding.Native) =>
+        new(delivered.Select(n => entries[n - 1]).OrderBy(e => e.Kind switch { Entry.Instructions => 0, Entry.Brief => 1, _ => 2 }), seeding);
 
-    internal static long Size(Entry entry) => (entry.Tokens ?? Estimate(entry.Text)) + Estimate(entry.Call?.Input)
-        + Estimate(entry.Kept) + Estimate(entry.NotKept);
+    internal static Item Native(Entry entry) => new(entry, (entry.Tokens ?? Estimate(entry.Text)) + Estimate(entry.Call?.Input)
+        + Estimate(entry.Kept) + Estimate(entry.NotKept));
 
-    static long Estimate(string? text) => text is null ? 0 : (Encoding.UTF8.GetByteCount(text) + 3L) / 4;
+    static long Estimate(string? text) => text is null ? 0 : Tokens(Encoding.UTF8.GetByteCount(text));
+
+    static long Tokens(long bytes) => (bytes + 3) / 4;
 
     internal int? PrefixLength(IEnumerable<int> covered)
     {
         var length = 0;
         foreach (var number in covered)
         {
-            if (length == Entries.Length || Entries[length].N != number) return null;
+            if (length == Items.Length || Items[length].Entry.N != number) return null;
             length++;
         }
         return length;
     }
 
-    public string Plain(int skip = 0) => string.Join("\n\n", Entries.Skip(skip).Select(Render));
+    internal ImmutableArray<EntrySpan> SpansAfter(int skip) => skip == 0 ? Spans : EntrySpan.Of(Items.AsSpan(skip..));
+
+    public string Plain(int skip = 0) => string.Join(Separator, Items.Skip(skip).Select(item => item.Block ?? Render(item.Entry)));
 
     static string Render(Entry entry)
     {
