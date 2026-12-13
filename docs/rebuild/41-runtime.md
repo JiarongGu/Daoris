@@ -317,7 +317,9 @@ dies, stalls, hits a limit or speaks out of form).
 - **The bus:** one case per promise of the service. Each failure is one bus case. Drop the runtime and build a new one
   on the same record in the middle of an act: the act is cut off, and nothing is performed twice.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
-  A card is tested for truth: for each class it calls decided, a denied act must not have happened.
+  Each decided class of the provider's own exercises both decisions. A refused act stays undone and
+  an allowed one happens once. A completion must follow its proposal. Cancellation during launch
+  returns promptly with no run, reports or program left behind.
 
 ## Slices
 1. **One turn end to end.** `session.start` is taken, answered and prepared. The scripted driver opens and does one
@@ -339,7 +341,7 @@ dies, stalls, hits a limit or speaks out of form).
    - Each fact is a versioned kind whose subject is the session and whose body is the fact: `session.opened@1` (the
      attempt, the role, the place, the cast the start asked and the consumer),
      `context.entry@1` (number, kind, text, pin and any reported count), `run.opened@1` (the run, cast,
-     opening, limit and mark as in slice 5),
+     opening, limit, mark, seed confirmation and program tree where one was launched),
      `turn.started@1` (the input's entry), `act.intent@1`, `act.outcome@1`, `turn.ended@1` (what ran, why),
      `session.closed@1` (the result, or `failed` and why) and `run.closed@1` (why).
    - The fold keeps the role, the place, the cast asked and every run opening. A later `session.opened` gives
@@ -491,8 +493,9 @@ dies, stalls, hits a limit or speaks out of form).
      fills it. A run opens with the attempt's harness, as configuration gives it. A restricted session on a driver that
      is not restrictable fails at its start, before a run opens, with the sentence "it is restricted, and the driver of
      `<provider>` cannot switch its provider's own tools off", so it never runs looser.
-   - The card's truth is tested for the scripted driver: for each class it calls decided, an act the gate refuses did
-     not happen. A driver reporting `ActDone` after a refusal has broken its card. The session fails with the
+   - `DriverContract` calls the driver directly for each class. On the bus, `ActTests` covers the gate's
+     allow, ask, release and refusal through the session's consumer. A driver reporting `ActDone`
+     after a refusal has broken its card. The session fails with the
      sentence naming the act and the refusal stays its only outcome.
 4. **Recovery.** Built 2026-12-14. The kernel supplies the bounded replay (note 40). The runtime restores the
    sessions and retries a dead run. Settled here.

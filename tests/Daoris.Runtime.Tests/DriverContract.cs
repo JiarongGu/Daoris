@@ -9,9 +9,9 @@ namespace Daoris.Runtime.Tests;
 public abstract class DriverContract : IRunSink
 {
     public const string HandBackResult = "built, and the checks pass";
-    public enum Scene { Acts, Interrupt, Broken, RefusedMark, Restricted }
+    public enum Scene { Acts, Interrupt, Broken, RefusedMark, Restricted, Cancel }
     protected sealed record Trial(IDriver Driver, IMachine Machine, Func<IEnumerable<string>> Doors, Func<IEnumerable<ActId>> Happened,
-        Func<string?> Refusal, Func<int> Launches);
+        Func<string?> Refusal, Func<int> Launches, Task Launched, Func<bool> Live);
     protected abstract Trial Arrange(Scene scene, ActClass? act);
 
     readonly Channel<Report> reports = Channel.CreateUnbounded<Report>();
@@ -25,6 +25,7 @@ public abstract class DriverContract : IRunSink
         yield return [Scene.Broken, null];
         yield return [Scene.RefusedMark, null];
         yield return [Scene.Interrupt, null];
+        yield return [Scene.Cancel, null];
         yield return [Scene.Restricted, ActClass.Run];
     }
 
@@ -40,11 +41,19 @@ public abstract class DriverContract : IRunSink
         if (of == ActClass.Door) doors = doors.Add(Session.HandBack, RunDoor.Of(Session.HandBack, new(RuntimeService.HandBack, DoorIs.Tool, Cell.Allow)));
         var start = new RunStart("s", 1, new Cast(card.Provider, card.Models[0].Name), restricted ? Harness.Restricted : Harness.Full, doors,
             [], card.Seeding == Seeding.Plain ? "" : null, refuse ? "missing" : null, "/work", ImmutableSortedDictionary<string, string>.Empty);
-        Task<IRun> Open() => trial.Driver.Open(start, this, trial.Machine, ct).WaitAsync(ct);
-        if (refuse) await Assert.ThrowsAsync<MarkRefusedException>(Open);
+        using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var call = trial.Driver.Open(start, this, trial.Machine, opening.Token);
+        if (scene == Scene.Cancel)
+        {
+            await trial.Launched.WaitAsync(ct);
+            await opening.CancelAsync().WaitAsync(ct);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(ct));
+            ct.ThrowIfCancellationRequested();
+        }
+        else if (refuse) await Assert.ThrowsAsync<MarkRefusedException>(() => call.WaitAsync(ct));
         else
         {
-            var run = await Open();
+            var run = await call.WaitAsync(ct);
             try
             {
                 await Next<Report.Ready>();
@@ -70,9 +79,10 @@ public abstract class DriverContract : IRunSink
             }
             finally { await run.DisposeAsync().AsTask().WaitAsync(ct); }
             if (scene != Scene.Broken) await Next<Report.RunEnded>();
-            Assert.Equal(1, trial.Launches());
-            Assert.Equal(doors.Keys, trial.Doors());
         }
+        Assert.Equal(refuse ? 0 : 1, trial.Launches());
+        if (!refuse && scene != Scene.Cancel) Assert.Equal(doors.Keys, trial.Doors());
+        Assert.False(trial.Live());
         Assert.False(reports.Reader.TryRead(out _));
     }
 
@@ -84,26 +94,34 @@ public abstract class DriverContract : IRunSink
         var door = of == ActClass.Door;
         if (door) Assert.Equal(Catch.Decided, caught);
         var ids = new List<ActId>();
+        var outstanding = new Queue<ActId>();
         var done = new List<ActId>();
         while (await reports.Reader.ReadAsync(ct) is { } report && report is not Report.TurnEnded)
         {
             if (report is Report.Text or Report.Thought or Report.Partial or Report.Ran or Report.Usage or Report.Fill) continue;
-            if (report is Report.ActDone end) { done.Add(end.Act); continue; }
+            if (report is Report.ActDone end)
+            {
+                Assert.True(outstanding.TryDequeue(out var proposed), $"done without an outstanding proposal for {end.Act}");
+                Assert.Equal(proposed, end.Act);
+                done.Add(end.Act);
+                continue;
+            }
             var act = Assert.IsType<Report.ActProposed>(report);
             if (door) Assert.Equal(HandBackResult, act.Input);
             Assert.Equal((of, 1, 1, door ? Session.HandBack : null), (act.Class, act.Act.Run, act.Act.Turn, act.Door));
             ids.Add(act.Act);
+            var allow = !door && ids.Count == 2;
+            if (caught == Catch.Seen || allow) outstanding.Enqueue(act.Act);
             if (caught == Catch.Seen) continue;
             Assert.Empty(trial.Happened());
             Assert.False(reports.Reader.TryPeek(out var pending) && pending is Report.TurnEnded);
             if (door) await run.Result(act.Act, ActEnd.Refused, why, ct).WaitAsync(ct);
-            else await run.Decide(act.Act, false, why, ct).WaitAsync(ct);
+            else await run.Decide(act.Act, allow, allow ? null : why, ct).WaitAsync(ct);
         }
         Assert.Distinct(ids);
-        Assert.Equal(caught == Catch.Unseen, ids.Count == 0);
-        Assert.Equal<ActId>(caught == Catch.Seen ? ids : [], done);
-        if (caught == Catch.Seen) Assert.Equal(done, trial.Happened());
-        if (caught == Catch.Decided || restricted) Assert.Empty(trial.Happened());
+        Assert.Empty(outstanding);
+        Assert.Equal(caught == Catch.Unseen ? 0 : door ? 1 : 2, ids.Count);
+        if (caught != Catch.Unseen || restricted) Assert.Equal(done, trial.Happened());
         if (caught == Catch.Decided && (door || card.NativeRefusalReason)) Assert.Equal(why, trial.Refusal());
     }
 }

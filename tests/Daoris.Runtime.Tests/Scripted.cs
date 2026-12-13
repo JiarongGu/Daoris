@@ -63,20 +63,25 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         Starts.Enqueue(start);
         Opening = ct;
         if (start.Mark is not null && breaks == RefusesMark) throw new MarkRefusedException();
-        var run = new Run(this, start, sink, stall, breaks);
-        string? tree = null;
+        ProgramStarted? program = null;
         if (probe)
         {
             await machine.EnvironmentAsync(ct);
-            var program = (await machine.StartAsync("probe", [], start.Folder, start.Env, ct)).Value!;
-            tree = program.Tree;
-            run.Exit = await machine.EndedAsync(tree, ct);
-            program.Streams!.Dispose();
+            program = (await machine.StartAsync("probe", [.. start.Doors.Keys], start.Folder, start.Env, ct)).Value!;
         }
+        var run = new Run(this, start, sink, stall, breaks, machine, program);
         Current = run;
-        opened?.Invoke(start, run);
-        if (launch is not null) await launch.WaitAsync(breaks == Late ? Patience.Token : ct).WaitAsync(Patience.Token);
-        if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready(resumes ? "mark" : null, Tree: tree));
+        try
+        {
+            opened?.Invoke(start, run);
+            if (launch is not null) await launch.WaitAsync(breaks == Late ? Patience.Token : ct).WaitAsync(Patience.Token);
+        }
+        catch
+        {
+            await run.CloseProgram();
+            throw;
+        }
+        if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready(resumes ? "mark" : null, program?.Tree));
         return run;
     }
 
@@ -98,13 +103,12 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         }
     }
 
-    sealed class Run(Scripted driver, RunStart start, IRunSink sink, Task? stall, string? breaks) : IRun, IRunSink
+    sealed class Run(Scripted driver, RunStart start, IRunSink sink, Task? stall, string? breaks, IMachine machine, ProgramStarted? program) : IRun, IRunSink
     {
         Report[] turn = [];
         int next, running;
         CancellationTokenSource? interrupt;
         public bool Ended { get; private set; }
-        public int? Exit { get; set; }
 
         public void Report(Report report)
         {
@@ -178,12 +182,20 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             return Task.CompletedTask;
         }
 
-        public ValueTask DisposeAsync()
+        public async Task<int?> CloseProgram()
+        {
+            if (program is null) return null;
+            using var streams = program.Streams;
+            await machine.StopAsync(program.Tree, Patience.Token);
+            return await machine.EndedAsync(program.Tree, Patience.Token);
+        }
+
+        public async ValueTask DisposeAsync()
         {
             if (breaks == CloseThrows) throw new InvalidOperationException(Fell);
+            var exit = await CloseProgram();
             driver.Disposed.TrySetResult();
-            if (!Ended) Report(new Report.RunEnded("closed", Exit));
-            return ValueTask.CompletedTask;
+            if (!Ended) Report(new Report.RunEnded("closed", exit));
         }
 
         /// <summary>The turn's reports up to the next act proposed that waits, a door's or one its card calls decided, or to its end; an act it only sees
@@ -210,19 +222,35 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
 public sealed class ScriptedContract : DriverContract, IMachine
 {
+    readonly TaskCompletionSource launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly List<IReadOnlyList<string>> launches = [];
+    bool live;
+
     protected override Trial Arrange(Scene scene, ActClass? act)
     {
         var driver = new Scripted("scripted", scene == Scene.Interrupt ? new TaskCompletionSource().Task : null,
             scene switch { Scene.RefusedMark => Scripted.RefusesMark, Scene.Broken => Scripted.Broken, _ => null },
-            handsBack: true, midTurn: true, acts: act is { } own && own != ActClass.Door ? [own, own] : [], resumes: true);
-        return new(driver, this, () => driver.Starts.Single().Doors.Keys, () => driver.Happened, () => driver.Refusal, () => driver.Starts.Count);
+            midTurn: true, acts: act is { } own && own != ActClass.Door ? [own, own] : [], resumes: true, probe: true,
+            launch: scene == Scene.Cancel ? new TaskCompletionSource().Task : null);
+        return new(driver, this, () => launches.Single(), () => driver.Happened, () => driver.Refusal, () => launches.Count, launched.Task, () => live);
     }
 
     public Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) => throw new NotSupportedException();
-    public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) => throw new NotSupportedException();
+    public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
+        Task.FromResult(new CallResult<IReadOnlyDictionary<string, string>>(null, Value: ImmutableDictionary<string, string>.Empty));
     public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
-        IReadOnlyDictionary<string, string> env, CancellationToken ct) => throw new NotSupportedException();
-    public Task<CallResult> StopAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
-    public Task<int> EndedAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
+        IReadOnlyDictionary<string, string> env, CancellationToken ct)
+    {
+        launches.Add(args);
+        live = true;
+        launched.TrySetResult();
+        return Task.FromResult(new CallResult<ProgramStarted>(null, Value: new("tree", 1)));
+    }
+    public Task<CallResult> StopAsync(string tree, CancellationToken ct)
+    {
+        live = false;
+        return Task.FromResult(new CallResult(null));
+    }
+    public Task<int> EndedAsync(string tree, CancellationToken ct) => Task.FromResult(0);
     public Task<CallResult> KillAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
 }
