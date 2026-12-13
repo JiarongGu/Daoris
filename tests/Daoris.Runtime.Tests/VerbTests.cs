@@ -51,11 +51,7 @@ public sealed class VerbTests
         var stopping = rig.Call(Stop, id);
         try
         {
-            if (late)
-            {
-                await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Ending, Patience.Token);
-                rig.Clock.Now += Rig.Ending;
-            }
+            if (late) await rig.Advance(Rig.Ending);
             Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
             await rig.Until(Rig.Became(next, SessionState.Done));
         }
@@ -76,8 +72,7 @@ public sealed class VerbTests
         var stopping = rig.Call(Stop, id);
         await deaf.Interrupted.WaitAsync(Patience.Token);
 
-        await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Ending, Patience.Token);
-        rig.Clock.Now += Rig.Ending;
+        await rig.Advance(Rig.Ending);
 
         var answer = await stopping;
         var record = rig.Record();

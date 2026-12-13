@@ -55,6 +55,13 @@ sealed class Rig : IAsyncDisposable
 
     public FakeClock Clock => clock;
 
+    public async Task Advance(TimeSpan span)
+    {
+        var due = clock.Now + span;
+        await clock.UntilWaiting(due, Patience.Token);
+        clock.Now = due;
+    }
+
     /// <summary>The platform's files, Daoris's home among them.</summary>
     public MemoryFiles Files { get; } = new();
     public FakeProcesses Processes { get; }

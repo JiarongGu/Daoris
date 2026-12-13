@@ -8,7 +8,7 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class RecoveryTests
 {
-    static readonly Policy Policy = new(4, Rig.Ending, Retries: 2) { Backoff = FakeClock.Retry };
+    static readonly Policy Policy = new(4, Rig.Ending, Retries: 2);
 
     [Theory]
     [InlineData(false)]
@@ -133,7 +133,7 @@ public sealed class RecoveryTests
 
         var read = await rig.Until(Rig.Written(RunClosed, id));
         Assert.Equal("cut", Rig.Body(read.Single(Rig.Written(TurnEnded, id)))["reason"]!.GetValue<string>());
-        await Advance(rig);
+        await rig.Advance(Policy.Backoff);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         Assert.Equal([("partial", "still working"), (Entry.CutOff, Machine.CutOffNote)], driver.Starts.Last().Window.TakeLast(2).Select(e => (e.Kind, e.Text)));
         Assert.Equal("continue", driver.Turns.Last().Input.Kind);
@@ -162,18 +162,11 @@ public sealed class RecoveryTests
         {
             var read = await rig.Until(m => m.Message.Kind == Closed || m.Message.Kind == RunClosed && Rig.Body(m)["run"]!.GetValue<int>() == run);
             Assert.Equal(Fell(run).Reason, Rig.Body(read[^1])["reason"]?.GetValue<string>() ?? Rig.Body(read[^1])["failed"]!.GetValue<string>());
-            await Advance(rig);
+            await rig.Advance(Policy.Backoff);
         }
         if (!beforeReady) await rig.Until(m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == last);
         await using var again = beforeReady ? null : await rig.Restart(new Scripted(Rig.Provider));
         var failed = await (again ?? rig).Until(m => Rig.Became(id, SessionState.Failed)(m) || Rig.Became(id, SessionState.Done)(m));
         Assert.Contains(Fell(last).Reason, Rig.Body(failed[^1])["why"]?.GetValue<string>());
-    }
-
-    static async Task Advance(Rig rig)
-    {
-        var due = rig.Clock.Now + Policy.Backoff;
-        await rig.Clock.UntilWaiting(due, Patience.Token);
-        rig.Clock.Now = due;
     }
 }
