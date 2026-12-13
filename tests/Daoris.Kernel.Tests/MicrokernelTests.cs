@@ -322,6 +322,29 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_fold_stops_at_the_declaration_even_when_the_last_position_is_of_another_kind()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var reader = kernel.Attach(kernel.Members[0]);
+        Task<long> Declare() => reader.DeclareAndJoinAsync("history", ["work.opened@1"], fromStart: true);
+        Task<Read?> Fold(long end) => reader.ReadThroughAsync("history", end).WaitAsync(Patience.Token);
+        Assert.Null(await Fold(await Declare()));
+        var first = await reader.SendAdmittedAsync(Broadcast("work.opened@1"));
+        var pos = store.Load().LastPos;
+        var other = await reader.SendAdmittedAsync(Note(reader.Consumer));
+        var last = store.Load().LastPos;
+        var end = await Declare();
+        Assert.Equal(last, end);
+        var live = await reader.SendAdmittedAsync(Broadcast("work.opened@1"));
+        var read = await Fold(end);
+        Assert.Equal((first.Seq, pos), (read!.Message.Seq, read.Pos));
+        Assert.Null(await Fold(end));
+        Assert.Equal(other.Seq, (await Next(reader)).Message.Seq);
+        Assert.Equal(live.Seq, (await Next(reader)).Message.Seq);
+    }
+
+    [Fact]
     public async Task Replaying_a_watch_needs_no_reload_of_the_kernel()
     {
         using var inner = new SqliteStore(":memory:");
