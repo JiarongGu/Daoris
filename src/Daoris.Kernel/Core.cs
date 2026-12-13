@@ -72,7 +72,7 @@ public sealed class State
         };
         foreach (var a in l.Consumers) s.Consumers[a.Id] = a;
         foreach (var r in l.Requests) s.Requests[r.Seq] = r;
-        s.Restore(l.Groups.Where(g => !g.FromStart), l.Admitted, l.Rows);
+        s.Restore([.. l.Groups.Where(g => !g.FromStart)], l.Admitted, l.Rows);
         s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
         foreach (var (w, approved) in l.Waiting)
@@ -84,12 +84,15 @@ public sealed class State
         return s;
     }
 
-    internal void Restore(IEnumerable<Group> groups, IReadOnlyList<(long Pos, long Seq, string Kind)> admitted,
+    internal void Restore(IReadOnlyCollection<Group> groups, IReadOnlyList<(long Pos, long Seq, string Kind)> admitted,
         IReadOnlyList<(string Group, long Pos, Row Row)> givenBack)
     {
         foreach (var group in groups)
         {
-            var fresh = admitted.Where(a => a.Pos > group.Cursor && group.Reads(a.Kind)).Select(a => (a.Pos, Row: new Row(a.Seq)));
+            var matching = group.FromStart && groups.Count == 1
+                ? admitted
+                : admitted.Where(a => a.Pos > group.Cursor && group.Reads(a.Kind));
+            var fresh = matching.Select(a => (a.Pos, Row: new Row(a.Seq)));
             var back = givenBack.Where(r => r.Group == group.Name).Select(r => (r.Pos, r.Row));
             var rows = fresh.Concat(back).ToImmutableSortedDictionary(r => r.Pos, r => r.Row);
             var at = new Reading(group.Name);

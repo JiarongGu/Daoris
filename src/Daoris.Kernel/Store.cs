@@ -64,6 +64,7 @@ public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition,
 public interface IStore : IDisposable
 {
     Loaded Load();
+    /// <summary>All admitted broadcasts of the watches' kinds in read order, excluding ended requests.</summary>
     IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches);
     /// <summary>Writes the whole batch, or throws and writes nothing.</summary>
     void Commit(Changes changes);
