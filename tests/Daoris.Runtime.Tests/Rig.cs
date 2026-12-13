@@ -18,6 +18,9 @@ namespace Daoris.Runtime.Tests;
 sealed class Rig : IAsyncDisposable
 {
     public const string Provider = "scripted";
+
+    /// <summary>How long a stop waits for its interrupted turn to end: the retry span, so no test holds a number of its own.</summary>
+    public static readonly TimeSpan Ending = FakeClock.Retry;
     const string Home = "/daoris", Watching = "window.watch";
 
     static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "window")],
@@ -44,6 +47,11 @@ sealed class Rig : IAsyncDisposable
 
     public long Runtime => runtime.Consumer;
 
+    public FakeClock Clock => clock;
+
+    /// <summary>A message of the window's, once the kernel has taken it: what fell due before it is decided by then.</summary>
+    public Task Tick() => Window.SendAdmittedAsync(new Message("window.tick@1", "work"));
+
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
     /// policy given; then the window joins its watching group.</summary>
     public static async Task<Rig> Open(Policy? policy = null, params IDriver[] drivers)
@@ -55,7 +63,7 @@ sealed class Rig : IAsyncDisposable
         await files.WriteWholeAsync(machine, Encoding.UTF8.GetBytes($$"""{ "version": 1, "defaults": { "cast": { "provider": "{{Provider}}" } } }"""));
         rig.runs.Add((await HalService.OpenAsync(rig.hal, files, new FakeProcesses(files), 1, FakeClock.Lease, rig.clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.config, Home, FakeClock.Lease, rig.clock)).RunAsync());
-        rig.running = (await RuntimeService.OpenAsync(rig.runtime, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)], policy ?? new(4),
+        rig.running = (await RuntimeService.OpenAsync(rig.runtime, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)], policy ?? new(4, Ending),
             FakeClock.Lease, rig.clock)).RunAsync(rig.stopping.Token);
         await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
         {

@@ -14,6 +14,9 @@ public sealed class SessionTests
     [InlineData("opened run turn intent refused ended", "result=")]
     [InlineData("opened run turn intent done ended closed gone", "resident=False result=built")]
     [InlineData("opened entry run turn ended reopened", "attempt=2 consumer=8 entries=1 run=1 turn=1 role=builder")]
+    [InlineData("opened run turn intent done reopened", "result=")]
+    [InlineData("opened run turn stream", "turning=True entries=0")]
+    [InlineData("opened run turn ended", "turning=False")]
     [InlineData("opened run turn working", "state=Working")]
     [InlineData("opened run turn working failed", "state=Failed why=fell")]
     [InlineData("unprepared failed", "state=Failed why=fell result=")]
@@ -36,6 +39,7 @@ public sealed class SessionTests
             "ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
             "closed" => new SessionFact.Closed("s", Result),
             "unprepared" => new SessionFact.Closed("s", Failed: "fell"),
+            "stream" => new SessionFact.Streamed("s", "it is"),
             "working" => new SessionFact.Became("s", SessionState.Working),
             "failed" => new SessionFact.Became("s", SessionState.Failed, "fell"),
             _ => new SessionFact.RunClosed("s", 1, "closed"),
@@ -59,6 +63,7 @@ public sealed class SessionTests
             "run" => session.Run.ToString(),
             "why" => session.Why,
             "waiting" => string.Join(',', session.Waiting),
+            "turning" => session.Turning.ToString(),
             _ => session.Turn.ToString(),
         }));
     }

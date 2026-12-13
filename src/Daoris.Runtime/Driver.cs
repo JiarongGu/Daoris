@@ -12,17 +12,17 @@ public interface IDriver
     Task<IRun> Open(RunStart start, IRunSink sink, CancellationToken ct);
 }
 
-/// <summary>One life of a provider's conversation. A turn starts from its input and its reports follow, <see cref="Report.Ran"/> first and
-/// <see cref="Report.TurnEnded"/> last; an act it proposes on one of Daoris's doors waits for its result. A message said while a turn runs is given to it
-/// where the card says it takes one; an interrupt ends the running turn, reported ended `interrupted`, and keeps the run, and does nothing where no turn
-/// runs. Disposed, it closes and reports <see cref="Report.RunEnded"/>.</summary>
+/// <summary>One life of a provider's conversation. A turn, by its number, starts from its input and its reports follow, <see cref="Report.Ran"/> first and
+/// <see cref="Report.TurnEnded"/> last; an act it proposes on one of Daoris's doors waits for its result. A message said to a running turn, by its number, is
+/// given to it where the card says it takes one; an interrupt of a running turn ends it, reported ended `interrupted`, and keeps the run. Either, naming a
+/// turn that is not running, does nothing. Disposed, it closes and reports <see cref="Report.RunEnded"/>.</summary>
 public interface IRun : IAsyncDisposable
 {
-    Task Turn(Entry input, CancellationToken ct);
+    Task Turn(int turn, Entry input, CancellationToken ct);
 
-    Task Say(Entry message, CancellationToken ct);
+    Task Say(int turn, Entry message, CancellationToken ct);
 
-    Task Interrupt(CancellationToken ct);
+    Task Interrupt(int turn, CancellationToken ct);
 
     Task Result(string act, ActEnd end, string text, CancellationToken ct);
 }

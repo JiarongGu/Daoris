@@ -146,13 +146,13 @@ public sealed class TurnTests
     public async Task Past_the_policys_resident_runs_a_session_opens_its_run_once_one_closes_first_in_first_out()
     {
         var hold = new TaskCompletionSource();
-        await using var rig = await Rig.Open(new Policy(Resident: 1), new Scripted("held", hold.Task), new Scripted(Rig.Provider));
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), new Scripted("held", hold.Task), new Scripted(Rig.Provider));
         var (first, _) = await rig.Start("first", new Cast("held"));
         await rig.Until(Rig.Written(TurnStarted, first));
         var (second, _) = await rig.Start("second");
-        await rig.Until(m => Rig.Written(Entered, second)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Brief);
+        await rig.Until(Rig.Became(second, SessionState.Queued));
         var (third, _) = await rig.Start("third");
-        await rig.Until(m => Rig.Written(Entered, third)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Brief);
+        await rig.Until(Rig.Became(third, SessionState.Queued));
 
         hold.SetResult();
 

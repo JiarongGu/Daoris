@@ -22,7 +22,7 @@ public abstract record SessionFact(string Session)
     /// <summary>An act's outcome: how it ended, and the text its run is given as its result.</summary>
     public sealed record ActEnded(string Session, string Act, ActEnd End, string Text) : SessionFact(Session);
     /// <summary>A turn ended: what actually ran, as its run reported it first, and why it ended.</summary>
-    public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran Ran, string Reason) : SessionFact(Session);
+    public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason) : SessionFact(Session);
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);
     public sealed record RunClosed(string Session, int Run, string Reason) : SessionFact(Session);

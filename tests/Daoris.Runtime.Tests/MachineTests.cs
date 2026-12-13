@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using Daoris.Configuration;
 using Xunit;
+using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime.Tests;
 
@@ -7,63 +9,95 @@ public sealed class MachineTests
 {
     static readonly SessionFact.ActIntended Intent = new("s", 1, 1, "a", Session.HandBack, "built");
 
+    /// <summary>A row: the session's state and what else it holds (an input waiting, a result handed back, a turn running, a second run or attempt, the verb in
+    /// hand), what happens, the state it comes to, and what is written, then, after the slash, what the runtime carries out.</summary>
     [Theory]
-    [InlineData("WaitingOnPerson", "say", "Working", "context.entry turn.started:3 session.state")]
-    [InlineData("Working", "say", "Working", "context.entry")]
-    [InlineData("Working", "say mid-turn", "Working", "context.entry>1")]
-    [InlineData("WaitingOnPerson", "say mid-turn", "Working", "context.entry turn.started:3 session.state")]
-    [InlineData("Queued", "say", "Queued", "context.entry")]
-    [InlineData("Working", "interrupt", "Working", "")]
-    [InlineData("Acting", "stop", "Stopped", "session.state")]
-    [InlineData("Queued", "stop", "Stopped", "session.state")]
-    [InlineData("Stopped", "resume", "Stopped", "")]
-    [InlineData("Starting waiting", "run opened", "Working", "run.opened turn.started:2 session.state")]
-    [InlineData("Starting", "run opened", "WaitingOnPerson", "run.opened session.state")]
-    [InlineData("Stopped waiting", "run opened", "Stopped", "run.opened")]
-    [InlineData("Working", "text", "Working", "context.entry")]
-    [InlineData("Working", "intent", "Acting", "act.intent session.state")]
-    [InlineData("Acting", "outcome", "Working", "act.outcome session.state")]
-    [InlineData("Working handed-back", "turn ended", "Done", "turn.ended session.closed session.state")]
-    [InlineData("Working waiting", "turn ended", "Working", "turn.ended turn.started:2")]
-    [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state")]
-    [InlineData("Stopped waiting", "turn ended", "Stopped", "turn.ended")]
-    [InlineData("Stopped", "run closed", "Stopped", "run.closed")]
-    [InlineData("Done", "say", "Done", "refused: it is done")]
-    [InlineData("Failed", "stop", "Failed", "refused: it failed")]
-    [InlineData("Stopped", "say", "Stopped", "refused: it is stopped")]
-    [InlineData("Stopped", "stop", "Stopped", "refused: it is stopped")]
-    [InlineData("WaitingOnPerson", "resume", "WaitingOnPerson", "refused: it is not stopped")]
-    [InlineData("WaitingOnPerson", "interrupt", "WaitingOnPerson", "refused: no turn of it is running")]
-    [InlineData("none", "say", "none", "refused: it names no session of the runtime's")]
-    public void Each_verb_and_report_takes_a_session_from_its_state_to_the_next_writing_what_its_row_says(string state, string happened, string next,
+    [InlineData("WaitingOnPerson", "say", "Working", "context.entry turn.started:3 session.state / turn:3 answer")]
+    [InlineData("Working", "say", "Working", "context.entry / answer")]
+    [InlineData("Working", "say mid-turn", "Working", "context.entry>1 / say:1 answer")]
+    [InlineData("Working", "interrupt", "Working", "/ interrupt:1")]
+    [InlineData("WaitingOnPerson", "interrupt", "WaitingOnPerson", "/ refuse: no turn of it is running")]
+    [InlineData("Working", "stop", "Stopped", "session.state / interrupt:1 bounded")]
+    [InlineData("WaitingOnPerson", "stop", "Stopped", "session.state / close")]
+    [InlineData("Queued", "stop", "Stopped", "session.state / release answer")]
+    [InlineData("Working handed-back", "stop", "Working", "/ refuse: it has already handed back")]
+    [InlineData("Stopped", "resume", "Stopped", "/ prepare:2")]
+    [InlineData("WaitingOnPerson", "resume", "WaitingOnPerson", "/ refuse: it is not stopped")]
+    [InlineData("Stopped", "say", "Stopped", "/ refuse: it is stopped")]
+    [InlineData("Done", "say", "Done", "/ refuse: it is done")]
+    [InlineData("Failed", "stop", "Failed", "/ refuse: it failed")]
+    [InlineData("none", "say", "none", "/ refuse: it names no session of the runtime's")]
+    [InlineData("none", "prepared", "Starting", "session.opened context.entry context.entry session.state / admit")]
+    [InlineData("Stopped holding-resume", "prepared", "Starting", "session.opened session.state / answer admit")]
+    [InlineData("Stopped holding-resume", "unprepared", "Stopped", "/ refuse: it is not prepared: busy")]
+    [InlineData("none", "unprepared", "Failed", "session.closed session.state /")]
+    [InlineData("Starting", "admission waits", "Queued", "session.state /")]
+    [InlineData("Queued", "admitted", "Starting", "session.state / open")]
+    [InlineData("Queued second-attempt", "an earlier attempt's admission", "Queued", "/")]
+    [InlineData("Stopped", "admitted", "Stopped", "/")]
+    [InlineData("Starting waiting", "run opened", "Working", "run.opened turn.started:2 session.state / turn:2")]
+    [InlineData("Starting", "run opened", "WaitingOnPerson", "run.opened session.state /")]
+    [InlineData("Starting", "text", "Failed", "session.closed session.state / close release")]
+    [InlineData("Working", "text", "Working", "context.entry /")]
+    [InlineData("Working", "intent", "Acting", "act.intent session.state / decide")]
+    [InlineData("Acting", "outcome", "Working", "act.outcome session.state / result")]
+    [InlineData("Working handed-back", "turn ended", "Done", "turn.ended session.closed session.state / close")]
+    [InlineData("Stopped handed-back holding-stop", "turn ended", "Done", "turn.ended session.closed session.state / close refuse: it has already handed back")]
+    [InlineData("Working waiting holding-interrupt", "turn ended", "Working", "turn.ended turn.started:2 / turn:2 answer")]
+    [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("Stopped waiting holding-stop", "turn ended", "Stopped", "turn.ended / close")]
+    [InlineData("Stopped holding-stop", "run closed", "Stopped", "run.closed / release answer")]
+    [InlineData("Done", "run closed", "Done", "run.closed / release")]
+    [InlineData("WaitingOnPerson", "run closed", "Failed", "run.closed session.closed session.state / close release")]
+    [InlineData("Working holding-interrupt", "fault", "Failed", "run.closed session.closed session.state / close release refuse: it failed")]
+    [InlineData("Working second-run", "fault", "Working", "/")]
+    [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended / close")]
+    [InlineData("Stopped holding-stop", "overdue", "Stopped", "/")]
+    public void Each_input_takes_a_session_from_its_state_to_the_next_writing_and_carrying_out_what_its_row_says(string state, string happened, string next,
         string written)
     {
         var words = state.Split(' ');
-        var session = words[0] == "none" ? null : new Session("s")
+        SessionState? at = words[0] == "none" ? null : Enum.Parse<SessionState>(words[0]);
+        var resident = at is Working or Acting or WaitingOnPerson or Done || words.Contains("holding-stop");
+        var session = at is not { } now ? null : new Session("s")
         {
-            State = Enum.Parse<SessionState>(words[0]), Run = 1, Turn = 1, Resident = true,
+            State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident, Run = words.Contains("second-run") ? 2 : resident ? 1 : 0,
+            Turn = 1, Turning = now is Working or Acting || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, "", Pinned: true), new Entry(2, Entry.Brief, "build it", Pinned: true)],
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
             Open = ImmutableDictionary<string, SessionFact.ActIntended>.Empty.Add("a", Intent),
         };
+        Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
+            : words.Contains("holding-resume") ? new Verb.Resume() : null;
         object what = happened switch
         {
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "interrupt" => new Verb.Interrupt(),
             "stop" => new Verb.Stop(),
             "resume" => new Verb.Resume(),
-            "run opened" => new SessionFact.RunOpened("s", 2, "p", "m"),
-            "text" => new SessionFact.Entered("s", new Entry(3, Entry.Said, "it is built")),
-            "intent" => Intent,
-            "outcome" => new SessionFact.ActEnded("s", "a", ActEnd.Done, "handed back"),
-            "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
-            _ => new SessionFact.RunClosed("s", 1, "closed"),
+            "prepared" => new Input.Prepared(new SessionFact.Opened("s", (session?.Attempt ?? 0) + 1, "builder", new Place("w"), null, 7),
+                session is null ? "build it" : null),
+            "unprepared" => new Input.Unprepared("s", (session?.Attempt ?? 0) + 1, "busy"),
+            "admission waits" => new Input.Admission(session!.Attempt, Given: false),
+            "admitted" => new Input.Admission(session!.Attempt, Given: true),
+            "an earlier attempt's admission" => new Input.Admission(session!.Attempt - 1, Given: true),
+            _ => new Input.FromRun(1, happened switch
+            {
+                "run opened" => new SessionFact.RunOpened("s", 1, "p", "m"),
+                "text" => new SessionFact.Entered("s", new Entry(3, Entry.Said, "it is built")),
+                "intent" => Intent,
+                "outcome" => new SessionFact.ActEnded("s", "a", ActEnd.Done, "handed back"),
+                "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
+                "fault" => new Input.Failed("fell"),
+                "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
+                _ => (object)new SessionFact.RunClosed("s", 1, "closed"),
+            }),
         };
 
-        var step = Machine.On(session, what, midTurn: happened == "say mid-turn");
+        var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn");
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
-        Assert.Equal((next, written), (after?.State.ToString() ?? "none", step.Refused is { } why ? $"refused: {why}" : string.Join(' ', step.Written.Select(Word))));
+        Assert.Equal((next, written), (after?.State.ToString() ?? "none", $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim()));
     }
 
     /// <summary>A fact's kind, with the turn a message went to mid-turn and the input a turn started from.</summary>
@@ -72,5 +106,17 @@ public sealed class MachineTests
         SessionFact.Entered { Turn: { } turn } => $">{turn}",
         SessionFact.TurnStarted t => $":{t.Input}",
         _ => "",
+    };
+
+    /// <summary>An action's name, with the attempt prepared, the input a turn starts from, the turn a message or an interrupt names, and why a verb is refused.
+    /// </summary>
+    static string Word(Do action) => action switch
+    {
+        Do.Prepare p => $"prepare:{p.Attempt}",
+        Do.Turn t => $"turn:{t.Input.N}",
+        Do.Say s => $"say:{s.Running}",
+        Do.Interrupt i => $"interrupt:{i.Running}" + (i.Bounded ? " bounded" : ""),
+        Do.Refuse r => $"refuse: {r.Why}",
+        _ => action.GetType().Name.ToLowerInvariant(),
     };
 }

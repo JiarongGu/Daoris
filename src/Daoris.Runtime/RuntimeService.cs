@@ -5,9 +5,9 @@ using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
-/// <summary>The runtime's numbers (note 41), given when it opens; slice 1 reads one: how many runs may be resident at once, admission's stand-in (D27).
-/// </summary>
-public sealed record Policy(int Resident);
+/// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27), and how long a stop
+/// waits for its interrupted turn to end before the runtime ends it.</summary>
+public sealed record Policy(int Resident, TimeSpan Ending);
 
 /// <summary>The runtime on the bus (note 41), a charter member. At its start it declares and joins its taking group; then it serves `session.start`, each
 /// session living beside its loop, hands each of the person's verbs to its session's life, and carries out the door `hand_back` as its service. A session is
@@ -120,7 +120,7 @@ public sealed class RuntimeService
 
     /// <summary>A verb about a session no life holds, refused as its state gives, or as a session left without a life where its run ended on its own.</summary>
     Task<Sent> Refuse(Asked asked) =>
-        Reply(asked, Machine.On(Table().GetValueOrDefault(asked.Read.Message.Message.Subject), asked.Verb).Refused ?? "the runtime holds no life of it");
+        Reply(asked, Machine.Old(Table().GetValueOrDefault(asked.Read.Message.Message.Subject), asked.Verb).Refused ?? "the runtime holds no life of it");
 
     /// <summary>The door `hand_back`, carried out as its service: done for a session the runtime holds, which closes with its result at its turn's end;
     /// refused for any other maker.</summary>
@@ -170,7 +170,7 @@ public sealed class RuntimeService
         while (true)
         {
             var asked = (Asked)await life.Next(verbs: true).ConfigureAwait(false);
-            if (Machine.On(Table()[id], asked.Verb).Refused is not { } why)
+            if (Machine.Old(Table()[id], asked.Verb).Refused is not { } why)
             {
                 life.InHand = asked;
                 return;
@@ -267,7 +267,7 @@ public sealed class RuntimeService
                         await Happened(new SessionFact.RunClosed(id, at.Run, e.Reason)).ConfigureAwait(false);
                         return Table()[id].State == SessionState.Stopped;
                     case Asked asked:
-                        var step = Machine.On(at, asked.Verb, midTurn);
+                        var step = Machine.Old(at, asked.Verb, midTurn);
                         if (step.Refused is { } why)
                         {
                             await Reply(asked, why).ConfigureAwait(false);
@@ -280,7 +280,7 @@ public sealed class RuntimeService
                             break;
                         }
                         life.InHand = asked;
-                        if (at.State is SessionState.Working or SessionState.Acting) life.Calling(run!.Interrupt(life.Token));
+                        if (at.State is SessionState.Working or SessionState.Acting) life.Calling(run!.Interrupt(at.Turn, life.Token));
                         else if (run is null) return true;
                         else await Close().ConfigureAwait(false);
                         break;
@@ -307,19 +307,19 @@ public sealed class RuntimeService
             await run!.DisposeAsync().ConfigureAwait(false);
         }
 
-        async Task<Sent> Happened(SessionFact fact, long? re = null) => (await Carry(Machine.On(Table()[id], fact), re).ConfigureAwait(false))!;
+        async Task<Sent> Happened(SessionFact fact, long? re = null) => (await Carry(Machine.Old(Table()[id], fact), re).ConfigureAwait(false))!;
 
         /// <summary>A step's facts written, the first following from the message given, and what they ask of the run: a turn started is given its input,
         /// a message said mid-turn is given to the running turn. The first fact's send.</summary>
-        async Task<Sent?> Carry(Machine.Step step, long? re = null)
+        async Task<Sent?> Carry(Machine.Was step, long? re = null)
         {
             Sent? first = null;
             foreach (var fact in step.Written)
             {
                 var sent = await Write(fact, first is null ? re : null).ConfigureAwait(false);
                 first ??= sent;
-                if (fact is SessionFact.TurnStarted t) life.Calling(run!.Turn(Table()[id].Entries[t.Input - 1], life.Token));
-                if (fact is SessionFact.Entered { Turn: not null } e) life.Calling(run!.Say(e.Entry, life.Token));
+                if (fact is SessionFact.TurnStarted t) life.Calling(run!.Turn(t.Turn, Table()[id].Entries[t.Input - 1], life.Token));
+                if (fact is SessionFact.Entered { Turn: not null } e) life.Calling(run!.Say(e.Turn!.Value, e.Entry, life.Token));
             }
             return first;
         }
