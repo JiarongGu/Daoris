@@ -3,9 +3,9 @@ using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
-/// <summary>What the person reads of a session (note 41), as far as slice 1 goes: it is starting, working, acting on an act it proposed, waiting on the
-/// person after a turn that yielded with nothing handed back, done, or failed, with its reason.</summary>
-public enum SessionState { Starting, Working, Acting, WaitingOnPerson, Done, Failed }
+/// <summary>What the person reads of a session (note 41), as far as slice 2 goes: it is queued for a run, starting, working, acting on an act it proposed,
+/// waiting on the person, done, failed with its reason, or stopped.</summary>
+public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, Done, Failed, Stopped }
 
 /// <summary>A session as the fold of the facts written about it: its attempt and the consumer configuration opened for it, its role, its place and the cast
 /// its start asked, its state, whether a run of it is resident and the mark its run was opened with, its entries, its run and its turn, the acts it proposed
@@ -24,6 +24,7 @@ public sealed record Session(string Id)
     public bool Resident { get; init; }
     public string? Mark { get; init; }
     public ImmutableList<Entry> Entries { get; init; } = [];
+    public ImmutableList<int> Waiting { get; init; } = [];
     public int Run { get; init; }
     public int Turn { get; init; }
     public ImmutableDictionary<string, SessionFact.ActIntended> Open { get; init; } = ImmutableDictionary<string, SessionFact.ActIntended>.Empty;

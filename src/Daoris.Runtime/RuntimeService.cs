@@ -20,8 +20,13 @@ public sealed class RuntimeService
     /// it asks one (`provider`, `model`, `effort`; the settings' otherwise) and the brief as its body; it is answered started, `session` the session's id.
     /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
     public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
+    /// <summary>The person's verbs, each about the session its subject names: a message said to it, its body; its running turn interrupted; the session
+    /// stopped; a stopped one resumed. Each is answered done once it is carried out, or refused with the sentence its session's state gives.</summary>
+    public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
+        CarriedOut = "runtime.done@1";
     public const string Opened = "session.opened@1", Entered = "context.entry@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
-        ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1";
+        ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
+        Became = "session.state@1", Streamed = "session.stream@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
 
@@ -33,8 +38,8 @@ public sealed class RuntimeService
 
     /// <summary>Every request note 41 has the runtime take, named now, since a group's kinds never change under its name; never `session.*`, which would take
     /// the runtime's own facts.</summary>
-    static readonly string[] Served = [Start, "session.resume@1", "session.stop@1", "session.interrupt@1", "session.say@1", "session.move@1",
-        "session.context@1", "runtime.drain@1", HandBack, Act("ask"), Act("helper.start")];
+    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", "session.context@1", "runtime.drain@1", HandBack, Act("ask"),
+        Act("helper.start")];
 
     readonly Handle handle;
     readonly Func<long, Handle> attach;
