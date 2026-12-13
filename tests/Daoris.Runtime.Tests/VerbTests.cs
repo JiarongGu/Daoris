@@ -105,13 +105,13 @@ public sealed class VerbTests
     [Fact]
     public async Task A_resume_opens_the_next_attempt_from_the_entries_kept_waits_on_the_person_and_ignores_the_previous_run()
     {
-        var runs = new List<(RunStart Start, IRunSink Sink)>();
-        var driver = new Scripted(Rig.Provider, handsBack: false, opened: (start, sink) => runs.Add((start, sink)));
+        var driver = new Scripted(Rig.Provider, handsBack: false);
         await using var rig = await Rig.Open(drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await rig.Call(Stop, id);
-        runs[0].Sink.Report(new Report.ActProposed(new(1, 1, "late"), ActClass.Run, null, "old"));
+        var old = driver.Current;
+        old.Report(new Report.ActProposed(new(1, 1, "late"), ActClass.Run, null, "old"));
 
         var answer = await rig.Call(Resume, id);
 
@@ -119,11 +119,11 @@ public sealed class VerbTests
         var read = await rig.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) && m.Seq > answer.Reply!.Seq);
         Assert.Equal([Value.Of(1), Value.Of(2)], rig.Record().Where(m => m.Message.Kind == ConfigurationService.Prepare).Select(m => m.Message.Attrs["attempt"]));
         Assert.Equal(2, Rig.Body(read.Last(Rig.Written(Opened, id)))["attempt"]!.GetValue<int>());
-        Assert.Equal(read.Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!["n"]!.GetValue<int>()), runs[1].Start.Window.Select(e => e.N));
+        Assert.Equal(read.Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!["n"]!.GetValue<int>()), driver.Starts.Last().Window.Select(e => e.N));
         Assert.Single(read, Rig.Written(TurnStarted, id).Invoke);
         Assert.DoesNotContain(read, Rig.Written(ActIntent, id).Invoke);
 
-        runs[0].Sink.Report(new Report.TurnEnded("late"));
+        old.Report(new Report.TurnEnded("late"));
         await rig.Call(Say, id, "go on");
         var next = await rig.Until(m => Rig.Written(TurnStarted, id)(m) && m.Seq > answer.Reply!.Seq);
         Assert.DoesNotContain(next, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["reason"]!.GetValue<string>() == "late");

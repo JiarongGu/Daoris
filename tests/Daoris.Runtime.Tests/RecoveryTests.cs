@@ -15,20 +15,18 @@ public sealed class RecoveryTests
     [InlineData(true)]
     public async Task Restart_cuts_off_an_open_act_and_continues_the_work_without_repeating_it(bool door)
     {
-        IRunSink? run = null;
-        var driver = new Scripted(Rig.Provider, door ? new TaskCompletionSource().Task : null, Scripted.Unfinished,
-            acts: [ActClass.Run], opened: (_, sink) => run = sink);
+        var driver = new Scripted(Rig.Provider, door ? new TaskCompletionSource().Task : null, Scripted.Unfinished, acts: [ActClass.Run]);
         await using var first = await Rig.Open(drivers: driver);
         if (door) await first.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await first.Start("build it");
         if (door)
         {
             await first.Until(Rig.Written(TurnStarted, id));
-            run!.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
+            driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
             await first.Asked(kind: Act("build"));
         }
         else await driver.Unsettled.Task.WaitAsync(Patience.Token);
-        run!.Report(new Report.Partial("unfinished"));
+        driver.Current.Report(new Report.Partial("unfinished"));
         await first.Until(m => Rig.Written(Streamed, id)(m) && Rig.Body(m)["text"]!.GetValue<string>() == "unfinished");
 
         var next = door ? new Scripted(Rig.Provider, handsBack: false) : driver;
@@ -112,12 +110,11 @@ public sealed class RecoveryTests
     [Fact]
     public async Task A_dead_run_leaves_its_partial_text_and_its_own_acts_note_in_the_next_runs_window_after_backoff()
     {
-        var runs = new List<(RunStart Start, IRunSink Sink)>();
-        var driver = new Scripted(Rig.Provider, breaks: Scripted.Unfinished, acts: [ActClass.Run], opened: (start, sink) => runs.Add((start, sink)));
+        var driver = new Scripted(Rig.Provider, breaks: Scripted.Unfinished, acts: [ActClass.Run]);
         await using var rig = await Rig.Open(Policy, driver);
         var (id, _) = await rig.Start("build it");
         await driver.Unsettled.Task.WaitAsync(Patience.Token);
-        var run = runs[0].Sink;
+        var run = driver.Current;
         run.Report(new Report.Partial("still "));
         run.Report(new Report.Partial("working"));
         run.Report(new Report.RunEnded(Scripted.Fell));
@@ -126,7 +123,7 @@ public sealed class RecoveryTests
         Assert.Equal("cut", Rig.Body(read.Single(Rig.Written(TurnEnded, id)))["reason"]!.GetValue<string>());
         await Advance(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        Assert.Equal([("partial", "still working"), (Entry.CutOff, Machine.CutOffNote)], runs[1].Start.Window.TakeLast(2).Select(e => (e.Kind, e.Text)));
+        Assert.Equal([("partial", "still working"), (Entry.CutOff, Machine.CutOffNote)], driver.Starts.Last().Window.TakeLast(2).Select(e => (e.Kind, e.Text)));
         Assert.Equal("continue", driver.Turns.Last().Input.Kind);
     }
 

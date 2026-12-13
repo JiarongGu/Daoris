@@ -37,6 +37,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public Task Interrupted => interrupted.Task;
     public ConcurrentQueue<RunStart> Starts { get; } = new();
+    public IRunSink Current { get; private set; } = null!;
     public ConcurrentQueue<(Entry Input, CancellationToken Token)> Turns { get; } = new();
     public ConcurrentQueue<Entry> Heard { get; } = new();
     public ConcurrentQueue<ActId> Happened { get; } = new();
@@ -54,6 +55,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         Starts.Enqueue(start);
         if (start.Mark is not null && breaks == RefusesMark) throw new MarkRefusedException();
         var run = new Run(this, start.Run, sink, stall, breaks);
+        Current = run;
         opened?.Invoke(start, run);
         if (launch is not null) await launch.WaitAsync(ct).WaitAsync(Patience.Token);
         if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready("mark"));

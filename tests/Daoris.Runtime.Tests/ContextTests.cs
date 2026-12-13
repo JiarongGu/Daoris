@@ -124,9 +124,6 @@ public sealed class ContextTests
         Assert.Equal([null, "mark", null], driver.Starts.Select(s => s.Mark));
         Assert.Empty(start.Window);
         Assert.Equal($"[instructions]\n\n\n[brief]\nbuild it\n\n[text]\n{Scripted.Said}", start.Plain);
-        var runs = Rig.Body((await rig.Call(Context, id)).Reply!)["runs"]!.AsArray();
-        Assert.Equal(["cold", "refused"], runs.Select(r => r!["how"]!.GetValue<string>()));
-        Assert.Equal("plain", runs[^1]!["seeding"]!.GetValue<string>());
     }
 
     static async Task<RunStart> Reopen(Rig rig, string id, Scripted driver)

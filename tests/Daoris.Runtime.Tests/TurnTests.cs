@@ -93,11 +93,11 @@ public sealed class TurnTests
     [InlineData(true)]
     public async Task A_hand_back_closes_the_session_before_release_even_when_it_lands_in_backoff(bool dies)
     {
-        IRunSink? run = null;
-        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, opened: (_, sink) => run = sink));
+        var driver = new Scripted(Rig.Provider);
+        await using var rig = await Rig.Open(drivers: driver);
         if (dies) rig.Store.Wrote = m =>
         {
-            if (m.Message.Kind == HandBack) run!.Report(new Report.RunEnded(Scripted.Fell));
+            if (m.Message.Kind == HandBack) driver.Current.Report(new Report.RunEnded(Scripted.Fell));
         };
         var (id, _) = await rig.Start("build it");
         var outcome = await rig.Until(Rig.Written(ActOutcome, id));

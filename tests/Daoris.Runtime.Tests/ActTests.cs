@@ -103,13 +103,13 @@ public sealed class ActTests
     [InlineData(true, true)]
     public async Task A_door_finishes_after_the_run_dies_and_its_outcome_lands_before_release_even_if_the_file_write_fails(bool stopping, bool blocked)
     {
-        IRunSink? run = null;
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf, opened: (_, sink) => run = sink);
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Whole: 5, Retries: 0), driver);
         await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
-        run!.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
+        var run = driver.Current;
+        run.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
         var door = await rig.Asked(kind: Act("build"));
         var stop = stopping ? rig.Call(Stop, id) : null;
         if (stopping) await driver.Interrupted.WaitAsync(Patience.Token);
