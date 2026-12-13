@@ -21,6 +21,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
     public const string CloseThrows = "close throws";
+    public const string OpenThrows = "dies before open throws";
     public const string Late = "opens after cancellation";
 
     /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
@@ -63,6 +64,11 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         Starts.Enqueue(start);
         Opening = ct;
         if (start.Mark is not null && breaks == RefusesMark) throw new MarkRefusedException();
+        if (breaks == OpenThrows)
+        {
+            sink.Report(new Report.RunEnded("died", 12));
+            throw new InvalidOperationException(Fell);
+        }
         ProgramStarted? program = null;
         if (probe)
         {
@@ -78,7 +84,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         }
         catch
         {
-            await run.CloseProgram();
+            program?.Streams?.Dispose();
             throw;
         }
         if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready(resumes ? "mark" : null, program?.Tree));
@@ -182,18 +188,11 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             return Task.CompletedTask;
         }
 
-        public async Task<int?> CloseProgram()
-        {
-            if (program is null) return null;
-            using var streams = program.Streams;
-            await machine.StopAsync(program.Tree, Patience.Token);
-            return await machine.EndedAsync(program.Tree, Patience.Token);
-        }
-
         public async ValueTask DisposeAsync()
         {
             if (breaks == CloseThrows) throw new InvalidOperationException(Fell);
-            var exit = await CloseProgram();
+            using var streams = program?.Streams;
+            int? exit = program is null ? null : await machine.EndedAsync(program.Tree, Patience.Token);
             driver.Disposed.TrySetResult();
             if (!Ended) Report(new Report.RunEnded("closed", exit));
         }
@@ -244,13 +243,10 @@ public sealed class ScriptedContract : DriverContract, IMachine
         launches.Add(args);
         live = true;
         launched.TrySetResult();
-        return Task.FromResult(new CallResult<ProgramStarted>(null, Value: new("tree", 1)));
+        var started = new ProgramStarted("tree", 1) { Streams = new(Stream.Null, Stream.Null, Stream.Null, () => live = false) };
+        return Task.FromResult(new CallResult<ProgramStarted>(null, Value: started));
     }
-    public Task<CallResult> StopAsync(string tree, CancellationToken ct)
-    {
-        live = false;
-        return Task.FromResult(new CallResult(null));
-    }
+    public Task<CallResult> StopAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
     public Task<int> EndedAsync(string tree, CancellationToken ct) => Task.FromResult(0);
     public Task<CallResult> KillAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
 }

@@ -8,19 +8,6 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class TurnTests
 {
-    [Fact]
-    public async Task An_opening_death_keeps_its_exit_before_the_call_throws()
-    {
-        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, opened: (_, sink) =>
-        {
-            sink.Report(new Report.RunEnded("died", 12));
-            throw new InvalidOperationException(Scripted.Fell);
-        }));
-        var (id, _) = await rig.Start("build");
-        var read = await rig.Until(Rig.Written(Closed, id));
-        Assert.Equal(12, Rig.Body(read.Single(Rig.Written(RunClosed, id)))["exit"]!.GetValue<int>());
-    }
-
     const string Restricted = "a restricted session on a driver that cannot restrict";
 
     [Fact]
@@ -190,6 +177,7 @@ public sealed class TurnTests
     [InlineData("unknown model", Opened + " " + Entered + " " + Entered + " " + Closed, "no window for model missing")]
     [InlineData("a refused prepare", Closed, "its place names both a repository and a room")]
     [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + Closed, "its run's first report was not Ready")]
+    [InlineData(Scripted.OpenThrows, Opened + " " + Entered + " " + Entered + " " + RunClosed + " " + Closed, "died")]
     [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + TurnEnded + " " + RunClosed + " " + Closed, Scripted.Fell)]
     [InlineData(Restricted, Opened + " " + Entered + " " + Entered + " " + Closed, "cannot switch its provider's own tools off")]
     public async Task A_session_that_fails_ends_with_its_reason_and_once_prepared_is_released(string failure, string written, string why)
@@ -208,6 +196,7 @@ public sealed class TurnTests
         var facts = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Subject == id && m.Message.Kind is not (Became or Requested)).ToList();
         Assert.Equal(written.Split(' '), facts.Select(m => m.Message.Kind));
         Assert.Contains(why, Rig.Body(facts[^1])["failed"]?.GetValue<string>());
+        if (failure == Scripted.OpenThrows) Assert.Equal(12, Rig.Body(facts[^2])["exit"]!.GetValue<int>());
         if (facts[0].Message.Kind == Opened)
             await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(Rig.Body(facts[0])["consumer"]!.GetValue<long>()));
     }
