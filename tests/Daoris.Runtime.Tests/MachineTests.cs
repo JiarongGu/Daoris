@@ -105,7 +105,7 @@ public sealed class MachineTests
             _ => new Input.FromRun(1, happened switch
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, "p", "m"),
-                "text" => new SessionFact.Entered("s", new Entry(3, Entry.Said, "it is built")),
+                "text" => new Report.Text("it is built"),
                 "intent" => Intent,
                 "seen intent" => Own with { Caught = Catch.Seen },
                 "done" => new Report.ActDone(Own.Act, "it ran"),

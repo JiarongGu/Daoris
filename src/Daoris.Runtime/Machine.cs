@@ -72,8 +72,8 @@ public static class Machine
     /// running turn where <paramref name="midTurn"/>, its run's card, says it takes one.</summary>
     public static Step On(Session? s, Verb? held, object input, bool midTurn = false) => (s, input) switch
     {
-        (null, Input.Prepared p) => new([p.Opened, new SessionFact.Entered(p.Opened.Session, new Entry(1, Entry.Instructions, "", Pinned: true)),
-            new SessionFact.Entered(p.Opened.Session, new Entry(2, Entry.Brief, p.Brief ?? "", Pinned: true)),
+        (null, Input.Prepared p) => new([p.Opened, new SessionFact.Entered(p.Opened.Session, Next(null, Entry.Instructions, "")),
+            new SessionFact.Entered(p.Opened.Session, Next(null, Entry.Brief, p.Brief ?? "", 1)),
             new SessionFact.Became(p.Opened.Session, Starting)], [new Do.Admit()]),
         ({ } at, Input.Prepared p) => new([p.Opened, new SessionFact.Became(at.Id, Starting)], [.. Answered(held is Verb.Resume), new Do.Admit()]),
         (null, Input.Unprepared u) => new([new SessionFact.Closed(u.Session, Failed: $"it is not prepared: {u.Why}"),
@@ -93,6 +93,7 @@ public static class Machine
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
+        ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said))),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
             ? Outcome(at, d.Act, ActEnd.Done, d.Result)
             : Fail(at, held, $"the driver broke its card by reporting ActDone for {d.Act.Id} in run {d.Act.Run}, turn {d.Act.Turn}, with no such act of its own open"),
@@ -112,7 +113,7 @@ public static class Machine
         (Stopped, Verb.Resume) => new([], [new Do.Prepare(s.Attempt + 1, s.Role, s.Place, s.Asked)]),
         (_, Verb.Resume) => Refused("it is not stopped"),
         (Stopped, _) => Refused("it is stopped"),
-        (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, new Entry(s.Entries.Count + 1, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null)),
+        (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null)),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
         (_, Verb.Stop) when s.Open.Values.Any(i => i.Intent.Door == Session.HandBack) => Refused("it is handing back"),
@@ -171,7 +172,7 @@ public static class Machine
 
     static Step Outcome(Session s, ActId act, ActEnd end, string text, params Do[] then)
     {
-        var fact = new SessionFact.ActEnded(s.Id, act, end, new Entry(s.Entries.Count + 1, Entry.ActResult, text));
+        var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text));
         var after = Session.Fold(s, fact);
         if (!after.Resident && after.Open.IsEmpty) then = Release(after, after.State == Stopped);
         return Write(s, [fact], Acted(s, after), then);
@@ -185,7 +186,10 @@ public static class Machine
         var same => same,
     };
 
-    static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, new Entry(s.Entries.Count + 1 + offset, Entry.CutOff, CutOffNote));
+    static Entry Next(Session? s, string kind, string text, int offset = 0) =>
+        new((s?.Entries.Count ?? 0) + 1 + offset, kind, text, Pinned: kind is Entry.Instructions or Entry.Brief);
+
+    static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, Next(s, Entry.CutOff, CutOffNote, offset));
 
     static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null)
     {

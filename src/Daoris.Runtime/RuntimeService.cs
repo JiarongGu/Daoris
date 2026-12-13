@@ -201,10 +201,9 @@ public sealed class RuntimeService
             {
                 Report.Ready ready => new SessionFact.RunOpened(id, run.Number, life.Cast!.Provider!, ready.Mark),
                 Report.Partial part => new SessionFact.Streamed(id, part.Part),
-                Report.Text text => new SessionFact.Entered(id, new Entry(s!.Entries.Count + 1, Entry.Said, text.Said)),
+                Report.Text or Report.ActDone => report,
                 Report.ActProposed act => new SessionFact.ActIntended(id, act.Act, act.Class, act.Door, act.Input,
                     life.Driver!.Describe().Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
-                Report.ActDone done => done,
                 Report.TurnEnded ended => new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, ended.Reason),
                 Report.RunEnded ended => (object)new SessionFact.RunClosed(id, run.Number, ended.Reason),
                 _ => throw new InvalidOperationException($"{report} is no report a run makes"),
