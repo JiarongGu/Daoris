@@ -11,15 +11,22 @@ public sealed class TurnTests
     const string Restricted = "a restricted session on a driver that cannot restrict";
 
     [Fact]
-    public async Task A_start_is_answered_with_the_sessions_id_before_configuration_is_asked_to_prepare_it()
+    public async Task A_start_survives_a_crash_at_its_answer_before_configuration_is_asked_to_prepare_it()
     {
         await using var rig = await Rig.Open();
+        rig.DropAfter(m => m.Message.Kind == Started);
+        var cast = new Cast(Rig.Provider, "asked");
+        var (id, answer) = await rig.Start("build it", cast);
 
-        var (id, answer) = await rig.Start("build it");
+        Assert.Contains(rig.Record(), m => m.From == rig.Runtime && m.Message.Subject == id && m.Seq < answer.Seq);
+        var driver = new Scripted(Rig.Provider);
+        await using var again = await rig.Restart(driver);
 
-        await rig.Until(Rig.Written(Opened, id));
-        var prepare = Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Prepare);
+        await again.Until(Rig.Written(Closed, id));
+        var prepare = Assert.Single(again.Record(), m => m.Message.Kind == ConfigurationService.Prepare);
         Assert.Equal((Value.Of(id), true), (prepare.Message.Attrs["session"], answer.Seq < prepare.Seq));
+        Assert.Equal("build it", Assert.Single(driver.Turns).Input.Text);
+        Assert.Equal(cast, Rig.Body(again.Record().Single(Rig.Written(Opened, id)))["asked"].Deserialize<Cast>(JsonSerializerOptions.Web));
     }
 
     [Fact]
@@ -65,7 +72,8 @@ public sealed class TurnTests
         var (id, _) = await rig.Start("build it", asked);
 
         var written = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Kind is not (Became or Streamed)).ToList();
-        Assert.Equal([Opened, Entered, Entered, RunOpened, TurnStarted, TurnRan, Entered, ActIntent, ActOutcome, TurnEnded, Closed], written.Select(m => m.Message.Kind));
+        Assert.Equal([Requested, Opened, Entered, Entered, RunOpened, TurnStarted, TurnRan, Entered, ActIntent, ActOutcome, TurnEnded, Closed],
+            written.Select(m => m.Message.Kind));
         var entries = written.Where(m => m.Message.Kind == Entered).Select(m => Rig.Body(m)["entry"]!).ToList();
         Assert.Equal([(Entry.Instructions, 1), (Entry.Brief, 2), (Entry.Said, 3)], entries.Select(e => (e["kind"]!.GetValue<string>(), e["n"]!.GetValue<int>())));
         Assert.Equal(["build it", Scripted.Said], entries.Skip(1).Select(e => e["text"]!.GetValue<string>()));
@@ -104,7 +112,7 @@ public sealed class TurnTests
         var (id, _) = await rig.Start("build it", failure switch { "a cast with no provider" => new Cast(Model: "m"), "an unknown driver" => new Cast("nobody"), _ => null },
             both: failure == "a refused prepare");
 
-        var facts = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Subject == id && m.Message.Kind != Became).ToList();
+        var facts = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Subject == id && m.Message.Kind is not (Became or Requested)).ToList();
         Assert.Equal(written.Split(' '), facts.Select(m => m.Message.Kind));
         Assert.Contains(why, Rig.Body(facts[^1])["failed"]?.GetValue<string>());
         if (facts[0].Message.Kind == Opened)

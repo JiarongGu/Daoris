@@ -32,7 +32,8 @@ public sealed class RuntimeService
     /// stopped; a stopped one resumed. Each is answered done once it is carried out, or refused with the sentence its session's state gives.</summary>
     public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
         CarriedOut = "runtime.done@1";
-    public const string Opened = "session.opened@1", Entered = "context.entry@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
+    public const string Requested = "session.requested@1", Opened = "session.opened@1", Entered = "context.entry@1",
+        RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
         ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
         Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
     /// <summary>A door's service answers its act done.</summary>
@@ -156,20 +157,29 @@ public sealed class RuntimeService
         results.Dispose();
     }
 
-    /// <summary>A start, answered at once with the session's id, the seq of the start itself; the session then lives beside the loop, once the answer is
-    /// admitted: a start withdrawn or whose take lapsed is neither prepared nor run.</summary>
+    /// <summary>Record the start before giving out its id, the start's seq. A refused answer ends it before prepare.</summary>
     async Task StartAsync(Read read)
     {
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
+        var m = read.Message.Message;
+        var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
+        var cast = new Cast(Text(m, "provider"), Text(m, "model"), Text(m, "effort"));
+        var start = new SessionFact.Requested(id, Text(m, "role")!, place, m.Body, cast == new Cast() ? null : cast);
+        var step = Machine.On(null, null, start);
+        await WriteAsync(step, read.Message.Seq).ConfigureAwait(false);
         var answered = await handle.Acknowledge(read.Receipt, new Message(Started, id) { Attrs = Attrs.None.With("session", id) }).ConfigureAwait(false);
-        if (answered.Verdict != Verdict.Admitted) return;
+        if (answered.Verdict != Verdict.Admitted)
+        {
+            await WriteAsync(Machine.On(Table()[id], null, new Input.Failed($"its start was not answered: {answered.Reason}")), null).ConfigureAwait(false);
+            return;
+        }
         foreach (var (ended, gone) in living.Where(l => l.Value.Ended.IsCompleted).ToList())
         {
             living.Remove(ended);
             gone.Dispose();
         }
         var life = living[id] = new Life(stop.Token);
-        life.Ended = LiveAsync(id, life, read.Message.Message);
+        life.Ended = LiveAsync(id, life, step.Then);
     }
 
     /// <summary>A verb, handed to its session's life; one about a session no life holds, ended or never started, is refused as its state gives.</summary>
@@ -191,14 +201,12 @@ public sealed class RuntimeService
     /// <summary>A session's life: its first attempt prepared as the start names it, then what comes to it fed to the machine in order, until it is done or
     /// failed and holds nothing; what is still asked of it then is refused as its state gives. The runtime's stop ends it as it stands, its run closed and its
     /// attempt released, its state left for recovery.</summary>
-    async Task LiveAsync(string id, Life life, Message? start = null)
+    async Task LiveAsync(string id, Life life, ImmutableArray<Do> first = default)
     {
         try
         {
-            if (start is not null)
-                await Feed(id, life, new Do.Prepare(1, Text(start, "role")!, new Place(Text(start, "workspace"), Text(start, "repository"), Text(start, "room")),
-                    new Cast(Text(start, "provider"), Text(start, "model"), Text(start, "effort")) is var named && named != new Cast() ? named : null, start.Body))
-                    .ConfigureAwait(false);
+            if (!first.IsDefault)
+                foreach (var action in first) await Feed(id, life, action).ConfigureAwait(false);
             while (Table().GetValueOrDefault(id) is not { State: SessionState.Done or SessionState.Failed } || life.Agent is not null)
                 await Feed(id, life, await life.Next().ConfigureAwait(false)).ConfigureAwait(false);
             foreach (var left in life.Left()) await Refuse(left).ConfigureAwait(false);
@@ -362,12 +370,12 @@ public sealed class RuntimeService
         var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token).ConfigureAwait(false);
         if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
         {
-            await StepAsync(id, life, new Input.Unprepared(id, p.Attempt, prepared.Reply?.Message.Text ?? Machine.Why(prepared))).ConfigureAwait(false);
+            await StepAsync(id, life, new Input.Unprepared(prepared.Reply?.Message.Text ?? Machine.Why(prepared))).ConfigureAwait(false);
             return;
         }
         var given = Given.FromBody(reply.Body);
         (life.Agent, life.Cast, life.Harness) = (attach(given.Consumer!.Value), p.Asked ?? given.Cast, given.Harness);
-        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer), p.Brief))
+        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer)))
             .ConfigureAwait(false);
     }
 

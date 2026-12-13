@@ -45,10 +45,10 @@ public sealed class MachineTests
     [InlineData("Done", "say", "Done", "/ refuse: it is done")]
     [InlineData("Failed", "stop", "Failed", "/ refuse: it failed")]
     [InlineData("none", "say", "none", "/ refuse: it names no session of the runtime's")]
-    [InlineData("none", "prepared", "Starting", "session.opened context.entry context.entry session.state / admit")]
+    [InlineData("requested", "prepared", "Starting", "session.opened context.entry context.entry session.state / admit")]
     [InlineData("Stopped holding-resume", "prepared", "Starting", "session.opened session.state / answer admit")]
     [InlineData("Stopped holding-resume", "unprepared", "Stopped", "/ refuse: it is not prepared: busy")]
-    [InlineData("none", "unprepared", "Failed", "session.closed session.state /")]
+    [InlineData("requested", "unprepared", "Failed", "session.closed session.state / close release")]
     [InlineData("Starting", "admission waits", "Queued", "session.state /")]
     [InlineData("Queued", "admitted", "Starting", "session.state / open")]
     [InlineData("Queued second-attempt", "an earlier attempt's admission", "Queued", "/")]
@@ -99,7 +99,7 @@ public sealed class MachineTests
         string written)
     {
         var words = state.Split(' ');
-        SessionState? at = words[0] == "none" ? null : Enum.Parse<SessionState>(words[0]);
+        SessionState? at = words[0] is "none" or "requested" ? null : Enum.Parse<SessionState>(words[0]);
         var resident = !words.Contains("cold") && (at is Working or Acting or WaitingOnPerson or Done || words.Contains("holding-stop"));
         var session = at is not { } now ? null : new Session("s")
         {
@@ -110,6 +110,7 @@ public sealed class MachineTests
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
             Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
+        if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
         if (words.Contains("after-cut")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
@@ -120,9 +121,8 @@ public sealed class MachineTests
             "interrupt" => new Verb.Interrupt(),
             "stop" => new Verb.Stop(),
             "resume" => new Verb.Resume(),
-            "prepared" => new Input.Prepared(new SessionFact.Opened("s", (session?.Attempt ?? 0) + 1, "builder", new Place("w"), null, 7),
-                session is null ? "build it" : null),
-            "unprepared" => new Input.Unprepared("s", (session?.Attempt ?? 0) + 1, "busy"),
+            "prepared" => new Input.Prepared(new SessionFact.Opened("s", session!.Attempt + 1, "builder", new Place("w"), null, 7)),
+            "unprepared" => new Input.Unprepared("busy"),
             "lost" => new SessionFact.Became("s", session!.State),
             "fold ends at yield" => new SessionFact.TurnEnded("s", 1, 1, null, "yielded"),
             "backoff ended" => new Input.Retry(1, 1),

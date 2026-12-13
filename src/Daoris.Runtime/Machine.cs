@@ -15,13 +15,13 @@ public abstract record Verb
     public sealed record Resume : Verb;
 }
 
-/// <summary>Besides the person's verbs the machine reads how configuration answered a prepare (the brief with the first opening), whether the attempt
+/// <summary>Besides the person's verbs the machine reads how configuration answered a prepare, whether the attempt
 /// got a place for a run, a call or action's failure, runtime shutdown, the turn end the runtime writes when a stop's wait runs out, what a run made
 /// by its number, the end of a dead run's back-off, and the answer to a published act. The fold ends with the session's last fact itself.</summary>
 public abstract record Input
 {
-    public sealed record Prepared(SessionFact.Opened Opened, string? Brief) : Input;
-    public sealed record Unprepared(string Session, int Attempt, string Why) : Input;
+    public sealed record Prepared(SessionFact.Opened Opened) : Input;
+    public sealed record Unprepared(string Why) : Input;
     public sealed record Admission(int Attempt, bool Given) : Input;
     public sealed record Failed(string Why) : Input;
     public sealed record Shutdown : Input;
@@ -38,7 +38,7 @@ public abstract record Input
 /// keeping the consumer, wait before a retry, release the attempt, and answer or refuse the verb in hand.</summary>
 public abstract record Do
 {
-    public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked, string? Brief = null) : Do;
+    public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked) : Do;
     public sealed record Admit : Do;
     public sealed record Open : Do;
     public sealed record Turn(int Number, Entry Input) : Do;
@@ -74,11 +74,9 @@ public static class Machine
     /// running turn where <paramref name="midTurn"/>, its run's card, says it takes one.</summary>
     public static Step On(Session? s, Verb? held, object input, bool midTurn = false) => (s, input) switch
     {
-        (null, Input.Prepared p) => new([p.Opened with { Brief = p.Brief }, .. FirstEntries(p.Opened.Session, p.Brief ?? ""),
-            new SessionFact.Became(p.Opened.Session, Starting)], [new Do.Admit()]),
-        ({ } at, Input.Prepared p) => new([p.Opened, new SessionFact.Became(at.Id, Starting)], [.. Answered(held is Verb.Resume), new Do.Admit()]),
-        (null, Input.Unprepared u) => new([new SessionFact.Closed(u.Session, Failed: $"it is not prepared: {u.Why}"),
-            new SessionFact.Became(u.Session, Failed, $"it is not prepared: {u.Why}")], []),
+        (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
+        ({ } at, Input.Prepared p) => new([p.Opened, .. FirstEntries(at), new SessionFact.Became(at.Id, Starting)],
+            [.. Answered(held is Verb.Resume), new Do.Admit()]),
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn),
@@ -167,8 +165,12 @@ public static class Machine
 
     static SessionFact.Entered Continue(Session s) => new(s.Id, Next(s, Entry.Continue, "continue"));
 
-    static SessionFact.Entered[] FirstEntries(string id, string brief) =>
-        [new(id, Next(null, Entry.Instructions, "")), new(id, Next(null, Entry.Brief, brief, 1))];
+    static IEnumerable<SessionFact.Entered> FirstEntries(Session s)
+    {
+        if (s.PendingBrief is not { } brief) yield break;
+        if (s.Entries.IsEmpty) yield return new(s.Id, Next(null, Entry.Instructions, ""));
+        yield return new(s.Id, Next(null, Entry.Brief, brief, 1));
+    }
 
     /// <summary>The last fact is already folded. Finish only what it left unwritten. A lost run has no driver to call and no consumer to release.</summary>
     static Step Recover(Session s, SessionFact last)
@@ -180,8 +182,8 @@ public static class Machine
             s = Session.Fold(s, fact);
         }
 
-        if (s.PendingBrief is { } brief)
-            foreach (var entry in FirstEntries(s.Id, brief).Skip(s.Entries.Count)) Add(entry);
+        if (s.Attempt > 0)
+            foreach (var entry in FirstEntries(s)) Add(entry);
         var state = last switch
         {
             SessionFact.Closed c => c.Failed is null ? Done : Failed,

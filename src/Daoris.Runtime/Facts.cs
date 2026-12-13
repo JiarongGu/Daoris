@@ -9,9 +9,10 @@ namespace Daoris.Runtime;
 /// window watches and the runtime folds into its table.</summary>
 public abstract record SessionFact(string Session)
 {
-    /// <summary>The session opened at an attempt, for its role at its place, with the cast its start asked (none where it asked none) and the consumer
-    /// configuration opened for the attempt. The first opening keeps the brief until its entry can be written.</summary>
-    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, string? Brief = null) : SessionFact(Session);
+    /// <summary>What the start asked, written before its answer so the first prepare can be made after a restart.</summary>
+    public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked) : SessionFact(Session);
+    /// <summary>The session opened at an attempt, with the consumer configuration opened for it.</summary>
+    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer) : SessionFact(Session);
     /// <summary>An entry, a message among them given to the running turn of its number where it went mid-turn.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);
     public sealed record RunOpened(string Session, int Run, string Provider, string? Mark) : SessionFact(Session);
@@ -44,6 +45,7 @@ public abstract record SessionFact(string Session)
 
     static readonly Dictionary<Type, string> Kinds = new()
     {
+        [typeof(Requested)] = RuntimeService.Requested,
         [typeof(Opened)] = RuntimeService.Opened,
         [typeof(Entered)] = RuntimeService.Entered,
         [typeof(RunOpened)] = RuntimeService.RunOpened,

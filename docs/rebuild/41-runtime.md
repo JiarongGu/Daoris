@@ -46,7 +46,8 @@ slices.
 
 ## The life of a session
 - **Start.** `session.start` (a role, a place, a brief, an optional cast) is a request that the runtime's taking group
-  takes. It is answered at once with the session's id. The runtime asks configuration to prepare (the session's id,
+  takes. The runtime writes `session.requested` with those inputs before answering with the session's id.
+  It asks configuration to prepare (the session's id,
   attempt 1, the role, the place), then writes `session.opened` and the first entries: the instructions from the
   givens, and the brief. If as many runs are resident as the policy allows, the session is queued, first in, first out.
 - **A run opens.** Context assembles the window. The runtime picks the driver by the cast's provider, opens a run
@@ -126,7 +127,8 @@ slices.
   - The runtime cuts off open intents, including a door's and one left after a run closed, except for
     `helper.start` whose child supplies its outcome. It never publishes one again. All sessions' cut-offs
     are written before any run reopens.
-  - Working and acting sessions prepare attempt n+1 and reopen with `continue`. Starting and queued sessions
+  - A start recorded before its first opening prepares attempt 1. Working and acting sessions prepare attempt
+    n+1 and reopen with `continue`. Starting and queued sessions
     keep the input waiting for them. A session waiting on the person prepares only at the next `say` and starts
     its turn with that message. Stopped, done and failed sessions stay so.
   - Slice 5 takes up the resume mark across attempts where the cast is unchanged. Slice 7 adds parking and wakes.
@@ -215,7 +217,7 @@ its session's.
 |---|---|---|
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `move`, `context` | the window; sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
-| `session.opened`, `state`, `closed`, `stream`; `run.opened`, `closed`, `malformed`; `turn.started`, `ran`, `ended` | the runtime | the window watches; the runtime folds |
+| `session.requested`, `opened`, `state`, `closed`, `stream`; `run.opened`, `closed`, `malformed`; `turn.started`, `ran`, `ended` | the runtime | the window watches; the runtime folds |
 | `context.entry`, `context.compacted`; `act.intent`, `outcome`, `cutoff`; `account.limited` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the door's service takes; the window watches |
 | `work.ask` (a request) | the session's consumer | a role's queue, or one session |
@@ -227,7 +229,7 @@ decides whether a session may publish each `act.*`, `work.ask` and Hal request, 
 runtime adds no judgement of its own.
 
 ## Settled with evidence (asked of Fable once)
-- **E1. A take does not outlive a run (D26).** `session.start` is therefore answered at once, and the hand-back is a
+- **E1. A take does not outlive a run (D26).** `session.start` is answered as soon as its inputs are recorded, and the hand-back is a
   fact read by the session's id. A question's identity is its id in the record, made again after a restart. A
   helper's hand-back is the late outcome of the parent's act.
 - **E2. Consumers do not outlive a run either.** After a restart a session prepares a new attempt, and only once it
@@ -265,9 +267,11 @@ dies, stalls, hits a limit or speaks out of form).
      would take the runtime's own facts, as configuration's `config` is never `config.*`. One not served yet is refused
      `runtime.refused@1`.
    - A start carries the role and the place as prepare names them, a cast where it asks one (`provider`, `model`,
-     `effort`), which replaces the settings' whole, and the brief as its body. It is answered `session.started@1`, its
-     `session` the session's id: the seq of the start itself, which the record issues once. The session lives only once
-     that answer is admitted: a start withdrawn, or whose take lapsed, is neither prepared nor run.
+     `effort`), which replaces the settings' whole, and the brief as its body. The runtime writes these as
+     `session.requested@1` before answering `session.started@1`, its `session` the seq of the start itself,
+     which the record issues once. A refused answer (withdrawal or lapsed take) closes the start failed before
+     prepare. Recovery takes a recorded start with neither an opening nor a close as work to prepare, even if
+     the runtime went down before its answer.
    - Each fact is a versioned kind whose subject is the session and whose body is the fact: `session.opened@1` (the
      attempt, the role, the place, the cast the start asked, none where it asked none, and the consumer),
      `context.entry@1` (its number, kind, text and whether pinned), `run.opened@1` (the run, the provider, the mark),
@@ -428,7 +432,8 @@ dies, stalls, hits a limit or speaks out of form).
    - The fold's end gives `Machine.On` each session's last fact, already folded. A live report comes inside
      `FromRun`, so the fact alone tells the machine to finish the step without repeating its effects. For example,
      a yield with no input waiting still needs its waiting state if the crash came before `session.state`.
-     The first `session.opened` carries the brief until its entry lands. A failing `run.closed` carries `failed`
+     The fold holds the brief from `session.requested` until its entry lands after the first `session.opened`.
+     A failing `run.closed` carries `failed`
      until the session closes. A cut past the retries carries the same failure on `turn.ended` itself so even
      a crash before `run.closed` leaves no retry.
      Only the current record shape is read (D2). Older builds over a purged store are unsupported.

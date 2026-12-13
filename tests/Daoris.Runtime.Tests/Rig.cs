@@ -50,6 +50,11 @@ sealed class Rig : IAsyncDisposable
 
     public long Runtime => runtime.Consumer;
 
+    public void DropAfter(Func<Stored, bool> written) => Store.Wrote = m =>
+    {
+        if (written(m)) _ = runtime.DisposeAsync();
+    };
+
     public FakeClock Clock => clock;
 
     /// <summary>The platform's files, Daoris's home among them.</summary>
@@ -184,6 +189,7 @@ sealed class Rig : IAsyncDisposable
     public sealed class Recorded : CommitStore
     {
         public Action<Take>? Taken { get; set; }
+        public Action<Stored>? Wrote { get; set; }
         public ConcurrentQueue<DecisionRow> Decisions { get; } = new();
 
         public override void Commit(Changes changes)
@@ -191,6 +197,7 @@ sealed class Rig : IAsyncDisposable
             base.Commit(changes);
             foreach (var decision in changes.Decisions) Decisions.Enqueue(decision);
             foreach (var take in changes.Taken) Taken?.Invoke(take);
+            foreach (var message in changes.Messages) Wrote?.Invoke(message);
         }
     }
 }
