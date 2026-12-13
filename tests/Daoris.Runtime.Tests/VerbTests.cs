@@ -111,6 +111,7 @@ public sealed class VerbTests
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await rig.Call(Stop, id);
+        runs[0].Sink.Report(new Report.ActProposed(new(1, 1, "late"), ActClass.Run, null, "old"));
 
         var answer = await rig.Call(Resume, id);
 
@@ -120,6 +121,7 @@ public sealed class VerbTests
         Assert.Equal(2, Rig.Body(read.Last(Rig.Written(Opened, id)))["attempt"]!.GetValue<int>());
         Assert.Equal(read.Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!["n"]!.GetValue<int>()), runs[1].Start.Window.Select(e => e.N));
         Assert.Single(read, Rig.Written(TurnStarted, id).Invoke);
+        Assert.DoesNotContain(read, Rig.Written(ActIntent, id).Invoke);
 
         runs[0].Sink.Report(new Report.TurnEnded("late"));
         await rig.Call(Say, id, "go on");
