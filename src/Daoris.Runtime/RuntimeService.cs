@@ -199,11 +199,11 @@ public sealed class RuntimeService
             Asked a => a.Verb,
             Life.Reported { From: var run, Report: var report } => new Input.FromRun(run.Number, report switch
             {
-                Report.Ready ready => new SessionFact.RunOpened(id, run.Number, life.Cast!.Provider!, ready.Mark),
+                Report.Ready ready => new SessionFact.RunOpened(id, run.Number, run.Card.Provider, ready.Mark),
                 Report.Partial part => new SessionFact.Streamed(id, part.Part),
                 Report.Text or Report.ActDone => report,
                 Report.ActProposed act => new SessionFact.ActIntended(id, act.Act, act.Class, act.Door, act.Input,
-                    life.Driver!.Describe().Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
+                    run.Card.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
                 Report.TurnEnded ended => new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, ended.Reason),
                 Report.RunEnded ended => (object)new SessionFact.RunClosed(id, run.Number, ended.Reason),
                 _ => throw new InvalidOperationException($"{report} is no report a run makes"),
@@ -212,7 +212,7 @@ public sealed class RuntimeService
             Life.Due { From: var run } => new Input.FromRun(run.Number, new Input.Overdue(new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, "interrupted"))),
             _ => item,
         };
-        var step = Machine.On(s, life.InHand?.Verb, input, life.Driver?.Describe().MidTurn ?? false);
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Current?.Card.MidTurn ?? false);
         long? re = item is Input.Published published ? published.Answer.Seq : null;
         foreach (var fact in step.Written)
         {

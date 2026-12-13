@@ -87,6 +87,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
         readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
 
         public int Number => number;
+        public Card Card { get; } = life.Driver!.Describe();
         public CancellationToken Token => closed.Token;
         public IRun? Run { get; set; }
         public Report.Ran? Ran { get; private set; }
