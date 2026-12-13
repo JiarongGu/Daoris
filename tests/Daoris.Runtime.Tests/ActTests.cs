@@ -99,25 +99,31 @@ public sealed class ActTests
         Assert.Equal(whole, Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / result["kept"]!.GetValue<string>()))!));
     }
 
-    [Fact]
-    public async Task A_door_finishes_after_the_run_dies_and_its_outcome_lands_before_release()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_door_finishes_after_the_run_dies_and_its_outcome_lands_before_release(bool stopping)
     {
         IRunSink? run = null;
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (_, sink) => run = sink);
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf, opened: (_, sink) => run = sink);
         await using var rig = await Rig.Open(drivers: driver);
         await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
         run!.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
         var door = await rig.Asked(kind: Act("build"));
+        var stop = stopping ? rig.Call(Stop, id) : null;
+        if (stopping) await driver.Interrupted.WaitAsync(Patience.Token);
 
         run.Report(new Report.RunEnded("died"));
 
-        var failed = await rig.Until(Rig.Became(id, SessionState.Failed));
-        Assert.DoesNotContain(failed, Rig.Written(ActCutOff, id).Invoke);
+        await rig.Until(Rig.Written(RunClosed, id));
         var reply = await rig.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
         Assert.Equal(Verdict.Admitted, reply.Verdict);
         var released = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded);
+        Assert.True(Assert.Single(driver.Turns).Token.IsCancellationRequested);
+        Assert.DoesNotContain(released, Rig.Written(ActCutOff, id).Invoke);
+        if (stop is not null) Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
         var outcome = released.Single(Rig.Written(ActOutcome, id));
         Assert.Equal((door.Message.Seq, "built"), (outcome.Message.Re, Rig.Body(outcome)["result"]!["text"]!.GetValue<string>()));
     }
