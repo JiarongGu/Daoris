@@ -33,6 +33,19 @@ public sealed class TurnTests
     }
 
     [Theory]
+    [InlineData("session.say@1", "the runtime does not serve it yet")]
+    [InlineData(Session.HandBack, "only a session the runtime holds hands back")]
+    public async Task A_request_not_served_yet_and_a_hand_back_from_no_session_of_the_runtimes_are_refused_with_their_sentence(string asked, string why)
+    {
+        await using var rig = await Rig.Open();
+
+        var answer = await rig.Call(asked == Session.HandBack ? HandBack : asked);
+
+        Assert.Equal(Refused, answer.Reply?.Message.Kind);
+        Assert.Contains(why, answer.Reply!.Message.Text);
+    }
+
+    [Theory]
     [InlineData("model-asked")]
     [InlineData(null)]
     public async Task One_turn_is_on_the_record_in_order_the_entries_then_its_end_with_what_actually_ran_the_opening_with_the_cast_asked(string? model)

@@ -88,6 +88,9 @@ sealed class Rig : IAsyncDisposable
         return await call;
     }
 
+    /// <summary>The window's request of the kind, and its answer or the kernel's word.</summary>
+    public Task<Answer> Call(string kind) => Window.CallAsync(new Message(kind, "work") { Request = true, Deadline = clock.Now.AddHours(1) }).WaitAsync(Patience.Token);
+
     Message Starting(string brief, Cast? cast, bool both)
     {
         var attrs = Attrs.None.With("role", "builder").With("workspace", "w");
