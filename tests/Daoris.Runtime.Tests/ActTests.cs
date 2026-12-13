@@ -9,12 +9,10 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class ActTests
 {
-    /// <summary>A row: the cell of the door on the act's class, how the act ended, and whether it happened.</summary>
     [Theory]
-    [InlineData("allow", ActEnd.Done, true)]
-    [InlineData("false", ActEnd.Refused, false)]
-    [InlineData("ask", ActEnd.Done, true)]
-    public async Task An_act_of_the_providers_own_is_published_by_the_sessions_consumer_and_happens_only_as_the_gate_decides(string cell, ActEnd end, bool happened)
+    [InlineData("allow")]
+    [InlineData("ask")]
+    public async Task An_act_of_the_providers_own_is_published_by_the_sessions_consumer_and_runs_on_allow_or_release(string cell)
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
         await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, cell)), drivers: driver);
@@ -32,8 +30,8 @@ public sealed class ActTests
         var published = rig.Record().Single(Rig.Written(Own(ActClass.Run), id));
         Assert.Equal(("run", "decided"), (Rig.Body(intent)["class"]!.GetValue<string>(), Rig.Body(intent)["caught"]!.GetValue<string>()));
         Assert.Equal((Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>(), (long?)intent.Seq), (published.From!.Value, published.Message.Re));
-        Assert.Equal((end, happened), (Enum.Parse<ActEnd>(outcome["end"]!.GetValue<string>(), ignoreCase: true), !driver.Happened.IsEmpty));
-        Assert.Contains(happened ? Scripted.Output : "denied by rule", outcome["result"]!["text"]!.GetValue<string>());
+        Assert.Single(driver.Happened);
+        Assert.Equal(("done", Scripted.Output), (outcome["end"]!.GetValue<string>(), outcome["result"]!["text"]!.GetValue<string>()));
     }
 
     [Fact]
@@ -167,8 +165,11 @@ public sealed class ActTests
         await using var rig = await Rig.Open(Rig.Machine(doors: (of, "false")), drivers: driver);
         var (id, _) = await rig.Start("build it");
 
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
 
+        var outcome = Rig.Body(read.Single(Rig.Written(ActOutcome, id)));
+        Assert.Equal("refused", outcome["end"]!.GetValue<string>());
+        Assert.Contains("denied by rule", outcome["result"]!["text"]!.GetValue<string>());
         Assert.Empty(driver.Happened);
     }
 }

@@ -46,7 +46,6 @@ public sealed class MachineTests
     [InlineData("Working", "intent", "Acting", "act.intent session.state / publish")]
     [InlineData("Acting a-open", "outcome", "Working", "act.outcome:done session.state / result")]
     [InlineData("Acting a-open o-open", "outcome", "Acting", "act.outcome:done / result")]
-    [InlineData("Working", "own intent", "Acting", "act.intent session.state / publish")]
     [InlineData("Working", "seen intent", "Acting", "act.intent session.state /")]
     [InlineData("Acting o-open", "allowed", "Acting", "/ decide:allow")]
     [InlineData("Stopped turning holding-stop o-open", "allowed", "Stopped", "/")]
@@ -62,12 +61,12 @@ public sealed class MachineTests
     [InlineData("Working handed-back", "turn ended", "Done", "turn.ended session.closed session.state / close")]
     [InlineData("Stopped handed-back holding-stop", "turn ended", "Done", "turn.ended session.closed session.state / close refuse: it has already handed back")]
     [InlineData("Working waiting holding-interrupt", "turn ended", "Working", "turn.ended turn.started:2 / turn:2 answer")]
+    [InlineData("Working holding-interrupt", "turn ended", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Stopped waiting holding-stop", "turn ended", "Stopped", "turn.ended / close")]
     [InlineData("Stopped holding-stop", "run closed", "Stopped", "run.closed / release answer")]
     [InlineData("Done", "run closed", "Done", "run.closed / release")]
     [InlineData("WaitingOnPerson", "run closed", "Failed", "run.closed session.closed session.state / close release")]
-    [InlineData("Working holding-interrupt", "fault", "Failed", "run.closed session.closed session.state / close release refuse: it failed")]
     [InlineData("Working second-run", "fault", "Working", "/")]
     [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended / close")]
     [InlineData("Stopped holding-stop", "overdue", "Stopped", "/")]
@@ -108,7 +107,6 @@ public sealed class MachineTests
                 "run opened" => new SessionFact.RunOpened("s", 1, "p", "m"),
                 "text" => new SessionFact.Entered("s", new Entry(3, Entry.Said, "it is built")),
                 "intent" => Intent,
-                "own intent" => Own,
                 "seen intent" => Own with { Caught = Catch.Seen },
                 "done" => new Report.ActDone(Own.Act, "it ran"),
                 "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),

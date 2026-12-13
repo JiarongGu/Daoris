@@ -66,17 +66,7 @@ public sealed class TurnTests
         Assert.Equal(2, Rig.Body(written.Single(m => m.Message.Kind == TurnStarted))["input"]!.GetValue<int>());
         Assert.Equal(asked, Rig.Body(written[0])["asked"].Deserialize<Cast>(JsonSerializerOptions.Web));
         Assert.Equal(driver.Ran, Rig.Body(written.Single(m => m.Message.Kind == TurnEnded))["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
-    }
-
-    [Fact]
-    public async Task The_hand_back_closes_the_session_with_its_result_which_its_starter_reads_by_the_sessions_id()
-    {
-        await using var rig = await Rig.Open();
-
-        var (id, _) = await rig.Start("build it");
-
-        var closed = (await rig.Until(Rig.Written(Closed, id)))[^1];
-        Assert.Equal(Scripted.Result, Rig.Body(closed)["result"]!.GetValue<string>());
+        Assert.Equal(Scripted.Result, Rig.Body(written[^1])["result"]!.GetValue<string>());
     }
 
     [Fact]

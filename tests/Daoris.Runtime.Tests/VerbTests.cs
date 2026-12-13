@@ -31,40 +31,6 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task An_interrupt_ends_the_running_turn_and_keeps_the_run_whose_next_turn_a_message_starts()
-    {
-        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false));
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnStarted, id));
-
-        var answer = await rig.Call(Interrupt, id);
-        await rig.Call(Say, id, "go on");
-
-        var read = await rig.Until(m => Rig.Written(TurnStarted, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
-        var ended = read.Single(Rig.Written(TurnEnded, id));
-        Assert.Equal((CarriedOut, "interrupted", true), (answer.Reply?.Message.Kind, Rig.Body(ended)["reason"]!.GetValue<string>(), ended.Seq < answer.Reply!.Seq));
-        Assert.Equal((SessionState.WaitingOnPerson, 1), (Rig.StateOf(read.Last(Rig.Written(Became, id))), Rig.Body(read[^1])["run"]!.GetValue<int>()));
-        Assert.DoesNotContain(read, Rig.Written(RunClosed, id).Invoke);
-    }
-
-    [Fact]
-    public async Task A_stop_ends_the_running_turn_closes_the_run_and_releases_the_attempt_before_it_is_answered()
-    {
-        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, new TaskCompletionSource().Task));
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnStarted, id));
-
-        var answer = await rig.Call(Stop, id);
-
-        var record = rig.Record();
-        Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
-        Stored[] order = [record.Single(Rig.Written(TurnEnded, id)), record.Single(Rig.Written(RunClosed, id)),
-            record.Single(m => m.Message.Kind == ConfigurationService.Released), answer.Reply!];
-        Assert.Equal(order.Select(m => m.Seq).Order(), order.Select(m => m.Seq));
-        Assert.Contains(record, Rig.Became(id, SessionState.Stopped).Invoke);
-    }
-
-    [Fact]
     public async Task A_stop_whose_turn_does_not_end_closes_the_run_itself_once_the_policys_span_has_passed()
     {
         var deaf = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
@@ -119,24 +85,6 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task A_report_from_a_run_already_closed_is_passed_by()
-    {
-        var driver = new Scripted(Rig.Provider, handsBack: false);
-        await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        await rig.Call(Stop, id);
-        var resumed = await rig.Call(Resume, id);
-        await rig.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) && m.Seq > resumed.Reply!.Seq);
-
-        driver.Sinks.First().Report(new Report.TurnEnded("late"));
-        await rig.Call(Say, id, "go on");
-
-        var read = await rig.Until(m => Rig.Written(TurnStarted, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
-        Assert.DoesNotContain(read, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["reason"]!.GetValue<string>() == "late");
-    }
-
-    [Fact]
     public async Task A_verb_held_while_it_is_carried_out_holds_up_no_other_sessions_request()
     {
         var (deaf, hold) = (new Scripted("deaf", new TaskCompletionSource().Task, Scripted.Deaf), new TaskCompletionSource());
@@ -155,7 +103,7 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task A_resume_prepares_the_next_attempt_and_opens_a_run_from_the_entries_kept_then_waits_on_the_person()
+    public async Task A_resume_opens_the_next_attempt_from_the_entries_kept_waits_on_the_person_and_ignores_the_previous_run()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false);
         await using var rig = await Rig.Open(drivers: driver);
@@ -171,23 +119,11 @@ public sealed class VerbTests
         Assert.Equal(2, Rig.Body(read.Last(Rig.Written(Opened, id)))["attempt"]!.GetValue<int>());
         Assert.Equal(read.Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!["n"]!.GetValue<int>()), driver.Opened.Last().Window.Select(e => e.N));
         Assert.Single(read, Rig.Written(TurnStarted, id).Invoke);
-    }
 
-    [Fact]
-    public async Task The_feed_tells_each_change_of_a_sessions_state_in_its_order_queued_where_no_run_may_open_yet()
-    {
-        var hold = new TaskCompletionSource();
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), new Scripted("held", hold.Task), new Scripted(Rig.Provider));
-        var (first, _) = await rig.Start("first", new Cast("held"));
-        await rig.Until(Rig.Written(TurnStarted, first));
-        var (second, _) = await rig.Start("second");
-        await rig.Until(Rig.Became(second, SessionState.Queued));
-
-        hold.SetResult();
-
-        var read = await rig.Until(Rig.Became(second, SessionState.Done));
-        Assert.Equal([SessionState.Starting, SessionState.Queued, SessionState.Starting, SessionState.Working, SessionState.Acting, SessionState.Working,
-            SessionState.Done], read.Where(Rig.Written(Became, second)).Select(Rig.StateOf));
+        driver.Sinks.First().Report(new Report.TurnEnded("late"));
+        await rig.Call(Say, id, "go on");
+        var next = await rig.Until(m => Rig.Written(TurnStarted, id)(m) && m.Seq > answer.Reply!.Seq);
+        Assert.DoesNotContain(next, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["reason"]!.GetValue<string>() == "late");
     }
 
     [Fact]

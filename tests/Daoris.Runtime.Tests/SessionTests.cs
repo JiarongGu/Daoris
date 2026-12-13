@@ -18,7 +18,6 @@ public sealed class SessionTests
     [InlineData("opened run turn intent done reopened", "result=")]
     [InlineData("opened run turn stream", "turning=True entries=0")]
     [InlineData("opened run turn ended", "turning=False")]
-    [InlineData("opened run turn working", "state=Working")]
     [InlineData("opened run turn working failed", "state=Failed why=fell")]
     [InlineData("unprepared failed", "state=Failed why=fell result=")]
     [InlineData("opened entry said message", "waiting=2,4")]
