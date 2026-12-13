@@ -170,7 +170,7 @@ public sealed class RuntimeService
             return;
         }
         var s = Table().GetValueOrDefault(id);
-        if (item is Asked asked) life.Hold(asked);
+        if (item is Asked asked) life.Hold(asked, clock.CreateTimer(_ => _ = Renew(asked.Read.Receipt), null, lease / 2, lease / 2));
         var input = item switch
         {
             Asked a => a.Verb,
@@ -185,6 +185,7 @@ public sealed class RuntimeService
                 _ => throw new InvalidOperationException($"{report} is no report a run makes"),
             }),
             Life.Faulted { From: var run, Error: var error } => new Input.FromRun(run.Number, new Input.Failed(error.Message)),
+            Life.Due { From: var run } => new Input.FromRun(run.Number, new Input.Overdue(new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, "interrupted"))),
             _ => item,
         };
         var step = Machine.On(s, life.InHand?.Verb, input, life.Driver?.Describe().MidTurn ?? false);
@@ -223,6 +224,7 @@ public sealed class RuntimeService
                 break;
             case Do.Interrupt i:
                 life.Current!.Call((run, ct) => run.Interrupt(i.Running, ct));
+                if (i.Bounded) life.Current.Bound(policy.Ending, clock);
                 break;
             case Do.Decide d:
                 await DecideAsync(id, life, d.Intent, seqs[d.Intent]).ConfigureAwait(false);
@@ -302,6 +304,14 @@ public sealed class RuntimeService
     ImmutableDictionary<string, Session> Table()
     {
         lock (gate) return table;
+    }
+
+    /// <summary>A held verb's take renewed, each half lease on the kernel's clock until it is answered, as the Hal service and configuration renew theirs.
+    /// </summary>
+    async Task Renew(long receipt)
+    {
+        try { await handle.Renew(receipt).ConfigureAwait(false); }
+        catch (ObjectDisposedException) { }
     }
 
     /// <summary>A verb answered: done, or refused with the sentence given.</summary>

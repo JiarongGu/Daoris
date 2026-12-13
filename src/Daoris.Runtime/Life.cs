@@ -12,13 +12,14 @@ sealed class Life(CancellationToken stopping) : IDisposable
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
     readonly Queue<Asked> behind = [];
     readonly CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+    ITimer? renewing;
 
     public CancellationToken Token => stop.Token;
 
     /// <summary>The life itself, once it is under way.</summary>
     public Task Ended { get; set; } = Task.CompletedTask;
 
-    /// <summary>The verb in hand, taken as it comes, before anything is carried out for it.</summary>
+    /// <summary>The verb in hand, taken as it comes, before anything is carried out for it, its take renewed until it is answered.</summary>
     public Asked? InHand { get; private set; }
 
     /// <summary>The attempt's: the consumer it acts through, its cast and the driver of its provider.</summary>
@@ -35,13 +36,14 @@ sealed class Life(CancellationToken stopping) : IDisposable
     /// <summary>The attempt's turn for a run has come.</summary>
     public void Admit(int attempt) => inbox.Writer.TryWrite(new Input.Admission(attempt, Given: true));
 
-    public void Hold(Asked asked) => InHand = asked;
+    public void Hold(Asked asked, ITimer renewal) => (InHand, renewing) = (asked, renewal);
 
-    /// <summary>The verb in hand, let go to be answered.</summary>
+    /// <summary>The verb in hand, let go to be answered, its renewal ended.</summary>
     public Asked? Answered()
     {
         var asked = InHand;
-        InHand = null;
+        renewing?.Dispose();
+        (InHand, renewing) = (null, null);
         return asked;
     }
 
@@ -70,11 +72,15 @@ sealed class Life(CancellationToken stopping) : IDisposable
             if (next is Asked asked) yield return asked;
     }
 
-    public void Dispose() => stop.Dispose();
+    public void Dispose()
+    {
+        renewing?.Dispose();
+        stop.Dispose();
+    }
 
-    /// <summary>A run as the life holds it, by its number: the sink its reports come through and the calls made of it, each read as its own, so a report, a
-    /// call's failure or a cancel of a run gone never reaches another; what ran in its turn, kept for the turn's end; and the token its calls take, cancelled
-    /// once it is closed.</summary>
+    /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it and a stop's wait for its turn's end,
+    /// each read as its own, so a report, a call's failure, a wait run out or a cancel of a run gone never reaches another; what ran in its turn, kept for the
+    /// turn's end; and the token its calls and its wait take, cancelled once it is closed.</summary>
     public sealed class Running(Life life, int number) : IRunSink
     {
         readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
@@ -103,6 +109,19 @@ sealed class Life(CancellationToken stopping) : IDisposable
                 TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         }
 
+        /// <summary>A stop's wait for the turn's end, bounded: once the span has passed on the clock, the run not closed first, it is read as run out.</summary>
+        public void Bound(TimeSpan span, TimeProvider clock) => _ = OverdueAsync(span, clock);
+
+        async Task OverdueAsync(TimeSpan span, TimeProvider clock)
+        {
+            try
+            {
+                await Task.Delay(span, clock, closed.Token).ConfigureAwait(false);
+                life.inbox.Writer.TryWrite(new Due(this));
+            }
+            catch (OperationCanceledException) { }
+        }
+
         public async Task CloseAsync()
         {
             await closed.CancelAsync().ConfigureAwait(false);
@@ -113,6 +132,8 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public sealed record Reported(Running From, Report Report);
 
     public sealed record Faulted(Running From, Exception Error);
+
+    public sealed record Due(Running From);
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>

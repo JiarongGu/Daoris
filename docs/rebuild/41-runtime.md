@@ -8,11 +8,11 @@ and configuration as built, and it agreed with all four departures (below, "Sett
 ## In a few sentences
 A **session** is one agent on one piece of work. It is a fold over what the record keeps about it, nothing more. A
 session is resident only while it has a **run**, which a stopped session never keeps: one life of a provider's
-conversation, which a driver opens from a **context** the runtime assembles out of the session's kept **entries**. A run does **turns**. In a turn the agent
-proposes **acts**, and each act is written down as an intent, decided, then given an outcome. Every discontinuity is
-the same operation: close the run, assemble the context, open a run. That covers a crash, a restart, a long wait,
-compaction and a move to another provider. The provider's own memory of the conversation is a cache; the entries are
-the truth.
+conversation, which a driver opens from a **context** the runtime assembles out of the session's kept **entries**. A
+run does **turns**. In a turn the agent proposes **acts**, and each act is written down as an intent, decided, then
+given an outcome. Every discontinuity is the same operation: close the run, assemble the context, open a run. That
+covers a crash, a restart, a long wait, compaction and a move to another provider. The provider's own memory of the
+conversation is a cache; the entries are the truth.
 
 ## Its parts
 Five parts, each with one reason to change:
@@ -38,7 +38,8 @@ costing nothing" is a waiting state with no run. A failure or a wait carries its
 
 The runtime keeps no number of its own. Its numbers form one `Policy` record, given when the runtime opens, as the
 kernel's retry span is: how long before a waiting run is parked, the compaction thresholds, the turns kept, retries
-and their back-off, the malformed reports allowed per turn, and how many runs may be resident (admission's stand-in).
+and their back-off, the malformed reports allowed per turn, how many runs may be resident (admission's stand-in), and
+how long a stop waits for its interrupted turn to end.
 `OnLimit` and the compaction cast are a person's choices, and move into the settings with the limits and compaction
 slices.
 
@@ -289,10 +290,12 @@ dies, stalls, hits a limit or speaks out of form).
      released; a resume once the next attempt is prepared and opened. A resume whose prepare is refused is refused with
      its sentence, and the session stays stopped.
    - The runtime's group takes as many requests at once as come, since a verb is held while it is carried out and a
-     session's hand-back must still be taken meanwhile. A session's `Life` lasts from its start until it is done or
-     failed, its stops and resumes within, and carries out one verb at a time, in order: one that comes while another is
-     in hand waits behind it. A verb is taken into hand before anything is carried out for it, so one whose driver call
-     throws is still answered once. A verb about a session no life holds is refused as its state gives.
+     session's hand-back must still be taken meanwhile. A held verb's take is renewed each half lease on the kernel's
+     clock until it is answered, as the Hal service and configuration renew theirs. A session's `Life` lasts from its
+     start until it is done or failed, its stops and resumes within, and carries out one verb at a time, in order: one
+     that comes while another is in hand waits behind it. A verb is taken into hand before anything is carried out for
+     it, so one whose driver call throws is still answered once. A verb about a session no life holds is refused as its
+     state gives.
    - **The machine is the one place a session's transitions are decided.** `Machine.On` is a pure function: from a
      session as folded, the verb in hand and an input (a verb, the fact the runtime makes of a run's report, a
      prepare's outcome, an admission, or a failure, a call's or the runtime's own) to the facts written, the next state
@@ -315,10 +318,12 @@ dies, stalls, hits a limit or speaks out of form).
      waiting, unless the session is stopped or has handed back; with none, the session waits on the person. A run opens
      from the entries but those waiting.
    - A stop is decided as the life reads it, so an act in flight holds it until the act's outcome: a running turn is
-     interrupted first, then the run is closed, then the attempt released; a queued session leaves the queue. So a
-     stopped session always last ended its turn. The hand-back wins: a stop after one is refused, "it has already
-     handed back", and one that lands while a stop waits for its turn's end still closes the session with its result,
-     the stop refused the same way. A result left pending never crosses attempts.
+     interrupted first, then the run is closed, then the attempt released; a queued session leaves the queue. The stop
+     waits for the interrupted turn's end at most the policy's `Ending`; past it the runtime writes the turn's end,
+     `interrupted`, and closes the run itself. So a stopped session always last ended its turn. The hand-back wins: a
+     stop after one is refused, "it has already handed back", and one that lands while a stop waits for its turn's end
+     still closes the session with its result, the stop refused the same way. A result left pending never crosses
+     attempts.
    - **A resume with no input waiting opens its run and waits on the person; it never starts with `continue`.** The
      person stopped the session, and the stop left it as an interrupt does, waiting on them; resuming restores that.
      `continue` stays the runtime's input for reopening work nobody halted (slice 4's recovery). An input waiting, the
@@ -327,9 +332,9 @@ dies, stalls, hits a limit or speaks out of form).
      turns, and its run opens from those entries.
    - The driver's `Partial` is written `session.stream@1`, its text, and never folded; only the completed `Text` is an
      entry.
-   - Left for later: a verb's take is held unrenewed while it is carried out (slice 4); an act in flight holds the
-     session's verbs until its outcome (slice 3); a message given mid-turn as that turn ends names a turn no longer
-     running, which the driver passes by, and which the first real driver settles (slice 6).
+   - Left for later: an act in flight holds the session's verbs until its outcome (slice 3); a message given mid-turn
+     as that turn ends names a turn no longer running, which the driver passes by, and which the first real driver
+     settles (slice 6).
 3. **Acts:** the outcome as an entry, one held act of the provider's own, and the card, with its decided and seen marks.
    The act path for Daoris's doors, intent, decision through the gate and outcome, is slice 1's, with `hand_back`.
 4. **Recovery.**

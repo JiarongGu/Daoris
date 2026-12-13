@@ -51,7 +51,7 @@ public abstract record Do
 /// input (a verb, the fact the runtime makes of a run's report, or another <see cref="Input"/>), the step: the facts written, in their order, the session's
 /// next state among them where it changes, as `session.state`, the one fact the fold reads the state from; then the actions the runtime carries out, which
 /// decide nothing. A verb its session's state does not allow is refused with its sentence. What a run made is read only while that run is the session's:
-/// opened, or opening.</summary>
+/// opened, or opening. A stop's wait run out, its turn still running, is that turn's end, `interrupted`, as the runtime writes it.</summary>
 public static class Machine
 {
     public sealed record Step(ImmutableArray<SessionFact> Written, ImmutableArray<Do> Then);
@@ -80,14 +80,16 @@ public static class Machine
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
+        ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
         ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };
 
     /// <summary>A verb: refused where its session's state does not allow it; otherwise carried out, and answered once it is. A say is an entry, given to the
     /// running turn or waiting as a turn's input, which starts one where the session waits on the person. An interrupt asks the running turn to end and is
-    /// answered at its end. A stop after a hand-back is refused, since the hand-back wins; otherwise it is decided at once: a running turn is interrupted, a
-    /// resident run closed, a queued attempt released. A resume prepares the next attempt from what the fold keeps.</summary>
+    /// answered at its end. A stop after a hand-back is refused, since the hand-back wins; otherwise it is decided as it is read: a running turn is
+    /// interrupted, its end waited for no longer than the policy says, a resident run closed, a queued attempt released. A resume prepares the next attempt
+    /// from what the fold keeps.</summary>
     static Step Asked(Session s, Verb verb, bool midTurn) => (s.State, verb) switch
     {
         (Done, _) => Refused("it is done"),
@@ -99,7 +101,7 @@ public static class Machine
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
         (Queued, Verb.Stop) => Moved(s, Stopped, new Do.Release(), new Do.Answer()),
-        (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn) : new Do.Close()),
+        (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close()),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
     };
 
