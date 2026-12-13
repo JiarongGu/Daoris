@@ -16,14 +16,20 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
         {
             ct.ThrowIfCancellationRequested();
             var run = await StartOrReseedAsync(seed, driver, machine, ct).ConfigureAwait(false);
-            lock (gate)
-            {
-                Run = run;
-                while (early.TryDequeue(out var report)) send(report);
-            }
+            Complete(run, null);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception error) { send(error); }
+        catch (Exception error) { Complete(null, error); }
+    }
+
+    void Complete(IRun? run, Exception? error)
+    {
+        lock (gate)
+        {
+            Run = run;
+            while (early.TryDequeue(out var report)) send(report);
+            if (error is not null) send(error);
+        }
     }
 
     async Task<IRun> StartOrReseedAsync(RunPlan.Seed seed, IDriver driver, IMachine machine, CancellationToken ct)

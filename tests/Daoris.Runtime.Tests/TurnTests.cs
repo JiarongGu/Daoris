@@ -8,6 +8,19 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class TurnTests
 {
+    [Fact]
+    public async Task An_opening_death_keeps_its_exit_before_the_call_throws()
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, opened: (_, sink) =>
+        {
+            sink.Report(new Report.RunEnded("died", 12));
+            throw new InvalidOperationException(Scripted.Fell);
+        }));
+        var (id, _) = await rig.Start("build");
+        var read = await rig.Until(Rig.Written(Closed, id));
+        Assert.Equal(12, Rig.Body(read.Single(Rig.Written(RunClosed, id)))["exit"]!.GetValue<int>());
+    }
+
     const string Restricted = "a restricted session on a driver that cannot restrict";
 
     [Fact]

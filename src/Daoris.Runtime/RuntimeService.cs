@@ -8,7 +8,7 @@ using Daoris.Kernel;
 namespace Daoris.Runtime;
 
 /// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27); how long a stop waits for
-/// its interrupted turn to end, the most characters of an act's result its entry holds whole, retries and their wait, and tokens reserved at open.</summary>
+/// its interrupted turn and for close, the most characters of an act's result its entry holds whole, retries and their wait, and tokens reserved at open.</summary>
 public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
 {
     public const int WholeResult = 16384;
@@ -100,6 +100,7 @@ public sealed class RuntimeService
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
+        ArgumentOutOfRangeException.ThrowIfLessThan(policy.Ending, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
         var folder = $"{home.TrimEnd('/')}/{Results}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
@@ -357,7 +358,7 @@ public sealed class RuntimeService
                 break;
             case Do.Close close when life.Current is { } closing:
                 if (close.DropReports) life.Current = null;
-                try { await closing.CloseAsync().ConfigureAwait(false); }
+                try { await closing.CloseAsync(policy.Ending, clock).ConfigureAwait(false); }
                 catch (Exception error)
                 {
                     life.Current = null;

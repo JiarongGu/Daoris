@@ -20,6 +20,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
     public const string CloseThrows = "close throws";
+    public const string Late = "opens after cancellation";
 
     /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
     public Report.Ran Ran { get; } = new(provider, "account", model, "high");
@@ -47,6 +48,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public ConcurrentQueue<ActId> Happened { get; } = new();
     public string? Refusal { get; private set; }
     public TaskCompletionSource Unsettled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>An act of its own happened, and is reported done with its output.</summary>
     void Did(IRunSink sink, ActId act)
@@ -72,7 +74,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         }
         Current = run;
         opened?.Invoke(start, run);
-        if (launch is not null) await launch.WaitAsync(ct).WaitAsync(Patience.Token);
+        if (launch is not null) await launch.WaitAsync(breaks == Late ? Patience.Token : ct).WaitAsync(Patience.Token);
         if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready(resumes ? "mark" : null, Tree: tree));
         return run;
     }
@@ -175,6 +177,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public ValueTask DisposeAsync()
         {
             if (breaks == CloseThrows) throw new InvalidOperationException(Fell);
+            driver.Disposed.TrySetResult();
             if (!Ended) Report(new Report.RunEnded("closed", Exit));
             return ValueTask.CompletedTask;
         }

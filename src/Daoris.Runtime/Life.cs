@@ -134,7 +134,7 @@ sealed class Life : IDisposable
         /// <summary>A call of the run's, which no one waits on: if it fails, as it is called or later, its failure is read as the run's.</summary>
         public void Call(Func<IRun, CancellationToken, Task> call) => Await(async ct =>
         {
-            await call(opening.Run!, ct).ConfigureAwait(false);
+            if (opening.Run is { } run) await call(run, ct).ConfigureAwait(false);
             return null;
         });
 
@@ -155,15 +155,29 @@ sealed class Life : IDisposable
         /// <summary>A stop's wait for the turn's end, bounded: once the span has passed on the clock, the run not closed first, it is read as run out.</summary>
         public void Bound(TimeSpan span, TimeProvider clock) => _ = life.AfterAsync(new FromRun(this, new Due()), Task.Delay(span, clock, closed.Token));
 
-        public Task CloseAsync() => closing ??= EndAsync();
+        public async Task CloseAsync(TimeSpan span, TimeProvider clock)
+        {
+            closing ??= EndAsync();
+            try { await closing.WaitAsync(span, clock).ConfigureAwait(false); }
+            catch (TimeoutException)
+            {
+                // EndAsync still owns the cancelled opening and any run it returns.
+                _ = closing.ContinueWith(t => _ = t.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                throw;
+            }
+        }
 
         async Task EndAsync()
         {
             using (closed)
             {
-                await closed.CancelAsync().ConfigureAwait(false);
-                await launched.ConfigureAwait(false);
-                if (opening.Run is { } run) await run.DisposeAsync().ConfigureAwait(false);
+                try { await closed.CancelAsync().ConfigureAwait(false); }
+                finally
+                {
+                    await launched.ConfigureAwait(false);
+                    if (opening.Run is { } run) await run.DisposeAsync().ConfigureAwait(false);
+                }
             }
         }
     }

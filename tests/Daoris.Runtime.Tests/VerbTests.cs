@@ -34,21 +34,35 @@ public sealed class VerbTests
         Assert.Single(entries, e => e!["text"]!.GetValue<string>() == "and test it");
     }
 
-    [Fact]
-    public async Task Stop_cancels_an_open_in_the_same_life_and_gives_its_place_to_the_queue()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stop_cancels_an_open_in_the_same_life_and_gives_its_place_to_the_queue(bool late)
     {
         var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var driver = new Scripted("held", opened: (_, _) => opening.SetResult(), launch: new TaskCompletionSource().Task);
+        var launch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var driver = new Scripted("held", breaks: late ? Scripted.Late : null, opened: (_, _) => opening.SetResult(), launch: launch.Task);
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
         var (id, _) = await rig.Start("first", new Cast("held"));
         await opening.Task.WaitAsync(Patience.Token);
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
 
-        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        var stopping = rig.Call(Stop, id);
+        try
+        {
+            if (late)
+            {
+                await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Ending, Patience.Token);
+                rig.Clock.Now += Rig.Ending;
+            }
+            Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
+            await rig.Until(Rig.Became(next, SessionState.Done));
+        }
+        finally { launch.TrySetResult(); }
 
-        var read = await rig.Until(Rig.Became(next, SessionState.Done));
-        Assert.DoesNotContain(read, Rig.Written(RunOpened, id).Invoke);
+        if (late) await driver.Disposed.Task.WaitAsync(Patience.Token);
+        Assert.DoesNotContain(rig.Record(), Rig.Written(RunOpened, id).Invoke);
         Assert.True(driver.Opening.IsCancellationRequested);
     }
 

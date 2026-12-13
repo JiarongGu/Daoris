@@ -39,7 +39,7 @@ costing nothing" is a waiting state with no run. A failure or a wait carries its
 The runtime keeps no number of its own. Its numbers form one `Policy` record, given when the runtime opens, as the
 kernel's retry span is: how long before a waiting run is parked, the compaction thresholds, the turns kept, retries
 and their back-off, the malformed reports allowed per turn, how many runs may be resident (admission's stand-in), how
-long a stop waits for its interrupted turn to end, the most of an act's result an entry holds whole (slice 3 chose
+long a stop waits for its interrupted turn and for close, the most of an act's result an entry holds whole (slice 3 chose
 16,384 characters), and how many tokens to reserve when opening a run (slice 5).
 `OnLimit` and the compaction cast are a person's choices, and move into the settings with the limits and compaction
 slices.
@@ -214,8 +214,10 @@ A driver translates and decides nothing. It holds no session state. There is one
   out. `IMachine` makes Hal's calls as the session's consumer. Its `EndedAsync` reads the exit code
   for the named tree from Hal's `proc.ended@1`. The consumer keeps one reader across retries.
 - **The opening.** The life reads its inbox while the opening is under way. A stop cancels it and gives up
-  its place even if no Ready came. Reports made inside `Open` keep their order until the run is in hand.
-  Only that opening can use them, since a cancelled opening leaves its number free.
+  its place even if no Ready came. Reports made inside `Open` are delivered in order when it returns
+  or ahead of its error. Only that opening can use them, since a cancelled opening leaves its number free.
+  Close waits at most `Policy.Ending`, including at shutdown. The close task owns disposal even if
+  the cancelled driver returns a run after that deadline.
 - **The calls.** `Turn(number, input)`, `Say(number, message)` and `Interrupt(number)` name the turn.
   `Decide(act, allow, reason)` and `Result(act, end, text)` name the act. Each takes the run's token.
   An interrupt ends the running turn and keeps the run. A late interrupt or decision does nothing.
