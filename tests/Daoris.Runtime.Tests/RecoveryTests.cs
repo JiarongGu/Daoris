@@ -69,18 +69,26 @@ public sealed class RecoveryTests
     [Fact]
     public async Task A_stalled_recovery_launch_holds_its_place_but_neither_requests_nor_shutdown()
     {
-        await using var first = await Rig.Open(drivers: new Scripted(Rig.Provider, new TaskCompletionSource().Task));
+        var policy = new Policy(1, Rig.Ending);
+        await using var first = await Rig.Open(policy, new Scripted(Rig.Provider, new TaskCompletionSource().Task));
         var (id, _) = await first.Start("first");
         await first.Until(Rig.Written(TurnRan, id));
+        var (second, _) = await first.Start("second");
+        await first.Until(Rig.Became(second, SessionState.Queued));
         var launching = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var driver = new Scripted(Rig.Provider, opened: (_, _) => launching.TrySetResult(), launch: new TaskCompletionSource().Task);
-        await using var again = await first.Restart(driver, new Policy(1, Rig.Ending));
+        await using var again = await first.Restart(driver, policy);
 
         await launching.Task.WaitAsync(Patience.Token);
-        var (second, _) = await again.Start("second");
-        await again.Until(Rig.Became(second, SessionState.Queued));
+        var (third, _) = await again.Start("third");
+        await again.Until(Rig.Became(third, SessionState.Queued));
         await again.Stop();
         Assert.Empty(driver.Turns);
+
+        var resumed = new Scripted(Rig.Provider);
+        await using var last = await again.Restart(resumed, policy);
+        await last.Until(Rig.Became(third, SessionState.Done));
+        Assert.Equal(["continue", "second", "third"], resumed.Turns.Select(t => t.Input.Text));
     }
 
     [Fact]
