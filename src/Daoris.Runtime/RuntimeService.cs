@@ -400,9 +400,10 @@ public sealed class RuntimeService
         var given = Given.FromBody(reply.Body);
         life.Agent = attach(given.Consumer!.Value);
         var cast = p.Asked ?? given.Cast;
-        life.Given = given with { Cast = cast };
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
-        var limit = life.Card?.Limit(cast.Model, policy.Reserve);
+        var model = life.Card?.Resolve(cast.Model);
+        life.Given = given with { Cast = model is null ? cast : cast with { Model = model.Name } };
+        var limit = model?.Window - policy.Reserve;
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer, limit)))
             .ConfigureAwait(false);
     }

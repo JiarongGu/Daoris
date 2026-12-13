@@ -152,7 +152,8 @@ slices.
 - **Assembly.** The pure function `Window.Assemble` takes the entries, their numbers in delivery order and a limit. The limit is
   the model's window on the card less `Policy.Reserve`. The reserve defaults to 4,096 tokens, room for a reply
   about the size of one whole result (slice 3) and the provider's framing. The first model on the card is the
-  default for a cast without a model. A cast with no matching window fails before the driver opens.
+  default for a cast without a model. That same model sets the limit and names the model in `RunStart`,
+  `run.opened` and the cast compared for resume. A cast with no matching window fails before the driver opens.
   - `Text` and `ActDone` can report the token count of their text. Otherwise count one token per four UTF-8
     bytes, rounding each piece up. This keeps slice 3's approximation for English and gives more weight to
     multibyte text without needing a provider's tokenizer. A shortened result counts its head and the path or

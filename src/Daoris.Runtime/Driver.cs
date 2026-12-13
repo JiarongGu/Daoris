@@ -37,7 +37,7 @@ public interface IRunSink
     void Report(Report report);
 }
 
-/// <summary>The first model is the provider's default when the cast leaves it open. Windows and the reserve are in tokens.</summary>
+/// <summary>A driver's provider, models, seed format, support for resume, mid-turn messages and restriction, and how it handles each act class.</summary>
 public sealed record Card(string Provider)
 {
     public required ImmutableArray<Model> Models { get; init; }
@@ -47,14 +47,17 @@ public sealed record Card(string Provider)
     public bool Restrictable { get; init; }
     public ImmutableDictionary<ActClass, Catch> Catches { get; init; } = ImmutableDictionary<ActClass, Catch>.Empty;
 
-    public int? Limit(string? model, int reserve) => Models.FirstOrDefault(m => model is null || model == m.Name)?.Window - reserve;
+    /// <summary>The requested model, or the first on the card when the cast leaves it open.</summary>
+    public Model? Resolve(string? name) => Models.FirstOrDefault(m => name is null || name == m.Name);
 
     /// <summary>How far an act of the class is caught: a door's always decided, a class the card does not name unseen.</summary>
     public Catch Caught(ActClass of) => of == ActClass.Door ? Catch.Decided : Catches.GetValueOrDefault(of, Catch.Unseen);
 }
 
+/// <summary>A model offered by the provider and its context window in tokens.</summary>
 public sealed record Model(string Name, int Window);
 
+/// <summary>Whether the driver takes native entries or a single plain rendering.</summary>
 public enum Seeding { Native, Plain }
 
 /// <summary>What an act does: reads, writes, runs a program, fetches, acts through one of Daoris's doors, starts a helper of the provider's own, or anything

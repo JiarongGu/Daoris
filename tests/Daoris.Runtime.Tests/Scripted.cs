@@ -10,7 +10,7 @@ namespace Daoris.Runtime.Tests;
 /// provider still at work does, and an interrupt of the running turn ends it there.</summary>
 sealed class Scripted(string provider, Task? stall = null, string? breaks = null, bool handsBack = true, bool midTurn = false, ActClass[]? acts = null,
     string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null, Task? launch = null,
-    bool resumes = false, bool plain = false) : IDriver
+    bool resumes = false, bool plain = false, string model = "model-that-ran") : IDriver
 {
     public const string Said = "it is built", Result = "built, and the checks pass", Output = "it ran", NotReady = "not ready", Throws = "turn throws",
         Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal",
@@ -19,7 +19,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public static readonly string[] Parts = [Said[..6], Said[6..]];
 
     /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
-    public Report.Ran Ran { get; } = new(provider, "account", "model-that-ran", "high");
+    public Report.Ran Ran { get; } = new(provider, "account", model, "high");
 
     public Card Describe() => new(provider)
     {

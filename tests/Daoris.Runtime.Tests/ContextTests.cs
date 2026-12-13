@@ -16,7 +16,7 @@ public sealed class ContextTests
             new(4, Entry.Instructions, "read"), new(5, Entry.Said, "done", Tokens: 7)];
         var card = new Scripted(Rig.Provider).Describe();
 
-        var window = Window.Assemble(entries, [1, 3, 4, 5], card.Limit("small", reserve));
+        var window = Window.Assemble(entries, [1, 3, 4, 5], card.Resolve("small")!.Window - reserve);
 
         Assert.Equal([(4, true), (3, true), (1, false), (5, false)], window.Entries.Select(e => (e.N, e.Pinned)));
         Assert.Equal((12L, 12 - reserve, over), (window.Fill, window.Limit, window.Over));
@@ -91,22 +91,27 @@ public sealed class ContextTests
         Assert.Equal(warm.Window[0].N, runs[^1]!["sent"]![0]!["first"]!.GetValue<int>());
     }
 
-    [Fact]
-    public async Task A_changed_model_in_the_settings_leaves_the_previous_mark_behind()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_changed_model_in_the_settings_or_on_the_card_leaves_the_previous_mark_behind(bool settingsChanged)
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);
+        var previous = new Scripted(Rig.Provider, handsBack: false, resumes: true, model: "previous");
         var settings = JsonNode.Parse(Rig.Machine())!;
-        settings["defaults"]!["cast"]!["model"] = "asked";
-        await using var first = await Rig.Open(settings.ToJsonString(), drivers: driver);
+        if (settingsChanged) settings["defaults"]!["cast"]!["model"] = "asked";
+        await using var first = await Rig.Open(settings.ToJsonString(), drivers: previous);
         var (id, _) = await first.Start("build it");
         await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);
         await using var rig = await first.Restart(driver);
 
         await rig.Call(Say, id, "again");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
 
         var start = driver.Starts.Last();
         Assert.Null(start.Mark);
+        Assert.Equal(driver.Describe().Models[0].Name, start.Cast.Model);
+        Assert.Equal(start.Cast.Model, Rig.Body(read.Single(Rig.Written(RunOpened, id)))["cast"]!["model"]!.GetValue<string>());
         Assert.Equal(["", "build it", Scripted.Said], start.Window.Select(e => e.Text));
         Assert.Equal("again", driver.Turns.Last().Input.Text);
     }
