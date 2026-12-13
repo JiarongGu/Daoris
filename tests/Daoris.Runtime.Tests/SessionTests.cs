@@ -8,23 +8,26 @@ public sealed class SessionTests
     const string Result = "built";
 
     [Theory]
-    [InlineData("opened", "role=builder place=w asked=p state=Starting resident=False")]
-    [InlineData("opened run", "state=Starting resident=True mark=m")]
-    [InlineData("opened run turn", "state=Working")]
-    [InlineData("opened run turn intent", "state=Acting")]
-    [InlineData("opened run turn intent done", "state=Working result=built")]
-    [InlineData("opened run turn intent refused ended", "state=WaitingOnPerson result=")]
-    [InlineData("opened run turn intent done ended closed gone", "state=Done resident=False result=built")]
-    [InlineData("opened entry run turn ended reopened", "attempt=2 consumer=8 state=Starting entries=1 run=1 turn=1 role=builder")]
-    [InlineData("opened run turn failed", "state=Failed why=fell result=")]
-    [InlineData("failed", "state=Failed why=fell")]
-    public void A_session_is_the_fold_of_what_was_written_about_it_keeping_what_a_later_attempt_needs(string facts, string kept)
+    [InlineData("opened", "role=builder place=w asked=p resident=False")]
+    [InlineData("opened run", "resident=True mark=m")]
+    [InlineData("opened run turn intent done", "result=built")]
+    [InlineData("opened run turn intent refused ended", "result=")]
+    [InlineData("opened run turn intent done ended closed gone", "resident=False result=built")]
+    [InlineData("opened entry run turn ended reopened", "attempt=2 consumer=8 entries=1 run=1 turn=1 role=builder")]
+    [InlineData("opened run turn working", "state=Working")]
+    [InlineData("opened run turn working failed", "state=Failed why=fell")]
+    [InlineData("unprepared failed", "state=Failed why=fell result=")]
+    [InlineData("opened entry said message", "waiting=2,4")]
+    [InlineData("opened entry message run turn", "waiting=4")]
+    public void A_session_is_the_fold_of_what_was_written_about_it_its_state_as_session_state_last_told_it(string facts, string kept)
     {
         SessionFact Of(string word) => word switch
         {
             "opened" => new SessionFact.Opened("s", 1, "builder", new Place("w"), new Cast("p"), 7),
             "reopened" => new SessionFact.Opened("s", 2, "builder", new Place("w"), new Cast("p"), 8),
-            "entry" => new SessionFact.Entered("s", new Entry(1, Entry.Brief, "build it", Pinned: true)),
+            "entry" => new SessionFact.Entered("s", new Entry(2, Entry.Brief, "build it", Pinned: true)),
+            "said" => new SessionFact.Entered("s", new Entry(3, Entry.Message, "and test it"), Turn: 1),
+            "message" => new SessionFact.Entered("s", new Entry(4, Entry.Message, "and land it")),
             "run" => new SessionFact.RunOpened("s", 1, "p", "m"),
             "turn" => new SessionFact.TurnStarted("s", 1, 1, 2),
             "intent" => new SessionFact.ActIntended("s", 1, 1, "a", Session.HandBack, Result),
@@ -32,7 +35,9 @@ public sealed class SessionTests
             "refused" => new SessionFact.ActEnded("s", "a", ActEnd.Refused, "refused"),
             "ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
             "closed" => new SessionFact.Closed("s", Result),
-            "failed" => new SessionFact.Closed("s", Failed: "fell"),
+            "unprepared" => new SessionFact.Closed("s", Failed: "fell"),
+            "working" => new SessionFact.Became("s", SessionState.Working),
+            "failed" => new SessionFact.Became("s", SessionState.Failed, "fell"),
             _ => new SessionFact.RunClosed("s", 1, "closed"),
         };
 
@@ -53,6 +58,7 @@ public sealed class SessionTests
             "entries" => session.Entries.Count.ToString(),
             "run" => session.Run.ToString(),
             "why" => session.Why,
+            "waiting" => string.Join(',', session.Waiting),
             _ => session.Turn.ToString(),
         }));
     }

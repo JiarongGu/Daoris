@@ -88,8 +88,9 @@ sealed class Rig : IAsyncDisposable
         return await call;
     }
 
-    /// <summary>The window's request of the kind, and its answer or the kernel's word.</summary>
-    public Task<Answer> Call(string kind) => Window.CallAsync(new Message(kind, "work") { Request = true, Deadline = clock.Now.AddHours(1) }).WaitAsync(Patience.Token);
+    /// <summary>The window's request of the kind about the subject, with the body given, and its answer or the kernel's word.</summary>
+    public Task<Answer> Call(string kind, string subject = "work", string body = "") =>
+        Window.CallAsync(new Message(kind, subject) { Request = true, Deadline = clock.Now.AddHours(1), Body = body }).WaitAsync(Patience.Token);
 
     Message Starting(string brief, Cast? cast, bool both)
     {
@@ -113,7 +114,13 @@ sealed class Rig : IAsyncDisposable
     /// <summary>A message of the kind about the session.</summary>
     public static Func<Stored, bool> Written(string kind, string session) => m => m.Message.Kind == kind && m.Message.Subject == session;
 
+    /// <summary>The session's state changed to the one given.</summary>
+    public static Func<Stored, bool> Became(string session, SessionState state) => m => Written(RuntimeService.Became, session)(m) && StateOf(m) == state;
+
     public static JsonNode Body(Stored m) => JsonNode.Parse(m.Message.Body)!;
+
+    /// <summary>The state a `session.state` fact tells.</summary>
+    public static SessionState StateOf(Stored m) => Enum.Parse<SessionState>(Body(m)["state"]!.GetValue<string>(), ignoreCase: true);
 
     /// <summary>Every message the record holds, in its order.</summary>
     public List<Stored> Record() => [.. Enumerable.Range(1, (int)store.Load().LastSeq).Select(seq => store.Get(seq)!)];

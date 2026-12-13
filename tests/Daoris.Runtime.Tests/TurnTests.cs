@@ -33,7 +33,7 @@ public sealed class TurnTests
     }
 
     [Theory]
-    [InlineData("session.say@1", "the runtime does not serve it yet")]
+    [InlineData("session.move@1", "the runtime does not serve it yet")]
     [InlineData(Session.HandBack, "only a session the runtime holds hands back")]
     public async Task A_request_not_served_yet_and_a_hand_back_from_no_session_of_the_runtimes_are_refused_with_their_sentence(string asked, string why)
     {
@@ -56,7 +56,7 @@ public sealed class TurnTests
 
         var (id, _) = await rig.Start("build it", asked);
 
-        var written = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime).ToList();
+        var written = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Kind is not (Became or Streamed)).ToList();
         Assert.Equal([Opened, Entered, Entered, RunOpened, TurnStarted, Entered, ActIntent, ActOutcome, TurnEnded, Closed], written.Select(m => m.Message.Kind));
         var entries = written.Where(m => m.Message.Kind == Entered).Select(m => Rig.Body(m)["entry"]!).ToList();
         Assert.Equal([(Entry.Instructions, 1), (Entry.Brief, 2), (Entry.Said, 3)], entries.Select(e => (e["kind"]!.GetValue<string>(), e["n"]!.GetValue<int>())));
@@ -104,7 +104,7 @@ public sealed class TurnTests
         var (id, _) = await rig.Start("build it", failure switch { "a cast with no provider" => new Cast(Model: "m"), "an unknown driver" => new Cast("nobody"), _ => null },
             both: failure == "a refused prepare");
 
-        var facts = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Subject == id).ToList();
+        var facts = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Subject == id && m.Message.Kind != Became).ToList();
         Assert.Equal(written.Split(' '), facts.Select(m => m.Message.Kind));
         Assert.Contains(why, Rig.Body(facts[^1])["failed"]?.GetValue<string>());
         if (facts[0].Message.Kind == Opened)
