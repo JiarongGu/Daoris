@@ -9,9 +9,9 @@ namespace Daoris.Runtime;
 /// window watches and the runtime folds into its table.</summary>
 public abstract record SessionFact(string Session)
 {
-    /// <summary>The session opened at its attempt, for its role at its place, with the cast asked and the consumer configuration opened for the attempt.
-    /// </summary>
-    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast Cast, long Consumer) : SessionFact(Session);
+    /// <summary>The session opened at an attempt, for its role at its place, with the cast its start asked (none where it asked none) and the consumer
+    /// configuration opened for the attempt.</summary>
+    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer) : SessionFact(Session);
     public sealed record Entered(string Session, Entry Entry) : SessionFact(Session);
     public sealed record RunOpened(string Session, int Run, string Provider, string? Mark) : SessionFact(Session);
     /// <summary>A turn of the run started, its input the entry of that number.</summary>

@@ -32,12 +32,14 @@ public sealed class TurnTests
         Assert.Equal([Value.Of(id)], rig.Record().Where(m => m.Message.Kind == ConfigurationService.Prepare).Select(m => m.Message.Attrs["session"]));
     }
 
-    [Fact]
-    public async Task One_turn_is_on_the_record_in_order_the_entries_then_its_end_with_what_actually_ran()
+    [Theory]
+    [InlineData("model-asked")]
+    [InlineData(null)]
+    public async Task One_turn_is_on_the_record_in_order_the_entries_then_its_end_with_what_actually_ran_the_opening_with_the_cast_asked(string? model)
     {
         var driver = new Scripted(Rig.Provider);
         await using var rig = await Rig.Open(drivers: driver);
-        var asked = new Cast(Rig.Provider, "model-asked");
+        var asked = model is null ? null : new Cast(Rig.Provider, model);
 
         var (id, _) = await rig.Start("build it", asked);
 
@@ -47,7 +49,7 @@ public sealed class TurnTests
         Assert.Equal([(Entry.Instructions, 1), (Entry.Brief, 2), (Entry.Said, 3)], entries.Select(e => (e["kind"]!.GetValue<string>(), e["n"]!.GetValue<int>())));
         Assert.Equal(["build it", Scripted.Said], entries.Skip(1).Select(e => e["text"]!.GetValue<string>()));
         Assert.Equal(2, Rig.Body(written.Single(m => m.Message.Kind == TurnStarted))["input"]!.GetValue<int>());
-        Assert.Equal(asked, Rig.Body(written[0])["cast"].Deserialize<Cast>(JsonSerializerOptions.Web));
+        Assert.Equal(asked, Rig.Body(written[0])["asked"].Deserialize<Cast>(JsonSerializerOptions.Web));
         Assert.Equal(driver.Ran, Rig.Body(written.Single(m => m.Message.Kind == TurnEnded))["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
     }
 

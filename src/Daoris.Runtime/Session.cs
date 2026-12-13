@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
@@ -6,19 +7,33 @@ namespace Daoris.Runtime;
 /// person after a turn that yielded with nothing handed back, or done.</summary>
 public enum SessionState { Starting, Working, Acting, WaitingOnPerson, Done }
 
-/// <summary>A session as the fold of the facts written about it: its attempt and the consumer configuration opened for it, its state, whether a run of it is
-/// resident, its entries, its run and its turn, the acts it proposed that have no outcome yet, and the result it handed back.</summary>
-public sealed record Session(string Id, int Attempt, long Consumer, SessionState State, bool Resident, ImmutableList<Entry> Entries, int Run, int Turn,
-    ImmutableDictionary<string, SessionFact.ActIntended> Open, string? Result)
+/// <summary>A session as the fold of the facts written about it: its attempt and the consumer configuration opened for it, its role, its place and the cast
+/// its start asked, its state, whether a run of it is resident and the mark its run was opened with, its entries, its run and its turn, the acts it proposed
+/// that have no outcome yet, and the result it handed back.</summary>
+public sealed record Session(string Id)
 {
     /// <summary>The door by which a session ends, handing back its result.</summary>
     public const string HandBack = "hand_back";
+
+    public int Attempt { get; init; }
+    public long Consumer { get; init; }
+    public string Role { get; init; } = "";
+    public Place Place { get; init; } = new();
+    public Cast? Asked { get; init; }
+    public SessionState State { get; init; }
+    public bool Resident { get; init; }
+    public string? Mark { get; init; }
+    public ImmutableList<Entry> Entries { get; init; } = [];
+    public int Run { get; init; }
+    public int Turn { get; init; }
+    public ImmutableDictionary<string, SessionFact.ActIntended> Open { get; init; } = ImmutableDictionary<string, SessionFact.ActIntended>.Empty;
+    public string? Result { get; init; }
 
     /// <summary>A fact folded into the session it is about, the one before it (none before it opened). An act's outcome keeps a hand-back done as the
     /// session's result, which it closes with at its turn's end; a turn that ends with nothing handed back waits on the person.</summary>
     public static Session Fold(Session? was, SessionFact fact) => (was, fact) switch
     {
-        (_, SessionFact.Opened o) => new(o.Session, o.Attempt, o.Consumer, SessionState.Starting, false, [], 0, 0, ImmutableDictionary<string, SessionFact.ActIntended>.Empty, null),
+        (_, SessionFact.Opened o) => new(o.Session) { Attempt = o.Attempt, Consumer = o.Consumer },
         ({ } s, SessionFact.Entered e) => s with { Entries = s.Entries.Add(e.Entry) },
         ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run },
         ({ } s, SessionFact.TurnStarted t) => s with { State = SessionState.Working, Turn = t.Turn },
