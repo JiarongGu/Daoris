@@ -352,7 +352,8 @@ dies, stalls, hits a limit or speaks out of form).
      `act.<door>@1`, the provider's own as the message `act.own.<class>@1`, which nobody takes, so being allowed to
      publish it is the permission. Allowed (it went, or its ask released it), the run is told `Decide(act, true)` and
      the provider does it; its outcome is written at the driver's `ActDone`. Refused (a rule denied it, or the person
-     said no), its outcome is written refused, its result the kernel's word with the rule's reason, `re` the message,
+     said no), its outcome is written refused, its result the kernel's word with the rule's reason or the person's
+     sentence, `re` the message,
      and then the run is told `Decide(act, false, reason)`, so the agent can do otherwise. An ask is the kernel's
      `gate.ask`, which configuration puts to the window for a full session; the session waits acting, and the runtime
      reads no `gate.ask` itself.

@@ -373,9 +373,9 @@ public static partial class Core
         Route(s, x, Record(s, x, null, m, now), [], now, "allowed", ask);
 
     /// <summary>A notice of the kernel's about a message (its Re), about one consumer, written only while that consumer lives.</summary>
-    static void Tell(State s, Changes x, string kind, long? about, string subject, long re, DateTimeOffset now, long? made = null)
+    static void Tell(State s, Changes x, string kind, long? about, string subject, long re, DateTimeOffset now, long? made = null, string? text = null)
     {
-        if (about is { } id && s.Live(id)) Told(s, x, Record(s, x, null, new Message(kind, subject) { About = id, Re = re }, now), kind, now, made);
+        if (about is { } id && s.Live(id)) Told(s, x, Record(s, x, null, new Message(kind, subject) { About = id, Re = re, Text = text }, now), kind, now, made);
     }
 
     /// <summary>The kernel's word on a request, or its answer, about one consumer: its call's where it calls on the request, read by no read; else a row of
@@ -391,13 +391,13 @@ public static partial class Core
         if (word != Kinds.Released || !Waiting(s, re))
         {
             s.Calls = s.Calls.Remove(re);
-            x.Answers.Add(new Answer(re, word is null ? st : null, word, null, null, made));
+            x.Answers.Add(new Answer(re, word is null ? st : null, word, word == Kinds.Refused ? st.Message.Text : null, null, made));
         }
         return true;
     }
 
-    static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, long? made = null) =>
-        Tell(s, x, kind, about.From, about.Message.Subject, about.Seq, now, made);
+    static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, long? made = null, string? text = null) =>
+        Tell(s, x, kind, about.From, about.Message.Subject, about.Seq, now, made, text);
 
     static void TellMaker(State s, Changes x, string kind, OpenRequest r, DateTimeOffset now) => Tell(s, x, kind, r.Maker, r.Subject, r.Seq, now);
 
@@ -450,7 +450,7 @@ public static partial class Core
         if (answer == "refuse")
         {
             Drop(s, x, waiting, "refused", now, $"its ask {open.Seq} was refused");
-            Notify(s, x, Kinds.Refused, waiting, now);
+            Notify(s, x, Kinds.Refused, waiting, now, text: st.Message.Text);
             return sent;
         }
         if (!s.Approved.TryGetValue(held, out var approved)) s.Approved[held] = approved = [];

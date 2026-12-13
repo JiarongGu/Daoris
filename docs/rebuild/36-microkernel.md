@@ -71,7 +71,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   acknowledges it or gives it back, and an answer then is refused late. A held message's one ask, `gate.ask` with no
   consumer it is about, shows the act in its body and lists there each rule asked with the level it stood at (`asked`)
   and the levels no rule allowed (`lacking`), so an "always" may name a rule it asked; it is refused at once where no
-  taking group reads `gate.ask`. A held message remembers what its ask approved, each rule at its level and each level,
+  taking group reads `gate.ask`. When the answer refuses the act, its text reaches the sender on `kernel.refused`
+  and a caller reads it as `Answer.Reason`. A held message remembers what its ask approved, each rule at its level and each level,
   and is asked only what is new, such as a rule that now stands at another level too; a request held is asked no longer
   than its own deadline, at which it ends timed out with its ask, taken or not. An ask is a request: taken by reading
   it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its held message's
