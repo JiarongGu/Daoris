@@ -10,8 +10,8 @@ public enum Harness { Full, Restricted }
 /// <summary>A door's cell: `false` (not provided, refused), `"ask"` or `"allow"`.</summary>
 public enum Cell { Refused, Ask, Allow }
 
-/// <summary>What a door is: a tool, an MCP server or a plugin's interface.</summary>
-public enum DoorIs { Tool, Mcp, Plugin }
+/// <summary>A tool, an MCP server, a plugin's interface or a rule on a class of the provider's own acts.</summary>
+public enum DoorIs { Tool, Mcp, Plugin, Own }
 
 /// <summary>A door, declared once at a scope's top: a public bus entry by its kind (a kind or a glob), and what it is.</summary>
 public sealed record Declaration(string Kind, DoorIs Is);
@@ -132,7 +132,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         static readonly (string Json, Harness Value)[] Harnesses = [("\"full\"", Harness.Full), ("\"restricted\"", Harness.Restricted)];
         static readonly (string Json, Cell Value)[] Cells = [("false", Cell.Refused), ("\"ask\"", Cell.Ask), ("\"allow\"", Cell.Allow)];
         static readonly (string Json, Cell Value)[] Granted = [("\"allow\"", Cell.Allow)];
-        static readonly (string Json, DoorIs Value)[] Sorts = [("\"tool\"", DoorIs.Tool), ("\"mcp\"", DoorIs.Mcp), ("\"plugin\"", DoorIs.Plugin)];
+        static readonly (string Json, DoorIs Value)[] Sorts = [("\"tool\"", DoorIs.Tool), ("\"mcp\"", DoorIs.Mcp), ("\"plugin\"", DoorIs.Plugin), ("\"own\"", DoorIs.Own)];
         static readonly (string Json, bool Value)[] Serves = [("true", true), ("false", false)];
 
         public FormatException Refused(string what, string expected) => new($"{file} is refused: {what}, where {expected} is expected");

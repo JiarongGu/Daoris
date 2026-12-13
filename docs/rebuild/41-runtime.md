@@ -360,8 +360,9 @@ dies, stalls, hits a limit or speaks out of form).
    - **A seen act**, of a class the card calls seen or does not name, is written as the driver reports it, its intent
      marked `seen` and its outcome at its `ActDone`, and never published: the gate does not decide it. A driver reports
      it as it reports a held one, without waiting.
-   - A setting holds a class of the provider's own acts by a door on its kind (`act.own.run@1`, `"ask"` or `false`), as
-     any door is declared; in full mode every other class stays allowed by `full`'s allow of everything else.
+   - A setting holds a class of the provider's own acts by declaring `"is": "own"` on its kind (`act.own.run@1`,
+     for example) and setting its cell as for a door (note 39). It stays out of `Given.Doors`. In full mode
+     every other class stays allowed by `full`'s allow of everything else.
    - **The outcome carries its result as an entry** (`result`), which the fold adds to the session's entries: one fact,
      so the result is told once. A door's result is also given to the run (`Result`); the provider holds its own.
    - **A large result.** An entry holds at most `Policy.Whole` characters of a result, 16,384 (`Policy.WholeResult`).

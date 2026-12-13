@@ -6,7 +6,7 @@ from a purpose brief by two designers of different families, the stronger asked 
 (the kernel's seats and charter as built, our old policy designs).
 
 ## Actors
-An actor is whoever acts through Daoris, and there is no owner, as in IAM. What enters through the window is root,
+An actor is whoever acts through Daoris. What enters through the window is root,
 judged once at that entry (the surface's), and holds every act. An agent has no window entry: it acts through its
 driver as a consumer configuration opens, with attributes (`kind`, `role`, `place`, `session`, `provider`,
 `profile`), and may do what the rules compiled from the settings allow. An agent a person lets operate the machine
@@ -53,11 +53,15 @@ by their attributes.
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast`: `provider`, `model`, `effort`: who plays the role;
   - `queues`: per queue, `true` (the role serves it) or `false` (it does not).
-  A door is declared once (`"doors"` at a scope's top, each `{ "kind", "is": "tool" | "mcp" | "plugin" }`): a public
+  A declaration appears once under `"doors"` at a scope's top, each `{ "kind", "is": "tool" | "mcp" | "plugin" | "own" }`. A door is a public
   bus entry by its kind, a kind or a glob (`mcp.*`) and never empty (an empty kind is refused when the file is read),
   and what it is (a tool, an MCP server, a plugin's interface). Doors may overlap (`mcp.*` and `mcp.call@1`): every
   door whose kind matches an act applies, and the strictest wins, a deny, then an ask, then an allow; a narrower kind
-  does not win. A harness's own tools are not doors. Only the compiler writes the gate's fields. A queue is declared
+  does not win. To set a class of the provider's own acts, declare its kind there, for example
+  `"run": { "kind": "act.own.run@1", "is": "own" }`, and set `run` in the role's or defaults' `doors` to
+  `"ask"`, `"allow"` or `false`. The compiler, the ask and "always" use the same cell as for a door. The class
+  stays in the profile and out of `Given.Doors`, so the run is never offered its own tool through Daoris.
+  Only the compiler writes the gate's fields. A queue is declared
   once too (`"queues"` at a scope's top, each by its name, the kind it reads, a kind or a glob and never empty as a
   door's is): the work its roles' sessions take (Sessions, Queues). A queue is one name with one kind across the
   settings: a file that declares a name another file declares with another kind is refused when it is read, with one
@@ -157,7 +161,7 @@ by their attributes.
   reads, and how many sessions read at once is bounded where sessions are admitted. Rejected: a limit of one, under
   which one session of the role would work at a time. Who may put work into a queue is the gate's to judge, by the
   sender's rules on the queue's kind; configuration judges nothing.
-- **Helpers.** A helper is its session (`32-helpers.md`, the owner's decision): it acts with its session's permissions,
+- **Helpers.** A helper is its session (`32-helpers.md`). It acts with its session's permissions,
   nothing narrowed for it. A session opens its helpers with `kind=helper` (its own consumer carries `kind=agent`), and
   configuration registers at its start one standing allow of every kind at any level whose consumer carries
   `kind=helper`, which ends with configuration's consumer as every stored rule does. A helper's own level then passes

@@ -27,8 +27,11 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     /// <summary>What is given, read back from a reply's body as <see cref="ToBody"/> wrote it: how the runtime reads prepare's reply.</summary>
     public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
 
-    internal static Given Of(long? consumer, Profile profile, string revision) =>
-        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision);
+    internal static Given Of(long? consumer, Profile profile, string revision)
+    {
+        var doors = profile.Doors.RemoveRange(profile.Doors.Where(d => d.Value.Is == DoorIs.Own).Select(d => d.Key));
+        return new(consumer, profile.Harness, doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision);
+    }
 }
 
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that

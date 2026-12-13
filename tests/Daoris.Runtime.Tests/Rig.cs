@@ -80,12 +80,12 @@ sealed class Rig : IAsyncDisposable
         return rig;
     }
 
-    /// <summary>The machine's settings: the scripted provider cast, and each of the provider's own act classes given declared a door on its kind, its cell as
+    /// <summary>The machine's settings: the scripted provider cast, and each of its classes declared own on its kind, its cell as
     /// given (`allow`, `ask`, or `false`, refused); restricted, the harness is.</summary>
     public static string Machine(bool restricted = false, params (ActClass Class, string Cell)[] doors) => new JsonObject
     {
         ["version"] = 1,
-        ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeService.Own(d.Class), ["is"] = "tool" }))),
+        ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeService.Own(d.Class), ["is"] = "own" }))),
         ["defaults"] = new JsonObject
         {
             ["harness"] = restricted ? "restricted" : "full",
