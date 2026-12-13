@@ -58,7 +58,7 @@ public sealed class RuntimeService
     }
 
     /// <summary>Serves until the handle's reads end, then stops the sessions it holds and waits for them.</summary>
-    public async Task RunAsync()
+    public async Task RunAsync(CancellationToken stopping = default)
     {
         while (await handle.ReadAsync().ConfigureAwait(false) is { } read)
         {
@@ -144,7 +144,7 @@ public sealed class RuntimeService
     async Task RunTurnsAsync(string id, Handle agent, IDriver driver, Cast cast, Entry brief)
     {
         var reports = Channel.CreateUnbounded<Report>();
-        var run = await driver.Open(new RunStart(id, cast, [.. Table()[id].Entries.Remove(brief)]), new Sink(reports.Writer)).ConfigureAwait(false);
+        var run = await driver.Open(new RunStart(id, cast, [.. Table()[id].Entries.Remove(brief)]), new Sink(reports.Writer), CancellationToken.None).ConfigureAwait(false);
         var (number, turn) = (Table()[id].Run + 1, Table()[id].Turn + 1);
         var (open, resident) = (true, false);
         try
@@ -154,7 +154,7 @@ public sealed class RuntimeService
             await Write(new SessionFact.RunOpened(id, number, cast.Provider!, ready.Mark)).ConfigureAwait(false);
             resident = true;
             await Write(new SessionFact.TurnStarted(id, number, turn, brief.N)).ConfigureAwait(false);
-            await run.Turn(brief).ConfigureAwait(false);
+            await run.Turn(brief, CancellationToken.None).ConfigureAwait(false);
             Report.Ran? ran = null;
             while (true)
                 switch (await reports.Reader.ReadAsync(stop.Token).ConfigureAwait(false))
@@ -202,7 +202,7 @@ public sealed class RuntimeService
         var (end, text) = answer.Reply?.Message is { Kind: Done } done ? (ActEnd.Done, done.Text ?? "")
             : (ActEnd.Refused, answer.Reply?.Message.Text ?? $"{answer.Word}: {answer.Reason}");
         await Write(new SessionFact.ActEnded(id, act.Act, end, text), answer.Seq).ConfigureAwait(false);
-        await run.Result(act.Act, end, text).ConfigureAwait(false);
+        await run.Result(act.Act, end, text, CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>A fact written, then folded into the table.</summary>

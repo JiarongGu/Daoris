@@ -2,7 +2,7 @@ namespace Daoris.Runtime.Tests;
 
 /// <summary>The scripted driver (note 41's tests), for its provider: a run reports it is ready at its open and its end when it closes, and plays one turn: what
 /// ran, a text, then the hand-back, which waits for its result before the turn ends, yielded. A stall given holds each turn before it plays, as a provider
-/// still at work does. Broken, its run first reports a text where it is not ready, or its turn throws.</summary>
+/// still at work does, and it keeps the token of the turn last called. Broken, its run first reports a text where it is not ready, or its turn throws.</summary>
 sealed class Scripted(string provider, Task? stall = null, string? breaks = null) : IDriver
 {
     public const string Said = "it is built", Result = "built, and the checks pass", NotReady = "not ready", Throws = "turn throws", Fell = "the provider fell over";
@@ -12,24 +12,32 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public Card Describe() => new(provider);
 
-    public Task<IRun> Open(RunStart start, IRunSink sink)
+    readonly TaskCompletionSource turned = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>A turn was called, and the token it was given.</summary>
+    public Task Turned => turned.Task;
+    public CancellationToken Token { get; private set; }
+
+    public Task<IRun> Open(RunStart start, IRunSink sink, CancellationToken ct)
     {
         sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready("mark"));
-        return Task.FromResult<IRun>(new Run([Ran, new Report.Text(Said), new Report.ActProposed("act-1", Session.HandBack, Result)], sink, stall, breaks));
+        return Task.FromResult<IRun>(new Run(this, [Ran, new Report.Text(Said), new Report.ActProposed("act-1", Session.HandBack, Result)], sink, stall, breaks));
     }
 
-    sealed class Run(Report[] turn, IRunSink sink, Task? stall, string? breaks) : IRun
+    sealed class Run(Scripted driver, Report[] turn, IRunSink sink, Task? stall, string? breaks) : IRun
     {
         int next;
 
-        public async Task Turn(Entry input)
+        public async Task Turn(Entry input, CancellationToken ct)
         {
+            driver.Token = ct;
+            driver.turned.TrySetResult();
             if (breaks == Throws) throw new InvalidOperationException(Fell);
             if (stall is not null) await stall.WaitAsync(Patience.Token);
             Play();
         }
 
-        public Task Result(string act, ActEnd end, string text)
+        public Task Result(string act, ActEnd end, string text, CancellationToken ct)
         {
             Play();
             return Task.CompletedTask;

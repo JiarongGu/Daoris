@@ -24,6 +24,8 @@ sealed class Rig : IAsyncDisposable
         [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("window"))]))]);
 
     readonly List<Task> runs = [];
+    readonly CancellationTokenSource stopping = new();
+    Task running = Task.CompletedTask;
     readonly List<Stored> watched = [];
     readonly FakeClock clock = new();
     readonly Recorded store = new(new SqliteStore(":memory:"));
@@ -53,8 +55,8 @@ sealed class Rig : IAsyncDisposable
         await files.WriteWholeAsync(machine, Encoding.UTF8.GetBytes($$"""{ "version": 1, "defaults": { "cast": { "provider": "{{Provider}}" } } }"""));
         rig.runs.Add((await HalService.OpenAsync(rig.hal, files, new FakeProcesses(files), 1, FakeClock.Lease, rig.clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.config, Home, FakeClock.Lease, rig.clock)).RunAsync());
-        rig.runs.Add((await RuntimeService.OpenAsync(rig.runtime, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)], policy ?? new(4),
-            FakeClock.Lease, rig.clock)).RunAsync());
+        rig.running = (await RuntimeService.OpenAsync(rig.runtime, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)], policy ?? new(4),
+            FakeClock.Lease, rig.clock)).RunAsync(rig.stopping.Token);
         await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
         {
             Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { "session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded }, watches = true }),
@@ -116,8 +118,17 @@ sealed class Rig : IAsyncDisposable
     /// <summary>Every decision the record took, in its order.</summary>
     public IReadOnlyCollection<DecisionRow> Decisions => store.Decisions;
 
+    /// <summary>The runtime stopped as the surface stops it, before its handle goes, and its run ended.</summary>
+    public async Task Stop()
+    {
+        await stopping.CancelAsync();
+        await running.WaitAsync(Patience.Token);
+    }
+
     public async ValueTask DisposeAsync()
     {
+        await Stop();
+        stopping.Dispose();
         await Window.DisposeAsync();
         await runtime.DisposeAsync();
         await config.DisposeAsync();

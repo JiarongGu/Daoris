@@ -99,6 +99,21 @@ public sealed class TurnTests
     }
 
     [Fact]
+    public async Task A_turn_whose_call_never_returns_is_stopped_with_the_runtime_and_its_session_is_released()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
+        await driver.Turned.WaitAsync(Patience.Token);
+
+        await rig.Stop();
+
+        Assert.True(driver.Token.IsCancellationRequested);
+        await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
+    }
+
+    [Fact]
     public async Task An_acts_intent_is_on_the_record_before_its_decision_and_its_decision_before_its_outcome()
     {
         await using var rig = await Rig.Open();

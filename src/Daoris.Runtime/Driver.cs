@@ -9,7 +9,7 @@ public interface IDriver
 {
     Card Describe();
 
-    Task<IRun> Open(RunStart start, IRunSink sink);
+    Task<IRun> Open(RunStart start, IRunSink sink, CancellationToken ct);
 }
 
 /// <summary>One life of a provider's conversation. A turn starts from its input and its reports follow, <see cref="Report.Ran"/> first and
@@ -17,9 +17,9 @@ public interface IDriver
 /// <see cref="Report.RunEnded"/>.</summary>
 public interface IRun : IAsyncDisposable
 {
-    Task Turn(Entry input);
+    Task Turn(Entry input, CancellationToken ct);
 
-    Task Result(string act, ActEnd end, string text);
+    Task Result(string act, ActEnd end, string text, CancellationToken ct);
 }
 
 /// <summary>Where a run reports, in the order things happen to it.</summary>
