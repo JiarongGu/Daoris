@@ -11,6 +11,18 @@ public sealed class RecoveryTests
 {
     static readonly Policy Policy = new(4, Rig.Ending, Retries: 2) { Backoff = FakeClock.Retry };
 
+    [Fact]
+    public async Task A_start_sent_at_the_first_replay_waits_for_the_runtime()
+    {
+        Task<Answer>? answer = null;
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), Policy, [], r => r.Store.Wrote = m =>
+        {
+            if (Rig.Written(Kinds.GroupCreate, "runtime.facts")(m)) answer = r.Window.CallAsync(r.Starting("build it"));
+        });
+        var started = await answer!.WaitAsync(Patience.Token);
+        Assert.Equal(Started, started.Reply?.Message.Kind ?? started.Word);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

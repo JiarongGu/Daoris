@@ -425,10 +425,10 @@ dies, stalls, hits a limit or speaks out of form).
      sentence naming the act and the refusal stays its only outcome.
 4. **Recovery.** Built 2026-12-14. The kernel supplies the bounded replay (note 40). The runtime restores the
    sessions and retries a dead run. Settled here.
-   - At each open `runtime.facts` watches the kept kinds in `SessionFact` from the start. Replay and live writes
-     use the same `Session.Fold`, including the intent's seq. The runtime writes the repairs before declaring
-     and joining its taking group. From there its writes already fold as they land, so it passes over their
-     copies on the watch.
+   - At each open the runtime declares and joins its taking group first, so requests wait even during the
+     first replay. It reads only `runtime.facts` from the start through the watch's opening position and writes
+     all repairs before taking a request. Replay and live writes use the same `Session.Fold`, including the
+     intent's seq. Live writes fold as they land, so the runtime passes over their copies on the watch.
    - The fold's end gives `Machine.On` each session's last fact, already folded. A live report comes inside
      `FromRun`, so the fact alone tells the machine to finish the step without repeating its effects. For example,
      a yield with no input waiting still needs its waiting state if the crash came before `session.state`.

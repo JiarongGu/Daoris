@@ -75,7 +75,7 @@ sealed class Rig : IAsyncDisposable
         return await Open(Store, Machine(), null, [driver]).WaitAsync(Patience.Token);
     }
 
-    static async Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers)
+    internal static async Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null)
     {
         var rig = new Rig(store);
         var settings = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
@@ -83,6 +83,7 @@ sealed class Rig : IAsyncDisposable
         await rig.Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
         rig.runs.Add((await HalService.OpenAsync(rig.hal, rig.Files, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.config, Home, FakeClock.Lease, rig.clock)).RunAsync());
+        opening?.Invoke(rig);
         rig.running = (await RuntimeService.OpenAsync(rig.runtime, Home, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)],
             policy ?? new(4, Ending), FakeClock.Lease, rig.clock)).RunAsync(rig.stopping.Token);
         await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)

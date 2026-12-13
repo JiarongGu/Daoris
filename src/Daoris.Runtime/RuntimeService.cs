@@ -15,7 +15,7 @@ public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.Wh
     public TimeSpan Backoff { get; init; } = TimeSpan.FromSeconds(2);
 }
 
-/// <summary>The runtime on the bus (note 41), a charter member. At its start it folds the record before it joins its taking group.
+/// <summary>The runtime on the bus (note 41), a charter member. At its start it joins its taking group, then folds the record before taking requests.
 /// Then it serves `session.start`, each session living beside its loop, hands each of the person's verbs to its session's life, and
 /// carries out the door `hand_back` as its service. A session's life reads what comes to it in order, gives each to the machine, writes the facts the machine
 /// names, folding each into the table as it writes, and carries out its actions: preparing each attempt with configuration, the run of its cast's
@@ -103,6 +103,7 @@ public sealed class RuntimeService
 
     async Task ReplayAsync()
     {
+        await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease).ConfigureAwait(false);
         const string watch = "runtime.facts";
         var through = await handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true).ConfigureAwait(false);
         var last = new Dictionary<string, SessionFact>();
@@ -119,7 +120,6 @@ public sealed class RuntimeService
             await WriteAsync(step, null).ConfigureAwait(false);
             if (table[s.Id].State is not (SessionState.Done or SessionState.Failed)) recovered.Add((s.Id, step.Then));
         }
-        await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease).ConfigureAwait(false);
         foreach (var (id, actions) in recovered)
         {
             var life = living[id] = new Life(stop.Token);
