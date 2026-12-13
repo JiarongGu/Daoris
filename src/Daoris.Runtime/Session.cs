@@ -57,12 +57,12 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Result = null, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
-        ({ } s, SessionFact.Taken t) => s with { Offered = s.Offered.Remove(t.Entry), Delivered = s.Delivered.Add(t.Entry) },
+        ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
         ({ } s, SessionFact.RunOpened r) => s with
         {
             Resident = true, Run = r.Run, Runs = s.Runs.Add(r), Live = null,
-            Covered = r.Seeded ? [.. r.Window.SelectMany(span => span.Numbers())] : r.How == Opening.Warm ? s.Covered : [],
+            Covered = s.CoverageAtOpen(r),
         },
         ({ } s, SessionFact.TurnStarted t) => s with
         {
@@ -90,6 +90,26 @@ public sealed record Session(string Id)
         },
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),
     };
+
+    ImmutableList<int> CoverageAtOpen(SessionFact.RunOpened opening) => opening switch
+    {
+        { Seeded: true } => [.. opening.Window.SelectMany(span => span.Numbers())],
+        { How: Opening.Warm } => Covered,
+        _ => [],
+    };
+
+    Session Confirm(int number)
+    {
+        var delivered = Delivered.Add(number);
+        // A late confirmation can extend a finished turn's prefix, but cannot vouch for intervening entries.
+        var contiguous = !Turning && Covered.SequenceEqual(Delivered);
+        return this with
+        {
+            Offered = Offered.Remove(number),
+            Delivered = delivered,
+            Covered = contiguous ? delivered : Covered,
+        };
+    }
 
     Report.Ran Refine(Report.Ran evidence) => evidence with
     {

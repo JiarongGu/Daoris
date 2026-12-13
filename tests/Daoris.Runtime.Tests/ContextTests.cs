@@ -22,19 +22,20 @@ public sealed class ContextTests
 
     [Theory]
     [InlineData(2, 4, "warm 3")]
-    [InlineData(2, 4, "warm 3,5", false, true)]
-    [InlineData(2, 4, "warm 1,2,4,3", false, false, true)]
+    [InlineData(2, 4, "warm 3,5", "cut")]
+    [InlineData(1, 4, "warm", "late")]
+    [InlineData(2, 4, "warm 1,2,4,3", "deferred")]
     [InlineData(2, 3, "cold 1,2,4,3")]
     [InlineData(3, 4, "next input")]
     [InlineData(4, 4, "window needs")]
-    [InlineData(0, 4, "window needs", true)]
+    [InlineData(0, 4, "window needs", "plain")]
     public void Opening_checks_the_window_and_next_input_then_sends_the_uncovered_suffix(int reserve, int marked, string expected,
-        bool plain = false, bool cutBeforeRan = false, bool deferred = false)
+        string? scenario = null)
     {
         var cast = new Cast(Rig.Provider, "small");
         var empty = ImmutableSortedDictionary<string, string>.Empty;
         var given = new Given(1, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, empty, cast, empty, "", "", "");
-        var card = new Scripted(Rig.Provider, resumes: true, plain: plain).Describe();
+        var card = new Scripted(Rig.Provider, resumes: true, plain: scenario == "plain").Describe();
         var session = new Session("s")
         {
             Entries = [new(1, Entry.Instructions, ""), new(2, Entry.Brief, "go"), new(3, Entry.Message, "more"),
@@ -42,9 +43,15 @@ public sealed class ContextTests
             Delivered = [1, 2, 4, 3], Waiting = [5],
         };
         var last = new SessionFact.RunOpened("s", 1, cast, "m", Opening.Cold, card.Seeding, [new(1, 2), new(marked, marked)], 12, 8);
-        session = Session.Fold(session, last with { Seeded = !deferred });
-        if (deferred) session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "stopped"));
-        if (cutBeforeRan)
+        session = Session.Fold(session, last with { Seeded = scenario != "deferred" });
+        if (scenario == "deferred") session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "stopped"));
+        if (scenario == "late")
+        {
+            session = Session.Fold(session, new SessionFact.Entered("s", new Entry(6, Entry.Message, "hi"), 1));
+            session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, new("p", null, null, null), "yielded"));
+            session = Session.Fold(session, new SessionFact.Taken("s", 6));
+        }
+        if (scenario == "cut")
         {
             session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 5));
             session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
@@ -56,7 +63,7 @@ public sealed class ContextTests
         else
         {
             var seed = Assert.IsType<RunPlan.Seed>(plan);
-            Assert.Equal(expected, $"{seed.Opened.How.ToString().ToLowerInvariant()} {string.Join(',', seed.Start.Window.Select(e => e.N))}");
+            Assert.Equal(expected, $"{seed.Opened.How.ToString().ToLowerInvariant()} {string.Join(',', seed.Start.Window.Select(e => e.N))}".TrimEnd());
             Assert.Equal(seed.Start.Window.Select(e => e.N), seed.Opened.Sent.SelectMany(s => s.Numbers()));
         }
     }

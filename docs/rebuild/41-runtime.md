@@ -165,7 +165,8 @@ slices.
     labels, act ids, door names and separators. Each block contributes the increase in that total.
     The driver takes the next input separately through `Turn`, so that input counts as a native entry.
   - A waiting input joins the window at `turn.started`, after any reports that arrived while it waited.
-    A mid-turn message joins only at `context.taken`. A miss puts the original entry back in the queue.
+    A mid-turn message joins only at `context.taken`. A confirmation after turn end can extend
+    the covered prefix if no uncovered entry intervened. A miss puts the original entry back in the queue.
     A cut or run close returns every outstanding offer in message order. Each span groups consecutive
     numbers in delivery order.
     The full window must fit, including on a warm open. The next input must fit beside it. Either
