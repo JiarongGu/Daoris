@@ -93,7 +93,19 @@ Each lands alone.
 
 1. **6a. The interface and its suite.** Built 2026-12-14 in the runtime and its tests. The scripted driver
    passes the suite. The life can take a stop while the driver is opening.
-2. **6b. Reading.** The Claude codec's read half on lines written from the Python SDK source.
+2. **6b. Reading.** Built 2026-12-14 in `Daoris.Driver.Claude`. `Codec.Read` takes a `Protocol` and one
+   stdout line (`null` at end). The run supplies the turn number, offered doors, message UUIDs and control
+   requests awaiting replies. A read gives back the next state, ordered reports and any control reply.
+   The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
+   and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
+   - Only `system/init` gives the mark. The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
+     Unknown names go in `UnknownTools` with the whole line reported as `Malformed`.
+   - The reader keeps an open tool use until its ask or result shows whether it waited. An ask proposes
+     once. A seen act is proposed beside its result. A door uses `RunDoor.ReadInput` at the MCP call.
+     A child's tools count, but its text, model and turn end stay out of the parent conversation.
+   - As in Orca, an unstarted, discarded message can be put back. A queued message or a completion alone
+     leaves delivery open. The reader uses typed limit evidence and leaves wording, retries and clocks
+     outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
 3. **6c. Writing.** The other half, the launch description and a replay machine.
 4. **6d. Capture.** Build the tool. With the person's go-ahead a person runs it on a real account. Keep the
    first recordings and correct the codec by them.

@@ -1,0 +1,33 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using Daoris.Runtime;
+
+namespace Daoris.Driver.Claude;
+
+public enum Control { Initialize, Interrupt, ContextUsage }
+public sealed record Request(JsonElement Body, string? ToolUseId);
+public sealed record Reply(string RequestId, JsonElement Body, string? Error);
+public sealed record ToolUse(string Name, JsonElement Input, string? Parent, string? RequestId)
+{
+    public bool Held => RequestId is not null;
+}
+
+public sealed record Protocol(int Run)
+{
+    public string? SessionId { get; init; }
+    public int? Turn { get; init; }
+    public Report.Ran? Evidence { get; init; }
+    public ImmutableSortedDictionary<string, RunDoor> Doors { get; init; } = ImmutableSortedDictionary<string, RunDoor>.Empty;
+    public ImmutableArray<string> UnknownTools { get; init; } = [];
+    public ImmutableDictionary<string, Control> Awaiting { get; init; } = ImmutableDictionary<string, Control>.Empty;
+    public ImmutableDictionary<string, Request> Pending { get; init; } = ImmutableDictionary<string, Request>.Empty;
+    public ImmutableDictionary<string, ToolUse> Open { get; init; } = ImmutableDictionary<string, ToolUse>.Empty;
+    public ImmutableDictionary<string, int> Offers { get; init; } = ImmutableDictionary<string, int>.Empty;
+    internal ImmutableDictionary<(string Type, string Uuid), int> Blocks { get; init; } = ImmutableDictionary<(string, string), int>.Empty;
+    internal ImmutableHashSet<string> Started { get; init; } = [];
+    internal ImmutableHashSet<string> Completed { get; init; } = [];
+    internal bool Limited { get; init; }
+    internal bool Ended { get; init; }
+}
+
+public sealed record Reading(Protocol State, ImmutableArray<Report> Reports, Reply? Reply = null);

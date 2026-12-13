@@ -37,7 +37,7 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 | 1. The platform (Hal): an abstraction and one implementation per system | Hal; the platform code and case-insensitive path comparison the old kernel held (reference area) | Built, its layer's end done 2026-12-11 (D22, D23, `docs/rebuild/37-platform.md`): files, folders, starting, stopping and ending a program (executables and batch files), groups, load, caps and watching |
 | 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | The Hal service, the one holder of the platform, built 2026-12-11 to 2026-12-12 (D24, `docs/rebuild/38-hal-service.md`); configuration built 2026-12-12 to 2026-12-13, who each consumer is and what a session is given, from the settings by scope (D25, `docs/rebuild/39-configuration.md`); outside rules, record readers and admission are each built when a layer above first needs them (D27) |
 | 3. The agent runtime and the driver interface | Sessions; Work's sessions | Begun 2026-12-13 (D27, `docs/rebuild/41-runtime.md`) |
-| 4. Drivers, one per provider | Drivers | Claude Code over stream-json first, in layer 3's slice 6, then Codex over app-server (D28, `docs/rebuild/42-claude-driver.md`) |
+| 4. Drivers, one per provider | Drivers | Begun 2026-12-14 in layer 3's slice 6. The Claude Code stream-json reader is built (6b). Codex over app-server follows Claude (D28, `docs/rebuild/42-claude-driver.md`) |
 | 5. Programs, plugins and the work flow | Copies, Delivery, Map, Plugins; Work's flow | |
 | 6. The surface: the host, the window, the console | Host, Views, Page, Desktop | |
 
