@@ -1,0 +1,98 @@
+using System.Text;
+using Daoris.Hal;
+using Xunit;
+using static Daoris.Runtime.RuntimeService;
+
+namespace Daoris.Runtime.Tests;
+
+public sealed class ActTests
+{
+    /// <summary>A row: the cell of the door on the act's class, how the act ended, and whether it happened.</summary>
+    [Theory]
+    [InlineData("allow", ActEnd.Done, true)]
+    [InlineData("false", ActEnd.Refused, false)]
+    [InlineData("ask", ActEnd.Done, true)]
+    public async Task An_act_of_the_providers_own_is_published_by_the_sessions_consumer_and_happens_only_as_the_gate_decides(string cell, ActEnd end, bool happened)
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
+        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, cell)), drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        if (cell == "ask")
+        {
+            var asked = await rig.Asked();
+            Assert.Equal(Own(ActClass.Run), Rig.Body(asked.Message)["kind"]!.GetValue<string>());
+            await rig.Answer(asked, "once");
+        }
+
+        var read = await rig.Until(Rig.Written(ActOutcome, id));
+
+        var (intent, outcome) = (read.Single(Rig.Written(ActIntent, id)), Rig.Body(read[^1]));
+        var published = rig.Record().Single(Rig.Written(Own(ActClass.Run), id));
+        Assert.Equal(("run", "decided"), (Rig.Body(intent)["class"]!.GetValue<string>(), Rig.Body(intent)["caught"]!.GetValue<string>()));
+        Assert.Equal((Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>(), (long?)intent.Seq), (published.From!.Value, published.Message.Re));
+        Assert.Equal((end, happened), (Enum.Parse<ActEnd>(outcome["end"]!.GetValue<string>(), ignoreCase: true), driver.Happened.Contains(Scripted.Own(1))));
+        Assert.Contains(happened ? Scripted.Output : "denied by rule", outcome["result"]!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task An_act_the_card_only_sees_is_written_marked_seen_with_its_outcome_and_is_never_put_to_the_gate()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Other]);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it");
+
+        var read = await rig.Until(Rig.Written(ActOutcome, id));
+
+        Assert.Equal("seen", Rig.Body(read.Single(Rig.Written(ActIntent, id)))["caught"]!.GetValue<string>());
+        Assert.Equal(Scripted.Output, Rig.Body(read[^1])["result"]!["text"]!.GetValue<string>());
+        Assert.Equal([Scripted.Own(1)], driver.Happened);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Own(ActClass.Other));
+    }
+
+    [Fact]
+    public async Task A_result_longer_than_the_policy_holds_whole_is_kept_in_a_file_and_its_entry_holds_its_head_and_where_it_is_kept()
+    {
+        const string whole = "a result longer than its entry holds";
+        await using var rig = await Rig.Open(new Policy(4, Rig.Ending, Whole: 8), new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run], output: whole));
+        var (id, _) = await rig.Start("build it");
+
+        var result = Rig.Body((await rig.Until(Rig.Written(ActOutcome, id)))[^1])["result"]!;
+
+        Assert.Equal(whole[..8], result["text"]!.GetValue<string>());
+        Assert.Equal(whole, Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / result["kept"]!.GetValue<string>()))!));
+    }
+
+    [Fact]
+    public async Task A_stop_reaches_a_session_whose_act_waits_on_the_person_and_the_act_is_cut_off_without_happening()
+    {
+        var driver = new Scripted(Rig.Provider, acts: [ActClass.Run]);
+        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "ask")), drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        await rig.Asked();
+
+        var answer = await rig.Call(Stop, id);
+
+        var record = rig.Record();
+        var cut = record.Single(Rig.Written(ActCutOff, id));
+        Assert.Equal((CarriedOut, Scripted.Own(1), Entry.CutOff),
+            (answer.Reply?.Message.Kind, Rig.Body(cut)["act"]!.GetValue<string>(), Rig.Body(cut)["note"]!["kind"]!.GetValue<string>()));
+        Assert.True(record.Single(Rig.Written(RunClosed, id)).Seq < cut.Seq && cut.Seq < answer.Reply!.Seq);
+        Assert.Empty(driver.Happened);
+    }
+
+    public static TheoryData<ActClass> Decided => new(new Scripted(Rig.Provider).Describe().Catches.Where(c => c.Value == Catch.Decided).Select(c => c.Key));
+
+    /// <summary>The card's truth (note 41's contract suite), for the scripted driver.</summary>
+    [Theory]
+    [MemberData(nameof(Decided))]
+    public async Task For_each_class_the_card_calls_decided_an_act_the_gate_refuses_does_not_happen(ActClass of)
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [of]);
+        await using var rig = await Rig.Open(Rig.Machine(doors: (of, "false")), drivers: driver);
+        var (id, _) = await rig.Start("build it");
+
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+
+        Assert.Empty(driver.Happened);
+    }
+}

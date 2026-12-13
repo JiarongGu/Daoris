@@ -14,14 +14,15 @@ namespace Daoris.Runtime.Tests;
 /// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the window's entry (the
 /// surface, not built), whose messages pass as a member's do; the members attached in the charter's order, as the surface attaches them: the Hal service over
 /// the platform's stand-ins, configuration over Daoris's home in them, whose machine settings cast the scripted provider, and the runtime with the drivers
-/// given. The window watches what the runtime writes, the acts and the consumers' ends.</summary>
+/// given. The window watches what the runtime writes, the acts and the consumers' ends, and reads the asks configuration puts to it.</summary>
 sealed class Rig : IAsyncDisposable
 {
     public const string Provider = "scripted";
 
     /// <summary>How long a stop waits for its interrupted turn to end: the retry span, so no test holds a number of its own.</summary>
     public static readonly TimeSpan Ending = FakeClock.Retry;
-    const string Home = "/daoris", Watching = "window.watch";
+    public const string Home = "/daoris";
+    const string Watching = "window.watch", Asks = "window.asks";
 
     static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "window")],
         [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("window"))]))]);
@@ -29,7 +30,7 @@ sealed class Rig : IAsyncDisposable
     readonly List<Task> runs = [];
     readonly CancellationTokenSource stopping = new();
     Task running = Task.CompletedTask;
-    readonly List<Stored> watched = [];
+    readonly List<Read> watched = [];
     readonly FakeClock clock = new();
     readonly Recorded store = new(new SqliteStore(":memory:"));
     readonly Microkernel kernel;
@@ -49,29 +50,49 @@ sealed class Rig : IAsyncDisposable
 
     public FakeClock Clock => clock;
 
+    /// <summary>The platform's files, Daoris's home among them.</summary>
+    public MemoryFiles Files { get; } = new();
+
     /// <summary>A message of the window's, once the kernel has taken it: what fell due before it is decided by then.</summary>
     public Task Tick() => Window.SendAdmittedAsync(new Message("window.tick@1", "work"));
 
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
-    /// policy given; then the window joins its watching group.</summary>
-    public static async Task<Rig> Open(Policy? policy = null, params IDriver[] drivers)
+    /// policy given; then the window joins its watching group and its group of asks.</summary>
+    public static Task<Rig> Open(Policy? policy = null, params IDriver[] drivers) => Open(Machine(), policy, drivers);
+
+    /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
+    public static async Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers)
     {
         var rig = new Rig();
-        var files = new MemoryFiles();
-        var machine = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
-        await files.CreateFolderAsync(machine.Parent!.Value);
-        await files.WriteWholeAsync(machine, Encoding.UTF8.GetBytes($$"""{ "version": 1, "defaults": { "cast": { "provider": "{{Provider}}" } } }"""));
-        rig.runs.Add((await HalService.OpenAsync(rig.hal, files, new FakeProcesses(files), 1, FakeClock.Lease, rig.clock)).RunAsync());
+        var settings = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
+        await rig.Files.CreateFolderAsync(settings.Parent!.Value);
+        await rig.Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
+        rig.runs.Add((await HalService.OpenAsync(rig.hal, rig.Files, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.config, Home, FakeClock.Lease, rig.clock)).RunAsync());
-        rig.running = (await RuntimeService.OpenAsync(rig.runtime, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)], policy ?? new(4, Ending),
-            FakeClock.Lease, rig.clock)).RunAsync(rig.stopping.Token);
+        rig.running = (await RuntimeService.OpenAsync(rig.runtime, Home, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)],
+            policy ?? new(4, Ending), FakeClock.Lease, rig.clock)).RunAsync(rig.stopping.Token);
         await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
         {
             Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { "session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded }, watches = true }),
         });
         await rig.Window.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Window.Consumer }) });
+        await rig.Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
         return rig;
     }
+
+    /// <summary>The machine's settings: the scripted provider cast, and each of the provider's own act classes given declared a door on its kind, its cell as
+    /// given (`allow`, `ask`, or `false`, refused); restricted, the harness is.</summary>
+    public static string Machine(bool restricted = false, params (ActClass Class, string Cell)[] doors) => new JsonObject
+    {
+        ["version"] = 1,
+        ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeService.Own(d.Class), ["is"] = "tool" }))),
+        ["defaults"] = new JsonObject
+        {
+            ["harness"] = restricted ? "restricted" : "full",
+            ["cast"] = new JsonObject { ["provider"] = Provider },
+            ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", d.Cell == "false" ? JsonValue.Create(false) : (JsonNode?)JsonValue.Create(d.Cell)))),
+        },
+    }.ToJsonString();
 
     /// <summary>The window starts a session of a builder in a workspace, with the brief and the cast where one is given, and in a repository and a room both
     /// where asked, a place configuration refuses: the session's id, and the answer as the record holds it.</summary>
@@ -114,10 +135,21 @@ sealed class Rig : IAsyncDisposable
     public async Task<List<Stored>> Until(Func<Stored, bool> waited)
     {
         int at;
-        while ((at = watched.FindIndex(m => waited(m))) < 0)
-            watched.Add((await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended")).Message);
-        return [.. watched.Take(at + 1)];
+        while ((at = watched.FindIndex(r => waited(r.Message))) < 0)
+            watched.Add(await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended"));
+        return [.. watched.Take(at + 1).Select(r => r.Message)];
     }
+
+    /// <summary>The first ask configuration put to the window, as the window's group took it, read on until it comes.</summary>
+    public async Task<Read> Asked()
+    {
+        await Until(m => m.Message.Kind == ConfigurationService.Ask);
+        return watched.First(r => r.Message.Message.Kind == ConfigurationService.Ask);
+    }
+
+    /// <summary>The person's answer to an ask: `once` or `refuse`.</summary>
+    public Task<Sent> Answer(Read asked, string answer) =>
+        Window.Acknowledge(asked.Receipt, new Message(ConfigurationService.Answer, "window") { Attrs = Attrs.None.With("answer", answer) });
 
     /// <summary>A message of the kind about the session.</summary>
     public static Func<Stored, bool> Written(string kind, string session) => m => m.Message.Kind == kind && m.Message.Subject == session;

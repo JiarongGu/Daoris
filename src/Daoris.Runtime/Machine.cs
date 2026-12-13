@@ -26,6 +26,7 @@ public abstract record Input
     public sealed record Failed(string Why) : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
     public sealed record FromRun(int Run, object What) : Input;
+    public sealed record Decided(string Act, string? Refused) : Input;
 }
 
 /// <summary>What a step has the runtime carry out, in its order: prepare an attempt as the fold names it, ask for its place for a run, open the run, start a
@@ -39,7 +40,8 @@ public abstract record Do
     public sealed record Turn(int Number, Entry Input) : Do;
     public sealed record Say(int Running, Entry Message) : Do;
     public sealed record Interrupt(int Running, bool Bounded = false) : Do;
-    public sealed record Decide(SessionFact.ActIntended Intent) : Do;
+    public sealed record Publish(SessionFact.ActIntended Intent) : Do;
+    public sealed record Decide(string Act, bool Allow, string? Why) : Do;
     public sealed record Result(string Act, ActEnd End, string Text) : Do;
     public sealed record Close : Do;
     public sealed record Release : Do;
@@ -122,10 +124,10 @@ public static class Machine
             (Stopped, SessionFact.RunClosed) => new([fact], [new Do.Release(), new Do.Answer()]),
             (Done, SessionFact.RunClosed) => new([fact], [new Do.Release()]),
             (_, SessionFact.RunClosed c) => Fail(after, held, $"its run ended: {c.Reason}", fact),
-            (Stopped, SessionFact.ActIntended i) => new([fact], [new Do.Decide(i)]),
-            (_, SessionFact.ActIntended i) => Write(s, [fact], Acting, [new Do.Decide(i)]),
-            (Stopped, SessionFact.ActEnded o) => new([fact], [new Do.Result(o.Act, o.End, o.Text)]),
-            (_, SessionFact.ActEnded o) => Write(s, [fact], Working, [new Do.Result(o.Act, o.End, o.Text)]),
+            (Stopped, SessionFact.ActIntended i) => new([fact], [new Do.Publish(i)]),
+            (_, SessionFact.ActIntended i) => Write(s, [fact], Acting, [new Do.Publish(i)]),
+            (Stopped, SessionFact.ActEnded o) => new([fact], [new Do.Result(o.Act, o.End, o.Result.Text)]),
+            (_, SessionFact.ActEnded o) => Write(s, [fact], Working, [new Do.Result(o.Act, o.End, o.Result.Text)]),
             (Stopped, _) => new([fact], []),
             (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered) => after.Waiting.IsEmpty
                 ? Write(s, [fact], WaitingOnPerson, [.. Answered(held is Verb.Say), .. answering])

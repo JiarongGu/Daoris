@@ -10,7 +10,8 @@ public sealed class SessionTests
     [Theory]
     [InlineData("opened", "role=builder place=w asked=p resident=False")]
     [InlineData("opened run", "resident=True mark=m")]
-    [InlineData("opened run turn intent done", "result=built")]
+    [InlineData("opened run turn intent done", "result=built entries=1 open=0")]
+    [InlineData("opened run turn intent cut", "result= entries=1 open=0")]
     [InlineData("opened run turn intent refused ended", "result=")]
     [InlineData("opened run turn intent done ended closed gone", "resident=False result=built")]
     [InlineData("opened entry run turn ended reopened", "attempt=2 consumer=8 entries=1 run=1 turn=1 role=builder")]
@@ -33,9 +34,10 @@ public sealed class SessionTests
             "message" => new SessionFact.Entered("s", new Entry(4, Entry.Message, "and land it")),
             "run" => new SessionFact.RunOpened("s", 1, "p", "m"),
             "turn" => new SessionFact.TurnStarted("s", 1, 1, 2),
-            "intent" => new SessionFact.ActIntended("s", 1, 1, "a", Session.HandBack, Result),
-            "done" => new SessionFact.ActEnded("s", "a", ActEnd.Done, "handed back"),
-            "refused" => new SessionFact.ActEnded("s", "a", ActEnd.Refused, "refused"),
+            "intent" => new SessionFact.ActIntended("s", 1, 1, "a", ActClass.Door, Session.HandBack, Result, Catch.Decided),
+            "done" => new SessionFact.ActEnded("s", "a", ActEnd.Done, new Entry(1, Entry.ActResult, "handed back")),
+            "refused" => new SessionFact.ActEnded("s", "a", ActEnd.Refused, new Entry(1, Entry.ActResult, "refused")),
+            "cut" => new SessionFact.CutOff("s", "a", new Entry(1, Entry.CutOff, "cut off")),
             "ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
             "closed" => new SessionFact.Closed("s", Result),
             "unprepared" => new SessionFact.Closed("s", Failed: "fell"),
@@ -64,6 +66,7 @@ public sealed class SessionTests
             "why" => session.Why,
             "waiting" => string.Join(',', session.Waiting),
             "turning" => session.Turning.ToString(),
+            "open" => session.Open.Count.ToString(),
             _ => session.Turn.ToString(),
         }));
     }

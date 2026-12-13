@@ -5,9 +5,12 @@ using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
-/// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27), and how long a stop
-/// waits for its interrupted turn to end before the runtime ends it.</summary>
-public sealed record Policy(int Resident, TimeSpan Ending);
+/// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27); how long a stop waits for
+/// its interrupted turn to end before the runtime ends it; and the most characters of an act's result its entry holds whole.</summary>
+public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult)
+{
+    public const int WholeResult = 16384;
+}
 
 /// <summary>The runtime on the bus (note 41), a charter member. At its start it declares and joins its taking group; then it serves `session.start`, each
 /// session living beside its loop, hands each of the person's verbs to its session's life, and carries out the door `hand_back` as its service. A session's
@@ -26,13 +29,16 @@ public sealed class RuntimeService
     public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
         CarriedOut = "runtime.done@1";
     public const string Opened = "session.opened@1", Entered = "context.entry@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
-        ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
+        ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
         Became = "session.state@1", Streamed = "session.stream@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
 
     /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
     public static string Act(string door) => $"act.{door}@1";
+
+    /// <summary>The message a session's consumer publishes for an act of the provider's own, by its class, which nobody takes.</summary>
+    public static string Own(ActClass of) => $"act.own.{of.ToString().ToLowerInvariant()}@1";
 
     /// <summary>The door `hand_back`'s request, its body the result.</summary>
     public static readonly string HandBack = Act(Session.HandBack);
@@ -62,8 +68,8 @@ public sealed class RuntimeService
     /// until it is carried out while a session's hand-back must still be taken. <paramref name="attach"/> is the wiring's, which hands it a session's consumer
     /// by its id; each driver serves the provider its card names. <paramref name="lease"/> is how long a take of its group holds unrenewed and how soon
     /// configuration and a door's service must take its requests; <paramref name="clock"/> is the kernel's.</summary>
-    public static async Task<RuntimeService> OpenAsync(Handle handle, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy, TimeSpan lease,
-        TimeProvider clock)
+    public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
+        TimeSpan lease, TimeProvider clock)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease).ConfigureAwait(false);
         return new RuntimeService(handle, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, lease, clock);
@@ -179,7 +185,7 @@ public sealed class RuntimeService
                 Report.Ready ready => new SessionFact.RunOpened(id, run.Number, life.Cast!.Provider!, ready.Mark),
                 Report.Partial part => new SessionFact.Streamed(id, part.Part),
                 Report.Text text => new SessionFact.Entered(id, new Entry(s!.Entries.Count + 1, Entry.Said, text.Said)),
-                Report.ActProposed act => new SessionFact.ActIntended(id, s!.Run, s.Turn, act.Act, act.Door, act.Input),
+                Report.ActProposed act => new SessionFact.ActIntended(id, s!.Run, s.Turn, act.Act, act.Class, act.Door, act.Input, Catch.Decided),
                 Report.TurnEnded ended => new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, ended.Reason),
                 Report.RunEnded ended => (object)new SessionFact.RunClosed(id, run.Number, ended.Reason),
                 _ => throw new InvalidOperationException($"{report} is no report a run makes"),
@@ -212,7 +218,7 @@ public sealed class RuntimeService
             case Do.Open:
                 var at = Table()[id];
                 var running = life.Open(at.Run + 1);
-                running.Run = await life.Driver!.Open(new RunStart(id, life.Cast!, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), running, running.Token)
+                running.Run = await life.Driver!.Open(new RunStart(id, life.Cast!, Harness.Full, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), running, running.Token)
                     .ConfigureAwait(false);
                 break;
             case Do.Turn t:
@@ -226,7 +232,7 @@ public sealed class RuntimeService
                 life.Current!.Call((run, ct) => run.Interrupt(i.Running, ct));
                 if (i.Bounded) life.Current.Bound(policy.Ending, clock);
                 break;
-            case Do.Decide d:
+            case Do.Publish d:
                 await DecideAsync(id, life, d.Intent, seqs[d.Intent]).ConfigureAwait(false);
                 break;
             case Do.Result r:
@@ -272,13 +278,14 @@ public sealed class RuntimeService
     /// result; the runtime's stop withdraws the request.</summary>
     async Task DecideAsync(string id, Life life, SessionFact.ActIntended intent, long seq)
     {
-        var answer = await life.Agent!.CallAsync(new Message(Act(intent.Door), id)
+        var answer = await life.Agent!.CallAsync(new Message(Act(intent.Door!), id)
         {
             Request = true, Deadline = clock.GetUtcNow() + lease, Re = seq, Body = intent.Input,
         }, cancel: life.Token).ConfigureAwait(false);
         var (end, text) = answer.Reply?.Message is { Kind: Done } done ? (ActEnd.Done, done.Text ?? "")
             : (ActEnd.Refused, answer.Reply?.Message.Text ?? $"{answer.Word}: {answer.Reason}");
-        await StepAsync(id, life, new Input.FromRun(intent.Run, new SessionFact.ActEnded(id, intent.Act, end, text)), answer.Seq).ConfigureAwait(false);
+        await StepAsync(id, life, new Input.FromRun(intent.Run, new SessionFact.ActEnded(id, intent.Act, end, new Entry(Table()[id].Entries.Count + 1, Entry.ActResult, text))),
+            answer.Seq).ConfigureAwait(false);
     }
 
     /// <summary>The runtime's stop: the session's run closed and told closed by the runtime, and its attempt released, its state left as it stands.</summary>

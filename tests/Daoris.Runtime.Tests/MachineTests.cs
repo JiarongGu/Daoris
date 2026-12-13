@@ -7,10 +7,12 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class MachineTests
 {
-    static readonly SessionFact.ActIntended Intent = new("s", 1, 1, "a", Session.HandBack, "built");
+    static readonly SessionFact.ActIntended Intent = new("s", 1, 1, "a", ActClass.Door, Session.HandBack, "built", Catch.Decided),
+        Own = new("s", 1, 1, "o", ActClass.Run, null, "make test", Catch.Decided);
 
     /// <summary>A row: the session's state and what else it holds (an input waiting, a result handed back, a turn running, a second run or attempt, the verb in
-    /// hand), what happens, the state it comes to, and what is written, then, after the slash, what the runtime carries out.</summary>
+    /// hand, the door's act `a` or the provider's own act `o` open), what happens, the state it comes to, and what is written, then, after the slash, what
+    /// the runtime carries out.</summary>
     [Theory]
     [InlineData("WaitingOnPerson", "say", "Working", "context.entry turn.started:3 session.state / turn:3 answer")]
     [InlineData("Working", "say", "Working", "context.entry / answer")]
@@ -39,8 +41,16 @@ public sealed class MachineTests
     [InlineData("Starting", "run opened", "WaitingOnPerson", "run.opened session.state /")]
     [InlineData("Starting", "text", "Failed", "session.closed session.state / close release")]
     [InlineData("Working", "text", "Working", "context.entry /")]
-    [InlineData("Working", "intent", "Acting", "act.intent session.state / decide")]
-    [InlineData("Acting", "outcome", "Working", "act.outcome session.state / result")]
+    [InlineData("Working", "intent", "Acting", "act.intent session.state / publish")]
+    [InlineData("Acting a-open", "outcome", "Working", "act.outcome:done session.state / result")]
+    [InlineData("Acting a-open o-open", "outcome", "Acting", "act.outcome:done / result")]
+    [InlineData("Working", "own intent", "Acting", "act.intent session.state / publish")]
+    [InlineData("Working", "seen intent", "Acting", "act.intent session.state /")]
+    [InlineData("Acting o-open", "allowed", "Acting", "/ decide:allow")]
+    [InlineData("Acting o-open", "refused", "Working", "act.outcome:refused session.state / decide:refuse")]
+    [InlineData("Acting o-open", "done", "Working", "act.outcome:done session.state /")]
+    [InlineData("Stopped holding-stop o-open", "run closed", "Stopped", "run.closed act.cutoff / release answer")]
+    [InlineData("Acting o-open holding-interrupt", "fault", "Failed", "run.closed act.cutoff session.closed session.state / close release refuse: it failed")]
     [InlineData("Working handed-back", "turn ended", "Done", "turn.ended session.closed session.state / close")]
     [InlineData("Stopped handed-back holding-stop", "turn ended", "Done", "turn.ended session.closed session.state / close refuse: it has already handed back")]
     [InlineData("Working waiting holding-interrupt", "turn ended", "Working", "turn.ended turn.started:2 / turn:2 answer")]
@@ -65,7 +75,7 @@ public sealed class MachineTests
             Turn = 1, Turning = now is Working or Acting || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, "", Pinned: true), new Entry(2, Entry.Brief, "build it", Pinned: true)],
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
-            Open = ImmutableDictionary<string, SessionFact.ActIntended>.Empty.Add("a", Intent),
+            Open = ImmutableDictionary.CreateRange(new[] { Intent, Own }.Where(i => words.Contains($"{i.Act}-open")).Select(i => KeyValuePair.Create(i.Act, i))),
         };
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
             : words.Contains("holding-resume") ? new Verb.Resume() : null;
@@ -86,7 +96,12 @@ public sealed class MachineTests
                 "run opened" => new SessionFact.RunOpened("s", 1, "p", "m"),
                 "text" => new SessionFact.Entered("s", new Entry(3, Entry.Said, "it is built")),
                 "intent" => Intent,
-                "outcome" => new SessionFact.ActEnded("s", "a", ActEnd.Done, "handed back"),
+                "own intent" => Own,
+                "seen intent" => Own with { Caught = Catch.Seen },
+                "allowed" => new Input.Decided("o", null),
+                "refused" => new Input.Decided("o", "denied by rule 7"),
+                "done" => new SessionFact.ActEnded("s", "o", ActEnd.Done, new Entry(3, Entry.ActResult, "it ran")),
+                "outcome" => new SessionFact.ActEnded("s", "a", ActEnd.Done, new Entry(3, Entry.ActResult, "handed back")),
                 "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
@@ -100,22 +115,24 @@ public sealed class MachineTests
         Assert.Equal((next, written), (after?.State.ToString() ?? "none", $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim()));
     }
 
-    /// <summary>A fact's kind, with the turn a message went to mid-turn and the input a turn started from.</summary>
+    /// <summary>A fact's kind, with the turn a message went to mid-turn, the input a turn started from and how an act ended.</summary>
     static string Word(SessionFact fact) => fact.Kind[..fact.Kind.IndexOf('@')] + fact switch
     {
         SessionFact.Entered { Turn: { } turn } => $">{turn}",
         SessionFact.TurnStarted t => $":{t.Input}",
+        SessionFact.ActEnded o => $":{o.End.ToString().ToLowerInvariant()}",
         _ => "",
     };
 
-    /// <summary>An action's name, with the attempt prepared, the input a turn starts from, the turn a message or an interrupt names, and why a verb is refused.
-    /// </summary>
+    /// <summary>An action's name, with the attempt prepared, the input a turn starts from, the turn a message or an interrupt names, whether an act is allowed,
+    /// and why a verb is refused.</summary>
     static string Word(Do action) => action switch
     {
         Do.Prepare p => $"prepare:{p.Attempt}",
         Do.Turn t => $"turn:{t.Input.N}",
         Do.Say s => $"say:{s.Running}",
         Do.Interrupt i => $"interrupt:{i.Running}" + (i.Bounded ? " bounded" : ""),
+        Do.Decide d => $"decide:{(d.Allow ? "allow" : "refuse")}",
         Do.Refuse r => $"refuse: {r.Why}",
         _ => action.GetType().Name.ToLowerInvariant(),
     };

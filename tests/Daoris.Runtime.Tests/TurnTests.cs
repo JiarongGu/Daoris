@@ -8,6 +8,8 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class TurnTests
 {
+    const string Restricted = "a restricted session on a driver that cannot restrict";
+
     [Fact]
     public async Task A_start_is_answered_with_the_sessions_id_before_configuration_is_asked_to_prepare_it()
     {
@@ -97,9 +99,11 @@ public sealed class TurnTests
     [InlineData("a refused prepare", Closed, "its place names both a repository and a room")]
     [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + Closed, "its run's first report was not Ready")]
     [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + RunClosed + " " + Closed, Scripted.Fell)]
+    [InlineData(Restricted, Opened + " " + Entered + " " + Entered + " " + Closed, "cannot switch its provider's own tools off")]
     public async Task A_session_that_fails_ends_with_its_reason_and_once_prepared_is_released(string failure, string written, string why)
     {
-        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, breaks: failure));
+        await using var rig = await Rig.Open(Rig.Machine(restricted: failure == Restricted), drivers: new Scripted(Rig.Provider, breaks: failure,
+            restrictable: failure != Restricted));
 
         var (id, _) = await rig.Start("build it", failure switch { "a cast with no provider" => new Cast(Model: "m"), "an unknown driver" => new Cast("nobody"), _ => null },
             both: failure == "a refused prepare");
