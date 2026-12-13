@@ -53,9 +53,9 @@ by their attributes.
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast`: `provider`, `model`, `effort`: who plays the role;
   - `queues`: per queue, `true` (the role serves it) or `false` (it does not).
-  A declaration appears once under `"doors"` at a scope's top, each `{ "kind", "is": "tool" | "mcp" | "plugin" | "own" }`. A door is a public
-  bus entry by its kind, a kind or a glob (`mcp.*`) and never empty (an empty kind is refused when the file is read),
-  and what it is (a tool, an MCP server, a plugin's interface). Doors may overlap (`mcp.*` and `mcp.call@1`): every
+  Each declaration under `"doors"` at a scope's top names a bus entry by `kind` and says what it `is` (`"tool"`,
+  `"mcp"`, `"plugin"` or `"own"`). The kind may be a glob (`mcp.*`). An empty kind is refused when the file is read.
+  Doors may overlap (`mcp.*` and `mcp.call@1`): every
   door whose kind matches an act applies, and the strictest wins, a deny, then an ask, then an allow; a narrower kind
   does not win. To set a class of the provider's own acts, declare its kind there, for example
   `"run": { "kind": "act.own.run@1", "is": "own" }`, and set `run` in the role's or defaults' `doors` to

@@ -210,8 +210,8 @@ the agent act through it. Each helper has a consumer opened under its session's.
 The runtime's own requests are configuration's prepare and release, the Hal service's programs and files (made as
 the session), its own write lease on the folder it keeps large results in, and kernel timers. It watches configuration's
 changes and the kernel's interruptions. Configuration reads `gate.ask` and the window reads `config.ask@1`. The gate
-decides whether a session may publish each `act.*`, `work.ask` and Hal request, and
-take from each queue. The runtime adds no judgement of its own.
+decides whether a session may publish each `act.*`, `work.ask` and Hal request, and take from each queue. The
+runtime adds no judgement of its own.
 
 ## Settled with evidence (asked of Fable once)
 - **E1. A take does not outlive a run (D26).** `session.start` is therefore answered at once, and the hand-back is a
@@ -351,12 +351,10 @@ dies, stalls, hits a limit or speaks out of form).
    - **A decided act is published** by the session's consumer, `re` its intent: a door's as the request
      `act.<door>@1`, the provider's own as the message `act.own.<class>@1`, which nobody takes, so being allowed to
      publish it is the permission. Allowed (it went, or its ask released it), the run is told `Decide(act, true)` and
-     the provider does it; its outcome is written at the driver's `ActDone`. Refused (a rule denied it, or the person
-     said no), its outcome is written refused, its result the kernel's word with the rule's reason or the person's
-     sentence, `re` the message,
-     and then the run is told `Decide(act, false, reason)`, so the agent can do otherwise. An ask is the kernel's
-     `gate.ask`, which configuration puts to the window for a full session; the session waits acting, and the runtime
-     reads no `gate.ask` itself.
+     the provider does it. Its outcome is written at the driver's `ActDone`. A refusal is written as the outcome,
+     `re` the message. The result carries the kernel's word with the rule's reason or the person's sentence. Then
+     the run is told `Decide(act, false, reason)`, so the agent can do otherwise. Configuration reads `gate.ask`
+     and sends `config.ask@1` to the window for a full session. The session stays acting while the person decides.
    - **A seen act**, of a class the card calls seen or does not name, is written as the driver reports it, its intent
      marked `seen` and its outcome at its `ActDone`, and never published: the gate does not decide it. A driver reports
      it as it reports a held one, without waiting.
@@ -364,14 +362,15 @@ dies, stalls, hits a limit or speaks out of form).
      for example) and setting its cell as for a door (note 39). It stays out of `Given.Doors`. In full mode
      every other class stays allowed by `full`'s allow of everything else.
    - **The outcome carries its result as an entry** (`result`), which the fold adds to the session's entries: one fact,
-     so the result is told once. A door's result is also given to the run (`Result`); the provider holds its own.
+     so the result is told once. A running turn also receives its door's result through `Result`. The provider holds
+     its own.
    - **A large result.** An entry holds at most `Policy.Whole` characters of a result, 16,384 (`Policy.WholeResult`).
      A longer one is kept whole in `results/<session>/<intent-seq>.txt` under Daoris's home, through the runtime's own write
      lease on `results`, taken at its open as configuration takes its on `settings`, and its entry holds its first
      16,384 characters and `kept`, that path. The run is given the whole. The file is written before the outcome.
-     The fold keeps the intent's seq, so recovery can remove the file if the outcome never landed. Why the number: the fold reads the record
-     from its start at every open (E3) and the window watches every fact, so an entry's size is paid at each replay
-     and by each watcher; and one result should fill a small part of a window, and 16,384 characters is about 4,000
+     The fold keeps the intent's seq, so recovery can remove the file if the outcome never landed. The fold reads
+     the record from its start at every open (E3) and the window watches every fact, so an entry's size is paid at
+     each replay and by each watcher. One result should fill a small part of a window. 16,384 characters is about 4,000
      tokens, a fiftieth of a 200,000-token window. Below it a result is held whole, needing no second read. Characters,
      not bytes, since a window is counted in text. The lease is the runtime's own, not the session's, since keeping
      the record is the runtime's act: a restricted session's results are kept as a full one's.
