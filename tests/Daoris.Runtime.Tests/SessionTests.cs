@@ -16,6 +16,8 @@ public sealed class SessionTests
     [InlineData("opened run turn intent refused ended", "state=WaitingOnPerson result=")]
     [InlineData("opened run turn intent done ended closed gone", "state=Done resident=False result=built")]
     [InlineData("opened entry run turn ended reopened", "attempt=2 consumer=8 state=Starting entries=1 run=1 turn=1 role=builder")]
+    [InlineData("opened run turn failed", "state=Failed why=fell result=")]
+    [InlineData("failed", "state=Failed why=fell")]
     public void A_session_is_the_fold_of_what_was_written_about_it_keeping_what_a_later_attempt_needs(string facts, string kept)
     {
         SessionFact Of(string word) => word switch
@@ -30,6 +32,7 @@ public sealed class SessionTests
             "refused" => new SessionFact.ActEnded("s", "a", ActEnd.Refused, "refused"),
             "ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
             "closed" => new SessionFact.Closed("s", Result),
+            "failed" => new SessionFact.Closed("s", Failed: "fell"),
             _ => new SessionFact.RunClosed("s", 1, "closed"),
         };
 
@@ -49,6 +52,7 @@ public sealed class SessionTests
             "consumer" => session.Consumer.ToString(),
             "entries" => session.Entries.Count.ToString(),
             "run" => session.Run.ToString(),
+            "why" => session.Why,
             _ => session.Turn.ToString(),
         }));
     }

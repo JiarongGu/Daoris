@@ -97,47 +97,62 @@ public sealed class RuntimeService
         return handle.Acknowledge(read.Receipt, known ? new Message(Done, m.Subject) { Text = "handed back" } : Refusal(m, "only a session the runtime holds hands back"));
     }
 
-    /// <summary>A session's life: prepared by configuration at attempt 1; its consumer attached; `session.opened`, then its entries, the instructions and the
-    /// brief; a run once one may be resident, which does its turns; then the release. Its failures are slice 4's; the runtime's stop ends it quietly.</summary>
+    /// <summary>A session's life: prepared by configuration at attempt 1, then lived and, whatever comes of it, released. A failure, its prepare refused
+    /// among them, ends the session with its reason; the runtime's stop ends it quietly.</summary>
     async Task LiveAsync(string id, Message start)
     {
         try
         {
             var prepared = await Configured(ConfigurationService.Prepare, id, start).ConfigureAwait(false);
-            var given = prepared.Reply?.Message is { Kind: ConfigurationService.Prepared } reply ? Given.FromBody(reply.Body)
-                : throw new InvalidOperationException($"session {id} is not prepared: {prepared.Reply?.Message.Text ?? prepared.Reason}");
-            Cast? asked = new Cast(Text(start, "provider"), Text(start, "model"), Text(start, "effort")) is var named && named != new Cast() ? named : null;
-            var cast = asked ?? given.Cast;
-            await using (var agent = attach(given.Consumer!.Value))
+            if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
             {
-                var place = new Place(Text(start, "workspace"), Text(start, "repository"), Text(start, "room"));
-                await Write(new SessionFact.Opened(id, 1, Text(start, "role")!, place, asked, agent.Consumer)).ConfigureAwait(false);
-                await Write(new SessionFact.Entered(id, new Entry(1, Entry.Instructions, "", Pinned: true))).ConfigureAwait(false);
-                var brief = new Entry(2, Entry.Brief, start.Body, Pinned: true);
-                await Write(new SessionFact.Entered(id, brief)).ConfigureAwait(false);
-                await Admitted().ConfigureAwait(false);
-                try { await RunTurnsAsync(id, agent, cast, brief).ConfigureAwait(false); }
-                finally { Freed(); }
+                await Write(new SessionFact.Closed(id, Failed: $"it is not prepared: {prepared.Reply?.Message.Text ?? prepared.Reason}")).ConfigureAwait(false);
+                return;
             }
-            await Configured(ConfigurationService.Release, id, start).ConfigureAwait(false);
+            try { await PreparedAsync(id, start, Given.FromBody(reply.Body)).ConfigureAwait(false); }
+            catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException))
+            {
+                await Write(new SessionFact.Closed(id, Failed: e.Message)).ConfigureAwait(false);
+            }
+            finally { await Configured(ConfigurationService.Release, id, start).ConfigureAwait(false); }
         }
         catch (Exception e) when (e is ObjectDisposedException or OperationCanceledException) { }
     }
 
-    /// <summary>A run of the cast's provider, opened from the entries before the brief, `run.opened` written once it is ready; then one turn, the brief its
-    /// input: each completed report written as it comes, what ran kept for `turn.ended`. A turn that ends with a hand-back closes the session, then its run.
-    /// </summary>
-    async Task RunTurnsAsync(string id, Handle agent, Cast cast, Entry brief)
+    /// <summary>A prepared session: its consumer attached; `session.opened`, then its entries, the instructions and the brief; then, where its cast names a
+    /// provider a driver serves, a run once one may be resident, which does its turns.</summary>
+    async Task PreparedAsync(string id, Message start, Given given)
+    {
+        Cast? asked = new Cast(Text(start, "provider"), Text(start, "model"), Text(start, "effort")) is var named && named != new Cast() ? named : null;
+        var cast = asked ?? given.Cast;
+        await using var agent = attach(given.Consumer!.Value);
+        var place = new Place(Text(start, "workspace"), Text(start, "repository"), Text(start, "room"));
+        await Write(new SessionFact.Opened(id, 1, Text(start, "role")!, place, asked, agent.Consumer)).ConfigureAwait(false);
+        await Write(new SessionFact.Entered(id, new Entry(1, Entry.Instructions, "", Pinned: true))).ConfigureAwait(false);
+        var brief = new Entry(2, Entry.Brief, start.Body, Pinned: true);
+        await Write(new SessionFact.Entered(id, brief)).ConfigureAwait(false);
+        var provider = cast.Provider ?? throw new InvalidOperationException("no provider is cast for it");
+        var driver = drivers.GetValueOrDefault(provider) ?? throw new InvalidOperationException($"no driver serves the provider {provider}");
+        await Admitted().ConfigureAwait(false);
+        try { await RunTurnsAsync(id, agent, driver, cast, brief).ConfigureAwait(false); }
+        finally { Freed(); }
+    }
+
+    /// <summary>A run, opened from the entries before the brief, `run.opened` written once it reports it is ready; then one turn, the brief its input: each
+    /// completed report written as it comes, what ran kept for `turn.ended`. A turn that ends with a hand-back closes the session, then its run. A run the
+    /// runtime closes itself, as its session fails or the runtime stops, is told closed by the runtime.</summary>
+    async Task RunTurnsAsync(string id, Handle agent, IDriver driver, Cast cast, Entry brief)
     {
         var reports = Channel.CreateUnbounded<Report>();
-        var run = await drivers[cast.Provider ?? ""].Open(new RunStart(id, cast, [.. Table()[id].Entries.Remove(brief)]), new Sink(reports.Writer))
-            .ConfigureAwait(false);
-        var open = true;
+        var run = await driver.Open(new RunStart(id, cast, [.. Table()[id].Entries.Remove(brief)]), new Sink(reports.Writer)).ConfigureAwait(false);
+        var (number, turn) = (Table()[id].Run + 1, Table()[id].Turn + 1);
+        var (open, resident) = (true, false);
         try
         {
-            var ready = (Report.Ready)await reports.Reader.ReadAsync(stop.Token).ConfigureAwait(false);
-            var (number, turn) = (Table()[id].Run + 1, Table()[id].Turn + 1);
+            if (await reports.Reader.ReadAsync(stop.Token).ConfigureAwait(false) is not Report.Ready ready)
+                throw new InvalidOperationException("its run's first report was not Ready");
             await Write(new SessionFact.RunOpened(id, number, cast.Provider!, ready.Mark)).ConfigureAwait(false);
+            resident = true;
             await Write(new SessionFact.TurnStarted(id, number, turn, brief.N)).ConfigureAwait(false);
             await run.Turn(brief).ConfigureAwait(false);
             Report.Ran? ran = null;
@@ -161,6 +176,7 @@ public sealed class RuntimeService
                         await run.DisposeAsync().ConfigureAwait(false);
                         break;
                     case Report.RunEnded e:
+                        resident = false;
                         await Write(new SessionFact.RunClosed(id, number, e.Reason)).ConfigureAwait(false);
                         return;
                 }
@@ -168,6 +184,7 @@ public sealed class RuntimeService
         finally
         {
             if (open) await run.DisposeAsync().ConfigureAwait(false);
+            if (resident) await Write(new SessionFact.RunClosed(id, number, "closed by the runtime")).ConfigureAwait(false);
         }
     }
 
