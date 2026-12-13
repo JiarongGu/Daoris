@@ -38,7 +38,7 @@ public sealed class RuntimeService
         RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
         ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
         Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
-    public const string Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
+    public const string Taken = "context.taken@1", Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
         Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";

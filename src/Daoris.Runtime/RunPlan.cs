@@ -30,7 +30,7 @@ public abstract record RunPlan
         };
         var start = new RunStart(session.Id, opened.Run, cast, given.Harness, RunDoor.Offered(given), [], null, null, folder, given.Env);
         if (card.Resumes && session.Runs.LastOrDefault() is { Mark: { } mark } last && last.Cast == cast
-            && window.PrefixLength(session.ThroughTurn ?? last.Window.SelectMany(s => s.Numbers())) is { } skip)
+            && window.PrefixLength(session.Covered) is { } skip)
             return Send(window, opened with { How = Opening.Warm }, start, skip, mark);
         return Send(window, opened, start);
     }

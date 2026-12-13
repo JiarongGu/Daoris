@@ -61,8 +61,10 @@ The session UUID is the resume mark. The runtime checks the cast and the exact p
 driver checks for the transcript under this account's home. A missing transcript refuses the mark. A warm
 launch that exits before `init` also refuses it, without reporting a death or spending a retry. The runtime
 opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage only on confirmed
-delivery. Capture must establish what confirms a seed, a turn input and a mid-turn message. A message
-the turn missed goes to the next turn.
+delivery. **Inferred until captured.** Set `Ready.Seeded` only on confirmation at open. Report `Ran`
+only from provider output confirming the turn input and any seed sent with it. Report `SayTaken` for
+each confirmed mid-turn delivery and `SayNotTaken` for a miss. Capture must settle which outputs
+confirm each. A message the turn missed goes to the next turn.
 
 ## Doors
 Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with

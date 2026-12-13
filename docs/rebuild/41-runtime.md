@@ -59,7 +59,7 @@ slices.
   runtime's own `continue`. The runtime writes `turn.started` and gives the input to the run.
   - As each thing the driver reports completes, it is written as an entry. Live text is shown to watchers as
     `session.stream`. The fold holds the fragments until the text completes or the turn ends.
-  - The driver's first report in a turn is `Ran`. Each `turn.ran` tells what is known of the provider,
+  - The driver reports `Ran` only from provider output. Each `turn.ran` tells what is known of the provider,
     account, model and effort that actually ran. Later evidence refines the fields it names.
   - `turn.ended` keeps the best evidence, the turn's usage and why it ended. A turn can yield, be
     interrupted, limited, cut, overflow or end malformed. A provider failure can end just the turn
@@ -165,8 +165,9 @@ slices.
     labels, act ids, door names and separators. Each block contributes the increase in that total.
     The driver takes the next input separately through `Turn`, so that input counts as a native entry.
   - A waiting input joins the window at `turn.started`, after any reports that arrived while it waited.
-    A mid-turn message joins at its entry. A miss removes it from delivery and mark coverage until its
-    turn takes it. Each span groups consecutive numbers in that order.
+    A mid-turn message joins only at `context.taken`. A miss puts the original entry back in the queue.
+    A cut or run close returns every outstanding offer in message order. Each span groups consecutive
+    numbers in delivery order.
     The full window must fit, including on a warm open. The next input must fit beside it. Either
     excess fails the session with the limit before the driver opens.
 - **Trimming and compaction** (slice 9) follow one rule for every provider, at a turn's boundary, when the fill passes the
@@ -184,10 +185,11 @@ slices.
   A plain driver gets only the runtime's rendering in `RunStart.Plain`. Each block starts with the entry
   kind in brackets and a newline, with a blank line between blocks. A call and its result or cut-off share one block,
   labelled with run, turn and id so a reused id stays unambiguous. The labels leave authored text intact.
-  - A cold open sends the whole window. A mark given at `Ready` initially covers that opening's window.
-    At `turn.ended` the fold advances coverage through the turn only if `Ran` confirmed delivery.
-    A cut before that evidence leaves the previous prefix in force. Later entries, such as a cut-off
-    after the turn ends, are additions. A run with no confirmed turn still covers just its opening.
+  - A cold open sends the whole window. Only `Ready` with `Seeded` confirms that whole window at open.
+    Until then a warm mark keeps its previous prefix and a cold or refused opening covers nothing.
+    At `turn.ended` the fold advances coverage through delivered entries only if `Ran` confirmed the
+    input and any deferred seed. A cut before that evidence leaves the previous prefix in force.
+    Later entries, such as a cut-off after the turn ends, are additions.
     `RunPlan.Decide` chooses warm only if the card takes marks, the last opening has one for the same
     provider, model and effort, and the covered entries form an exact prefix in delivery order.
     The driver receives that mark and the remaining suffix. A driver unable to restore that window refuses the mark
@@ -220,9 +222,10 @@ A driver translates and decides nothing. It holds no session state. There is one
 
   | Report | Where it goes |
   |---|---|
-  | `Ready(mark)` | The opening, with the mark it can offer next time |
+  | `Ready(mark, seeded)` | The opening, with the mark it can offer next time and whether the provider confirmed the seed |
   | `Ran(provider, account, model, effort)` | Each observation in `turn.ran`, the latest known fields together at turn end |
   | `Partial`, `Text`, `Thought` | Live text to the stream, completed texts and thoughts to entries by the agent |
+  | `SayTaken(entry)` | `context.taken` records the provider's confirmation of this offer |
   | `SayNotTaken(entry)` | `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |
   | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
   | `Usage(input, output)` | `turn.usage` with the turn's totals so far, the latest kept at its end, even a cut |
@@ -234,7 +237,8 @@ A driver translates and decides nothing. It holds no session state. There is one
   | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence even on the last retry |
 
 **Its rules.**
-- Ready comes first unless the run dies opening. `Ran` comes first in a turn and can be refined.
+- Ready comes first unless the run dies opening. `Ran` comes from the first evidence in the provider's
+  output and can be refined. A turn cut before that evidence has no `Ran`.
   There is one `RunEnded` per run. A turn ends with one `TurnEnded` unless the run
   dies first, in which case the runtime supplies the cut.
 - A decided act waits for its decision or its result. A seen act never waits.
@@ -272,7 +276,7 @@ its session's.
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `move`, `context` | the window; sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
 | `session.requested`, `opened`, `state`, `closed`, `stream`; `run.opened`, `closed`, `malformed`; `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
-| `context.entry`, `deferred`, `fill`, `compacted`; `act.intent`, `outcome`, `cutoff`; `account.limited` | the runtime | the same |
+| `context.entry`, `taken`, `deferred`, `fill`, `compacted`; `act.intent`, `outcome`, `cutoff`; `account.limited` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the door's service takes; the window watches |
 | `work.ask` (a request) | the session's consumer | a role's queue, or one session |
 
@@ -395,8 +399,8 @@ dies, stalls, hits a limit or speaks out of form).
      stays queued across a recovery prepare until admission, keeping its first queue position. A run's place belongs to its
      attempt: an admission for an earlier attempt, or one that reaches a stopped session, is passed by, and a queued
      session that is stopped leaves the queue, handing on a place given to it as it left; resumed, it queues again.
-   - The brief and each message not given to a running turn wait as a turn's input, oldest first. `context.entry@1`
-     carries `turn` for a message given to a running turn. After a yield or interrupt the oldest waiting input starts
+   - The brief and each message queued as a turn's input wait oldest first. `context.entry@1`
+     carries `turn` for a message offered to a running turn. After a yield or interrupt the oldest waiting input starts
      the next turn unless the session is stopped or has handed back. With none, the session waits on the person.
      The window excludes the inputs still waiting.
    - The machine decides a stop as the life reads it, even with an act in flight (slice 3). It interrupts a running turn,

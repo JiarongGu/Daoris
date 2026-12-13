@@ -11,7 +11,7 @@ static class RunReports
         {
             Exception error => new Input.Failed(error.Message),
             Life.Due => new Input.Overdue(session.EndTurn("interrupted")),
-            Report.Ready ready => opening with { Mark = ready.Mark },
+            Report.Ready ready => opening with { Mark = ready.Mark, Seeded = ready.Seeded },
             Report.RunEnded end => new Input.Died(Closed(opening, end), retries),
             Report.Text or Report.Thought or Report.ActDone => sent.What,
             Report report => Fact(session, card, opening.Run, report),
@@ -23,6 +23,7 @@ static class RunReports
     {
         Report.Ran ran => new SessionFact.TurnRan(s.Id, run, s.Turn, ran),
         Report.Partial part => new SessionFact.Streamed(s.Id, part.Part),
+        Report.SayTaken taken => new SessionFact.Taken(s.Id, taken.Entry),
         Report.SayNotTaken missed => new SessionFact.Deferred(s.Id, missed.Entry),
         Report.ActProposed act => Intent(s.Id, card, act),
         Report.Usage usage => new SessionFact.Used(s.Id, run, s.Turn, usage),

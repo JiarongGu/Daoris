@@ -17,14 +17,16 @@ public abstract record SessionFact(string Session)
     public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked) : SessionFact(Session);
     /// <summary>The session opened at an attempt, with the consumer configuration opened for it.</summary>
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer) : SessionFact(Session);
-    /// <summary>An entry, a message among them given to the running turn of its number where it went mid-turn.</summary>
+    /// <summary>A mid-turn message names the turn it was offered to.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);
+    public sealed record Taken(string Session, int Entry) : SessionFact(Session);
     /// <summary>A message offered mid-turn that the driver could not deliver. Its entry number stays the same.</summary>
     public sealed record Deferred(string Session, int Entry) : SessionFact(Session);
     public sealed record RunOpened(string Session, int Run, Cast Cast, string? Mark, Opening How, Seeding Seeding,
         ImmutableArray<EntrySpan> Window, int Limit, long Fill) : SessionFact(Session)
     {
         public ImmutableArray<EntrySpan> Sent { get; init; } = Window;
+        public bool Seeded { get; init; }
         public bool NativeRefusalReason { get; init; }
         public string Provider => Cast.Provider!;
     }
@@ -73,6 +75,7 @@ public abstract record SessionFact(string Session)
         [typeof(Requested)] = RuntimeService.Requested,
         [typeof(Opened)] = RuntimeService.Opened,
         [typeof(Entered)] = RuntimeService.Entered,
+        [typeof(Taken)] = RuntimeService.Taken,
         [typeof(Deferred)] = RuntimeService.Deferred,
         [typeof(RunOpened)] = RuntimeService.RunOpened,
         [typeof(TurnStarted)] = RuntimeService.TurnStarted,

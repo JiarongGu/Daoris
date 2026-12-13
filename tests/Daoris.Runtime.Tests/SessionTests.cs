@@ -24,6 +24,8 @@ public sealed class SessionTests
     [InlineData("opened entry message run turn", "waiting=4")]
     [InlineData("opened instructions entry run turn waiting reply ended next", "window=1,2,4,3")]
     [InlineData("opened instructions entry run turn said reply ended missed", "window=1,2,4 waiting=3")]
+    [InlineData("opened instructions entry run turn ran said", "window=1,2")]
+    [InlineData("opened instructions entry run turn ran said message lost gone", "window=1,2 waiting=3,4")]
     [InlineData("opened instructions entry run turn ended gone retry queued stopped reopened", "waiting= window=1,2")]
     public void A_session_is_the_fold_of_what_was_written_about_it_its_state_as_session_state_last_told_it(string facts, string kept)
     {
@@ -44,6 +46,8 @@ public sealed class SessionTests
             "message" => new SessionFact.Entered("s", new Entry(4, Entry.Message, "and land it")),
             "run" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
             "turn" => new SessionFact.TurnStarted("s", 1, 1, 2),
+            "ran" => new SessionFact.TurnRan("s", 1, 1, new("p", null, null, null)),
+            "lost" => new SessionFact.TurnEnded("s", 1, 1, new("p", null, null, null), "cut"),
             "intent" => new SessionFact.ActIntended("s", new(1, 1, "a"), ActClass.Door, Session.HandBack, Result, Catch.Decided),
             "done" => new SessionFact.ActEnded("s", new(1, 1, "a"), ActEnd.Done, new Entry(1, Entry.ActResult, "handed back")),
             "refused" => new SessionFact.ActEnded("s", new(1, 1, "a"), ActEnd.Refused, new Entry(1, Entry.ActResult, "refused")),

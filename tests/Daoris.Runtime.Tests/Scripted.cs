@@ -120,7 +120,11 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public Task Say(int number, Entry message, CancellationToken ct)
         {
             if (breaks == SayThrows) throw new InvalidOperationException(Fell);
-            if (number == running && breaks != Missed) driver.Heard.Enqueue(message);
+            if (number == running && breaks != Missed)
+            {
+                driver.Heard.Enqueue(message);
+                sink.Report(new Report.SayTaken(message.N));
+            }
             else sink.Report(new Report.SayNotTaken(message.N));
             return Task.CompletedTask;
         }

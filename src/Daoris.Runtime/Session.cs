@@ -27,7 +27,8 @@ public sealed record Session(string Id)
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
     public ImmutableList<Entry> Entries { get; init; } = [];
     public ImmutableList<int> Delivered { get; init; } = [];
-    internal ImmutableList<int>? ThroughTurn { get; init; }
+    internal ImmutableList<int> Covered { get; init; } = [];
+    internal ImmutableList<int> Offered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
     public int Run { get; init; }
     public int Turn { get; init; }
@@ -57,8 +58,13 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Result = null, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
+        ({ } s, SessionFact.Taken t) => s with { Offered = s.Offered.Remove(t.Entry), Delivered = s.Delivered.Add(t.Entry) },
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
-        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Runs = s.Runs.Add(r), ThroughTurn = null, Live = null },
+        ({ } s, SessionFact.RunOpened r) => s with
+        {
+            Resident = true, Run = r.Run, Runs = s.Runs.Add(r), Live = null,
+            Covered = r.Seeded ? [.. r.Window.SelectMany(span => span.Numbers())] : r.How == Opening.Warm ? s.Covered : [],
+        },
         ({ } s, SessionFact.TurnStarted t) => s with
         {
             Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
@@ -74,7 +80,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
         ({ } s, SessionFact.Closed c) => s with { Result = c.Result, PendingBrief = null, PendingFailure = null },
-        ({ } s, SessionFact.RunClosed c) => s with
+        ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
         {
             Resident = false, Run = c.Run, PendingFailure = c.Failed ?? s.PendingFailure, Live = null,
             Cuts = c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
@@ -94,9 +100,9 @@ public sealed record Session(string Id)
         Effort = evidence.Effort ?? Ran?.Effort,
     };
 
-    Session Finish(SessionFact.TurnEnded end) => this with
+    Session Finish(SessionFact.TurnEnded end) => (end.Reason == "cut" ? ReturnOffers() : this) with
     {
-        ThroughTurn = end.Ran is null ? ThroughTurn : Delivered,
+        Covered = end.Ran is null ? Covered : Delivered,
         Turning = false,
         Ran = null,
         Usage = null,
@@ -105,14 +111,15 @@ public sealed record Session(string Id)
         PendingFailure = end.Failed,
     };
 
-    // A miss can reach the inbox after the turn end, even after another message missed the same turn.
+    Session ReturnOffers() => Offered.Aggregate(this, (session, number) => session.Defer(number));
+
+    // Misses can arrive out of order, even after the turn ends.
     Session Defer(int number)
     {
         var before = Waiting.FindIndex(n => n > number && Entries[n - 1].Kind == Entry.Message);
         return this with
         {
-            Delivered = Delivered.Remove(number),
-            ThroughTurn = ThroughTurn?.Remove(number),
+            Offered = Offered.Remove(number),
             Waiting = before < 0 ? Waiting.Add(number) : Waiting.Insert(before, number),
         };
     }
@@ -122,6 +129,7 @@ public sealed record Session(string Id)
         var next = this with { Entries = Entries.Add(entry) };
         return (entry.Kind, turn) switch
         {
+            (Entry.Message, not null) => next with { Offered = Offered.Add(entry.N) },
             (Entry.Brief or Entry.Message, null) => next with
             {
                 Waiting = Waiting.Add(entry.N), PendingBrief = entry.Kind == Entry.Brief ? null : PendingBrief,

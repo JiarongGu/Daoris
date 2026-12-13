@@ -15,7 +15,7 @@ public interface IDriver
 /// <summary>One life of a provider's conversation. A turn, by its number, starts from its input and its reports follow, <see cref="Report.Ran"/> first and
 /// <see cref="Report.TurnEnded"/> last unless the run dies first. An act it proposes on one of Daoris's doors waits for its result, and one of the provider's own that its card calls
 /// decided waits for its decision: allowed, the provider does it and its done is reported; refused, it does not, and the agent is told the reason. A message
-/// the driver cannot give to the named turn is reported as <see cref="Report.SayNotTaken"/>, even if the turn just ended.
+/// is reported as <see cref="Report.SayTaken"/> on provider confirmation or <see cref="Report.SayNotTaken"/> on a miss, even if the turn just ended.
 /// An interrupt ends its turn as `interrupted` and keeps the run. A late interrupt or decision does nothing. Disposed, it closes and reports
 /// <see cref="Report.RunEnded"/> unless it already reported its death.</summary>
 public interface IRun : IAsyncDisposable
@@ -100,11 +100,13 @@ public enum ActEnd { Done, Refused }
 /// Fill gives the provider's live token count and window capacity together.</summary>
 public abstract record Report
 {
-    public sealed record Ready(string? Mark) : Report;
+    public sealed record Ready(string? Mark, bool Seeded = false) : Report;
+    /// <summary>Evidence from provider output that the turn input and any deferred seed reached the provider.</summary>
     public sealed record Ran(string Provider, string? Account, string? Model, string? Effort) : Report;
     public sealed record Partial(string Part) : Report;
     public sealed record Text(string Said, int? Tokens = null) : Report;
     public sealed record Thought(string Content, int? Tokens = null) : Report;
+    public sealed record SayTaken(int Entry) : Report;
     public sealed record SayNotTaken(int Entry) : Report;
     public sealed record ActProposed(ActId Act, ActClass Class, string? Door, string Input) : Report;
     public sealed record ActDone(ActId Act, string Result, int? Tokens = null) : Report;
