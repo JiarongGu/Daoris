@@ -178,10 +178,10 @@ the Hal service, as the session's consumer.
 - It never retries, waits or restarts by itself.
 - Inside, it is a pure codec plus a launch description, so recorded provider output tests it without a process.
 
-**The card.** It holds the provider, its models (each with its window and efforts), how a run is seeded, whether a
-message can be taken mid-turn, whether runs resume, whether the provider's own compaction can be switched off, and
-whether fill and usage are reported. It also says whether the provider is restrictable, and, for each act class
-(`read`, `write`, `run`, `fetch`, `door`, `helper`, `other`), how far that class is caught:
+**The card.** It holds the provider, whether a message can be taken mid-turn and whether the provider is
+restrictable. The slices that use models and their windows and efforts, seeding, resume, control of the provider's
+own compaction, fill and usage add those fields as they need them. For each act class
+(`read`, `write`, `run`, `fetch`, `door`, `helper`, `other`), the card says how far it is caught.
 - `Decided`: Daoris decides before it happens.
 - `Seen`: reported, but it cannot be held.
 - `Unseen`.
@@ -276,7 +276,7 @@ dies, stalls, hits a limit or speaks out of form).
      without its end.
    - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out.
    - Left out of the driver interface until a slice needs them: `IMachine` and the other reports (slice 2 added `Say`,
-     `Interrupt`, the card's `MidTurn` and the report `Partial`; slice 3 `Decide`, the card's other fields and
+     `Interrupt`, the card's `MidTurn` and the report `Partial`; slice 3 `Decide`, the card's `Restrictable`, `Catches` and
      `ActDone`). `RunEnded` carries its reason alone, its exit and last lines left for slice 4's failures.
    - The runtime reads prepare's reply with `Given.FromBody`. Configuration's kinds and `Given` stay in its project,
      which the runtime references; their move into a protocol project (note 39) is a change of its own.
@@ -390,8 +390,7 @@ dies, stalls, hits a limit or speaks out of form).
    - **A door's request lives with the attempt.** It takes the attempt's token. When the run closes, its place
      goes at once. A door still at work keeps its consumer until the last outcome lands, even after a failure,
      since release would interrupt the call. A stop is answered at release as before.
-   - **The card** holds the provider, its models with their windows and efforts, its seeding (`native` or `plain`),
-     `MidTurn`, `Resumes`, `CompactionOff`, `Fill`, `Usage`, `Restrictable` and `Catches` per class; the scripted driver
+   - **The card** holds the provider, `MidTurn`, `Restrictable` and `Catches` per class. The scripted driver
      fills it. A run opens with the attempt's harness, as configuration gives it. A restricted session on a driver that
      is not restrictable fails at its start, before a run opens, with the sentence "it is restricted, and the driver of
      `<provider>` cannot switch its provider's own tools off", so it never runs looser.

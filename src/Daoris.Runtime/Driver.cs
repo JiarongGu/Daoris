@@ -37,30 +37,16 @@ public interface IRunSink
     void Report(Report report);
 }
 
-/// <summary>What a driver says of itself (note 41's card): the provider it drives, by which a cast picks it; its models, each with its window and efforts;
-/// how a run is seeded; whether it takes a message mid-turn; whether runs resume; whether the provider's own compaction can be switched off; whether fill
-/// and usage are reported; whether the provider is restrictable, its own tools switched off; and how far each class of act is caught.</summary>
+/// <summary>The provider a cast picks, whether it takes a message mid-turn, whether its tools can be switched off and how far each class is caught.</summary>
 public sealed record Card(string Provider)
 {
-    public ImmutableArray<Model> Models { get; init; } = [];
-    public Seeding Seeding { get; init; }
     public bool MidTurn { get; init; }
-    public bool Resumes { get; init; }
-    public bool CompactionOff { get; init; }
-    public bool Fill { get; init; }
-    public bool Usage { get; init; }
     public bool Restrictable { get; init; }
     public ImmutableDictionary<ActClass, Catch> Catches { get; init; } = ImmutableDictionary<ActClass, Catch>.Empty;
 
     /// <summary>How far an act of the class is caught: a door's always decided, a class the card does not name unseen.</summary>
     public Catch Caught(ActClass of) => of == ActClass.Door ? Catch.Decided : Catches.GetValueOrDefault(of, Catch.Unseen);
 }
-
-/// <summary>A model the provider runs: its name, its window in tokens and the efforts it takes.</summary>
-public sealed record Model(string Name, int Window, ImmutableArray<string> Efforts);
-
-/// <summary>How a run is given its window: as the provider's own turns, or as the runtime's one plain rendering.</summary>
-public enum Seeding { Native, Plain }
 
 /// <summary>What an act does: reads, writes, runs a program, fetches, acts through one of Daoris's doors, starts a helper of the provider's own, or anything
 /// else.</summary>

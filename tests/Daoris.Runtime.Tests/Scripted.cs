@@ -21,7 +21,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public Card Describe() => new(provider)
     {
-        Models = [new Model(Ran.Model!, 200_000, [Ran.Effort!])], Seeding = Seeding.Plain, MidTurn = midTurn, CompactionOff = true, Restrictable = restrictable,
+        MidTurn = midTurn, Restrictable = restrictable,
         Catches = ImmutableDictionary.CreateRange(new Dictionary<ActClass, Catch>
         {
             [ActClass.Read] = Catch.Decided, [ActClass.Write] = Catch.Decided, [ActClass.Run] = Catch.Decided, [ActClass.Fetch] = Catch.Decided,
