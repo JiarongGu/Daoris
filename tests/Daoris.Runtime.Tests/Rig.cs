@@ -132,20 +132,20 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>What the window's watch has read, in its order, up to and with the first the test waits for, read on until it comes. A request answered
     /// before the watch reaches it is no read of the watch's: the record holds it.</summary>
-    public async Task<List<Stored>> Until(Func<Stored, bool> waited)
+    public async Task<List<Stored>> Until(Func<Stored, bool> waited) =>
+        [.. watched.Take(1 + await ReadUntil(r => waited(r.Message))).Select(r => r.Message)];
+
+    async Task<int> ReadUntil(Func<Read, bool> waited)
     {
         int at;
-        while ((at = watched.FindIndex(r => waited(r.Message))) < 0)
+        while ((at = watched.FindIndex(r => waited(r))) < 0)
             watched.Add(await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended"));
-        return [.. watched.Take(at + 1).Select(r => r.Message)];
+        return at;
     }
 
-    /// <summary>The next ask configuration put to the window after the given seq.</summary>
-    public async Task<Read> Asked(long after = 0)
-    {
-        var ask = (await Until(m => m.Seq > after && m.Message.Kind == ConfigurationService.Ask))[^1];
-        return watched.Single(r => r.Message.Seq == ask.Seq);
-    }
+    /// <summary>The next request the window took after the given seq.</summary>
+    public async Task<Read> Asked(long after = 0, string kind = ConfigurationService.Ask) =>
+        watched[await ReadUntil(r => r.Request && r.Message.Seq > after && r.Message.Message.Kind == kind)];
 
     /// <summary>The person's answer to an ask: `once` or `refuse`.</summary>
     public Task<Sent> Answer(Read asked, string answer) =>

@@ -1,5 +1,7 @@
 using System.Text;
 using Daoris.Hal;
+using Daoris.Kernel;
+using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
 
@@ -82,6 +84,29 @@ public sealed class ActTests
 
         Assert.Equal(whole[..8], result["text"]!.GetValue<string>());
         Assert.Equal(whole, Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / result["kept"]!.GetValue<string>()))!));
+    }
+
+    [Fact]
+    public async Task A_door_finishes_after_the_run_dies_and_its_outcome_lands_before_release()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(drivers: driver);
+        await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
+        var (id, _) = await rig.Start("build it");
+        await rig.Until(Rig.Written(TurnStarted, id));
+        var run = driver.Sinks.Single();
+        run.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
+        var door = await rig.Asked(kind: Act("build"));
+
+        run.Report(new Report.RunEnded("died"));
+
+        var failed = await rig.Until(Rig.Became(id, SessionState.Failed));
+        Assert.DoesNotContain(failed, Rig.Written(ActCutOff, id).Invoke);
+        var reply = await rig.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
+        Assert.Equal(Verdict.Admitted, reply.Verdict);
+        var released = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded);
+        var outcome = released.Single(Rig.Written(ActOutcome, id));
+        Assert.Equal((door.Message.Seq, "built"), (outcome.Message.Re, Rig.Body(outcome)["result"]!["text"]!.GetValue<string>()));
     }
 
     [Fact]
