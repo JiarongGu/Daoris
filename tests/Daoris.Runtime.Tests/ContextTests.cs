@@ -10,13 +10,13 @@ public sealed class ContextTests
     [Theory]
     [InlineData(0, false)]
     [InlineData(1, true)]
-    public void Assembly_puts_the_pins_first_and_counts_the_selected_spans_against_the_models_remaining_window(int reserve, bool over)
+    public void Assembly_puts_the_pins_first_and_counts_the_delivered_entries_against_the_models_remaining_window(int reserve, bool over)
     {
         Entry[] entries = [new(1, Entry.Message, "道衍"), new(2, Entry.Said, "outside"), new(3, Entry.Brief, "build"),
             new(4, Entry.Instructions, "read"), new(5, Entry.Said, "done", Tokens: 7)];
         var card = new Scripted(Rig.Provider).Describe();
 
-        var window = Window.Assemble(entries, [new(1, 1), new(3, 5)], card.Limit("small", reserve));
+        var window = Window.Assemble(entries, [1, 3, 4, 5], card.Limit("small", reserve));
 
         Assert.Equal([(4, true), (3, true), (1, false), (5, false)], window.Entries.Select(e => (e.N, e.Pinned)));
         Assert.Equal((12L, 12 - reserve, over), (window.Fill, window.Limit, window.Over));
@@ -26,7 +26,7 @@ public sealed class ContextTests
     public void Plain_keeps_the_call_with_its_result()
     {
         var result = new Entry(3, Entry.ActResult, "ok", Act: new(1, 2, "a")) { Call = new(ActClass.Run, null, "make", ActEnd.Done) };
-        var window = Window.Assemble([new(1, Entry.Instructions, "read"), new(2, Entry.Brief, "build"), result], [new(1, 3)], 100);
+        var window = Window.Assemble([new(1, Entry.Instructions, "read"), new(2, Entry.Brief, "build"), result], [1, 2, 3], 100);
 
         Assert.Equal("[instructions]\nread\n\n[brief]\nbuild\n\n[call 1/2/a run]\nmake\n[result 1/2/a done]\nok", window.Plain());
     }

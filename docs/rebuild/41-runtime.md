@@ -149,7 +149,7 @@ slices.
   3. sources other services offer (memory, the plan, skills), each a door, and one line in assembly when built;
   4. the brief (pinned);
   5. the conversation.
-- **Assembly.** The pure function `Window.Assemble` takes the entries, inclusive spans of their numbers and a limit. The limit is
+- **Assembly.** The pure function `Window.Assemble` takes the entries, their numbers in delivery order and a limit. The limit is
   the model's window on the card less `Policy.Reserve`. The reserve defaults to 4,096 tokens, room for a reply
   about the size of one whole result (slice 3) and the provider's framing. The first model on the card is the
   default for a cast without a model. A cast with no matching window fails before the driver opens.
@@ -157,8 +157,9 @@ slices.
     bytes, rounding each piece up. This keeps slice 3's approximation for English and gives more weight to
     multibyte text without needing a provider's tokenizer. A shortened result counts its head and the path or
     write error afresh. The call input counts beside its result.
-  - A waiting input goes to `Turn` once, so its number stays outside the spans even when later reports have
-    landed. The full window must fit, including on a warm open. The next input must fit beside it. Either
+  - A waiting input joins the window at `turn.started`, after any reports that arrived while it waited.
+    A mid-turn message joins at its entry. Each span groups consecutive numbers in that order.
+    The full window must fit, including on a warm open. The next input must fit beside it. Either
     excess fails the session with the limit before the driver opens.
 - **Trimming and compaction** (slice 9) follow one rule for every provider, at a turn's boundary, when the fill passes the
   policy's threshold. The cheapest steps come first:
@@ -470,7 +471,8 @@ dies, stalls, hits a limit or speaks out of form).
      fails the session with configuration's sentence and hands its place on. A prepare withdrawn by runtime
      shutdown leaves the session for the next replay.
    - `continue` is an entry waiting ahead of new messages because it takes up the interrupted work first.
-     A second crash before `turn.started` leaves that input waiting once. A stop drops it from the queue.
+     A second crash before `turn.started` leaves that input waiting once. A stop drops it from the queue,
+     so the undelivered `continue` never enters the window.
    - `Input.Died` brings the reason and the retry allowance. The fold keeps `turn.ran@1` so a cut after a
      restart names what actually ran if the report landed. `Policy.Retries` defaults to two retries, enough
      to try again after a transient fault and confirm a repeat without keeping a broken provider in a loop.
@@ -480,7 +482,7 @@ dies, stalls, hits a limit or speaks out of form).
      waiting in all. The life uses the same clock as a stop. Its deadline sends `Input.Retry` through the
      inbox with the attempt and run numbers, so the life can still take verbs and a stale timer cannot
      reopen a stopped or resumed session. Admission applies again because another session may have its place.
-5. **Context.** Built 2026-12-14. `Session.Assemble` selects the spans for `Window.Assemble` and keeps waiting
+5. **Context.** Built 2026-12-14. `Session.Assemble` gives `Window.Assemble` the delivery order and keeps waiting
    inputs separate. `Life` opens from the window or additions after a mark as described under Context. A
    result names its act so native and plain seeds carry the call with its result. `run.opened@1` keeps
    ranges of entry numbers so the fold can answer `session.context@1` without copying the conversation

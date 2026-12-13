@@ -22,13 +22,22 @@ public sealed class SessionTests
     [InlineData("unprepared failed", "state=Failed why=fell result=")]
     [InlineData("opened entry said message", "waiting=2,4")]
     [InlineData("opened entry message run turn", "waiting=4")]
+    [InlineData("opened instructions entry run turn waiting reply ended next", "window=1,2,4,3")]
+    [InlineData("opened instructions entry run turn ended gone retry queued stopped reopened", "waiting= window=1,2")]
     public void A_session_is_the_fold_of_what_was_written_about_it_its_state_as_session_state_last_told_it(string facts, string kept)
     {
         SessionFact Of(string word) => word switch
         {
             "opened" => new SessionFact.Opened("s", 1, "builder", new Place("w"), new Cast("p"), 7),
             "reopened" => new SessionFact.Opened("s", 2, "builder", new Place("w"), new Cast("p"), 8),
+            "instructions" => new SessionFact.Entered("s", new Entry(1, Entry.Instructions, "")),
             "entry" => new SessionFact.Entered("s", new Entry(2, Entry.Brief, "build it")),
+            "waiting" => new SessionFact.Entered("s", new Entry(3, Entry.Message, "test it")),
+            "reply" => new SessionFact.Entered("s", new Entry(4, Entry.Said, "built")),
+            "next" => new SessionFact.TurnStarted("s", 1, 2, 3),
+            "retry" => new SessionFact.Entered("s", new Entry(3, Entry.Continue, "continue")),
+            "queued" => new SessionFact.Became("s", SessionState.Queued),
+            "stopped" => new SessionFact.Became("s", SessionState.Stopped),
             "said" => new SessionFact.Entered("s", new Entry(3, Entry.Message, "and test it"), Turn: 1),
             "message" => new SessionFact.Entered("s", new Entry(4, Entry.Message, "and land it")),
             "run" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
@@ -65,6 +74,7 @@ public sealed class SessionTests
             "run" => session.Run.ToString(),
             "why" => session.Why,
             "waiting" => string.Join(',', session.Waiting),
+            "window" => string.Join(',', session.Assemble().Entries.Select(e => e.N)),
             "turning" => session.Turning.ToString(),
             "open" => session.Open.Count.ToString(),
             _ => session.Turn.ToString(),

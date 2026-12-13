@@ -27,6 +27,7 @@ public sealed record Session(string Id)
     public int? Limit { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
     public ImmutableList<Entry> Entries { get; init; } = [];
+    public ImmutableList<int> Delivered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
     public int Run { get; init; }
     public int Turn { get; init; }
@@ -53,24 +54,17 @@ public sealed record Session(string Id)
             Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief,
         },
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Limit = o.Limit, Result = null, Cuts = 0 },
-        ({ } s, SessionFact.Entered e) => s with
-        {
-            Entries = s.Entries.Add(e.Entry), PendingBrief = e.Entry.Kind == Entry.Brief ? null : s.PendingBrief,
-            Fragments = e.Entry.Kind is Entry.Said or Entry.Partial ? [] : s.Fragments,
-            Waiting = e switch
-            {
-                { Entry.Kind: Entry.Brief or Entry.Message, Turn: null } => s.Waiting.Add(e.Entry.N),
-                { Entry.Kind: Entry.Continue } => s.Waiting.Insert(0, e.Entry.N),
-                _ => s.Waiting,
-            },
-        },
+        ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
         ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Runs = s.Runs.Add(r) },
-        ({ } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input) },
+        ({ } s, SessionFact.TurnStarted t) => s with
+        {
+            Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
+        },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = r.Ran },
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded o) => s.Settled(o),
-        ({ } s, SessionFact.CutOff c) => s with { Open = s.Open.Remove(c.Act), Entries = s.Entries.Add(c.Note) },
+        ({ } s, SessionFact.CutOff c) => s.Enter(c.Note) with { Open = s.Open.Remove(c.Act) },
         ({ } s, SessionFact.TurnEnded t) => s with
         {
             Turning = false, Ran = null, Fragments = [], Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0, PendingFailure = t.Failed,
@@ -89,19 +83,36 @@ public sealed record Session(string Id)
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),
     };
 
+    Session Enter(Entry entry, int? turn = null)
+    {
+        var next = this with { Entries = Entries.Add(entry) };
+        return (entry.Kind, turn) switch
+        {
+            (Entry.Brief or Entry.Message, null) => next with
+            {
+                Waiting = Waiting.Add(entry.N), PendingBrief = entry.Kind == Entry.Brief ? null : PendingBrief,
+            },
+            (Entry.Continue, _) => next with { Waiting = Waiting.Insert(0, entry.N) },
+            _ => next with
+            {
+                Delivered = Delivered.Add(entry.N), Fragments = entry.Kind is Entry.Said or Entry.Partial ? [] : Fragments,
+            },
+        };
+    }
+
     Session Settled(SessionFact.ActEnded outcome)
     {
         var intent = Open[outcome.Act].Intent;
         var result = outcome.Result with { Call = new(intent.Class, intent.Door, intent.Input, outcome.End) };
-        return this with
+        return Enter(result) with
         {
-            Open = Open.Remove(outcome.Act), Entries = Entries.Add(result),
+            Open = Open.Remove(outcome.Act),
             Result = outcome.End == ActEnd.Done && intent.Door == HandBack ? intent.Input : Result,
         };
     }
 
     public Window Assemble(IEnumerable<EntrySpan>? marked = null) =>
-        Window.Assemble(Entries, [.. EntrySpan.BeforeTurn(Entries.Count, Waiting, marked)], Limit);
+        Window.Assemble(Entries, marked is null ? Delivered : Delivered.Except(marked.SelectMany(s => s.Numbers())), Limit);
 
     internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
 }

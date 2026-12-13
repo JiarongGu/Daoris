@@ -3,28 +3,30 @@ using System.Text;
 
 namespace Daoris.Runtime;
 
-/// <summary>Inclusive entry numbers. Waiting inputs go to Turn separately and can leave gaps among later reports.</summary>
+/// <summary>Consecutive entry numbers, inclusive. Spans follow delivery order, so a later span can have earlier numbers.</summary>
 public readonly record struct EntrySpan(int First, int Last)
 {
-    internal static IEnumerable<EntrySpan> BeforeTurn(int count, IEnumerable<int> waiting, IEnumerable<EntrySpan>? marked)
+    public IEnumerable<int> Numbers() => Enumerable.Range(First, Last - First + 1);
+
+    internal static ImmutableArray<EntrySpan> Of(ImmutableArray<Entry> entries)
     {
-        var first = 1;
-        var omitted = waiting.Select(n => new EntrySpan(n, n)).Concat(marked ?? []);
-        foreach (var span in omitted.OrderBy(s => s.First))
+        var spans = ImmutableArray.CreateBuilder<EntrySpan>();
+        for (var i = 0; i < entries.Length; i++)
         {
-            if (first < span.First) yield return new(first, span.First - 1);
-            first = Math.Max(first, span.Last + 1);
+            var first = entries[i].N;
+            while (i + 1 < entries.Length && entries[i + 1].N == entries[i].N + 1) i++;
+            spans.Add(new(first, entries[i].N));
         }
-        if (first <= count) yield return new(first, count);
+        return spans.ToImmutable();
     }
 }
 
 public sealed class Window
 {
-    Window(ImmutableArray<Entry> entries, ImmutableArray<EntrySpan> spans, int? limit)
+    Window(ImmutableArray<Entry> entries, int? limit)
     {
         Entries = entries;
-        Spans = spans;
+        Spans = EntrySpan.Of(entries);
         Limit = limit;
         Fill = entries.Sum(Size);
     }
@@ -35,16 +37,8 @@ public sealed class Window
     public long Fill { get; }
     public bool Over => Fill > Limit;
 
-    public static Window Assemble(IReadOnlyList<Entry> entries, ImmutableArray<EntrySpan> spans, int? limit)
-    {
-        IEnumerable<Entry> Selected()
-        {
-            foreach (var span in spans)
-                for (var n = span.First; n <= span.Last; n++) yield return entries[n - 1];
-        }
-
-        return new([.. Selected().OrderBy(e => e.Kind switch { Entry.Instructions => 0, Entry.Brief => 1, _ => 2 })], spans, limit);
-    }
+    public static Window Assemble(IReadOnlyList<Entry> entries, IEnumerable<int> delivered, int? limit) =>
+        new([.. delivered.Select(n => entries[n - 1]).OrderBy(e => e.Kind switch { Entry.Instructions => 0, Entry.Brief => 1, _ => 2 })], limit);
 
     internal static long Size(Entry entry) => (entry.Tokens ?? Estimate(entry.Text)) + Estimate(entry.Call?.Input)
         + Estimate(entry.Kept) + Estimate(entry.NotKept);
