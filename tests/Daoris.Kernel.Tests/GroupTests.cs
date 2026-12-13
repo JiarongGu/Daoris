@@ -20,6 +20,7 @@ public sealed class GroupTests
         var second = b.Send(b.Tester, Broadcast("work.closed@1")).Seq;
         b.Send(b.Tester, FromStart());
         b.Join("history", b.Tester);
+        Assert.False(b.S.Awaits(first));   // a watch alone never keeps an attachment waiting
         Assert.Equal((first, second, null), (b.Read(b.Tester)?.Seq, b.Read(b.Tester)?.Seq, b.Read(b.Tester)));
         var next = b.Send(b.Tester, Broadcast("work.opened@1")).Seq;
         Assert.Equal(next, b.Read(b.Tester)?.Seq);
