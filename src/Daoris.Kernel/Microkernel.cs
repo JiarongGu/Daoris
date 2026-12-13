@@ -238,6 +238,7 @@ public sealed class Microkernel : IAsyncDisposable
             }
             try
             {
+                if (state.Replaying.Count > 0) state.Replay(store.Load());
                 var theirs = attachments.Committed(state, changes);
                 var reads = new List<(Work.Reading Work, Read? Read)>();
                 foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
@@ -326,13 +327,17 @@ public sealed class Handle : IAsyncDisposable
         return sent.Verdict == Verdict.Admitted ? sent : throw new InvalidOperationException($"consumer {Consumer}'s {message.Kind} was refused: {sent.Reason}");
     }
 
-    /// <summary>Declares a taking group, as a service does at every start, and joins the consumer to it; either refused throws.</summary>
-    public async Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease)
+    /// <summary>Declares a taking group and joins the consumer to it. Either refusal throws.</summary>
+    public Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease) =>
+        DeclareAndJoinAsync(group, new { name = group, kinds, limit, lease = (long)lease.TotalMilliseconds });
+
+    /// <summary>Declares a watching group and joins the consumer to it. A watch from the start replays its kinds at each declaration.</summary>
+    public Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, bool fromStart) =>
+        DeclareAndJoinAsync(group, new { name = group, kinds, watches = true, fromStart });
+
+    async Task DeclareAndJoinAsync(string group, object declaration)
     {
-        await SendAdmittedAsync(new Message(Kinds.GroupCreate, group)
-        {
-            Body = JsonSerializer.Serialize(new { name = group, kinds, limit, lease = (long)lease.TotalMilliseconds }),
-        }).ConfigureAwait(false);
+        await SendAdmittedAsync(new Message(Kinds.GroupCreate, group) { Body = JsonSerializer.Serialize(declaration) }).ConfigureAwait(false);
         await SendAdmittedAsync(new Message(Kinds.GroupJoin, group) { Body = JsonSerializer.Serialize(new { group, consumer = Consumer }) }).ConfigureAwait(false);
     }
 

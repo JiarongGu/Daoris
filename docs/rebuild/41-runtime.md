@@ -194,10 +194,11 @@ provider's tools stay as they are, and a tighter setting bites exactly where the
 the card, and marks each act in the feed as decided or seen.
 
 ## On the bus
-The runtime is one consumer, `runtime`, a charter member like the Hal service and configuration. It belongs to one
-taking group, which takes the requests, and one watching group, which reads facts from the record's start at its
-open. Each session's attempt has its consumer, opened by configuration and held by the runtime, and the driver and
-the agent act through it. Each helper has a consumer opened under its session's.
+The runtime is one consumer, `runtime`, a charter member like the Hal service and configuration. Its taking group
+takes the requests. For recovery it declares a watching group with `fromStart` at each runtime open to read the
+facts from the beginning and follow new ones. Each session's attempt has its consumer, opened by configuration
+and held by the runtime, and the driver and the agent act through it. Each helper has a consumer opened under
+its session's.
 
 | Kinds | Made by | Read by |
 |---|---|---|
@@ -221,9 +222,10 @@ runtime adds no judgement of its own.
   helper's hand-back is the late outcome of the parent's act.
 - **E2. Consumers do not outlive a run either.** After a restart a session prepares a new attempt, and only once it
   reopens or is woken.
-- **E3. The fold needs the record from its start.** The kernel gains one thing: a group may be declared to read from
-  the record's start, as Kafka's `earliest` does. A table kept beside the record was rejected, since it would be a
-  second truth. A snapshot that bounds the replay comes when replay time is measured as a problem.
+- **E3. The fold needs the record from its start.** The watching group starts at the first read position, as with
+  Kafka's `earliest`. Each declaration resets the cursor (note 40) because the fold is lost whenever the runtime
+  stops. A table kept beside the record was rejected, since it would be a second truth. A snapshot that bounds
+  the replay comes when replay time is measured as a problem.
 - **E4. The runtime's numbers** come as one `Policy` at its open, and move into the settings once a person needs them
   per role.
 
@@ -402,7 +404,8 @@ dies, stalls, hits a limit or speaks out of form).
      not happen. A driver reporting `ActDone` after a refusal has broken its card. The session fails with the
      sentence naming the act and the refusal stays its only outcome.
 4. **Recovery.**
-   - The kernel's group that reads from the start: a kernel slice, made first.
+   - The kernel piece is built. `Handle.DeclareAndJoinAsync(group, kinds, fromStart: true)` declares and joins the
+     watch. The runtime's use of it to rebuild the session table follows.
    - When a run dies or Daoris restarts, the session prepares again lazily and retries follow the policy.
      After a restart recovery settles every open intent, even for a session no longer resident after a crash
      between `run.closed` and `act.cutoff` or a shutdown with doors open.

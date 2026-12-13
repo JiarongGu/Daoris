@@ -26,15 +26,18 @@ sealed class Bench
 
     public long Tester { get; private set; }
 
+    Loaded Load()
+    {
+        using var store = new SqliteStore(":memory:");
+        store.Commit(All);
+        return store.Load();
+    }
+
     /// <summary>A run begins on what the record holds, what memory alone kept gone: the last one's consumers end, the charter's are made afresh, and the new
     /// tester (its first member) joins `asks`.</summary>
     public Changes Reopen(Charter? charter = null)
     {
-        using (var store = new SqliteStore(":memory:"))
-        {
-            store.Commit(All);
-            S = State.From(store.Load());
-        }
+        S = State.From(Load());
         var open = Core.Open(S, charter ?? Charter, FakeClock.Lease, Now);
         All.Add(open);
         Tester = S.Members.First();
@@ -53,6 +56,7 @@ sealed class Bench
     {
         var o = Core.Step(S, c, Now);
         All.Add(o.Changes);
+        if (S.Replaying.Count > 0) S.Replay(Load());
         return o;
     }
 

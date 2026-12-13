@@ -28,8 +28,8 @@ public sealed record Take(long Receipt, long Taker, string? Group, long Pos, lon
 
 /// <summary>Everything the kernel holds in memory: the consumers, rules and groups, the open requests, the rows each reading holds, the groups each consumer
 /// joined, the takes and the calls waiting, what waits (a message held by its ask, a timer not yet due), the keys of sends, the last ids handed out, and
-/// what the opener gave (the charter's firm rules, and the lease of a take of what is about one consumer). Read from the record at the open; changed only by
-/// <see cref="Core.Step"/>, whose changes the loop writes in the same batch.</summary>
+/// what the opener gave (the charter's firm rules, and the lease of a take of what is about one consumer). The loop reads it at the open, steps it through
+/// <see cref="Core.Step"/> and rebuilds any readings whose cursors the batch reset once the batch is in the record.</summary>
 public sealed class State
 {
     public long LastSeq { get; set; }
@@ -42,8 +42,9 @@ public sealed class State
     /// <summary>How long a take of what is about one consumer holds unrenewed: the opener's. A group's takes hold the group's own.</summary>
     public TimeSpan Lease { get; set; }
     public Dictionary<string, Group> Groups { get; } = new(StringComparer.Ordinal);
+    internal HashSet<string> Replaying { get; } = new(StringComparer.Ordinal);
     public Dictionary<long, OpenRequest> Requests { get; } = [];
-    /// <summary>The rows each reading holds by read position, none taken (a group's rebuilt at the open after its cursor, beside what it gave back; what is
+    /// <summary>The rows each reading holds by read position, none taken (a group's rebuilt after its cursor, beside what it gave back; what is
     /// about a consumer kept only in memory, since a consumer lives one run), the groups each consumer joined, the takes by their receipts, each until its
     /// taker acknowledges it or gives it back (a group's in its table of takes), and the calls waiting, each its caller by its send's seq: immutable, so the
     /// loop keeps them as they were before a batch the record refuses.</summary>
@@ -72,8 +73,7 @@ public sealed class State
         foreach (var a in l.Consumers) s.Consumers[a.Id] = a;
         foreach (var g in l.Groups) s.Groups[g.Name] = g;
         foreach (var r in l.Requests) s.Requests[r.Seq] = r;
-        var fresh = l.Admitted.SelectMany(a => s.Groups.Values.Where(g => a.Pos > g.Cursor && g.Reads(a.Kind)).Select(g => (Group: g.Name, a.Pos, Row: new Row(a.Seq))));
-        s.Readings = fresh.Concat(l.Rows).GroupBy(r => new Reading(r.Group)).ToImmutableDictionary(g => g.Key, g => g.ToImmutableSortedDictionary(r => r.Pos, r => r.Row));
+        s.Restore(l, s.Groups.Values);
         s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
         foreach (var (w, approved) in l.Waiting)
@@ -83,6 +83,25 @@ public sealed class State
         }
         foreach (var (k, v) in l.Keys) s.Keys[k] = v;
         return s;
+    }
+
+    void Restore(Loaded l, IEnumerable<Group> groups)
+    {
+        foreach (var group in groups)
+        {
+            var fresh = l.Admitted.Where(a => a.Pos > group.Cursor && group.Reads(a.Kind)).Select(a => (a.Pos, Row: new Row(a.Seq)));
+            var back = l.Rows.Where(r => r.Group == group.Name).Select(r => (r.Pos, r.Row));
+            var rows = fresh.Concat(back).ToImmutableSortedDictionary(r => r.Pos, r => r.Row);
+            var at = new Reading(group.Name);
+            Readings = rows.IsEmpty ? Readings.Remove(at) : Readings.SetItem(at, rows);
+        }
+    }
+
+    /// <summary>Once the batch that reset the cursors is in the record, its own broadcasts are in the same reading as the earlier ones.</summary>
+    internal void Replay(Loaded l)
+    {
+        Restore(l, Replaying.Select(name => Groups[name]));
+        Replaying.Clear();
     }
 
     internal ImmutableSortedDictionary<long, Row> Rows(Reading at) => Readings.GetValueOrDefault(at) ?? ImmutableSortedDictionary<long, Row>.Empty;
@@ -608,7 +627,9 @@ public static partial class Core
     {
         (Reading At, long Pos, Row Row) First(Reading at, bool room) =>
             s.Rows(at).FirstOrDefault(p => !(p.Value.NextAt > now) && (room || p.Value.Attempts > 0)) is { Value: { } row } p ? (at, p.Key, row) : default;
-        var groups = (s.Joined.GetValueOrDefault(consumer) ?? []).Select(name => s.Groups[name]).Select(g => First(new(g.Name),
+        var joined = s.Joined.GetValueOrDefault(consumer) ?? [];
+        if (s.Replaying.Overlaps(joined)) return [];
+        var groups = joined.Select(name => s.Groups[name]).Select(g => First(new(g.Name),
             g.Watches || s.Takes.Values.Count(t => t.Group == g.Name) + s.Rows(new(g.Name)).Values.Count(r => r.Attempts > 0) < g.Limit));
         return groups.Prepend(First(new(null, consumer), true)).Where(p => p.Row is not null).OrderBy(p => p.Pos).ThenBy(p => p.At.Group, StringComparer.Ordinal);
     }

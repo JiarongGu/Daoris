@@ -14,8 +14,8 @@ public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condi
 
 /// <summary>A durable, named reading its members share (D26): the kinds it reads (each a kind or a glob), and whether it watches (a cursor and nothing more:
 /// it never takes) or takes, under its limit (how many of its messages may be taken and not yet acknowledged at once) and its lease length; and its cursor,
-/// the last read position it passed. Its members live in memory; it outlives them.</summary>
-public sealed record Group(string Name, ImmutableArray<string> Kinds, bool Watches, int Limit, TimeSpan Lease, long Cursor)
+/// the last read position it passed. A watch from the start resets its cursor at each declaration. Its members live in memory; it outlives them.</summary>
+public sealed record Group(string Name, ImmutableArray<string> Kinds, bool Watches, bool FromStart, int Limit, TimeSpan Lease, long Cursor)
 {
     public bool Reads(string kind) => Kinds.Any(k => Glob.Word(k, kind));
 }

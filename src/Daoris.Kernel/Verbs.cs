@@ -150,23 +150,25 @@ public static partial class Core
         x.Retired.Add((id, now));
     }
 
-    /// <summary>A group, its cursor at the record's end: one that watches, or one that takes under its limit and its lease (milliseconds). Made again with the
-    /// same kinds and the same way of reading, it changes only its limit and its lease, so a service declares its groups at every start; other kinds or the
-    /// other way under its name are refused, since a new subscription is a new group.</summary>
+    /// <summary>A new group starts at the record's end. A watch from the start instead reads the whole record of its kinds at each declaration.</summary>
     static (long?, string?) Create(State s, Changes x, JsonObject b)
     {
         if (Text(b, "name") is not { Length: > 0 } name) return (null, "a group has a name");
         if (b["kinds"] is not JsonArray list || Texts(list) is not { Length: > 0 } kinds || kinds.Any(k => k.Length == 0))
             return (null, "a group reads one kind or more, each a kind or a glob");
         var watches = Flag(b, "watches");
+        var fromStart = Flag(b, "fromStart");
+        if (fromStart && !watches) return (null, "only a watching group reads from the start");
         var (limit, lease) = (Number(b, "limit"), Number(b, "lease"));
         if (!watches && (limit is not (>= 1 and <= int.MaxValue) || lease is not (> 0 and <= Year)))
             return (null, "a taking group has a limit of one or more and a lease of more than nothing and at most a year");
         ImmutableArray<string> reads = [.. kinds.Distinct().Order(StringComparer.Ordinal)];
-        if (s.Groups.TryGetValue(name, out var was) && (was.Watches != watches || !was.Kinds.SequenceEqual(reads)))
-            return (null, $"{name} reads other kinds or reads them the other way: a new subscription is a new group");
-        var group = new Group(name, reads, watches, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value), was?.Cursor ?? s.LastPos);
+        if (s.Groups.TryGetValue(name, out var was) && (was.Watches != watches || was.FromStart != fromStart || !was.Kinds.SequenceEqual(reads)))
+            return (null, $"{name} reads other kinds or reads them another way: a new subscription is a new group");
+        var group = new Group(name, reads, watches, fromStart, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value),
+            fromStart ? 0 : was?.Cursor ?? s.LastPos);
         x.Groups.Add(s.Groups[name] = group);
+        if (fromStart) s.Replaying.Add(name);
         return (null, null);
     }
 

@@ -55,8 +55,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
     lets that one's go (the open's end of the last run's consumers is marked by `kernel.opened` alone);
   - register and retire rules (a set belongs to its setter and ends with it, so each open retires every rule the last
     run's consumers set);
-  - make a group (`kernel.group.create`), and join a consumer to it or let it leave (`join`, `leave`), each judged: the
-    gate reads a create's kinds, and a join's group, its kinds and the consumer joined;
+  - make a group (`kernel.group.create`), and join a consumer to it or let it leave (`join`, `leave`), each judged.
+    The gate reads the declaration's fields, including `kinds`, `watches` and `fromStart`, and a join's group, its
+    kinds and the consumer joined;
   - withdraw what a sender left waiting.
 - **Waiting** (`Core.cs`): a request ends once: by a taker's answer, by its maker's withdrawal (`kernel.withdraw`), with
   its maker, with the consumer it is about, `unread` at once where no taking group reads it, at its deadline if no one
@@ -87,9 +88,11 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   are written only while it lives; `kernel.interrupted` is also broadcast for each take interrupted (Reading).
 - **Reading** (`Core.cs`, `Microkernel.cs`) is note 40's (D26): at least once, in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
-  (`decisions.pos`); a group's rows are rebuilt at the open after its cursor, beside its tables in the record of its
-  takes (`takes`) and of what it gave back (`given_back`); what is about a consumer is kept in memory only, since it
-  lives one run. A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
+  (`decisions.pos`). The open rebuilds each group's rows after its stored cursor, beside its takes (`takes`) and what
+  it gave back (`given_back`). Each declaration of a watch with `fromStart` resets its cursor to zero. Its members
+  wait to read until the loop commits that batch and rebuilds the watch's rows the same way, so even a broadcast
+  in that batch follows the earlier ones. What is about a consumer stays in memory, since it lives one run.
+  A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
   once the take and the group's cursor are in the record: the message, its receipt (a take id, unique to the take:
   across runs for a group's takes, which the record keeps; within the run for what is about one consumer, since its

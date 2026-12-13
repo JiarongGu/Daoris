@@ -58,10 +58,16 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   ends with its setter). The kernel then appends `kernel.consumer.ended {consumer}` with no id; a service that holds
   programs, leases or watches for consumers reads that kind and lets them go. Each open ends every consumer of the last
   run at once, and every rule they set, which `kernel.opened` marks.
-- `kernel.group.create {name, kinds, watches, limit, lease}`: a group whose cursor starts at the record's end, one that
-  watches with `watches`, else one that takes under its limit and its lease length. Made again with the same kinds and
-  the same way of reading, it changes only its limit and its lease length, so a service declares its group at every
-  start; other kinds or the other way under that name are refused, since a new subscription is a new group.
+- `kernel.group.create {name, kinds, watches, fromStart, limit, lease}` makes a watching group with `watches`, else
+  a taking group under its limit and its lease length. By default the cursor starts at the record's end and a
+  later declaration changes only the limit and lease length. The kinds, `watches` and `fromStart` are fixed under
+  the name. A new subscription needs a new group.
+  - Only a watching group may set `fromStart`. Each declaration puts its shared cursor before the first read
+    position. It reads the admitted broadcasts of its kinds in read-position order, skipping ended requests as
+    usual, and goes on reading new ones. Opening the kernel alone preserves the cursor, as does joining the group.
+  - The runtime declares its group at every start because its fold lives only in memory (note 41, E3). Starting
+    at the beginning just once would miss facts the last run read. Resetting only at kernel open would miss them
+    when the service alone restarts. Resetting on a join would repeat them for members already reading.
 - `kernel.group.join {group, consumer}` and `kernel.group.leave {group, consumer}`: the one acting and the one joined
   may differ. Leaving stops new takes from the group; takes already held stay the taker's to acknowledge.
 
@@ -222,9 +228,10 @@ for the patrolling agents to come.
 - An act answered (a stat) is six rows, as note 38 measured, in three commits (the request, the take, the answer): one
   fewer, since the caller's reading of its answer writes nothing. A broadcast read by one group is two rows in one
   commit, and its take and its acknowledgement a commit each, which group commit shares under load.
-- **Memory**: the groups and their members; each group's waiting read positions, a number each, rebuilt from the record
-  at the open (Sol's index by kind: a group never scans kinds it does not read); each consumer's unread messages; the
-  rules; the open requests; the live objects. The clock keeps nothing of its own.
+- **Memory** holds the groups and their members, each group's waiting read positions, each consumer's unread messages,
+  the rules, the open requests and the live objects. The clock keeps nothing of its own. The open rebuilds the
+  groups' readings from the admitted broadcasts after the lowest cursor. A batch declaring watches from the start
+  loads the record once more after commit, rebuilding just those readings from position zero.
 
 ## What stays from D20
 - The gate's rules and levels: every level of the appender's chain judged by the same rules; a deny anywhere wins; a
@@ -233,7 +240,7 @@ for the patrolling agents to come.
 - The charter's firm rules: no rule change reaches them, and what they allow at a level no stored rule takes away.
 - The record: SQLite, WAL, every commit synced, one writer, group commit; messages and decisions append-only; the retry
   span; `kernel.opened` first at each open. Its shape changes in place, with no migration
-  (`docs/entries/compatible-builds.md`).
+  (`docs/entries/compatible-builds.md`). The group now keeps `from_start`. Older builds over a purged store are unsupported.
 - Requests end once; timers are judged again when due; a key makes a resend the first append; the core is one pure
   function, the loop around it thin.
 
