@@ -75,7 +75,7 @@ public static class Machine
     public static Step On(Session? s, Verb? held, object input, bool midTurn = false) => (s, input) switch
     {
         (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
-        ({ } at, Input.Prepared p) => new([p.Opened, .. FirstEntries(at), new SessionFact.Became(at.Id, Starting)],
+        ({ } at, Input.Prepared p) => Write(at, [p.Opened, .. FirstEntries(at)], PreparedState(at),
             [.. Answered(held is Verb.Resume), new Do.Admit()]),
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
@@ -163,6 +163,8 @@ public static class Machine
 
     static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);
 
+    static SessionState PreparedState(Session s) => s.QueuedAt == 0 ? Starting : Queued;
+
     static SessionFact.Entered Continue(Session s) => new(s.Id, Next(s, Entry.Continue, "continue"));
 
     static IEnumerable<SessionFact.Entered> FirstEntries(Session s)
@@ -187,7 +189,8 @@ public static class Machine
         var state = last switch
         {
             SessionFact.Closed c => c.Failed is null ? Done : Failed,
-            SessionFact.Opened or SessionFact.Entered { Entry.Kind: Entry.Instructions or Entry.Brief } => Starting,
+            SessionFact.Opened => PreparedState(s),
+            SessionFact.Entered { Entry.Kind: Entry.Instructions or Entry.Brief } => Starting,
             SessionFact.TurnStarted => Working,
             SessionFact.ActIntended or SessionFact.ActEnded => Acted(s),
             SessionFact.RunOpened or SessionFact.TurnEnded or SessionFact.CutOff

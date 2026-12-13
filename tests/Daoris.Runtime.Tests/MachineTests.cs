@@ -46,6 +46,8 @@ public sealed class MachineTests
     [InlineData("Failed", "stop", "Failed", "/ refuse: it failed")]
     [InlineData("none", "say", "none", "/ refuse: it names no session of the runtime's")]
     [InlineData("requested", "prepared", "Starting", "session.opened context.entry context.entry session.state / admit")]
+    [InlineData("Queued", "prepared", "Queued", "session.opened / admit")]
+    [InlineData("Queued", "fold ends at reopening", "Queued", "/ prepare:2")]
     [InlineData("Stopped holding-resume", "prepared", "Starting", "session.opened session.state / answer admit")]
     [InlineData("Stopped holding-resume", "unprepared", "Stopped", "/ refuse: it is not prepared: busy")]
     [InlineData("requested", "unprepared", "Failed", "session.closed session.state / close release")]
@@ -111,6 +113,7 @@ public sealed class MachineTests
             Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
+        if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
         if (words.Contains("after-cut")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
@@ -125,6 +128,7 @@ public sealed class MachineTests
             "unprepared" => new Input.Unprepared("busy"),
             "lost" => new SessionFact.Became("s", session!.State),
             "fold ends at yield" => new SessionFact.TurnEnded("s", 1, 1, null, "yielded"),
+            "fold ends at reopening" => new SessionFact.Opened("s", 1, "builder", new Place("w"), null, 7),
             "backoff ended" => new Input.Retry(1, 1),
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
             "admitted" => new Input.Admission(session!.Attempt, Given: true),

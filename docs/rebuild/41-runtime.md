@@ -336,7 +336,8 @@ dies, stalls, hits a limit or speaks out of form).
      retry policy. A death during the initial launch fails the session with the run's reason.
      An unexpected end between turns still fails the session.
    - Each attempt is prepared from what the fold keeps: its role, its place, the cast asked and the attempt after the
-     last. Prepared, the session is starting, and queued where no run may open yet. A run's place belongs to its
+     last. Prepared, the session is starting, and queued where no run may open yet. A session already queued
+     stays queued across a recovery prepare until admission, keeping its first queue position. A run's place belongs to its
      attempt: an admission for an earlier attempt, or one that reaches a stopped session, is passed by, and a queued
      session that is stopped leaves the queue, handing on a place given to it as it left; resumed, it queues again.
    - The brief and each message not given to a running turn wait as a turn's input, oldest first. `context.entry@1`
@@ -439,7 +440,8 @@ dies, stalls, hits a limit or speaks out of form).
      Only the current record shape is read (D2). Older builds over a purged store are unsupported.
    - A resident fold has lost its run. Every session settles its open acts in intent order, including those
      left between `run.closed` and `act.cutoff`. The runtime prepares active sessions before those that queued,
-     in order of the latter's `session.state` seq, so a restart preserves their places in line. Configuration
+     in order of the latter's `session.state` seq. Neither a new `session.opened` nor a second crash while
+     preparing the queue replaces that seq. Configuration
      refusing a recovery prepare fails the session with its sentence.
    - `continue` is an entry waiting ahead of new messages because it takes up the interrupted work first.
      A second crash before `turn.started` leaves that input waiting once. A stop drops it from the queue.
