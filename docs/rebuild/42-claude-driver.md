@@ -100,8 +100,9 @@ Each lands alone.
    and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
    - Only `system/init` gives the mark. The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
      Unknown names go in `UnknownTools` with the whole line reported as `Malformed`.
-   - The reader keeps an open tool use until its ask or result shows whether it waited. An ask proposes
-     once. A seen act is proposed beside its result. A door uses `RunDoor.ReadInput` at the MCP call.
+   - The reader keeps an open tool use until its ask or result shows whether it waited. A permission ask
+     proposes a provider tool once. A seen act is proposed beside its result. Only the MCP call proposes
+     a door, using `RunDoor.ReadInput`. Capture must check the call's `_meta["claudecode/toolUseId"]`.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.
    - As in Orca, an unstarted, discarded message can be put back. A queued message or a completion alone
      leaves delivery open. The reader uses typed limit evidence and leaves wording, retries and clocks

@@ -25,32 +25,33 @@ public sealed partial class Codec
     {
         var id = block.Name("id");
         var use = Match(id, block.Name("name"), block.GetProperty("input"));
-        if (use.Parent != null && use.Parent != parent) throw new JsonException();
-        state = state with { Open = state.Open.SetItem(id, use with { Parent = parent }) };
+        if (use.Observed && use.Parent != parent) throw new JsonException();
+        state = state with { Open = state.Open.SetItem(id, use with { Observed = true, Parent = parent }) };
     }
 
     ToolUse Match(string id, string name, JsonElement input)
     {
         if (input.ValueKind != JsonValueKind.Object || state.Completed.Contains(id)) throw new JsonException();
-        if (!state.Open.TryGetValue(id, out var use)) return new(name, input, null, null);
+        if (!state.Open.TryGetValue(id, out var use)) return new(name, input);
         if (use.Name != name || !JsonElement.DeepEquals(use.Input, input)) throw new JsonException();
         return use;
     }
 
-    void Hold(string request, string id, string name, JsonElement input)
+    void Permission(string request, string id, string name, JsonElement input)
     {
         var use = Match(id, name, input);
         if (use.Held) throw new JsonException();
         var of = Classify(name);
-        string? door = null;
-        var body = input.GetRawText();
-        if (of == ActClass.Door)
-        {
-            door = name[DoorPrefix.Length..];
-            body = state.Doors[door].ReadInput(input);
-        }
-        state = state with { Open = state.Open.SetItem(id, use with { RequestId = request }) };
-        reports.Add(new ActProposed(Act(id), of, door, body));
+        state = state with { Open = state.Open.SetItem(id, use with { PermissionId = request }) };
+        if (of != ActClass.Door) reports.Add(new ActProposed(Act(id), of, null, input.GetRawText()));
+    }
+
+    void Door(string request, string id, string door, JsonElement input)
+    {
+        var use = Match(id, DoorPrefix + door, input);
+        if (use.CallId is not null) throw new JsonException();
+        state = state with { Open = state.Open.SetItem(id, use with { CallId = request }) };
+        reports.Add(new ActProposed(Act(id), ActClass.Door, door, state.Doors[door].ReadInput(input)));
     }
 
     void Complete(JsonElement block, string? parent)
@@ -73,11 +74,14 @@ public sealed partial class Codec
             } : "";
             reports.Add(new ActDone(act, result));
         }
+        var pending = state.Pending;
+        if (use.PermissionId is { } permission) pending = pending.Remove(permission);
+        if (use.CallId is { } call) pending = pending.Remove(call);
         state = state with
         {
             Open = state.Open.Remove(id),
             Completed = state.Completed.Add(id),
-            Pending = use.RequestId is null ? state.Pending : state.Pending.Remove(use.RequestId)
+            Pending = pending
         };
     }
 }

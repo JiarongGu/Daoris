@@ -12,7 +12,7 @@ public sealed partial class Codec
         {
             case "can_use_tool":
                 tool = request.Name("tool_use_id");
-                Hold(id, tool, request.Name("tool_name"), request.GetProperty("input"));
+                Permission(id, tool, request.Name("tool_name"), request.GetProperty("input"));
                 break;
             case "mcp_message" when request.Name("server_name") == "daoris":
                 tool = Mcp(id, request.GetProperty("message"));
@@ -32,7 +32,7 @@ public sealed partial class Codec
         if (method != "tools/call") throw new JsonException();
         var call = message.GetProperty("params");
         var tool = call.GetProperty("_meta").Name("claudecode/toolUseId");
-        Hold(id, tool, DoorPrefix + call.Name("name"), call.GetProperty("arguments"));
+        Door(id, tool, call.Name("name"), call.GetProperty("arguments"));
         return tool;
     }
 

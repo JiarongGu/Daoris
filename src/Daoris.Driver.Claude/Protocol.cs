@@ -7,9 +7,13 @@ namespace Daoris.Driver.Claude;
 public enum Control { Initialize, Interrupt, ContextUsage }
 public sealed record Request(JsonElement Body, string? ToolUseId);
 public sealed record Reply(string RequestId, JsonElement Body, string? Error);
-public sealed record ToolUse(string Name, JsonElement Input, string? Parent, string? RequestId)
+public sealed record ToolUse(string Name, JsonElement Input)
 {
-    public bool Held => RequestId is not null;
+    public bool Observed { get; init; }
+    public string? Parent { get; init; }
+    public string? PermissionId { get; init; }
+    public string? CallId { get; init; }
+    public bool Held => PermissionId is not null || CallId is not null;
 }
 
 public sealed record Protocol(int Run)

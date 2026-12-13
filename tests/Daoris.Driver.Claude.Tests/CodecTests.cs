@@ -111,9 +111,10 @@ public class CodecTests
             new(Parser + "210", text, new Text("hello"))
         ]);
         var doors = Running.Doors.Add("hand_back", RunDoor.Of("hand_back", new("act.hand_back@1", Configuration.DoorIs.Tool, Configuration.Cell.Allow)));
+        const string call = """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"hand_back","arguments":{"result":"ok"},"_meta":{"claudecode/toolUseId":"a"}}}}}""";
         yield return ("door", Running with { Doors = doors }, [
             new(Docs + "agent-sdk/custom-tools", """{"type":"assistant","message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"mcp__daoris__hand_back","input":{"result":"ok"}}]}}"""),
-            new(Inferred + Query + "962", """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"hand_back","arguments":{"result":"ok"},"_meta":{"claudecode/toolUseId":"a"}}}}}""",
+            new(Inferred + Query + "962", call,
                 new ActProposed(A, ActClass.Door, "hand_back", "ok")) { Check = read => Assert.Equal("a", read.State.Pending["q"].ToolUseId) },
             new(Inferred + Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"ok"}]}}""")
         ]);
@@ -219,9 +220,24 @@ public class CodecTests
                 { Check = read => Assert.True(read.State.Awaiting.ContainsKey("q")) }
         ]);
         yield return ("synthetic error", Turning, [
-            new(Ts + "sdkassistantmessage", """{"type":"assistant","error":"rate_limit","message":{"model":"<synthetic>","content":[{"type":"text","text":"limited"}]}}""",
+            new(Inferred + Ts + "sdkassistantmessage", """{"type":"assistant","error":"rate_limit","message":{"model":"<synthetic>","content":[{"type":"text","text":"limited"}]}}""",
                 new LimitHit()),
             new(Inferred + Types + "1977", """{"type":"result","subtype":"success","is_error":true,"api_error_status":429,"result":"limited"}""", new TurnEnded("limited"))
+        ]);
+        const string collision = """{"type":"assistant","parent_tool_use_id":"c","message":{"model":"child","content":[{"type":"tool_use","id":"b","name":"Read","input":{}}]}}""";
+        const string moved = """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"a","input":{"file_path":"elsewhere"}}}""";
+        yield return ("conflicting uses", Running, [
+            new(Tool, uses),
+            new(Inferred + Ask, moved, new Malformed(moved)) { Check = read => Assert.Empty(read.State.Pending) },
+            new(Inferred + Tool, collision, new Malformed(collision)),
+            new(Ask, ask, write),
+            new(Done, results, new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), new ActDone(A, "written"))
+        ]);
+        yield return ("door permission", Running with { Doors = doors }, [
+            new(Inferred + Ask, """{"type":"control_request","request_id":"p","request":{"subtype":"can_use_tool","tool_use_id":"a","tool_name":"mcp__daoris__hand_back","input":{"result":"ok"}}}""")
+                { Check = read => Assert.Equal("a", read.State.Pending["p"].ToolUseId) },
+            new(Inferred + Query + "962", call,
+                new ActProposed(A, ActClass.Door, "hand_back", "ok"))
         ]);
     }
 
