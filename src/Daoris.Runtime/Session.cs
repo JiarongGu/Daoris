@@ -33,10 +33,14 @@ public sealed record Session(string Id)
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
     public string? Why { get; init; }
+    internal string? PendingBrief { get; init; }
+    internal string? PendingFailure { get; init; }
+    internal long QueuedAt { get; init; }
+    internal int Cuts { get; init; }
 
     /// <summary>A fact folded into the session it is about, the one before it (none before it opened). A later attempt's opening takes its attempt and its
     /// consumer onto the session already there, which keeps its entries, its runs and its turns, and no result an earlier attempt left pending. The brief,
-    /// and a message not given to a running turn, wait as a turn's input until a turn starts from them. A turn runs from its start to its end or its run's
+    /// and a message not given to a running turn, wait as a turn's input. A continue takes up the cut turn ahead of them. A turn runs from its start to its end or its run's
     /// close. An act is open from its intent until its outcome, whose result is an entry and which keeps a hand-back done as the session's result, which it
     /// closes with, or until it is cut off, its note an entry. The state is what `session.state` last told; no other fact moves it. A session closed that
     /// never opened (its prepare refused) is the closing's. Live text passes by.</summary>
@@ -44,11 +48,17 @@ public sealed record Session(string Id)
     {
         (_, SessionFact.Opened o) => (was ?? new(o.Session)) with
         {
-            Attempt = o.Attempt, Consumer = o.Consumer, Role = o.Role, Place = o.Place, Asked = o.Asked, Result = null,
+            Attempt = o.Attempt, Consumer = o.Consumer, Role = o.Role, Place = o.Place, Asked = o.Asked, Result = null, PendingBrief = o.Brief, Cuts = 0,
         },
         ({ } s, SessionFact.Entered e) => s with
         {
-            Entries = s.Entries.Add(e.Entry), Waiting = e is { Entry.Kind: Entry.Brief or Entry.Message, Turn: null } ? s.Waiting.Add(e.Entry.N) : s.Waiting,
+            Entries = s.Entries.Add(e.Entry), PendingBrief = e.Entry.Kind == Entry.Brief ? null : s.PendingBrief,
+            Waiting = e switch
+            {
+                { Entry.Kind: Entry.Brief or Entry.Message, Turn: null } => s.Waiting.Add(e.Entry.N),
+                { Entry.Kind: Entry.Continue } => s.Waiting.Insert(0, e.Entry.N),
+                _ => s.Waiting,
+            },
         },
         ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Mark = r.Mark },
         ({ } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input) },
@@ -59,11 +69,17 @@ public sealed record Session(string Id)
             Result = o.End == ActEnd.Done && s.Open[o.Act].Intent is { Door: HandBack } act ? act.Input : s.Result,
         },
         ({ } s, SessionFact.CutOff c) => s with { Open = s.Open.Remove(c.Act), Entries = s.Entries.Add(c.Note) },
-        ({ } s, SessionFact.TurnEnded) => s with { Turning = false },
-        (_, SessionFact.Closed c) => (was ?? new(c.Session)) with { Result = c.Result },
-        ({ } s, SessionFact.RunClosed) => s with { Resident = false, Turning = false },
+        ({ } s, SessionFact.TurnEnded t) => s with { Turning = false, Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0 },
+        (_, SessionFact.Closed c) => (was ?? new(c.Session)) with { Result = c.Result, PendingFailure = null },
+        ({ } s, SessionFact.RunClosed c) => s with { Resident = false, Turning = false, PendingFailure = c.Failed },
         ({ } s, SessionFact.Streamed) => s,
-        ({ } s, SessionFact.Became b) => s with { State = b.State, Why = b.Why },
+        ({ } s, SessionFact.Became b) => s with
+        {
+            State = b.State, Why = b.Why, QueuedAt = b.State == SessionState.Queued ? seq : 0,
+            Waiting = b.State == SessionState.Stopped && s.Continuing ? s.Waiting.RemoveAt(0) : s.Waiting,
+        },
         _ => throw new InvalidOperationException($"{fact.Kind} is folded only into a session opened before it"),
     };
+
+    internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
 }

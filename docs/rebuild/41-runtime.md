@@ -49,10 +49,10 @@ slices.
   takes. It is answered at once with the session's id. The runtime asks configuration to prepare (the session's id,
   attempt 1, the role, the place), then writes `session.opened` and the first entries: the instructions from the
   givens, and the brief. If as many runs are resident as the policy allows, the session is queued, first in, first out.
-- **A run opens.** Context assembles the window. The runtime picks the driver by the cast's provider, opens a run,
-  and writes `run.opened` with the program tree Hal started and the driver's resume mark. The provider's program is
-  started through the Hal service as the session's consumer, so the gate judges it like anything else the session
-  does.
+- **A run opens.** Context assembles the window. The runtime picks the driver by the cast's provider, opens a run
+  and writes `run.opened` with its number, provider and mark. With the first real driver (slice 6) the session's
+  consumer asks Hal to start the provider's program, so the gate judges it like anything else the session does.
+  That opening will name the program tree.
 - **A turn.** An input arrives: the brief, a message, an answer, a taken piece of work, a helper's hand-back, or the
   runtime's own `continue`. The runtime writes `turn.started` and gives the input to the run.
   - As each thing the driver reports completes, it is written as an entry. Live text is shown to watchers as
@@ -109,17 +109,22 @@ slices.
   open and no hand-back is waiting on the person. A session ends only by handing back, failing or being stopped.
 
 ### Failures
-- **The provider's process dies mid-turn.** The turn ends cut. Text streamed so far is kept, marked partial. Acts on
-  Daoris's doors go on, and their outcomes still land as entries. Acts the provider was performing itself are cut
-  off, with a note: "this act was cut off; its effect is unknown; look before doing it again". A run opens again
-  after the policy's back-off, up to its retries. Past that the session has failed, with the exit and the last lines.
-- **Daoris restarts mid-act.** At its open, the runtime folds its kinds from the record's start.
-  - Every consumer lived one run (D26), so no session holds one now.
-  - For each resident session Hal ends the program tree named in `run.opened` and the runtime writes `run.closed (lost)`.
-    The runtime cuts off every open intent across all sessions and never runs it again.
-  - A session that was working or acting prepares attempt n+1 and reopens with `continue`. A parked session prepares
-    only when something wakes it; until then the runtime's own consumer reads its wakes, as facts by id.
-  - The resume mark survives the new attempt if the cast is unchanged.
+- **The provider's process dies mid-turn.** The runtime keeps the fragments since the last completed text together
+  as one `partial` entry and ends the turn `cut` with what ran. It cuts off the provider's own acts with their notes
+  and closes the run with its reason. Acts on Daoris's doors go on. Their outcomes still land as entries, even
+  during back-off. The attempt keeps its consumer and gives up the run's place. After the policy's back-off the
+  session seeks a place again and opens a new run with `continue`. Past the retries it fails with the last run's
+  reason. A hand-back already landed wins, and a stop in hand stays a stop.
+- **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
+  - Every consumer lived one kernel run (D26), so no session holds one now. The kernel ended their requests.
+  - For each resident session the runtime writes `run.closed` with reason `lost`. The scripted driver starts no
+    program. Ending the program tree named in `run.opened` through Hal comes with the first real driver (slice 6).
+  - The runtime cuts off every open intent, including a door's and one left after a run closed. It never publishes
+    one again. All sessions' cut-offs are written before any run reopens.
+  - Working and acting sessions prepare attempt n+1 and reopen with `continue`. Starting and queued sessions
+    keep the input waiting for them. A session waiting on the person prepares only at the next `say` and starts
+    its turn with that message. Stopped, done and failed sessions stay so.
+  - Slice 5 takes up the resume mark across attempts where the cast is unchanged. Slice 7 adds parking and wakes.
   - An update takes the same path politely: `runtime.drain` interrupts at turn boundaries and parks everything first.
 - **A limit is hit.** The turn ends limited, and `account.limited` is written. Then the session either waits (a timer
   at the reset, or a probe when the provider gave no time), or moves: a new attempt whose prepare is told which
@@ -171,7 +176,8 @@ LimitHit(account, resets?), Malformed(raw), TurnEnded(reason) and RunEnded(reaso
 the Hal service, as the session's consumer.
 
 **Its rules.**
-- `Ran` comes first in a turn. There is exactly one `TurnEnded` per turn and one `RunEnded` per run.
+- `Ran` comes first in a turn. There is one `RunEnded` per run. A turn ends with one `TurnEnded` unless the run
+  dies first, in which case the runtime supplies the cut.
 - A decided act waits for its decision or its result. A seen act never waits.
 - It shows the provider the given doors and nothing else of Daoris.
 - Bytes it cannot decode become `Malformed`, never a guessed event.
@@ -285,7 +291,7 @@ dies, stalls, hits a limit or speaks out of form).
    - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out.
    - Left out of the driver interface until a slice needs them: `IMachine` and the other reports (slice 2 added `Say`,
      `Interrupt`, the card's `MidTurn` and the report `Partial`; slice 3 `Decide`, the card's `Restrictable`, `Catches` and
-     `ActDone`). `RunEnded` carries its reason alone, its exit and last lines left for slice 4's failures.
+     `ActDone`). `RunEnded` carries its reason alone. Exit and last lines come with the first real driver (slice 6).
    - The runtime reads prepare's reply with `Given.FromBody`. Configuration's kinds and `Given` stay in its project,
      which the runtime references; their move into a protocol project (note 39) is a change of its own.
 2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`. Built
@@ -307,10 +313,10 @@ dies, stalls, hits a limit or speaks out of form).
      it, so one whose driver call throws is still answered once. A verb about a session no life holds is refused as its
      state gives.
    - **The machine is the one place a session's transitions are decided.** `Machine.On` is a pure function: from a
-     session as folded, the verb in hand and an input (a verb, the fact the runtime makes of a run's report, a
-     prepare's outcome, an admission, or a failure, a call's or the runtime's own) to the facts written, the next state
-     among them, and the actions the life carries out, deciding nothing: prepare, admit, open, turn, say, interrupt,
-     publish, decide, result, close, leave, release, answer and refuse. **`session.state` is written where the machine
+     session as folded, the verb in hand and an input (a verb, a run's report, a prepare's outcome, an admission,
+     a failure, a deadline or the last fact of a replay) to the facts written, the next state among them, and
+     the actions the life carries out. These include prepare, admit, open, turn, say, interrupt, publish, decide,
+     result, close, leave, back-off, release, answer and refuse. **`session.state` is written where the machine
      decides a state, and the fold's state is derived from it alone**, never from the other facts: queued and stopped have no
      other fact to be read from, and a state read two ways could disagree.
    - A step's facts are separate commits, so recovery (slice 4) finishes a step it finds cut short by running
@@ -318,16 +324,16 @@ dies, stalls, hits a limit or speaks out of form).
    - The runtime reads a run's reports and call failures by run number until `run.closed`, even after closing the
      driver and cancelling the run's token. With no turn running it writes an intent and cuts it off at once, even
      for a door, since nothing was asked. After `run.closed` it passes that run's reports and faults by. A run's
-     first report is Ready, or the session fails. A run that ends on its own fails its session until slice 4 opens
-     it again.
+     first report is Ready, or the session fails. A run that dies mid-turn follows slice 4's retry policy.
+     An unexpected end between turns still fails the session.
    - Each attempt is prepared from what the fold keeps: its role, its place, the cast asked and the attempt after the
      last. Prepared, the session is starting, and queued where no run may open yet. A run's place belongs to its
      attempt: an admission for an earlier attempt, or one that reaches a stopped session, is passed by, and a queued
      session that is stopped leaves the queue, handing on a place given to it as it left; resumed, it queues again.
-   - The brief, and each message not given to a running turn, wait as a turn's input, oldest first; `context.entry@1`
-     carries `turn` for a message given to a running turn. A turn's end starts the next turn from the oldest input
-     waiting, unless the session is stopped or has handed back; with none, the session waits on the person. A run opens
-     from the entries but those waiting.
+   - The brief and each message not given to a running turn wait as a turn's input, oldest first. `context.entry@1`
+     carries `turn` for a message given to a running turn. After a yield or interrupt the oldest waiting input starts
+     the next turn unless the session is stopped or has handed back. With none, the session waits on the person.
+     A run opens from the entries but those waiting.
    - The machine decides a stop as the life reads it, even with an act in flight (slice 3). It interrupts a running turn,
      closes the run and releases its place. A queued session leaves the queue. The stop waits for the interrupted
      turn's end at most the policy's `Ending`. Past that the runtime writes the turn's end, `interrupted`, and
@@ -341,8 +347,8 @@ dies, stalls, hits a limit or speaks out of form).
      brief of a session stopped before its first turn or a message said while a turn ran, starts the turn.
    - A resume prepares attempt n+1; its `session.opened` folds onto the session, which keeps its entries, runs and
      turns, and its run opens from those entries.
-   - The driver's `Partial` is written `session.stream@1`, its text, and never folded; only the completed `Text` is an
-     entry.
+   - The driver's `Partial` is written `session.stream@1` and never folded. A completed `Text` becomes an entry.
+     Slice 4 keeps unfinished text as one entry if the run dies mid-turn.
    - Left for later: a message given mid-turn as that turn ends names a turn no longer running, which the driver passes
      by, and which the first real driver settles (slice 6).
 3. **Acts:** the outcome as an entry, one held act of the provider's own, and the card, with its decided and seen marks.
@@ -407,12 +413,31 @@ dies, stalls, hits a limit or speaks out of form).
    - The card's truth is tested for the scripted driver: for each class it calls decided, an act the gate refuses did
      not happen. A driver reporting `ActDone` after a refusal has broken its card. The session fails with the
      sentence naming the act and the refusal stays its only outcome.
-4. **Recovery.**
-   - The kernel piece is built. `Handle.DeclareAndJoinAsync(group, kinds, fromStart: true)` declares and joins the
-     watch. The runtime's use of it to rebuild the session table follows.
-   - When a run dies or Daoris restarts, the session prepares again lazily and retries follow the policy.
-     After a restart recovery settles every open intent, even for a session no longer resident after a crash
-     between `run.closed` and `act.cutoff` or a shutdown with doors open.
+4. **Recovery.** Built 2026-12-14. The kernel supplies the bounded replay (note 40). The runtime restores the
+   sessions and retries a dead run. Settled here.
+   - At each open `runtime.facts` watches the kept kinds in `SessionFact` from the start. Replay and live writes
+     use the same `Session.Fold`, including the intent's seq. The runtime writes the repairs before declaring
+     and joining its taking group. From there its writes already fold as they land, so it passes over their
+     copies on the watch.
+   - The fold's end gives `Machine.On` each session's last fact, already folded. A live report comes inside
+     `FromRun`, so the fact alone tells the machine to finish the step without repeating its effects. For example,
+     a yield with no input waiting still needs its waiting state if the crash came before `session.state`.
+     The first `session.opened` carries the brief and a failing `run.closed` carries `failed` because a crash
+     can precede the brief's entry or the session's close. The fold lets those values go as each lands.
+     Only the current record shape is read (D2). Older builds over a purged store are unsupported.
+   - A resident fold has lost its run. Every session settles its open acts in intent order, including those
+     left between `run.closed` and `act.cutoff`. The runtime prepares active sessions before those that queued,
+     in order of the latter's `session.state` seq, so a restart preserves their places in line. Configuration
+     refusing a recovery prepare fails the session with its sentence.
+   - `continue` is an entry waiting ahead of new messages because it takes up the interrupted work first.
+     A second crash before `turn.started` leaves that input waiting once. A stop drops it from the queue.
+   - `Input.Died` brings the reason, what ran, the unfinished text and the retry allowance. `Policy.Retries`
+     defaults to two retries, enough to try again after a transient fault and confirm a repeat without
+     keeping a broken provider in a loop. A turn that ends normally or a fresh attempt resets the count.
+     `Policy.Backoff` defaults to two seconds, a short pause between process starts with four seconds of
+     waiting in all. The life uses the same clock as a stop. Its deadline sends `Input.Retry` through the
+     inbox with the attempt and run numbers, so the life can still take verbs and a stale timer cannot
+     reopen a stopped or resumed session. Admission applies again because another session may have its place.
 5. **Context:** assembly, the plain rendering, a cold reopen and then the resume mark, and `session.context`.
    A result entry names its act so native seeding can send the call and its result as a pair.
 6. **The first real driver** (layer 4), in full mode, on the contract suite with recorded output. It is built here so

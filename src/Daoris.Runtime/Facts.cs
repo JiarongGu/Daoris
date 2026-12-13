@@ -10,8 +10,8 @@ namespace Daoris.Runtime;
 public abstract record SessionFact(string Session)
 {
     /// <summary>The session opened at an attempt, for its role at its place, with the cast its start asked (none where it asked none) and the consumer
-    /// configuration opened for the attempt.</summary>
-    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer) : SessionFact(Session);
+    /// configuration opened for the attempt. The first opening keeps the brief until its entry can be written.</summary>
+    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, string? Brief = null) : SessionFact(Session);
     /// <summary>An entry, a message among them given to the running turn of its number where it went mid-turn.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);
     public sealed record RunOpened(string Session, int Run, string Provider, string? Mark) : SessionFact(Session);
@@ -29,7 +29,7 @@ public abstract record SessionFact(string Session)
     public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason) : SessionFact(Session);
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);
-    public sealed record RunClosed(string Session, int Run, string Reason) : SessionFact(Session);
+    public sealed record RunClosed(string Session, int Run, string Reason, string? Failed = null) : SessionFact(Session);
     /// <summary>The session's state changed: the fact the window watches, and the one the fold reads the state from, with its reason where it carries one.
     /// </summary>
     public sealed record Became(string Session, SessionState State, string? Why = null) : SessionFact(Session);
@@ -41,23 +41,30 @@ public abstract record SessionFact(string Session)
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    [JsonIgnore]
-    public string Kind => this switch
+    static readonly Dictionary<Type, string> Kinds = new()
     {
-        Opened => RuntimeService.Opened,
-        Entered => RuntimeService.Entered,
-        RunOpened => RuntimeService.RunOpened,
-        TurnStarted => RuntimeService.TurnStarted,
-        ActIntended => RuntimeService.ActIntent,
-        ActEnded => RuntimeService.ActOutcome,
-        CutOff => RuntimeService.ActCutOff,
-        TurnEnded => RuntimeService.TurnEnded,
-        Closed => RuntimeService.Closed,
-        RunClosed => RuntimeService.RunClosed,
-        Became => RuntimeService.Became,
-        Streamed => RuntimeService.Streamed,
-        _ => throw new InvalidOperationException($"{GetType().Name} is no fact the runtime writes"),
+        [typeof(Opened)] = RuntimeService.Opened,
+        [typeof(Entered)] = RuntimeService.Entered,
+        [typeof(RunOpened)] = RuntimeService.RunOpened,
+        [typeof(TurnStarted)] = RuntimeService.TurnStarted,
+        [typeof(ActIntended)] = RuntimeService.ActIntent,
+        [typeof(ActEnded)] = RuntimeService.ActOutcome,
+        [typeof(CutOff)] = RuntimeService.ActCutOff,
+        [typeof(TurnEnded)] = RuntimeService.TurnEnded,
+        [typeof(Closed)] = RuntimeService.Closed,
+        [typeof(RunClosed)] = RuntimeService.RunClosed,
+        [typeof(Became)] = RuntimeService.Became,
+        [typeof(Streamed)] = RuntimeService.Streamed,
     };
+
+    static readonly Dictionary<string, Type> Kept = Kinds.Where(k => k.Key != typeof(Streamed)).ToDictionary(k => k.Value, k => k.Key);
+
+    internal static IEnumerable<string> Watched => Kept.Keys;
+
+    internal static SessionFact Read(Message m) => (SessionFact)JsonSerializer.Deserialize(m.Body, Kept[m.Kind], Wire)!;
+
+    [JsonIgnore]
+    public string Kind => Kinds[GetType()];
 
     /// <summary>The fact as the runtime sends it, following from the message given where there is one.</summary>
     public Message ToMessage(long? re = null) => new(Kind, Session) { Re = re, Body = JsonSerializer.Serialize(this, GetType(), Wire) };

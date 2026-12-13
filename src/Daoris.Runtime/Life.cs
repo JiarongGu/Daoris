@@ -1,3 +1,4 @@
+using System.Text;
 using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Kernel;
@@ -36,6 +37,18 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     /// <summary>The attempt's turn for a run has come.</summary>
     public void Admit(int attempt) => inbox.Writer.TryWrite(new Input.Admission(attempt, Given: true));
+
+    public void Backoff(Input.Retry retry, TimeSpan span, TimeProvider clock) => _ = AfterAsync(retry, Task.Delay(span, clock, Token));
+
+    async Task AfterAsync(object input, Task delay)
+    {
+        try
+        {
+            await delay.ConfigureAwait(false);
+            inbox.Writer.TryWrite(input);
+        }
+        catch (OperationCanceledException) { }
+    }
 
     public void Hold(Asked asked, ITimer renewal) => (InHand, renewing) = (asked, renewal);
 
@@ -85,21 +98,32 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public sealed class Running(Life life, int number) : IRunSink
     {
         readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
+        readonly StringBuilder partial = new();
 
         public int Number => number;
         public Card Card { get; } = life.Driver!.Describe();
         public CancellationToken Token => closed.Token;
         public IRun? Run { get; set; }
         public Report.Ran? Ran { get; private set; }
+        public string Partial => partial.ToString();
 
         public void Report(Report report)
         {
             if (report is Report.Ran ran) Ran = ran;
-            else life.inbox.Writer.TryWrite(new Reported(this, report));
+            else
+            {
+                if (report is Report.Partial p) partial.Append(p.Part);
+                if (report is Report.Text) partial.Clear();
+                life.inbox.Writer.TryWrite(new Reported(this, report));
+            }
         }
 
         /// <summary>A turn about to start: nothing has run in it yet.</summary>
-        public void Turning() => Ran = null;
+        public void Turning()
+        {
+            Ran = null;
+            partial.Clear();
+        }
 
         /// <summary>A call of the run's, which no one waits on: if it fails, as it is called or later, its failure is read as the run's.</summary>
         public void Call(Func<IRun, CancellationToken, Task> call) => Await(async ct =>
@@ -123,17 +147,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
         }
 
         /// <summary>A stop's wait for the turn's end, bounded: once the span has passed on the clock, the run not closed first, it is read as run out.</summary>
-        public void Bound(TimeSpan span, TimeProvider clock) => _ = OverdueAsync(span, clock);
-
-        async Task OverdueAsync(TimeSpan span, TimeProvider clock)
-        {
-            try
-            {
-                await Task.Delay(span, clock, closed.Token).ConfigureAwait(false);
-                life.inbox.Writer.TryWrite(new Due(this));
-            }
-            catch (OperationCanceledException) { }
-        }
+        public void Bound(TimeSpan span, TimeProvider clock) => _ = life.AfterAsync(new Due(this), Task.Delay(span, clock, closed.Token));
 
         public async Task CloseAsync()
         {

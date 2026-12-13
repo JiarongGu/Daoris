@@ -13,7 +13,7 @@ public interface IDriver
 }
 
 /// <summary>One life of a provider's conversation. A turn, by its number, starts from its input and its reports follow, <see cref="Report.Ran"/> first and
-/// <see cref="Report.TurnEnded"/> last; an act it proposes on one of Daoris's doors waits for its result, and one of the provider's own that its card calls
+/// <see cref="Report.TurnEnded"/> last unless the run dies first. An act it proposes on one of Daoris's doors waits for its result, and one of the provider's own that its card calls
 /// decided waits for its decision: allowed, the provider does it and its done is reported; refused, it does not, and the agent is told the reason. A message
 /// said to a running turn, by its number, is given to it where the card says it takes one; an interrupt of a running turn ends it, reported ended
 /// `interrupted`, and keeps the run. A message, an interrupt or a decision for a turn that is not running does nothing. Disposed, it closes and reports
@@ -63,11 +63,12 @@ public sealed record RunStart(string Session, int Run, Cast Cast, Harness Harnes
 public sealed record ActId(int Run, int Turn, string Id);
 
 /// <summary>One entry of a session's context, numbered in its order: its kind (`instructions` or `brief`, each pinned, the agent's `text`, the person's
-/// `message`, an act's `result`, or the note an act `cutoff` leaves) and its text. A large result holds its head and where the whole is kept under
-/// Daoris's home or why it could not be kept.</summary>
+/// `message`, unfinished `partial` text, the runtime's `continue`, an act's `result`, or the note an act `cutoff` leaves) and its text. A large result holds its
+/// head and where the whole is kept under Daoris's home or why it could not be kept.</summary>
 public sealed record Entry(int N, string Kind, string Text, bool Pinned = false, string? Kept = null, string? NotKept = null)
 {
     public const string Instructions = "instructions", Brief = "brief", Said = "text", Message = "message", ActResult = "result", CutOff = "cutoff";
+    public const string Partial = "partial", Continue = "continue";
 }
 
 /// <summary>How an act ended: carried out, or refused, by the gate or by the door's service.</summary>
