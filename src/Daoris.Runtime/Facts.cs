@@ -27,6 +27,7 @@ public abstract record SessionFact(string Session)
     {
         public ImmutableArray<EntrySpan> Sent { get; init; } = Window;
         public bool Seeded { get; init; }
+        public string? Tree { get; init; }
         public string Provider => Cast.Provider!;
     }
     /// <summary>A turn of the run started, its input the entry of that number.</summary>

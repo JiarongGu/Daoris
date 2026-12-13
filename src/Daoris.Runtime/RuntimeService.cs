@@ -333,7 +333,7 @@ public sealed class RuntimeService
                 var session = Table()[id];
                 var plan = RunPlan.Decide(session, life.Card!, life.Given!, policy.Reserve, folderOf(session.Place));
                 if (plan is RunPlan.Failure failure) await StepAsync(id, life, new Input.Failed(failure.Why)).ConfigureAwait(false);
-                else life.Open((RunPlan.Seed)plan, new RunMachine(life.Agent!, clock, lease));
+                else life.Open((RunPlan.Seed)plan);
                 break;
             case Do.Turn t:
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
@@ -370,7 +370,7 @@ public sealed class RuntimeService
                 life.Current = null;
                 admission.Leave(life);
                 if (life.Agent is not { } releasing) break;
-                (life.Agent, life.Given, life.Driver) = (null, null, null);
+                (life.Machine, life.Given, life.Driver) = (null, null, null);
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
                 break;
@@ -395,11 +395,11 @@ public sealed class RuntimeService
             return;
         }
         var given = Given.FromBody(reply.Body);
-        life.Agent = attach(given.Consumer!.Value);
+        life.Machine = new RunMachine(attach(given.Consumer!.Value), clock, lease);
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };
-        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer)))
+        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Machine.Agent.Consumer)))
             .ConfigureAwait(false);
     }
 

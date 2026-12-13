@@ -30,7 +30,8 @@ sealed class Life : IDisposable
     public Asked? InHand { get; private set; }
 
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
-    public Handle? Agent { get; set; }
+    public RunMachine? Machine { get; set; }
+    public Handle? Agent => Machine?.Agent;
     public Given? Given { get; set; }
     public IDriver? Driver
     {
@@ -71,10 +72,10 @@ sealed class Life : IDisposable
         return asked;
     }
 
-    public void Open(RunPlan.Seed seed, IMachine machine)
+    public void Open(RunPlan.Seed seed)
     {
         Token.ThrowIfCancellationRequested();
-        Current = new Running(this, seed, machine);
+        Current = new Running(this, seed, Machine!);
     }
 
     /// <summary>What comes next: a verb, unless one is in hand, an admission, or what a run made.</summary>

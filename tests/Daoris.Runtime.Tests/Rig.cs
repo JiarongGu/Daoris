@@ -39,6 +39,7 @@ sealed class Rig : IAsyncDisposable
     Rig(Recorded store)
     {
         Store = store;
+        Processes = new(Files);
         kernel = Microkernel.Open(Store, clock, Charter, FakeClock.Retry, FakeClock.Lease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
             kernel.Attach(kernel.Members[3]));
@@ -56,6 +57,7 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The platform's files, Daoris's home among them.</summary>
     public MemoryFiles Files { get; } = new();
+    public FakeProcesses Processes { get; }
 
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
     /// policy given; then the window joins its watching group and its group of asks.</summary>
@@ -78,7 +80,7 @@ sealed class Rig : IAsyncDisposable
         var settings = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
         await rig.Files.CreateFolderAsync(settings.Parent!.Value);
         await rig.Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
-        rig.runs.Add((await HalService.OpenAsync(rig.hal, rig.Files, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.clock)).RunAsync());
+        rig.runs.Add((await HalService.OpenAsync(rig.hal, rig.Files, rig.Processes, 1, FakeClock.Lease, rig.clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.config, Home, FakeClock.Lease, rig.clock)).RunAsync());
         opening?.Invoke(rig);
         rig.running = (await RuntimeService.OpenAsync(rig.runtime, Home, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)],

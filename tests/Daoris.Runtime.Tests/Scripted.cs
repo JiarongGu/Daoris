@@ -59,12 +59,20 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         Starts.Enqueue(start);
         Opening = ct;
         if (start.Mark is not null && breaks == RefusesMark) throw new MarkRefusedException();
-        if (probe) await machine.EnvironmentAsync(ct);
         var run = new Run(this, start, sink, stall, breaks);
+        string? tree = null;
+        if (probe)
+        {
+            await machine.EnvironmentAsync(ct);
+            var program = (await machine.StartAsync("probe", [], start.Folder, start.Env, ct)).Value!;
+            tree = program.Tree;
+            run.Exit = await machine.EndedAsync(tree, ct);
+            program.Streams!.Dispose();
+        }
         Current = run;
         opened?.Invoke(start, run);
         if (launch is not null) await launch.WaitAsync(ct).WaitAsync(Patience.Token);
-        if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready(resumes ? "mark" : null));
+        if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready(resumes ? "mark" : null, Tree: tree));
         return run;
     }
 
@@ -89,6 +97,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         int next, running;
         CancellationTokenSource? interrupt;
         public bool Ended { get; private set; }
+        public int? Exit { get; set; }
 
         public void Report(Report report)
         {
@@ -164,7 +173,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
         public ValueTask DisposeAsync()
         {
-            if (!Ended) Report(new Report.RunEnded("closed"));
+            if (!Ended) Report(new Report.RunEnded("closed", Exit));
             return ValueTask.CompletedTask;
         }
 
@@ -205,5 +214,6 @@ public sealed class ScriptedContract : DriverContract, IMachine
     public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct) => throw new NotSupportedException();
     public Task<CallResult> StopAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
+    public Task<int> EndedAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
     public Task<CallResult> KillAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
 }

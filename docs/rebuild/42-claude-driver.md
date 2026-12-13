@@ -50,7 +50,8 @@ The session's consumer asks Hal through `IMachine`. Run `claude -p` in the place
 
 An interrupt ends a turn and keeps the run. To end the run, interrupt work still going on, close stdin,
 ask Hal to stop the tree and finally to kill it if it still lives. Each wait has a bound. Report the end
-once with the reason, exit when known and last lines. Recovery ends the tree named at the opening.
+once with the reason, exit when known and last lines. Give Hal's tree name in `Ready` for `run.opened`.
+`IMachine.EndedAsync` supplies its exit code. Recovery ends that tree in 6f.
 
 ## The window and its mark
 A cold run gets the plain rendering of note 41. Try a `client_composed` user envelope with `shouldQuery:false`

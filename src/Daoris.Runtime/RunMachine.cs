@@ -13,6 +13,9 @@ public interface IMachine
     Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct);
 
+    /// <summary>The exit code Hal tells the starter for this tree.</summary>
+    Task<int> EndedAsync(string tree, CancellationToken ct);
+
     Task<CallResult> StopAsync(string tree, CancellationToken ct);
 
     Task<CallResult> KillAsync(string tree, CancellationToken ct);
@@ -21,6 +24,11 @@ public interface IMachine
 sealed class RunMachine(Handle agent, TimeProvider clock, TimeSpan lease) : IMachine
 {
     readonly HalClient hal = new(agent);
+    readonly Lock gate = new();
+    readonly Dictionary<string, int> exits = [];
+    Task? reading;
+
+    public Handle Agent => agent;
 
     DateTimeOffset Deadline => clock.GetUtcNow() + lease;
 
@@ -33,6 +41,35 @@ sealed class RunMachine(Handle agent, TimeProvider clock, TimeSpan lease) : IMac
     public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct) =>
         hal.StartAsync(program, args, folder, env, Deadline, cancel: ct);
+
+    // The consumer outlives a run. A cancelled waiter leaves its read for the next waiter on that consumer.
+    public async Task<int> EndedAsync(string tree, CancellationToken ct)
+    {
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            Task next;
+            lock (gate)
+            {
+                if (exits.Remove(tree, out var code)) return code;
+                if (reading is null || reading.IsCompleted) reading = ReadAsync();
+                next = reading;
+            }
+            await next.WaitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    async Task ReadAsync()
+    {
+        var read = await agent.ReadAsync().ConfigureAwait(false) ?? throw new ObjectDisposedException(nameof(Handle));
+        var message = read.Message.Message;
+        if (read.Receipt != 0) await agent.Acknowledge(read.Receipt).ConfigureAwait(false);
+        if (message.Kind == HalProtocol.ProcEnded && message.Attrs[HalProtocol.AttrNames.Tree] is Value.Text tree
+            && message.Attrs[HalProtocol.AttrNames.Code] is Value.Number code)
+        {
+            lock (gate) exits.Add(tree.V, (int)code.V);
+        }
+    }
 
     public Task<CallResult> StopAsync(string tree, CancellationToken ct) => hal.StopAsync(tree, Deadline, ct);
 

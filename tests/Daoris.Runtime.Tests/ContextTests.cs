@@ -93,6 +93,8 @@ public sealed class ContextTests
         settings["doors"]!["hidden"] = new JsonObject { ["kind"] = Act("hidden"), ["is"] = "tool" };
         settings["defaults"]!["doors"]!["hidden"] = false;
         await using var rig = await Rig.Open(settings.ToJsonString(), drivers: driver);
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
+        rig.Processes.Register("probe", (_, _) => Task.FromResult(17));
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
 
@@ -107,6 +109,9 @@ public sealed class ContextTests
         var record = rig.Record();
         Assert.Equal(record.Where(Rig.Written(Opened, id)).Select(m => Rig.Body(m)["consumer"]!.GetValue<long>()),
             record.Where(m => m.Message.Kind == Hal.Protocol.HalProtocol.Environment).Select(m => m.From!.Value));
+        var exit = record.First(m => m.Message.Kind == Hal.Protocol.HalProtocol.ProcEnded);
+        Assert.Equal(exit.Message.Subject, Rig.Body(record.First(Rig.Written(RunOpened, id)))["tree"]!.GetValue<string>());
+        Assert.Equal(17, Rig.Body(record.Single(Rig.Written(RunClosed, id)))["exit"]!.GetValue<int>());
         Assert.Equal([Entry.Instructions, Entry.Brief, Entry.Said, Entry.ActResult], start.Window.Select(e => e.Kind));
         var result = start.Window[^1];
         Assert.Equal((Assert.Single(driver.Happened), "Run it", Scripted.Output), (result.Act, result.Call?.Input, result.Text));

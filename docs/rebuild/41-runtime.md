@@ -54,7 +54,7 @@ slices.
   that driver's card. At Ready the runtime writes `run.opened` with the run's number, cast, window, how it
   opened and the new mark. With the first real driver (slice 6) the session's
   consumer asks Hal to start the provider's program, so the gate judges it like anything else the session does.
-  That opening will name the program tree.
+  The opening names the program tree when the driver launched one.
 - **A turn.** An input arrives: the brief, a message, an answer, a taken piece of work, a helper's hand-back, or the
   runtime's own `continue`. The runtime writes `turn.started` and gives the input to the run.
   - As each thing the driver reports completes, it is written as an entry. Live text is shown to watchers as
@@ -211,7 +211,8 @@ A driver translates and decides nothing. It holds no session state. There is one
 - **The start.** The wiring resolves the place's folder. The attempt supplies `Given.Env` and its offered
   doors. Beside the session and run numbers, cast, harness, seed and mark, `RunStart` gives that folder,
   environment and each door by name, with its kind, description and input schema. A refused door is left
-  out. `IMachine` makes Hal's calls as the session's consumer.
+  out. `IMachine` makes Hal's calls as the session's consumer. Its `EndedAsync` reads the exit code
+  for the named tree from Hal's `proc.ended@1`. The consumer keeps one reader across retries.
 - **The opening.** The life reads its inbox while the opening is under way. A stop cancels it and gives up
   its place even if no Ready came. Reports made inside `Open` keep their order until the run is in hand.
   Only that opening can use them, since a cancelled opening leaves its number free.
@@ -222,7 +223,7 @@ A driver translates and decides nothing. It holds no session state. There is one
 
   | Report | Where it goes |
   |---|---|
-  | `Ready(mark, seeded)` | The opening, with the mark it can offer next time and whether the provider confirmed the seed |
+  | `Ready(mark, tree?, seeded)` | The opening with its mark, the launched tree and whether the provider confirmed the seed |
   | `Ran(provider, account, model, effort)` | Each observation in `turn.ran`, the latest known fields together at turn end |
   | `Partial`, `Text`, `Thought` | Live text to the stream, completed texts and thoughts to entries by the agent |
   | `SayTaken(entry)` | `context.taken` records the provider's confirmation of this offer |

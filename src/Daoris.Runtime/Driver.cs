@@ -100,7 +100,7 @@ public enum ActEnd { Done, Refused }
 /// Fill gives the provider's live token count and window capacity together.</summary>
 public abstract record Report
 {
-    public sealed record Ready(string? Mark, bool Seeded = false) : Report;
+    public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false) : Report;
     /// <summary>Evidence from provider output that the turn input and any deferred seed reached the provider.</summary>
     public sealed record Ran(string Provider, string? Account, string? Model, string? Effort) : Report;
     public sealed record Partial(string Part) : Report;

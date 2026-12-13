@@ -11,7 +11,7 @@ static class RunReports
         {
             Exception error => new Input.Failed(error.Message),
             Life.Due => new Input.Overdue(session.EndTurn("interrupted")),
-            Report.Ready ready => opening with { Mark = ready.Mark, Seeded = ready.Seeded },
+            Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
             Report.RunEnded end => new Input.Died(Closed(opening, end), retries),
             Report.Text or Report.Thought or Report.ActDone => sent.What,
             Report report => Fact(session, card, opening.Run, report),
