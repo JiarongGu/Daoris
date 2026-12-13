@@ -46,7 +46,7 @@ public class CodecTests
         ]);
         yield return ("inventory", Opening, [
             new(Ts + "sdksystemmessage", unknown, new Ready("s"), new Malformed(unknown))
-                { Check = read => Assert.Equal(["NewTool", "Another"], read.State.UnknownTools) }
+                { Check = read => Assert.Equal<string>(["NewTool", "Another"], read.State.UnknownTools) }
         ]);
 
         const string delta = """{"type":"stream_event","uuid":"d","session_id":"s","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hel"}}}""";
@@ -189,6 +189,40 @@ public class CodecTests
         yield return ("unknown end", Turning, [Bad(Result, """{"type":"result","subtype":"success","is_error":false,"terminal_reason":"future"}""")]);
         yield return ("bad time", Turning, [Bad(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":9223372036854775807}}""")]);
         yield return ("session", Turning, [Bad(Ts + "sdksystemmessage", """{"type":"result","session_id":"another","subtype":"success","is_error":false}""")]);
+        yield return ("discarded", Running with { Offers = offers }, [
+            new(Inferred + Query + "553", """{"type":"command_lifecycle","command_uuid":"one","state":"started"}"""),
+            new(Query + "553", """{"type":"command_lifecycle","command_uuid":"one","state":"cancelled"}"""),
+            new(Query + "553", """{"type":"command_lifecycle","command_uuid":"two","state":"discarded"}""", new SayNotTaken(14)),
+            new(Types + "2011", """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["one"]}""", new SayTaken(12), new TurnEnded("yielded"))
+        ]);
+        yield return ("optional status", Running, [
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new LimitHit()),
+            new(Types + "1977", """{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"api_error","errors":["unrelated"]}""",
+                TurnEnded.ProviderFailure("unrelated"))
+        ]);
+        yield return ("overage", Running, [
+            new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}"""),
+            new(Result, finish, new Usage(5, 2), new TurnEnded("yielded"))
+        ]);
+        yield return ("unrecognised replay", Running, [
+            new(Stream, text, new Text("hello")),
+            new(Inferred + Parser + "397", """{"type":"future","uuid":"t"}""", new Malformed("""{"type":"future","uuid":"t"}"""))
+        ]);
+        yield return ("replayed tool output", Running, [
+            new(Tool, uses),
+            new(Done, results, new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), write, new ActDone(A, "written")),
+            new(Inferred + Done, """{"type":"user","uuid":"again","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"written"}]}}""")
+        ]);
+        yield return ("malformed receipt", Running with { Awaiting = Running.Awaiting.Add("q", Control.Interrupt) }, [
+            new(Types + "3278", """{"type":"control_response","response":{"subtype":"success","request_id":"q","response":3}}""",
+                new Malformed("""{"type":"control_response","response":{"subtype":"success","request_id":"q","response":3}}"""))
+                { Check = read => Assert.True(read.State.Awaiting.ContainsKey("q")) }
+        ]);
+        yield return ("synthetic error", Turning, [
+            new(Ts + "sdkassistantmessage", """{"type":"assistant","error":"rate_limit","message":{"model":"<synthetic>","content":[{"type":"text","text":"limited"}]}}""",
+                new LimitHit()),
+            new(Inferred + Types + "1977", """{"type":"result","subtype":"success","is_error":true,"api_error_status":429,"result":"limited"}""", new TurnEnded("limited"))
+        ]);
     }
 
     public static IEnumerable<object[]> Names() => Cases().Select(row => new object[] { row.Name });
