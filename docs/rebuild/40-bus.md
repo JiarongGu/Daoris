@@ -17,10 +17,10 @@ deadline is a take-by time, one small clock, what nobody answers seen by reading
 - **Handle**: the in-process object a consumer reads and appends through. Holding it is being the consumer.
 - **Group**: a durable, named reading its members share: the kinds it reads, its cursor, its limit (how many of its
   messages may be taken and not yet acknowledged at once), its lease length, and its members while they live. It
-  outlives them. A group either takes or watches. A taking group's members take its messages. A watching group is a
-  patroller's: it has a cursor and nothing more; it never takes, never answers, never interrupts, and is never counted
-  as a possible reader of a live object. (Hal's process groups, its `group.*` kinds, are the platform's and another
-  thing.)
+  outlives them. A taking group's members take its messages. A watching group follows broadcasts from its stored
+  cursor or replays them from the start at each declaration. It never takes, answers or interrupts, and is never
+  counted as a possible reader of a live object. (Hal's process groups, its `group.*` kinds, are the platform's and
+  another thing.)
 - **Take**: a read of what is about the reader, or by a member of a taking group. The kernel gives a consumer the next
   message it may read and marks it taken by it, with a receipt. A watching group's read is no take.
 - **Lease**: the time-limited lock a take from a group holds, until a time its group's lease length sets. The taker
@@ -62,19 +62,18 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   a taking group under its limit and its lease length. By default the cursor starts at the record's end and a
   later declaration changes only the limit and lease length. The kinds, `watches` and `fromStart` are fixed under
   the name. A new subscription needs a new group.
-  - Only a watching group may set `fromStart`. Each declaration puts its shared cursor before the first read
-    position. It reads the admitted broadcasts of its kinds in read-position order, skipping ended requests as
-    usual, and goes on reading new ones. Opening the kernel alone preserves the cursor, as does joining the group.
-  - The runtime declares its group at every start because its fold lives only in memory (note 41, E3). Starting
-    at the beginning just once would miss facts the last run read. Resetting only at kernel open would miss them
-    when the service alone restarts. Resetting on a join would repeat them for members already reading.
+  - Only a watching group may set `fromStart`. It has one member. Each declaration by that member resets the
+    in-memory cursor to the start. The watch reads the admitted broadcasts of its kinds in read-position order,
+    skips ended requests as usual and follows new broadcasts. Joining leaves the cursor alone.
+  - The runtime declares its watch at every start because its fold lives only in memory (note 41, E3). A reset
+    only at kernel open would miss facts when the service alone restarts. A second member declaring the same
+    watch would repeat history for the first. The service keeps the single-member rule.
 - `kernel.group.join {group, consumer}` and `kernel.group.leave {group, consumer}`: the one acting and the one joined
   may differ. Leaving stops new takes from the group; takes already held stay the taker's to acknowledge.
 
 A consumer reads what is about it without joining anything: that is its default. The rest is the public area, read
 through the groups it joins; it may be in several. Members compete for a taking group's next message, with no
-rebalancing. A group with no members keeps its cursor, and what it reads waits: work for a role waits for the role's
-next session.
+rebalancing. A taking group with no members keeps its cursor, so work for a role waits for the role's next session.
 
 The charter lists its members by their attributes. Each open makes one consumer for each (Daoris's own services: the
 Hal service, configuration and the runtime) and gives the opener their ids in the charter's order. The window is a
@@ -230,8 +229,8 @@ for the patrolling agents to come.
   commit, and its take and its acknowledgement a commit each, which group commit shares under load.
 - **Memory** holds the groups and their members, each group's waiting read positions, each consumer's unread messages,
   the rules, the open requests and the live objects. The clock keeps nothing of its own. The open rebuilds the
-  groups' readings from the admitted broadcasts after the lowest cursor. After a batch declares watches from
-  the start, the loop rebuilds just those readings from the admitted broadcasts of their kinds.
+  readings with stored cursors from the admitted broadcasts after the lowest such cursor. After a batch declares
+  watches from the start, the loop rebuilds just those readings from the admitted broadcasts of their kinds.
 
 ## What stays from D20
 - The gate's rules and levels: every level of the appender's chain judged by the same rules; a deny anywhere wins; a
@@ -240,7 +239,8 @@ for the patrolling agents to come.
 - The charter's firm rules: no rule change reaches them, and what they allow at a level no stored rule takes away.
 - The record: SQLite, WAL, every commit synced, one writer, group commit; messages and decisions append-only; the retry
   span; `kernel.opened` first at each open. Its shape changes in place, with no migration
-  (`docs/entries/compatible-builds.md`). The group now keeps `from_start`. Older builds over a purged store are unsupported.
+  (`docs/entries/compatible-builds.md`). A group with `from_start` stores a null cursor, so its reads write nothing
+  and it leaves the lowest stored cursor alone. Older builds over a purged store are unsupported.
 - Requests end once; timers are judged again when due; a key makes a resend the first append; the core is one pure
   function. The loop loads a replay after the step, once the batch is in the record.
 

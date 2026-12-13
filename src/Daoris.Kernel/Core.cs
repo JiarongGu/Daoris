@@ -41,7 +41,7 @@ public sealed class State
     public Conditions Firm { get; set; } = Conditions.None;
     /// <summary>How long a take of what is about one consumer holds unrenewed: the opener's. A group's takes hold the group's own.</summary>
     public TimeSpan Lease { get; set; }
-    public Dictionary<string, Group> Groups { get; } = new(StringComparer.Ordinal);
+    public ImmutableDictionary<string, Group> Groups { get; internal set; } = ImmutableDictionary<string, Group>.Empty;
     internal HashSet<string> Replaying { get; } = new(StringComparer.Ordinal);
     public Dictionary<long, OpenRequest> Requests { get; } = [];
     /// <summary>The rows each reading holds by read position, none taken (a group's rebuilt after its cursor, beside what it gave back; what is
@@ -68,12 +68,11 @@ public sealed class State
         var s = new State
         {
             LastSeq = l.LastSeq, LastConsumer = l.LastConsumer, LastCondition = l.LastCondition, LastPos = l.LastPos, LastTake = l.LastTake,
-            Conditions = new(l.Conditions),
+            Conditions = new(l.Conditions), Groups = l.Groups.ToImmutableDictionary(g => g.Name, StringComparer.Ordinal),
         };
         foreach (var a in l.Consumers) s.Consumers[a.Id] = a;
-        foreach (var g in l.Groups) s.Groups[g.Name] = g;
         foreach (var r in l.Requests) s.Requests[r.Seq] = r;
-        s.Restore(s.Groups.Values, l.Admitted, l.Rows);
+        s.Restore(l.Groups.Where(g => !g.FromStart), l.Admitted, l.Rows);
         s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
         foreach (var (w, approved) in l.Waiting)
@@ -99,6 +98,12 @@ public sealed class State
     }
 
     internal ImmutableSortedDictionary<long, Row> Rows(Reading at) => Readings.GetValueOrDefault(at) ?? ImmutableSortedDictionary<long, Row>.Empty;
+
+    internal void Put(Changes changes, Group group)
+    {
+        if (!group.FromStart || !Groups.ContainsKey(group.Name)) changes.Groups.Add(group);
+        Groups = Groups.SetItem(group.Name, group);
+    }
 
     internal bool Live(long id) => Consumers.TryGetValue(id, out var a) && a.Ended is null;
 
@@ -630,15 +635,14 @@ public static partial class Core
         return groups.Prepend(First(new(null, consumer), true)).Where(p => p.Row is not null).OrderBy(p => p.Pos).ThenBy(p => p.At.Group, StringComparer.Ordinal);
     }
 
-    /// <summary>A read takes the next message the consumer may read out of its reading, the take and a group's cursor written before the reader sees it; a
-    /// watching group's moves its cursor past it and takes nothing. A request's take records that its act started.</summary>
+    /// <summary>A read takes the next message the consumer may read. A watch only advances its cursor. A request's take records that its act started.</summary>
     static Take? Read(State s, Changes x, long consumer, DateTimeOffset now)
     {
         if (!s.Live(consumer) || Readable(s, consumer, now).FirstOrDefault() is not (var at, var pos, { } row)) return null;
         var group = at.Group is { } name ? s.Groups[name] : null;
         var open = s.Requests.GetValueOrDefault(row.Seq);
         Clear(s, x, at, pos);
-        if (group is not null && pos > group.Cursor) x.Groups.Add(s.Groups[group.Name] = group with { Cursor = pos });
+        if (group is not null && pos > group.Cursor) s.Put(x, group with { Cursor = pos });
         if (group is { Watches: true }) return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now);
         if (open is { Taken: false }) Mark(s, x, open with { Taken = true }, now, "started");
         var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1, now + (group?.Lease ?? s.Lease));

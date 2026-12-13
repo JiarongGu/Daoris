@@ -122,7 +122,7 @@ public sealed class SqliteStore : IStore
         CREATE TABLE IF NOT EXISTS conditions (id INTEGER PRIMARY KEY, effect TEXT NOT NULL, match TEXT NOT NULL,
           answers INTEGER, expires INTEGER, ask_for INTEGER, origin TEXT, set_by INTEGER, retired INTEGER);
         CREATE TABLE IF NOT EXISTS groups (name TEXT PRIMARY KEY, kinds TEXT NOT NULL, watches INTEGER NOT NULL, from_start INTEGER NOT NULL,
-          lim INTEGER NOT NULL, lease INTEGER NOT NULL, cursor INTEGER NOT NULL);
+          lim INTEGER NOT NULL, lease INTEGER NOT NULL, cursor INTEGER);
         CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
           deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
@@ -148,7 +148,7 @@ public sealed class SqliteStore : IStore
                     Answers = N(r, 3), Expires = T(r, 4), AskFor = N(r, 5) is { } ms ? TimeSpan.FromMilliseconds(ms) : null, Origin = S(r, 6), SetBy = N(r, 7),
                 });
             var groups = Rows("SELECT name, kinds, watches, from_start, lim, lease, cursor FROM groups", r => new Group(r.GetString(0),
-                [.. JsonSerializer.Deserialize<string[]>(r.GetString(1))!], r.GetBoolean(2), r.GetBoolean(3), r.GetInt32(4), TimeSpan.FromMilliseconds(r.GetInt64(5)), r.GetInt64(6)));
+                [.. JsonSerializer.Deserialize<string[]>(r.GetString(1))!], r.GetBoolean(2), r.GetInt64(3) != 0, r.GetInt32(4), TimeSpan.FromMilliseconds(r.GetInt64(5)), N(r, 6) ?? 0));
             var requests = Rows("SELECT seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken FROM requests", r => new OpenRequest(r.GetInt64(0),
                 N(r, 1), N(r, 2), r.GetInt64(3), r.GetString(4), Time(r.GetInt64(5)), N(r, 6), [.. JsonSerializer.Deserialize<long[][]>(r.GetString(7))!.Select(p => (p[0], p[1]))],
                 [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetInt64(9) != 0));
@@ -214,8 +214,8 @@ public sealed class SqliteStore : IStore
             foreach (var (id, at) in c.Retired) Exec(tx, "UPDATE conditions SET retired=$at WHERE id=$id", ("$id", id), ("$at", Ms(at)));
             foreach (var g in c.Groups)
                 Exec(tx, "INSERT OR REPLACE INTO groups(name, kinds, watches, from_start, lim, lease, cursor) VALUES ($name,$kinds,$watches,$start,$lim,$lease,$cursor)",
-                    ("$name", g.Name), ("$kinds", JsonSerializer.Serialize(g.Kinds.ToArray())), ("$watches", g.Watches), ("$start", g.FromStart),
-                    ("$lim", g.Limit), ("$lease", (long)g.Lease.TotalMilliseconds), ("$cursor", g.Cursor));
+                    ("$name", g.Name), ("$kinds", JsonSerializer.Serialize(g.Kinds.ToArray())), ("$watches", g.Watches), ("$start", g.FromStart ? 1 : 0),
+                    ("$lim", g.Limit), ("$lease", (long)g.Lease.TotalMilliseconds), ("$cursor", g.FromStart ? null : g.Cursor));
             foreach (var o in c.Opened)
                 Exec(tx, "INSERT OR REPLACE INTO requests(seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken) "
                     + "VALUES ($seq,$asker,$about,$pos,$subject,$deadline,$holds,$asking,$lacking,$taken)",

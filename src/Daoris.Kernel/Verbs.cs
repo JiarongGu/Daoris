@@ -167,7 +167,7 @@ public static partial class Core
             return (null, $"{name} reads other kinds or reads them another way: a new subscription is a new group");
         var group = new Group(name, reads, watches, fromStart, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value),
             fromStart ? 0 : was?.Cursor ?? s.LastPos);
-        x.Groups.Add(s.Groups[name] = group);
+        s.Put(x, group);
         if (fromStart) s.Replaying.Add(name);
         return (null, null);
     }

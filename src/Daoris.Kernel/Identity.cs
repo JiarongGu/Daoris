@@ -12,9 +12,9 @@ public sealed record Consumer(long Id, long? Parent, Attrs Attrs, DateTimeOffset
 /// takes away). Who these are is the opener's choice; the kernel names no one.</summary>
 public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condition> Rules);
 
-/// <summary>A durable, named reading its members share (D26): the kinds it reads (each a kind or a glob), and whether it watches (a cursor and nothing more:
-/// it never takes) or takes, under its limit (how many of its messages may be taken and not yet acknowledged at once) and its lease length; and its cursor,
-/// the last read position it passed. A watch from the start resets its cursor at each declaration. Its members live in memory; it outlives them.</summary>
+/// <summary>A durable, named reading (D26) of kinds or globs. A taking group limits the number of unacknowledged takes and sets their lease length.
+/// A watching group reads without taking. Its cursor is the last read position it passed. A watch from the start keeps that cursor in memory and
+/// resets it at each declaration by its sole member.</summary>
 public sealed record Group(string Name, ImmutableArray<string> Kinds, bool Watches, bool FromStart, int Limit, TimeSpan Lease, long Cursor)
 {
     public bool Reads(string kind) => Kinds.Any(k => Glob.Word(k, kind));

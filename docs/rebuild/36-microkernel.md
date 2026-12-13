@@ -88,9 +88,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   are written only while it lives; `kernel.interrupted` is also broadcast for each take interrupted (Reading).
 - **Reading** (`Core.cs`, `Microkernel.cs`) is note 40's (D26): at least once, in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
-  (`decisions.pos`). The open rebuilds each group's rows after its stored cursor, beside its takes (`takes`) and what
-  it gave back (`given_back`). Each declaration of a watch with `fromStart` resets its cursor to zero. Its members
-  wait to read until the loop commits that batch and rebuilds the watch's rows the same way, so even a broadcast
+  (`decisions.pos`). For groups with a stored cursor the open rebuilds the rows after it, beside the takes (`takes`)
+  and what the group gave back (`given_back`). A `fromStart` watch keeps its cursor in memory. At each declaration
+  its reader waits until the loop commits the batch and rebuilds the watch's rows from the start, so even a broadcast
   in that batch follows the earlier ones. What is about a consumer stays in memory, since it lives one run.
   A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
