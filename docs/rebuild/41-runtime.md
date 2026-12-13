@@ -47,9 +47,9 @@ slices.
 ## The life of a session
 - **Start.** `session.start` (a role, a place, a brief, an optional cast) is a request that the runtime's taking group
   takes. The runtime writes `session.requested` with those inputs before answering with the session's id.
-  It asks configuration to prepare (the session's id,
-  attempt 1, the role, the place), then writes `session.opened` and the first entries: the instructions from the
-  givens, and the brief. If as many runs are resident as the policy allows, the session is queued, first in, first out.
+  It asks configuration to prepare (the session's id, attempt 1, the role, the place), then writes
+  `session.opened` and the first entries, the instructions from the givens and the brief. If as many runs
+  are resident as the policy allows, the session is queued, first in, first out.
 - **A run opens.** Context assembles the window. The runtime picks the driver by the cast's provider, opens a run
   and writes `run.opened` with its number, provider and mark. With the first real driver (slice 6) the session's
   consumer asks Hal to start the provider's program, so the gate judges it like anything else the session does.
@@ -128,9 +128,9 @@ slices.
     `helper.start` whose child supplies its outcome. It never publishes one again. All sessions' cut-offs
     are written before any run reopens.
   - A start recorded before its first opening prepares attempt 1. Working and acting sessions prepare attempt
-    n+1 and reopen with `continue`. Starting and queued sessions
-    keep the input waiting for them. A session waiting on the person prepares only at the next `say` and starts
-    its turn with that message. Stopped, done and failed sessions stay so.
+    n+1 and reopen with `continue`. Starting and queued sessions keep the input waiting for them. A session
+    waiting on the person prepares only at the next `say` and starts its turn with that message. Stopped,
+    done and failed sessions stay so.
   - Slice 5 takes up the resume mark across attempts where the cast is unchanged. Slice 7 adds parking and wakes.
   - An update takes the same path politely: `runtime.drain` interrupts at turn boundaries and parks everything first.
 - **A limit is hit.** The turn ends limited, and `account.limited` is written. Then the session either waits (a timer
@@ -434,9 +434,8 @@ dies, stalls, hits a limit or speaks out of form).
      `FromRun`, so the fact alone tells the machine to finish the step without repeating its effects. For example,
      a yield with no input waiting still needs its waiting state if the crash came before `session.state`.
      The fold holds the brief from `session.requested` until its entry lands after the first `session.opened`.
-     A failing `run.closed` carries `failed`
-     until the session closes. A cut past the retries carries the same failure on `turn.ended` itself so even
-     a crash before `run.closed` leaves no retry.
+     A failing `run.closed` carries `failed` until the session closes. A cut past the retries carries the same
+     failure on `turn.ended` itself so even a crash before `run.closed` leaves no retry.
      Only the current record shape is read (D2). Older builds over a purged store are unsupported.
    - A resident fold has lost its run. Every session settles its open acts in intent order, including those
      left between `run.closed` and `act.cutoff`. The runtime reserves places for active sessions first and
@@ -445,14 +444,15 @@ dies, stalls, hits a limit or speaks out of form).
    - At the end of replay each life has its recovery actions ahead of its verbs. Each prepares and opens
      its own run beside the request loop. A stalled launch holds its place while the runtime serves requests
      and can still stop. A place that comes before prepare finishes waits for that attempt. A refused prepare
-     fails the session with configuration's sentence and hands its place on.
+     fails the session with configuration's sentence and hands its place on. A prepare withdrawn by runtime
+     shutdown leaves the session for the next replay.
    - `continue` is an entry waiting ahead of new messages because it takes up the interrupted work first.
      A second crash before `turn.started` leaves that input waiting once. A stop drops it from the queue.
    - `Input.Died` brings the reason and the retry allowance. The fold keeps `turn.ran@1` so a cut after a
-     restart names what actually ran if the report landed. `Policy.Retries`
-     defaults to two retries, enough to try again after a transient fault and confirm a repeat without
-     keeping a broken provider in a loop. A retry that dies before Ready writes `run.closed` with its number
-     and reason alone for that run, since no turn started. A turn that ends normally or a fresh attempt resets the count.
+     restart names what actually ran if the report landed. `Policy.Retries` defaults to two retries, enough
+     to try again after a transient fault and confirm a repeat without keeping a broken provider in a loop.
+     A retry that dies before Ready writes `run.closed` with its number and reason. It has no turn to end.
+     A turn that ends normally or a fresh attempt resets the count.
      `Policy.Backoff` defaults to two seconds, a short pause between process starts with four seconds of
      waiting in all. The life uses the same clock as a stop. Its deadline sends `Input.Retry` through the
      inbox with the attempt and run numbers, so the life can still take verbs and a stale timer cannot

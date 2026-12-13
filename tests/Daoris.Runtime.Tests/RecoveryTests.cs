@@ -51,6 +51,22 @@ public sealed class RecoveryTests
     }
 
     [Fact]
+    public async Task Stopping_during_prepare_leaves_the_start_for_recovery()
+    {
+        await using var first = await Rig.Open();
+        await first.DropConfiguration();
+        var preparing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.Store.Wrote = m => { if (m.Message.Kind == ConfigurationService.Prepare) preparing.TrySetResult(); };
+        var (id, _) = await first.Start("build it");
+        await preparing.Task.WaitAsync(Patience.Token);
+        await first.Stop();
+
+        Assert.DoesNotContain(first.Record(), Rig.Written(Closed, id).Invoke);
+        await using var again = await first.Restart(new Scripted(Rig.Provider));
+        await again.Until(Rig.Became(id, SessionState.Done));
+    }
+
+    [Fact]
     public async Task A_stalled_recovery_launch_holds_its_place_but_neither_requests_nor_shutdown()
     {
         await using var first = await Rig.Open(drivers: new Scripted(Rig.Provider, new TaskCompletionSource().Task));

@@ -158,11 +158,25 @@ public sealed class RuntimeService
             }
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested) { }
-        await stop.CancelAsync().ConfigureAwait(false);
-        await Task.WhenAll(living.Values.Select(l => l.Ended)).ConfigureAwait(false);
-        foreach (var life in living.Values) life.Dispose();
-        stop.Dispose();
-        results.Dispose();
+        finally
+        {
+            await StopAsync().ConfigureAwait(false);
+        }
+    }
+
+    async Task StopAsync()
+    {
+        try
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await Task.WhenAll(living.Values.Select(l => l.Ended)).ConfigureAwait(false);
+        }
+        finally
+        {
+            foreach (var life in living.Values) life.Dispose();
+            stop.Dispose();
+            results.Dispose();
+        }
     }
 
     /// <summary>Record the start before giving out its id, the start's seq. A refused answer ends it before prepare.</summary>
@@ -313,18 +327,10 @@ public sealed class RuntimeService
                 await PrepareAsync(id, life, p).ConfigureAwait(false);
                 break;
             case Do.Admit:
-                var provider = life.Cast!.Provider ?? throw new InvalidOperationException("no provider is cast for it");
-                life.Driver = drivers.GetValueOrDefault(provider) ?? throw new InvalidOperationException($"no driver serves the provider {provider}");
-                if (life.Harness == Harness.Restricted && !life.Driver.Describe().Restrictable)
-                    throw new InvalidOperationException($"it is restricted, and the driver of {provider} cannot switch its provider's own tools off");
-                var attempt = Table()[id].Attempt;
-                await StepAsync(id, life, new Input.Admission(attempt, admission.Admit(life, attempt))).ConfigureAwait(false);
+                await AdmitAsync(id, life).ConfigureAwait(false);
                 break;
             case Do.Open:
-                var at = Table()[id];
-                var running = life.Open(at.Run + 1);
-                running.Run = await life.Driver!.Open(new RunStart(id, running.Number, life.Cast!, life.Harness, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), running, running.Token)
-                    .ConfigureAwait(false);
+                await OpenRunAsync(Table()[id], life).ConfigureAwait(false);
                 break;
             case Do.Turn t:
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
@@ -379,6 +385,7 @@ public sealed class RuntimeService
         var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token).ConfigureAwait(false);
         if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
         {
+            if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
             await StepAsync(id, life, new Input.Unprepared(prepared.Reply?.Message.Text ?? Machine.Why(prepared))).ConfigureAwait(false);
             return;
         }
@@ -386,6 +393,28 @@ public sealed class RuntimeService
         (life.Agent, life.Cast, life.Harness) = (attach(given.Consumer!.Value), p.Asked ?? given.Cast, given.Harness);
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer)))
             .ConfigureAwait(false);
+    }
+
+    async Task AdmitAsync(string id, Life life)
+    {
+        life.Token.ThrowIfCancellationRequested();
+        var provider = life.Cast!.Provider ?? throw new InvalidOperationException("no provider is cast for it");
+        life.Driver = drivers.GetValueOrDefault(provider) ?? throw new InvalidOperationException($"no driver serves the provider {provider}");
+        if (life.Harness == Harness.Restricted && !life.Driver.Describe().Restrictable)
+            throw new InvalidOperationException($"it is restricted, and the driver of {provider} cannot switch its provider's own tools off");
+
+        var attempt = Table()[id].Attempt;
+        var given = admission.Admit(life, attempt);
+        await StepAsync(id, life, new Input.Admission(attempt, given)).ConfigureAwait(false);
+    }
+
+    static async Task OpenRunAsync(Session session, Life life)
+    {
+        life.Token.ThrowIfCancellationRequested();
+        var running = life.Open(session.Run + 1);
+        var window = session.Entries.Where(e => !session.Waiting.Contains(e.N));
+        var start = new RunStart(session.Id, running.Number, life.Cast!, life.Harness, [.. window]);
+        running.Run = await life.Driver!.Open(start, running, running.Token).ConfigureAwait(false);
     }
 
     /// <summary>An act as the session's consumer publishes it for the gate to judge, following from its intent: for one of Daoris's doors the door's request,

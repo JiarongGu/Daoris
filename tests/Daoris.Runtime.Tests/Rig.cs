@@ -50,6 +50,7 @@ sealed class Rig : IAsyncDisposable
     public long Runtime => runtime.Consumer;
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
+    public ValueTask DropConfiguration() => config.DisposeAsync();
 
     public FakeClock Clock => clock;
 
