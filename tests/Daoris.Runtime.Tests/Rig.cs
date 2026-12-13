@@ -67,13 +67,31 @@ sealed class Rig : IAsyncDisposable
     /// record holds it.</summary>
     public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null)
     {
+        var answer = await Window.CallAsync(Starting(brief, cast)).WaitAsync(Patience.Token);
+        var reply = answer.Reply ?? throw new XunitException($"the start was answered {answer.Word}: {answer.Reason}");
+        return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
+    }
+
+    /// <summary>The window's start, withdrawn once the runtime has taken it and before it answers: the take's commit is held while the withdrawal is asked,
+    /// so it is stepped first.</summary>
+    public async Task<Answer> Withdrawn(string brief)
+    {
+        var taken = store.Hold(c => c.Taken.Any(t => t.Taker == runtime.Consumer));
+        var call = Window.CallAsync(Starting(brief, null)).WaitAsync(Patience.Token);
+        if (await Task.WhenAny(taken, call) != taken) throw new XunitException($"the start was answered {(await call).Word} before the runtime took it");
+        var seq = (await taken).Taken.First(t => t.Taker == runtime.Consumer).Seq;
+        var withdrawing = Window.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = JsonSerializer.Serialize(new { seq }) });
+        store.Go();
+        await withdrawing;
+        return await call;
+    }
+
+    Message Starting(string brief, Cast? cast)
+    {
         var attrs = Attrs.None.With("role", "builder").With("workspace", "w");
         if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (cast?.Model is { } model) attrs = attrs.With("model", model);
-        var answer = await Window.CallAsync(new Message(RuntimeService.Start, "work") { Request = true, Deadline = clock.Now.AddHours(1), Attrs = attrs, Body = brief })
-            .WaitAsync(Patience.Token);
-        var reply = answer.Reply ?? throw new XunitException($"the start was answered {answer.Word}: {answer.Reason}");
-        return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
+        return new Message(RuntimeService.Start, "work") { Request = true, Deadline = clock.Now.AddHours(1), Attrs = attrs, Body = brief };
     }
 
     /// <summary>What the window's watch has read, in its order, up to and with the first the test waits for, read on until it comes. A request answered
@@ -108,13 +126,27 @@ sealed class Rig : IAsyncDisposable
         store.Dispose();
     }
 
-    /// <summary>The record, keeping each decision as it commits.</summary>
+    /// <summary>The record, keeping each decision as it commits, and holding the first commit the one hold picks until the test lets it go, as a slow disk
+    /// would (what is asked meanwhile is stepped after it).</summary>
     sealed class Recorded(IStore inner) : IStore
     {
+        readonly TaskCompletionSource<Changes> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly TaskCompletionSource go = new();
+        Func<Changes, bool>? which;
+
         public ConcurrentQueue<DecisionRow> Decisions { get; } = new();
+
+        public Task<Changes> Hold(Func<Changes, bool> pick)
+        {
+            Volatile.Write(ref which, pick);
+            return reached.Task.WaitAsync(Patience.Token);
+        }
+
+        public void Go() => go.TrySetResult();
 
         public void Commit(Changes changes)
         {
+            if (Volatile.Read(ref which) is { } pick && pick(changes) && reached.TrySetResult(changes)) go.Task.Wait(Patience.Span);
             inner.Commit(changes);
             foreach (var decision in changes.Decisions) Decisions.Enqueue(decision);
         }

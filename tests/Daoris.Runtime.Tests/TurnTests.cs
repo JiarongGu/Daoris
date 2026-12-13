@@ -21,6 +21,18 @@ public sealed class TurnTests
     }
 
     [Fact]
+    public async Task A_start_withdrawn_before_the_runtime_answers_it_is_neither_prepared_nor_run()
+    {
+        await using var rig = await Rig.Open();
+
+        Assert.Equal(Kinds.Ended, (await rig.Withdrawn("build it")).Word);
+
+        var (id, _) = await rig.Start("build it after all");
+        await rig.Until(Rig.Written(Opened, id));
+        Assert.Equal([Value.Of(id)], rig.Record().Where(m => m.Message.Kind == ConfigurationService.Prepare).Select(m => m.Message.Attrs["session"]));
+    }
+
+    [Fact]
     public async Task One_turn_is_on_the_record_in_order_the_entries_then_its_end_with_what_actually_ran()
     {
         var driver = new Scripted(Rig.Provider);
