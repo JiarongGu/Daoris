@@ -26,9 +26,9 @@ public interface IRun : IAsyncDisposable
 
     Task Interrupt(int turn, CancellationToken ct);
 
-    Task Decide(string act, bool allow, string? reason, CancellationToken ct);
+    Task Decide(ActId act, bool allow, string? reason, CancellationToken ct);
 
-    Task Result(string act, ActEnd end, string text, CancellationToken ct);
+    Task Result(ActId act, ActEnd end, string text, CancellationToken ct);
 }
 
 /// <summary>Where a run reports, in the order things happen to it.</summary>
@@ -71,7 +71,10 @@ public enum Catch { Decided, Seen, Unseen }
 
 /// <summary>What a run opens from: its session, the cast asked, its harness (restricted, the provider's own tools are switched off) and the window, the
 /// session's entries before the first turn's input.</summary>
-public sealed record RunStart(string Session, Cast Cast, Harness Harness, ImmutableArray<Entry> Window);
+public sealed record RunStart(string Session, int Run, Cast Cast, Harness Harness, ImmutableArray<Entry> Window);
+
+/// <summary>The driver may reuse its id in another turn.</summary>
+public sealed record ActId(int Run, int Turn, string Id);
 
 /// <summary>One entry of a session's context, numbered in its order: its kind (`instructions` or `brief`, each pinned, the agent's `text`, the person's
 /// `message`, an act's `result`, or the note an act `cutoff` leaves) and its text; a result too large to hold whole holds its head, and where the whole is
@@ -93,8 +96,8 @@ public abstract record Report
     public sealed record Ran(string Provider, string? Account, string? Model, string? Effort) : Report;
     public sealed record Partial(string Part) : Report;
     public sealed record Text(string Said) : Report;
-    public sealed record ActProposed(string Act, ActClass Class, string? Door, string Input) : Report;
-    public sealed record ActDone(string Act, string Result) : Report;
+    public sealed record ActProposed(ActId Act, ActClass Class, string? Door, string Input) : Report;
+    public sealed record ActDone(ActId Act, string Result) : Report;
     public sealed record TurnEnded(string Reason) : Report;
     public sealed record RunEnded(string Reason) : Report;
 }

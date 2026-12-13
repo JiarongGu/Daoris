@@ -66,8 +66,9 @@ slices.
      - For one of Daoris's doors, it is a request `act.<door>` that the door's service takes and carries out.
      - For the provider's own tool, held by the driver, it is a message `act.own.<class>` that nobody takes: being
        allowed to publish it is the permission.
-     - A denial becomes the act's result, refused with the rule's reason, so the agent can do otherwise. An ask is
-       the kernel's `gate.ask`, and the session waits on the person.
+     - A denial becomes the act's result, refused with the reason, so the agent can do otherwise. The session stays
+       acting during an ask. Configuration reads the kernel's `gate.ask` and puts a full session's `config.ask@1` to
+       the window.
   3. `act.outcome` is written, and the result becomes an entry. A large result is kept in a file through the Hal
      service, and the entry holds its head and a reference.
 
@@ -171,7 +172,7 @@ the Hal service, as the session's consumer.
 
 **Its rules.**
 - `Ran` comes first in a turn. There is exactly one `TurnEnded` per turn and one `RunEnded` per run.
-- Every proposed act waits for its decision or its result.
+- A decided act waits for its decision or its result. A seen act never waits.
 - It shows the provider the given doors and nothing else of Daoris.
 - Bytes it cannot decode become `Malformed`, never a guessed event.
 - It never retries, waits or restarts by itself.
@@ -207,8 +208,9 @@ the agent act through it. Each helper has a consumer opened under its session's.
 | `work.ask` (a request) | the session's consumer | a role's queue, or one session |
 
 The runtime's own requests are configuration's prepare and release, the Hal service's programs and files (made as
-the session), its own write lease on the folder it keeps large results in, and kernel timers. It watches configuration's changes, the `gate.ask`s about its sessions, and the
-kernel's interruptions. The gate decides whether a session may publish each `act.*`, `work.ask` and Hal request, and
+the session), its own write lease on the folder it keeps large results in, and kernel timers. It watches configuration's
+changes and the kernel's interruptions. Configuration reads `gate.ask` and the window reads `config.ask@1`. The gate
+decides whether a session may publish each `act.*`, `work.ask` and Hal request, and
 take from each queue. The runtime adds no judgement of its own.
 
 ## Settled with evidence (asked of Fable once)
@@ -275,8 +277,7 @@ dies, stalls, hits a limit or speaks out of form).
    - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out.
    - Left out of the driver interface until a slice needs them: `IMachine` and the other reports (slice 2 added `Say`,
      `Interrupt`, the card's `MidTurn` and the report `Partial`; slice 3 `Decide`, the card's other fields and
-     `ActDone`); an act is named by the driver's own id, a text, where this note has `ActId`; and `RunEnded` carries its reason alone, its exit and
-     last lines left for slice 4's failures.
+     `ActDone`). `RunEnded` carries its reason alone, its exit and last lines left for slice 4's failures.
    - The runtime reads prepare's reply with `Given.FromBody`. Configuration's kinds and `Given` stay in its project,
      which the runtime references; their move into a protocol project (note 39) is a change of its own.
 2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`. Built
@@ -338,8 +339,11 @@ dies, stalls, hits a limit or speaks out of form).
    The act path for Daoris's doors, intent, decision through the gate and outcome, is slice 1's, with `hand_back`.
    Built 2026-12-13: the card `Card` with its act classes `ActClass` and catches `Catch`, `IRun.Decide`, the reports
    `ActProposed` with its class and `ActDone`, the run's harness in `RunStart`, the fact `act.cutoff@1`, the machine's
-   input `Decided` and actions `Publish` and `Decide`, and the policy's `Whole`. Settled:
-   - The driver reports each act it sees as `ActProposed`, by its own id, of its class (`read`, `write`, `run`,
+   input `Published` and actions `Publish` and `Decide`, and the policy's `Whole`. Settled:
+   - An act is named throughout by `ActId`, the run, the turn and the driver's id within that turn. The driver gets
+     the run number at open and the turn number at its start. Both act reports, `Decide`, `Result` and the three act
+     facts name the same act, so a later turn can reuse the id. The fold keeps each open until its outcome or cut-off.
+     The driver reports each act it sees as `ActProposed`, of its class (`read`, `write`, `run`,
      `fetch`, `door`, `helper`, `other`), with its door where it is a door's. `act.intent@1` keeps the class beside the
      door, in place, and `caught`: `decided` where the card's `Catches` say so of the class, a door's always, and
      otherwise `seen`. The feed marks each act by it.
@@ -368,7 +372,7 @@ dies, stalls, hits a limit or speaks out of form).
      tokens, a fiftieth of a 200,000-token window. Below it a result is held whole, needing no second read. Characters,
      not bytes, since a window is counted in text. The lease is the runtime's own, not the session's, since keeping
      the record is the runtime's act: a restricted session's results are kept as a full one's.
-   - **The act's wait is beside the loop.** A publish's answer is read like a report, by its run's number, so `stop`,
+   - **The act's wait is beside the loop.** A publish's answer reaches the machine by the act's full id, so `stop`,
      `interrupt` and `say` reach a session while its act waits, on the person or on a door's service. A session working
      while an act is open is acting, and acting while none is open, working.
    - **A stop during an act cuts the act off.** The stop interrupts the turn and closes the run; the run's close
@@ -376,9 +380,8 @@ dies, stalls, hits a limit or speaks out of form).
      cut off: `act.cutoff@1`, the act and its note, an entry (`cutoff`, "this act was cut off; its effect is unknown;
      look before doing it again"). A gate's answer that comes after is a closed run's, and passes by. Rejected: the act
      answered by the gate first, which would hold the stop on a person. A run that closes as its session fails cuts its
-     open acts off the same way; recovery's (slice 4) are its own. An interrupt ends the turn and leaves its act open: a
-     decision that comes after is given to the run, which passes by one for a turn no longer running, and the act is
-     cut off when its run closes.
+     open acts off the same way. An interrupt ends the turn and leaves its act open. A gate decision for a turn
+     that has ended cuts off the provider's act. Only a running turn receives its own decisions and door results.
    - **The card** holds the provider, its models with their windows and efforts, its seeding (`native` or `plain`),
      `MidTurn`, `Resumes`, `CompactionOff`, `Fill`, `Usage`, `Restrictable` and `Catches` per class; the scripted driver
      fills it. A run opens with the attempt's harness, as configuration gives it. A restricted session on a driver that
@@ -391,6 +394,7 @@ dies, stalls, hits a limit or speaks out of form).
    - The run dies, or Daoris restarts. Acts are cut off, the session prepares again lazily, and retries follow the
      policy.
 5. **Context:** assembly, the plain rendering, a cold reopen and then the resume mark, and `session.context`.
+   A result entry names its act so native seeding can send the call and its result as a pair.
 6. **The first real driver** (layer 4), in full mode, on the contract suite with recorded output. It is built here so
    that the interface is proven before it grows.
 7. **Questions, queues and waits:** `ask`, taking between turns, parking and waking.

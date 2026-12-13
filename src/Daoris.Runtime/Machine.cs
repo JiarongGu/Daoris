@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Daoris.Configuration;
+using Daoris.Kernel;
 using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
@@ -16,8 +17,8 @@ public abstract record Verb
 
 /// <summary>What the runtime is told besides the person's verbs and the facts it makes of its runs' reports: an attempt prepared, as `session.opened`
 /// tells it, with the brief at the first; one configuration refused, and why; an attempt's place for a run, given or to wait for; a failure, a call's or the
-/// runtime's own carrying out of an action; a stop's wait for its turn's end run out, with the end the runtime writes; the gate's decision on an act of the
-/// provider's own, allowed or refused with its reason; and what a run made, by its number, these among it.</summary>
+/// runtime's own carrying out of an action; a stop's wait for its turn's end run out, with the end the runtime writes; what a run made, by its number;
+/// and the answer to a published act.</summary>
 public abstract record Input
 {
     public sealed record Prepared(SessionFact.Opened Opened, string? Brief) : Input;
@@ -26,7 +27,7 @@ public abstract record Input
     public sealed record Failed(string Why) : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
     public sealed record FromRun(int Run, object What) : Input;
-    public sealed record Decided(string Act, string? Refused) : Input;
+    public sealed record Published(ActId Act, Answer Answer) : Input;
 }
 
 /// <summary>What a step has the runtime carry out, in its order: prepare an attempt as the fold names it, ask for its place for a run, open the run, start a
@@ -42,8 +43,8 @@ public abstract record Do
     public sealed record Say(int Running, Entry Message) : Do;
     public sealed record Interrupt(int Running, bool Bounded = false) : Do;
     public sealed record Publish(SessionFact.ActIntended Intent) : Do;
-    public sealed record Decide(string Act, bool Allow, string? Why) : Do;
-    public sealed record Result(string Act, ActEnd End, string Text) : Do;
+    public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
+    public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close : Do;
     public sealed record Release : Do;
     public sealed record Answer : Do;
@@ -88,9 +89,8 @@ public static class Machine
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
-        (_, Input.FromRun { What: Input.Decided { Refused: null } d }) => new([], [new Do.Decide(d.Act, true, null)]),
-        ({ } at, Input.FromRun { What: Input.Decided d }) =>
-            Then(at, held, new SessionFact.ActEnded(at.Id, d.Act, ActEnd.Refused, new Entry(at.Entries.Count + 1, Entry.ActResult, d.Refused!))),
+        ({ } at, Input.Published p) => Published(at, p.Act, p.Answer),
+        ({ } at, Input.FromRun { What: Report.ActDone d }) => Outcome(at, d.Act, ActEnd.Done, d.Result),
         ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };
@@ -134,7 +134,7 @@ public static class Machine
             (Done, SessionFact.RunClosed) => new([fact, .. Cut(s)], [new Do.Release()]),
             (_, SessionFact.RunClosed c) => Fail(after, held, $"its run ended: {c.Reason}", fact),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(s, after), i.Caught == Catch.Decided ? [new Do.Publish(i)] : []),
-            (_, SessionFact.ActEnded o) => Write(s, [fact], Acted(s, after), Told(s.Open[o.Act], o)),
+            (_, SessionFact.CutOff) => Write(s, [fact], Acted(s, after), []),
             (Stopped, _) => new([fact], []),
             (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered) => after.Waiting.IsEmpty
                 ? Write(s, [fact], WaitingOnPerson, [.. Answered(held is Verb.Say), .. answering])
@@ -145,10 +145,29 @@ public static class Machine
         };
     }
 
-    /// <summary>What the run is told of an act's end: a door's result; an act of the provider's own refused, and why; nothing of one done, which the provider
-    /// did.</summary>
-    static Do[] Told(SessionFact.ActIntended act, SessionFact.ActEnded o) => act.Door is not null ? [new Do.Result(o.Act, o.End, o.Result.Text)]
-        : o.End == ActEnd.Refused ? [new Do.Decide(o.Act, false, o.Result.Text)] : [];
+    static Step Published(Session s, ActId act, Answer answer)
+    {
+        if (!s.Open.TryGetValue(act, out var intent)) return Nothing;
+        var current = s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
+        if (intent.Door is null)
+        {
+            if (!current) return Then(s, null, Cut(s, act));
+            if (answer.Word is null or Kinds.Released) return new([], [new Do.Decide(act, true, null)]);
+            var why = Why(answer);
+            return Outcome(s, act, ActEnd.Refused, why, new Do.Decide(act, false, why));
+        }
+        var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
+        var text = answer.Reply?.Message.Text ?? Why(answer);
+        return Outcome(s, act, end, text, current ? [new Do.Result(act, end, text)] : []);
+    }
+
+    internal static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
+
+    static Step Outcome(Session s, ActId act, ActEnd end, string text, params Do[] then)
+    {
+        var fact = new SessionFact.ActEnded(s.Id, act, end, new Entry(s.Entries.Count + 1, Entry.ActResult, text));
+        return Write(s, [fact], Acted(s, Session.Fold(s, fact)), then);
+    }
 
     /// <summary>The state an act's intent or outcome leaves: working, an act open, is acting, and acting, none open, working; any other state stays.</summary>
     static SessionState Acted(Session s, Session after) => s.State switch
@@ -158,9 +177,9 @@ public static class Machine
         var same => same,
     };
 
-    /// <summary>Each act still open cut off, in the order of its id, its note an entry.</summary>
-    static IEnumerable<SessionFact> Cut(Session s) => s.Open.Keys.Order(StringComparer.Ordinal)
-        .Select((act, i) => new SessionFact.CutOff(s.Id, act, new Entry(s.Entries.Count + 1 + i, Entry.CutOff, CutOffNote)));
+    static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, new Entry(s.Entries.Count + 1 + offset, Entry.CutOff, CutOffNote));
+
+    static IEnumerable<SessionFact> Cut(Session s) => s.Open.Keys.OrderBy(a => a.Turn).ThenBy(a => a.Id, StringComparer.Ordinal).Select((act, i) => Cut(s, act, i));
 
     /// <summary>A session that fails, after the fact given where one came first: its run, where it has one, told closed by the runtime and closed, each act
     /// still open cut off; the session closed with its reason and its state failed; its attempt released, and the verb in hand refused.</summary>

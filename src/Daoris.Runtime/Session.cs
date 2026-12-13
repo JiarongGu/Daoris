@@ -28,7 +28,7 @@ public sealed record Session(string Id)
     public int Run { get; init; }
     public int Turn { get; init; }
     public bool Turning { get; init; }
-    public ImmutableDictionary<string, SessionFact.ActIntended> Open { get; init; } = ImmutableDictionary<string, SessionFact.ActIntended>.Empty;
+    public ImmutableDictionary<ActId, SessionFact.ActIntended> Open { get; init; } = ImmutableDictionary<ActId, SessionFact.ActIntended>.Empty;
     public string? Result { get; init; }
     public string? Why { get; init; }
 

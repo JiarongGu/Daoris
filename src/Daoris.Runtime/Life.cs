@@ -146,9 +146,6 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public sealed record Faulted(Running From, Exception Error);
 
     public sealed record Due(Running From);
-
-    /// <summary>What an act's publish came to: the door's answer, or the gate's word on the provider's own act.</summary>
-    public sealed record Published(Running From, SessionFact.ActIntended Intent, Answer Answer);
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>

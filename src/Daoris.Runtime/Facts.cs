@@ -19,12 +19,12 @@ public abstract record SessionFact(string Session)
     public sealed record TurnStarted(string Session, int Run, int Turn, int Input) : SessionFact(Session);
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris
     /// decides it or only saw it.</summary>
-    public sealed record ActIntended(string Session, int Run, int Turn, string Act, ActClass Class, string? Door, string Input, Catch Caught)
+    public sealed record ActIntended(string Session, ActId Act, ActClass Class, string? Door, string Input, Catch Caught)
         : SessionFact(Session);
     /// <summary>An act's outcome: how it ended, and its result, the entry it becomes.</summary>
-    public sealed record ActEnded(string Session, string Act, ActEnd End, Entry Result) : SessionFact(Session);
-    /// <summary>An act settled without an outcome, as its run closed: the note it leaves, an entry.</summary>
-    public sealed record CutOff(string Session, string Act, Entry Note) : SessionFact(Session);
+    public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result) : SessionFact(Session);
+    /// <summary>An act settled without an outcome, with the note it leaves as an entry.</summary>
+    public sealed record CutOff(string Session, ActId Act, Entry Note) : SessionFact(Session);
     /// <summary>A turn ended: what actually ran, as its run reported it first, and why it ended.</summary>
     public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason) : SessionFact(Session);
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>

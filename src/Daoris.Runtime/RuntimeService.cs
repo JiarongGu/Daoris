@@ -185,7 +185,7 @@ public sealed class RuntimeService
     /// <summary>One step: what came made the machine's input, a verb taken into hand first; the facts the machine names written in their order, the first
     /// following from the message given, an act's publish where its answer came; then its actions carried out. The start's first prepare is an action
     /// carried out as it is. An act the card does not call decided is written seen.</summary>
-    async Task StepAsync(string id, Life life, object item, long? re = null)
+    async Task StepAsync(string id, Life life, object item)
     {
         if (item is Do first)
         {
@@ -202,38 +202,24 @@ public sealed class RuntimeService
                 Report.Ready ready => new SessionFact.RunOpened(id, run.Number, life.Cast!.Provider!, ready.Mark),
                 Report.Partial part => new SessionFact.Streamed(id, part.Part),
                 Report.Text text => new SessionFact.Entered(id, new Entry(s!.Entries.Count + 1, Entry.Said, text.Said)),
-                Report.ActProposed act => new SessionFact.ActIntended(id, s!.Run, s.Turn, act.Act, act.Class, act.Door, act.Input,
+                Report.ActProposed act => new SessionFact.ActIntended(id, act.Act, act.Class, act.Door, act.Input,
                     life.Driver!.Describe().Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
-                Report.ActDone done => new SessionFact.ActEnded(id, done.Act, ActEnd.Done, Result(s!, done.Result)),
+                Report.ActDone done => done,
                 Report.TurnEnded ended => new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, ended.Reason),
                 Report.RunEnded ended => (object)new SessionFact.RunClosed(id, run.Number, ended.Reason),
                 _ => throw new InvalidOperationException($"{report} is no report a run makes"),
             }),
-            Life.Published { From: var run, Intent: var intent, Answer: var answer } => new Input.FromRun(run.Number, Decision(s!, intent, answer)),
             Life.Faulted { From: var run, Error: var error } => new Input.FromRun(run.Number, new Input.Failed(error.Message)),
             Life.Due { From: var run } => new Input.FromRun(run.Number, new Input.Overdue(new SessionFact.TurnEnded(id, s!.Run, s.Turn, run.Ran, "interrupted"))),
             _ => item,
         };
         var step = Machine.On(s, life.InHand?.Verb, input, life.Driver?.Describe().MidTurn ?? false);
-        if (item is Life.Published published) re = published.Answer.Seq;
+        long? re = item is Input.Published published ? published.Answer.Seq : null;
         Dictionary<SessionFact, long> seqs = [];
         foreach (var fact in step.Written)
             seqs[fact] = (await Write(await Kept(fact).ConfigureAwait(false), seqs.Count == 0 ? re : null).ConfigureAwait(false)).Seq;
         foreach (var action in step.Then) await CarryAsync(id, life, action, seqs).ConfigureAwait(false);
     }
-
-    /// <summary>What a published act's answer comes to: for one of Daoris's doors its outcome, done where its service answered it done and otherwise refused,
-    /// its result the answer's text or the kernel's word; for one of the provider's own the gate's decision, allowed where its message went or was released,
-    /// and otherwise refused with the gate's word.</summary>
-    static object Decision(Session s, SessionFact.ActIntended intent, Answer answer)
-    {
-        if (intent.Door is null) return new Input.Decided(intent.Act, answer.Word is null or Kinds.Released ? null : Why(answer));
-        var (end, text) = answer.Reply?.Message is { } reply ? (reply.Kind == Done ? ActEnd.Done : ActEnd.Refused, reply.Text ?? "") : (ActEnd.Refused, Why(answer));
-        return new SessionFact.ActEnded(s.Id, intent.Act, end, Result(s, text));
-    }
-
-    /// <summary>An act's result, the session's next entry.</summary>
-    static Entry Result(Session s, string text) => new(s.Entries.Count + 1, Entry.ActResult, text);
 
     /// <summary>A fact as it is written: an act's result longer than the policy holds whole kept whole in a file through the runtime's lease, its entry
     /// holding its head and where it is kept; anything else as it is.</summary>
@@ -266,7 +252,7 @@ public sealed class RuntimeService
             case Do.Open:
                 var at = Table()[id];
                 var running = life.Open(at.Run + 1);
-                running.Run = await life.Driver!.Open(new RunStart(id, life.Cast!, life.Harness, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), running, running.Token)
+                running.Run = await life.Driver!.Open(new RunStart(id, running.Number, life.Cast!, life.Harness, [.. at.Entries.Where(e => !at.Waiting.Contains(e.N))]), running, running.Token)
                     .ConfigureAwait(false);
                 break;
             case Do.Turn t:
@@ -282,7 +268,7 @@ public sealed class RuntimeService
                 break;
             case Do.Publish p:
                 var (publishing, agent, act) = (life.Current!, life.Agent!, Publication(id, p.Intent, seqs[p.Intent]));
-                publishing.Await(async ct => new Life.Published(publishing, p.Intent, await agent.CallAsync(act, cancel: ct).ConfigureAwait(false)));
+                publishing.Await(async ct => new Input.Published(p.Intent.Act, await agent.CallAsync(act, cancel: ct).ConfigureAwait(false)));
                 break;
             case Do.Decide d:
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
@@ -316,7 +302,7 @@ public sealed class RuntimeService
         var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token).ConfigureAwait(false);
         if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
         {
-            await StepAsync(id, life, new Input.Unprepared(id, p.Attempt, prepared.Reply?.Message.Text ?? Why(prepared))).ConfigureAwait(false);
+            await StepAsync(id, life, new Input.Unprepared(id, p.Attempt, prepared.Reply?.Message.Text ?? Machine.Why(prepared))).ConfigureAwait(false);
             return;
         }
         var given = Given.FromBody(reply.Body);
@@ -420,9 +406,6 @@ public sealed class RuntimeService
     };
 
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
-
-    /// <summary>The kernel's word on a message, with why where it said.</summary>
-    static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
 
     static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
 }

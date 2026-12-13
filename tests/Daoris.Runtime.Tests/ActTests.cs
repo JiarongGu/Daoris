@@ -30,7 +30,7 @@ public sealed class ActTests
         var published = rig.Record().Single(Rig.Written(Own(ActClass.Run), id));
         Assert.Equal(("run", "decided"), (Rig.Body(intent)["class"]!.GetValue<string>(), Rig.Body(intent)["caught"]!.GetValue<string>()));
         Assert.Equal((Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>(), (long?)intent.Seq), (published.From!.Value, published.Message.Re));
-        Assert.Equal((end, happened), (Enum.Parse<ActEnd>(outcome["end"]!.GetValue<string>(), ignoreCase: true), driver.Happened.Contains(Scripted.Own(1))));
+        Assert.Equal((end, happened), (Enum.Parse<ActEnd>(outcome["end"]!.GetValue<string>(), ignoreCase: true), !driver.Happened.IsEmpty));
         Assert.Contains(happened ? Scripted.Output : "denied by rule", outcome["result"]!["text"]!.GetValue<string>());
     }
 
@@ -53,7 +53,7 @@ public sealed class ActTests
         await rig.Answer(await rig.Asked(first.Message.Seq), "once");
         var done = (await rig.Until(Rig.Written(ActOutcome, id)))[^1];
         Assert.Equal(2, Rig.Body(done)["act"]!["turn"]!.GetValue<int>());
-        Assert.Single(driver.Happened);
+        Assert.Equal(2, Assert.Single(driver.Happened).Turn);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class ActTests
 
         Assert.Equal("seen", Rig.Body(read.Single(Rig.Written(ActIntent, id)))["caught"]!.GetValue<string>());
         Assert.Equal(Scripted.Output, Rig.Body(read[^1])["result"]!["text"]!.GetValue<string>());
-        Assert.Equal([Scripted.Own(1)], driver.Happened);
+        Assert.Single(driver.Happened);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Own(ActClass.Other));
     }
 
@@ -96,8 +96,9 @@ public sealed class ActTests
 
         var record = rig.Record();
         var cut = record.Single(Rig.Written(ActCutOff, id));
-        Assert.Equal((CarriedOut, Scripted.Own(1), Entry.CutOff),
-            (answer.Reply?.Message.Kind, Rig.Body(cut)["act"]!.GetValue<string>(), Rig.Body(cut)["note"]!["kind"]!.GetValue<string>()));
+        var act = Rig.Body(record.Single(Rig.Written(ActIntent, id)))["act"]!;
+        Assert.Equal((CarriedOut, act.ToJsonString(), Entry.CutOff),
+            (answer.Reply?.Message.Kind, Rig.Body(cut)["act"]!.ToJsonString(), Rig.Body(cut)["note"]!["kind"]!.GetValue<string>()));
         Assert.True(record.Single(Rig.Written(RunClosed, id)).Seq < cut.Seq && cut.Seq < answer.Reply!.Seq);
         Assert.Empty(driver.Happened);
     }

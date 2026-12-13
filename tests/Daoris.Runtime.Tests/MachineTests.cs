@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Daoris.Configuration;
+using Daoris.Kernel;
 using Xunit;
 using static Daoris.Runtime.SessionState;
 
@@ -7,8 +8,8 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class MachineTests
 {
-    static readonly SessionFact.ActIntended Intent = new("s", 1, 1, "a", ActClass.Door, Session.HandBack, "built", Catch.Decided),
-        Own = new("s", 1, 1, "o", ActClass.Run, null, "make test", Catch.Decided);
+    static readonly SessionFact.ActIntended Intent = new("s", new(1, 1, "a"), ActClass.Door, Session.HandBack, "built", Catch.Decided),
+        Own = new("s", new(1, 1, "o"), ActClass.Run, null, "make test", Catch.Decided);
 
     /// <summary>A row: the session's state and what else it holds (an input waiting, a result handed back, a turn running, a second run or attempt, the verb in
     /// hand, the door's act `a` or the provider's own act `o` open), what happens, the state it comes to, and what is written, then, after the slash, what
@@ -76,7 +77,7 @@ public sealed class MachineTests
             Turn = 1, Turning = now is Working or Acting || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, "", Pinned: true), new Entry(2, Entry.Brief, "build it", Pinned: true)],
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
-            Open = ImmutableDictionary.CreateRange(new[] { Intent, Own }.Where(i => words.Contains($"{i.Act}-open")).Select(i => KeyValuePair.Create(i.Act, i))),
+            Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act),
         };
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
             : words.Contains("holding-resume") ? new Verb.Resume() : null;
@@ -92,6 +93,9 @@ public sealed class MachineTests
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
             "admitted" => new Input.Admission(session!.Attempt, Given: true),
             "an earlier attempt's admission" => new Input.Admission(session!.Attempt - 1, Given: true),
+            "allowed" => new Input.Published(Own.Act, new(7, null, null, null, null)),
+            "refused" => new Input.Published(Own.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
+            "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null)),
             _ => new Input.FromRun(1, happened switch
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, "p", "m"),
@@ -99,10 +103,7 @@ public sealed class MachineTests
                 "intent" => Intent,
                 "own intent" => Own,
                 "seen intent" => Own with { Caught = Catch.Seen },
-                "allowed" => new Input.Decided("o", null),
-                "refused" => new Input.Decided("o", "denied by rule 7"),
-                "done" => new SessionFact.ActEnded("s", "o", ActEnd.Done, new Entry(3, Entry.ActResult, "it ran")),
-                "outcome" => new SessionFact.ActEnded("s", "a", ActEnd.Done, new Entry(3, Entry.ActResult, "handed back")),
+                "done" => new Report.ActDone(Own.Act, "it ran"),
                 "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),

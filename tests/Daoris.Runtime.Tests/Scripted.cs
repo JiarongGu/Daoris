@@ -44,13 +44,10 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public ConcurrentQueue<IRunSink> Sinks { get; } = new();
     public ConcurrentQueue<Entry> Inputs { get; } = new();
     public ConcurrentQueue<Entry> Heard { get; } = new();
-    public ConcurrentQueue<string> Happened { get; } = new();
-
-    /// <summary>The id the scripted driver gives the turn's act of its own of that place, from one.</summary>
-    public static string Own(int place) => $"own-{place}";
+    public ConcurrentQueue<ActId> Happened { get; } = new();
 
     /// <summary>An act of its own happened, and is reported done with its output.</summary>
-    void Did(IRunSink sink, string act)
+    void Did(IRunSink sink, ActId act)
     {
         Happened.Enqueue(act);
         sink.Report(new Report.ActDone(act, output));
@@ -61,14 +58,16 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         Opened.Enqueue(start);
         Sinks.Enqueue(sink);
         sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready("mark"));
-        Report[] turn = [.. Parts.Select(p => new Report.Partial(p)), new Report.Text(Said),
-            .. (acts ?? []).Select((c, i) => new Report.ActProposed(Own(i + 1), c, null, $"{c} it")),
-            .. handsBack ? [new Report.ActProposed("act-1", ActClass.Door, Session.HandBack, Result)] : Array.Empty<Report>()];
-        return Task.FromResult<IRun>(new Run(this, turn, sink, stall, breaks));
+        return Task.FromResult<IRun>(new Run(this, start.Run, sink, stall, breaks));
     }
 
-    sealed class Run(Scripted driver, Report[] turn, IRunSink sink, Task? stall, string? breaks) : IRun
+    Report[] Script(int run, int turn) => [.. Parts.Select(p => new Report.Partial(p)), new Report.Text(Said),
+        .. (acts ?? []).Select((c, i) => new Report.ActProposed(new(run, turn, $"own-{i + 1}"), c, null, $"{c} it")),
+        .. handsBack ? [new Report.ActProposed(new(run, turn, "act-1"), ActClass.Door, Session.HandBack, Result)] : Array.Empty<Report>()];
+
+    sealed class Run(Scripted driver, int run, IRunSink sink, Task? stall, string? breaks) : IRun
     {
+        Report[] turn = [];
         int next, running;
         CancellationTokenSource? interrupt;
 
@@ -84,6 +83,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             if (stall is not null)
                 try { await stall.WaitAsync(interrupted.Token).WaitAsync(Patience.Token); }
                 catch (OperationCanceledException) when (interrupted.IsCancellationRequested) { return; }
+            turn = driver.Script(run, number);
             next = 0;
             Play();
         }
@@ -103,17 +103,17 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             End("interrupted");
         }
 
-        public Task Decide(string act, bool allow, string? reason, CancellationToken ct)
+        public Task Decide(ActId act, bool allow, string? reason, CancellationToken ct)
         {
-            if (running == 0) return Task.CompletedTask;
+            if (act.Run != run || act.Turn != running) return Task.CompletedTask;
             if (allow) driver.Did(sink, act);
             Play();
             return Task.CompletedTask;
         }
 
-        public Task Result(string act, ActEnd end, string text, CancellationToken ct)
+        public Task Result(ActId act, ActEnd end, string text, CancellationToken ct)
         {
-            if (running != 0) Play();
+            if (act.Run == run && act.Turn == running) Play();
             return Task.CompletedTask;
         }
 
