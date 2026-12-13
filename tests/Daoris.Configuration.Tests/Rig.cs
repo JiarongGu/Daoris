@@ -39,7 +39,7 @@ sealed class Rig : IAsyncDisposable
     }
 
     public FakeClock Clock { get; } = new();
-    public Held Store { get; } = new(new SqliteStore(":memory:"));
+    public Held Store { get; } = new();
     public MemoryFiles Files { get; }
 
     /// <summary>The files as the Hal service reaches them.</summary>
@@ -185,7 +185,7 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The record, holding the first commit the one hold picks until the test lets it go, as a slow disk would (what is asked meanwhile is stepped
     /// after it), and refusing the first commit the one refusal picks, as a full disk would.</summary>
-    public sealed class Held(IStore inner) : IStore
+    public sealed class Held : CommitStore
     {
         readonly TaskCompletionSource<Changes> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly TaskCompletionSource go = new();
@@ -201,17 +201,13 @@ sealed class Rig : IAsyncDisposable
 
         public void Refuse(Func<Changes, bool> pick) => Volatile.Write(ref refusing, pick);
 
-        public void Commit(Changes changes)
+        public override void Commit(Changes changes)
         {
             if (Volatile.Read(ref refusing) is { } refuse && refuse(changes) && Interlocked.CompareExchange(ref refusing, null, refuse) == refuse)
                 throw new IOException("the disk is full");
             if (Volatile.Read(ref which) is { } pick && pick(changes) && reached.TrySetResult(changes)) go.Task.Wait(Patience.Span);
-            inner.Commit(changes);
+            base.Commit(changes);
         }
-
-        public Loaded Load() => inner.Load();
-        public Stored? Get(long seq) => inner.Get(seq);
-        public void Dispose() => inner.Dispose();
     }
 }
 

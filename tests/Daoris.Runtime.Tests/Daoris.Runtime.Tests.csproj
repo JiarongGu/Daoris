@@ -11,6 +11,7 @@
   <!-- The start as the surface makes it (note 41): the kernel on an in-memory record with the fake clock, opened with the fixed charter and a window's
        stand-in, the Hal service over the platform's stand-ins, configuration over Daoris's home in them, and the runtime with the scripted driver. -->
   <ItemGroup>
+    <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>

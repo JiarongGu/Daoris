@@ -11,6 +11,7 @@
   <!-- The Hal service in memory (design 58): the kernel on an in-memory record with the fake clock, the service over the
        platform's stand-ins, and a caller asking through Hal's protocol. No system's code and no real process. -->
   <ItemGroup>
+    <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>

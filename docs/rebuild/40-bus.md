@@ -230,8 +230,8 @@ for the patrolling agents to come.
   commit, and its take and its acknowledgement a commit each, which group commit shares under load.
 - **Memory** holds the groups and their members, each group's waiting read positions, each consumer's unread messages,
   the rules, the open requests and the live objects. The clock keeps nothing of its own. The open rebuilds the
-  groups' readings from the admitted broadcasts after the lowest cursor. A batch declaring watches from the start
-  loads the record once more after commit, rebuilding just those readings from position zero.
+  groups' readings from the admitted broadcasts after the lowest cursor. After a batch declares watches from
+  the start, the loop rebuilds just those readings from the admitted broadcasts of their kinds.
 
 ## What stays from D20
 - The gate's rules and levels: every level of the appender's chain judged by the same rules; a deny anywhere wins; a
@@ -242,7 +242,7 @@ for the patrolling agents to come.
   span; `kernel.opened` first at each open. Its shape changes in place, with no migration
   (`docs/entries/compatible-builds.md`). The group now keeps `from_start`. Older builds over a purged store are unsupported.
 - Requests end once; timers are judged again when due; a key makes a resend the first append; the core is one pure
-  function, the loop around it thin.
+  function. The loop loads a replay after the step, once the batch is in the record.
 
 ## Projects
 `Daoris.Kernel` alone holds the bus; no project is added. The Hal protocol's acts become broadcasts of its own kinds,

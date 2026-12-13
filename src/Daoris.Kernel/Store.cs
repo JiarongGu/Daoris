@@ -64,6 +64,7 @@ public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition,
 public interface IStore : IDisposable
 {
     Loaded Load();
+    IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches);
     /// <summary>Writes the whole batch, or throws and writes nothing.</summary>
     void Commit(Changes changes);
     Stored? Get(long seq);
@@ -155,10 +156,7 @@ public sealed class SqliteStore : IStore
             var takes = Rows("SELECT t.receipt, t.taker, t.grp, t.pos, t.seq, m.request, t.attempt, t.until FROM takes t JOIN messages m ON m.seq = t.seq", r => new Take(
                 r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5) != 0, (int)r.GetInt64(6), Time(r.GetInt64(7))));
             var rows = Rows("SELECT grp, pos, seq, attempts, retry FROM given_back", r => (r.GetString(0), r.GetInt64(1), new Row(r.GetInt64(2), (int)r.GetInt64(3), T(r, 4))));
-            // the broadcasts admitted after the lowest cursor, none a request that ended: the groups' messages not yet taken
-            var admitted = Scalar("SELECT MIN(cursor) FROM groups") is long lowest ? Rows("SELECT d.pos, m.seq, m.kind FROM decisions d JOIN messages m ON m.seq = d.seq "
-                + "WHERE d.pos > $lowest AND m.about IS NULL AND (m.request = 0 OR m.seq IN (SELECT seq FROM requests)) ORDER BY d.pos",
-                r => (r.GetInt64(0), r.GetInt64(1), r.GetString(2)), ("$lowest", lowest)) : [];
+            var admitted = Scalar("SELECT MIN(cursor) FROM groups") is long lowest ? Admitted(lowest) : [];
             // what waits: a message an open ask holds, and a timer whose last decision scheduled it, with what that decision approved
             const string holds = "m.seq IN (SELECT holds FROM requests WHERE holds IS NOT NULL)";
             var waiting = Rows($"SELECT {Prefixed}, d.approved FROM messages m JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE seq = m.seq) "
@@ -171,6 +169,25 @@ public sealed class SqliteStore : IStore
             return new Loaded(last, lastConsumer, lastCondition, lastPos, lastTake, consumers, conditions, groups, requests, takes, rows, admitted, waiting, keys);
         }
     }
+
+    /// <summary>Use exact kinds directly. Resolve globs against the distinct kinds in the record with the same matcher as a live broadcast.</summary>
+    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches)
+    {
+        lock (use)
+        {
+            var kinds = watches.SelectMany(g => g.Kinds).Distinct().ToArray();
+            if (kinds.Any(Glob.Wild))
+                kinds = [.. Rows("SELECT DISTINCT kind FROM messages", r => r.GetString(0)).Where(kind => watches.Any(g => g.Reads(kind)))];
+            return kinds.Length == 0 ? [] : Admitted(0, JsonSerializer.Serialize(kinds));
+        }
+    }
+
+    /// <summary>Admitted broadcasts after a cursor, excluding requests that have ended.</summary>
+    List<(long Pos, long Seq, string Kind)> Admitted(long lowest, string? kinds = null) =>
+        Rows("SELECT d.pos, m.seq, m.kind FROM decisions d JOIN messages m ON m.seq = d.seq "
+            + "WHERE d.pos > $lowest AND m.about IS NULL AND (m.request = 0 OR m.seq IN (SELECT seq FROM requests)) "
+            + (kinds is null ? "" : "AND m.kind IN (SELECT value FROM json_each($kinds)) ") + "ORDER BY d.pos",
+            r => (r.GetInt64(0), r.GetInt64(1), r.GetString(2)), ("$lowest", lowest), ("$kinds", kinds));
 
     public void Commit(Changes c)
     {

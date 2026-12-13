@@ -238,7 +238,7 @@ public sealed class Microkernel : IAsyncDisposable
             }
             try
             {
-                if (state.Replaying.Count > 0) state.Replay(store.Load());
+                if (state.Replaying.Count > 0) Replay(state, store);
                 var theirs = attachments.Committed(state, changes);
                 var reads = new List<(Work.Reading Work, Read? Read)>();
                 foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
@@ -261,6 +261,14 @@ public sealed class Microkernel : IAsyncDisposable
             }
             Arm(now);
         }
+    }
+
+    /// <summary>The batch is in the record, so its broadcasts follow the earlier ones in the same reading.</summary>
+    internal static void Replay(State state, IStore store)
+    {
+        var watches = state.Replaying.Select(name => state.Groups[name]).ToArray();
+        state.Restore(watches, store.Broadcasts(watches), []);
+        state.Replaying.Clear();
     }
 
     /// <summary>Each waiting read whose consumer may read something now is stepped again in the next batch; one whose consumer ended ends with nothing.</summary>

@@ -32,7 +32,7 @@ sealed class Rig : IAsyncDisposable
     Task running = Task.CompletedTask;
     readonly List<Read> watched = [];
     readonly FakeClock clock = new();
-    public Recorded Store { get; } = new(new SqliteStore(":memory:"));
+    public Recorded Store { get; } = new();
     readonly Microkernel kernel;
     readonly Handle hal, config, runtime;
 
@@ -168,20 +168,16 @@ sealed class Rig : IAsyncDisposable
         Store.Dispose();
     }
 
-    public sealed class Recorded(IStore inner) : IStore
+    public sealed class Recorded : CommitStore
     {
         public Action<Take>? Taken { get; set; }
         public ConcurrentQueue<DecisionRow> Decisions { get; } = new();
 
-        public void Commit(Changes changes)
+        public override void Commit(Changes changes)
         {
-            inner.Commit(changes);
+            base.Commit(changes);
             foreach (var decision in changes.Decisions) Decisions.Enqueue(decision);
             foreach (var take in changes.Taken) Taken?.Invoke(take);
         }
-
-        public Loaded Load() => inner.Load();
-        public Stored? Get(long seq) => inner.Get(seq);
-        public void Dispose() => inner.Dispose();
     }
 }

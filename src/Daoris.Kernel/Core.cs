@@ -73,7 +73,7 @@ public sealed class State
         foreach (var a in l.Consumers) s.Consumers[a.Id] = a;
         foreach (var g in l.Groups) s.Groups[g.Name] = g;
         foreach (var r in l.Requests) s.Requests[r.Seq] = r;
-        s.Restore(l, s.Groups.Values);
+        s.Restore(s.Groups.Values, l.Admitted, l.Rows);
         s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
         foreach (var (w, approved) in l.Waiting)
@@ -85,23 +85,17 @@ public sealed class State
         return s;
     }
 
-    void Restore(Loaded l, IEnumerable<Group> groups)
+    internal void Restore(IEnumerable<Group> groups, IReadOnlyList<(long Pos, long Seq, string Kind)> admitted,
+        IReadOnlyList<(string Group, long Pos, Row Row)> givenBack)
     {
         foreach (var group in groups)
         {
-            var fresh = l.Admitted.Where(a => a.Pos > group.Cursor && group.Reads(a.Kind)).Select(a => (a.Pos, Row: new Row(a.Seq)));
-            var back = l.Rows.Where(r => r.Group == group.Name).Select(r => (r.Pos, r.Row));
+            var fresh = admitted.Where(a => a.Pos > group.Cursor && group.Reads(a.Kind)).Select(a => (a.Pos, Row: new Row(a.Seq)));
+            var back = givenBack.Where(r => r.Group == group.Name).Select(r => (r.Pos, r.Row));
             var rows = fresh.Concat(back).ToImmutableSortedDictionary(r => r.Pos, r => r.Row);
             var at = new Reading(group.Name);
             Readings = rows.IsEmpty ? Readings.Remove(at) : Readings.SetItem(at, rows);
         }
-    }
-
-    /// <summary>Once the batch that reset the cursors is in the record, its own broadcasts are in the same reading as the earlier ones.</summary>
-    internal void Replay(Loaded l)
-    {
-        Restore(l, Replaying.Select(name => Groups[name]));
-        Replaying.Clear();
     }
 
     internal ImmutableSortedDictionary<long, Row> Rows(Reading at) => Readings.GetValueOrDefault(at) ?? ImmutableSortedDictionary<long, Row>.Empty;

@@ -570,6 +570,7 @@ public sealed class MicrokernelTests
         public bool Refuse, RefuseLoad, RefuseGet;
         public int Refused => Volatile.Read(ref refused);
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
+        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) => inner.Broadcasts(watches);
         public void Commit(Changes changes)
         {
             if (Refuse)

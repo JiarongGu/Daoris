@@ -26,18 +26,18 @@ sealed class Bench
 
     public long Tester { get; private set; }
 
-    Loaded Load()
+    void WithRecord(Action<IStore> read)
     {
         using var store = new SqliteStore(":memory:");
         store.Commit(All);
-        return store.Load();
+        read(store);
     }
 
     /// <summary>A run begins on what the record holds, what memory alone kept gone: the last one's consumers end, the charter's are made afresh, and the new
     /// tester (its first member) joins `asks`.</summary>
     public Changes Reopen(Charter? charter = null)
     {
-        S = State.From(Load());
+        WithRecord(store => S = State.From(store.Load()));
         var open = Core.Open(S, charter ?? Charter, FakeClock.Lease, Now);
         All.Add(open);
         Tester = S.Members.First();
@@ -56,7 +56,7 @@ sealed class Bench
     {
         var steps = batch.Select(c => Core.Step(S, c, Now)).ToList();
         foreach (var step in steps) All.Add(step.Changes);
-        if (S.Replaying.Count > 0) S.Replay(Load());
+        if (S.Replaying.Count > 0) WithRecord(store => Microkernel.Replay(S, store));
         return steps[^1];
     }
 

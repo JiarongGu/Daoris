@@ -772,7 +772,7 @@ public sealed class HalServiceTests
         }
 
         public FakeClock Clock { get; } = new();
-        public Counted Store { get; } = new(new SqliteStore(":memory:"));
+        public Counted Store { get; } = new();
         public IFiles Files { get; }
         public Handle Tester { get; private set; }
         public HalClient Hal { get; private set; } = null!;
@@ -891,7 +891,7 @@ public sealed class HalServiceTests
 
     /// <summary>The record, counting the rows (messages and decisions) and the commits it wrote, telling a test once a commit it names is in, and refusing
     /// the next commit when told.</summary>
-    sealed class Counted(IStore inner) : IStore
+    sealed class Counted : CommitStore
     {
         readonly Lock gate = new();
         readonly List<(Func<Changes, bool> Which, TaskCompletionSource In)> awaited = [];
@@ -914,10 +914,10 @@ public sealed class HalServiceTests
         /// <summary>The next commit is refused, as a full disk refuses it.</summary>
         public void RefuseNext() => Volatile.Write(ref refuse, 1);
 
-        public void Commit(Changes changes)
+        public override void Commit(Changes changes)
         {
             if (Interlocked.Exchange(ref refuse, 0) == 1) throw new IOException("the disk is full");
-            inner.Commit(changes);
+            base.Commit(changes);
             lock (gate)
             {
                 count = (count.Rows + changes.Messages.Count + changes.Decisions.Count, count.Commits + 1);
@@ -928,9 +928,5 @@ public sealed class HalServiceTests
                 }
             }
         }
-
-        public Loaded Load() => inner.Load();
-        public Stored? Get(long seq) => inner.Get(seq);
-        public void Dispose() => inner.Dispose();
     }
 }
