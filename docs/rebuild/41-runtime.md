@@ -299,8 +299,8 @@ dies, stalls, hits a limit or speaks out of form).
      opening and mark as in slice 5),
      `turn.started@1` (the input's entry), `act.intent@1`, `act.outcome@1`, `turn.ended@1` (what ran, why),
      `session.closed@1` (the result, or `failed` and why) and `run.closed@1` (why).
-   - The fold keeps the role, the place, the cast asked and the resume mark, and a later `session.opened` takes its
-     attempt and its consumer onto the session already there, which keeps its entries, its runs and its turns.
+   - The fold keeps the role, the place, the cast asked and every run opening. A later `session.opened` gives
+     the same session its new attempt and consumer. Its entries, runs and turns stay with it.
    - Once prepared, a session is always released. A failure ends it inside its own life as `session.closed` with
      `failed` and the sentence: a cast with no provider, a provider no driver serves, a refused prepare (which leaves
      nothing to release), a run that reports work before Ready, a call that throws. A run the runtime closes itself is
@@ -489,7 +489,8 @@ dies, stalls, hits a limit or speaks out of form).
    that the interface is proven before it grows.
 7. **Questions, queues and waits:** `ask`, taking between turns, parking and waking.
 8. **Helpers and the tree.**
-9. **Compaction.** Its two steps without a model come first, then the summary run.
+9. **Compaction.** Its two steps without a model come first, then the summary run. A span will carry its
+   replacement entry when compaction replaces that part of the window.
 10. **Limits and accounts:** wait, then move; usage as folds; `OnLimit` in the settings. Prepare then takes the cast
     asked: configuration sets the consumer's `provider` from the settings' cast, while a start's cast may name another,
     and nothing reads it before this slice. With that, the runtime's merge of the two casts goes.

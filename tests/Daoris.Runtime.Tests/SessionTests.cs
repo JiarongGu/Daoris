@@ -57,7 +57,7 @@ public sealed class SessionTests
             "asked" => session.Asked?.Provider,
             "state" => session.State.ToString(),
             "resident" => session.Resident.ToString(),
-            "mark" => session.Mark,
+            "mark" => session.Runs[^1].Mark,
             "result" => session.Result,
             "attempt" => session.Attempt.ToString(),
             "consumer" => session.Consumer.ToString(),

@@ -10,7 +10,7 @@ public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, D
 public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent);
 
 /// <summary>A session as the fold of the facts written about it: its attempt and the consumer configuration opened for it, its role, its place and the cast
-/// its start asked, its state and why, whether a run of it is resident and the mark its run was opened with, its entries and those waiting as a turn's input,
+/// its start asked, its state and why, whether a run of it is resident, each opening, its entries and those waiting as a turn's input,
 /// oldest first, its run, its turn and whether that turn is running, the acts it proposed that have no outcome yet, and the result it handed back.</summary>
 public sealed record Session(string Id)
 {
@@ -26,7 +26,6 @@ public sealed record Session(string Id)
     public bool Resident { get; init; }
     public int? Limit { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
-    public string? Mark => Runs.LastOrDefault()?.Mark;
     public ImmutableList<Entry> Entries { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
     public int Run { get; init; }
@@ -101,7 +100,7 @@ public sealed record Session(string Id)
         };
     }
 
-    internal Window Assemble(IEnumerable<EntrySpan>? marked = null) =>
+    public Window Assemble(IEnumerable<EntrySpan>? marked = null) =>
         Window.Assemble(Entries, [.. EntrySpan.BeforeTurn(Entries.Count, Waiting, marked)], Limit);
 
     internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
