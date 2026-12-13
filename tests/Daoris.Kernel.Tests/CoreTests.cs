@@ -81,17 +81,19 @@ public sealed class CoreTests
         {
             var b = new Bench();
             var (a, c) = (b.Start(), b.Start());
-            var sent = b.Send(a, Note(c));
+            var sent = b.Step(new Command.Send(a, Note(c), Call: true)).Sent!;
             var ask = b.Asks.Single();
             var shown = JsonNode.Parse(ask.Message.Body)!;
             Assert.Equal((Verdict.Held, (long?)null, (long?)sent.Seq, "note@1", a),
                 (sent.Verdict, ask.Message.About, ask.Message.Re, (string?)shown["kind"], (long)shown["from"]!));
             Assert.Equal([$"@{a}"], Asked(ask));   // a broadcast, re the held message, showing the act and the level nothing allowed
             Assert.Empty(b.Unread(c));
-            b.Answer(b.Tester, ask.Seq, answer);
+            const string reason = "finish the checks first";
+            b.Reply(b.Tester, ask.Seq, Said(answer) with { Text = reason });
             var refused = answer == "refuse";
-            Assert.Equal((refused ? "refused" : "released", refused ? 0 : 1, 1),
-                (b.Outcome(sent.Seq), b.Unread(c).Count(), b.Told(a, refused ? Kinds.Refused : Kinds.Released).Count()));
+            var notice = Assert.Single(b.Told(a, refused ? Kinds.Refused : Kinds.Released));
+            Assert.Equal((refused ? "refused" : "released", refused ? 0 : 1), (b.Outcome(sent.Seq), b.Unread(c).Count()));
+            Assert.Equal((refused ? reason : null, refused ? reason : null), (notice.Message.Text, Assert.Single(b.All.Answers).Reason));
             Assert.Equal([answer == "always" ? Verdict.Admitted : Verdict.Held, Verdict.Held, Verdict.Held],
                 new[] { Note(c), Note(c, "task-2"), Note(a) }.Select(m => b.Send(a, m).Verdict));   // always grants exactly the act shown, once and refuse nothing
         }
