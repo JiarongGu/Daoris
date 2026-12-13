@@ -244,11 +244,24 @@ dies, stalls, hits a limit or speaks out of form).
      `runtime.refused@1`.
    - A start carries the role and the place as prepare names them, a cast where it asks one (`provider`, `model`,
      `effort`), which replaces the settings' whole, and the brief as its body. It is answered `session.started@1`, its
-     `session` the session's id: the seq of the start itself, which the record issues once.
+     `session` the session's id: the seq of the start itself, which the record issues once. The session lives only once
+     that answer is admitted: a start withdrawn, or whose take lapsed, is neither prepared nor run.
    - Each fact is a versioned kind whose subject is the session and whose body is the fact: `session.opened@1` (the
-     attempt, the role, the place, the cast asked, the consumer), `context.entry@1` (its number, kind, text and whether
-     pinned), `run.opened@1` (the run, the provider, the mark), `turn.started@1` (the input's entry), `act.intent@1`,
-     `act.outcome@1`, `turn.ended@1` (what ran, why), `session.closed@1` (the result) and `run.closed@1` (why).
+     attempt, the role, the place, the cast the start asked, none where it asked none, and the consumer),
+     `context.entry@1` (its number, kind, text and whether pinned), `run.opened@1` (the run, the provider, the mark),
+     `turn.started@1` (the input's entry), `act.intent@1`, `act.outcome@1`, `turn.ended@1` (what ran, why),
+     `session.closed@1` (the result, or `failed` and why) and `run.closed@1` (why).
+   - The fold keeps the role, the place, the cast asked and the resume mark, and a later `session.opened` takes its
+     attempt and its consumer onto the session already there, which keeps its entries, its runs and its turns.
+   - Once prepared, a session is always released. A failure ends it inside its own life as `session.closed` with
+     `failed` and the sentence: a cast with no provider, a provider no driver serves, a refused prepare (which leaves
+     nothing to release), a run whose first report is not Ready, a call that throws. A run the runtime closes itself is
+     written `run.closed`, closed by the runtime.
+   - Each session lives on its `Life`: its run's sink, where the reports are read in order, and the token its run's
+     calls take. The runtime waits on what is reported, never on a call returning: a call that fails is read as the next
+     report, and one that stalls holds nothing up. The runtime is stopped by a token before its handle goes; each life
+     then closes its run and releases its attempt. The lives are kept by session, so slice 2's verbs reach a session
+     while its turn runs.
    - The instructions are the first entry, pinned, with no text until configuration gives a session instructions. A run
      opens from the entries before the brief, which is its first turn's input.
    - A door's act is the request `act.<door>@1`, `re` its intent, published by the session's consumer; its outcome
@@ -259,13 +272,14 @@ dies, stalls, hits a limit or speaks out of form).
      without its end.
    - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out,
      and folds as starting until `session.state` (slice 2) says it is queued.
-   - Left out of the driver interface until a slice needs them: `IMachine` and `Open`'s cancel, `Say`, `Decide`,
-     `Interrupt`, the card's other fields and the other reports.
+   - Left out of the driver interface until a slice needs them: `IMachine`, `Say`, `Decide`, `Interrupt`, the card's
+     other fields and the other reports; an act is named by the driver's own id, a text, where this note has `ActId`;
+     and `RunEnded` carries its reason alone, its exit and last lines left for slice 4's failures.
    - The runtime reads prepare's reply with `Given.FromBody`. Configuration's kinds and `Given` stay in its project,
      which the runtime references; their move into a protocol project (note 39) is a change of its own.
 2. **The person's verbs and the feed:** say, interrupt, stop, resume, `session.state` and `session.stream`.
-3. **Acts:** intent, decision through the gate, outcome. One Daoris door and one held act of the provider's own; the
-   card, with its decided and seen marks.
+3. **Acts:** the outcome as an entry, one held act of the provider's own, and the card, with its decided and seen marks.
+   The act path for Daoris's doors, intent, decision through the gate and outcome, is slice 1's, with `hand_back`.
 4. **Recovery.**
    - The kernel's group that reads from the start: a kernel slice, made first.
    - The run dies, or Daoris restarts. Acts are cut off, the session prepares again lazily, and retries follow the
@@ -276,7 +290,9 @@ dies, stalls, hits a limit or speaks out of form).
 7. **Questions, queues and waits:** `ask`, taking between turns, parking and waking.
 8. **Helpers and the tree.**
 9. **Compaction.** Its two steps without a model come first, then the summary run.
-10. **Limits and accounts:** wait, then move; usage as folds; `OnLimit` in the settings.
+10. **Limits and accounts:** wait, then move; usage as folds; `OnLimit` in the settings. Prepare then takes the cast
+    asked: configuration sets the consumer's `provider` from the settings' cast, while a start's cast may name another,
+    and nothing reads it before this slice. With that, the runtime's merge of the two casts goes.
 11. **The other drivers and restricted mode.**
 
 ## Left out, and to whom
