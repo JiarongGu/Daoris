@@ -3,7 +3,6 @@
        references the kernel and configuration, whose prepare and release it asks for each session. -->
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
-    <InternalsVisibleTo Include="Daoris.Runtime.Tests" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
   </ItemGroup>

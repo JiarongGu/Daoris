@@ -22,13 +22,19 @@ public sealed class RuntimeService
     public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
     public const string Opened = "session.opened@1", Entered = "context.entry@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
         ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1";
-    /// <summary>The door `hand_back`'s request, published by the session's consumer, its body the result; answered done.</summary>
-    public const string HandBack = "act.hand_back@1", Done = "act.done@1";
+    /// <summary>A door's service answers its act done.</summary>
+    public const string Done = "act.done@1";
+
+    /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
+    public static string Act(string door) => $"act.{door}@1";
+
+    /// <summary>The door `hand_back`'s request, its body the result.</summary>
+    public static readonly string HandBack = Act(Session.HandBack);
 
     /// <summary>Every request note 41 has the runtime take, named now, since a group's kinds never change under its name; never `session.*`, which would take
     /// the runtime's own facts.</summary>
     static readonly string[] Served = [Start, "session.resume@1", "session.stop@1", "session.interrupt@1", "session.say@1", "session.move@1",
-        "session.context@1", "runtime.drain@1", HandBack, "act.ask@1", "act.helper.start@1"];
+        "session.context@1", "runtime.drain@1", HandBack, Act("ask"), Act("helper.start")];
 
     readonly Handle handle;
     readonly Func<long, Handle> attach;
@@ -204,7 +210,7 @@ public sealed class RuntimeService
     {
         var at = Table()[id];
         var intent = await Write(new SessionFact.ActIntended(id, at.Run, at.Turn, act.Act, act.Door, act.Input)).ConfigureAwait(false);
-        var answer = await agent.CallAsync(new Message($"act.{act.Door}@1", id)
+        var answer = await agent.CallAsync(new Message(Act(act.Door), id)
         {
             Request = true, Deadline = clock.GetUtcNow() + lease, Re = intent.Seq, Body = act.Input,
         }, cancel: life.Token).ConfigureAwait(false);

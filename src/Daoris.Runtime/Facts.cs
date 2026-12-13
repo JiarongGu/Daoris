@@ -42,7 +42,8 @@ public abstract record SessionFact(string Session)
         ActEnded => RuntimeService.ActOutcome,
         TurnEnded => RuntimeService.TurnEnded,
         Closed => RuntimeService.Closed,
-        _ => RuntimeService.RunClosed,
+        RunClosed => RuntimeService.RunClosed,
+        _ => throw new InvalidOperationException($"{GetType().Name} is no fact the runtime writes"),
     };
 
     /// <summary>The fact as the runtime sends it, following from the message given where there is one.</summary>
