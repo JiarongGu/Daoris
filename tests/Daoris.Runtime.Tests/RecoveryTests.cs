@@ -144,17 +144,16 @@ public sealed class RecoveryTests
     [InlineData(false)]
     public async Task Repeated_deaths_fail_the_session_with_the_last_reason_after_the_allowed_retries(bool beforeReady)
     {
-        IRunSink? current = null;
         var last = Policy.Retries + 1;
         Report.RunEnded Fell(int run) => new($"{Scripted.Fell} in run {run}");
-        await using var rig = await Rig.Open(Policy, new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>
         {
-            current = sink;
             if (beforeReady && start.Run > 1) sink.Report(Fell(start.Run));
-        }));
+        });
+        await using var rig = await Rig.Open(Policy, driver);
         rig.Store.Wrote = m =>
         {
-            if (m.Message.Kind == TurnRan) current!.Report(Fell(Rig.Body(m)["run"]!.GetValue<int>()));
+            if (m.Message.Kind == TurnRan) driver.Current.Report(Fell(Rig.Body(m)["run"]!.GetValue<int>()));
             if (m.Message.Kind == TurnEnded && Rig.Body(m)["run"]!.GetValue<int>() == last) _ = rig.DropRuntime();
         };
         var (id, _) = await rig.Start("build it");

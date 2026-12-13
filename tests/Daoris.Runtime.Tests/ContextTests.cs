@@ -120,8 +120,10 @@ public sealed class ContextTests
         var runs = view["runs"]!.AsArray();
         Assert.Equal([(1, "cold", 1), (2, how, 3)], runs.Select(r =>
             (r!["run"]!.GetValue<int>(), r["how"]!.GetValue<string>(), r["window"]![0]!["last"]!.GetValue<int>())));
-        Assert.Equal(fill, runs[^1]!["fill"]!.GetValue<int>());
-        Assert.Equal(plain, runs[^1]!["sent"]!.AsArray().Any());
+        var reopened = runs[^1]!;
+        Assert.Equal(fill, reopened["fill"]!.GetValue<int>());
+        Assert.Equal(plain ? "plain" : "native", reopened["seeding"]!.GetValue<string>());
+        Assert.Equal(how == "warm" ? "[]" : reopened["window"]!.ToJsonString(), reopened["sent"]!.ToJsonString());
     }
 
     [Theory]
@@ -129,13 +131,13 @@ public sealed class ContextTests
     [InlineData(false)]
     public async Task A_changed_model_in_the_settings_or_on_the_card_leaves_the_previous_mark_behind(bool settingsChanged)
     {
-        var previous = new Scripted(Rig.Provider, handsBack: false, resumes: true, model: "previous");
+        var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);
+        var previous = settingsChanged ? driver : new Scripted(Rig.Provider, handsBack: false, resumes: true, model: "previous");
         var settings = JsonNode.Parse(Rig.Machine())!;
         if (settingsChanged) settings["defaults"]!["cast"]!["model"] = "asked";
         await using var first = await Rig.Open(settings.ToJsonString(), drivers: previous);
         var (id, _) = await first.Start("build it");
         await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);
         await using var rig = await first.Restart(driver);
 
         await rig.Call(Say, id, "again");
