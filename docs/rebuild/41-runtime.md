@@ -171,10 +171,10 @@ slices.
   record, since compaction changes only spans. A driver turns the provider's own compaction off, or says on its card
   that it cannot.
 - **Passing to a provider.** `RunStart.Doors` carries the descriptions configuration gave the attempt beside
-  either seed. A native driver translates `RunStart.Window` to the provider's own turns. A result names its
-  `ActId`. The fold joins the intent's class, door and input to the result before retiring the open act.
+  either seed. A native driver translates `RunStart.Window` to the provider's own turns. A result or cut-off
+  names its `ActId`. The fold joins the intent's class, door and input to either entry before retiring the act.
   A plain driver gets only the runtime's rendering in `RunStart.Plain`. Each block starts with the entry
-  kind in brackets and a newline, with a blank line between blocks. A call and its result share one block,
+  kind in brackets and a newline, with a blank line between blocks. A call and its result or cut-off share one block,
   labelled with run, turn and id so a reused id stays unambiguous. The labels leave authored text intact.
   - A cold open sends the whole window. A mark given at `Ready` covers exactly the window just seeded.
     `Life.OpenAsync` has both the card and the folded openings when the machine asks it to open. If the
@@ -483,8 +483,8 @@ dies, stalls, hits a limit or speaks out of form).
      inbox with the attempt and run numbers, so the life can still take verbs and a stale timer cannot
      reopen a stopped or resumed session. Admission applies again because another session may have its place.
 5. **Context.** Built 2026-12-14. `Session.Assemble` gives `Window.Assemble` the delivery order and keeps waiting
-   inputs separate. `Life` opens from the window or additions after a mark as described under Context. A
-   result names its act so native and plain seeds carry the call with its result. `run.opened@1` keeps
+   inputs separate. `Life` opens from the window or additions after a mark as described under Context.
+   Native and plain seeds carry the call with its result or cut-off. `run.opened@1` keeps
    ranges of entry numbers so the fold can answer `session.context@1` without copying the conversation
    at each opening. The scripted driver exercises both formats, resume across a restart and a refused mark.
 6. **The first real driver** (layer 4), in full mode, on the contract suite with recorded output. It is built here so

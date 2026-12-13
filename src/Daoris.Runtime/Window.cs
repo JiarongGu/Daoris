@@ -55,6 +55,7 @@ public sealed class Window
         if (entry.Act is not { } act || entry.Call is not { } call) return $"[{entry.Kind}]\n{text}";
         var id = $"{act.Run}/{act.Turn}/{act.Id}";
         var name = call.Door ?? call.Class.ToString().ToLowerInvariant();
-        return $"[call {id} {name}]\n{call.Input}\n[result {id} {call.End.ToString().ToLowerInvariant()}]\n{text}";
+        var outcome = call.End is { } end ? $"result {id} {end.ToString().ToLowerInvariant()}" : $"cutoff {id}";
+        return $"[call {id} {name}]\n{call.Input}\n[{outcome}]\n{text}";
     }
 }

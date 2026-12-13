@@ -29,7 +29,7 @@ public sealed class RecoveryTests
         driver.Current.Report(new Report.Partial("unfinished"));
         await first.Until(m => Rig.Written(Streamed, id)(m) && Rig.Body(m)["text"]!.GetValue<string>() == "unfinished");
 
-        var next = door ? new Scripted(Rig.Provider, handsBack: false) : driver;
+        var next = door ? new Scripted(Rig.Provider, handsBack: false, plain: true) : driver;
         await using var again = await first.Restart(next);
 
         var lost = again.Record().Single(Rig.Written(RunClosed, id));
@@ -44,8 +44,17 @@ public sealed class RecoveryTests
         Assert.DoesNotContain(record, Rig.Written(ActOutcome, id).Invoke);
         Assert.Equal([1, 2], record.Where(Rig.Written(Opened, id)).Select(m => Rig.Body(m)["attempt"]!.GetValue<int>()));
         Assert.Equal("continue", next.Turns.Last().Input.Kind);
-        if (door) Assert.Single(record, Rig.Written(Act("build"), id).Invoke);
-        else Assert.Single(driver.Happened);
+        var start = next.Starts.Last();
+        if (door)
+        {
+            Assert.Single(record, Rig.Written(Act("build"), id).Invoke);
+            Assert.Contains($"[call 1/1/a build]\nbuild it\n[cutoff 1/1/a]\n{Machine.CutOffNote}", start.Plain);
+        }
+        else
+        {
+            var note = start.Window[^1];
+            Assert.Equal((Assert.Single(driver.Happened), "Run it"), (note.Act, note.Call?.Input));
+        }
     }
 
     [Fact]

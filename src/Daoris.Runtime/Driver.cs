@@ -74,9 +74,10 @@ public sealed class MarkRefusedException : Exception;
 /// <summary>An act's run, turn and the driver's id within that turn. The driver may reuse the id in another turn.</summary>
 public sealed record ActId(int Run, int Turn, string Id);
 
-public sealed record Call(ActClass Class, string? Door, string Input, ActEnd End);
+/// <summary>The operation paired with its result or cut-off note. Only a result has a known end.</summary>
+public sealed record Call(ActClass Class, string? Door, string Input, ActEnd? End);
 
-/// <summary>One entry of a session's context, numbered in its order: its kind (`instructions` or `brief`, each pinned, the agent's `text`, the person's
+/// <summary>One entry of a session's context, numbered when written: its kind (`instructions` or `brief`, each pinned, the agent's `text`, the person's
 /// `message`, unfinished `partial` text, the runtime's `continue`, an act's `result`, or the note an act `cutoff` leaves) and its text. A large result holds its
 /// head and where the whole is kept under Daoris's home or why it could not be kept.</summary>
 public sealed record Entry(int N, string Kind, string Text, string? Kept = null, string? NotKept = null, int? Tokens = null, ActId? Act = null)

@@ -63,8 +63,8 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.TurnRan r) => s with { Ran = r.Ran },
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
-        ({ } s, SessionFact.ActEnded o) => s.Settled(o),
-        ({ } s, SessionFact.CutOff c) => s.Enter(c.Note) with { Open = s.Open.Remove(c.Act) },
+        ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End),
+        ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
         ({ } s, SessionFact.TurnEnded t) => s with
         {
             Turning = false, Ran = null, Fragments = [], Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0, PendingFailure = t.Failed,
@@ -100,14 +100,14 @@ public sealed record Session(string Id)
         };
     }
 
-    Session Settled(SessionFact.ActEnded outcome)
+    Session Settled(ActId act, Entry entry, ActEnd? end)
     {
-        var intent = Open[outcome.Act].Intent;
-        var result = outcome.Result with { Call = new(intent.Class, intent.Door, intent.Input, outcome.End) };
-        return Enter(result) with
+        var intent = Open[act].Intent;
+        var call = new Call(intent.Class, intent.Door, intent.Input, end);
+        return Enter(entry with { Act = act, Call = call }) with
         {
-            Open = Open.Remove(outcome.Act),
-            Result = outcome.End == ActEnd.Done && intent.Door == HandBack ? intent.Input : Result,
+            Open = Open.Remove(act),
+            Result = end == ActEnd.Done && intent.Door == HandBack ? intent.Input : Result,
         };
     }
 
