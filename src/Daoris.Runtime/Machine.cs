@@ -47,6 +47,7 @@ public abstract record Do
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close : Do;
+    public sealed record Leave : Do;
     public sealed record Release : Do;
     public sealed record Answer : Do;
     public sealed record Refuse(string Why) : Do;
@@ -81,6 +82,7 @@ public static class Machine
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
+        ({ } at, Input.Published p) => Published(at, p.Act, p.Answer),
         ({ State: Failed }, _) => Nothing,
         ({ State: Done }, Input.Failed) => Nothing,
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
@@ -91,7 +93,6 @@ public static class Machine
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
-        ({ } at, Input.Published p) => Published(at, p.Act, p.Answer),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => Outcome(at, d.Act, ActEnd.Done, d.Result),
         ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
@@ -120,7 +121,7 @@ public static class Machine
     /// <summary>A fact, then what follows from it. A turn that ends with a result handed back closes the session, a stop in hand refused since the hand-back
     /// won; one that ends while the session is stopped closes its run. A session between turns, its run opened, its turn ended or a message said while it
     /// waits, starts its next turn from its oldest input waiting, or waits on the person; an interrupt in hand is answered at its turn's end. A run that
-    /// closes cuts off each act still open; as its session stopped it releases the attempt, the stop then answered, and as it is done releases it; one that
+    /// closes cuts off the provider's open acts and releases the attempt once its doors have answered, the stop then answered. A run that
     /// closes on its own fails the session. An act's intent the card calls decided is published for the gate; one it only sees is not. A session working
     /// while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
     static Step Then(Session s, Verb? held, SessionFact fact)
@@ -132,7 +133,7 @@ public static class Machine
             (_, SessionFact.TurnEnded) when after.Result is { } result => Write(s, [fact, new SessionFact.Closed(s.Id, result)], Done, [new Do.Close(),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : answering]),
             (Stopped, SessionFact.TurnEnded) => new([fact], [new Do.Close()]),
-            (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)], [new Do.Release(), .. Answered(held is Verb.Stop)]),
+            (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)], [.. Release(s, held is Verb.Stop)]),
             (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(s, after), i.Caught == Catch.Decided ? [new Do.Publish(i)] : []),
             (_, SessionFact.CutOff) => Write(s, [fact], Acted(s, after), []),
@@ -168,7 +169,9 @@ public static class Machine
     static Step Outcome(Session s, ActId act, ActEnd end, string text, params Do[] then)
     {
         var fact = new SessionFact.ActEnded(s.Id, act, end, new Entry(s.Entries.Count + 1, Entry.ActResult, text));
-        return Write(s, [fact], Acted(s, Session.Fold(s, fact)), then);
+        var after = Session.Fold(s, fact);
+        if (!after.Resident && after.Open.IsEmpty) then = Release(after, after.State == Stopped);
+        return Write(s, [fact], Acted(s, after), then);
     }
 
     /// <summary>The state an act's intent or outcome leaves: working, an act open, is acting, and acting, none open, working; any other state stays.</summary>
@@ -186,15 +189,16 @@ public static class Machine
         if (!s.Resident) yield break;
         yield return report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime");
         var offset = 0;
-        foreach (var act in s.Open.Keys.OrderBy(a => a.Turn).ThenBy(a => a.Id, StringComparer.Ordinal))
+        foreach (var act in s.Open.Values.Where(i => i.Door is null).Select(i => i.Act).OrderBy(a => a.Turn).ThenBy(a => a.Id, StringComparer.Ordinal))
             yield return Cut(s, act, offset++);
     }
 
-    /// <summary>A session that fails, after the fact given where one came first: its run, where it has one, told closed by the runtime and closed, each act
-    /// still open cut off; the session closed with its reason and its state failed; its attempt released, and the verb in hand refused.</summary>
+    /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
+    static Do[] Release(Session s, bool stop) => s.Open.Values.Any(i => i.Door is not null) ? [new Do.Leave()] : [new Do.Release(), .. Answered(stop)];
+
     static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null) => new(
         [.. Closed(s, report), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
-        [new Do.Close(), new Do.Release(), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
+        [new Do.Close(), .. Release(s, false), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>
     static Step Write(Session s, SessionFact[] facts, SessionState next, Do[] then) =>

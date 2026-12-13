@@ -268,7 +268,7 @@ public sealed class RuntimeService
                 break;
             case Do.Publish p:
                 var (publishing, agent, act) = (life.Current!, life.Agent!, Publication(id, p.Intent, seqs[p.Intent]));
-                publishing.Await(async ct => new Input.Published(p.Intent.Act, await agent.CallAsync(act, cancel: ct).ConfigureAwait(false)));
+                publishing.Await(async ct => new Input.Published(p.Intent.Act, await agent.CallAsync(act, cancel: act.Request ? life.Token : ct).ConfigureAwait(false)));
                 break;
             case Do.Decide d:
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
@@ -279,6 +279,9 @@ public sealed class RuntimeService
             case Do.Close when life.Current is { } closing:
                 life.Current = null;
                 await closing.CloseAsync().ConfigureAwait(false);
+                break;
+            case Do.Leave:
+                Leave(life);
                 break;
             case Do.Release when life.Agent is { } releasing:
                 Leave(life);
@@ -313,7 +316,7 @@ public sealed class RuntimeService
 
     /// <summary>An act as the session's consumer publishes it for the gate to judge, following from its intent: for one of Daoris's doors the door's request,
     /// which the door's service takes; for one of the provider's own the message of its class, which nobody takes. Its answer is waited for beside the
-    /// session's verbs, a person's among them, and the run's close withdraws it.</summary>
+    /// session's verbs. A door's request lives with the attempt, the provider's own with the run.</summary>
     Message Publication(string id, SessionFact.ActIntended intent, long seq) => intent.Door is { } door
         ? new Message(Act(door), id) { Request = true, Deadline = clock.GetUtcNow() + lease, Re = seq, Body = intent.Input }
         : new Message(Own(intent.Class), id) { Re = seq, Body = intent.Input };
