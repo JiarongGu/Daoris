@@ -4,11 +4,19 @@ using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
-/// <summary>Configuration declares the kind and rule. The service supplies what the agent sees and what the request takes.</summary>
-public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Description, JsonElement InputSchema)
+/// <summary>Configuration declares the kind and rule. The runtime writes the description and names the text field.</summary>
+public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Description, string InputField)
 {
-    static readonly JsonElement Result = Text("result");
-    static readonly JsonElement Input = Text("input");
+    public JsonElement InputSchema => Text(InputField);
+
+    /// <summary>The driver puts this text in ActProposed.Input. The same text is the request body.</summary>
+    public string ReadInput(JsonElement arguments)
+    {
+        if (arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(InputField, out var field)
+            && field.ValueKind == JsonValueKind.String)
+            return field.GetString()!;
+        throw new JsonException($"the call to {Kind} needs a string in {InputField}");
+    }
 
     internal static ImmutableSortedDictionary<string, RunDoor> Offered(Given given)
     {
@@ -24,9 +32,9 @@ public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Descripti
     public static RunDoor Of(string name, Door door)
     {
         if (name == Session.HandBack)
-            return new(door.Kind, door.Is, door.Cell, "End the session and hand back the result.", Result);
+            return new(door.Kind, door.Is, door.Cell, "End the session and hand back the result.", "result");
 
-        return new(door.Kind, door.Is, door.Cell, $"Send a text request to {name}.", Input);
+        return new(door.Kind, door.Is, door.Cell, $"Send a text request to {name}.", "input");
     }
 
     static JsonElement Text(string field) => JsonSerializer.SerializeToElement(new

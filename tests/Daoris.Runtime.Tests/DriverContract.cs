@@ -8,6 +8,7 @@ namespace Daoris.Runtime.Tests;
 /// <summary>The observations come from the provider side, independently of what the driver reports.</summary>
 public abstract class DriverContract : IRunSink
 {
+    public const string HandBackResult = "built, and the checks pass";
     public enum Scene { Acts, Interrupt, Broken, RefusedMark, Restricted }
     protected sealed record Trial(IDriver Driver, IMachine Machine, Func<IEnumerable<string>> Doors, Func<IEnumerable<ActId>> Happened,
         Func<string?> Refusal, Func<int> Launches);
@@ -89,6 +90,7 @@ public abstract class DriverContract : IRunSink
             if (report is Report.Text or Report.Thought or Report.Partial or Report.Ran or Report.Usage or Report.Fill) continue;
             if (report is Report.ActDone end) { done.Add(end.Act); continue; }
             var act = Assert.IsType<Report.ActProposed>(report);
+            if (door) Assert.Equal(HandBackResult, act.Input);
             Assert.Equal((of, 1, 1, door ? Session.HandBack : null), (act.Class, act.Act.Run, act.Act.Turn, act.Door));
             ids.Add(act.Act);
             if (caught == Catch.Seen) continue;

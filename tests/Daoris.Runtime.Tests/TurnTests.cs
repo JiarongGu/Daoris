@@ -239,6 +239,7 @@ public sealed class TurnTests
         var decided = rig.Store.Decisions.GroupBy(d => d.Seq).Select(d => d.First()).Where(d => d.Seq == intent.Seq || d.Seq == act.Seq || d.Seq == outcome.Seq).ToList();
         Assert.Equal([intent.Seq, act.Seq, outcome.Seq], decided.Select(d => d.Seq));
         Assert.Equal((consumer, "allowed"), (act.From, decided[1].Outcome));
+        Assert.Equal(Scripted.Result, act.Message.Body);
         Assert.Equal((intent.Seq, act.Seq), (act.Message.Re, outcome.Message.Re));
     }
 

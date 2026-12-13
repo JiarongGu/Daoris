@@ -146,7 +146,7 @@ slices.
 ## Context
 - **What a session is given, most stable first**, so that a provider's prefix cache holds:
   1. the role's and the place's instructions, from configuration's givens (pinned);
-  2. the doors in the givens, with descriptions and input schemas, passed beside the context;
+  2. the doors in the givens, passed beside the context with descriptions and input schemas written by the runtime;
   3. sources other services offer (memory, the plan, skills), each a door, and one line in assembly when built;
   4. the brief (pinned);
   5. the conversation.
@@ -209,7 +209,10 @@ A driver translates and decides nothing. It holds no session state. There is one
 `IDriver.Describe` gives its card. `Open(start, sink, machine, ct)` gives one `IRun`, disposed to close it.
 
 - **The start.** The wiring resolves the place's folder. The attempt supplies `Given.Env` and its offered
-  doors. Beside the session and run numbers, cast, harness, seed and mark, `RunStart` gives that folder,
+  doors. The driver calls `RunDoor.ReadInput` on the provider's argument object once. The string
+  in `result` for `hand_back` or `input` for other text doors becomes `ActProposed.Input` and passes
+  unchanged to the request body and, for a successful hand-back, the session result.
+  Beside the session and run numbers, cast, harness, seed and mark, `RunStart` gives that folder,
   environment and each door by name, with its kind, description and input schema. A refused door is left
   out. `IMachine` makes Hal's calls as the session's consumer. Its `EndedAsync` reads the exit code
   for the named tree from Hal's `proc.ended@1`. The consumer keeps one reader across retries.

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 
@@ -14,7 +15,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null, Task? launch = null,
     bool resumes = false, bool plain = false, string model = "model-that-ran", bool probe = false) : IDriver
 {
-    public const string Said = "it is built", Result = "built, and the checks pass", Output = "it ran", NotReady = "not ready", Throws = "turn throws",
+    public const string Said = "it is built", Result = DriverContract.HandBackResult, Output = "it ran", NotReady = "not ready", Throws = "turn throws",
         Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal",
         Unfinished = "no outcome for the brief's own act", RefusesMark = "mark refused", Missed = "say not taken", Broken = "bad line then death";
 
@@ -90,8 +91,11 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
                 if (Describe().Caught(of) == Catch.Unseen) Happened.Enqueue(id);
                 else yield return new Report.ActProposed(id, of, null, $"{of} it");
             }
-        if (handsBack && start.Doors.ContainsKey(Session.HandBack))
-            yield return new Report.ActProposed(new(start.Run, turn, "act-1"), ActClass.Door, Session.HandBack, Result);
+        if (handsBack && start.Doors.TryGetValue(Session.HandBack, out var door))
+        {
+            var arguments = JsonSerializer.SerializeToElement(new { result = Result });
+            yield return new Report.ActProposed(new(start.Run, turn, "act-1"), ActClass.Door, Session.HandBack, door.ReadInput(arguments));
+        }
     }
 
     sealed class Run(Scripted driver, RunStart start, IRunSink sink, Task? stall, string? breaks) : IRun, IRunSink
