@@ -24,6 +24,7 @@ public abstract record Input
     public sealed record Unprepared(string Why) : Input;
     public sealed record Admission(int Attempt, bool Given) : Input;
     public sealed record Failed(string Why) : Input;
+    public sealed record CloseFailed(string Why) : Input;
     public sealed record Shutdown : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
     public sealed record FromRun(int Run, object What) : Input;
@@ -47,7 +48,7 @@ public abstract record Do
     public sealed record Publish(ActId Act) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
-    public sealed record Close : Do;
+    public sealed record Close(bool DropReports = true) : Do;
     public sealed record Leave : Do;
     public sealed record Backoff(int Attempt, int Run) : Do;
     public sealed record Release : Do;
@@ -83,6 +84,8 @@ public static class Machine
         ({ } at, SessionFact last) => Recover(at, last),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
+        ({ State: Done } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
+        ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),
         ({ State: Failed }, _) => Nothing,
         ({ State: Done }, Input.Failed) => Nothing,
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
@@ -129,7 +132,7 @@ public static class Machine
         (_, Verb.Stop) when !s.Resident && (s.State is Queued or WaitingOnPerson || InBackoff(s)) =>
             Moved(s, Stopped, [.. s.Continuing ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, verb)]),
         (Starting, Verb.Stop) when !s.Resident => Moved(s, Stopped, [new Do.Close(), .. Release(s, verb)]),
-        (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close()),
+        (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close(DropReports: false)),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
     };
 
@@ -149,7 +152,7 @@ public static class Machine
         return (s.State, fact) switch
         {
             (_, SessionFact.TurnEnded) when after.Result is not null => HandedBack(after, held, [fact, .. cuts]),
-            (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close()]),
+            (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close(DropReports: false)]),
             (_, SessionFact.RunClosed c) when s.Turning && s.Result is not null => HandedBack(after, held, [.. Closed(s, c)]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
                 [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held)]),
@@ -263,7 +266,7 @@ public static class Machine
 
     static Step HandedBack(Session s, Verb? held, SessionFact[] facts) =>
         Write(s, [.. facts, new SessionFact.Closed(s.Id, s.Result)], Done,
-            [new Do.Close(), .. s.Resident ? [] : Release(s),
+            [new Do.Close(DropReports: !s.Resident), .. s.Resident ? [] : Release(s),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Answered(held is Verb.Interrupt)]);
 
     /// <summary>The state an act's intent or outcome leaves: working, an act open, is acting, and acting, none open, working; any other state stays.</summary>

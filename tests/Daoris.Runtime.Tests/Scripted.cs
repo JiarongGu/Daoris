@@ -19,6 +19,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         Unfinished = "no outcome for the brief's own act", RefusesMark = "mark refused", Missed = "say not taken", Broken = "bad line then death";
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
+    public const string CloseThrows = "close throws";
 
     /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
     public Report.Ran Ran { get; } = new(provider, "account", model, "high");
@@ -173,6 +174,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
         public ValueTask DisposeAsync()
         {
+            if (breaks == CloseThrows) throw new InvalidOperationException(Fell);
             if (!Ended) Report(new Report.RunEnded("closed", Exit));
             return ValueTask.CompletedTask;
         }

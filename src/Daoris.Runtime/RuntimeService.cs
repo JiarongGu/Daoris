@@ -355,9 +355,14 @@ public sealed class RuntimeService
             case Do.Result r:
                 life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
                 break;
-            case Do.Close when life.Current is { } closing:
-                if (!Table()[id].Resident) life.Current = null;
-                await closing.CloseAsync().ConfigureAwait(false);
+            case Do.Close close when life.Current is { } closing:
+                if (close.DropReports) life.Current = null;
+                try { await closing.CloseAsync().ConfigureAwait(false); }
+                catch (Exception error)
+                {
+                    life.Current = null;
+                    if (!close.DropReports) await StepAsync(id, life, new Input.CloseFailed(error.Message)).ConfigureAwait(false);
+                }
                 break;
             case Do.Leave:
                 life.Current = null;

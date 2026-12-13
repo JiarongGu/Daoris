@@ -24,7 +24,7 @@ public sealed class MachineTests
     [InlineData("Working", "interrupt", "Working", "/ interrupt:1")]
     [InlineData("WaitingOnPerson", "interrupt", "WaitingOnPerson", "/ refuse: no turn of it is running")]
     [InlineData("Working", "stop", "Stopped", "session.state / interrupt:1 bounded")]
-    [InlineData("WaitingOnPerson", "stop", "Stopped", "session.state / close")]
+    [InlineData("WaitingOnPerson", "stop", "Stopped", "session.state / close listen")]
     [InlineData("Queued", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Starting", "stop", "Stopped", "session.state / close release answer")]
     [InlineData("Starting after-cut", "stop", "Stopped", "session.state / release answer")]
@@ -69,12 +69,12 @@ public sealed class MachineTests
     [InlineData("Starting handed-back after-cut", "lost", "Done", "session.closed session.state /")]
     [InlineData("Working second-run a-open", "outcome", "Working", "act.outcome:done /")]
     [InlineData("Acting o-open holding-interrupt", "fault", "Failed", "turn.ended run.closed act.cutoff session.closed session.state / close release refuse: it failed")]
-    [InlineData("Working handed-back", "turn ended", "Done", "turn.ended session.closed session.state / close")]
-    [InlineData("Stopped handed-back holding-stop", "turn ended", "Done", "turn.ended session.closed session.state / close refuse: it has already handed back")]
+    [InlineData("Working handed-back", "turn ended", "Done", "turn.ended session.closed session.state / close listen")]
+    [InlineData("Stopped handed-back holding-stop", "turn ended", "Done", "turn.ended session.closed session.state / close listen refuse: it has already handed back")]
     [InlineData("Working waiting holding-interrupt", "turn ended", "Working", "turn.ended turn.started:2 / turn:2 answer")]
     [InlineData("Working holding-interrupt", "turn ended", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
-    [InlineData("Stopped waiting holding-stop", "turn ended", "Stopped", "turn.ended / close")]
+    [InlineData("Stopped waiting holding-stop", "turn ended", "Stopped", "turn.ended / close listen")]
     [InlineData("Stopped holding-stop", "run closed", "Stopped", "run.closed / release answer")]
     [InlineData("Done", "run closed", "Done", "run.closed / release")]
     [InlineData("WaitingOnPerson", "run closed", "Failed", "run.closed session.closed session.state / close release")]
@@ -88,7 +88,7 @@ public sealed class MachineTests
     [InlineData("Starting continuing", "run opened", "Working", "run.opened turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson cold", "say", "WaitingOnPerson", "context.entry / answer prepare:2")]
     [InlineData("Working second-run", "fault", "Working", "/")]
-    [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended / close")]
+    [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended / close listen")]
     [InlineData("Stopped holding-stop", "overdue", "Stopped", "/")]
     public void Each_input_takes_a_session_from_its_state_to_the_next_writing_and_carrying_out_what_its_row_says(string state, string happened, string next,
         string written)
@@ -167,6 +167,7 @@ public sealed class MachineTests
     static string Word(Do action) => action switch
     {
         Do.Prepare p => $"prepare:{p.Attempt}",
+        Do.Close { DropReports: false } => "close listen",
         Do.Backoff b => $"backoff:{b.Attempt},{b.Run}",
         Do.Turn t => $"turn:{t.Input.N}",
         Do.Say s => $"say:{s.Running}",

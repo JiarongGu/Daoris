@@ -391,7 +391,10 @@ dies, stalls, hits a limit or speaks out of form).
      `Machine.On` again on that step's last fact.
    - The runtime reads a run's reports and call failures by run number until `run.closed`, even after closing the
      driver and cancelling the run's token. With no turn running it writes an intent and cuts it off at once, even
-     for a door, since nothing was asked. After `run.closed` it passes that run's reports and faults by. A run's
+     for a door, since nothing was asked. The machine tells the life to drop reports on close when it
+     has already settled the run. A throwing close detaches the run. Where the machine still expected
+     its end, the error fails a stop or closes an already completed session's run. Either way the place
+     is released. A run's
      first report is Ready unless it dies first. A death mid-turn or during a retry launch follows slice 4's
      retry policy. A death during the initial launch fails the session with the run's reason.
      An unexpected end between turns still fails the session.

@@ -74,6 +74,21 @@ public sealed class VerbTests
     }
 
     [Fact]
+    public async Task A_throwing_close_fails_the_stop_and_releases_the_place()
+    {
+        var driver = new Scripted("held", breaks: Scripted.CloseThrows, handsBack: false);
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
+        var (id, _) = await rig.Start("first", new Cast("held"));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (next, _) = await rig.Start("next");
+        await rig.Until(Rig.Became(next, SessionState.Queued));
+
+        Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        var read = await rig.Until(Rig.Became(next, SessionState.Done));
+        Assert.Contains(read, Rig.Became(id, SessionState.Failed).Invoke);
+    }
+
+    [Fact]
     public async Task A_verb_held_past_its_lease_keeps_its_take_renewed()
     {
         var deaf = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
