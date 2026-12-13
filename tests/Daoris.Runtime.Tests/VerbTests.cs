@@ -64,11 +64,11 @@ public sealed class VerbTests
         for (var i = 0; i < 3; i++)   // a lease and a half, half at a time, what fell due decided by the kernel before the next
         {
             rig.Clock.Now += FakeClock.Lease / 2;
-            await rig.Tick();
+            await rig.Window.SendAdmittedAsync(new Message("window.tick@1", "work"));
         }
 
         var asked = rig.Record().Last(m => m.Message.Kind == Interrupt).Seq;
-        Assert.DoesNotContain(rig.Decisions, d => d.Seq == asked && d.Outcome == "interrupted");
+        Assert.DoesNotContain(rig.Store.Decisions, d => d.Seq == asked && d.Outcome == "interrupted");
     }
 
     [Fact]

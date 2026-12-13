@@ -27,7 +27,13 @@ public sealed class TurnTests
     {
         await using var rig = await Rig.Open();
 
-        Assert.Equal(Kinds.Ended, (await rig.Withdrawn("build it")).Word);
+        rig.Store.Taken = take =>
+        {
+            // Queue the withdrawal before the kernel hands the runtime its take.
+            if (take.Taker == rig.Runtime) _ = rig.Window.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = $$"""{"seq":{{take.Seq}}}""" });
+        };
+        Assert.Equal(Kinds.Ended, (await rig.Window.CallAsync(rig.Starting("build it")).WaitAsync(Patience.Token)).Word);
+        rig.Store.Taken = null;
 
         var (id, _) = await rig.Start("build it after all");
         await rig.Until(Rig.Written(Opened, id));
@@ -130,7 +136,7 @@ public sealed class TurnTests
 
         var consumer = Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
         var (intent, act, outcome) = (read.Single(Rig.Written(ActIntent, id)), rig.Record().Single(Rig.Written(HandBack, id)), read[^1]);
-        var decided = rig.Decisions.GroupBy(d => d.Seq).Select(d => d.First()).Where(d => d.Seq == intent.Seq || d.Seq == act.Seq || d.Seq == outcome.Seq).ToList();
+        var decided = rig.Store.Decisions.GroupBy(d => d.Seq).Select(d => d.First()).Where(d => d.Seq == intent.Seq || d.Seq == act.Seq || d.Seq == outcome.Seq).ToList();
         Assert.Equal([intent.Seq, act.Seq, outcome.Seq], decided.Select(d => d.Seq));
         Assert.Equal((consumer, "allowed"), (act.From, decided[1].Outcome));
         Assert.Equal((intent.Seq, act.Seq), (act.Message.Re, outcome.Message.Re));

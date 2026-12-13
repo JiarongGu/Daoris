@@ -32,13 +32,13 @@ sealed class Rig : IAsyncDisposable
     Task running = Task.CompletedTask;
     readonly List<Read> watched = [];
     readonly FakeClock clock = new();
-    readonly Recorded store = new(new SqliteStore(":memory:"));
+    public Recorded Store { get; } = new(new SqliteStore(":memory:"));
     readonly Microkernel kernel;
     readonly Handle hal, config, runtime;
 
     Rig()
     {
-        kernel = Microkernel.Open(store, clock, Charter, FakeClock.Retry, FakeClock.Lease);
+        kernel = Microkernel.Open(Store, clock, Charter, FakeClock.Retry, FakeClock.Lease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
             kernel.Attach(kernel.Members[3]));
     }
@@ -52,9 +52,6 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The platform's files, Daoris's home among them.</summary>
     public MemoryFiles Files { get; } = new();
-
-    /// <summary>A message of the window's, once the kernel has taken it: what fell due before it is decided by then.</summary>
-    public Task Tick() => Window.SendAdmittedAsync(new Message("window.tick@1", "work"));
 
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
     /// policy given; then the window joins its watching group and its group of asks.</summary>
@@ -103,25 +100,11 @@ sealed class Rig : IAsyncDisposable
         return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
     }
 
-    /// <summary>The window's start, withdrawn once the runtime has taken it and before it answers: the take's commit is held while the withdrawal is asked,
-    /// so it is stepped first.</summary>
-    public async Task<Answer> Withdrawn(string brief)
-    {
-        var taken = store.Hold(c => c.Taken.Any(t => t.Taker == runtime.Consumer));
-        var call = Window.CallAsync(Starting(brief, null, false)).WaitAsync(Patience.Token);
-        if (await Task.WhenAny(taken, call) != taken) throw new XunitException($"the start was answered {(await call).Word} before the runtime took it");
-        var seq = (await taken).Taken.First(t => t.Taker == runtime.Consumer).Seq;
-        var withdrawing = Window.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = JsonSerializer.Serialize(new { seq }) });
-        store.Go();
-        await withdrawing;
-        return await call;
-    }
-
     /// <summary>The window's request of the kind about the subject, with the body given, and its answer or the kernel's word.</summary>
     public Task<Answer> Call(string kind, string subject = "work", string body = "") =>
         Window.CallAsync(new Message(kind, subject) { Request = true, Deadline = clock.Now.AddHours(1), Body = body }).WaitAsync(Patience.Token);
 
-    Message Starting(string brief, Cast? cast, bool both)
+    public Message Starting(string brief, Cast? cast = null, bool both = false)
     {
         var attrs = Attrs.None.With("role", "builder").With("workspace", "w");
         if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
@@ -135,10 +118,10 @@ sealed class Rig : IAsyncDisposable
     public async Task<List<Stored>> Until(Func<Stored, bool> waited) =>
         [.. watched.Take(1 + await ReadUntil(r => waited(r.Message))).Select(r => r.Message)];
 
-    async Task<int> ReadUntil(Func<Read, bool> waited)
+    async Task<int> ReadUntil(Predicate<Read> waited)
     {
         int at;
-        while ((at = watched.FindIndex(r => waited(r))) < 0)
+        while ((at = watched.FindIndex(waited)) < 0)
             watched.Add(await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended"));
         return at;
     }
@@ -160,13 +143,10 @@ sealed class Rig : IAsyncDisposable
     public static JsonNode Body(Stored m) => JsonNode.Parse(m.Message.Body)!;
 
     /// <summary>The state a `session.state` fact tells.</summary>
-    public static SessionState StateOf(Stored m) => Enum.Parse<SessionState>(Body(m)["state"]!.GetValue<string>(), ignoreCase: true);
+    static SessionState StateOf(Stored m) => Enum.Parse<SessionState>(Body(m)["state"]!.GetValue<string>(), ignoreCase: true);
 
     /// <summary>Every message the record holds, in its order.</summary>
-    public List<Stored> Record() => [.. Enumerable.Range(1, (int)store.Load().LastSeq).Select(seq => store.Get(seq)!)];
-
-    /// <summary>Every decision the record took, in its order.</summary>
-    public IReadOnlyCollection<DecisionRow> Decisions => store.Decisions;
+    public List<Stored> Record() => [.. Enumerable.Range(1, (int)Store.Load().LastSeq).Select(seq => Store.Get(seq)!)];
 
     /// <summary>The runtime stopped as the surface stops it, before its handle goes, and its run ended.</summary>
     public async Task Stop()
@@ -185,32 +165,19 @@ sealed class Rig : IAsyncDisposable
         await hal.DisposeAsync();
         await Task.WhenAll(runs).WaitAsync(Patience.Token);
         await kernel.DisposeAsync();
-        store.Dispose();
+        Store.Dispose();
     }
 
-    /// <summary>The record, keeping each decision as it commits, and holding the first commit the one hold picks until the test lets it go, as a slow disk
-    /// would (what is asked meanwhile is stepped after it).</summary>
-    sealed class Recorded(IStore inner) : IStore
+    public sealed class Recorded(IStore inner) : IStore
     {
-        readonly TaskCompletionSource<Changes> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        readonly TaskCompletionSource go = new();
-        Func<Changes, bool>? which;
-
+        public Action<Take>? Taken { get; set; }
         public ConcurrentQueue<DecisionRow> Decisions { get; } = new();
-
-        public Task<Changes> Hold(Func<Changes, bool> pick)
-        {
-            Volatile.Write(ref which, pick);
-            return reached.Task.WaitAsync(Patience.Token);
-        }
-
-        public void Go() => go.TrySetResult();
 
         public void Commit(Changes changes)
         {
-            if (Volatile.Read(ref which) is { } pick && pick(changes) && reached.TrySetResult(changes)) go.Task.Wait(Patience.Span);
             inner.Commit(changes);
             foreach (var decision in changes.Decisions) Decisions.Enqueue(decision);
+            foreach (var take in changes.Taken) Taken?.Invoke(take);
         }
 
         public Loaded Load() => inner.Load();
