@@ -119,11 +119,11 @@ public sealed class ActTests
         var (second, _) = await rig.Start("next");
         await rig.Until(Rig.Written(TurnStarted, second));
         Assert.True(driver.Turns.First().Token.IsCancellationRequested);
+        if (stop is not null) Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
         var reply = await rig.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
         Assert.Equal(Verdict.Admitted, reply.Verdict);
         var released = await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded);
         Assert.DoesNotContain(released, Rig.Written(ActCutOff, id).Invoke);
-        if (stop is not null) Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
         var outcome = released.Single(Rig.Written(ActOutcome, id));
         Assert.Equal((door.Message.Seq, "built"), (outcome.Message.Re, Rig.Body(outcome)["result"]!["text"]!.GetValue<string>()));
     }
