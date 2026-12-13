@@ -27,7 +27,6 @@ public abstract record SessionFact(string Session)
     {
         public ImmutableArray<EntrySpan> Sent { get; init; } = Window;
         public bool Seeded { get; init; }
-        public bool NativeRefusalReason { get; init; }
         public string Provider => Cast.Provider!;
     }
     /// <summary>A turn of the run started, its input the entry of that number.</summary>
@@ -36,7 +35,7 @@ public abstract record SessionFact(string Session)
     public sealed record Used(string Session, int Run, int Turn, Report.Usage Usage) : SessionFact(Session);
     public sealed record Filled(string Session, int Run, Report.Fill Live) : SessionFact(Session);
     public sealed record Compacted(string Session, int Run, int Turn) : SessionFact(Session);
-    public sealed record Limited(string Session, int Run, string Account, DateTimeOffset? Resets) : SessionFact(Session);
+    public sealed record Limited(string Session, int Run, string? Account, DateTimeOffset? Resets) : SessionFact(Session);
     public sealed record Malformed(string Session, int Run, int Turn, string Raw) : SessionFact(Session);
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris
     /// decides it or only saw it.</summary>
@@ -50,7 +49,6 @@ public abstract record SessionFact(string Session)
     public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason, string? Failed = null) : SessionFact(Session)
     {
         public string? Detail { get; init; }
-        public Report.Usage? Usage { get; init; }
     }
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);

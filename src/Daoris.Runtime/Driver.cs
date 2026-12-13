@@ -110,10 +110,11 @@ public abstract record Report
     public sealed record SayNotTaken(int Entry) : Report;
     public sealed record ActProposed(ActId Act, ActClass Class, string? Door, string Input) : Report;
     public sealed record ActDone(ActId Act, string Result, int? Tokens = null) : Report;
+    /// <summary>Turn totals so far. Cache reads and writes are not counted yet.</summary>
     public sealed record Usage(long Input, long Output) : Report;
     public sealed record Fill(long Tokens, int Window) : Report;
     public sealed record ProviderCompacted : Report;
-    public sealed record LimitHit(string Account, DateTimeOffset? Resets = null) : Report;
+    public sealed record LimitHit(string? Account = null, DateTimeOffset? Resets = null) : Report;
     public sealed record Malformed(string Raw) : Report;
     public sealed record TurnEnded(string Reason, string? Detail = null) : Report
     {

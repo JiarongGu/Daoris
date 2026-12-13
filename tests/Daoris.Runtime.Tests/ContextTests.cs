@@ -107,7 +107,6 @@ public sealed class ContextTests
         var record = rig.Record();
         Assert.Equal(record.Where(Rig.Written(Opened, id)).Select(m => Rig.Body(m)["consumer"]!.GetValue<long>()),
             record.Where(m => m.Message.Kind == Hal.Protocol.HalProtocol.Environment).Select(m => m.From!.Value));
-        Assert.True(Rig.Body(record.Last(Rig.Written(RunOpened, id)))["nativeRefusalReason"]!.GetValue<bool>());
         Assert.Equal([Entry.Instructions, Entry.Brief, Entry.Said, Entry.ActResult], start.Window.Select(e => e.Kind));
         var result = start.Window[^1];
         Assert.Equal((Assert.Single(driver.Happened), "Run it", Scripted.Output), (result.Act, result.Call?.Input, result.Text));

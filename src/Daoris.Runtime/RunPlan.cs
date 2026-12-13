@@ -24,10 +24,7 @@ public abstract record RunPlan
         if (!session.Waiting.IsEmpty && window.Fill + Window.Native(session.Entries[session.Waiting[0] - 1]).Size > limit)
             return new Failure($"the window with its next input is past the limit of {limit} tokens");
 
-        var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill)
-        {
-            NativeRefusalReason = card.NativeRefusalReason,
-        };
+        var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill);
         var start = new RunStart(session.Id, opened.Run, cast, given.Harness, RunDoor.Offered(given), [], null, null, folder, given.Env);
         if (card.Resumes && session.Runs.LastOrDefault() is { Mark: { } mark } last && last.Cast == cast
             && window.PrefixLength(session.Covered) is { } skip)

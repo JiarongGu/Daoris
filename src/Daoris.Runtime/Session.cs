@@ -34,7 +34,6 @@ public sealed record Session(string Id)
     public int Turn { get; init; }
     public bool Turning { get; init; }
     internal Report.Ran? Ran { get; init; }
-    internal Report.Usage? Usage { get; init; }
     internal Report.Fill? Live { get; init; }
     internal ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
@@ -70,10 +69,9 @@ public sealed record Session(string Id)
             Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
-        ({ } s, SessionFact.Used u) => s with { Usage = u.Usage },
         ({ } s, SessionFact.Filled f) => s with { Live = f.Live },
         ({ } s, SessionFact.Compacted) => s with { Live = null },
-        ({ } s, SessionFact.Limited or SessionFact.Malformed) => s,
+        ({ } s, SessionFact.Used or SessionFact.Limited or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End),
@@ -105,7 +103,6 @@ public sealed record Session(string Id)
         Covered = end.Ran is null ? Covered : Delivered,
         Turning = false,
         Ran = null,
-        Usage = null,
         Fragments = [],
         Cuts = end.Reason == "cut" ? Cuts + 1 : 0,
         PendingFailure = end.Failed,
@@ -156,7 +153,7 @@ public sealed record Session(string Id)
     public Window Assemble(Seeding seeding = Seeding.Native) => Window.Assemble(Entries, Delivered, seeding);
 
     internal SessionFact.TurnEnded EndTurn(string reason, string? detail = null, string? failed = null) =>
-        new(Id, Run, Turn, Ran, reason, failed) { Detail = detail, Usage = Usage };
+        new(Id, Run, Turn, Ran, reason, failed) { Detail = detail };
 
     internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
 }

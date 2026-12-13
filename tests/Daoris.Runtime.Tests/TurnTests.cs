@@ -29,7 +29,8 @@ public sealed class TurnTests
         var end = Rig.Body(read.Single(Rig.Written(TurnEnded, id)));
         Assert.Equal(("providerFailed", "busy"), (end["reason"]!.GetValue<string>(), end["detail"]!.GetValue<string>()));
         Assert.Equal(actual, end["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
-        Assert.Equal(new Report.Usage(20, 4), end["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
+        Assert.Equal(new Report.Usage(20, 4), Rig.Body(read.Single(Rig.Written(Used, id)))["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
+        Assert.Null(end["usage"]);
         var view = Rig.Body((await rig.Call(Context, id)).Reply!);
         Assert.Equal(new Report.Fill(17, 99), view["live"].Deserialize<Report.Fill>(JsonSerializerOptions.Web));
         var thought = view["entries"]!.AsArray().Last()!;
@@ -50,7 +51,7 @@ public sealed class TurnTests
         var sink = driver.Current;
         sink.Report(new Report.Malformed("{?"));
         sink.Report(new Report.ProviderCompacted());
-        sink.Report(new Report.LimitHit("account", rig.Clock.Now));
+        sink.Report(new Report.LimitHit(Resets: rig.Clock.Now));
         sink.Report(new Report.Usage(30, 9));
         sink.Report(new Report.RunEnded("died", 12, ["last"]));
         await rig.Until(Rig.Became(id, SessionState.Failed));
@@ -61,7 +62,7 @@ public sealed class TurnTests
         Assert.Equal("{?", Fact("run.malformed@1").GetProperty("raw").GetString());
         Assert.Equal(1, Fact("context.compacted@1").GetProperty("run").GetInt32());
         Assert.Equal(rig.Clock.Now, Fact("account.limited@1").GetProperty("resets").GetDateTimeOffset());
-        Assert.Equal(9, Fact(TurnEnded).GetProperty("usage").GetProperty("output").GetInt32());
+        Assert.Equal(9, Fact(Used).GetProperty("usage").GetProperty("output").GetInt32());
         var closed = Fact(RunClosed);
         Assert.Equal((12, "last"), (closed.GetProperty("exit").GetInt32(), closed.GetProperty("lastLines")[0].GetString()));
     }

@@ -61,7 +61,7 @@ slices.
     `session.stream`. The fold holds the fragments until the text completes or the turn ends.
   - The driver reports `Ran` only from provider output. Each `turn.ran` tells what is known of the provider,
     account, model and effort that actually ran. Later evidence refines the fields it names.
-  - `turn.ended` keeps the best evidence, the turn's usage and why it ended. A turn can yield, be
+  - `turn.ended` keeps the best evidence of what ran and why the turn ended. A turn can yield, be
     interrupted, limited, cut, overflow or end malformed. A provider failure can end just the turn
     (`providerFailed` with its detail). The run can take the next input.
 - **An act.** The driver proposes an act during a turn. A decided act follows these steps.
@@ -228,10 +228,10 @@ A driver translates and decides nothing. It holds no session state. There is one
   | `SayTaken(entry)` | `context.taken` records the provider's confirmation of this offer |
   | `SayNotTaken(entry)` | `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |
   | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
-  | `Usage(input, output)` | `turn.usage` with the turn's totals so far, the latest kept at its end, even a cut |
+  | `Usage(input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
   | `Fill(tokens, window)` | `context.fill` with the live count and capacity, cleared on the provider's compaction or close |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |
-  | `LimitHit(account, resets?)` | `account.limited` with the reset where known |
+  | `LimitHit(account?, resets?)` | `account.limited` with the account and reset where known |
   | `Malformed(raw)` | `run.malformed` keeps the line whole |
   | `TurnEnded(reason, detail?)` | The end of this turn alone, including a provider failure |
   | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence even on the last retry |
@@ -250,7 +250,7 @@ A driver translates and decides nothing. It holds no session state. There is one
 
 **The card.** It holds the provider, its models with their windows in tokens, how to seed a run, whether it
 takes a resume mark, whether a message can be taken mid-turn, whether a refusal's reason reaches the agent
-natively and whether the provider is restrictable. The opening keeps `nativeRefusalReason` for the window.
+natively and whether the provider is restrictable.
 Efforts and control of the provider's own compaction join as their slices need them. For each act class
 (`read`, `write`, `run`, `fetch`, `door`, `helper`, `other`), the card says how far it is caught.
 - `Decided`: Daoris decides before it happens.
