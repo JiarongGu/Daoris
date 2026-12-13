@@ -357,23 +357,23 @@ public sealed class RuntimeService
                 life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
                 break;
             case Do.Close close when life.Current is { } closing:
-                if (close.DropReports) life.Current = null;
+                if (close.DropReports) life.Detach();
                 try { await closing.CloseAsync(policy.Ending, clock).ConfigureAwait(false); }
                 catch (Exception error)
                 {
-                    life.Current = null;
+                    life.Detach();
                     if (!close.DropReports) await StepAsync(id, life, new Input.CloseFailed(error.Message)).ConfigureAwait(false);
                 }
                 break;
             case Do.Leave:
-                life.Current = null;
+                life.Detach();
                 admission.Leave(life);
                 break;
             case Do.Backoff b:
                 life.Backoff(new Input.Retry(b.Attempt, b.Run), policy.Backoff, clock);
                 break;
             case Do.Release:
-                life.Current = null;
+                life.Detach();
                 admission.Leave(life);
                 if (life.Agent is not { } releasing) break;
                 (life.Machine, life.Given, life.Driver) = (null, null, null);

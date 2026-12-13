@@ -41,7 +41,13 @@ sealed class Life : IDisposable
     public Card? Card { get; private set; }
 
     /// <summary>The session's run, while one is open or opening.</summary>
-    public Running? Current { get; set; }
+    public Running? Current { get; private set; }
+
+    public void Detach()
+    {
+        Current?.Detach();
+        Current = null;
+    }
 
     /// <summary>A verb for the session; false once its life has ended.</summary>
     public bool Ask(Asked asked) => inbox.Writer.TryWrite(asked);
@@ -128,6 +134,8 @@ sealed class Life : IDisposable
         }
 
         public SessionFact.RunOpened Opened => opening.Opened;
+
+        public void Detach() => opening.Detach();
 
         void Send(object what) => life.inbox.Writer.TryWrite(new FromRun(this, what));
 

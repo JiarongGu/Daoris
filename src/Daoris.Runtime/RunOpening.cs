@@ -6,9 +6,19 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
 {
     readonly Lock gate = new();
     readonly Queue<Report> early = [];
+    Action<object>? forward = send;
 
     public SessionFact.RunOpened Opened { get; private set; } = opened;
     public IRun? Run { get; private set; }
+
+    public void Detach()
+    {
+        lock (gate)
+        {
+            forward = null;
+            early.Clear();
+        }
+    }
 
     public async Task StartAsync(RunPlan.Seed seed, IDriver driver, IMachine machine, CancellationToken ct)
     {
@@ -27,8 +37,9 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
         lock (gate)
         {
             Run = run;
-            while (early.TryDequeue(out var report)) send(report);
-            if (error is not null) send(error);
+            if (forward is null) return;
+            while (early.TryDequeue(out var report)) forward(report);
+            if (error is not null) forward(error);
         }
     }
 
@@ -51,8 +62,9 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
     {
         lock (gate)
         {
+            if (forward is null) return;
             if (Run is null) early.Enqueue(report);
-            else send(report);
+            else forward(report);
         }
     }
 }
