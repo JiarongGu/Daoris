@@ -182,17 +182,16 @@ by their attributes.
   start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
   no live session carries.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
-  (`service`: `hal`, then `config`), which its rules test (`consumer.<attr>`) so their messages pass, one allow of any
-  kind for each and nothing else (`Services.Charter`). Each open makes them afresh, with new ids the surface
+  (`service`: `hal`, `config`, then `runtime`), which its rules test (`consumer.<attr>`) so their messages pass, one
+  allow of any kind for each and nothing else (`Services.Charter`). Each open makes them afresh, with new ids the surface
   attaches in the charter's order (`Microkernel.Members`); it has no fallback, since every ask is one `gate.ask`, which
-  configuration's group `config.asks` reads. Today they
-  are the Hal service and configuration; each later one joins the same way when its layer is built: the runtime (layer
-  3), and the window's entry (the surface), where root is judged: what comes through it is root and passes. Until the
-  window is built, slices 7 and 8 test with a stand-in entry; until the runtime is, slice 4 tests with a stand-in
-  runtime, each a member of a test charter after the fixed ones. The charter names no actor (Actors, above). The kernel's
-  retry span is a default the surface gives at the open.
+  configuration's group `config.asks` reads. They are the Hal service, configuration and, since layer 3 began, the
+  runtime (`41-runtime.md`); the window's entry (the surface) joins the same way when it is built, where root is judged:
+  what comes through it is root and passes. Until the window is built, slices 7 and 8 test with a stand-in entry, a
+  member of a test charter after the fixed ones; configuration's tests stand in for the runtime on the charter's own
+  member. The charter names no actor (Actors, above). The kernel's retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first), which makes the Hal service's
-  consumer, then configuration's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
+  consumer, then configuration's, then the runtime's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration
   (`ConfigurationService.OpenAsync`) registers its helpers' allow (Sessions, above), takes its write lease on `settings`

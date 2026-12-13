@@ -71,7 +71,7 @@ rebalancing. A group with no members keeps its cursor, and what it reads waits: 
 next session.
 
 The charter lists its members by their attributes. Each open makes one consumer for each (Daoris's own services: the
-Hal service, and configuration once it runs) and gives the opener their ids in the charter's order. The window is a
+Hal service, configuration and the runtime) and gives the opener their ids in the charter's order. The window is a
 consumer like any other; what enters there is judged root once, at the window's entry, outside the kernel (note 39).
 
 ## Where the gate sits

@@ -7,10 +7,10 @@ namespace Daoris.Configuration;
 /// guards nothing against itself.</summary>
 public static class Services
 {
-    /// <summary>The attribute a service is given by, and the services in the charter's order: the Hal service, then configuration.</summary>
-    public const string Attr = "service", Hal = "hal", Config = "config";
+    /// <summary>The attribute a service is given by, and the services in the charter's order: the Hal service, configuration, then the runtime.</summary>
+    public const string Attr = "service", Hal = "hal", Config = "config", Runtime = "runtime";
 
-    public static Charter Charter { get; } = Of([Attrs.None.With(Attr, Hal), Attrs.None.With(Attr, Config)]);
+    public static Charter Charter { get; } = Of([Attrs.None.With(Attr, Hal), Attrs.None.With(Attr, Config), Attrs.None.With(Attr, Runtime)]);
 
     static Charter Of(Attrs[] members) =>
         new([.. members], [.. members.Select(m => new Condition(0, Effect.Allow, new Match("*", [.. m.All.Select(a => new Test($"consumer.{a.Key}", Op.Eq, a.Value))])))]);

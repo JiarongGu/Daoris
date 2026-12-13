@@ -11,9 +11,10 @@ using Xunit.Sdk;
 
 namespace Daoris.Configuration.Tests;
 
-/// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, stand-ins for the runtime (layer 3,
-/// not built) and the window's entry (the surface, not built), whose messages pass as a member's do; its members attached by their ids in the charter's order,
-/// as the surface attaches them: the Hal service over the platform's stand-ins, then configuration over Daoris's home in them, then the stand-ins.</summary>
+/// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the window's entry (the
+/// surface, not built), whose messages pass as a member's do; its members attached by their ids in the charter's order, as the surface attaches them: the Hal
+/// service over the platform's stand-ins, then configuration over Daoris's home in them, then the charter's runtime, on which no runtime runs, so the tests
+/// stand in for it, then the window's stand-in.</summary>
 sealed class Rig : IAsyncDisposable
 {
     public const string Home = "/daoris";
@@ -21,7 +22,7 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The window's group, which reads configuration's asks.</summary>
     public const string Asks = "window.asks";
 
-    static readonly string[] Standing = ["runtime", "window"];
+    static readonly string[] Standing = ["window"];
 
     static readonly Charter Charter = new([.. Services.Charter.Members, .. Standing.Select(s => Attrs.None.With(Services.Attr, s))],
         [.. Services.Charter.Rules, .. Standing.Select(s => new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of(s))])))]);
