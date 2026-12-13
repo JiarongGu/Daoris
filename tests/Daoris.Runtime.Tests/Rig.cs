@@ -140,11 +140,11 @@ sealed class Rig : IAsyncDisposable
         return [.. watched.Take(at + 1).Select(r => r.Message)];
     }
 
-    /// <summary>The first ask configuration put to the window, as the window's group took it, read on until it comes.</summary>
-    public async Task<Read> Asked()
+    /// <summary>The next ask configuration put to the window after the given seq.</summary>
+    public async Task<Read> Asked(long after = 0)
     {
-        await Until(m => m.Message.Kind == ConfigurationService.Ask);
-        return watched.First(r => r.Message.Message.Kind == ConfigurationService.Ask);
+        var ask = (await Until(m => m.Seq > after && m.Message.Kind == ConfigurationService.Ask))[^1];
+        return watched.Single(r => r.Message.Seq == ask.Seq);
     }
 
     /// <summary>The person's answer to an ask: `once` or `refuse`.</summary>

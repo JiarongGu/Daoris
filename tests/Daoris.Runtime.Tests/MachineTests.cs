@@ -47,6 +47,7 @@ public sealed class MachineTests
     [InlineData("Working", "own intent", "Acting", "act.intent session.state / publish")]
     [InlineData("Working", "seen intent", "Acting", "act.intent session.state /")]
     [InlineData("Acting o-open", "allowed", "Acting", "/ decide:allow")]
+    [InlineData("WaitingOnPerson o-open", "refused", "WaitingOnPerson", "act.cutoff /")]
     [InlineData("Acting o-open", "refused", "Working", "act.outcome:refused session.state / decide:refuse")]
     [InlineData("Acting o-open", "done", "Working", "act.outcome:done session.state /")]
     [InlineData("Stopped holding-stop o-open", "run closed", "Stopped", "run.closed act.cutoff / release answer")]

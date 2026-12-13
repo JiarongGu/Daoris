@@ -35,6 +35,28 @@ public sealed class ActTests
     }
 
     [Fact]
+    public async Task An_answer_after_an_interrupt_cuts_off_its_own_act_even_when_the_next_turn_reuses_the_id()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
+        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "ask")), drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        var first = await rig.Asked();
+        await rig.Call(Interrupt, id);
+        await rig.Call(Say, id, "go on");
+        await rig.Until(m => Rig.Written(ActIntent, id)(m) && m.Seq > first.Message.Seq);
+
+        await rig.Answer(first, "once");
+
+        var settled = (await rig.Until(m => m.Message.Kind is ActCutOff or ActOutcome))[^1];
+        Assert.Equal(ActCutOff, settled.Message.Kind);
+        Assert.Equal(1, Rig.Body(settled)["act"]!["turn"]!.GetValue<int>());
+        await rig.Answer(await rig.Asked(first.Message.Seq), "once");
+        var done = (await rig.Until(Rig.Written(ActOutcome, id)))[^1];
+        Assert.Equal(2, Rig.Body(done)["act"]!["turn"]!.GetValue<int>());
+        Assert.Single(driver.Happened);
+    }
+
+    [Fact]
     public async Task An_act_the_card_only_sees_is_written_marked_seen_with_its_outcome_and_is_never_put_to_the_gate()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Other]);
