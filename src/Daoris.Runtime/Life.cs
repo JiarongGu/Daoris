@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Kernel;
@@ -7,12 +8,18 @@ namespace Daoris.Runtime;
 /// <summary>A session's life while the runtime holds it, from its start to its end, its stops and resumes within: what comes to it, read in order (its verbs,
 /// its turn for a run, and what its runs report), the verb in hand, what its attempt holds, and the token its runs' calls take, which the runtime's stop
 /// cancels. It decides nothing: the machine does. One verb is in hand at a time; one that comes meanwhile waits behind it, in its order.</summary>
-sealed class Life(CancellationToken stopping) : IDisposable
+sealed class Life : IDisposable
 {
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
     readonly Queue<Asked> behind = [];
-    readonly CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+    readonly CancellationTokenSource stop;
     ITimer? renewing;
+
+    public Life(CancellationToken stopping, ImmutableArray<Do> first)
+    {
+        stop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        foreach (var action in first) inbox.Writer.TryWrite(action);
+    }
 
     public CancellationToken Token => stop.Token;
 

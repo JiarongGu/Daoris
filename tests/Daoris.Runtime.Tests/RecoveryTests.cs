@@ -64,6 +64,23 @@ public sealed class RecoveryTests
     }
 
     [Fact]
+    public async Task A_stalled_recovery_launch_holds_its_place_but_neither_requests_nor_shutdown()
+    {
+        await using var first = await Rig.Open(drivers: new Scripted(Rig.Provider, new TaskCompletionSource().Task));
+        var (id, _) = await first.Start("first");
+        await first.Until(Rig.Written(TurnRan, id));
+        var launching = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var driver = new Scripted(Rig.Provider, opened: (_, _) => launching.TrySetResult(), launch: new TaskCompletionSource().Task);
+        await using var again = await first.Restart(driver, new Policy(1, Rig.Ending));
+
+        await launching.Task.WaitAsync(Patience.Token);
+        var (second, _) = await again.Start("second");
+        await again.Until(Rig.Became(second, SessionState.Queued));
+        await again.Stop();
+        Assert.Empty(driver.Turns);
+    }
+
+    [Fact]
     public async Task A_session_waiting_on_the_person_prepares_again_only_at_the_next_say()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false);

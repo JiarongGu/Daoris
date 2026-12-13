@@ -9,7 +9,7 @@ namespace Daoris.Runtime.Tests;
 /// it only sees happens as it is proposed; either, once it happened, is reported done with its result. A stall given holds each turn after what ran, as a
 /// provider still at work does, and an interrupt of the running turn ends it there.</summary>
 sealed class Scripted(string provider, Task? stall = null, string? breaks = null, bool handsBack = true, bool midTurn = false, ActClass[]? acts = null,
-    string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null) : IDriver
+    string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null, Task? launch = null) : IDriver
 {
     public const string Said = "it is built", Result = "built, and the checks pass", Output = "it ran", NotReady = "not ready", Throws = "turn throws",
         Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal",
@@ -45,12 +45,13 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         sink.Report(new Report.ActDone(act, output));
     }
 
-    public Task<IRun> Open(RunStart start, IRunSink sink, CancellationToken ct)
+    public async Task<IRun> Open(RunStart start, IRunSink sink, CancellationToken ct)
     {
         var run = new Run(this, start.Run, sink, stall, breaks);
         opened?.Invoke(start, run);
+        if (launch is not null) await launch.WaitAsync(ct).WaitAsync(Patience.Token);
         if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready("mark"));
-        return Task.FromResult<IRun>(run);
+        return run;
     }
 
     Report[] Script(int run, int turn) => [.. Parts.Select(p => new Report.Partial(p)), new Report.Text(Said),

@@ -67,12 +67,12 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
-    public async Task<Rig> Restart(IDriver driver)
+    public async Task<Rig> Restart(IDriver driver, Policy? policy = null)
     {
         await kernel.DisposeAsync().AsTask().WaitAsync(Patience.Token);
         await Task.WhenAll([running, .. runs]).WaitAsync(Patience.Token);
         dropped = true;
-        return await Open(Store, Machine(), null, [driver]).WaitAsync(Patience.Token);
+        return await Open(Store, Machine(), policy, [driver]).WaitAsync(Patience.Token);
     }
 
     internal static async Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null)

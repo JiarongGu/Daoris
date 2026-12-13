@@ -439,10 +439,13 @@ dies, stalls, hits a limit or speaks out of form).
      a crash before `run.closed` leaves no retry.
      Only the current record shape is read (D2). Older builds over a purged store are unsupported.
    - A resident fold has lost its run. Every session settles its open acts in intent order, including those
-     left between `run.closed` and `act.cutoff`. The runtime prepares active sessions before those that queued,
-     in order of the latter's `session.state` seq. Neither a new `session.opened` nor a second crash while
-     preparing the queue replaces that seq. Configuration
-     refusing a recovery prepare fails the session with its sentence.
+     left between `run.closed` and `act.cutoff`. The runtime reserves places for active sessions first and
+     then for queued sessions in order of their `session.state` seq. Neither a new `session.opened` nor a
+     second crash while preparing the queue replaces that seq.
+   - At the end of replay each life has its recovery actions ahead of its verbs. Each prepares and opens
+     its own run beside the request loop. A stalled launch holds its place while the runtime serves requests
+     and can still stop. A place that comes before prepare finishes waits for that attempt. A refused prepare
+     fails the session with configuration's sentence and hands its place on.
    - `continue` is an entry waiting ahead of new messages because it takes up the interrupted work first.
      A second crash before `turn.started` leaves that input waiting once. A stop drops it from the queue.
    - `Input.Died` brings the reason and the retry allowance. The fold keeps `turn.ran@1` so a cut after a
