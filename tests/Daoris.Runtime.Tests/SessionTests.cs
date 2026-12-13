@@ -31,7 +31,7 @@ public sealed class SessionTests
             "entry" => new SessionFact.Entered("s", new Entry(2, Entry.Brief, "build it")),
             "said" => new SessionFact.Entered("s", new Entry(3, Entry.Message, "and test it"), Turn: 1),
             "message" => new SessionFact.Entered("s", new Entry(4, Entry.Message, "and land it")),
-            "run" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, [], 100, 0),
+            "run" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
             "turn" => new SessionFact.TurnStarted("s", 1, 1, 2),
             "intent" => new SessionFact.ActIntended("s", new(1, 1, "a"), ActClass.Door, Session.HandBack, Result, Catch.Decided),
             "done" => new SessionFact.ActEnded("s", new(1, 1, "a"), ActEnd.Done, new Entry(1, Entry.ActResult, "handed back")),

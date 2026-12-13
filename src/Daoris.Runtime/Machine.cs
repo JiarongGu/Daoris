@@ -96,9 +96,9 @@ public static class Machine
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
-        ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said))),
+        ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
-            ? Outcome(at, held, d.Act, ActEnd.Done, d.Result)
+            ? Outcome(at, held, d.Act, ActEnd.Done, d.Result, d.Tokens)
             : Fail(at, held, $"the driver broke its card by reporting ActDone for {d.Act.Id} in run {d.Act.Run}, turn {d.Act.Turn}, with no such act of its own open"),
         ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
@@ -235,19 +235,19 @@ public static class Machine
             if (s.State == Stopped || answer.Word == Kinds.Ended) return Nothing;
             if (answer.Word is null or Kinds.Released) return new([], [new Do.Decide(act, true, null)]);
             var why = Why(answer);
-            return Outcome(s, held, act, ActEnd.Refused, why, new Do.Decide(act, false, why));
+            return Outcome(s, held, act, ActEnd.Refused, why, null, new Do.Decide(act, false, why));
         }
         var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
         var current = s.State != Stopped && s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
-        return Outcome(s, held, act, end, text, current ? [new Do.Result(act, end, text)] : []);
+        return Outcome(s, held, act, end, text, null, current ? [new Do.Result(act, end, text)] : []);
     }
 
     internal static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
 
-    static Step Outcome(Session s, Verb? held, ActId act, ActEnd end, string text, params Do[] then)
+    static Step Outcome(Session s, Verb? held, ActId act, ActEnd end, string text, int? tokens, params Do[] then)
     {
-        var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text));
+        var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text) with { Act = act, Tokens = tokens });
         var after = Session.Fold(s, fact);
         if (!after.Turning && s.Result is null && after.Result is not null && s.State is not (Done or Failed))
             return HandedBack(after, held, [fact]);
@@ -269,7 +269,7 @@ public static class Machine
     };
 
     static Entry Next(Session? s, string kind, string text, int offset = 0) =>
-        new((s?.Entries.Count ?? 0) + 1 + offset, kind, text, Pinned: kind is Entry.Instructions or Entry.Brief);
+        new((s?.Entries.Count ?? 0) + 1 + offset, kind, text);
 
     static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, Next(s, Entry.CutOff, CutOffNote, offset));
 

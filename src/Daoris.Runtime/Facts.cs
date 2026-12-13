@@ -1,9 +1,12 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Daoris.Configuration;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
+
+public enum Opening { Cold, Warm, Refused }
 
 /// <summary>What the runtime writes about a session (note 41), each a broadcast whose subject is the session's id and whose body is the fact: the kinds the
 /// window watches and the runtime folds into its table.</summary>
@@ -12,10 +15,15 @@ public abstract record SessionFact(string Session)
     /// <summary>What the start asked, written before its answer so the first prepare can be made after a restart.</summary>
     public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked) : SessionFact(Session);
     /// <summary>The session opened at an attempt, with the consumer configuration opened for it.</summary>
-    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer) : SessionFact(Session);
+    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, int? Limit = null) : SessionFact(Session);
     /// <summary>An entry, a message among them given to the running turn of its number where it went mid-turn.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);
-    public sealed record RunOpened(string Session, int Run, string Provider, string? Mark) : SessionFact(Session);
+    public sealed record RunOpened(string Session, int Run, Cast Cast, string? Mark, Opening How, Seeding Seeding,
+        ImmutableArray<EntrySpan> Window, int Limit, long Fill) : SessionFact(Session)
+    {
+        public ImmutableArray<EntrySpan> Sent { get; init; } = Window;
+        public string Provider => Cast.Provider!;
+    }
     /// <summary>A turn of the run started, its input the entry of that number.</summary>
     public sealed record TurnStarted(string Session, int Run, int Turn, int Input) : SessionFact(Session);
     public sealed record TurnRan(string Session, int Run, int Turn, Report.Ran Ran) : SessionFact(Session);
@@ -38,7 +46,7 @@ public abstract record SessionFact(string Session)
     /// <summary>Live text, kept in the fold until the text completes or the turn ends.</summary>
     public sealed record Streamed(string Session, string Text) : SessionFact(Session);
 
-    static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
+    internal static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };

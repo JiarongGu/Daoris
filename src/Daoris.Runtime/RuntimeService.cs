@@ -8,10 +8,11 @@ using Daoris.Kernel;
 namespace Daoris.Runtime;
 
 /// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27); how long a stop waits for
-/// its interrupted turn to end; the most characters of an act's result its entry holds whole; and the retries and wait between them for a dead run.</summary>
+/// its interrupted turn to end, the most characters of an act's result its entry holds whole, retries and their wait, and tokens reserved at open.</summary>
 public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
 {
     public const int WholeResult = 16384;
+    public int Reserve { get; init; } = 4096;
     public TimeSpan Backoff { get; init; } = TimeSpan.FromSeconds(2);
 }
 
@@ -28,6 +29,7 @@ public sealed class RuntimeService
     /// it asks one (`provider`, `model`, `effort`; the settings' otherwise) and the brief as its body; it is answered started, `session` the session's id.
     /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
     public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
+    public const string Context = "session.context@1", ContextShown = "session.window@1";
     /// <summary>The person's verbs, each about the session its subject names: a message said to it, its body; its running turn interrupted; the session
     /// stopped; a stopped one resumed. Each is answered done once it is carried out, or refused with the sentence its session's state gives.</summary>
     public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
@@ -54,7 +56,7 @@ public sealed class RuntimeService
 
     /// <summary>Every request note 41 has the runtime take, named now, since a group's kinds never change under its name; never `session.*`, which would take
     /// the runtime's own facts.</summary>
-    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", "session.context@1", "runtime.drain@1", HandBack, Act("ask"),
+    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", Context, "runtime.drain@1", HandBack, Act("ask"),
         Act("helper.start")];
 
     readonly Handle handle;
@@ -92,6 +94,7 @@ public sealed class RuntimeService
         TimeSpan lease, TimeProvider clock)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
+        ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
         var folder = $"{home.TrimEnd('/')}/{Results}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
@@ -150,6 +153,7 @@ public sealed class RuntimeService
                 {
                     await (!read.Request ? handle.Acknowledge(read.Receipt)
                         : m.Kind == Start ? StartAsync(read)
+                        : m.Kind == Context ? handle.Acknowledge(read.Receipt, ContextOf(m))
                         : m.Kind == HandBack ? HandBackAsync(read)
                         : VerbOf(m) is { } verb ? AskAsync(new Asked(read, verb))
                         : handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet"))).ConfigureAwait(false);
@@ -205,6 +209,10 @@ public sealed class RuntimeService
     }
 
     void Begin(string id, Life life) => life.Ended = Task.Run(() => LiveAsync(id, life));
+
+    Message ContextOf(Message request) => Table().TryGetValue(request.Subject, out var session)
+        ? new Message(ContextShown, session.Id) { Body = SessionContext.Of(session) }
+        : Refusal(request, "it names no session of the runtime's");
 
     /// <summary>A verb, handed to its session's life; one about a session no life holds, ended or never started, is refused as its state gives.</summary>
     Task AskAsync(Asked asked) => living.TryGetValue(asked.Read.Message.Message.Subject, out var life) && life.Ask(asked) ? Task.CompletedTask : Refuse(asked);
@@ -268,7 +276,7 @@ public sealed class RuntimeService
             Asked a => a.Verb,
             Life.Reported { From: var run, Report: var report } => new Input.FromRun(run.Number, report switch
             {
-                Report.Ready ready => new SessionFact.RunOpened(id, run.Number, run.Card.Provider, ready.Mark),
+                Report.Ready ready => run.Opened with { Mark = ready.Mark },
                 Report.Ran ran => new SessionFact.TurnRan(id, run.Number, s.Turn, ran),
                 Report.Partial part => new SessionFact.Streamed(id, part.Part),
                 Report.Text or Report.ActDone => report,
@@ -305,7 +313,7 @@ public sealed class RuntimeService
         if (fact is not SessionFact.ActEnded { Result: var result } ended || result.Text.Length <= policy.Whole) return fact;
         var path = $"{ended.Session}/{Table()[ended.Session].Open[ended.Act].Seq}.txt";
         var length = char.IsHighSurrogate(result.Text[policy.Whole - 1]) ? policy.Whole - 1 : policy.Whole;
-        var head = result with { Text = result.Text[..length] };
+        var head = result with { Text = result.Text[..length], Tokens = null };
         try
         {
             await results.CreateFolderAsync(ended.Session).ConfigureAwait(false);
@@ -330,7 +338,7 @@ public sealed class RuntimeService
                 await AdmitAsync(id, life).ConfigureAwait(false);
                 break;
             case Do.Open:
-                await OpenRunAsync(Table()[id], life).ConfigureAwait(false);
+                await life.OpenAsync(Table()[id]).ConfigureAwait(false);
                 break;
             case Do.Turn t:
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
@@ -365,7 +373,7 @@ public sealed class RuntimeService
             case Do.Release:
                 admission.Leave(life);
                 if (life.Agent is not { } releasing) break;
-                (life.Agent, life.Cast, life.Driver) = (null, null, null);
+                (life.Agent, life.Given, life.Driver) = (null, null, null);
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
                 break;
@@ -390,31 +398,26 @@ public sealed class RuntimeService
             return;
         }
         var given = Given.FromBody(reply.Body);
-        (life.Agent, life.Cast, life.Harness) = (attach(given.Consumer!.Value), p.Asked ?? given.Cast, given.Harness);
-        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer)))
+        life.Agent = attach(given.Consumer!.Value);
+        var cast = p.Asked ?? given.Cast;
+        life.Given = given with { Cast = cast };
+        life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
+        var limit = life.Card?.Limit(cast.Model, policy.Reserve);
+        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Agent.Consumer, limit)))
             .ConfigureAwait(false);
     }
 
     async Task AdmitAsync(string id, Life life)
     {
         life.Token.ThrowIfCancellationRequested();
-        var provider = life.Cast!.Provider ?? throw new InvalidOperationException("no provider is cast for it");
-        life.Driver = drivers.GetValueOrDefault(provider) ?? throw new InvalidOperationException($"no driver serves the provider {provider}");
-        if (life.Harness == Harness.Restricted && !life.Driver.Describe().Restrictable)
+        var provider = life.Given!.Cast.Provider ?? throw new InvalidOperationException("no provider is cast for it");
+        if (life.Card is null) throw new InvalidOperationException($"no driver serves the provider {provider}");
+        if (life.Given.Harness == Harness.Restricted && !life.Card.Restrictable)
             throw new InvalidOperationException($"it is restricted, and the driver of {provider} cannot switch its provider's own tools off");
 
         var attempt = Table()[id].Attempt;
         var given = admission.Admit(life, attempt);
         await StepAsync(id, life, new Input.Admission(attempt, given)).ConfigureAwait(false);
-    }
-
-    static async Task OpenRunAsync(Session session, Life life)
-    {
-        life.Token.ThrowIfCancellationRequested();
-        var running = life.Open(session.Run + 1);
-        var window = session.Entries.Where(e => !session.Waiting.Contains(e.N));
-        var start = new RunStart(session.Id, running.Number, life.Cast!, life.Harness, [.. window]);
-        running.Run = await life.Driver!.Open(start, running, running.Token).ConfigureAwait(false);
     }
 
     /// <summary>An act as the session's consumer publishes it for the gate to judge, following from its intent: for one of Daoris's doors the door's request,

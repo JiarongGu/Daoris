@@ -24,7 +24,9 @@ public sealed record Session(string Id)
     public Cast? Asked { get; init; }
     public SessionState State { get; init; }
     public bool Resident { get; init; }
-    public string? Mark { get; init; }
+    public int? Limit { get; init; }
+    public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
+    public string? Mark => Runs.LastOrDefault()?.Mark;
     public ImmutableList<Entry> Entries { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
     public int Run { get; init; }
@@ -51,7 +53,7 @@ public sealed record Session(string Id)
         {
             Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief,
         },
-        ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Result = null, Cuts = 0 },
+        ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Limit = o.Limit, Result = null, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s with
         {
             Entries = s.Entries.Add(e.Entry), PendingBrief = e.Entry.Kind == Entry.Brief ? null : s.PendingBrief,
@@ -63,16 +65,12 @@ public sealed record Session(string Id)
                 _ => s.Waiting,
             },
         },
-        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Mark = r.Mark },
+        ({ } s, SessionFact.RunOpened r) => s with { Resident = true, Run = r.Run, Runs = s.Runs.Add(r) },
         ({ } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input) },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = r.Ran },
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
-        ({ } s, SessionFact.ActEnded o) => s with
-        {
-            Open = s.Open.Remove(o.Act), Entries = s.Entries.Add(o.Result),
-            Result = o.End == ActEnd.Done && s.Open[o.Act].Intent is { Door: HandBack } act ? act.Input : s.Result,
-        },
+        ({ } s, SessionFact.ActEnded o) => s.Settled(o),
         ({ } s, SessionFact.CutOff c) => s with { Open = s.Open.Remove(c.Act), Entries = s.Entries.Add(c.Note) },
         ({ } s, SessionFact.TurnEnded t) => s with
         {
@@ -91,6 +89,20 @@ public sealed record Session(string Id)
         },
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),
     };
+
+    Session Settled(SessionFact.ActEnded outcome)
+    {
+        var intent = Open[outcome.Act].Intent;
+        var result = outcome.Result with { Call = new(intent.Class, intent.Door, intent.Input, outcome.End) };
+        return this with
+        {
+            Open = Open.Remove(outcome.Act), Entries = Entries.Add(result),
+            Result = outcome.End == ActEnd.Done && intent.Door == HandBack ? intent.Input : Result,
+        };
+    }
+
+    internal Window Assemble(IEnumerable<EntrySpan>? marked = null) =>
+        Window.Assemble(Entries, [.. EntrySpan.BeforeTurn(Entries.Count, Waiting, marked)], Limit);
 
     internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
 }

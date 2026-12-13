@@ -128,7 +128,7 @@ public sealed class MachineTests
             "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null)),
             _ => new Input.FromRun(1, happened switch
             {
-                "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, [], 100, 0),
+                "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
                 "text" => new Report.Text("it is built"),
                 "intent" => Intent,
                 "seen intent" => Own with { Caught = Catch.Seen },

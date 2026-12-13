@@ -85,8 +85,10 @@ public sealed class ContextTests
         Assert.Equal(["instructions", "brief", "text"], entries.Select(e => e!["source"]!.GetValue<string>()));
         Assert.Equal(7, entries[^1]!["size"]!.GetValue<int>());
         Assert.Equal((9, 32_000 - policy.Reserve), (view["fill"]!.GetValue<int>(), view["limit"]!.GetValue<int>()));
-        Assert.Equal([(1, "cold", 1), (2, "warm", 3)], view["runs"]!.AsArray().Select(r =>
+        var runs = view["runs"]!.AsArray();
+        Assert.Equal([(1, "cold", 1), (2, "warm", 3)], runs.Select(r =>
             (r!["run"]!.GetValue<int>(), r["how"]!.GetValue<string>(), r["window"]![0]!["last"]!.GetValue<int>())));
+        Assert.Equal(warm.Window[0].N, runs[^1]!["sent"]![0]!["first"]!.GetValue<int>());
     }
 
     [Fact]
@@ -124,6 +126,7 @@ public sealed class ContextTests
         Assert.Equal($"[instructions]\n\n\n[brief]\nbuild it\n\n[text]\n{Scripted.Said}", start.Plain);
         var runs = Rig.Body((await rig.Call(Context, id)).Reply!)["runs"]!.AsArray();
         Assert.Equal(["cold", "refused"], runs.Select(r => r!["how"]!.GetValue<string>()));
+        Assert.Equal("plain", runs[^1]!["seeding"]!.GetValue<string>());
     }
 
     static async Task<RunStart> Reopen(Rig rig, string id, Scripted driver)

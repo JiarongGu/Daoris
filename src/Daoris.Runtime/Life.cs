@@ -7,7 +7,7 @@ namespace Daoris.Runtime;
 
 /// <summary>A session's life while the runtime holds it, from its start to its end, its stops and resumes within: what comes to it, read in order (its verbs,
 /// its turn for a run, and what its runs report), the verb in hand, what its attempt holds, and the token its runs' calls take, which the runtime's stop
-/// cancels. It decides nothing: the machine does. One verb is in hand at a time; one that comes meanwhile waits behind it, in its order.</summary>
+/// cancels. It seeds the runs the machine asks it to open. One verb is in hand at a time, the others waiting behind it in order.</summary>
 sealed class Life : IDisposable
 {
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
@@ -29,11 +29,15 @@ sealed class Life : IDisposable
     /// <summary>The verb in hand, taken as it comes, before anything is carried out for it, its take renewed until it is answered.</summary>
     public Asked? InHand { get; private set; }
 
-    /// <summary>The attempt's: the consumer it acts through, its cast, its harness and the driver of its provider.</summary>
+    /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
     public Handle? Agent { get; set; }
-    public Cast? Cast { get; set; }
-    public Harness Harness { get; set; }
-    public IDriver? Driver { get; set; }
+    public Given? Given { get; set; }
+    public IDriver? Driver
+    {
+        get;
+        set { field = value; Card = value?.Describe(); }
+    }
+    public Card? Card { get; private set; }
 
     /// <summary>The session's run, while one is open or opening.</summary>
     public Running? Current { get; set; }
@@ -67,8 +71,43 @@ sealed class Life : IDisposable
         return asked;
     }
 
-    /// <summary>A run opening, by its number, the session's from now on.</summary>
-    public Running Open(int number) => Current = new Running(this, number);
+    public async Task OpenAsync(Session session)
+    {
+        Token.ThrowIfCancellationRequested();
+        var given = Given!;
+        var limit = session.Limit ?? throw new InvalidOperationException($"no window for model {given.Cast.Model} on {given.Cast.Provider}");
+        var window = session.Assemble();
+        if (window.Over)
+            throw new InvalidOperationException($"the window needs {window.Fill} tokens, past the limit of {limit}");
+        if (!session.Waiting.IsEmpty && window.Fill + Window.Size(session.Entries[session.Waiting[0] - 1]) > limit)
+            throw new InvalidOperationException($"the window with its next input is past the limit of {limit} tokens");
+
+        var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, given.Cast, null, Opening.Cold, Card!.Seeding, window.Spans, limit, window.Fill);
+        var running = Current = new Running(this, opened);
+        Task<IRun> Seed(Window seed, string? mark)
+        {
+            var plain = running.Card.Seeding == Seeding.Plain;
+            var start = new RunStart(session.Id, running.Number, given.Cast, given.Harness, given.Doors,
+                plain ? [] : seed.Entries, plain ? seed.Plain() : null, mark);
+            return Driver!.Open(start, running, running.Token);
+        }
+
+        if (running.Card.Resumes && session.Runs.LastOrDefault() is { Mark: { } mark } last && last.Cast == given.Cast)
+        {
+            try
+            {
+                var additions = session.Assemble(last.Window);
+                running.Run = await Seed(additions, mark).ConfigureAwait(false);
+                running.Opened = opened with { How = Opening.Warm, Sent = additions.Spans };
+                return;
+            }
+            catch (MarkRefusedException)
+            {
+                running.Opened = opened with { How = Opening.Refused };
+            }
+        }
+        running.Run = await Seed(window, null).ConfigureAwait(false);
+    }
 
     /// <summary>What comes next: a verb, unless one is in hand, an admission, or what a run made.</summary>
     public async Task<object> Next()
@@ -101,12 +140,13 @@ sealed class Life : IDisposable
     /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it or for its acts and a stop's wait for its
     /// turn's end, each read as its own, so a report, a call's answer or failure, a wait run out or a cancel of a run gone never reaches another; what ran in
     /// its turn goes through the same inbox. Its calls and wait take a token cancelled once it is closed.</summary>
-    public sealed class Running(Life life, int number) : IRunSink
+    public sealed class Running(Life life, SessionFact.RunOpened opened) : IRunSink
     {
         readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
 
-        public int Number => number;
-        public Card Card { get; } = life.Driver!.Describe();
+        public SessionFact.RunOpened Opened { get; set; } = opened;
+        public int Number => Opened.Run;
+        public Card Card { get; } = life.Card!;
         public CancellationToken Token => closed.Token;
         public IRun? Run { get; set; }
 
