@@ -9,7 +9,7 @@ namespace Daoris.Kernel;
 public abstract record Command
 {
     public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false) : Command;
-    public sealed record Read(long Consumer) : Command;
+    public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null) : Command;
     public sealed record Ack(long Consumer, long Receipt, Message? Answer = null) : Command;
     public sealed record GiveBack(long Consumer, long Receipt, DateTimeOffset At) : Command;
     public sealed record Renew(long Consumer, long Receipt) : Command;
@@ -18,8 +18,8 @@ public abstract record Command
 }
 
 /// <summary>What one command came to: what the batch writes; the answer of a send, an acknowledgement, a give-back or a renewal; the take a read made; and a
-/// call's answer where it ends at once.</summary>
-public sealed record Outcome(Changes Changes, Sent? Sent, Take? Took = null, Answer? Answered = null);
+/// call's answer where it ends at once. A bounded read with no message either waits for the reset batch or has caught up.</summary>
+public sealed record Outcome(Changes Changes, Sent? Sent, Take? Took = null, Answer? Answered = null, bool CaughtUp = false);
 
 /// <summary>A take (D26): its receipt, which names it alone (none, 0, for a watching group's read, which takes nothing); its taker; the group it took from (none
 /// where the message is about the taker) and the message's read position; whether it is a request's take, which only a taker's answer ends; the how-many-th
@@ -151,7 +151,10 @@ public static partial class Core
                 var last = s.LastSeq;
                 var sent = Send(s, x, send, now);
                 return new(x, sent, Answered: send.Call ? Wait(s, send.From, sent, last) : null);
-            case Command.Read read: return new(x, null, Read(s, x, read.Consumer, now));
+            case Command.Read read:
+                if (!s.Live(read.Consumer)) return new(x, null);
+                var took = Read(s, x, read, now);
+                return new(x, null, took, CaughtUp: took is null && read.Replay is { } range && !s.Replaying.Contains(range.Watch));
             case Command.Ack ack: return new(x, Ack(s, x, ack.Consumer, ack.Receipt, ack.Answer, now));
             case Command.GiveBack back: return new(x, GiveBack(s, x, back.Consumer, back.Receipt, back.At, now));
             case Command.Renew renew: return new(x, Renew(s, x, renew.Consumer, renew.Receipt, now));
@@ -623,12 +626,18 @@ public static partial class Core
     // ---- reads and takes ----
 
     /// <summary>What a consumer may read now, in read-position order: of what is about it and of each group it joined, the first row whose time has come; of a
-    /// taking group, a new one only while its takes and what it gave back are fewer than its limit.</summary>
-    public static IEnumerable<(Reading At, long Pos, Row Row)> Readable(State s, long consumer, DateTimeOffset now)
+    /// taking group, a new one only while its takes and what it gave back are fewer than its limit. A replay reads its watch alone.</summary>
+    public static IEnumerable<(Reading At, long Pos, Row Row)> Readable(State s, long consumer, DateTimeOffset now, (string Watch, long Through)? replay = null)
     {
         (Reading At, long Pos, Row Row) First(Reading at, bool room) =>
             s.Rows(at).FirstOrDefault(p => !(p.Value.NextAt > now) && (room || p.Value.Attempts > 0)) is { Value: { } row } p ? (at, p.Key, row) : default;
         var joined = s.Joined.GetValueOrDefault(consumer) ?? [];
+        if (replay is { } range)
+        {
+            if (!joined.Contains(range.Watch) || !s.Groups[range.Watch].FromStart || s.Replaying.Contains(range.Watch)) return [];
+            var next = First(new(range.Watch), true);
+            return next.Row is not null && next.Pos <= range.Through ? [next] : [];
+        }
         if (s.Replaying.Overlaps(joined)) return [];
         var groups = joined.Select(name => s.Groups[name]).Select(g => First(new(g.Name),
             g.Watches || s.Takes.Values.Count(t => t.Group == g.Name) + s.Rows(new(g.Name)).Values.Count(r => r.Attempts > 0) < g.Limit));
@@ -636,14 +645,15 @@ public static partial class Core
     }
 
     /// <summary>A read takes the next message the consumer may read. A watch only advances its cursor. A request's take records that its act started.</summary>
-    static Take? Read(State s, Changes x, long consumer, DateTimeOffset now)
+    static Take? Read(State s, Changes x, Command.Read read, DateTimeOffset now)
     {
-        if (!s.Live(consumer) || Readable(s, consumer, now).FirstOrDefault() is not (var at, var pos, { } row)) return null;
+        var consumer = read.Consumer;
+        if (Readable(s, consumer, now, read.Replay).FirstOrDefault() is not (var at, var pos, { } row)) return null;
         var group = at.Group is { } name ? s.Groups[name] : null;
-        var open = s.Requests.GetValueOrDefault(row.Seq);
         Clear(s, x, at, pos);
         if (group is not null && pos > group.Cursor) s.Put(x, group with { Cursor = pos });
         if (group is { Watches: true }) return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now);
+        var open = s.Requests.GetValueOrDefault(row.Seq);
         if (open is { Taken: false }) Mark(s, x, open with { Taken = true }, now, "started");
         var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1, now + (group?.Lease ?? s.Lease));
         s.Takes = s.Takes.SetItem(take.Receipt, take);

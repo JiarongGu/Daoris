@@ -224,8 +224,12 @@ runtime adds no judgement of its own.
   reopens or is woken.
 - **E3. The fold needs the record from its start.** The watching group starts at the first read position, as with
   Kafka's `earliest`. Each declaration resets the cursor (note 40) because the fold is lost whenever the runtime
-  stops. A table kept beside the record was rejected, since it would be a second truth. A snapshot that bounds
-  the replay comes when replay time is measured as a problem.
+  stops. The replay carries only broadcasts, which cover all the kinds the runtime folds.
+  `DeclareAndJoinAsync` returns the record's last read position at the reset. The runtime folds
+  `ReadThroughAsync(group, end)` through that position until it returns null. Only then does it serve requests
+  and follow new facts with `ReadAsync`. A marker fact would duplicate the position the kernel already knows.
+  A table kept beside the record was rejected, since it would be a second truth. A snapshot that bounds the
+  replay comes when replay time is measured as a problem.
 - **E4. The runtime's numbers** come as one `Policy` at its open, and move into the settings once a person needs them
   per role.
 

@@ -169,7 +169,7 @@ public static partial class Core
             fromStart ? 0 : was?.Cursor ?? s.LastPos);
         s.Put(x, group);
         if (fromStart) s.Replaying.Add(name);
-        return (null, null);
+        return (fromStart ? s.LastPos : null, null);
     }
 
     /// <summary>A live consumer joins a group, the one acting and the one joined either the same or not; or it leaves, which stops its new takes from the group,

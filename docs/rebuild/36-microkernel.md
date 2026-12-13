@@ -31,8 +31,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   The opener attaches a live consumer's handle by its id (`Microkernel.Attach`; an id never issued, or a consumer
   ended, every one of the last run among them, is refused), one at a time: another, while one is attached, is
   refused. Disposing a handle detaches it, and a handle detached does nothing: what it is asked throws
-  `ObjectDisposedException`, its reads end with nothing, and the loop drops what it asked as it detached, so nothing of
-  it touches a take of the consumer's next handle.
+  `ObjectDisposedException`, except that `ReadAsync` ends with nothing. The loop drops what it asked as it detached,
+  so nothing of it touches a take of the consumer's next handle.
 - **Messages** (`Messages.cs`) have a kind, the one consumer they are about (`About`, D26) or none (a broadcast), a
   subject, attributes, text and a body; `Re` names the message one follows from, and a timer's `Due` when it may be read.
   An answer names no consumer: the kernel makes it about its request's maker, `Re` the request. Who reads a message is
@@ -94,7 +94,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   in that batch follows the earlier ones. What is about a consumer stays in memory, since it lives one run.
   A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
-  once the take and the group's cursor are in the record: the message, its receipt (a take id, unique to the take:
+  once the take and the group's cursor are in the record: the message, its read position, its receipt (a take id, unique to the take:
   across runs for a group's takes, which the record keeps; within the run for what is about one consumer, since its
   consumer lives one run), the how-many-th read it is, what its sender attached, whether it is the take of a request
   (`Read.Request`; a watching group's read, which takes nothing and has no receipt, is not), and for that take a token.
@@ -146,7 +146,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   fires.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them. A batch the record refuses is undone and its senders told, and
-  what memory alone keeps (the readings' rows, the groups each consumer joined, the takes, the calls, the last receipt,
+  what memory alone keeps (the readings' rows, replay cursors, group memberships, the takes, the calls, the last receipt,
   the waiting messages a live object goes beside) is kept as it was before it; a read in it waits on. The kernel's own
   tick then waits no less than the retry span its opener gives (configuration will seed it) until a batch is written,
   while a handle's send is still tried at once. A batch that writes nothing does not end that wait, so while the record

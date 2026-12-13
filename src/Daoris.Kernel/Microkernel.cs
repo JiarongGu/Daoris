@@ -103,11 +103,11 @@ public sealed class Microkernel : IAsyncDisposable
         return (await done.Task.ConfigureAwait(false))!;
     }
 
-    internal Task<Read?> Read(Handle handle)
+    internal Task<Read?> Read(Handle handle, (string Watch, long Through)? replay = null)
     {
-        var read = new TaskCompletionSource<Read?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!queue.Writer.TryWrite(new Work.Reading(handle, read))) read.TrySetResult(null);
-        return read.Task;
+        var read = new Waits.Reader(new Command.Read(handle.Consumer, replay));
+        if (!queue.Writer.TryWrite(new Work.Reading(handle, read))) read.Interrupt(Stopped());
+        return read.Done.Task;
     }
 
     internal async Task<Answer> Call(Handle handle, Message message, IDisposable? attachment, CancellationToken cancel)
@@ -137,8 +137,7 @@ public sealed class Microkernel : IAsyncDisposable
         Close();
     }
 
-    /// <summary>Work not carried out: a command's attachment dropped and its sender told why, and a read ended with nothing, or waiting on where the batch was
-    /// refused.</summary>
+    /// <summary>Work not carried out: a command's attachment dropped and its sender told why. A read waits on if the batch was refused, else ends.</summary>
     void Fail(IEnumerable<Work> works, Exception e, bool park = false)
     {
         foreach (var w in works)
@@ -149,8 +148,8 @@ public sealed class Microkernel : IAsyncDisposable
             }
             else if (w is Work.Reading r)
             {
-                if (park) waits.Park(r.Handle, r.Done);   // stepped again no sooner than the retry span
-                else r.Done.TrySetResult(null);
+                if (park) waits.Park(r.Handle, r.Reader);   // stepped again no sooner than the retry span
+                else r.Reader.Interrupt(e);
                 reread |= park;
             }
     }
@@ -200,7 +199,7 @@ public sealed class Microkernel : IAsyncDisposable
                     var (command, attachment) = w switch
                     {
                         Work.Do d => (d.Command, d.Attachment),
-                        Work.Reading r => (new Command.Read(r.Handle.Consumer), null),
+                        Work.Reading r => (r.Reader.Command, null),
                         _ => ((Command?)null, (IDisposable?)null),
                     };
                     if (command is null) continue;
@@ -240,17 +239,20 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 if (state.Replaying.Count > 0) Replay(state, store);
                 var theirs = attachments.Committed(state, changes);
-                var reads = new List<(Work.Reading Work, Read? Read)>();
+                var reads = new List<(Waits.Reader Reader, Read? Read)>();
                 foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
                     if (w is Work.Do { Caller: { } caller, Command: Command.Send }) waits.Called(caller, o);
                     else if (w is Work.Reading r)
-                        reads.Add((r, o.Took is { } t ? waits.Took(r.Handle, t, store.Get(t.Seq)!, t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null) : null));
+                    {
+                        if (o.Took is { } t)
+                            reads.Add((r.Reader, waits.Took(r.Handle, t, store.Get(t.Seq)!, t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null)));
+                        else if (o.CaughtUp) reads.Add((r.Reader, null));
+                        else waits.Park(r.Handle, r.Reader);
+                    }
                 waits.Woke(changes, theirs);   // before any sender hears: an end it asked for has ended its consumer's waits
                 foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);   // and a consumer it opened attaches
                 foreach (var (w, o) in stepped) if (w is Work.Do d) d.Done?.TrySetResult(o.Sent);
-                foreach (var (r, read) in reads)
-                    if (read is null) waits.Park(r.Handle, r.Done);
-                    else r.Done.TrySetResult(read);
+                foreach (var (r, read) in reads) r.Done.TrySetResult(read);
                 now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time
                 Serve(now);
             }
@@ -271,13 +273,16 @@ public sealed class Microkernel : IAsyncDisposable
         state.Replaying.Clear();
     }
 
-    /// <summary>Each waiting read whose consumer may read something now is stepped again in the next batch; one whose consumer ended ends with nothing.</summary>
+    /// <summary>Retry a bounded read even when its watch is empty, so the reader can learn it has caught up.</summary>
     void Serve(DateTimeOffset now)
     {
         reread = false;
-        foreach (var (handle, reads) in waits.Waiting(h => !state.Live(h.Consumer) || Core.Readable(state, h.Consumer, now).Any()).ToList())
+        bool Ready(Handle handle, List<Waits.Reader> pending) => !state.Live(handle.Consumer)
+            || pending.Any(r => r.Command.Replay is not null) || Core.Readable(state, handle.Consumer, now).Any();
+        foreach (var (handle, reads) in waits.Waiting(Ready).ToList())
             foreach (var read in reads)
-                if (!state.Live(handle.Consumer) || !queue.Writer.TryWrite(new Work.Reading(handle, read))) read.TrySetResult(null);
+                if (!state.Live(handle.Consumer) || !queue.Writer.TryWrite(new Work.Reading(handle, read)))
+                    read.Interrupt(new InvalidOperationException("the consumer ended or the kernel stopped"));
     }
 
     void Arm(DateTimeOffset now)
@@ -299,8 +304,8 @@ public sealed class Microkernel : IAsyncDisposable
     {
         /// <summary>A command, and the handle that asked it (none for the loop's own).</summary>
         public sealed record Do(Command Command, TaskCompletionSource<Sent?>? Done, Handle? By = null, IDisposable? Attachment = null, Waits.Caller? Caller = null) : Work;
-        /// <summary>A handle's read, until it takes something.</summary>
-        public sealed record Reading(Handle Handle, TaskCompletionSource<Read?> Done) : Work;
+        /// <summary>A handle's read, waiting for a message unless it ends at a replay boundary.</summary>
+        public sealed record Reading(Handle Handle, Waits.Reader Reader) : Work;
         public sealed record Join(Handle Handle) : Work;
         public sealed record Leave(Handle Handle) : Work;
     }
@@ -310,7 +315,7 @@ public sealed class Microkernel : IAsyncDisposable
 /// read takes what is about the consumer or what a group it joined reads, and its taker acknowledges it, gives it back or renews its lease by its receipt.
 /// A call awaits its answer here, never in a read.
 /// Disposing it detaches it, and a handle detached does nothing: each of its sends, calls, acknowledgements, give-backs and renewals throws
-/// <see cref="ObjectDisposedException"/>, and its reads end with nothing.</summary>
+/// <see cref="ObjectDisposedException"/>. An ordinary read ends with nothing. An interrupted replay throws so the reader cannot mistake it for completion.</summary>
 public sealed class Handle : IAsyncDisposable
 {
     readonly Microkernel kernel;
@@ -339,14 +344,15 @@ public sealed class Handle : IAsyncDisposable
     public Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease) =>
         DeclareAndJoinAsync(group, new { name = group, kinds, limit, lease = (long)lease.TotalMilliseconds });
 
-    /// <summary>Declares a watching group and joins the consumer to it. A watch from the start replays its kinds at each declaration.</summary>
-    public Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, bool fromStart) =>
+    /// <summary>Declares and joins a watch. Returns the record's last read position at the reset, or zero for an ordinary watch.</summary>
+    public Task<long> DeclareAndJoinAsync(string group, IEnumerable<string> kinds, bool fromStart) =>
         DeclareAndJoinAsync(group, new { name = group, kinds, watches = true, fromStart });
 
-    async Task DeclareAndJoinAsync(string group, object declaration)
+    async Task<long> DeclareAndJoinAsync(string group, object declaration)
     {
-        await SendAdmittedAsync(new Message(Kinds.GroupCreate, group) { Body = JsonSerializer.Serialize(declaration) }).ConfigureAwait(false);
+        var created = await SendAdmittedAsync(new Message(Kinds.GroupCreate, group) { Body = JsonSerializer.Serialize(declaration) }).ConfigureAwait(false);
         await SendAdmittedAsync(new Message(Kinds.GroupJoin, group) { Body = JsonSerializer.Serialize(new { group, consumer = Consumer }) }).ConfigureAwait(false);
+        return created.Made ?? 0;
     }
 
     /// <summary>Sends as the consumer and awaits, once, the answer or the kernel's word on it (refused, timed out, ended, interrupted; released or refused
@@ -358,6 +364,10 @@ public sealed class Handle : IAsyncDisposable
     /// <summary>Takes the next message the consumer may read, waiting until there is one, and hands it over once the take is in the record; a take the record
     /// refuses waits on. None once the handle is detached, its consumer ended or the kernel stopped.</summary>
     public Task<Read?> ReadAsync() => Detached ? Task.FromResult<Read?>(null) : kernel.Read(this);
+
+    /// <summary>Reads only the named watch from the start, through its declaration's position inclusive. Returns null as soon as the watch has
+    /// caught up, even if the last position belongs to another kind. Later broadcasts stay for <see cref="ReadAsync"/>.</summary>
+    public Task<Read?> ReadThroughAsync(string watch, long through) => Attached().Read(this, (watch, through));
 
     /// <summary>Ends a take: a request taken with its answer, which the kernel makes about the request's maker, `re` the request, what goes beside it its
     /// caller's (refused late where the request ended first); anything else with none. A receipt not of a take this consumer holds changes nothing.</summary>

@@ -65,6 +65,11 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   - Only a watching group may set `fromStart`. It has one member. Each declaration by that member resets the
     in-memory cursor to the start. The watch reads the admitted broadcasts of its kinds in read-position order,
     skips ended requests as usual and follows new broadcasts. Joining leaves the cursor alone.
+  - `DeclareAndJoinAsync(group, kinds, fromStart: true)` returns the record's last read position at the reset,
+    before the join. The reader calls `ReadThroughAsync(group, end)` until it returns null. Each call reads
+    only that watch, up to and including `end`. The last position may belong to another kind, so even an empty
+    replay finishes without waiting for a new broadcast. An interrupted replay throws. Later broadcasts and
+    the consumer's other readings wait for `ReadAsync`.
   - The runtime declares its watch at every start because its fold lives only in memory (note 41, E3). A reset
     only at kernel open would miss facts when the service alone restarts. A second member declaring the same
     watch would repeat history for the first. The service keeps the single-member rule.
@@ -141,7 +146,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   it neither answers nor interrupts.
 
 ## Reading
-- **A read** takes the message with the lowest read position among what is about the consumer and untaken, and, for
+- **An ordinary read** takes the message with the lowest read position among what is about the consumer and untaken, and, for
   each taking group it is in that holds fewer takes than its limit, the oldest given-back message whose time has come,
   else the next open message of its kinds after its cursor; at a limit of one, a given-back message not yet due blocks
   the group's newer reads until its time. The take and the cursor are written before the reader sees the message. With

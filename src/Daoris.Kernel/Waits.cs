@@ -7,7 +7,7 @@ sealed class Waits
 {
     readonly Dictionary<long, Caller> calls = [];
     readonly Dictionary<long, Taker> takes = [];
-    readonly Dictionary<Handle, List<TaskCompletionSource<Read?>>> reads = [];
+    readonly Dictionary<Handle, List<Reader>> reads = [];
 
     /// <summary>A call's send in the record: answered at once, or waiting by its seq.</summary>
     public void Called(Caller caller, Outcome outcome)
@@ -19,10 +19,10 @@ sealed class Waits
     /// <summary>A take in the record, as its reader is handed it: a request's with a token, which fires as <see cref="Read.Ended"/> says.</summary>
     public Read Took(Handle handle, Take take, Stored message, IDisposable? attachment)
     {
-        if (!take.Request) return new Read(message, take.Receipt, take.Attempt, attachment, false, CancellationToken.None);
+        if (!take.Request) return new Read(message, take.Pos, take.Receipt, take.Attempt, attachment, false, CancellationToken.None);
         var taker = new Taker(handle);
         takes[take.Receipt] = taker;
-        return new Read(message, take.Receipt, take.Attempt, attachment, true, taker.Ended);
+        return new Read(message, take.Pos, take.Receipt, take.Attempt, attachment, true, taker.Ended);
     }
 
     /// <summary>What a batch in the record ended: each take's token that fires, each take, whose token goes, and then, so a caller never hears its
@@ -39,17 +39,28 @@ sealed class Waits
         }
     }
 
-    /// <summary>A read that found nothing: it waits, in the order it was asked.</summary>
-    public void Park(Handle handle, TaskCompletionSource<Read?> read)
+    /// <summary>A waiting read keeps its bound across a refused batch. Only reaching that bound can end a replay with null.</summary>
+    public sealed record Reader(Command.Read Command)
+    {
+        public TaskCompletionSource<Read?> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Interrupt(Exception error)
+        {
+            if (Command.Replay is null) Done.TrySetResult(null);
+            else Done.TrySetException(error);
+        }
+    }
+
+    public void Park(Handle handle, Reader read)
     {
         if (!reads.TryGetValue(handle, out var waiting)) reads[handle] = waiting = [];
         waiting.Add(read);
     }
 
     /// <summary>The reads of each handle that waits, taken out to be stepped again.</summary>
-    public IEnumerable<(Handle Handle, List<TaskCompletionSource<Read?>> Reads)> Waiting(Func<Handle, bool> which)
+    public IEnumerable<(Handle Handle, List<Reader> Reads)> Waiting(Func<Handle, List<Reader>, bool> which)
     {
-        foreach (var handle in reads.Keys.Where(which).ToList())
+        foreach (var handle in reads.Keys.Where(h => which(h, reads[h])).ToList())
         {
             reads.Remove(handle, out var waiting);
             yield return (handle, waiting!);
@@ -57,7 +68,7 @@ sealed class Waits
     }
 
     /// <summary>The waits of the handles a predicate picks (one detached, every one where the kernel stopped): a call ends interrupted, a take's token fires,
-    /// and a read waiting ends with nothing.</summary>
+    /// and a waiting read ends.</summary>
     public void Interrupt(Func<Handle, bool> whose, string reason)
     {
         foreach (var (seq, call) in calls.Where(p => whose(p.Value.Handle)).ToList())
@@ -70,8 +81,8 @@ sealed class Waits
             takes.Remove(receipt);
             take.Fire();
         }
-        foreach (var (_, waiting) in Waiting(whose).ToList())
-            foreach (var read in waiting) read.TrySetResult(null);
+        foreach (var (_, waiting) in Waiting((h, _) => whose(h)).ToList())
+            foreach (var read in waiting) read.Interrupt(new InvalidOperationException(reason));
     }
 
     /// <summary>A handle awaiting a send's answer.</summary>
