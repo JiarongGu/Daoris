@@ -9,8 +9,8 @@ and configuration as built, and it agreed with all four departures (below, "Sett
 A **session** is one agent on one piece of work. It is a fold over what the record keeps about it, nothing more. A
 session is resident only while it has a **run**, which a stopped session never keeps: one life of a provider's
 conversation, which a driver opens from a **context** the runtime assembles out of the session's kept **entries**. A
-run does **turns**. In a turn the agent proposes **acts**, and each act is written down as an intent, decided, then
-given an outcome. Every discontinuity is the same operation: close the run, assemble the context, open a run. That
+run does **turns**. In a turn the agent proposes **acts**. Each act is written as an intent and settled by an
+outcome or a cut-off. Every discontinuity is the same operation: close the run, assemble the context, open a run. That
 covers a crash, a restart, a long wait, compaction and a move to another provider. The provider's own memory of the
 conversation is a cache; the entries are the truth.
 
@@ -69,8 +69,8 @@ slices.
      - A denial becomes the act's result, refused with the reason, so the agent can do otherwise. The session stays
        acting during an ask. Configuration reads the kernel's `gate.ask` and puts a full session's `config.ask@1` to
        the window.
-  3. `act.outcome` is written, and the result becomes an entry. A large result is kept in a file through the Hal
-     service, and the entry holds its head and a reference or the reason the write failed.
+  3. `act.outcome` is written, and the result becomes an entry. For a large result the entry holds its head and
+     either a reference to the file kept through the Hal service or the reason the write failed.
 
   An act the driver could only see, not hold, gets its intent and outcome written after the fact, marked `seen`.
 - **The person's verbs.**
@@ -327,8 +327,8 @@ dies, stalls, hits a limit or speaks out of form).
      turn's end at most the policy's `Ending`. Past that the runtime writes the turn's end, `interrupted`, and
      closes the run itself. If the provider exits first, its exit closes the run and ends its calls. The hand-back wins.
      A stop or interrupt while `hand_back` is open is refused with "it is handing back". After it lands, a stop is
-     refused with "it has already handed back". A hand-back that lands while a stop waits still closes the session with its result,
-     the stop refused the same way. A result left pending never crosses attempts.
+     refused with "it has already handed back". A hand-back that lands while a stop waits for the turn to end still
+     closes the session with its result, the stop refused the same way. A result left pending never crosses attempts.
    - **A resume with no input waiting opens its run and waits on the person; it never starts with `continue`.** The
      person stopped the session, and the stop left it as an interrupt does, waiting on them; resuming restores that.
      `continue` stays the runtime's input for reopening work nobody halted (slice 4's recovery). An input waiting, the
@@ -390,7 +390,7 @@ dies, stalls, hits a limit or speaks out of form).
      run's token) and cuts off any remaining acts of the provider's own. The withdrawal's `kernel.ended` leaves
      the act for the cut-off. Waiting for the gate first would hold the stop on a person. A session failure and
      the runtime's own shutdown take the same close step. Shutdown leaves the session's state for recovery.
-   - **A door's request takes the session life's token** (`life.Token`) so it survives the run's close and can
+   - **A door's request takes the session's cancellation token** (`life.Token`) so it survives the run's close and can
      still be cancelled at runtime shutdown. When the run closes, it gives up its place and the stop is answered.
      A door still at work keeps the attempt's consumer until the last outcome lands, even after a failure, since
      release would interrupt the call. Until then a resume is refused with "a door of its last attempt is still open".
