@@ -42,7 +42,8 @@ The session's consumer asks Hal through `IMachine`. Run `claude -p` in the place
 
 - Stream-json in and out, partial messages included.
 - `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write and execution
-  tools in `permissions.ask`.
+  tools in `permissions.ask`. The installed Claude Code 2.1.346 lists `manual` among the modes in
+  `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
 - `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Check in capture that no
   `CLAUDE.md` or settings file was read.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
