@@ -322,18 +322,20 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_fold_stops_at_the_declaration_even_when_the_last_position_is_of_another_kind()
+    public async Task A_fold_stops_at_the_declaration_across_gaps_without_reloading_the_kernel()
     {
-        using var store = new SqliteStore(":memory:");
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        store.RefuseLoad = true;
         var reader = kernel.Attach(kernel.Members[0]);
         Task<long> Declare() => reader.DeclareAndJoinAsync("history", ["work.opened@1"], fromStart: true);
         Task<Read?> Fold(long end) => reader.ReadThroughAsync("history", end).WaitAsync(Patience.Token);
         Assert.Null(await Fold(await Declare()));
         var first = await reader.SendAdmittedAsync(Broadcast("work.opened@1"));
-        var pos = store.Load().LastPos;
+        var pos = inner.Load().LastPos;
         var other = await reader.SendAdmittedAsync(Note(reader.Consumer));
-        var last = store.Load().LastPos;
+        var last = inner.Load().LastPos;
         var end = await Declare();
         Assert.Equal(last, end);
         var live = await reader.SendAdmittedAsync(Broadcast("work.opened@1"));
@@ -342,19 +344,6 @@ public sealed class MicrokernelTests
         Assert.Null(await Fold(end));
         Assert.Equal(other.Seq, (await Next(reader)).Message.Seq);
         Assert.Equal(live.Seq, (await Next(reader)).Message.Seq);
-    }
-
-    [Fact]
-    public async Task Replaying_a_watch_needs_no_reload_of_the_kernel()
-    {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-        var reader = kernel.Attach(kernel.Members[0]);
-        var fact = await reader.SendAdmittedAsync(Broadcast("work.opened@1"));
-        store.RefuseLoad = true;
-        await reader.DeclareAndJoinAsync("history", ["work.*"], fromStart: true);
-        Assert.Equal(fact.Seq, (await Next(reader)).Message.Seq);
     }
 
     [Fact]
