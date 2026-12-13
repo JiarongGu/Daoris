@@ -9,6 +9,58 @@ public sealed class GroupTests
 {
     static Message Request(Message m, DateTimeOffset deadline) => m with { Request = true, Deadline = deadline };
 
+    static Message FromStart() => Verb(Kinds.GroupCreate, new { name = "history", kinds = new[] { "work.*" }, watches = true, fromStart = true });
+
+    [Fact]
+    public void A_watch_from_the_start_reads_its_kinds_in_order_then_follows_new_broadcasts()
+    {
+        var b = new Bench(asks: false);
+        var first = b.Send(b.Tester, Broadcast("work.opened@1")).Seq;
+        b.Send(b.Tester, Broadcast("note@1"));
+        b.Reopen();
+        var second = b.Send(b.Tester, Broadcast("work.closed@1")).Seq;
+        b.Send(b.Tester, FromStart());
+        b.Join("history", b.Tester);
+        Assert.Equal((first, second, null), (b.Read(b.Tester)?.Seq, b.Read(b.Tester)?.Seq, b.Read(b.Tester)));
+        var next = b.Send(b.Tester, Broadcast("work.opened@1")).Seq;
+        Assert.Equal(next, b.Read(b.Tester)?.Seq);
+    }
+
+    [Fact]
+    public async Task Declaring_the_watch_again_after_a_restart_reads_from_the_start_again()
+    {
+        using var store = new SqliteStore(":memory:");
+        Microkernel Open() => Microkernel.Open(store, new FakeClock(), Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        static async Task<Handle> Watch(Microkernel kernel)
+        {
+            var reader = kernel.Attach(kernel.Members[0]);
+            await reader.DeclareAndJoinAsync("history", ["work.*"], fromStart: true);
+            return reader;
+        }
+        long first;
+        await using (var kernel = Open())
+        {
+            var writer = await Watch(kernel);
+            first = (await writer.SendAdmittedAsync(Broadcast("work.opened@1"))).Seq;
+            Assert.Equal(first, (await writer.ReadAsync().WaitAsync(Patience.Token))?.Message.Seq);
+        }
+        await using var reopened = Open();
+        var reader = await Watch(reopened);
+        await reader.SendAdmittedAsync(Broadcast("work.closed@1"));
+        Assert.Equal(first, (await reader.ReadAsync().WaitAsync(Patience.Token))?.Message.Seq);
+    }
+
+    [Fact]
+    public void An_ordinary_watch_starts_at_the_end_and_cannot_change_to_read_from_the_start()
+    {
+        var b = new Bench();
+        b.Send(b.Tester, Broadcast("work.opened@1"));
+        b.Group("history", ["work.*"], watches: true);
+        b.Join("history", b.Tester);
+        Assert.Null(b.Read(b.Tester));
+        Assert.Equal(Verdict.Denied, b.Send(b.Tester, FromStart()).Verdict);
+    }
+
     [Fact]
     public void One_message_read_by_two_groups_of_three_members_each_is_taken_exactly_twice_once_in_each()
     {
