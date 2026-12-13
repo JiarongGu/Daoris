@@ -114,8 +114,9 @@ slices.
   as one `partial` entry and ends the turn `cut` with what ran. It closes the run with its reason and cuts off
   the provider's own acts with their notes. Acts on Daoris's doors go on. Their outcomes still land as entries, even
   during back-off. The attempt keeps its consumer and gives up the run's place. After the policy's back-off the
-  session seeks a place again and opens a new run with `continue`. Past the retries it fails with the last run's
-  reason. A hand-back already landed wins, and a stop in hand stays a stop. A hand-back that lands with no
+  session seeks a place again and opens a new run with `continue`. A retry that dies before Ready counts too
+  and leaves the same input waiting. Past the retries the session fails with the last run's reason.
+  A hand-back already landed wins, and a stop in hand stays a stop. A hand-back that lands with no
   turn running closes the session at once with its result, even during back-off.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
   - Every consumer lived one kernel run (D26), so no session holds one now. The kernel ended their requests.
@@ -276,7 +277,7 @@ dies, stalls, hits a limit or speaks out of form).
      attempt and its consumer onto the session already there, which keeps its entries, its runs and its turns.
    - Once prepared, a session is always released. A failure ends it inside its own life as `session.closed` with
      `failed` and the sentence: a cast with no provider, a provider no driver serves, a refused prepare (which leaves
-     nothing to release), a run whose first report is not Ready, a call that throws. A run the runtime closes itself is
+     nothing to release), a run that reports work before Ready, a call that throws. A run the runtime closes itself is
      written `run.closed`, closed by the runtime.
    - Each session lives on its `Life`: its run's sink, where the reports are read in order, and the token its run's
      calls take. The runtime waits on what is reported, never on a call returning: a call that fails is read as the next
@@ -327,7 +328,8 @@ dies, stalls, hits a limit or speaks out of form).
    - The runtime reads a run's reports and call failures by run number until `run.closed`, even after closing the
      driver and cancelling the run's token. With no turn running it writes an intent and cuts it off at once, even
      for a door, since nothing was asked. After `run.closed` it passes that run's reports and faults by. A run's
-     first report is Ready, or the session fails. A run that dies mid-turn follows slice 4's retry policy.
+     first report is Ready unless it dies first. A death mid-turn or during a retry launch follows slice 4's
+     retry policy. A death during the initial launch fails the session with the run's reason.
      An unexpected end between turns still fails the session.
    - Each attempt is prepared from what the fold keeps: its role, its place, the cast asked and the attempt after the
      last. Prepared, the session is starting, and queued where no run may open yet. A run's place belongs to its
@@ -426,8 +428,9 @@ dies, stalls, hits a limit or speaks out of form).
    - The fold's end gives `Machine.On` each session's last fact, already folded. A live report comes inside
      `FromRun`, so the fact alone tells the machine to finish the step without repeating its effects. For example,
      a yield with no input waiting still needs its waiting state if the crash came before `session.state`.
-     The first `session.opened` carries the brief and a failing `run.closed` carries `failed` because a crash
-     can precede the brief's entry or the session's close. The fold lets those values go as each lands.
+     The first `session.opened` carries the brief until its entry lands. A failing `run.closed` carries `failed`
+     until the session closes. A cut past the retries carries the same failure on `turn.ended` itself so even
+     a crash before `run.closed` leaves no retry.
      Only the current record shape is read (D2). Older builds over a purged store are unsupported.
    - A resident fold has lost its run. Every session settles its open acts in intent order, including those
      left between `run.closed` and `act.cutoff`. The runtime prepares active sessions before those that queued,
@@ -438,7 +441,8 @@ dies, stalls, hits a limit or speaks out of form).
    - `Input.Died` brings the reason and the retry allowance. The fold keeps `turn.ran@1` so a cut after a
      restart names what actually ran if the report landed. `Policy.Retries`
      defaults to two retries, enough to try again after a transient fault and confirm a repeat without
-     keeping a broken provider in a loop. A turn that ends normally or a fresh attempt resets the count.
+     keeping a broken provider in a loop. A retry that dies before Ready writes `run.closed` with its number
+     and reason alone for that run, since no turn started. A turn that ends normally or a fresh attempt resets the count.
      `Policy.Backoff` defaults to two seconds, a short pause between process starts with four seconds of
      waiting in all. The life uses the same clock as a stop. Its deadline sends `Input.Retry` through the
      inbox with the attempt and run numbers, so the life can still take verbs and a stale timer cannot

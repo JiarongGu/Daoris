@@ -11,6 +11,17 @@ public sealed class MachineTests
     static readonly SessionFact.ActIntended Intent = new("s", new(1, 1, "a"), ActClass.Door, Session.HandBack, "built", Catch.Decided),
         Own = new("s", new(1, 1, "o"), ActClass.Run, null, "make test", Catch.Decided);
 
+    [Fact]
+    public void A_crash_at_the_last_cut_preserves_the_failure()
+    {
+        var session = new Session("s") { State = Working, Resident = true, Turning = true, Run = 1, Turn = 1 };
+        var death = new Input.Died(new SessionFact.RunClosed("s", 1, "fell"), 0);
+        var cut = Machine.On(session, null, new Input.FromRun(1, death)).Written.First();
+        var repair = Machine.On(Session.Fold(session, cut), null, cut);
+        Assert.Contains("fell", repair.Written.OfType<SessionFact.Closed>().Single().Failed);
+        Assert.Empty(repair.Then);
+    }
+
     /// <summary>A row: the session's state and what else it holds (an input waiting, a result handed back, a turn running, a second run or attempt, the verb in
     /// hand, the door's act `a` or the provider's own act `o` open), what happens, the state it comes to, and what is written, then, after the slash, what
     /// the runtime carries out.</summary>
@@ -23,6 +34,7 @@ public sealed class MachineTests
     [InlineData("Working", "stop", "Stopped", "session.state / interrupt:1 bounded")]
     [InlineData("WaitingOnPerson", "stop", "Stopped", "session.state / close")]
     [InlineData("Queued", "stop", "Stopped", "session.state / release answer")]
+    [InlineData("Starting after-cut", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Working handed-back", "stop", "Working", "/ refuse: it has already handed back")]
     [InlineData("Acting a-open", "stop", "Acting", "/ refuse: it is handing back")]
     [InlineData("Acting a-open", "interrupt", "Acting", "/ refuse: it is handing back")]
@@ -74,7 +86,7 @@ public sealed class MachineTests
     [InlineData("Acting o-open a-open", "lost", "Acting", "turn.ended run.closed act.cutoff act.cutoff context.entry / prepare:2")]
     [InlineData("Stopped turning holding-stop", "died", "Stopped", "turn.ended run.closed / close release answer")]
     [InlineData("Working between", "fold ends at yield", "WaitingOnPerson", "session.state run.closed /")]
-    [InlineData("Acting o-open a-open", "died", "Starting", "turn.ended run.closed act.cutoff session.state / close leave backoff")]
+    [InlineData("Acting o-open a-open", "died", "Starting", "turn.ended run.closed act.cutoff session.state / close leave backoff:1,1")]
     [InlineData("Working handed-back", "died", "Done", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Working", "died exhausted", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Starting after-cut", "backoff ended", "Starting", "context.entry / admit")]
@@ -99,6 +111,7 @@ public sealed class MachineTests
             Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
+        if (words.Contains("after-cut")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
             : words.Contains("holding-resume") ? new Verb.Resume() : null;
         object what = happened switch
@@ -154,6 +167,7 @@ public sealed class MachineTests
     static string Word(Do action) => action switch
     {
         Do.Prepare p => $"prepare:{p.Attempt}",
+        Do.Backoff b => $"backoff:{b.Attempt},{b.Run}",
         Do.Turn t => $"turn:{t.Input.N}",
         Do.Say s => $"say:{s.Running}",
         Do.Interrupt i => $"interrupt:{i.Running}" + (i.Bounded ? " bounded" : ""),

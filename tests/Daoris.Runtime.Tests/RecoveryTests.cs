@@ -108,17 +108,30 @@ public sealed class RecoveryTests
         Assert.Equal(Scripted.Result, Rig.Body(released.Single(Rig.Written(Closed, id)))["result"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task Repeated_deaths_fail_the_session_with_the_last_reason_after_the_allowed_retries()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Repeated_deaths_fail_the_session_with_the_last_reason_after_the_allowed_retries(bool beforeReady)
     {
-        await using var rig = await Rig.Open(Policy, new Scripted(Rig.Provider, breaks: Scripted.Fell));
+        IRunSink? current = null;
+        Report.RunEnded Fell(int run) => new($"{Scripted.Fell} in run {run}");
+        await using var rig = await Rig.Open(Policy, new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>
+        {
+            current = sink;
+            if (beforeReady && start.Run > 1) sink.Report(Fell(start.Run));
+        }));
         var (id, _) = await rig.Start("build it");
 
-        for (var run = 1; run <= Policy.Retries; run++)
+        for (var run = 1; run <= Policy.Retries + 1; run++)
         {
-            var read = await rig.Until(m => m.Message.Kind == Closed || m.Message.Kind == TurnEnded && Rig.Body(m)["run"]!.GetValue<int>() == run);
-            Assert.NotEqual(Closed, read[^1].Message.Kind);
-            await Advance(rig);
+            if (!beforeReady || run == 1)
+            {
+                await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == run);
+                current!.Report(Fell(run));
+            }
+            var read = await rig.Until(m => m.Message.Kind == Closed || m.Message.Kind == RunClosed && Rig.Body(m)["run"]!.GetValue<int>() == run);
+            Assert.Equal(Fell(run).Reason, Rig.Body(read[^1])["reason"]?.GetValue<string>() ?? Rig.Body(read[^1])["failed"]!.GetValue<string>());
+            if (run <= Policy.Retries) await Advance(rig);
         }
         var failed = await rig.Until(Rig.Became(id, SessionState.Failed));
         Assert.Contains($"{Scripted.Fell} in run {Policy.Retries + 1}", Rig.Body(failed[^1])["why"]!.GetValue<string>());

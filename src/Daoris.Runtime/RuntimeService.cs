@@ -337,9 +337,8 @@ public sealed class RuntimeService
             case Do.Leave:
                 Leave(life);
                 break;
-            case Do.Backoff:
-                var waiting = Table()[id];
-                life.Backoff(new Input.Retry(waiting.Attempt, waiting.Run), policy.Backoff, clock);
+            case Do.Backoff b:
+                life.Backoff(new Input.Retry(b.Attempt, b.Run), policy.Backoff, clock);
                 break;
             case Do.Release when life.Agent is { } releasing:
                 Leave(life);

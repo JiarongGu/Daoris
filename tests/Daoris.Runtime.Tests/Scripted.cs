@@ -47,20 +47,28 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public Task<IRun> Open(RunStart start, IRunSink sink, CancellationToken ct)
     {
-        opened?.Invoke(start, sink);
-        sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready("mark"));
-        return Task.FromResult<IRun>(new Run(this, start.Run, sink, stall, breaks));
+        var run = new Run(this, start.Run, sink, stall, breaks);
+        opened?.Invoke(start, run);
+        if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready("mark"));
+        return Task.FromResult<IRun>(run);
     }
 
     Report[] Script(int run, int turn) => [.. Parts.Select(p => new Report.Partial(p)), new Report.Text(Said),
         .. (acts ?? []).Select((c, i) => new Report.ActProposed(new(run, turn, $"own-{i + 1}"), c, null, $"{c} it")),
         .. handsBack ? [new Report.ActProposed(new(run, turn, "act-1"), ActClass.Door, Session.HandBack, Result)] : Array.Empty<Report>()];
 
-    sealed class Run(Scripted driver, int run, IRunSink sink, Task? stall, string? breaks) : IRun
+    sealed class Run(Scripted driver, int run, IRunSink sink, Task? stall, string? breaks) : IRun, IRunSink
     {
         Report[] turn = [];
         int next, running;
         CancellationTokenSource? interrupt;
+        public bool Ended { get; private set; }
+
+        public void Report(Report report)
+        {
+            if (report is Report.RunEnded) Ended = true;
+            sink.Report(report);
+        }
 
         public async Task Turn(int number, Entry input, CancellationToken ct)
         {
@@ -68,11 +76,6 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             if (breaks == Throws) throw new InvalidOperationException(Fell);
             running = number;
             sink.Report(driver.Ran);
-            if (breaks == Fell)
-            {
-                sink.Report(new Report.RunEnded($"{Fell} in run {run}"));
-                return;
-            }
             var interrupted = interrupt = CancellationTokenSource.CreateLinkedTokenSource(ct);
             if (stall is not null)
                 try { await stall.WaitAsync(interrupted.Token).WaitAsync(Patience.Token); }
@@ -119,7 +122,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
         public ValueTask DisposeAsync()
         {
-            sink.Report(new Report.RunEnded("closed"));
+            if (!Ended) Report(new Report.RunEnded("closed"));
             return ValueTask.CompletedTask;
         }
 

@@ -4,7 +4,7 @@ using Daoris.Configuration;
 namespace Daoris.Runtime;
 
 /// <summary>A provider's driver (note 41): it translates and decides nothing, and holds no session's state. Its card says what it drives; it opens a run, one
-/// life of the provider's conversation, which reports through its sink what happens, <see cref="Report.Ready"/> first.</summary>
+/// life of the provider's conversation, which reports through its sink what happens, <see cref="Report.Ready"/> first unless it dies opening.</summary>
 public interface IDriver
 {
     Card Describe();
@@ -17,7 +17,7 @@ public interface IDriver
 /// decided waits for its decision: allowed, the provider does it and its done is reported; refused, it does not, and the agent is told the reason. A message
 /// said to a running turn, by its number, is given to it where the card says it takes one; an interrupt of a running turn ends it, reported ended
 /// `interrupted`, and keeps the run. A message, an interrupt or a decision for a turn that is not running does nothing. Disposed, it closes and reports
-/// <see cref="Report.RunEnded"/>.</summary>
+/// <see cref="Report.RunEnded"/> unless it already reported its death.</summary>
 public interface IRun : IAsyncDisposable
 {
     Task Turn(int turn, Entry input, CancellationToken ct);

@@ -49,7 +49,7 @@ public abstract record Do
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close : Do;
     public sealed record Leave : Do;
-    public sealed record Backoff : Do;
+    public sealed record Backoff(int Attempt, int Run) : Do;
     public sealed record Release : Do;
     public sealed record Answer : Do;
     public sealed record Refuse(string Why) : Do;
@@ -88,15 +88,15 @@ public static class Machine
         ({ State: Failed }, _) => Nothing,
         ({ State: Done }, Input.Failed) => Nothing,
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
-        ({ } at, Input.Retry r) => at.State == Starting && !at.Resident && (at.Attempt, at.Run) == (r.Attempt, r.Run)
-            ? new([Continue(at)], [new Do.Admit()]) : Nothing,
+        ({ } at, Input.Retry r) => InBackoff(at) && (at.Attempt, at.Run) == (r.Attempt, r.Run)
+            ? new(at.Continuing ? [] : [Continue(at)], [new Do.Admit()]) : Nothing,
         ({ } at, Input.Admission a) when a.Attempt != at.Attempt || at.State is not (Starting or Queued) => Nothing,
         ({ } at, Input.Admission { Given: false }) => Moved(at, Queued),
         ({ } at, Input.Admission) => Moved(at, Starting, new Do.Open()),
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
+        ({ } at, Input.FromRun { What: Input.Died d }) => Died(at, held, d),
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
-        ({ } at, Input.FromRun { What: Input.Died d }) => Died(at, held, d),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
         ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said))),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
@@ -123,11 +123,13 @@ public static class Machine
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
         (_, Verb.Stop or Verb.Interrupt) when s.Open.Values.Any(i => i.Intent.Door == Session.HandBack) => Refused("it is handing back"),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
-        (Queued or WaitingOnPerson, Verb.Stop) when !s.Resident => Moved(s, Stopped, Release(s, verb)),
-        (Starting, Verb.Stop) when s.Cuts > 0 && !s.Continuing => Moved(s, Stopped, Release(s, verb)),
+        (_, Verb.Stop) when !s.Resident && (s.State is Queued or WaitingOnPerson || InBackoff(s)) =>
+            Moved(s, Stopped, [.. s.Continuing ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, verb)]),
         (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close()),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
     };
+
+    static bool InBackoff(Session s) => s.State == Starting && !s.Resident && s.Cuts > 0;
 
     /// <summary>A fact, then what follows from it. A turn that ends with a result handed back closes the session, a stop in hand refused since the hand-back
     /// won; one that ends while the session is stopped closes its run. A session between turns, its run opened, its turn ended or a message said while it
@@ -180,7 +182,6 @@ public static class Machine
 
         if (s.PendingBrief is { } brief)
             foreach (var entry in FirstEntries(s.Id, brief).Skip(s.Entries.Count)) Add(entry);
-        if (s.PendingFailure is { } why) Add(last = new SessionFact.Closed(s.Id, Failed: why));
         var state = last switch
         {
             SessionFact.Closed c => c.Failed is null ? Done : Failed,
@@ -194,7 +195,12 @@ public static class Machine
         };
         if (state != s.State) Add(new SessionFact.Became(s.Id, state, (last as SessionFact.Closed)?.Failed));
         foreach (var fact in Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"), doors: true)) Add(fact);
-        if (s.Result is { } result && s.State is not (Done or Failed))
+        if (s.PendingFailure is { } why)
+        {
+            Add(new SessionFact.Closed(s.Id, Failed: why));
+            Add(new SessionFact.Became(s.Id, Failed, why));
+        }
+        else if (s.Result is { } result && s.State is not (Done or Failed))
         {
             Add(new SessionFact.Closed(s.Id, result));
             Add(new SessionFact.Became(s.Id, Done));
@@ -209,9 +215,11 @@ public static class Machine
     /// <summary>A death cuts the turn, including its unfinished text and own acts. A retry keeps the attempt for its doors, giving up the run's place.</summary>
     static Step Died(Session s, Verb? held, Input.Died death)
     {
-        if (!s.Turning || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
+        var launchingRetry = !s.Resident && s.State == Starting && s.Continuing;
+        if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
             return Then(s, held, death.Closed);
-        return Write(s, [.. Closed(s, death.Closed)], Starting, [new Do.Close(), new Do.Leave(), new Do.Backoff(), .. Answered(held is Verb.Interrupt)]);
+        return Write(s, [.. Closed(s, death.Closed)], Starting,
+            [new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, death.Closed.Run), .. Answered(held is Verb.Interrupt)]);
     }
 
     static Step Published(Session s, Verb? held, ActId act, Answer answer)
@@ -270,9 +278,10 @@ public static class Machine
                 yield return partial;
                 s = Session.Fold(s, partial);
             }
-            yield return new SessionFact.TurnEnded(s.Id, s.Run, s.Turn, s.Ran, "cut");
+            yield return new SessionFact.TurnEnded(s.Id, s.Run, s.Turn, s.Ran, "cut", failed);
         }
-        if (s.Resident) yield return new SessionFact.RunClosed(s.Id, s.Run, report?.Reason ?? "closed by the runtime", failed);
+        if (s.Resident || report?.Run > s.Run)
+            yield return new SessionFact.RunClosed(s.Id, report?.Run ?? s.Run, report?.Reason ?? "closed by the runtime", failed);
         foreach (var cut in Cuts(s, doors: doors)) yield return cut;
     }
 

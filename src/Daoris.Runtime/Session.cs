@@ -74,9 +74,16 @@ public sealed record Session(string Id)
             Result = o.End == ActEnd.Done && s.Open[o.Act].Intent is { Door: HandBack } act ? act.Input : s.Result,
         },
         ({ } s, SessionFact.CutOff c) => s with { Open = s.Open.Remove(c.Act), Entries = s.Entries.Add(c.Note) },
-        ({ } s, SessionFact.TurnEnded t) => s with { Turning = false, Ran = null, Fragments = [], Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0 },
+        ({ } s, SessionFact.TurnEnded t) => s with
+        {
+            Turning = false, Ran = null, Fragments = [], Cuts = t.Reason == "cut" ? s.Cuts + 1 : 0, PendingFailure = t.Failed,
+        },
         (_, SessionFact.Closed c) => (was ?? new(c.Session)) with { Result = c.Result, PendingFailure = null },
-        ({ } s, SessionFact.RunClosed c) => s with { Resident = false, PendingFailure = c.Failed },
+        ({ } s, SessionFact.RunClosed c) => s with
+        {
+            Resident = false, Run = c.Run, PendingFailure = c.Failed ?? s.PendingFailure,
+            Cuts = c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
+        },
         ({ } s, SessionFact.Became b) => s with
         {
             State = b.State, Why = b.Why, QueuedAt = b.State == SessionState.Queued ? seq : 0,
