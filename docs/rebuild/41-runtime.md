@@ -272,9 +272,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 ### Helpers (slice 8)
 - **Start.** Offer `helper.start` as a tool on `act.helper.start@1`. It takes a string `brief`.
   Omit the cast to use the parent's, or give `provider` and optionally `model` and `effort` to
-  replace the whole cast. For example, `{"brief":"Review the change","provider":"second"}`
-  uses the second driver's default model. No role, place, harness, environment, queue or door
-  can be changed through this call. A malformed request or a refusal at the door settles the
+  replace those fields together. For example, `{"brief":"Review the change","provider":"second"}`
+  uses the second driver's default model. The caller cannot set the role, place, harness,
+  account, environment, queues or doors. A malformed request or a refusal at the door settles the
   act immediately without starting a session.
 - **What the turn gets.** As with `ask`, the door answers with its request sequence as text.
   This is the child's session id. Before giving it to the driver the parent's life writes the
@@ -289,10 +289,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   On recovery that parent can itself be waiting for permission to open. At each runtime
   lease the child waits again on the same lookup until it completes or a stop cancels it.
   A missing parent consumer fails preparation with a reason.
-  The parent's handle calls `kernel.consumer.open` with `kind=helper` and the child's own
+  Configuration resolves the helper's [cast and environment](44-limits.md#which-account-runs)
+  before the open. The parent's handle calls `kernel.consumer.open` with `kind=helper` and the child's own
   `session` id in its attributes.
   The call returns the consumer id even when a person first has to allow it. The runtime
-  attaches that consumer and uses the parent's givens with the chosen cast and no queues.
+  attaches that consumer and uses the parent's harness and doors with no queues.
   A helper has its own brief and may use a cast the role never declared. It can answer a
   direct question, but only the role's configured members take its work. The runtime ends
   the helper's consumer on release with configuration's end operation. It accepts an
@@ -492,11 +493,12 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     the first request and latest exchanges as in [Orca's handoff](../entries/orca-index.md).
     Daoris uses the card's token window in place of separate character budgets for prose and tools.
   - **One turn of its own.** Record the resident run's close before changing its window. Keep the place,
-    attempt, consumer, harness, folder and environment. Open cold on the summary cast with
+    attempt, consumer, harness and folder. Configuration resolves the [summary cast and
+    environment](44-limits.md#which-account-runs) once per attempt. Open cold with
     the selected entries and no Daoris doors. A provider's own acts take the usual intent,
     permission and outcome paths. The run has its own number and `run.opened.summary` gives
     the pressure that caused it. A recorded `summarise` prompt starts one numbered turn.
-    The opening names the requested cast. The usual `turn.ran` and `turn.ended` give the actual
+    The opening names the resolved cast. The usual `turn.ran` and `turn.ended` give the actual
     provider, account, model and effort as reported. The last completed `summary` text of a
     confirmed yield can replace the stretch. The prompt, drafts, thoughts and act results
     stay on the record outside the work window. A cut-off still leaves its warning.
@@ -646,7 +648,8 @@ version `@1`. The runtime currently refuses `session.move` and `runtime.drain` w
 | `work.answer`, `work.interrupted` | the taker | the request's maker |
 | `work.ready`, `runtime.park`, `work.reset` | the runtime or a reset timer's maker | the session's consumer |
 
-The runtime asks configuration to prepare and release sessions without parents and explain role queues.
+The runtime asks configuration to prepare and release sessions without parents, explain role queues
+and resolve casts for helpers and summaries.
 It takes the results lease at open. Configuration or the parent opens each attempt's consumer.
 The driver and agent use it for acts and Hal calls.
 The kernel gate alone judges publication. The updater is a future caller.

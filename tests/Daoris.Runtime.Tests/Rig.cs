@@ -17,6 +17,12 @@ namespace Daoris.Runtime.Tests;
 sealed class Rig : IAsyncDisposable
 {
     public const string Provider = "scripted";
+    public const string Accounts = """
+        {
+          "scripted": [{ "name": "day", "env": { "WORK_HOME": "/day" } }, { "name": "spare", "env": { "WORK_HOME": "/spare" } }],
+          "second": [{ "name": "off", "enabled": false, "env": {} }, { "name": "night", "env": { "OTHER_HOME": "/night" } }]
+        }
+        """;
 
     /// <summary>How long an interrupt waits for its turn to end: the retry span, so no test holds a number of its own.</summary>
     public static readonly TimeSpan Ending = FakeClock.Retry;

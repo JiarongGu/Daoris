@@ -21,8 +21,9 @@ by their attributes.
   group's kinds never change under its name (the sessions' served from slice 4, write and explain from slice 8); never
   `config.*`, which would match what configuration itself sends (`config.loaded@1`, `config.ask@1`). For each
   attempt it prepares, configuration opens the consumer, sets its attributes, registers the rules its settings
-  compile to and joins the consumer to the queues its role serves. The runtime prepares helpers from their
-  parent's givens (note 41). Only configuration reads the settings.
+  compile to and joins the consumer to the queues its role serves. The parent opens its helpers (note 41).
+  Configuration resolves [helper and summary casts](44-limits.md#which-account-runs) from the attempt's
+  givens and, for a different provider, the settings. Only configuration reads the settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
   role, each key's origin), the compiler (a profile into one rule set), the charter (fixed) and the sessions' plans
   are functions with no bus, tested alone. A plan (`Plans`) says, from the sessions' state (the attempts live, the sets
@@ -107,7 +108,9 @@ by their attributes.
   one in force and is told `config.rejected@1`.
 - **What applies, and why.** `config.explain@1` names a role and a place as a prepare does (`role`, `workspace`, and
   `repository` or `room`; one naming no role, or both a repository and a room, is refused as a prepare is), and the
-  gate judges it as it judges a write. The reply `config.explained@1` gives the settings in force for that role and
+  gate judges it as it judges a write. It takes the same optional whole cast as prepare, so a helper or
+  summary can get another provider's cast and environment without opening a consumer.
+  The reply `config.explained@1` gives the settings in force for that role and
   place, including the provider's own classes. If prepare would refuse the account choice, explain keeps
   the cast and gives the reason in `refusal`. Explain opens no consumer. It includes each key's origin
   (`origins`, the file and the key's path in it, by the profile's names of its keys), the two hashes, and

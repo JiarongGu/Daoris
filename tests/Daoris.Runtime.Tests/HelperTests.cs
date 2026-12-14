@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
@@ -49,6 +50,43 @@ public sealed class HelperTests
     static void Finish(Scripted driver, int turn = 1) =>
         driver.Current.Report(new Report.ActProposed(new(1, turn, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
 
+    static string Pinned(bool disableSecond = false)
+    {
+        var settings = JsonNode.Parse(Settings)!;
+        settings["defaults"]!["cast"]!["account"] = "spare";
+        settings["accounts"] = JsonNode.Parse(Rig.Accounts);
+        if (disableSecond) settings["accounts"]!["second"]![1]!["enabled"] = false;
+        return settings.ToJsonString();
+    }
+
+    [Theory]
+    [InlineData(Rig.Provider, "spare", "/spare", null)]
+    [InlineData("second", "night", null, "/night")]
+    [InlineData("third", null, null, null)]
+    public async Task A_helper_launch_and_its_opening_use_the_account_and_home_of_its_provider(string provider, string? account, string? work, string? other)
+    {
+        await using var rig = await Rig.Open(Pinned(), null, parent, child, leaf);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent, provider);
+        await rig.Ran(helper, 1);
+
+        var start = Assert.Single(parent.Starts.Concat(child.Starts).Concat(leaf.Starts), s => s.Session == helper);
+        Assert.Equal((provider, account, "high"), (start.Cast.Provider, start.Cast.Account, start.Cast.Effort));
+        Assert.Equal((work, other, "build"), (start.Env.GetValueOrDefault("WORK_HOME"), start.Env.GetValueOrDefault("OTHER_HOME"), start.Env["MODE"]));
+        Assert.Equal(account, Rig.Body(rig.Record().Single(Rig.Written(RunOpened, helper)))["cast"]!["account"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_helper_with_no_ready_account_closes_before_launch()
+    {
+        await using var rig = await Rig.Open(Pinned(disableSecond: true), null, parent, child);
+        var (_, helper) = await StartHelper(rig);
+        var result = (await rig.Until(m => Rig.Written(Closed, helper)(m) || Rig.Written(RunOpened, helper)(m)))[^1];
+        Assert.Equal(Closed, result.Message.Kind);
+        Assert.Contains("no account ready", Rig.Body(result)["failed"]?.GetValue<string>());
+        Assert.Empty(child.Starts);
+    }
+
     [Fact]
     public void The_door_takes_a_brief_and_a_whole_cast_with_no_role_or_place_override()
     {
@@ -80,7 +118,8 @@ public sealed class HelperTests
         var start = Assert.Single(child.Starts);
         var original = Assert.Single(parent.Starts);
         Assert.Equal(new Cast("second", child.Ran.Model, "high"), start.Cast);
-        Assert.Equal((original.Folder, original.Harness, original.Env), (start.Folder, start.Harness, start.Env));
+        Assert.Equal((original.Folder, original.Harness), (start.Folder, start.Harness));
+        Assert.Equal(original.Env, start.Env);
         Assert.Equal(original.Doors.Keys, start.Doors.Keys);
         Assert.Equal(Entry.Instructions, Assert.Single(start.Window).Kind);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);

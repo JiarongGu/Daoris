@@ -31,7 +31,40 @@ public sealed class CompactionTests
 
     static async Task<JsonNode> View(Rig rig, string id) => Rig.Body((await rig.Call(Context, id)).Reply!);
 
-    static readonly WindowBudget WindowLimit = new(500, Seeding.Native, 80, 1, Budget.Head, new(Rig.Provider));
+    [Theory]
+    [InlineData(Rig.Provider, "day", "/day", null)]
+    [InlineData("second", "night", null, "/night")]
+    [InlineData(null, "spare", null, null)]
+    public async Task A_summary_uses_its_providers_home_and_records_the_account_or_refuses_a_different_pin(
+        string? provider, string account, string? work, string? other)
+    {
+        var driver = Held();
+        var second = new Scripted("second", new TaskCompletionSource().Task);
+        var cast = provider is null ? "" : $", \"cast\": {{ \"provider\": \"{provider}\" }}";
+        var settings = $$"""
+            { "version": 1, "accounts": {{Rig.Accounts}}, "defaults": { "compaction": { "threshold": 60, "retain": 1 {{cast}} } } }
+            """;
+        var policy = provider is null ? Budget with { CompactionCast = new(Rig.Provider, Account: account) } : Budget;
+        await using var rig = await Rig.Open(settings, policy, driver, second);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old", 240));
+        await Queue(rig, id, driver, "second");
+        var read = await Queue(rig, id, driver, new string('y', 300));
+        if (provider is null)
+        {
+            Assert.DoesNotContain(driver.Turns, t => t.Input.Kind == Entry.Summarise);
+            Assert.Contains("account", Rig.Body(read.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
+            return;
+        }
+
+        var summary = provider == Rig.Provider ? driver : second;
+        Assert.Equal(Entry.Summarise, summary.Turns.Last().Input.Kind);
+        var start = summary.Starts.Last();
+        Assert.Equal((account, work, other), (start.Cast.Account, start.Env.GetValueOrDefault("WORK_HOME"), start.Env.GetValueOrDefault("OTHER_HOME")));
+        Assert.Equal(account, Rig.Body(read.Last(Rig.Written(RunOpened, id)))["cast"]!["account"]?.GetValue<string>());
+    }
+
+    static readonly WindowBudget WindowLimit = new(500, Seeding.Native, 80, 1, Budget.Head);
     static readonly Report.Ran Ran = new(Rig.Provider, null, "asked", null);
 
     static Session Fold(Session session, params SessionFact[] facts) =>

@@ -6,14 +6,13 @@ namespace Daoris.Runtime;
 
 public sealed record Pressure(long Fill, long Next, long Threshold, long? Live);
 
-public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int Retain, int Head, Cast SummaryCast)
+public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int Retain, int Head)
 {
     internal static WindowBudget? For(Card card, Given given, Policy policy)
     {
         if (RunPlan.Resolve(card, given.Cast, policy.Reserve) is not { } resolved) return null;
         var settings = given.Compaction;
-        return new(resolved.Limit, card.Seeding, settings?.Threshold ?? policy.Threshold, settings?.Retain ?? policy.Retain,
-            policy.Head, settings?.Cast ?? policy.CompactionCast ?? resolved.Cast);
+        return new(resolved.Limit, card.Seeding, settings?.Threshold ?? policy.Threshold, settings?.Retain ?? policy.Retain, policy.Head);
     }
 
     Pressure? Measure(Session s, Window window)

@@ -289,7 +289,7 @@ public sealed class MachineTests
             : words.Contains("taking") || what is Input.Offer ? WorkTake.Direct : WorkTake.None;
         var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn", closing: words.Contains("closing"), take: take,
             budget: words.Contains("summary") || words.Contains("small-window")
-                ? new(words.Contains("small-window") ? 1 : 100, Seeding.Native, 80, 1, 10, new("recap")) : null);
+                ? new(words.Contains("small-window") ? 1 : 100, Seeding.Native, 80, 1, 10) : null);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
         if (words.Contains("taking") && happened == "died")

@@ -30,6 +30,26 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     /// <summary>What is given, read back from a reply's body as <see cref="ToBody"/> wrote it: how the runtime reads prepare's reply.</summary>
     public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
 
+    /// <summary>A helper or summary can ask for its own model and effort. Only a different provider needs another
+    /// resolution at this role and place, from ordinary settings before either account's environment is applied.</summary>
+    public async Task<Given> ForRunAsync(Cast? requested, Func<Cast, Task<Answer>> explain)
+    {
+        if (requested is null) return this;
+        if (requested.Account is not null && (requested.Provider != Cast.Provider || requested.Account != Cast.Account))
+            return this with { Cast = requested, Refusal = "a summary cannot name another account" };
+        if (requested.Provider == Cast.Provider) return this with { Cast = requested with { Account = Cast.Account } };
+        if (requested.Provider is null) return this with { Cast = requested, Refusal = "no provider is cast for it" };
+
+        var answer = await explain(requested).ConfigureAwait(false);
+        if (answer.Reply?.Message is not { Kind: ConfigurationService.Explained } reply)
+            return this with { Cast = requested, Refusal = answer.Reply?.Message.Text ?? answer.Reason ?? "configuration could not resolve the cast" };
+        var other = FromBody(reply.Body);
+        return this with { Cast = other.Cast, Env = other.Env, Pinned = other.Pinned, Refusal = other.Refusal };
+    }
+
+    public Task<Given> ForSummaryAsync(Cast? fallback, Func<Cast, Task<Answer>> explain) =>
+        ForRunAsync(Compaction?.Cast ?? fallback, explain);
+
     internal static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision, profile.Compaction)
             { Pinned = profile.Pinned, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next };

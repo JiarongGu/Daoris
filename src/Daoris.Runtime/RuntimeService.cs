@@ -456,11 +456,12 @@ public sealed partial class RuntimeService
                 catch (OperationCanceledException) when (opening.IsCancellationRequested) { break; }
         }
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
+        var given = await attempt.Given.ForRunAsync(asked, ExplainCast(Table()[id], opening)).ConfigureAwait(false);
+        if (given.Refusal is { } why) return (null, null, why);
         var open = new Message(Kinds.ConsumerOpen, id) { Body = JsonSerializer.Serialize(new { attrs = new { kind = "helper", session = id } }) };
         var answer = await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
         if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
-        var given = attempt.Given with { Consumer = consumer, Queues = attempt.Given.Queues.Clear(), Cast = asked ?? attempt.Given.Cast };
-        return (given, opening.IsCancellationRequested ? null : attach(consumer), null);
+        return (given with { Consumer = consumer, Queues = given.Queues.Clear() }, opening.IsCancellationRequested ? null : attach(consumer), null);
     }
 
     Input.Offer Offer(Life life, Read read) => life.Offer(read, Renewing(life.Agent!, read, read.Group is null ? leases.Direct : leases.Queue));
@@ -520,10 +521,14 @@ public sealed partial class RuntimeService
 
     async Task OpenRunAsync(string id, Life life, Do.Open opening)
     {
-        var given = life.Given!;
-        if (opening.Summary is not null) given = given with { Cast = life.Budget!.SummaryCast, Doors = given.Doors.Clear() };
-        var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
         var session = Table()[id];
+        var given = life.Given!;
+        if (opening.Summary is not null)
+        {
+            var summary = life.Summary ??= await given.ForSummaryAsync(policy.CompactionCast, ExplainCast(session, life.Token)).ConfigureAwait(false);
+            given = summary with { Doors = summary.Doors.Clear() };
+        }
+        var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
         var plan = Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
             : RunPlan.Decide(session, card!, given, policy.Reserve, folderOf(session.Place), opening);
         if (plan is RunPlan.Failure failure)
@@ -537,7 +542,8 @@ public sealed partial class RuntimeService
             life.Current!.Bound(new TimeoutException("the summary timed out"), policy.SummaryTimeout, clock);
     }
 
-    static string? Unavailable(Given given, Card? card) => given.Cast.Provider is not { } provider ? "no provider is cast for it"
+    static string? Unavailable(Given given, Card? card) => given.Refusal is { } why ? why
+        : given.Cast.Provider is not { } provider ? "no provider is cast for it"
         : card is null ? $"no driver serves the provider {provider}"
         : given.Harness == Harness.Restricted && !card.Restrictable
             ? $"it is restricted, and the driver of {provider} cannot switch its provider's own tools off" : null;
@@ -550,6 +556,9 @@ public sealed partial class RuntimeService
         try { await reader.Renew(receipt).ConfigureAwait(false); }
         catch (ObjectDisposedException) { }
     }
+
+    Func<Cast, Task<Answer>> ExplainCast(Session session, CancellationToken stopped) =>
+        cast => Configured(ConfigurationService.Explain, session.Id, session.Attempt, session.Role, session.Place, stopped, cast);
 
     /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>
     Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default, Cast? cast = null)

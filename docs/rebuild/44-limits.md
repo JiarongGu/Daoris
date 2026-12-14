@@ -48,6 +48,11 @@ environment settings. For [Claude](42-claude-driver.md) this makes the launch an
 use the same `CLAUDE_CONFIG_DIR`. The runtime uses the given as prepared. The run records its
 effective cast and `turn.ran` still records the driver's evidence of what ran.
 
+Configuration resolves helper and summary casts too. On the attempt's provider they keep its
+account and home even when the model or effort changes. For another provider, configuration walks
+that provider's list and applies its choice over ordinary settings. It refuses a summary cast
+that names an account other than the attempt's.
+
 ## What to do at a limit
 
 `onLimit` and `cast.next` each resolve as one key in defaults and role blocks, in the usual scope

@@ -34,6 +34,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     ITimer? renewal;
     CancellationTokenRegistration withdrawn;
     public Given? Given { get; set; }
+    public Given? Summary { get; set; }
     public (IDriver? Driver, Card? Card) Provider { get; set; }
     public WindowBudget? Budget { get; set; }
 
@@ -126,7 +127,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         EndWork();
         Reading = null;
         paused = null;
-        (Machine, Given, Provider, Budget) = (null, null, default, null);
+        (Machine, Given, Summary, Provider, Budget) = (null, null, null, default, null);
     }
 
     public void Backoff(Input.Retry retry, TimeSpan span, TimeProvider clock) => _ = AfterAsync(retry, Task.Delay(span, clock, Token));
