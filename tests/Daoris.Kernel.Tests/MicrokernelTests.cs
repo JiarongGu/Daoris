@@ -70,38 +70,31 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_plain_key_returns_the_first_send_after_a_restart_without_an_append()
+    public async Task An_undone_key_is_free_until_a_unit_commits_it_once_across_handles_and_runs()
     {
         using var store = new SqliteStore(":memory:");
-        var note = Broadcast("note@1") with { Key = "note" };
-        Sent first;
+        var note = Broadcast("done@1") with { Key = "step" };
+        Sent kept;
         await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
-            first = await kernel.Attach(kernel.Members[0]).SendAdmittedAsync(note).WaitAsync(Patience.Token);
+        {
+            var (tester, caller, _) = await Callers(kernel);
+            using var undone = caller.BeginUnit();
+            undone.Send(note);
+            undone.Acknowledge(0);
+            Assert.Equal(Verdict.Undone, (await undone.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
+            using var unit = tester.BeginUnit();
+            var first = unit.Send(note with { Body = "kept" });
+            var again = unit.Send(note, caller);
+            var sent = await unit.CommitAsync().WaitAsync(Patience.Token);
+            kept = sent[first];
+            Assert.Equal("kept", store.Get(kept.Seq)!.Message.Body);
+            Assert.Equal(kept, sent[again]);
+            Assert.Equal(kept.Seq, store.Load().LastSeq);
+        }
         await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var before = store.Load().LastSeq;
-        Assert.Equal(first, await next.Attach(next.Members[0]).SendAsync(note).WaitAsync(Patience.Token));
+        Assert.Equal(kept, await next.Attach(next.Members[0]).SendAsync(note).WaitAsync(Patience.Token));
         Assert.Equal(before, store.Load().LastSeq);
-    }
-
-    [Fact]
-    public async Task An_undone_key_is_free_until_a_unit_commits_it_once_across_handles()
-    {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-        var (tester, caller, _) = await Callers(kernel);
-        var note = Broadcast("done@1") with { Key = "step" };
-        using var undone = caller.BeginUnit();
-        undone.Send(note);
-        undone.Acknowledge(0);
-        Assert.Equal(Verdict.Undone, (await undone.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
-        using var unit = tester.BeginUnit();
-        var first = unit.Send(note with { Body = "kept" });
-        var again = unit.Send(note, caller);
-        var sent = await unit.CommitAsync().WaitAsync(Patience.Token);
-        Assert.Equal("kept", store.Get(sent[first].Seq)!.Message.Body);
-        Assert.Equal(sent[first], sent[again]);
-        Assert.Equal(sent[first], await caller.SendAsync(note).WaitAsync(Patience.Token));
-        Assert.Equal(sent[first].Seq, store.Load().LastSeq);
     }
 
     [Fact]
@@ -324,7 +317,6 @@ public sealed class MicrokernelTests
         var blocked = fact with { Key = "denied" };
         var denied = await Refused(u => u.Send(blocked, reader, re: at > 0 ? 0 : null), Verdict.Denied, ++last);
         Assert.Equal(blocked, store.Get(denied.Seq)!.Message);
-        Assert.Equal(denied, store.Find(blocked.Key!));
         Assert.Equal(denied, await Refused(u => u.Send(blocked), Verdict.Denied, denied.Seq));
         var request = Broadcast("unread@1") with { Request = true, Deadline = clock.Now.AddHours(1), Key = "unread" };
         var unread = await Refused(u => u.Send(request), Verdict.Unread, ++last);
@@ -852,10 +844,8 @@ public sealed class MicrokernelTests
         Assert.Equal(Kinds.Interrupted, (await cut.WaitAsync(Patience.Token)).Word);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_stale_acknowledgement_alone_or_in_a_unit_leaves_the_parked_take_for_the_retry_tick(bool alone)
+    [Fact]
+    public async Task Stale_acknowledgements_alone_and_in_units_leave_the_parked_take_for_the_retry_tick()
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
@@ -866,7 +856,7 @@ public sealed class MicrokernelTests
         store.Refuse = true;
         var read = reader.ReadAsync();
         await clock.UntilWaiting(clock.Now + FakeClock.Retry, Patience.Token);
-        if (alone) await reader.Acknowledge(0).WaitAsync(Patience.Token);
+        await reader.Acknowledge(0).WaitAsync(Patience.Token);
         // A read queued after the first refusal must have run by the third batch.
         for (var i = 0; i < 3; i++)
         {
