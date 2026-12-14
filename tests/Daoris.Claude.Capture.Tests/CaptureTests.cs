@@ -144,6 +144,16 @@ public sealed class CaptureTests : IDisposable
     }
 
     [Fact]
+    public async Task Replay_rejects_malformed_output_after_the_last_input()
+    {
+        var tape = Recordings.FirstLimit;
+        var at = Array.FindLastIndex(tape.Lines, l => l.Side == Side.In) + 1;
+        var broken = tape with { Lines = [.. tape.Lines[..at], new(Side.Out, "{?", "bad output"), .. tape.Lines[at..]] };
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => Play(broken, ct));
+        Assert.Contains("Malformed", error.Message);
+    }
+
+    [Fact]
     public async Task Committed_captures_still_play_through_the_driver()
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "Captures");

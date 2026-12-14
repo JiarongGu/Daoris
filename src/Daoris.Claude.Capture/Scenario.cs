@@ -54,7 +54,8 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     readonly string[] targets = [.. Enumerable.Range(1, 4).Select(n => Step.For(n, "Bash").Target!)];
     string shell = "Bash";
     public string? Mark { get; private set; }
-    public List<Report> Diagnostics { get; } = [];
+    readonly List<Report> diagnostics = [];
+    Report[] AllReports => [.. trials.SelectMany(t => t.Reports), .. diagnostics];
 
     void IRunSink.Report(Report report) => reports.Writer.TryWrite(report);
     void ICapture.Sending(string line) => Append(Side.In, line);
@@ -83,6 +84,8 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         var warm = args.Contains("--resume");
         var run = new Scenario(warm ? 2 : 1, "/account", "/work", args[Array.IndexOf(args, "--model") + 1], TimeSpan.Zero);
         await run.Play(machine, warm ? args.Last() : null, ImmutableSortedDictionary<string, string>.Empty, ct);
+        if (run.AllReports.OfType<Malformed>().FirstOrDefault() is { } bad)
+            throw new InvalidDataException($"Malformed during replay at line {run.lines.FindIndex(l => l.Wire == bad.Raw) + 1}.");
     }
 
     public async Task Play(IMachine machine, string? mark, ImmutableSortedDictionary<string, string> env, CancellationToken ct)
@@ -120,8 +123,8 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         finally
         {
             await run.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
-            while (reports.Reader.TryRead(out var report)) Diagnostics.Add(report);
-            if (Diagnostics.OfType<RunEnded>().SingleOrDefault()?.Exit is { } code) Append(Side.Exit, code.ToString());
+            while (reports.Reader.TryRead(out var report)) diagnostics.Add(report);
+            if (diagnostics.OfType<RunEnded>().SingleOrDefault()?.Exit is { } code) Append(Side.Exit, code.ToString());
         }
     }
 
@@ -150,7 +153,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
                     break;
                 case TurnEnded end: return end.Reason is "yielded" or "interrupted";
                 case RunEnded:
-                    Diagnostics.Add(report);
+                    diagnostics.Add(report);
                     return false;
             }
         }
@@ -165,7 +168,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
             using var reader = new StreamReader(files.OpenRead(target));
             trial.Verified = (await reader.ReadToEndAsync(ct)).Trim() == "amber";
         }
-        return findings.Examine(number, args, lines, trials, Diagnostics, appeared, folder);
+        return findings.Examine(number, args, lines, trials, AllReports, appeared, folder);
     }
 }
 

@@ -50,11 +50,10 @@ sealed class Findings
         + "The monitor cannot identify the process that opened a file. Proof needs a dedicated home on Windows.");
 
     public Recording Examine(int run, string[] args, List<Line> lines, List<Trial> trials,
-        List<Report> diagnostics, Dictionary<string, int> appeared, string folder)
+        Report[] reports, Dictionary<string, int> appeared, string folder)
     {
         var frames = Frame.Of(lines).ToArray();
         var init = frames.Where(f => f.IsInit).ToArray();
-        var reports = trials.SelectMany(t => t.Reports).Concat(diagnostics).ToArray();
         var versions = init.Select(f => f.Body["claude_code_version"]?.ToString()).Distinct().ToArray();
         if (reports.OfType<LimitHit>().FirstOrDefault() is { } limit)
         {
