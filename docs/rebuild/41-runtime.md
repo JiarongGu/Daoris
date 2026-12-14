@@ -377,6 +377,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     partial failure to finish or unanswered start to close. Only the current record shape is read (D2).
   - Recovery cuts off unsettled provider acts. At prepare the new consumer publishes each
     open door without a child by its original key, even for a stopped or ended session.
+    A door request waiting for its first handling still names the old consumer. The runtime
+    matches its subject, intent sequence, key, door and input to the session's open act.
     A recorded reply goes through ordinary settlement before admission. A call that ends
     without a reply leaves a cut-off. Cancelling recovery leaves the act open for restart.
     The last settlement can close a helper or release the consumer without opening a run.

@@ -294,7 +294,9 @@ public sealed partial class RuntimeService
     Task DoorAsync(Read read)
     {
         var m = read.Message.Message;
-        var known = read.Message.From is { } from && Table().Values.Any(s => s.Consumer == from);
+        var known = Table().TryGetValue(m.Subject, out var session) && (session.Consumer == read.Message.From
+            || session.PendingActs.Any(a => a.Seq == m.Re && a.Intent.Door is { } door && Act(door) == m.Kind
+                && ActKey(a.Intent) == m.Key && a.Intent.Input == m.Body));
         if (known)
         {
             try

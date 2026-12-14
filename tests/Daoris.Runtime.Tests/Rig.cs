@@ -62,7 +62,7 @@ sealed class Rig : IAsyncDisposable
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
     public Task RuntimeEnded => running.WaitAsync(Patience.Token);
-    public Task<Sent> Return(Take take) => runtime.GiveBack(take.Receipt, clock.Now + FakeClock.Lease);
+    public Task<Sent> Return(Take take, TimeSpan? delay = null) => runtime.GiveBack(take.Receipt, clock.Now + (delay ?? FakeClock.Lease));
     public ValueTask DropConfiguration() => config.DisposeAsync();
 
     public FakeClock Clock => clock;

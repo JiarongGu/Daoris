@@ -6,9 +6,11 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
+    static string ActKey(SessionFact.ActIntended i) => FormattableString.Invariant($"act/{i.Session}/{i.Act.Run}/{i.Act.Turn}/{i.Act.Id}");
+
     Message Publication(SessionFact.ActIntended i) => new(i.Door is { } door ? Act(door) : Own(i.Class), i.Session)
     {
-        Key = FormattableString.Invariant($"act/{i.Session}/{i.Act.Run}/{i.Act.Turn}/{i.Act.Id}"), Body = i.Input,
+        Key = ActKey(i), Body = i.Input,
         Request = i.Door is not null, Deadline = i.Door is null ? null : clock.GetUtcNow() + leases.Runtime,
     };
 

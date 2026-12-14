@@ -65,6 +65,31 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_pending_ask_door_still_matches_its_intent_after_prepare_replaces_the_sender()
+    {
+        await using var rig = await Rig.Open(Settings, drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await Ran(rig, id, 1);
+        var returned = new TaskCompletionSource<Task<Sent>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Taken = take =>
+        {
+            if (take.Taker != rig.Runtime || !take.Request) return;
+            rig.Store.Taken = null;
+            returned.SetResult(rig.Return(take, Rig.Ending));
+        };
+        var body = JsonSerializer.Serialize(new { text = "review?", role = "reviewer", deadline = rig.Clock.Now + FakeClock.Lease });
+        builder.Current.Report(new Report.ActProposed(new(1, 1, "q"), ActClass.Door, Session.Ask, body));
+        Assert.Equal(Verdict.Admitted, (await returned.Task.Unwrap().WaitAsync(Patience.Token)).Verdict);
+        var door = Assert.Single(rig.Record(), Rig.Written(RuntimeService.Ask, id).Invoke);
+        await using var again = await rig.Restart();
+        await again.Until(m => Rig.Written(Opened, id)(m) && Rig.Body(m)["attempt"]!.GetValue<int>() == 2);
+        again.Clock.Now += Rig.Ending;
+        var outcome = (await again.Until(Rig.Written(ActOutcome, id)))[^1];
+        Assert.Equal("done", Rig.Body(outcome)["end"]!.GetValue<string>());
+        Assert.Equal(door.Seq, (await again.Until(Rig.Written(QuestionSent, id)))[^1].Message.Re);
+    }
+
+    [Fact]
     public async Task A_malformed_ask_is_refused_before_the_outcome_and_the_session_can_continue()
     {
         var driver = Held();
