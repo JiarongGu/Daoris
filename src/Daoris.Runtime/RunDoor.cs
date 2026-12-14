@@ -25,29 +25,18 @@ public sealed record RunDoor(string Kind, string Description, string? InputField
         throw new JsonException($"the call to {Kind} needs a string in {InputField}");
     }
 
-    internal static ImmutableSortedDictionary<string, RunDoor> Offered(Given given)
-    {
-        var doors = ImmutableSortedDictionary.CreateBuilder<string, RunDoor>(StringComparer.Ordinal);
-        foreach (var (name, door) in given.Doors)
-        {
-            if (door.Cell == Cell.Refused) continue;
-            doors.Add(name, Of(name, door));
-        }
-        return doors.ToImmutable();
-    }
+    internal static ImmutableSortedDictionary<string, RunDoor> Offered(Given given) => given.Doors
+        .Where(pair => pair.Value.Cell != Cell.Refused)
+        .ToImmutableSortedDictionary(pair => pair.Key, pair => Of(pair.Key, pair.Value), StringComparer.Ordinal);
 
-    public static RunDoor Of(string name, Door door)
+    public static RunDoor Of(string name, Door door) => name switch
     {
-        if (name == Session.HandBack)
-            return new(door.Kind, "End the session and hand back the result.", "result");
-        if (name == Session.Ask)
-            return new(door.Kind, "Ask a role or one session by a take-by deadline. Returns the question id immediately.", null);
-        if (name == Session.HelperStart)
-            return new(door.Kind, "Start a helper with its own brief. Returns its session id now and its result as later input.", null)
-                { StartsHelper = true };
-
-        return new(door.Kind, $"Send a text request to {name}.", "input");
-    }
+        Session.HandBack => new(door.Kind, "End the session and hand back the result.", "result"),
+        Session.Ask => new(door.Kind, "Ask a role or one session by a take-by deadline. Returns the question id immediately.", null),
+        Session.HelperStart => new(door.Kind, "Start a helper with its own brief. Returns its session id now and its result as later input.", null)
+            { StartsHelper = true },
+        _ => new(door.Kind, $"Send a text request to {name}.", "input"),
+    };
 
     static JsonElement Text(string field) => JsonSerializer.SerializeToElement(new
     {
