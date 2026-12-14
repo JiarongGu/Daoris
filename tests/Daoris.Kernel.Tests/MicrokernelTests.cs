@@ -201,6 +201,31 @@ public sealed class MicrokernelTests
         Assert.Same(item, read.Attachment);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cancelling_one_wait_leaves_the_shared_request_and_its_answer_intact(bool sameMaker)
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, maker, reader) = await Callers(kernel);
+        var request = Act(reader.Consumer) with { Key = "question" };
+        var first = maker.CallAsync(request);
+        var take = await Next(reader);
+        using var stop = new CancellationTokenSource();
+        using var unit = (sameMaker ? maker : tester).BeginUnit();
+        var join = unit.Call(request, cancel: stop.Token);
+        await unit.CommitAsync().WaitAsync(Patience.Token);
+        stop.Cancel();
+        await reader.Acknowledge(0).WaitAsync(Patience.Token);
+        Assert.True(join.Answer.IsCompletedSuccessfully);
+        Assert.Equal(new Answer(take.Message.Seq, null, Kinds.Ended, null, null), await join.Answer.WaitAsync(Patience.Token));
+        Assert.False(take.Ended.IsCancellationRequested);
+        var reply = await reader.Acknowledge(take.Receipt, Answered()).WaitAsync(Patience.Token);
+        Assert.Equal(reply.Seq, (await first.WaitAsync(Patience.Token)).Reply?.Seq);
+        Assert.Equal(reply.Seq, (await maker.CallAsync(request).WaitAsync(Patience.Token)).Reply?.Seq);
+    }
+
     [Fact]
     public async Task A_key_ends_inside_the_answering_unit_and_reopens_on_undo()
     {
@@ -1142,11 +1167,14 @@ public sealed class MicrokernelTests
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var (tester, caller, reader) = await Callers(kernel);
         using var stop = new CancellationTokenSource();
-        var withdrawn = caller.CallAsync(Act(reader.Consumer, "task-2"), cancel: stop.Token);
+        var request = Act(reader.Consumer, "task-2") with { Key = "last" };
+        var withdrawn = caller.CallAsync(request, cancel: stop.Token);
         var taken = await Next(reader);
+        var joined = tester.CallAsync(request);
         stop.Cancel();
         Assert.Equal(Kinds.Ended, (await withdrawn.WaitAsync(Patience.Token)).Word);
         await Fired(taken.Ended);
+        Assert.Equal(Kinds.Ended, (await joined.WaitAsync(Patience.Token)).Word);
 
         var sent = caller.CallAsync(Act(reader.Consumer, "task-4"));
         var cut = await Next(reader);

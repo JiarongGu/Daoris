@@ -142,8 +142,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   new consumer's id, say), carried out at once or released by its ask. A request's take hands its reader a token
   that the end of its request without that reader's answer fires (its maker's withdrawal or end, or another taker's
   answer), and the notice of it is the take's, no read's and no call's: a caller that took its own broadcast in one
-  group, answered by another group, has its call end with that answer. A call's cancel sends its consumer's own
-  `kernel.withdraw`, judged like any message: carried out, the call ends `kernel.ended`; an answer already written wins.
+  group, answered by another group, has its call end with that answer. An answer already written wins over
+  [a caller's cancellation](43-once.md#one-key-for-the-life-of-a-request).
   Calls and takes are the run's: a handle detaching, its consumer ending or the kernel stopping ends its calls
   interrupted and fires its takes' tokens. A new consumer can call with the key after a restart to recover the
   recorded ending. A handle detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it

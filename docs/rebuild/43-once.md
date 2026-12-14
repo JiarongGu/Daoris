@@ -45,7 +45,7 @@ committed answers and results intact.
 
 The runtime writes a fact and answers a verb. The session publishes a keyed act following that fact.
 The call's waiter belongs to the session from the start. Commit arms it and its cancellation before
-any reader can answer. Cancellation sends the same judged withdrawal as `Handle.CallAsync`.
+any reader can answer.
 
 ```csharp
 using var unit = runtime.BeginUnit();
@@ -76,9 +76,12 @@ when the maker has gone and there is nobody to notify. An ordinary message may s
 `About` and `Re`, so searching by those fields could return the wrong message.
 
 `Handle.CallAsync` and `Unit.Call` return the linked answer or recorded word on a resend. While the
-request is open each caller waits on that same request. All receive the result once. The maker's first
-waiting call or ordinary read gets any live attachment. A caller can recover an ending committed just before it lost its
-connection. At an open a taken request is interrupted and an untaken request ends with its maker.
+request is open each caller waits on that same request. Cancelling a call removes just that wait and
+returns `kernel.ended` to that caller. Only an explicit withdrawal or cancellation of the maker's last
+waiting call sends the maker's `kernel.withdraw` through the gate. If it passes, the request ends for
+everyone. The maker's first waiting call or ordinary read gets any live attachment. A caller can recover
+an ending committed just before it lost its connection. At an open a taken request is interrupted and
+an untaken request ends with its maker.
 
 In slice 6 a keyed request survives its maker at an open. The fact naming the question and the send enter the
 record together, so the session knows which key to send from its new consumer. The previous consumer

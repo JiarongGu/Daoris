@@ -16,6 +16,21 @@ sealed class Waits
         waiting.Add(caller);
     }
 
+    public bool IsLast(Caller caller, long seq) =>
+        calls.GetValueOrDefault((seq, caller.Handle.Consumer)) is [var only] && only == caller;
+
+    public void Cancel(State state, Caller caller, long seq)
+    {
+        var key = (seq, caller.Handle.Consumer);
+        if (!calls.TryGetValue(key, out var waiting) || !waiting.Remove(caller)) return;
+        if (waiting.Count == 0)
+        {
+            calls.Remove(key);
+            state.RemoveCaller(seq, caller.Handle.Consumer);
+        }
+        caller.Finish(new Answer(seq, null, Kinds.Ended, null, null));
+    }
+
     /// <summary>Register a committed take's token before the batch can fire it, even while its reader awaits replay.</summary>
     public CancellationToken Took(Handle handle, Take take)
     {
@@ -93,18 +108,18 @@ sealed class Waits
     /// <summary>A handle awaiting a send's answer.</summary>
     public sealed class Caller(Handle handle, CancellationToken cancel = default)
     {
-        CancellationTokenRegistration withdrawal;
+        CancellationTokenRegistration registration;
         public Handle Handle => handle;
         public TaskCompletionSource<Answer> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public void Arm(Action<Handle, long, string> withdraw, long seq, string subject)
+        public void Arm(Action<Caller, long> end, long seq)
         {
-            if (cancel.CanBeCanceled && !Done.Task.IsCompleted) withdrawal = cancel.Register(() => withdraw(handle, seq, subject));
+            if (cancel.CanBeCanceled && !Done.Task.IsCompleted) registration = cancel.Register(() => end(this, seq));
         }
 
         public void Finish(Answer answer)
         {
-            withdrawal.Unregister();
+            registration.Unregister();
             Done.TrySetResult(answer);
         }
     }

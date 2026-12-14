@@ -124,11 +124,7 @@ public sealed class Microkernel : IAsyncDisposable
         return await call.Done.Task.ConfigureAwait(false);
     }
 
-    /// <summary>A caller's cancel: its consumer's own `kernel.withdraw`, judged like any message. It goes as a call, so nothing of it is the caller's to read,
-    /// and its answer is no one's: carried out, it is told to the caller as the end of the call it names, as any withdrawal is.</summary>
-    void Withdraw(Handle handle, long seq, string subject) =>
-        queue.Writer.TryWrite(new Work.Do(new Command.Send(handle.Consumer, new Message(Kinds.Withdraw, subject) { Body = $$"""{"seq":{{seq}}}""" }, Call: true),
-            null, handle, Caller: new Waits.Caller(handle)));
+    void Cancel(Waits.Caller caller, long seq) => queue.Writer.TryWrite(new Work.Cancel(caller, seq));
 
     Exception Stopped() => fault is { } f ? new InvalidOperationException($"the kernel stopped: {f.Message}", f) : new ObjectDisposedException(nameof(Microkernel));
 
@@ -227,6 +223,16 @@ public sealed class Microkernel : IAsyncDisposable
                 case Work.Commit unit:
                     applied = StepUnit(unit, before!);
                     break;
+                case Work.Cancel c when waits.IsLast(c.Caller, c.Seq):
+                    var from = c.Caller.Handle.Consumer;
+                    var request = state.Requests.GetValueOrDefault(c.Seq);
+                    var waiting = state.Held.GetValueOrDefault(c.Seq) ?? state.Timers.GetValueOrDefault(c.Seq);
+                    if ((request?.Maker ?? waiting?.From) == from)
+                    {
+                        var withdraw = new Message(Kinds.Withdraw, request?.Subject ?? waiting!.Message.Subject) { Body = $$"""{"seq":{{c.Seq}}}""" };
+                        Step(new Command.Send(from, withdraw, Call: true));
+                    }
+                    break;
             }
         if (!changes.Empty)
         {
@@ -251,11 +257,11 @@ public sealed class Microkernel : IAsyncDisposable
         while (await queue.Reader.WaitToReadAsync().ConfigureAwait(false))
         {
             batch.Clear();
-            // A unit owns its batch so its undo cannot reach another sender.
+            // A unit can undo its batch. A cancel counts the callers committed before it.
             while (batch.Count < Batch && queue.Reader.TryRead(out var item))
             {
                 batch.Add(item);
-                if (item is Work.Commit || !queue.Reader.TryPeek(out var next) || next is Work.Commit) break;
+                if (item is Work.Commit or Work.Cancel || !queue.Reader.TryPeek(out var next) || next is Work.Commit or Work.Cancel) break;
             }
             var now = clock.GetUtcNow();
             foreach (var w in batch)   // handles come and go whatever becomes of the batch's commands
@@ -282,6 +288,7 @@ public sealed class Microkernel : IAsyncDisposable
             };
             Fail(batch.Where(Detached), new ObjectDisposedException(nameof(Handle)));
             batch.RemoveAll(Detached);
+            var cancel = batch is [Work.Cancel pending] ? pending : null;
             Dictionary<long, IDisposable>? theirs = null;
             try
             {
@@ -313,10 +320,10 @@ public sealed class Microkernel : IAsyncDisposable
                 foreach (var (w, o) in stepped)
                     if (w is Work.Do d)
                     {
-                        if (d is { Caller: { } caller, Command: Command.Send send })
+                        if (d.Caller is { } caller)
                         {
                             if (o.Answered is { } answer) caller.Finish(answer);
-                            else caller.Arm(Withdraw, o.Sent!.Seq, send.Message.Subject);
+                            else caller.Arm(Cancel, o.Sent!.Seq);
                         }
                         d.Done?.TrySetResult(o.Sent);
                     }
@@ -334,6 +341,10 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 Stop(lost, batch, theirs);
                 return;
+            }
+            finally
+            {
+                if (cancel is not null) waits.Cancel(state, cancel.Caller, cancel.Seq);
             }
         }
     }
@@ -398,6 +409,7 @@ public sealed class Microkernel : IAsyncDisposable
         }
         /// <summary>A handle's read, waiting for a message unless it ends at a replay boundary.</summary>
         public sealed record Reading(Handle Handle, Waits.Reader Reader) : Work;
+        public sealed record Cancel(Waits.Caller Caller, long Seq) : Work;
         public sealed record Join(Handle Handle) : Work;
         public sealed record Leave(Handle Handle) : Work;
     }
@@ -450,10 +462,9 @@ public sealed class Handle : IAsyncDisposable
         return created.Made ?? 0;
     }
 
-    /// <summary>Sends as the consumer and awaits the answer or the kernel's word on it. Reusing a request's key joins the original wait or returns
-    /// its recorded ending (refused, timed out, ended, interrupted; released or refused
-    /// for a held message that is no request), never <see cref="OperationCanceledException"/>: a cancel sends the consumer's own `kernel.withdraw`, and once
-    /// that is carried out the call ends `kernel.ended`. It throws only where a send does.</summary>
+    /// <summary>Sends as the consumer and awaits the answer or the kernel's word. Reusing a key joins the original wait or returns its recorded ending.
+    /// Cancellation returns `kernel.ended` to this caller alone. Only the maker's last waiting caller cancelling sends a judged `kernel.withdraw`.
+    /// An explicit withdrawal still ends the request for everyone. It throws only where a send does.</summary>
     public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default) =>
         Attached(attachment).Call(this, message, attachment, cancel);
 
