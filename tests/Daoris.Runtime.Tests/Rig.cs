@@ -68,6 +68,15 @@ sealed class Rig : IAsyncDisposable
     public FakeClock Clock => clock;
     public TimeSpan Park => policy.Park;
 
+    public async Task PastLease(string id, TimeSpan lease)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            clock.Now += lease / 2;
+            await Call(RuntimeService.Context, id);
+        }
+    }
+
     public async Task Advance(TimeSpan span)
     {
         var due = clock.Now + span;

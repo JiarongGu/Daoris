@@ -29,7 +29,13 @@ public sealed class SessionTests
         Assert.Equal(Judged.Denied, Decide("s", helper, session));
         Assert.Equal(Judged.Denied, Decide(null, session));
         Assert.Equal(Judged.Denied, Decide("s", helper with { Attrs = Attrs.None.With("kind", "helper") }, session));
-        Assert.Equal(Judged.Denied, Decide("s", rig.Store.Load().Consumers.Single(c => c.Id == rig.Runtime.Consumer)));
+        var runtime = rig.Store.Load().Consumers.Single(c => c.Id == rig.Runtime.Consumer);
+        Assert.Equal(Judged.Denied, Decide("s", runtime));
+        Judged Claim(Consumer who, string service) =>
+            Gate.Decide(new([who], kind, "work", Attrs.None.With("previous.service", service), rig.Clock.Now), rules).Judged;
+        Assert.Equal(kind == Kinds.TakeResume ? Judged.Allowed : Judged.Denied, Claim(runtime, Services.Runtime));
+        Assert.Equal(Judged.Denied, Claim(runtime, Services.Config));
+        Assert.Equal(Judged.Denied, Claim(session, Services.Runtime));
     }
 
     [Fact]

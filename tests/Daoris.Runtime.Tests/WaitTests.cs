@@ -139,7 +139,7 @@ public sealed class WaitTests
         var work = rig.Record().Single(m => m.Message.Kind == (direct ? Direct : Role));
         Assert.Equal((Consumer(rig, id), q), (work.From, work.Message.Re));
         Assert.Equal("what changed?", reviewer.Turns.Last().Input.Text);
-        await WorkPastLease(rig, review, direct);
+        await rig.PastLease(review, direct ? Rig.DirectLease : Rig.QueueLease);
         reviewer.Current.Report(new Report.Text("draft"));
         reviewer.Current.Report(new Report.Text("a new test"));
         reviewer.Current.Report(new Report.Thought("private"));
@@ -226,15 +226,6 @@ public sealed class WaitTests
         Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", builder.Turns.Last().Input.Text);
     }
 
-    static async Task WorkPastLease(Rig rig, string id, bool direct)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            rig.Clock.Now += (direct ? Rig.DirectLease : Rig.QueueLease) / 2;
-            await rig.Call(Context, id);
-        }
-    }
-
     static async Task Park(Rig rig, string id, DateTimeOffset? expected = null)
     {
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
@@ -299,7 +290,7 @@ public sealed class WaitTests
             await again.Ran(target, 3);
             Assert.Equal(Entry.Continue, reviewer.Turns.Last().Input.Kind);
             Assert.Contains(reviewer.Starts.Last().Window, e => e is { Kind: Entry.Partial, Text: "progress" });
-            await WorkPastLease(again, target, kind == Direct);
+            await again.PastLease(target, kind == Direct ? Rig.DirectLease : Rig.QueueLease);
             Checked();
         }
         else Assert.Equal(Answered, (await again.Until(m => m.Message.Kind == kind || m.Message.Kind == Answered))[^1].Message.Kind);

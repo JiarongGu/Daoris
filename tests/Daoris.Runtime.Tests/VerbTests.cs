@@ -222,11 +222,7 @@ public sealed class VerbTests
         await rig.Call(Context, id);
         if (pastLease)
         {
-            for (var i = 0; i < 3; i++)
-            {
-                rig.Clock.Now += FakeClock.Lease / 2;
-                await rig.Call(Context, id);
-            }
+            await rig.PastLease(id, FakeClock.Lease);
             deaf.Current.Report(new Report.TurnEnded("interrupted"));
         }
         else await rig.Advance(Rig.Ending);
