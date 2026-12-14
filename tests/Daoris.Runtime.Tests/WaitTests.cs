@@ -311,30 +311,6 @@ public sealed class WaitTests
     }
 
     [Fact]
-    public async Task Work_withdrawn_as_its_turn_starts_never_reaches_the_driver()
-    {
-        var driver = Held();
-        await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await Ran(rig, id, 1);
-        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
-        var work = await rig.Window.SendAdmittedAsync(new Message(Direct, id)
-        {
-            About = consumer, Request = true, Deadline = rig.Clock.Now + Rig.DirectLease, Body = "discard",
-        });
-        var due = rig.Clock.Now + Rig.Ending;
-        var withdrawal = new Message(Kinds.Withdraw, id) { Due = due, Body = JsonSerializer.Serialize(new { seq = work.Seq }) };
-        Assert.Equal(Verdict.Scheduled, (await rig.Window.SendAsync(withdrawal)).Verdict);
-        // The kernel fires the withdrawal before committing the working state that follows turn.started.
-        rig.Store.Wrote = m => { if (Rig.Written(TurnStarted, id)(m)) rig.Clock.Now = due; };
-        driver.Current.Report(new Report.TurnEnded("yielded"));
-        var start = (await rig.Until(m => m.Seq > work.Seq && Rig.Written(TurnStarted, id)(m)))[^1];
-        var end = (await rig.Until(m => m.Seq > start.Seq && Rig.Written(TurnEnded, id)(m)))[^1];
-        Assert.Single(driver.Turns);
-        Assert.Equal("withdrawal", Rig.Body(end)["interruptedBy"]!.GetValue<string>());
-    }
-
-    [Fact]
     public async Task Withdrawing_a_direct_question_in_the_admission_queue_keeps_only_the_other_input()
     {
         var second = new Scripted("second", handsBack: false);

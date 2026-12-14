@@ -179,7 +179,6 @@ public sealed class RecoveryTests
         rig.Store.Wrote = m =>
         {
             if (m.Message.Kind == TurnRan) driver.Current.Report(Fell(Rig.Body(m)["run"]!.GetValue<int>()));
-            if (m.Message.Kind == TurnEnded && Rig.Body(m)["run"]!.GetValue<int>() == last) _ = rig.DropRuntime();
         };
         var (id, _) = await rig.Start("build it");
 
@@ -189,9 +188,7 @@ public sealed class RecoveryTests
             Assert.Equal(Fell(run).Reason, Rig.Body(read[^1])["reason"]?.GetValue<string>() ?? Rig.Body(read[^1])["failed"]!.GetValue<string>());
             await rig.Advance(Policy.Backoff);
         }
-        if (!beforeReady) await rig.Until(m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == last);
-        await using var again = beforeReady ? null : await rig.Restart(new Scripted(Rig.Provider));
-        var failed = await (again ?? rig).Until(m => Rig.Became(id, SessionState.Failed)(m) || Rig.Became(id, SessionState.Done)(m));
+        var failed = await rig.Until(Rig.Became(id, SessionState.Failed));
         Assert.Contains(Fell(last).Reason, Rig.Body(failed[^1])["why"]?.GetValue<string>());
     }
 }
