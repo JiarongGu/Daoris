@@ -260,15 +260,20 @@ public sealed class RunTests : IRunSink
         }.OrderBy(p => p.Key), launch.Environment.OrderBy(p => p.Key));
     }
 
-    [Fact]
-    public async Task A_Bash_ask_is_reported_and_allowed_without_waiting_for_a_decision()
+    [Theory]
+    [InlineData("Bash", ActClass.Run, false)]
+    [InlineData("Artifact", ActClass.Write, true)]
+    public async Task Only_an_ask_in_a_decided_class_waits_for_the_runtime(string tool, ActClass of, bool held)
     {
-        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Ask("q", "a", "Bash", "{}"),
-            Reply("q", """{"behavior":"allow","updatedInput":{}}"""), Recordings.Yield));
+        var reply = held ? """{"behavior":"deny","message":"declined"}""" : """{"behavior":"allow","updatedInput":{}}""";
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Ask("q", "a", tool, "{}"),
+            Reply("q", reply), Recordings.Yield));
         var run = await Open(machine);
         await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
         await Next<Report.Ran>();
-        Assert.Equal(ActClass.Run, (await Next<ActProposed>()).Class);
+        var ask = await Next<ActProposed>();
+        Assert.Equal(of, ask.Class);
+        if (held) await run.Decide(ask.Act, false, "declined", ct).WaitAsync(ct);
         await Next<TurnEnded>();
         await End(run, machine);
     }
