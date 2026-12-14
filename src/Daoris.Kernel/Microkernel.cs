@@ -193,7 +193,7 @@ public sealed class Microkernel : IAsyncDisposable
                     state = before;
                     attachments.Forget();
                     stepped.Clear();
-                    changes = new Changes();
+                    changes = new Changes { LastCondition = changes.LastCondition };
                     Array.Fill(unit.Results, new Sent(0, Verdict.Undone));
                     unit.Results[i] = Core.KeepRefusal(state, changes, command, outcome, member.Re is not null);
                     return false;

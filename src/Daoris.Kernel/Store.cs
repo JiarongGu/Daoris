@@ -36,6 +36,7 @@ public sealed class Changes
     public List<long> Closed { get; } = [];
     public List<Consumer> Consumers { get; } = [];
     public List<Condition> Conditions { get; } = [];
+    public long LastCondition { get; internal set; }
     public List<(long Id, DateTimeOffset At)> Retired { get; } = [];
     public List<Group> Groups { get; } = [];
     /// <summary>The groups' tables of what they gave back, in the order the batch changed them: a row put back, or none where it went.</summary>
@@ -46,6 +47,7 @@ public sealed class Changes
 
     public void Add(Changes other)
     {
+        LastCondition = Math.Max(LastCondition, other.LastCondition);
         Messages.AddRange(other.Messages); Decisions.AddRange(other.Decisions); Opened.AddRange(other.Opened); Closed.AddRange(other.Closed);
         Consumers.AddRange(other.Consumers); Conditions.AddRange(other.Conditions); Retired.AddRange(other.Retired); Groups.AddRange(other.Groups);
         Rows.AddRange(other.Rows); Answers.AddRange(other.Answers); Fired.AddRange(other.Fired); Taken.AddRange(other.Taken); Untaken.AddRange(other.Untaken);
@@ -138,7 +140,7 @@ public sealed class SqliteStore : IStore
         {
             var last = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(seq), 0) FROM messages"));
             var lastConsumer = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM consumers"));
-            var lastCondition = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM conditions"));
+            var lastCondition = Convert.ToInt64(Scalar("SELECT COALESCE((SELECT value FROM meta WHERE key='last_condition'), 0)"));
             var lastPos = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(pos), 0) FROM decisions"));
             var lastTake = Convert.ToInt64(Scalar("SELECT COALESCE((SELECT value FROM meta WHERE key='last_take'), 0)"));
             var consumers = Rows("SELECT id, parent, attrs, started, ended FROM consumers", r => new Consumer(r.GetInt64(0),
@@ -208,6 +210,8 @@ public sealed class SqliteStore : IStore
             foreach (var a in c.Consumers)
                 Exec(tx, "INSERT OR REPLACE INTO consumers(id, parent, attrs, started, ended) VALUES ($id,$parent,$attrs,$started,$ended)",
                     ("$id", a.Id), ("$parent", a.Parent), ("$attrs", a.Attrs.ToJson()), ("$started", Ms(a.Started)), ("$ended", Ms(a.Ended)));
+            if (c.LastCondition > 0)
+                Exec(tx, "INSERT OR REPLACE INTO meta(key, value) VALUES ('last_condition', $n)", ("$n", c.LastCondition));
             foreach (var x in c.Conditions)
                 Exec(tx, "INSERT INTO conditions(id, effect, match, answers, expires, ask_for, origin, set_by) VALUES ($id,$effect,$match,$answers,$expires,$ask,$origin,$by)",
                     ("$id", x.Id), ("$effect", x.Effect.ToString()), ("$match", Rules.MatchToJson(x.Match)), ("$answers", x.Answers), ("$expires", Ms(x.Expires)),

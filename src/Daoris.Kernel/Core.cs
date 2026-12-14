@@ -222,10 +222,15 @@ public static partial class Core
     /// <summary>Keep the refusal as judged, even if an earlier member changed the rules.</summary>
     internal static Sent KeepRefusal(State s, Changes x, Command command, Outcome outcome, bool followsMember)
     {
+        var before = s.LastCondition;
+        s.LastCondition = Math.Max(before, x.LastCondition);
         var sent = outcome.Sent!;
         if (sent.Seq <= s.LastSeq) return sent;
         var message = outcome.Changes.Messages.Single(m => m.Seq == sent.Seq);
         var decision = outcome.Changes.Decisions.Single(d => d.Seq == sent.Seq);
+        var undone = decision.By.Where(id => id > before).ToArray();
+        if (undone.Length > 0)
+            decision = decision with { Error = $"{decision.Error} (rule ids {string.Join(", ", undone)} were registered in the undone unit)" };
         if (decision.Outcome == "late" && command is Command.Ack ack)
         {
             var take = s.Takes[ack.Receipt];
@@ -235,7 +240,7 @@ public static partial class Core
         if (followsMember && m.Re > s.LastSeq) m = m with { Re = null };
         var kept = Record(s, x, message.From, m, message.At);
         x.Decisions.Add(decision with { Seq = kept.Seq });
-        return Remember(s, kept, sent with { Seq = kept.Seq });
+        return Remember(s, kept, sent with { Seq = kept.Seq, Reason = decision.Error });
     }
 
     static Stored Record(State s, Changes x, long? from, Message m, DateTimeOffset now)

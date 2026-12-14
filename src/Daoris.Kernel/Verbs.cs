@@ -142,6 +142,7 @@ public static partial class Core
     {
         s.Conditions = s.Conditions.With(c);
         x.Conditions.Add(c);
+        x.LastCondition = c.Id;
     }
 
     static void Remove(State s, Changes x, long id, DateTimeOffset now)

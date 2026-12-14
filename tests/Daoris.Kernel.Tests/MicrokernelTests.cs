@@ -30,10 +30,12 @@ public sealed class MicrokernelTests
     static Task<Sent> Allow(Handle tester, string kind) => Register(tester, Rule(Effect.Allow, kind));
 
     /// <summary>The tester registers one rule, in a set of its own.</summary>
-    static Task<Sent> Register(Handle tester, Condition rule) => tester.SendAsync(new Message(Kinds.ConditionRegister, "kernel")
+    static Task<Sent> Register(Handle tester, Condition rule) => tester.SendAsync(Registration(rule));
+
+    static Message Registration(Condition rule) => new(Kinds.ConditionRegister, "kernel")
     {
         Body = $$"""{"origin":"policy-{{rule.Effect}}-{{rule.Match.Kind}}","conditions":[{{Rules.ToJson(rule)}}]}""",
-    });
+    };
 
     /// <summary>The tester's handle, a caller's and a reader's, with act@1, done@1 and a consumer's own withdrawal allowed.</summary>
     static async Task<(Handle Tester, Handle Caller, Handle Reader)> Callers(Microkernel kernel)
@@ -172,6 +174,29 @@ public sealed class MicrokernelTests
         Assert.Equal(sent[1].Seq, (await call.WaitAsync(Patience.Token)).Reply!.Seq);
         Assert.Equal(note.Message.Seq, sent[2].Seq);
         Assert.Equal(2, (await Next(reader)).Attempt);
+    }
+
+    [Fact]
+    public async Task A_rule_named_by_a_refusal_keeps_its_id_even_when_its_registration_is_undone()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = await Tester(kernel);
+        var sender = kernel.Attach(await Start(tester));
+        var unit = tester.BeginUnit();
+        unit.Send(Registration(Rule(Effect.Deny, "fact@1")));
+        var index = unit.Send(Broadcast("fact@1") with { Key = "fact" }, sender);
+        var denied = (await unit.CommitAsync().WaitAsync(Patience.Token))[index];
+        var decision = Assert.Single(store.Last!.Decisions);
+        var id = Assert.Single(decision.By);
+        var loaded = store.Load();
+        Assert.Empty(loaded.Conditions);
+        Assert.True((await Allow(tester, "other@1").WaitAsync(Patience.Token)).Made > id);
+        Assert.Equal(id, loaded.LastCondition);
+        Assert.Contains("undone", decision.Error);
+        Assert.Equal(decision.Error, denied.Reason);
+        Assert.Equal(denied, loaded.Keys[(sender.Consumer, "fact")]);
     }
 
     [Fact]
