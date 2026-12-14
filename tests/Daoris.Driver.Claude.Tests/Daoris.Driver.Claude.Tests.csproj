@@ -9,6 +9,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\src\Daoris.Claude.Capture\Recording.cs" Link="Recording.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\DriverContract.cs" Link="DriverContract.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Daoris.Kernel.Tests" />

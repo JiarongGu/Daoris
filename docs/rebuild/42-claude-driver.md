@@ -190,8 +190,10 @@ bus tests cover the publish, its judgement, the record and recovery. No account 
 
 In the Claude tests, `Recordings` gives each recording a CLI version, launch arguments and an
 ordered table of lines. Each row names its source and side (stdin, stdout, stderr or exit).
-The hand-written rows cite the SDK or say **inferred**. For 6d keep the same rows with capture
-provenance. Replay pairs the recorded `--session-id` or `--resume` value with the live launch's
+The hand-written rows cite the SDK or say **inferred**. `Recordings.Captured` reads JSON files in
+`tests/Daoris.Driver.Claude.Tests/Captures/`. One file holds the two runs and their report. The
+tests link the capture command's `Recording.cs` so both use the same rows, each with its source.
+Replay pairs the recorded `--session-id` or `--resume` value with the live launch's
 value and binds other driver ids at stdin. Use recorded UUIDs or whole placeholders such as
 `$session`, `$open`, `$input1` and `$stop1`. Keep provider ids as recorded. The table lets a broken
 line stay raw and lets several cases share a handshake.

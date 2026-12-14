@@ -11,6 +11,7 @@
     <Using Include="Daoris.Kernel.Tests" />
     <Compile Include="..\Daoris.Driver.Claude.Tests\Replay.cs" Link="Replay.cs" />
     <Compile Include="..\Daoris.Driver.Claude.Tests\Captured.cs" Link="Captured.cs" />
+    <Content Include="..\Daoris.Driver.Claude.Tests\Captures\*.json" Link="Captures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Claude.Capture\Daoris.Claude.Capture.csproj" />
   </ItemGroup>

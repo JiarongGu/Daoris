@@ -3,15 +3,6 @@ using Daoris.Runtime.Tests;
 
 namespace Daoris.Driver.Claude.Tests;
 
-enum Side { In, Out, Error, Exit }
-record Line(Side Side, string Wire, string Source, byte[]? Bytes = null);
-record Effect(int After, ActId Act);
-record Recording(string Cli, Line[] Lines)
-{
-    public string[] Arguments { get; init; } = ["--session-id", "$session"];
-    public Effect[] Effects { get; init; } = [];
-}
-
 static partial class Recordings
 {
     const string Query = "claude-agent-sdk-python@fbab8c5abe4a _internal/query.py";
