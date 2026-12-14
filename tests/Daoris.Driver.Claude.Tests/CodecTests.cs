@@ -278,7 +278,15 @@ public class CodecTests
         yield return ("atomic", Turning, [Bad(Parser + "168", """{"type":"assistant","uuid":"t","message":{"model":"m","content":[{"type":"tool_use","name":"Read","id":"a","input":{}},{"type":"text","text":1}]}}""")]);
         yield return ("bad control", Turning, [Refuse(Ask, """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","input":{}}}""")]);
         yield return ("orphan", Turning, [Bad(Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"?"}]}}""")]);
-        yield return ("unknown end", Turning, [Bad(Result, """{"type":"result","subtype":"success","is_error":false,"terminal_reason":"future"}""")]);
+        foreach (var field in new[] { "subtype", "terminal_reason" })
+        {
+            var wire = field == "subtype" ? finish.Replace("success", "future") : finish.Replace("completed", "future");
+            yield return ("unknown " + field, asked, [
+                new(Declarations + "11208", wire, new Malformed(wire), new Usage(5, 2), TurnEnded.ProviderFailure("future"))
+                    { Check = read => Assert.True(read.State is { Turn: null, Pending.Count: 0 }) },
+                new(Inferred + Result, wire)
+            ]);
+        }
         yield return ("bad time", Turning, [Bad(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":9223372036854775807}}""")]);
         yield return ("session", Turning, [Broken(Ts + "sdksystemmessage", """{"type":"result","session_id":"another","subtype":"success","is_error":false}""")]);
         yield return ("stamped failure", Turning, [

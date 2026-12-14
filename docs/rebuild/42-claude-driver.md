@@ -199,6 +199,8 @@ Each lands alone.
    - For a repeated message UUID the envelope and earlier blocks must agree before any added blocks
      count. Release the turn's frames at its result. Keep just that result to recognise a repeat.
    - Treat `blocking_limit` and `five_hour_line_reached` as limited turns.
+     A result with an unknown `subtype` or `terminal_reason` still ends the turn. Report
+     `Malformed` and end it with `providerFailed` naming the unknown value.
      The reader uses typed limit evidence and leaves wording, retries and clocks
      outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
 3. **6c. Writing.** The other half, the launch description and a replay machine.

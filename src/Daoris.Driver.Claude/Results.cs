@@ -29,16 +29,15 @@ public sealed partial class Codec
         reports.Add(new LimitHit(Resets: resets));
     }
 
-    void Finish(JsonElement result)
+    void Finish(JsonElement result, string line)
     {
         if (result.TryGetProperty("queued_turn_count", out _) && result.Count("queued_turn_count") > 0) throw new BrokenLaunch();
+        if (stamped) Evidence();
         var subtype = result.Name("subtype");
         var failed = result.GetProperty("is_error").GetBoolean();
-        if (subtype is not ("success" or "error_max_turns" or "error_during_execution" or "error_max_budget_usd" or "error_max_structured_output_retries"))
-            throw new JsonException();
-
         var reason = result.Optional("terminal_reason");
-        var end = reason switch
+        var end = subtype is not ("success" or "error_max_turns" or "error_during_execution" or "error_max_budget_usd" or "error_max_structured_output_retries")
+            ? Unknown(subtype) : reason switch
         {
             "aborted_streaming" or "aborted_tools" => new TurnEnded("interrupted"),
             "prompt_too_long" => new TurnEnded("overflow"),
@@ -50,10 +49,9 @@ public sealed partial class Codec
                 or "rapid_refill_breaker" or "image_error" or "model_error" or "api_error" or "malformed_tool_use_exhausted"
                 or "budget_exhausted" or "structured_output_retry_exhausted" or "tool_deferred_unavailable" or "turn_setup_failed"
                 => TurnEnded.ProviderFailure(Detail(result, reason ?? subtype)),
-            _ => throw new JsonException()
+            _ => Unknown(reason)
         };
 
-        if (stamped) Evidence();
         if (result.TryGetProperty("usage", out var usage))
             reports.Add(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
         if (end.Reason == "limited" && !Turn.Limited) reports.Add(new LimitHit());
@@ -61,6 +59,12 @@ public sealed partial class Codec
         Release();
         reports.Add(end);
         state = state with { Turn = null, LastResult = result };
+
+        TurnEnded Unknown(string value)
+        {
+            reports.Add(new Malformed(line));
+            return TurnEnded.ProviderFailure(value);
+        }
     }
 
     void ReportOpenUses()

@@ -36,7 +36,7 @@ public sealed partial class Codec
         }
         try
         {
-            return codec.Envelope(JsonElement.Parse(line));
+            return codec.Envelope(line);
         }
         catch (BrokenLaunch)
         {
@@ -51,8 +51,9 @@ public sealed partial class Codec
         }
     }
 
-    Reading Envelope(JsonElement frame)
+    Reading Envelope(string line)
     {
+        var frame = JsonElement.Parse(line);
         var before = state;
         var type = frame.Name("type");
         if (type == "control_request") Request(frame);
@@ -77,7 +78,7 @@ public sealed partial class Codec
             case "stream_event": Stream(frame, parent); break;
             case "assistant": Assistant(frame, parent, skip); break;
             case "user": User(frame.GetProperty("message").GetProperty("content"), parent, skip); break;
-            case "result": if (parent is null) Finish(frame); break;
+            case "result": if (parent is null) Finish(frame, line); break;
             case "rate_limit_event": Rate(frame.GetProperty("rate_limit_info")); break;
             case "control_request": break;
             case "control_cancel_request": state = state with { Pending = state.Pending.Remove(frame.Name("request_id")) }; break;
