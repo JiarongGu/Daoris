@@ -92,6 +92,15 @@ public sealed class TurnTests
     }
 
     [Fact]
+    public async Task A_denied_start_refuses_the_request_and_keeps_serving()
+    {
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = Requested }, Rig.Machine(), null, []);
+        var start = await rig.Window.CallAsync(rig.Starting("build")).WaitAsync(Patience.Token);
+        Assert.Equal(Refused, start.Reply?.Message.Kind);
+        Assert.Equal(Refused, (await rig.Call(Context, start.Seq.ToString())).Reply?.Message.Kind);
+    }
+
+    [Fact]
     public async Task A_denied_turn_start_leaves_its_opening_out_of_the_record_and_the_live_window()
     {
         var driver = new Scripted(Rig.Provider);

@@ -222,15 +222,16 @@ public sealed class WaitTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Restart_reuses_a_recorded_reply_and_reissues_only_unfinished_work(bool replied)
+    [InlineData(false, Role)]
+    [InlineData(true, Role)]
+    [InlineData(true, Direct)]
+    public async Task Restart_reuses_a_recorded_reply_and_reissues_only_unfinished_work(bool replied, string kind)
     {
         var (first, second) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, first, second);
         var target = await Reviewer(rig, second);
         var (id, _) = await rig.Start("build");
-        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease);
+        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease, kind == Direct ? target : null);
         await Ran(rig, target, 2);
         if (replied)
         {
@@ -240,6 +241,7 @@ public sealed class WaitTests
             await rig.RuntimeEnded;
             Assert.Contains(rig.Store.Commits, c => c.Messages.Any(Rig.Written(TurnEnded, target)) && c.Messages.Any(m => m.Message.Kind == WorkAnswer));
             Assert.DoesNotContain(rig.Record(), Rig.Written(Answered, id).Invoke);
+            rig.Clock.Now += FakeClock.Lease;
         }
         await using var again = await rig.Restart();
         if (!replied)
@@ -249,12 +251,12 @@ public sealed class WaitTests
             second.Current.Report(new Report.Text("checked"));
             second.Current.Report(new Report.TurnEnded("yielded"));
         }
-        else Assert.Equal(Answered, (await again.Until(m => m.Message.Kind is Role or Answered))[^1].Message.Kind);
+        else Assert.Equal(Answered, (await again.Until(m => m.Message.Kind == kind || m.Message.Kind == Answered))[^1].Message.Kind);
         Assert.Equal(q, (await again.Until(Rig.Written(Answered, id)))[^1].Message.Re);
         await Ran(again, id, 2);
         Assert.Equal($"Answer to {q}\nchecked", first.Turns.Last().Input.Text);
-        Assert.Equal(replied ? 1 : 2, again.Record().Count(m => m.Message.Kind == Role));
-        Assert.Contains(rig.Store.Commits, c => c.Messages.Any(Rig.Written(ActOutcome, id)) && c.Messages.Any(m => m.Message.Kind == Role && m.Message.Key != null));
+        Assert.Equal(replied ? 1 : 2, again.Record().Count(m => m.Message.Kind == kind));
+        Assert.Contains(rig.Store.Commits, c => c.Messages.Any(Rig.Written(ActOutcome, id)) && c.Messages.Any(m => m.Message.Kind == kind && m.Message.Key != null));
     }
 
     [Theory]
