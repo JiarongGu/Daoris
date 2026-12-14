@@ -30,8 +30,9 @@ public sealed record Message(string Kind, string Subject)
 public sealed record Stored(long Seq, long? From, DateTimeOffset At, Message Message);
 
 /// <summary>Admitted (given its read position, carried out where it is a kernel verb, or accepted: an acknowledgement, an answer), scheduled (a timer, judged
-/// again when it fires), held (asked through `gate.ask`), denied, or unread: about a consumer that ended, or a request no taking group reads.</summary>
-public enum Verdict { Admitted, Scheduled, Held, Denied, Unread }
+/// again when it fires), held (asked through `gate.ask`), denied, unread (about a consumer that ended, or a request no taking group reads),
+/// or undone because another member refused the unit.</summary>
+public enum Verdict { Admitted, Scheduled, Held, Denied, Unread, Undone }
 
 /// <summary>What a send or an acknowledgement came to: its sequence, its verdict, why where it was not admitted, and what a kernel verb made (a consumer's or a
 /// condition's id, or the read position at a watch's reset).</summary>

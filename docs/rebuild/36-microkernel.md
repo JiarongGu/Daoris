@@ -154,7 +154,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   the loop restores the unit's starting state, whose collections are immutable.
   Only a failed write makes the loop reload the record and restore
   the readings' rows, replay cursors, group memberships, takes, calls, last receipt and the waiting messages a live
-  object goes beside. A member's refusal goes back to the whole unit. A failed write throws to the senders and a
+  object goes beside. Only the refusing member returns its refusal. The others return `Undone`.
+  A failed write throws to the senders and a
   read in that batch waits on. After a write failure the kernel spaces its own ticks by at least the retry span
   its opener gives until a batch is written. It still tries a handle's send at once. A batch with nothing to write
   leaves the wait in force. While the record refuses writes, the tick retries a refused take or a message given

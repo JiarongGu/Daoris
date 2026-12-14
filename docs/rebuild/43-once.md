@@ -18,10 +18,15 @@ through the session's handle. Both handles belong to the same kernel. Each membe
 its own handle. The gate judges each send as usual. The taker's receipt suffices for an acknowledgement
 with or without an answer, or a give-back. There is no permission to judge on the unit itself.
 
-The loop steps the members in order into one change set. The record's one writer commits it in one
-SQLite transaction. A denied or unread member or a stale receipt restores the unit's starting state
-without reading the record. No answer wakes a caller and no fact reaches a fold on that path. Each member returns
-the refusal. A held send commits with its ask and a scheduled one with its due time. Their later
+The loop steps the members in order into one change set. As with commands sent in order, later members
+see a rule registered, a consumer ended or a key used earlier in the unit. A send with `re:` set to an
+acknowledgement's index follows the answer if there is one, otherwise the taken message.
+
+The record's one writer commits the change set in one SQLite transaction. A denied or unread member or
+a stale receipt restores the unit's starting state without reading the record. No answer wakes a caller
+and no fact reaches a fold on that path. Only the refusing index returns the refusal and its reason.
+Every other member returns `Undone` with sequence zero, including those after the refusal.
+A held send commits with its ask and a scheduled one with its due time. Their later
 decisions stand on their own. On success each member returns its result, including its sequence, so
 the runtime can fold the facts in order after commit and only then act on them. The loop settles
 calls and results at commit, before replaying a watch. A failed replay stops reads and leaves the

@@ -40,8 +40,8 @@ public sealed class Unit
         }
     }
 
-    /// <summary>Submit once. Results are in member order. A refused member gives every member its verdict and reason with sequence zero.
-    /// A record failure throws as for a single send.</summary>
+    /// <summary>Submit once. Results are in member order. Only the refusing member has its verdict and reason.
+    /// All others are Undone with sequence zero. A record failure throws as for a single send.</summary>
     public Task<Sent[]> CommitAsync()
     {
         lock (members)

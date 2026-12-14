@@ -152,7 +152,8 @@ public sealed class MicrokernelTests
             Assert.Equal(before, store.Load().LastSeq);
             Assert.False(call.IsCompleted);
             Assert.Equal(4, results.Length);
-            var why = Assert.Single(results.Distinct());
+            var why = results[at];
+            Assert.All(results.Where((_, i) => i != at), s => Assert.Equal(new Sent(0, Verdict.Undone), s));
             Assert.Equal((0L, expected), (why.Seq, why.Verdict));
             Assert.NotNull(why.Reason);
         }

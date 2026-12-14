@@ -188,7 +188,8 @@ public sealed class Microkernel : IAsyncDisposable
                 var sent = Step(unit.Members[i].Resolve(unit.Results)).Sent!;
                 if (sent.Verdict is Verdict.Denied or Verdict.Unread)
                 {
-                    Array.Fill(unit.Results, sent with { Seq = 0 });
+                    Array.Fill(unit.Results, new Sent(0, Verdict.Undone));
+                    unit.Results[i] = sent with { Seq = 0 };
                     return false;
                 }
                 unit.Results[i] = sent;

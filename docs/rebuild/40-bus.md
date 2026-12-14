@@ -167,7 +167,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   `Acknowledge` with an optional answer and `GiveBack`. Each takes an optional `by` handle of this kernel and returns
   its index. A send can use an earlier index as `re` to follow that member's sequence. Each handle supplies its
   own consumer. The same gate and receipt checks apply. `CommitAsync()` returns one `Sent` per member in order.
-  A denied or unread member gives them all its verdict and reason with sequence zero. Held and scheduled sends
+  Only the refusing member returns `Denied` or `Unread` and its reason. Every other index returns `Undone` with
+  sequence zero, including members the loop never reached. Held and scheduled sends
   commit in those states. The take itself still precedes the unit, and a watch still advances at read.
 - **The lease.** A take from a group holds its lease until a time its group's lease length sets; the taker renews it
   while it works ("in progress"). A lease that lapses unrenewed means its taker is gone or stuck: the take ends
