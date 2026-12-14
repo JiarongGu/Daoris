@@ -12,10 +12,10 @@ second. The test of a driver is what the agent could do after Daoris said no.
 - **One run.** It joins the two. It holds the program's streams, the turn's number and the calls still
   awaiting their answers. The session, its entries, the decision to retry and the clock belong to the runtime.
 
-Orca drives Claude through the Agent SDK. We take the use of its two-way stream for permission asks,
-served tools and limits, and the separate home for each account. Hal starts the program. The control
-protocol is described through the SDKs. Read it in Anthropic's Python SDK source, then settle it on the
-wire. The shapes below are what to try until the recordings prove them.
+Orca drives Claude through the Agent SDK. We take its two-way stream for permission asks, served tools
+and limits, the separate home for each account and the bound on draining streams. Hal owns the tree,
+so the driver needs no SDK spawner or process supervisor. The shapes below follow Anthropic's Python
+SDK and the TypeScript declarations. Capture will check them on the wire.
 
 ## The card in full mode
 The provider's own tools stay on except where they can start turns. The settings can hold a class where its every tool asks before acting.
@@ -27,15 +27,18 @@ One tool that goes ahead on its own is enough to lose that claim for the class.
 | `run` | Seen until proved decided | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
 | `door` | Decided | The SDK MCP server waits for Daoris's result |
 | `read` | Seen | A read and its result pass without a decision |
-| `fetch`, `helper`, `other` | Settle each separately | Put its tools on the ask list and prove the hold, or declare the class seen |
+| `fetch`, `helper`, `other` | Seen | Prove the hold separately for each class before changing its card |
 
 Capture compares the tools in `system/init` with the classified set. An unknown tool fails the capture.
 There is no `Catch.Mixed`. A class is held as a whole or seen. The card also says whether a refusal's
-reason reaches the agent natively. Try a distinctive sentence and look for it on the agent's side.
+reason reaches the agent natively. Leave this false until a distinctive sentence turns up on the agent's
+side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` its models and windows.
 
-Each act id is used once in a turn. An ask on the provider's own tool becomes an `ActProposed` and waits for
-`Decide`. On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already
-has the outcome. In 6c `Decide` marks the use refused so the reader consumes the denial without a
+Each act id is used once in a turn. An ask on the provider's own tool becomes an `ActProposed`.
+Only a decided class waits for `Decide`. In full mode an ask on a seen class gets its input back
+as allowed at once, since the runtime never sends it a decision. On allow, the result becomes
+`ActDone`, even on tool error. On refusal the runtime already
+has the outcome. `Decide` marks the use refused so the reader consumes the denial without a
 second outcome. An explicit success after refusal is malformed.
 A seen act goes by without waiting. The gate judges the session's publish in each decided case (note 41).
 
@@ -89,15 +92,23 @@ Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger` and
   own transcripts. A true `resumes_deferred_tool` on the initialize reply precludes `Ready`.
   It or a `resume_reason` on a reply proves a broken launch (`sdk.d.ts:5331–5333,4169–4171,6500–6502,6753–6755`).
 
-An interrupt ends a turn and keeps the run. To end the run, interrupt work still going on, close stdin,
-ask Hal to stop the tree and finally to kill it if it still lives. Each wait has a bound. Report the end
-once with the reason, exit when known and last lines. Give Hal's tree name in `Ready` for `run.opened`.
-`IMachine.EndedAsync` supplies its exit code. Recovery ends that tree in 6f.
+`IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
+pid and carries a `ProgramStreams` attachment. The run reads UTF-8 lines from Output and drains Error
+beside it. Calls and reads change the protocol under one lock. One writer sends their queued lines
+to Input in order, with LF and no BOM. A minute bounds the initialize handshake.
+
+An interrupt ends a turn and keeps the run. On disposal interrupt work still going on. Disposal, EOF,
+a broken launch and cancellation during opening share one close. Finish stdin, ask Hal to stop the tree,
+wait for `IMachine.EndedAsync` and ask for a kill if it still lives. Allow two seconds per shutdown
+step, including the final drain. Release the attachment once. Give Hal's tree name in `Ready` for
+`run.opened`. The reader's end supplies a reason. The run reports one end with that reason, the exit
+when known and the last 16 lines of stdout and stderr together. A cancelled opening reports nothing.
+Recovery ends a lost tree in 6f.
 
 ## The window and its mark
-A cold run gets the plain rendering of note 41. Try a `client_composed` user envelope with `shouldQuery:false`
-so seeding the conversation starts no turn. **Inferred until captured.** If the CLI cannot do this, put the
-rendering before the first turn's input. In either case the brief goes once.
+A cold run gets the plain rendering of note 41. Put the rendering and a blank line before the first
+input in one user frame. A separate `shouldQuery:false` seed has no confirmed receipt yet and risks
+starting a turn. Leave `Ready.Seeded` false. Only provider output can confirm that frame.
 
 The session UUID is the resume mark. The runtime checks the cast and the exact prefix. Before launch the
 driver checks for `projects/<project>/<uuid>.jsonl` under this account's home. Use the given folder
@@ -105,18 +116,17 @@ with each non-ASCII-alphanumeric character replaced by a hyphen and the
 [SDK project suffix](https://github.com/anthropics/claude-agent-sdk-python/blob/fbab8c5abe4a/src/claude_agent_sdk/_internal/sessions.py)
 past 200 characters. This spelling is inferred until capture. A missing transcript refuses the mark. A warm
 launch that exits before the `initialize` reply also refuses it, without reporting a death or spending a retry. The runtime
-opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage only on confirmed
-delivery. **Inferred until captured.** Set `Ready.Seeded` only on confirmation at open. Report `Ran`
-only from provider output confirming the turn input and any seed sent with it.
+opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage on `Ran`
+from provider output confirming the turn input and any seed sent with it. **Inferred until captured.**
 
 ### Who queues a message
-In 6c set `MidTurn = false`. The runtime keeps messages for the next `Turn`. If called with a late
+The card says `MidTurn = false`. The runtime keeps messages for the next `Turn`. If called with a late
 `Say`, return `SayNotTaken` without writing a user frame. [Claude Code can fold queued text into
 the turn between tool rounds or send it automatically after the turn](https://code.claude.com/docs/en/interactive-mode#queue-messages-while-claude-works).
 The [0.3.346 declarations](https://unpkg.com/@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts)
 say `cancel_async_message` can miss a message already dequeued (4447–4451). By the result,
 `queued_turn_count` can already promise another turn (6709–6711). A read cannot prevent that turn.
-A positive `queued_turn_count` is a broken launch. 6c writes no offers. Enabling them later needs
+A positive `queued_turn_count` is a broken launch. The driver writes no offers. Enabling them later needs
 a way to bind a send to the open turn or decline it, a UUID per offer and a receipt or a return
 for every one, even on interruption. A result can name only 64 inputs (`types.py:2011–2018`).
 
@@ -132,9 +142,9 @@ a broken launch. The SDK's idle exit without a result is between turns with no p
 
 ## Doors
 Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with
-`hand_back(result)`. Try a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control
+`hand_back(result)`. Offer a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control
 requests. A call becomes a door proposal. The driver waits for `Result` and returns the answer, including
-a refusal, through the server. The service behind the door does the work. In 6c the launch allows
+a refusal, through the server. The service behind the door does the work. The launch allows
 `mcp__daoris__*` to answer a door's own `can_use_tool`. Only the MCP call asks Daoris for the act.
 For `notifications/initialized` and `notifications/cancelled`, acknowledge the enclosing control
 request with an empty MCP result and no JSON-RPC id (`query.py:976–980`).
@@ -161,6 +171,19 @@ refuse the first proposal and allow the second. Match completions to outstanding
 and check the effects independently. The runtime's
 bus tests cover the publish, its judgement, the record and recovery. No account is needed for either suite.
 
+In the Claude tests, `Recordings` gives each recording a CLI version and an ordered table of lines.
+Each row names its source and side (stdin, stdout, stderr, observed effect or exit). The hand-written
+rows cite the SDK or say **inferred**. For 6d keep the same rows with capture provenance, substituting
+`$session`, `$open`, `$input1`, `$stop1`, etc. for ids chosen by the driver. Keep provider ids as
+recorded. The table lets a broken line stay raw and lets several cases share a handshake.
+
+`Replay` implements `IMachine` over `FakeProcesses`. It checks each stdin line as JSON before
+releasing the next rows, observes the tools and refusal text in replies and takes effects from
+their own rows. This checks ordering and translation. Only capture can prove a tool waited or a
+refusal left its target alone. `ClaudeContract` links the same suite as the scripted driver. It
+exercises all seven classes, malformed output then death, a refused mark, two interrupted turns
+and cancellation before Ready. The suite omits restricted execution on a full-only card.
+
 ## Slices
 Each lands alone.
 
@@ -170,7 +193,7 @@ Each lands alone.
    stdout line (`null` at end). The run supplies the turn number and its input UUID, offered doors and control
    requests awaiting replies. A read gives back the next state, ordered reports and any control reply
    or incoming request. A malformed request with an id still needs an error answer. The reader keeps
-   its kind and JSON-RPC id for 6c. A repeated live request id leaves its first owner in place and
+   its kind and JSON-RPC id for the writer. A repeated live request id leaves its first owner in place and
    returns the second refusal on the read. Only the pending request names the tool use it serves.
    Cancellation frees the request id. The use remembers a proposal even after cancellation.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
@@ -181,11 +204,11 @@ Each lands alone.
      confirm delivery. A nonhuman `origin` on a user frame or result identifies an injected turn
      even when it took in our prompt (`query.py:134–143`, `types.py:1991–1997`). That, a foreign reply,
      a change of session or turn traffic while idle proves a broken launch. Report `Malformed` with
-     the line and `RunEnded` once. Route nothing more. During opening 6c holds diagnostics until
+     the line and `RunEnded` once. Route nothing more. During opening the run holds diagnostics until
      `Ready` or puts the lines on `RunEnded` if the run dies first (note 41). Rate limits belong
      to the run and never open a turn.
    - Give the reader the session UUID chosen for `--session-id` or `--resume`. A successful reply to
-     the outstanding `initialize` request gives 6c that mark for `Ready` (`query.py:612–657`,
+     the outstanding `initialize` request gives the run that mark for `Ready` (`query.py:612–657`,
      `client.py:259–275`). The [reply](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinitializeresponse)
      need not name the session. `system/init` opens each turn (`query.py:118–131`, `sdk.d.ts:7050`).
      Check the session and inventory on the first and every later init. Never wait for it to send
@@ -195,7 +218,7 @@ Each lands alone.
      Daoris sends no commands. A `conversation_reset` proves a broken launch. No later output can
      extend coverage on the old mark. Automatic compaction keeps the conversation.
      Initialization and EOF are facts on the read. At EOF report any unasked acts in order before
-     handing the run its EOF fact. Preserve the mark and requests for close. In 6c and 6f the run combines these facts with Hal's
+     handing the run its EOF fact. Preserve the mark and requests for close. The run combines these facts with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.
    - A tool excluded above because it starts turns, in init, an ask or a use, proves a broken launch.
      Check the legacy spelling `ProposeGoal` for `SetGoal` too (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`).
@@ -221,11 +244,13 @@ Each lands alone.
      `Malformed` and end it with `providerFailed` naming the unknown value.
      The reader uses typed limit evidence and leaves wording, retries and clocks
      outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
-3. **6c. Writing.** The other half, the launch description and a replay machine.
+3. **6c. Writing.** Built 2026-12-14 in `Daoris.Driver.Claude` and its tests. The codec writes the
+   lines. `ClaudeDriver` opens a `ClaudeRun` from `Launch` through the existing machine and streams.
+   The tests use hand-written recordings only. No provider is wired into the desktop.
 4. **6d. Capture.** Build the tool. With the person's go-ahead a person runs it on a real account. Keep the
    first recordings and correct the codec by them.
 5. **6e. Acts.** The holds, the doors and the truth of the card, class by class.
-6. **6f. Through Hal.** Wire the launch, the exit in `RunEnded` and the end of a lost tree on recovery.
+6. **6f. Through Hal.** Wire the driver to Hal's real program, check the exit in `RunEnded` and end a lost tree on recovery.
    A person checks one real turn from the desktop.
 7. **6g. The remaining recordings.** Seed, resume, interrupt, a limit, compaction and malformed input.
 
