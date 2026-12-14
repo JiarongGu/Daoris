@@ -545,13 +545,14 @@ A driver translates and decides nothing. It holds no session state. There is one
 - It shows the provider the given doors and nothing else of Daoris.
 - Bytes it cannot decode become `Malformed`, never a guessed event.
 - It never retries, waits out a limit or restarts by itself.
+- It turns off the provider's automatic compaction at launch, including on resume.
 - Inside, it is a pure codec plus a launch description, so recorded provider output tests it without a process.
 
 **The card.** It holds the provider, its models with their windows in tokens, how to seed a run, whether it
 takes a resume mark, whether a message can be taken mid-turn and whether the provider is restrictable.
 The contract checks the refusal reason sent to the provider for every decided class.
-Every card declares `DisablesAutoCompaction`. A driver turns automatic compaction off at launch
-or sets this to false when it cannot. Efforts are planned. For each act class
+If a driver cannot disable automatic compaction, add the information the runtime needs
+to handle that provider when the driver arrives. Efforts are planned. For each act class
 (`read`, `write`, `run`, `fetch`, `door`, `helper`, `other`), the card says how far it is caught.
 - `Decided` waits for Daoris to decide.
 - `Seen` is reported and cannot be held.

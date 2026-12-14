@@ -30,7 +30,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public Card Describe() => new(provider)
     {
         Models = [new(Ran.Model!, 200_000), new("asked", 32_000), new("model-asked", 16_000), new("small", 12)],
-        Resumes = resumes, Seeding = plain ? Seeding.Plain : Seeding.Native, DisablesAutoCompaction = true,
+        Resumes = resumes, Seeding = plain ? Seeding.Plain : Seeding.Native,
         MidTurn = midTurn, Restrictable = restrictable,
         Catches = ImmutableDictionary.CreateRange(new Dictionary<ActClass, Catch>
         {

@@ -43,7 +43,6 @@ public sealed record Card(string Provider)
 {
     public required ImmutableArray<Model> Models { get; init; }
     public required Seeding Seeding { get; init; }
-    public required bool DisablesAutoCompaction { get; init; }
     public bool Resumes { get; init; }
     public bool MidTurn { get; init; }
     public bool Restrictable { get; init; }

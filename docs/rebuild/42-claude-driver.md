@@ -95,9 +95,8 @@ Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flag
 The launch sets these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
 
 - Apply `DISABLE_AUTO_COMPACT=1` after the givens on every launch, including resume.
-  It overrides `autoCompactEnabled` and disables
-  both automatic and idle compaction. The card declares `DisablesAutoCompaction`. The manual
-  `/compact` command remains available to the CLI. Daoris sends no commands.
+  It overrides `autoCompactEnabled` and disables both automatic and idle compaction.
+  The manual `/compact` command remains available to the CLI. Daoris sends no commands.
 - Set `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for Bash, PowerShell, subagents and forked skills.
   Leave `CLAUDE_AUTO_BACKGROUND_TASKS` unset and set `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` for
   background sessions. Set [`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`](https://code.claude.com/docs/en/agent-teams)
