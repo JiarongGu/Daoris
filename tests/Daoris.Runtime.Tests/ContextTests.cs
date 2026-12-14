@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json.Nodes;
 using Daoris.Configuration;
+using Daoris.Kernel;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
 
@@ -89,6 +90,27 @@ public sealed class ContextTests
 
         Assert.Contains("limit", Rig.Body(read[^1])["failed"]!.GetValue<string>());
         Assert.Empty(driver.Starts);
+    }
+
+    [Fact]
+    public async Task Waiting_for_a_program_exit_leaves_the_sessions_requests_untaken()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false, probe: true);
+        await using var rig = await Rig.Open(drivers: driver);
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
+        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Processes.Register("probe", (_, ct) => exit.Task.WaitAsync(ct).WaitAsync(Patience.Token));
+        var (id, _) = await rig.Start("build it");
+        var ready = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var consumer = Rig.Body(ready.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
+        var taken = new System.Collections.Concurrent.ConcurrentQueue<Take>();
+        rig.Store.Taken = taken.Enqueue;
+        var request = await rig.Window.SendAdmittedAsync(new Message("work.ask@1", id)
+            { About = consumer, Request = true, Deadline = rig.Clock.Now.AddHours(1) });
+
+        exit.SetResult(17);
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        Assert.DoesNotContain(taken, t => t.Seq == request.Seq);
     }
 
     [Fact]

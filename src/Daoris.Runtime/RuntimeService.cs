@@ -73,6 +73,7 @@ public sealed class RuntimeService
     readonly Admission admission;
     readonly Dictionary<string, Life> living = [];
     readonly CancellationTokenSource stop = new();
+    readonly CancellationTokenSource detached = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
     RuntimeService(Handle handle, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TimeSpan lease,
@@ -148,16 +149,27 @@ public sealed class RuntimeService
     /// lives, waits for them, and lets its lease go.</summary>
     public async Task RunAsync(CancellationToken stopping = default)
     {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = stopping.Register(() => requested.TrySetResult());
+        Task? ending = null;
         try
         {
             foreach (var (id, life) in living) Begin(id, life);
-            while (await handle.ReadAsync().WaitAsync(stopping).ConfigureAwait(false) is { } read)
+            while (true)
             {
+                var next = handle.ReadAsync();
+                if (ending is null && await Task.WhenAny(requested.Task, next).ConfigureAwait(false) == requested.Task) ending = StopAsync();
+                if (ending is not null && await Task.WhenAny(ending, next).ConfigureAwait(false) == ending) break;
+                if (await next.ConfigureAwait(false) is not { } read) break;
                 if (read.Receipt == 0) continue;
                 var m = read.Message.Message;
                 try
                 {
+                    if (!read.Request && m.Kind == HalProtocol.ProcEnded && m.Attrs[HalProtocol.AttrNames.For] is Value.Number owner
+                        && m.Attrs[HalProtocol.AttrNames.Tree] is Value.Text tree && m.Attrs[HalProtocol.AttrNames.Code] is Value.Number code)
+                        living.Values.Select(l => l.Machine).FirstOrDefault(a => a?.Agent.Consumer == owner.V)?.Ended(tree.V, (int)code.V);
                     await (!read.Request ? handle.Acknowledge(read.Receipt)
+                        : ending is not null ? handle.Acknowledge(read.Receipt, Refusal(m, "the runtime is stopping"))
                         : m.Kind == Start ? StartAsync(read)
                         : m.Kind == Context ? handle.Acknowledge(read.Receipt, ContextOf(m))
                         : m.Kind == HandBack ? HandBackAsync(read)
@@ -167,10 +179,11 @@ public sealed class RuntimeService
                 catch (ObjectDisposedException) { }
             }
         }
-        catch (OperationCanceledException) when (stopping.IsCancellationRequested) { }
         finally
         {
-            await StopAsync().ConfigureAwait(false);
+            detached.Cancel();
+            await (ending ?? StopAsync()).ConfigureAwait(false);
+            detached.Dispose();
         }
     }
 
@@ -411,7 +424,7 @@ public sealed class RuntimeService
             return;
         }
         var given = Given.FromBody(reply.Body);
-        life.Machine = new RunMachine(attach(given.Consumer!.Value), clock, lease);
+        life.Machine = new RunMachine(attach(given.Consumer!.Value), handle.Consumer, detached.Token, clock, lease);
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };

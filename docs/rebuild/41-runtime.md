@@ -229,8 +229,9 @@ A driver translates and decides nothing. It holds no session state. There is one
   out. `RunMachine` implements `IMachine` with a Hal client on the session's consumer. Hal replies to
   `proc.start@1` with `ProgramStarted` carrying the tree name and pid. The `ProgramStreams` attachment lets the
   driver write stdin and read stdout and stderr directly, keeping the bytes off the bus record.
-  `EndedAsync` reads the exit code for that tree from Hal's `proc.ended@1`. The consumer keeps one reader
-  across retries. `RunEnded` carries the code and last lines into `run.closed`.
+  The start asks Hal to tell the runtime about exits. Its request loop routes `proc.ended@1` by starter
+  and tree, including during shutdown. `EndedAsync` waits for that code without taking anything from
+  the session's queues. `RunEnded` carries the code and last lines into `run.closed`.
 - **The opening.** The life reads its inbox while the opening is under way. A stop cancels it and gives up
   its place even if no Ready came. Reports made inside `Open` are delivered in order when it returns
   or ahead of its error. Only that opening can use them, since a cancelled opening leaves its number free.
