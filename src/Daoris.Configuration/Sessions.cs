@@ -47,7 +47,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
         {
             if (requested.Account is not null && requested.Account != Cast.Account)
                 return this with { Cast = requested, Refusal = "the same provider cannot use another account in this attempt" };
-            return this with { Cast = requested with { Account = Cast.Account } };
+            return this with { Cast = requested with { Account = Cast.Account }, Pinned = Pinned || requested.Account is not null };
         }
         if (requested.Provider is null) return this with { Cast = requested, Refusal = "no provider is cast for it" };
 

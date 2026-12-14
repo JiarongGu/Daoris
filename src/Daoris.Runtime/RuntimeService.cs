@@ -594,7 +594,7 @@ public sealed partial class RuntimeService
     }
 
     Func<Cast, Task<Answer>> ExplainCast(Session session, CancellationToken stopped) =>
-        cast => Configured(ConfigurationService.Explain, session.Id, session.Attempt, session.Role, session.Place, stopped, cast);
+        cast => Configured(ConfigurationService.Explain, session.Id, session.Attempt, session.Role, session.Place, stopped, cast, SpentNames(cast, clock.GetUtcNow()));
 
     /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>
     Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default, Cast? cast = null,

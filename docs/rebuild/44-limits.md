@@ -50,9 +50,10 @@ the launch and transcript lookup use the same `CLAUDE_CONFIG_DIR`. The run recor
 effective cast and `turn.ran` still records the driver's evidence of what ran.
 
 Configuration resolves helper and summary casts too. On the attempt's provider they keep its
-account and home even when the model or effort changes. Configuration refuses a cast that names
-another account on that same provider. On a different provider a cast may pin one of that
-provider's accounts. Configuration walks that provider's list, honours the pin if present and
+account and home even when the model or effort changes. Naming that account pins it for the
+helper. Configuration refuses a cast that names another account on that same provider.
+On a different provider a cast may pin one of that provider's accounts. Configuration walks
+that provider's list with the runtime's exclusions, honours the pin if present and
 applies the selected account's environment over ordinary settings.
 
 ## What to do at a limit
