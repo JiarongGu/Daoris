@@ -241,6 +241,7 @@ public static class Machine
 
     static Step Between(Session s, SessionFact[] facts, Do[] then, WindowBudget? budget, bool admitted = false)
     {
+        if (HandingBack(s)) return Write(s, facts, WaitingOnPerson, admitted ? [.. then, new Do.Leave()] : then);
         if (!s.Resident && !admitted) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
         if (budget is not null && (facts.FirstOrDefault() is not SessionFact.RunOpened opened
             || opened.Next != s.NextInput?.N || opened.Window.Sum(span => span.Last - span.First + 1) != s.Delivered.Count))
@@ -397,8 +398,11 @@ public static class Machine
         var after = Session.Fold(s, fact);
         if (!after.Turning && s.Result is null && after.Result is not null && s.State is not (Done or Failed))
             return HandedBack(after, held, [fact]);
-        if (!after.Resident && after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
-            return Write(s, [fact], Starting, [.. then, new Do.Admit()]);
+        if (after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
+        {
+            if (!after.Resident) return Write(s, [fact], Starting, [.. then, new Do.Admit()]);
+            if (HandingBack(s)) then = [.. then, new Do.Notify()];
+        }
         if (!after.Resident && after.Open.IsEmpty && (after.State is Stopped or Done or Failed || after.Listening && !after.NeedsConsumer))
             then = Release(after, held);
         return Write(s, [fact], Acted(after), then);

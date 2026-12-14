@@ -132,8 +132,9 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
   leaves the session stopped with the reason in the reply. The oldest pending entry supplies
   the next work input. With none the work run opens and waits. Resume never adds `continue`.
 - **Hand-back takes precedence.** While the door is open, stop and interrupt are refused. After
-  success, a stop is refused even if already waiting for the turn to end. An outstanding hand-back
-  after a forced interruption holds queued and new input. A refusal frees the oldest waiting input.
+  success, a stop is refused even if already waiting for the turn to end. A hand-back still
+  open between turns holds queued and new input and postpones all compaction. A refusal
+  frees the oldest waiting input.
 
 ### Acts
 The run, turn and provider's id form one `ActId` shared by proposals, decisions, results and

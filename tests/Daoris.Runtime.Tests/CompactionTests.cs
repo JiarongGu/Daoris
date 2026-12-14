@@ -129,6 +129,29 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task A_hand_back_still_open_at_yield_closes_the_session_before_any_summary()
+    {
+        var settings = JsonNode.Parse(Rig.Machine())!;
+        settings["defaults"]!["doors"]![Session.HandBack] = "ask";
+        var driver = Held();
+        await using var rig = await Rig.Open(settings.ToJsonString(), Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old", 380));
+        await Queue(rig, id, driver, "second");
+        await Queue(rig, id, driver, "third");
+        driver.Current.Report(new Report.ActProposed(new(1, 3, "done"), ActClass.Door, Session.HandBack, "built"));
+        var ask = await rig.Asked();
+        driver.Current.Report(new Report.Fill(450, 32_000));
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        var next = (await rig.Until(m => m.Seq > ask.Message.Seq && Rig.Written(Became, id)(m)))[^1];
+        Assert.True(Rig.Became(id, SessionState.WaitingOnPerson)(next), next.Message.Body);
+        await rig.Answer(ask, "once");
+        var closed = (await rig.Until(Rig.Written(Closed, id)))[^1];
+        Assert.Equal("built", Rig.Body(closed)["result"]!.GetValue<string>());
+        Assert.Single(driver.Starts);
+    }
+
+    [Fact]
     public async Task A_stalled_summary_open_releases_its_place_for_the_original_input()
     {
         var driver = Held();

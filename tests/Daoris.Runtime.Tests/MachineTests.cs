@@ -34,6 +34,8 @@ public sealed class MachineTests
     [InlineData("Working handed-back", "stop", "Working", "/ refuse: it has already handed back")]
     [InlineData("Acting a-open", "stop", "Acting", "/ refuse: it is handing back")]
     [InlineData("Acting a-open", "interrupt", "Acting", "/ refuse: it is handing back")]
+    [InlineData("Acting a-open waiting", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("WaitingOnPerson a-open waiting", "door refused", "WaitingOnPerson", "act.outcome:refused / notify")]
     [InlineData("Stopped", "resume", "Stopped", "/ prepare:2")]
     [InlineData("Stopped a-open", "resume", "Stopped", "/ refuse: a door of its last attempt is still open")]
     [InlineData("WaitingOnPerson", "resume", "WaitingOnPerson", "/ refuse: it is not stopped")]
