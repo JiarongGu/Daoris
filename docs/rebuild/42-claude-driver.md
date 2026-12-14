@@ -104,7 +104,8 @@ An accepted interrupt ends a turn and keeps the run. On disposal interrupt work 
 a broken launch and cancellation during opening share one close. Finish stdin, ask Hal to stop the tree,
 wait for `IMachine.EndedAsync` and ask for a kill if it still lives. Allow two seconds per shutdown
 step, including the final drain. Release the attachment once. Give Hal's tree name in `Ready` for
-`run.opened`. The reader's end supplies a reason. The run reports one end with that reason, the exit
+`run.opened`. An exception while routing a line, including while delivering a report, or while
+writing stdin ends the run with its reason. The run reports one end with the reason, the exit
 when known and the last 16 lines of stdout and stderr together. The same lock decides readiness,
 timeout and cancellation. Cancellation that wins before `Ready` reports nothing. Once `Ready`
 wins, `Open` hands over the run and the sink gets one `RunEnded` even if opening was cancelled.

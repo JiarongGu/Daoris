@@ -77,6 +77,42 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public async Task A_throwing_sink_closes_the_run_with_the_reader_error()
+    {
+        receiving = report =>
+        {
+            if (report is TurnEnded) throw new ArgumentException("sink failed");
+        };
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Recordings.Yield));
+        var run = await Open(machine);
+        await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        Assert.Equal("sink failed", (await Next<RunEnded>()).Reason);
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        Finished(machine);
+    }
+
+    sealed class BadInput(Stream input) : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            throw new ArgumentException("write failed");
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) input.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    [Fact]
+    public async Task An_unexpected_writer_error_ends_the_opening()
+    {
+        var machine = new Replay(Tape()) { Attach = s => new(new BadInput(s.Input), s.Output, s.Error, s.Dispose) };
+        var opening = Driver.Open(Start, this, machine, ct);
+        await End(await opening.WaitAsync(ct), machine, "write failed");
+    }
+
+    [Fact]
     public async Task Cancellation_at_ready_still_hands_over_a_run_with_one_end()
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);

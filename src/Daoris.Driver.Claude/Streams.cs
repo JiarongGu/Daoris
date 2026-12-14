@@ -75,17 +75,23 @@ sealed partial class ClaudeRun
                 await streams.Input.FlushAsync(ct).ConfigureAwait(false);
             }
         }
-        catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
+        catch (Exception e)
         {
             lock (gate) Lost(e.Message);
         }
     }
 
+    void Route(string? line)
+    {
+        try { Read(line); }
+        catch (Exception e) { Close(e.Message); }
+    }
+
     async Task ReadLines(Stream stream, bool stdout, CancellationToken ct)
     {
-        using var reader = new StreamReader(stream, new UTF8Encoding(false, stdout), false, leaveOpen: true);
         try
         {
+            using var reader = new StreamReader(stream, new UTF8Encoding(false, stdout), false, leaveOpen: true);
             while (true)
             {
                 var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
@@ -96,14 +102,10 @@ sealed partial class ClaudeRun
                         if (tail.Count == 16) tail.Dequeue();
                         tail.Enqueue(line);
                     }
-                    if (stdout && !Closing) Read(line);
+                    if (stdout && !Closing) Route(line);
                 }
                 if (line == null) break;
             }
-        }
-        catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
-        {
-            lock (gate) Lost(e.Message);
         }
         catch (DecoderFallbackException e)
         {
@@ -112,6 +114,10 @@ sealed partial class ClaudeRun
                 if (!Closing && ready) sink.Report(new Report.Malformed(e.Message));
                 Close(e.Message);
             }
+        }
+        catch (Exception e)
+        {
+            lock (gate) Lost(e.Message);
         }
     }
 }
