@@ -103,10 +103,8 @@ same step sets `Maker` to that consumer and extends the original sender's resend
 Its lifetime and right to withdraw then govern the request, and the reply decision, notice and live
 attachment follow it. No second member of a role queue takes a new copy of the question.
 
-The runtime commits a stop and the withdrawals of its outstanding questions in one unit.
-A refused resend settles the question for the session but can leave the original request open.
-The fold keeps the refused key for the next stop, including across another restart.
-A prior ending stands.
+The runtime commits the end of a session's work and withdrawal of its outstanding questions
+together ([note 41](41-runtime.md)).
 
 `Unit.Withdraw(key, by)` withdraws a send still waiting under `by`. If a request waits under
 another maker, the runtime can act for that maker by supplying the session id as `forSubject`,

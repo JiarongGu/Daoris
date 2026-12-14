@@ -16,7 +16,7 @@ public sealed partial class RuntimeService
 
     sealed class FactRefused(string why) : InvalidOperationException(why);
 
-    async Task<int> WriteAsync(Machine.Step step, Func<Unit, bool>? append = null)
+    async Task<int> WriteAsync(Machine.Step step, Func<Unit, bool>? append = null, Handle? agent = null)
     {
         using var unit = handle.BeginUnit();
         var facts = step.Written.ToArray();
@@ -25,6 +25,9 @@ public sealed partial class RuntimeService
             facts[i] = await Kept(facts[i]).ConfigureAwait(false);
             unit.Send(facts[i].ToMessage());
         }
+        var last = -1;
+        if (step.Terminal is { } id)
+            foreach (var key in Table()[id].Withdrawals) last = unit.Withdraw(key, agent, forSubject: id);
         if (append?.Invoke(unit) != true && facts.Length == 0) return -1;
         var results = await unit.CommitAsync().ConfigureAwait(false);
         var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
@@ -35,6 +38,7 @@ public sealed partial class RuntimeService
                 if (fact is SessionFact.ActEnded { Result.Kept: { } path })
                     await new HalClient(handle).DeleteAsync($"{home}/{path}", clock.GetUtcNow() + leases.Runtime).ConfigureAwait(false);
             if (refused < facts.Length) throw new FactRefused($"{facts[refused].Kind} was refused: {results[refused].Reason}");
+            if (refused <= last) throw new FactRefused("the session could not withdraw its questions");
             return refused;
         }
         lock (gate)
@@ -48,12 +52,10 @@ public sealed partial class RuntimeService
     async Task ApplyAsync(Session s, Life life, Machine.Step step, object? input, Read? read)
     {
         var agent = life.Agent;
-        int verb = -1, work = -1, wake = -1, notice = -1, start = -1, withdraw = -1;
+        int verb = -1, work = -1, wake = -1, notice = -1, start = -1;
         var calls = new Dictionary<int, (Do Action, Task<Input> Answer)>();
         bool Append(Unit unit)
         {
-            if (input is Verb.Stop && step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped }))
-                foreach (var key in s.Withdrawals) withdraw = unit.Withdraw(key, agent, forSubject: s.Id);
             if (read is { Request: false }) notice = unit.Acknowledge(read.Receipt, by: agent);
             foreach (var action in step.Then)
                 switch (action)
@@ -100,10 +102,11 @@ public sealed partial class RuntimeService
             return notice >= 0 || verb >= 0 || start >= 0 || work >= 0 || wake >= 0 || calls.Count > 0;
         }
 
-        var refused = await WriteAsync(step, Append).ConfigureAwait(false);
-        if (refused >= 0 && refused <= withdraw)
+        int refused;
+        try { refused = await WriteAsync(step, Append, agent).ConfigureAwait(false); }
+        catch (FactRefused e) when (input is Verb.Stop)
         {
-            await Refuse(life.Answered()!, "the session could not withdraw its questions").ConfigureAwait(false);
+            await Refuse(life.Answered()!, e.Message).ConfigureAwait(false);
             return;
         }
         if (calls.TryGetValue(refused, out var failed))
@@ -121,7 +124,7 @@ public sealed partial class RuntimeService
             return;
         }
         foreach (var (_, answer) in calls.Values) _ = life.AwaitAsync(agent!, answer);
-        if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
+        if (step.Terminal is not null) EndChildren(s);
         foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
     }
 }

@@ -82,6 +82,8 @@ public static partial class Machine
 {
     public sealed record Step(ImmutableArray<SessionFact> Written, ImmutableArray<Do> Then)
     {
+        internal string? Terminal => Written.FirstOrDefault(f => f is SessionFact.Closed or SessionFact.Became { State: Stopped })?.Session;
+
         internal Session After(Session s) => Written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
 
         internal Step Following(long seq) => Written.IsEmpty || seq == 0 ? this : this with { Written = Written.SetItem(0, Written[0] with { Re = seq }) };

@@ -154,19 +154,27 @@ public sealed class HelperTests
     public async Task Recovery_closes_a_stopped_tree_parent_first_and_returns_each_close_descendants_first()
     {
         var (parent, child, leaf) = (Held(), Held("second"), Held("third"));
-        await using var rig = await Rig.Open(Settings, null, parent, child, leaf);
+        var settings = Settings.Replace("\"defaults\": {", """
+            "queues": { "reviews": "work.ask.reviewer@1" }, "defaults": {
+            """);
+        await using var rig = await Rig.Open(settings, null, parent, child, leaf);
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
         var nested = await Spawn(rig, helper, child, "third");
         await Ran(rig, nested, 1);
-        await rig.Stop();
+        var body = JsonSerializer.Serialize(new { text = "check?", role = "reviewer", deadline = rig.Clock.Now.AddHours(1) });
+        leaf.Current.Report(new Report.ActProposed(new(1, 1, "q"), ActClass.Door, Session.Ask, body));
+        var work = (await rig.Until(m => m.Message.Kind == "work.ask.reviewer@1"))[^1];
         await rig.Window.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
 
         await using var again = await rig.Restart();
+        var close = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Written(Closed, nested)));
+        Assert.Equal(Kinds.Ended, close.Closed.GetValueOrDefault(work.Seq)?.Word);
         const string watch = "tree.replay";
         var through = await again.Window.DeclareAndJoinAsync(watch, [Closed, ActOutcome], fromStart: true);
         var facts = new List<Stored>();
-        while (await again.Window.ReadThroughAsync(watch, through).WaitAsync(Patience.Token) is { } read) facts.Add(read.Message);
+        while (await again.Window.ReadThroughAsync(watch, through).WaitAsync(Patience.Token) is { } read)
+            if (read.Message.Seq > work.Seq) facts.Add(read.Message);
         Assert.Equal([helper, nested, helper, id], facts.Select(m => m.Message.Subject));
         Assert.Equal(facts[1].Seq, facts[2].Message.Re);
         Assert.Equal(facts[0].Seq, facts[3].Message.Re);

@@ -405,8 +405,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     may take it over (note 39). On joining, the new consumer becomes the maker and waits.
     A reply committed on either side of the open, a refusal or an interruption supplies
     `session.answered` through the inbox once. Only questions without a committed
-    `session.asked` still need a route. A stop withdraws the maker's open questions in
-    the unit that records `stopped` (note 43). Resume observes the recorded ending.
+    `session.asked` still need a route. Every unit recording `stopped` or `session.closed`
+    withdraws the session's outstanding keys, including keys refused on resend and
+    questions left under a previous maker. This includes closing helpers during recovery.
+    A prior ending stands. Resume observes the recorded ending.
   - **The answerer resumes a take.** The kernel holds a started role or direct take for one
     lease at open. During prepare the new consumer calls `kernel.take.resume` with the
     group and sequence from the question entry. Success supplies the receipt to renew and
