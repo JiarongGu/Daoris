@@ -625,14 +625,14 @@ stand-ins and configuration over in-memory settings. The **scripted driver** can
 or speak out of form. The same rig runs the [Claude Code driver](42-claude-driver.md) over stream-json in `FakeProcesses` (D28).
 - **Tables** cover the pure state machine, assembly and opening without the bus. They exercise
   replies, helper outcomes and parent exits, work takes and withdrawals, parking, stale timers,
-  wakes and failed summary openings.
+  wakes and failed summary openings. Compaction rows cover pressure, eligibility, summary
+  confirmation and savings, interruption and withdrawal.
 - **Bus tests** cover permissions, outcomes and recovery. They distinguish an act cut off on restart
   from an open helper and restart on either side of the child's close. They also exercise nested
   closure, a held consumer open, direct work for a helper alongside role work, both question routes with different leases,
   withdrawals, returns to the queue, reissue of open questions after restart and failed parking closes.
-  Compaction cases cover live and estimated pressure, both seed formats, a smaller cast,
-  the original and replacement marks, lost and stalled summaries, a summary that saves
-  nothing, withdrawal, interruption, stop and expiry during the summary turn.
+  Compaction runs cover both seed formats, a smaller cast, the original and replacement
+  marks, lost and stalled summaries, stop and expiry during the summary turn.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
   Each decided class of the provider's own exercises both decisions. A refused act stays undone and
   an allowed one happens once. A completion must follow its proposal. Cancellation during launch

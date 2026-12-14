@@ -37,6 +37,8 @@ public sealed class MachineTests
     [InlineData("Queued cold taking waiting", "take withdrawn", "WaitingOnPerson", "session.state / giveback close leave notify")]
     [InlineData("Queued cold taking lost", "admitted", "WaitingOnPerson", "session.state / giveback close leave")]
     [InlineData("Working taking", "take withdrawn", "Working", "/ giveback interrupt:1")]
+    [InlineData("Working taking summary waiting", "take withdrawn", "WaitingOnPerson", "turn.ended context.trimmed run.closed session.state / giveback close leave notify")]
+    [InlineData("Working taking summary", "stop", "Stopped", "session.state / reply:work.interrupted@1 interrupt:1")]
     [InlineData("Working taking", "lost", "WaitingOnPerson", "turn.ended run.closed session.state /")]
     [InlineData("WaitingOnPerson cold serves", "stop", "Stopped", "session.state / drain release answer")]
     [InlineData("Working asking holding-interrupt", "overdue", "WaitingOnPerson", "turn.ended run.closed session.state / answer close leave")]
@@ -82,6 +84,7 @@ public sealed class MachineTests
     [InlineData("Acting a-open", "interrupt", "Acting", "/ refuse: it is handing back")]
     [InlineData("Acting a-open waiting", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("WaitingOnPerson a-open waiting", "door refused", "WaitingOnPerson", "act.outcome:refused / notify")]
+    [InlineData("WaitingOnPerson a-open waiting", "outcome", "Done", "act.outcome:done session.closed session.state / close listen")]
     [InlineData("Stopped", "resume", "Stopped", "/ prepare:2")]
     [InlineData("Stopped a-open", "resume", "Stopped", "/ refuse: a door of its last attempt is still open")]
     [InlineData("WaitingOnPerson", "resume", "WaitingOnPerson", "/ refuse: it is not stopped")]
@@ -212,7 +215,9 @@ public sealed class MachineTests
         {
             session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Said, "old text")));
             session = Session.Fold(session, new SessionFact.Entered("s", new(4, Entry.Question, "check")));
-            if (session.Turning) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
+            if (words.Contains("summary"))
+                session = Session.Fold(session, new SessionFact.RunOpened("s", 1, new("recap"), null, Opening.Cold, Seeding.Native, [], 100, 0) { Summary = new(90, 0, 80, null) });
+            else if (session.Turning) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
         }
         if (words.Contains("serves")) session = Session.Fold(session, new SessionFact.Opened("s", 1, "builder", new(), null, 7, true));
         if (words.Contains("said"))
@@ -279,7 +284,8 @@ public sealed class MachineTests
 
         var take = what is SessionFact ? WorkTake.None : words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
             : words.Contains("taking") || what is Input.Offer ? WorkTake.Direct : WorkTake.None;
-        var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn", closing: words.Contains("closing"), take: take);
+        var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn", closing: words.Contains("closing"), take: take,
+            budget: words.Contains("summary") ? new(100, Seeding.Native, 80, 1, 10, new("recap")) : null);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
