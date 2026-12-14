@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Driver.Claude\Daoris.Driver.Claude.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
+    <ProjectReference Include="..\Daoris.Doctrine\Daoris.Doctrine.csproj" />
+    <InternalsVisibleTo Include="Daoris.Claude.Capture.Tests" />
+  </ItemGroup>
+</Project>

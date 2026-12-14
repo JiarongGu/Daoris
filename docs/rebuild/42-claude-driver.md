@@ -15,7 +15,7 @@ second. The test of a driver is what the agent could do after Daoris said no.
 Orca drives Claude through the Agent SDK. We take its two-way stream for permission asks, served tools
 and limits, the separate home for each account and the bound on draining streams. Hal owns the tree,
 so the driver needs no SDK spawner or process supervisor. The shapes below follow Anthropic's Python
-SDK and the TypeScript declarations. Capture will check them on the wire.
+SDK and the TypeScript declarations. The capture command checks them against the CLI a person supplies.
 
 ## The card in full mode
 The provider's own tools stay on except where they can start turns. The settings can hold a class where its every tool asks before acting.
@@ -124,8 +124,8 @@ The session UUID is the resume mark. The runtime checks the cast and the exact p
 driver checks for `projects/<project>/<uuid>.jsonl` under this account's home. Use the given folder
 with each non-ASCII-alphanumeric character replaced by a hyphen and the
 [SDK project suffix](https://github.com/anthropics/claude-agent-sdk-python/blob/fbab8c5abe4a/src/claude_agent_sdk/_internal/sessions.py)
-past 200 Unicode code points. For 6d, does the CLI use the SDK's realpath and NFC before this
-step, including for a linked folder or a decomposed name? The driver uses the supplied spelling
+past 200 Unicode code points. Capture tests the supplied folder. Whether the CLI uses the SDK's
+realpath and NFC for a linked folder or a decomposed name remains open. The driver uses the supplied spelling
 because `IMachine` cannot resolve links. A missing transcript refuses the mark.
 A warm launch that loses stdout before the `initialize` reply or receives an initialization error
 also refuses the mark, without reporting a death or spending a retry. If stdin breaks first, stop
@@ -174,7 +174,7 @@ id and the inner string or number id separate. Offer [MCP 2025-11-25](https://mo
 with just the tools capability. Answer ping with an empty result, list with the offered schemas, and
 a call with one text block and `isError` for a refusal. An unknown server or unsupported method
 gets JSON-RPC error `-32601` in `mcp_response`, bad parameters with an id get `-32602`.
-These MCP exchanges are inferred until capture.
+These MCP exchanges stay inferred until observed on a real account.
 
 ## The recordings and the contract
 Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,
@@ -208,6 +208,38 @@ This checks ordering and translation. Only capture can prove a tool waited or a
 refusal left its target alone. `ClaudeContract` links the same suite as the scripted driver. It
 exercises all seven classes, malformed output then death, a refused mark, two interrupted turns
 and cancellation before Ready. The suite omits restricted execution on a full-only card.
+
+### How to take a recording
+The command composes the driver with Hal for one account on Windows. The runtime's `RunMachine`
+requires a live session consumer, its bus and its lease. The desktop path comes in 6f. Here a
+one-tree `IMachine` passes the driver's launch to Hal's `IProcesses` and uses its `ITree` for the
+streams, stop, kill and exit. The same path takes `FakeProcesses` in tests. Hal supplies the required
+environment. Give it the program and shell search paths, point HOME, USERPROFILE and temp at
+the disposable parent of the empty working folder under `_fixtures/`, and name the person's
+account with `CLAUDE_CONFIG_DIR`. Only the disposable tree is removed. Claude keeps the transcript
+in the account home for resume.
+
+Seven prompts do one job each. The cold seed gives a word. Allow Write, refuse Write, allow
+an echo to a file, refuse an echo to a different file, then Read the allowed command's file.
+Use Bash, or PowerShell when only it is offered. The refusal asks the agent to quote the reason
+without giving it the sentence. Resume the same mark and ask for the remembered word through
+`hand_back`. Return a receipt to repeat. Interrupt the last prompt on the first evidence it ran.
+The seven are runtime inputs. A tool round can take more than one model request.
+
+Observe stdin at the driver's write and both output streams at its line reader. Hold an ask for
+400 ms before replying. Check the targets at line boundaries and at exit. Record the first
+observation beside the tape, including an effect before permission or after refusal. For Read the
+observation is the returned contents, for the door the answer sent. Only an allow and a refusal
+that both held for **every** tool of a class in the inventory establish that class. List untested
+tools separately. An unknown tool fails the check. A contradiction can still make a useful tape.
+
+Take the CLI version from `system/init.claude_code_version`. Keep the actual arguments, driver
+and provider ids, wire order and observed model. Keep protocol fields and the probe's words,
+replace working and account paths by `$work` and `$home`, and discard account metadata,
+free prose and diagnostic contents. Scrub in memory. Run Doctrine's shapes and the expressions
+in the list declared by `daoris.json` over the fields and the finished JSON before writing either
+run. A remaining match names the field and withholds both runs. Review the file before committing.
+The capture tests play committed recordings through the driver with `Replay`.
 
 ## Slices
 Each lands alone.
@@ -271,13 +303,19 @@ Each lands alone.
      outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
 3. **6c. Writing.** Built 2026-12-14 in `Daoris.Driver.Claude` and its tests. The codec writes the
    lines. `ClaudeDriver` opens a `ClaudeRun` from `Launch` through the existing machine and streams.
-   The tests use hand-written recordings only. No provider is wired into the desktop.
-4. **6d. Capture.** Build the tool. With the person's go-ahead a person runs it on a real account. Keep the
-   first recordings and correct the codec by them.
+   The hand-written recordings still run without an account. No provider is wired into the desktop.
+4. **6d. Capture.** Tool built and tested with a fake on 2026-12-14. The second half needs the person's
+   go-ahead. On Windows with .NET 10, Claude Code and its shell on PATH, the repository's private
+   list and a dedicated signed-in account home, the person runs
+   `dotnet run --project src/Daoris.Claude.Capture -- "<account-home>" "<model>"`
+   at the repository root. Substitute the account folder and a model the account can use. Allow
+   a few minutes for seven turns, at most two minutes per turn and ten minutes overall plus cleanup.
+   Read the report, review and keep the first scrubbed recordings, then correct the codec by them.
 5. **6e. Acts.** The holds, the doors and the truth of the card, class by class.
 6. **6f. Through Hal.** Wire the driver to Hal's real program, check the exit in `RunEnded` and end a lost tree on recovery.
    A person checks one real turn from the desktop.
-7. **6g. The remaining recordings.** Seed, resume, interrupt, a limit, compaction and malformed input.
+7. **6g. The remaining recordings.** Outstanding seed, resume and interrupt cases, a limit,
+   compaction and malformed input.
 
 ## Left out, and to whom
 Codex settles the late proposal of a seen act at its completion. Restricted mode comes with the other

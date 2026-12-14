@@ -1,0 +1,60 @@
+using System.Collections.Immutable;
+using Daoris.Doctrine;
+using Daoris.Hal;
+using Daoris.Runtime;
+
+namespace Daoris.Driver.Claude;
+
+static class Capture
+{
+    public static async Task<CaptureSet> Run(string root, string account, string model, IFiles files, IProcesses processes,
+        CancellationToken ct, TimeSpan? hold = null)
+    {
+        var home = Path.TrimEndingDirectorySeparator(Path.GetFullPath(account)).Replace('\\', '/');
+        var scratch = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/')) / "_fixtures" / ("capture-" + Guid.NewGuid().ToString("N"));
+        var work = scratch / "work";
+        Func<string, bool> scan;
+        try { scan = Checks.PrivateNameScan(root); }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            throw new InvalidDataException("Cannot load the private-name list declared in daoris.json.");
+        }
+        var scrub = new Scrub(work.Text, home, scan);
+        scrub.Identifier(model, "model");
+        var env = ImmutableSortedDictionary.CreateBuilder<string, string>();
+        foreach (var key in new[] { "PATH", "PATHEXT", "COMSPEC", "ProgramFiles", "CLAUDE_CODE_GIT_BASH_PATH" })
+            if (Environment.GetEnvironmentVariable(key) is { } value) env[key] = value;
+        foreach (var key in new[] { "HOME", "USERPROFILE", "TEMP", "TMP" }) env[key] = scratch.Text;
+        var findings = new Findings();
+        var tapes = new List<Recording>();
+        string? mark = null;
+        try
+        {
+            await files.CreateFolderAsync(work);
+            for (var number = 1; number <= 2; number++)
+            {
+                await using var machine = new Machine(files, processes);
+                var run = new Scenario(number, home, work.Text, model, hold ?? TimeSpan.FromMilliseconds(400), files);
+                try { await run.Play(machine, mark, env.ToImmutable(), ct); }
+                catch (MarkRefusedException)
+                {
+                    findings.Check(false, "resume refused the mark or could not find its transcript");
+                    break;
+                }
+                tapes.Add(run.Evaluate(machine.Arguments, findings));
+                mark = run.Mark;
+                if (mark == null || !findings.Passed) break;
+            }
+            var (data, json) = scrub.Clean(findings.Finish(tapes));
+            var output = Path.Combine(root, "tests", "Daoris.Driver.Claude.Tests", "Captures");
+            Directory.CreateDirectory(output);
+            await File.WriteAllTextAsync(Path.Combine(output, $"{tapes[0].Arguments.Last()}.json"), json, ct);
+            return data;
+        }
+        finally
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await files.DeleteAsync(scratch, true, cleanup.Token);
+        }
+    }
+}
