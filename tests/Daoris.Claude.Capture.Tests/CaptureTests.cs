@@ -118,7 +118,6 @@ public sealed class CaptureTests : IDisposable
         actual[denied] = tape.Arguments[denied];
         var settings = Array.IndexOf(tape.Arguments, "--settings") + 1;
         var expected = JsonNode.Parse(tape.Arguments[settings])!;
-        expected["permissions"]!["blockReadsOutsideWorkingDirectories"] ??= true;
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(actual[settings])));
         actual[settings] = tape.Arguments[settings];
         Assert.Equal(tape.Arguments.SkipLast(1), actual);

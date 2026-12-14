@@ -117,7 +117,7 @@ from the related features and the limited work this run offers. The inventory pr
 | EnterPlanMode, ExitPlanMode | other | In-session planning |
 | [EnterWorktree](https://code.claude.com/docs/en/tools-reference#enterworktree-tool-behavior) | other | Disallow. Daoris picks the working copy. Claude cannot create or switch to another. |
 | ExitWorktree | other | Disallow. Leaving or removing a copy belongs to Daoris. |
-| Glob, Grep, Read | read | Seen in the folder. Disallow outside reads with [`permissions.blockReadsOutsideWorkingDirectories`](https://code.claude.com/docs/en/permissions#block-file-tool-reads-and-writes-outside-the-working-directories) because the runtime cannot hold them. Claude Code exempts files it needs itself. |
+| Glob, Grep, Read | read | Seen. The launch adds no folder restriction on reads. |
 | ListAgents | other | Disallow. Enumerating other sessions serves no purpose without messaging. |
 | [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Disallow. The one SDK server offers no asynchronous tasks to check. |
 | [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | other | Disallow. Distributing a plugin is outside the run. |
@@ -136,8 +136,7 @@ permission ask for an excluded tool as a broken launch. Keep recognising the nam
 so the original run can replay. A use of an excluded `other` tool or worktree helper breaks the launch.
 An unasked shell or web action still counts as seen if reported. The new exclusions still need a
 fresh capture. Replay checks that the current capture launch keeps every recorded denial.
-It accepts the added outside-read block and a fresh session UUID and checks the other arguments
-against the tape.
+It accepts a fresh session UUID and checks the other arguments against the tape.
 
 ### The process
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
