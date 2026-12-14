@@ -9,11 +9,11 @@ public sealed partial class Codec
 {
     const string DoorPrefix = "mcp__daoris__";
 
-    internal static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit"];
+    internal static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit",
+        "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide"];
     internal static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
     internal static readonly ImmutableArray<string> TurnStarters = ["Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow"];
-    internal static readonly ImmutableArray<string> Outside = ["DesignSync", "EnterWorktree", "ExitWorktree",
-        "McpTaskCheck", "PublishPlugin", "PushNotification", "SendMessage", "ShareOnboardingGuide"];
+    internal static readonly ImmutableArray<string> Unavailable = ["SendMessage", "EnterWorktree", "ExitWorktree", "McpTaskCheck"];
 
     static bool StartsTurn(string name) => name == "ProposeGoal" || TurnStarters.Contains(name);
 
@@ -24,7 +24,7 @@ public sealed partial class Codec
         "Read" or "Glob" or "Grep" => ActClass.Read,
         "WebFetch" or "WebSearch" => ActClass.Fetch,
         "Agent" or "Task" => ActClass.Helper,
-        _ when Outside.Contains(name) => ActClass.Other,
+        _ when Unavailable.Contains(name) => ActClass.Other,
         "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList"
             or "EndConversation" or "EnterPlanMode" or "ExitPlanMode"
             or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "OfferChromeSetup" or "Projects"
@@ -52,7 +52,7 @@ public sealed partial class Codec
 
     ToolUse Match(string id, string name, JsonElement input)
     {
-        if (StartsTurn(name) || Outside.Contains(name)) throw new BrokenLaunch();
+        if (StartsTurn(name) || Unavailable.Contains(name)) throw new BrokenLaunch();
         if (input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
         if (name is "Task" or "Agent" && input.Optional("isolation") == "worktree") throw new BrokenLaunch();
         if (!Turn.Open.TryGetValue(id, out var use))

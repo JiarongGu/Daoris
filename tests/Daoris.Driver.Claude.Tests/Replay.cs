@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
@@ -36,12 +37,17 @@ sealed class Replay(Recording recording) : IMachine
 
     public static void CheckTools(string[] args)
     {
-        string Option(string flag) => args[Array.IndexOf(args, flag) + 1];
-        string[] excluded = [.. Recordings.TurnStarters, "DesignSync", "EnterWorktree", "ExitWorktree",
-            "McpTaskCheck", "PublishPlugin", "PushNotification", "SendMessage", "ShareOnboardingGuide", "Agent(isolation:worktree)"];
-        Assert.Equivalent(excluded, Option("--disallowedTools").Split(','), strict: true);
-        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit","Bash","PowerShell"]},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),
-            JsonElement.Parse(Option("--settings"))));
+        static string Option(string[] argv, string flag) => argv[Array.IndexOf(argv, flag) + 1];
+        string[] excluded = [.. Recordings.TurnStarters, "SendMessage", "EnterWorktree", "ExitWorktree", "Agent(isolation:worktree)", "McpTaskCheck"];
+        Assert.Equivalent(excluded, Option(args, "--disallowedTools").Split(','), strict: true);
+        var expected = JsonNode.Parse(Option(Recordings.FirstLimit.Arguments, "--settings"))!;
+        var actual = JsonNode.Parse(Option(args, "--settings"))!;
+        var asks = expected["permissions"]!["ask"]!.AsArray();
+        foreach (var tool in new[] { "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide" }) asks.Add(tool);
+        var launched = actual["permissions"]!["ask"]!;
+        Assert.Equivalent(asks.Deserialize<string[]>(), launched.Deserialize<string[]>(), strict: true);
+        expected["permissions"]!["ask"] = launched.DeepClone();
+        Assert.True(JsonNode.DeepEquals(expected, actual));
     }
 
     static string SessionArgument(IReadOnlyList<string> args)

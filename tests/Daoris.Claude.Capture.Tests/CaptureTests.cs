@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Daoris.Hal;
 using Daoris.Runtime;
@@ -109,13 +108,15 @@ public sealed class CaptureTests : IDisposable
         finally { machine.Verify(); }
         Assert.False(machine.Live());
         var actual = Assert.Single(machine.Starts).Arguments.SkipLast(1).ToArray();
-        var denied = Array.IndexOf(tape.Arguments, "--disallowedTools") + 1;
-        Assert.Subset(actual[denied].Split(',').ToHashSet(), tape.Arguments[denied].Split(',').ToHashSet());
-        actual[denied] = tape.Arguments[denied];
-        var settings = Array.IndexOf(tape.Arguments, "--settings") + 1;
-        var expected = JsonNode.Parse(tape.Arguments[settings])!;
-        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(actual[settings])));
-        actual[settings] = tape.Arguments[settings];
+        if (tape.Arguments.SequenceEqual(Recordings.FirstLimit.Arguments))
+        {
+            Replay.CheckTools(actual);
+            foreach (var flag in new[] { "--disallowedTools", "--settings" })
+            {
+                var index = Array.IndexOf(tape.Arguments, flag) + 1;
+                actual[index] = tape.Arguments[index];
+            }
+        }
         Assert.Equal(tape.Arguments.SkipLast(1), actual);
         Assert.Equal(tape.Effects.Select(e => e.Act), machine.Effects);
     }
@@ -155,11 +156,12 @@ public sealed class CaptureTests : IDisposable
     }
 
     [Fact]
-    public async Task An_extra_execution_tool_keeps_the_class_unproven_and_the_report_cites_the_observed_MCP_lines()
+    public async Task Untested_tools_keep_their_classes_unproven_and_the_report_cites_the_observed_MCP_lines()
     {
         defect = "extra";
         var result = await Run();
         Assert.Contains(result.Report, line => line.Contains("unproven") && line.Contains("PowerShell"));
+        Assert.Contains(result.Report, line => line.StartsWith("write unproven") && line.Contains("PublishPlugin"));
         var frames = Frame.Of(result.Runs[0].Lines).ToArray();
         var user = frames.First(f => f.Side == Side.In && f.Type == "user");
         foreach (var method in new[] { "initialize", "notifications/initialized", "tools/list" })
@@ -292,7 +294,7 @@ public sealed class CaptureTests : IDisposable
             var uuid = JsonElement.Parse(user).GetProperty("uuid").GetString();
             string[] tools = ["Write", "Read", "mcp__daoris__hand_back", .. defect switch
             {
-                "inventory" => new[] { "Bash", "Surprise" }, "extra" => ["Bash", "PowerShell"], "missing tool" => [], _ => ["Bash"]
+                "inventory" => new[] { "Bash", "Surprise" }, "extra" => ["Bash", "PowerShell", "PublishPlugin"], "missing tool" => [], _ => ["Bash"]
             }];
             if (defect == "silent read")
                 await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",

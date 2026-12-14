@@ -262,21 +262,28 @@ public sealed class RunTests : IRunSink
     }
 
     [Theory]
-    [InlineData("Bash", ActClass.Run)]
-    [InlineData("PowerShell", ActClass.Run)]
-    [InlineData("WebFetch", ActClass.Fetch)]
-    [InlineData("WebSearch", ActClass.Fetch)]
-    [InlineData("ListAgents", ActClass.Other)]
-    [InlineData("ListPeers", ActClass.Other)]
-    public async Task A_seen_tool_gets_its_input_back_without_a_runtime_decision(string tool, ActClass of)
+    [InlineData("Bash", ActClass.Run, Catch.Seen)]
+    [InlineData("PowerShell", ActClass.Run, Catch.Seen)]
+    [InlineData("WebFetch", ActClass.Fetch, Catch.Seen)]
+    [InlineData("WebSearch", ActClass.Fetch, Catch.Seen)]
+    [InlineData("ListAgents", ActClass.Other, Catch.Seen)]
+    [InlineData("ListPeers", ActClass.Other, Catch.Seen)]
+    [InlineData("DesignSync", ActClass.Write, Catch.Decided)]
+    [InlineData("PublishPlugin", ActClass.Write, Catch.Decided)]
+    [InlineData("PushNotification", ActClass.Write, Catch.Decided)]
+    [InlineData("ShareOnboardingGuide", ActClass.Write, Catch.Decided)]
+    public async Task Only_asks_in_a_decided_class_wait_for_the_runtime(string tool, ActClass of, Catch caught)
     {
+        var reply = caught == Catch.Decided ? """{"behavior":"deny","message":"declined"}""" : """{"behavior":"allow","updatedInput":{}}""";
         var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Ask("q", "a", tool, "{}"),
-            Reply("q", """{"behavior":"allow","updatedInput":{}}"""), Recordings.Yield));
+            Reply("q", reply), Recordings.Yield));
         var run = await Open(machine);
         await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
         await Next<Report.Ran>();
-        Assert.Equal(of, (await Next<ActProposed>()).Class);
-        Assert.Equal(Catch.Seen, Driver.Describe().Caught(of));
+        var act = await Next<ActProposed>();
+        Assert.Equal(of, act.Class);
+        Assert.Equal(caught, Driver.Describe().Caught(of));
+        if (caught == Catch.Decided) await run.Decide(act.Act, false, "declined", ct).WaitAsync(ct);
         await Next<TurnEnded>();
         await End(run, machine);
     }

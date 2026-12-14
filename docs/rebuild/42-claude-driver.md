@@ -18,17 +18,22 @@ so the driver needs no SDK spawner or process supervisor. The shapes below follo
 SDK and the TypeScript declarations. The capture command checks them against the CLI a person supplies.
 
 ## The card in full mode
-The provider's own tools stay on except where they can start turns or act outside the run as listed below.
-The settings can hold a class where its every tool asks before acting.
-One tool that goes ahead on its own is enough to lose that claim for the class.
+Until the product runs end to end, the only judgement is the permission decision at the kernel's gate
+(owner 12-12, [AGENTS.md](../../AGENTS.md)). The launch removes a tool only when it breaks
+the runtime's model of a run. Reaching outside the folder or session is no reason to remove it.
+
+The CLI's ask list requests a prompt. The card tells the runtime which classes wait for a decision.
+One tool that goes ahead on its own is enough to lose that claim for the class (D28).
 
 | Class | What the card can say | Evidence to keep |
 |---|---|---|
-| `write` | Decided through inline `permissions.ask` | Each write tool waits, and a refusal leaves its target alone |
+| `write` | Decided for file changes and writes outside the session | Each tool waits, and a refusal leaves its target alone |
 | `run` | Seen even with Bash and PowerShell on the ask list | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
 | `door` | Decided | The SDK MCP server waits for Daoris's result |
-| `read` | Seen | A read and its result pass without a decision |
-| `fetch`, `helper`, `other` | Seen | Prove the hold separately for each class before changing its card |
+| `read` | Seen for Glob, Grep and Read | A read and its result pass without a decision |
+| `fetch` | Seen for WebFetch and WebSearch | Settle both tools before changing the card |
+| `helper` | Seen for a foreground Agent (Task) | Check the helper and the acts it reports separately |
+| `other` | Seen for the remaining available tools, including ListAgents | Each would have to wait to change the class |
 
 For a completed probe, capture compares the tools in `system/init` with the classified set.
 An unknown tool fails the check.
@@ -37,16 +42,18 @@ reason reaches the agent natively. Leave this false until a distinctive sentence
 side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` its models, windows
 and the runtime's `TimeProvider` for the handshake and shutdown bounds.
 
-Each act id is used once in a turn. An ask for an excluded tool breaks the launch.
-An ask on an available provider tool becomes an `ActProposed`. Only a decided class waits for `Decide`.
-In full mode an ask on an available seen class gets its input back
-as allowed at once, since the runtime never sends it a decision. Only the recording command holds
-those asks for a decision too. Otherwise it could never test a refused execution. The public card
-and the runtime's answers stay as they were. On allow, the result becomes
-`ActDone`, even on tool error. On refusal the runtime already
-has the outcome. `Decide` marks the use refused so the reader consumes the denial without a
-second outcome. An explicit success after refusal is malformed.
-A seen act goes by without waiting. The gate judges the session's publish in each decided case (note 41).
+Each act id is used once in a turn. An ask on an available tool of the provider's own becomes
+an `ActProposed`. Publishing a design, a plugin, a notification or a guide writes to a destination
+outside the session. These four belong to `write` so each ask waits for the runtime's `Decide`
+through the same `act.own.write@1` permission as a file change (note 41). Leaving them in `other`
+would let every ask through automatically. Capture still has to prove the hold for each tool.
+
+For a seen class the driver reports the act and immediately returns the input as allowed if asked.
+The runtime never sends it a decision. Only the recording command holds these asks to probe what
+happens on refusal. It changes the answers without changing the launch or the public card.
+On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already has the
+outcome. `Decide` marks the use refused so the reader consumes the denial without a second outcome.
+An explicit success after refusal is malformed.
 
 ## The launch
 The session's consumer asks Hal through `IMachine`. `Launch.For` builds a value with the program, arguments,
@@ -54,8 +61,9 @@ folder, environment, session UUID and doors. Capture uses the product launch so 
 ordinary runs. Run `claude -p --verbose` in the place's folder with these givens.
 
 - Stream-json in and out, partial messages included.
-- `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write and
-  execution tools in `permissions.ask` on every launch.
+- `--permission-mode manual --permission-prompt-tool stdio` and inline `permissions.ask` for
+  `Write`, `Edit`, `NotebookEdit`, `DesignSync`, `PublishPlugin`, `PushNotification`,
+  `ShareOnboardingGuide`, `Bash` and `PowerShell`. Reads have no launch restriction by folder.
   The installed Claude Code 2.1.346 lists `manual` among the modes in
   `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
 - `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Proving that no
@@ -69,10 +77,19 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
   with its own [`initialPrompt`](https://code.claude.com/docs/en/agent-sdk/typescript#agentdefinition).
   Pass no channel or remote control flags.
 
+### Exclusions
+Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags) for these four reasons.
+
+- Only the runtime starts a turn. Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`,
+  `RemoteTrigger` and `Workflow`.
+- Only the runtime starts or wakes another session. Remove `SendMessage` and disable agent teams
+  through the environment.
+- The runtime gives the agent its place. Remove `EnterWorktree`, `ExitWorktree` and
+  `Agent(isolation:worktree)`. Keep the helper in that place.
+- The server offers no MCP task capability. Remove `McpTaskCheck` because it has no task to check.
+
 ### Keep the runtime the only source of turns
 The launch sets these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
-Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger`, `Workflow` and the exclusions below with
-[`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags).
 
 - Set `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for Bash, PowerShell, subagents and forked skills.
   Leave `CLAUDE_AUTO_BACKGROUND_TASKS` unset and set `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` for
@@ -89,7 +106,7 @@ Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger`, `W
   [`RemoteTrigger`](https://code.claude.com/docs/en/tools-reference) can start a separate cloud task.
   Set [`CLAUDE_CODE_DISABLE_WORKFLOWS=1`](https://code.claude.com/docs/en/workflows#turn-workflows-off).
 - Set [`crossSessionInbound: "refuse"`](https://code.claude.com/docs/en/cross-session-messaging#non-interactive-sessions).
-  Even `-p` can receive messages from another session. Refuse outbound messaging too (below).
+  Even `-p` can receive messages from another session. Excluding `SendMessage` covers the other direction.
   Use no [channels](https://code.claude.com/docs/en/channels).
 - Empty setting sources alone leave managed and plugin hooks possible. Supply no plugins or SDK
   hooks. Set [`disableAllHooks: true`](https://code.claude.com/docs/en/hooks#disable-or-remove-hooks)
@@ -110,33 +127,36 @@ from the related features and the limited work this run offers. The inventory pr
 
 | Tool on the wire | Class | Current launch and reason |
 |---|---|---|
-| [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Foreground Agent. Disable teams and disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) so a helper cannot start a teammate or create a separate checkout. |
-| AskUserQuestion | other | In-session question |
+| [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Seen for a foreground Agent. Disable teams and disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) so a helper stays in the same session and place. |
+| AskUserQuestion | other | Seen. Ask a question in the session. |
 | Bash, PowerShell | run | Ask on every launch. Still seen until capture establishes that every execution tool waits (D28). |
-| [DesignSync](https://code.claude.com/docs/en/commands)\* | other | Disallow. Publishing a design system uploads project content. |
-| Edit, NotebookEdit, Write | write | The runtime decides the requested file change, including any outside path, because it changes persistent content. The holds still need capture. |
-| EnterPlanMode, ExitPlanMode | other | In-session planning |
+| [DesignSync](https://code.claude.com/docs/en/commands)\* | write | Ask. Publishing a design system uploads project content. |
+| Edit, NotebookEdit, Write | write | Ask. Each changes file contents, wherever the target is. |
+| EnterPlanMode, ExitPlanMode | other | Seen. Plan in the session. |
 | [EnterWorktree](https://code.claude.com/docs/en/tools-reference#enterworktree-tool-behavior) | other | Disallow. Daoris picks the working copy. Claude cannot create or switch to another. |
 | ExitWorktree | other | Disallow. Leaving or removing a copy belongs to Daoris. |
 | Glob, Grep, Read | read | Seen. The launch adds no folder restriction on reads. |
 | ListAgents | other | Seen, as is the spelling `ListPeers`. Listing sessions only reads and cannot wake a recipient. |
 | [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Disallow. The one SDK server offers no asynchronous tasks to check. |
-| [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | other | Disallow. Distributing a plugin is outside the run. |
-| PushNotification | other | Disallow. Daoris decides when to notify the owner. Claude could reach another device. |
-| ReportFindings | other | Structured review output in the session |
+| [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | write | Ask. Distribute a plugin outside the session. |
+| PushNotification | write | Ask. Notify the owner on another device. |
+| ReportFindings | other | Seen. Report structured review findings in the session. |
 | [SendMessage](https://code.claude.com/docs/en/cross-session-messaging) | other | Disallow. A message can start a recipient's turn and an idle notice can wake the sender. |
-| ShareOnboardingGuide | other | Disallow. It uploads a guide and creates a share link outside the session. |
-| Skill | other | Run a skill in the conversation. Its tool calls have their own classes. |
-| TaskStop | other | Stop a session task. Teams and background tasks are disabled. |
-| ToolSearch | other | Discover tools in this session. |
+| ShareOnboardingGuide | write | Ask. Upload a guide and create a share link outside the session. |
+| Skill | other | Seen. Run a skill in the conversation. Its tool calls have their own classes. |
+| TaskStop | other | Seen. Stop a session task. Teams and background tasks are disabled. |
+| ToolSearch | other | Seen. Discover tools in this session. |
 | WebFetch, WebSearch | fetch | Available and seen until the class is settled. |
 | [mcp__daoris__hand_back](https://code.claude.com/docs/en/agent-sdk/custom-tools) | door | The runtime decides the registered MCP call because handing back a result ends the session. |
 
-Reject any permission ask for an excluded tool as a broken launch. Keep recognising the names in inventories
-so the original run can replay. A use of an excluded `other` tool or worktree helper breaks the launch.
-An unasked shell or web action still counts as seen if reported. The new exclusions still need a
-fresh capture. Replay checks that the current capture launch keeps every recorded denial.
-It accepts a fresh session UUID and checks the other arguments against the tape.
+An ask or use of an excluded tool breaks the launch, including worktree isolation under either
+`Agent` or `Task`. A turn starter in the inventory also breaks it. Recognise the other excluded names
+in the first inventory so the original run can replay. An unasked shell or web action still counts
+as seen if reported.
+
+The first recording excluded only the six turn starters. Its ask list named the three file tools and
+both shells. Replay checks the five added exclusions and four added asks against that launch. The other
+arguments must agree apart from a fresh session UUID. The new settings still need a real capture.
 
 ### The process
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and

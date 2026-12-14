@@ -27,7 +27,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
         env["CLAUDE_CODE_RESUME_INTERRUPTED_TURN"] = "0";
 
         var session = start.Mark ?? Guid.NewGuid().ToString();
-        string[] excluded = [.. Codec.TurnStarters, .. Codec.Outside, "Agent(isolation:worktree)"];
+        string[] excluded = [.. Codec.TurnStarters, .. Codec.Unavailable, "Agent(isolation:worktree)"];
         var settings = JsonSerializer.Serialize(new
         {
             permissions = new { ask = Codec.Writes.AddRange(Codec.Executions) },
