@@ -357,7 +357,8 @@ public sealed partial class RuntimeService
             Read { Request: true } read => Offer(life, read),
             Read { Message.Message: { Kind: Park } m } => JsonSerializer.Deserialize<Input.Park>(m.Body),
             Read { Message.Message.Kind: WorkReady } => new Input.Wake(),
-            Read { Message.Message: { Kind: Reset } m } when m.Subject == id => ReadReset(m.Body),
+            Read { Message.Message: { Kind: Reset } m } when m.Subject == id && s.Wait is { } wait
+                && m.Due?.ToUnixTimeMilliseconds() == wait.Next.ToUnixTimeMilliseconds() => ReadReset(m.Body),
             Read => null,
             Life.FromRun sent => RunReports.Read(s, sent, policy.Retries, clock.GetUtcNow(), life.Given!.OnLimit),
             _ => item,

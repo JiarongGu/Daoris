@@ -78,9 +78,9 @@ in order and take the first that can act. If none can, stop for the person to re
 `session.start` can replace the list with its own `onLimit` attribute, a nonempty list of step
 names. `session.requested` records the override for replay. While waiting a person can send
 `session.limit` with the same attribute. The runtime records `session.limit.changed` and applies
-the new order immediately. A newly permitted choice that resets sooner replaces the wait
-and arms its earlier wake in the same commit. Otherwise the due time stands. A change that removes
-permission to move at that reset leaves the wake on the current cast.
+the new order immediately. If the session still waits, the same commit records a new wait and
+arms its wake. Compare permitted destinations with the current account's own reset or probe,
+measured from the limited end. A move or replacement wait wakes a paused reader.
 
 ## Hold and wake once
 
@@ -108,7 +108,7 @@ the probe count alone. From the second consecutive limit in that scope, set `nex
 than the current probe delay from now, even for a known reset. The wake itself is one real turn.
 
 Guard the reset body `{ run, turn, text }` as for parking. Only the outstanding wait for that run
-and turn accepts the text `continue` as a reset entry. A late or repeated wake is inert. The
+and turn with the recorded due time accepts `continue` as a reset entry. A late or repeated wake is inert. The
 kernel's open ends the old consumer's timers. Recovery prepares a listening attempt even
 without queues and re-arms the wait in the new consumer's opening unit at the recorded `next`.
 Once a reset or message is waiting for admission, recovery already has its input and sends

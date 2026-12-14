@@ -44,6 +44,7 @@ public sealed record Session(string Id)
         : Wait is not null && Runs.LastOrDefault(r => r.Summary is null) is { } work ? (work.Cast, work.Pinned) : null;
     SessionFact.Limited? Reported { get; init; }
     internal Limit? LastLimit { get; init; }
+    internal DateTimeOffset LimitedAt { get; private init; }
     (string? Provider, string? Account, string? Family)? Probe { get; init; }
     (string? Provider, string? Account, string? Family)? ScheduledProbe => Wait is { Probe: true } wait
         ? (wait.OnReset?.To.Provider ?? Limit?.Provider, wait.Account, wait.Family) : null;
@@ -139,12 +140,7 @@ public sealed record Session(string Id)
             Moving = move, Asked = move.Pinned ? move.To : move.To with { Account = null },
             Resume = null, Wait = null, LastLimit = null, Reported = null, Probe = s.ScheduledProbe,
         },
-        ({ } s, SessionFact.LimitChanged change) => s with
-        {
-            OnLimit = change.OnLimit, LimitChanged = true,
-            Wait = s.Wait?.OnReset is { } move && !Limit.Moves(change.OnLimit).Contains(move.Why)
-                ? s.Wait with { OnReset = null, Account = move.From.Account, Family = s.Limit?.Family } : s.Wait,
-        },
+        ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit, LimitChanged = true },
         ({ } s, SessionFact.Used used) => s with { TurnUsage = used.Usage },
         ({ } s, SessionFact.AccountUsed or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
@@ -261,7 +257,7 @@ public sealed record Session(string Id)
         var after = this with
         {
             Turning = false, Ran = null, Reported = null, Fragments = [],
-            LastLimit = limit?.End(Probe == limit.Scope), Probe = null,
+            LastLimit = limit?.End(Probe == limit.Scope), LimitedAt = end.LimitedAt.GetValueOrDefault(), Probe = null,
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
         };
         if (Summarising) return after;

@@ -142,7 +142,7 @@ public sealed partial class RuntimeService
         if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
         if (park is not null) life.Park = park;
         // A returned offer may have paused the reader until the old reset.
-        if (input is Verb.ChangeLimit { Earlier: not null }) life.ResumePull();
+        if (s.Wait is not null && step.Written.Any(f => f is SessionFact.Waiting or SessionFact.Moved)) life.ResumePull();
         if (pause is { } at)
         {
             var delay = at - clock.GetUtcNow();

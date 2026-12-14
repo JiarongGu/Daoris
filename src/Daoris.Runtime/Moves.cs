@@ -40,7 +40,7 @@ public sealed partial class RuntimeService
         ImmutableArray<LimitStep> steps, DateTimeOffset now)
     {
         var current = s.Runs[^1].Cast;
-        var wait = s.Wait is { } existing ? new AccountUsage.Reset(existing.Until, existing.Next, s.Limit!) : s.Limit!.Wait(now);
+        var wait = s.Limit!.Wait(s.LimitedAt);
         SessionFact.Waiting? earlier = null;
         foreach (var (cast, why) in Candidates(life.Given!, current, steps))
         {
