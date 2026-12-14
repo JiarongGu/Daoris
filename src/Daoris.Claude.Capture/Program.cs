@@ -11,7 +11,8 @@ using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(10));
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; deadline.Cancel(); };
 try
 {
-    var capture = await Capture.Run(Directory.GetCurrentDirectory(), home, model, new SystemFiles(), new SystemProcesses(), deadline.Token);
+    var capture = await Capture.Run(Directory.GetCurrentDirectory(), home, model, new SystemFiles(), new SystemProcesses(),
+        deadline.Token, machineSettings: true);
     foreach (var line in capture.Report) Console.WriteLine(line);
     Console.WriteLine($"tests/Daoris.Driver.Claude.Tests/Captures/{capture.Runs[0].Arguments.Last()}.json");
     return capture.Passed ? 0 : 1;

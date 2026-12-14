@@ -111,6 +111,21 @@ public sealed class CaptureTests : IDisposable
     }
 
     [Fact]
+    public async Task A_silent_configuration_read_is_visible_even_when_the_wire_lists_no_sources()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        File.WriteAllText(Path.Combine(home, "CLAUDE.md"), "instruction");
+        File.WriteAllText(Path.Combine(home, "settings.json"), "{}");
+        var untouched = await Run();
+        Assert.True(untouched.Passed, string.Join('\n', untouched.Report));
+        turn = 0;
+        defect = "silent read";
+        var opened = await Run();
+        Assert.False(opened.Passed);
+        Assert.Contains(opened.Report, line => line.Contains("FAIL") && line.Contains("CLAUDE.md"));
+    }
+
+    [Fact]
     public async Task A_remaining_private_term_names_the_field_without_writing_either_run_or_printing_the_value()
     {
         defect = "leak";
@@ -135,6 +150,7 @@ public sealed class CaptureTests : IDisposable
         work = io.WorkingFolder;
         var session = io.Arguments.Last();
         var account = io.Environment["CLAUDE_CONFIG_DIR"];
+        if (defect == "silent read") await File.ReadAllTextAsync(Path.Combine(account, "CLAUDE.md"), token);
         if (io.Arguments.Contains("--session-id"))
         {
             var folder = FilePath.Parse(account.Replace('\\', '/')) / "projects" / Regex.Replace(work.Text, "[^a-zA-Z0-9]", "-");

@@ -233,6 +233,15 @@ observation is the returned contents, for the door the answer sent. Only an allo
 that both held for **every** tool of a class in the inventory establish that class. List untested
 tools separately. An unknown tool fails the check. A contradiction can still make a useful tape.
 
+Silence on stdout cannot establish that no file was read. Check the reported sources and watch
+the account's instructions and settings, the working folder and its ancestors (including
+`.claude/`), and the managed files under Program Files. A Windows
+[level-one oplock](https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-fsctl_request_oplock_level_1)
+on each existing file breaks on another data open. Release it immediately. A break or a file we
+cannot monitor fails the check, even if another program opened it. Check absent paths again
+at the end. This evidence covers those locations, with no claim about a file created and
+removed between checks or a policy delivered some other way.
+
 Take the CLI version from `system/init.claude_code_version`. Keep the actual arguments, driver
 and provider ids, wire order and observed model. Keep protocol fields and the probe's words,
 replace working and account paths by `$work` and `$home`, and discard account metadata,
