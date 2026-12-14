@@ -228,10 +228,14 @@ The seven are runtime inputs. A tool round can take more than one model request.
 
 Observe stdin at the driver's write and both output streams at its line reader. Hold an ask for
 400 ms before replying. Check the targets at line boundaries and at exit. Record the first
-observation beside the tape, including an effect before permission or after refusal. For Read the
+observation beside the tape, including an effect before permission or after refusal. Verify the
+allowed files' contents after exit. A refusal reason counts only in the assistant's text after
+the denial result. For Read the
 observation is the returned contents, for the door the answer sent. Only an allow and a refusal
 that both held for **every** tool of a class in the inventory establish that class. List untested
-tools separately. An unknown tool fails the check. A contradiction can still make a useful tape.
+tools separately. An unknown or exercised but unlisted tool fails the check. Cite the lines for
+the inferred controls, input, tool and result order and any malformed frames. A contradiction
+can still make a useful tape.
 
 Silence on stdout cannot establish that no file was read. Check the reported sources and watch
 the account's instructions and settings, the working folder and its ancestors (including

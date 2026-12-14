@@ -43,7 +43,7 @@ static class Capture
                     findings.Check(false, "resume refused the mark or could not find its transcript");
                     break;
                 }
-                tapes.Add(run.Evaluate(machine.Arguments, findings));
+                tapes.Add(await run.Evaluate(machine.Arguments, findings, ct));
                 mark = run.Mark;
                 if (mark == null || !findings.Passed) break;
             }

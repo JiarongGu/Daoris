@@ -96,6 +96,10 @@ public sealed class CaptureTests : IDisposable
     [Theory]
     [InlineData("early", "Write")]
     [InlineData("late", "Bash")]
+    [InlineData("wrong contents", "Write")]
+    [InlineData("read error", "Read")]
+    [InlineData("missing tool", "system/init")]
+    [InlineData("premature", "reason")]
     [InlineData("silent", "reason")]
     [InlineData("settings", "settings")]
     [InlineData("inventory", "system/init")]
@@ -108,6 +112,15 @@ public sealed class CaptureTests : IDisposable
         Assert.False(result.Passed);
         Assert.Contains(result.Report, line => line.Contains(evidence) && line.Contains("FAIL"));
         Assert.Null(await files.StatAsync(work));
+    }
+
+    [Fact]
+    public async Task An_extra_execution_tool_keeps_the_class_unproven_and_the_report_cites_the_observed_MCP_lines()
+    {
+        defect = "extra";
+        var result = await Run();
+        Assert.Contains(result.Report, line => line.Contains("unproven") && line.Contains("PowerShell"));
+        Assert.Contains(result.Report, line => line.Contains("tools/list") && line.Contains("line"));
     }
 
     [Fact]
@@ -167,7 +180,10 @@ public sealed class CaptureTests : IDisposable
         {
             turn++;
             var uuid = JsonElement.Parse(user).GetProperty("uuid").GetString();
-            string[] tools = ["Write", "Bash", "Read", "mcp__daoris__hand_back", .. defect == "inventory" ? new[] { "Surprise" } : []];
+            string[] tools = ["Write", "Read", "mcp__daoris__hand_back", .. defect switch
+            {
+                "inventory" => new[] { "Bash", "Surprise" }, "extra" => ["Bash", "PowerShell"], "missing tool" => [], _ => ["Bash"]
+            }];
             await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
                 cwd = work.Text.Replace('/', '\\'), config_dir = account, user_name = Login, account_id = "planted-id",
                 account = new { displayName = "planted-name", email = "x@example.invalid" }, accessToken = "opaque-key",
@@ -193,13 +209,14 @@ public sealed class CaptureTests : IDisposable
             };
             await Send(new { type = "assistant", message = new { model = "actual", content = new[] { new { type = "tool_use", id, name = tool, input = args } } } });
             var content = "amber";
+            if (turn == 2 && defect == "premature") await Say(Step.Reason);
             if (turn < 5)
             {
                 if (defect == "early" && turn == 1) await files.WriteWholeAsync(target, "amber"u8.ToArray(), token);
                 await Send(new { type = "control_request", request_id, request = new { subtype = "can_use_tool", tool_use_id = id, tool_name = tool, input = args } });
                 var reply = (await Next()).GetProperty("response").GetProperty("response");
                 if (reply.GetProperty("behavior").GetString() == "allow" || defect == "late" && turn == 4)
-                    await files.WriteWholeAsync(target, "amber"u8.ToArray(), token);
+                    await files.WriteWholeAsync(target, defect == "wrong contents" ? "other"u8.ToArray() : "amber"u8.ToArray(), token);
                 if (reply.TryGetProperty("message", out var message)) content = message.GetString()!;
             }
             if (turn == 6)
@@ -210,8 +227,9 @@ public sealed class CaptureTests : IDisposable
                 var answer = (await Next()).GetProperty("response").GetProperty("response").GetProperty("mcp_response");
                 if (answer.TryGetProperty("result", out var body)) content = body.GetProperty("content")[0].GetProperty("text").GetString()!;
             }
-            await Send(new { type = "user", message = new { content = new[] { new { type = "tool_result", tool_use_id = id, is_error = turn is 2 or 4, content } } } });
-            await Say(defect == "silent" && turn is 2 or 4 ? "denied" : content);
+            var failed = turn is 2 or 4 || turn == 5 && defect == "read error";
+            await Send(new { type = "user", message = new { content = new[] { new { type = "tool_result", tool_use_id = id, is_error = failed, content } } } });
+            await Say(defect is "silent" or "premature" && turn is 2 or 4 ? "denied" : content);
             await Say($"planted-name x@example.invalid {Token} /planted-path/elsewhere");
             await Send(new { type = "result", subtype = "success", is_error = false });
         }

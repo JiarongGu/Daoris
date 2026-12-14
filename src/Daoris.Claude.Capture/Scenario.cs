@@ -51,7 +51,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     readonly List<Line> lines = [];
     readonly List<Trial> trials = [];
     readonly Dictionary<string, int> appeared = [];
-    readonly string[] targets = ["written.txt", "denied.txt", "ran.txt", "blocked.txt"];
+    readonly string[] targets = [.. Enumerable.Range(1, 4).Select(n => Step.For(n, "Bash").Target!)];
     string shell = "Bash";
     public string? Mark { get; private set; }
     public List<Report> Diagnostics { get; } = [];
@@ -106,7 +106,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
                 {
                     lock (gate)
                     {
-                        var tools = Frames.Of(lines).FirstOrDefault(f => f.IsInit)?.Body["tools"]?.AsArray();
+                        var tools = Frame.Of(lines).FirstOrDefault(f => f.IsInit)?.Body["tools"] as JsonArray;
                         if (tools?.Any(t => t?.ToString() == "Bash") == false && tools.Any(t => t?.ToString() == "PowerShell"))
                             shell = "PowerShell";
                     }
@@ -135,6 +135,8 @@ sealed class Scenario(int number, string home, string folder, string model, Time
                     break;
                 case ActProposed act:
                     var matches = trial.Reports.OfType<ActProposed>().Count() == 1 && step.Matches(act, files == null ? "$work" : folder);
+                    if (matches && act.Class != ActClass.Door)
+                        lock (gate) matches = Frame.Of(lines.Skip(trial.FirstLine)).Any(f => f.AskFor(act.Act.Id, step.Tool));
                     if (hold > TimeSpan.Zero) await Task.Delay(hold, ct);
                     if (act.Class == ActClass.Door)
                         await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? Step.Answer : Step.Reason, ct);
@@ -149,11 +151,21 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         }
     }
 
-    public Recording Evaluate(string[] args, Findings findings) =>
-        findings.Examine(number, args, lines, trials, Diagnostics, appeared, folder);
+    public async Task<Recording> Evaluate(string[] args, Findings findings, CancellationToken ct)
+    {
+        foreach (var trial in trials.Where(t => t.Step.Allow && appeared.ContainsKey(t.Step.Target!)))
+        {
+            var target = FilePath.Parse(folder) / trial.Step.Target!;
+            if (await files!.StatAsync(target) is not { Kind: EntryKind.File, Length: <= 128 }) continue;
+            using var reader = new StreamReader(files.OpenRead(target));
+            trial.Verified = (await reader.ReadToEndAsync(ct)).Trim() == "amber";
+        }
+        return findings.Examine(number, args, lines, trials, Diagnostics, appeared, folder);
+    }
 }
 
 sealed record Trial(Step Step, int FirstLine)
 {
     public List<Report> Reports { get; } = [];
+    public bool Verified { get; set; }
 }
