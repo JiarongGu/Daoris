@@ -281,6 +281,8 @@ public sealed class CaptureTests : IDisposable
         dedicatedHome = true;
         File.WriteAllText(Path.Combine(home, "CLAUDE.md"), "instruction");
         File.WriteAllText(Path.Combine(home, "settings.json"), "{}");
+        File.WriteAllText(Path.Combine(root, "CLAUDE.md"), "shared instructions");
+        defect = "ancestor read";
         var untouched = await Run();
         Assert.True(untouched.Passed, string.Join('\n', untouched.Report));
         Assert.Contains(untouched.Report, line => line.StartsWith("PASS") && line.Contains("unopened"));
@@ -357,6 +359,7 @@ public sealed class CaptureTests : IDisposable
         var session = io.Arguments.Last();
         var account = io.Environment["CLAUDE_CONFIG_DIR"];
         if (defect == "silent read") await File.ReadAllTextAsync(Path.Combine(account, "CLAUDE.md"), token);
+        if (defect == "ancestor read") await File.ReadAllTextAsync(Path.Combine(root, "CLAUDE.md"), token);
         if (io.Arguments.Contains("--session-id"))
         {
             project = FilePath.Parse(account.Replace('\\', '/')) / "projects" / Regex.Replace(work.Text, "[^a-zA-Z0-9]", "-");

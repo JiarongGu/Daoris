@@ -9,7 +9,7 @@ namespace Daoris.Driver.Claude;
 static class Capture
 {
     public static async Task<CaptureSet> Run(string root, string account, string model, IFiles files, IProcesses processes,
-        CancellationToken ct, TimeSpan? hold = null, bool machineSettings = false, bool dedicatedHome = false)
+        CancellationToken ct, TimeSpan? hold = null, bool dedicatedHome = false)
     {
         var home = Path.TrimEndingDirectorySeparator(Path.GetFullPath(account)).Replace('\\', '/');
         var repo = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/'));
@@ -34,7 +34,7 @@ static class Capture
         {
             await files.CreateFolderAsync(work);
             await using var reads = dedicatedHome ? new ConfigurationReads() : null;
-            if (OperatingSystem.IsWindows()) reads?.Begin(home, work.Text, root, machineSettings);
+            if (OperatingSystem.IsWindows()) reads?.Begin(home, scratch.Text, work.Text);
             for (var number = 1; number <= 2; number++)
             {
                 await using var machine = new Machine(files, processes);

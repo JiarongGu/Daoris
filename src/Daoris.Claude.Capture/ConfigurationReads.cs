@@ -12,9 +12,9 @@ sealed class ConfigurationReads : IAsyncDisposable
     readonly List<string> absent = [];
 
     [SupportedOSPlatform("windows")]
-    public void Begin(string home, string work, string root, bool machine)
+    public void Begin(string home, string scratch, string work)
     {
-        foreach (var path in Candidates(home, work, root, machine).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var path in Candidates(home, scratch, work).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var file = CreateFileW(path, GenericRead, Everything, 0, FileMode.Open, (uint)FileOptions.Asynchronous, 0);
             if (!file.IsInvalid) watches.Add(Watch(file, closing.Token));
@@ -27,21 +27,14 @@ sealed class ConfigurationReads : IAsyncDisposable
         }
     }
 
-    static IEnumerable<string> Candidates(string home, string work, string root, bool machine)
+    static IEnumerable<string> Candidates(string home, string scratch, string work)
     {
         yield return Path.Combine(home, "CLAUDE.md");
         yield return Path.Combine(home, "settings.json");
         yield return Path.Combine(home, "settings.local.json");
-        for (var at = new DirectoryInfo(work); at != null; at = at.Parent)
-        {
+        foreach (var folder in new[] { scratch, work })
             foreach (var name in new[] { "CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md", ".claude/settings.json", ".claude/settings.local.json" })
-                yield return Path.Combine(at.FullName, name);
-            if (!machine && at.FullName.Equals(root, StringComparison.OrdinalIgnoreCase)) break;
-        }
-        if (!machine) yield break;
-        var managed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ClaudeCode");
-        yield return Path.Combine(managed, "CLAUDE.md");
-        yield return Path.Combine(managed, "managed-settings.json");
+                yield return Path.Combine(folder, name);
     }
 
     public async Task<bool> Unopened()

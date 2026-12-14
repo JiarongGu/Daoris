@@ -67,7 +67,7 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
   The installed Claude Code 2.1.346 lists `manual` among the modes in
   `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
 - `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Proving that no
-  `CLAUDE.md` or settings file was read requires a dedicated home during capture.
+  `CLAUDE.md` or settings file was read at the monitored locations requires a dedicated home during capture.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
 - Start with Hal's required environment and the account home supplied to the driver. Overlay the givens,
   including `CLAUDE_CONFIG_DIR` when the attempt names its own account home. Apply the turn settings below last.
@@ -349,8 +349,9 @@ monitor cannot identify the process that opened one. Neither configuration failu
 original report establishes that this session read a file.
 
 For proof use a dedicated home that no other session uses throughout capture. Only with
-`--dedicated-home` watch the account's instructions and settings, the working folder and its ancestors (including
-`.claude/`), and the managed files under Program Files. A Windows
+`--dedicated-home` watch the account's instructions and settings and the disposable scratch and
+working folders (including `.claude/`). Other sessions can open files in shared ancestors or
+machine settings, so those locations provide no evidence about this run. A Windows
 [level-one oplock](https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-fsctl_request_oplock_level_1)
 on each existing file breaks on another data open. Release it immediately. A break or a file we
 cannot monitor fails this dedicated check. Check absent paths again

@@ -13,7 +13,7 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; deadline.Cancel(); };
 try
 {
     var capture = await Capture.Run(Directory.GetCurrentDirectory(), args[0], args[1], new SystemFiles(), new SystemProcesses(),
-        deadline.Token, machineSettings: true, dedicatedHome: args.Length == 3);
+        deadline.Token, dedicatedHome: args.Length == 3);
     foreach (var line in capture.Report) Console.WriteLine(line);
     Console.WriteLine($"tests/Daoris.Driver.Claude.Tests/Captures/{capture.Runs[0].Arguments.Last()}.json");
     return capture.Passed ? 0 : 1;
