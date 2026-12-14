@@ -29,6 +29,8 @@ public sealed class MachineTests
     [InlineData("Queued", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Starting", "stop", "Stopped", "session.state / close release answer")]
     [InlineData("Starting after-cut", "stop", "Stopped", "session.state / release answer")]
+    [InlineData("Working helper cold between after-cut continuing", "stop", "Stopped", "session.state / close release answer")]
+    [InlineData("Acting helper cold between after-cut continuing", "stop", "Stopped", "session.state / close release answer")]
     [InlineData("Working handed-back", "stop", "Working", "/ refuse: it has already handed back")]
     [InlineData("Acting a-open", "stop", "Acting", "/ refuse: it is handing back")]
     [InlineData("Acting a-open", "interrupt", "Acting", "/ refuse: it is handing back")]

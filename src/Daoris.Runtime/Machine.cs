@@ -153,9 +153,8 @@ public static class Machine
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
         (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => Refused("it is handing back"),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
-        (_, Verb.Stop) when !s.Resident && (s.State is Queued or WaitingOnPerson || InBackoff(s)) =>
-            Moved(s, Stopped, [.. s.Continuing ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, verb)]),
-        (Starting, Verb.Stop) when !s.Resident => Moved(s, Stopped, [new Do.Close(), .. Release(s, verb)]),
+        (_, Verb.Stop) when !s.Resident => Moved(s, Stopped,
+            [.. s.Continuing || s.State == Starting && !InBackoff(s) ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, verb)]),
         (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn) : new Do.Close(DropReports: false)),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
     };

@@ -107,7 +107,8 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
   successful hand-back, before waiting for close. A session serving a queue or with questions or helpers
   outstanding keeps its consumer. A waiting or new input can open another run.
 - **Stop.** The life records the stop as it reads it. It interrupts a running turn, closes the run
-  and gives up its place before answering. The turn, close and outstanding queue read can
+  and gives up its place before answering. Without a resident run it releases even a place
+  reserved during recovery, without waiting for a run report. The turn, close and outstanding queue read can
   each cost one `Policy.Ending`. The answer also waits for the outcomes of its started helpers.
   If the provider exits first the turn ends `cut` and the session stays stopped.
 - **Resume.** Prepare attempt n+1 from the fold. Answer at `session.opened`. A refused prepare
