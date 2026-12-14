@@ -125,6 +125,48 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task Losing_a_summary_replays_the_waiting_input_without_continuing_the_summary_as_work()
+    {
+        var driver = Held();
+        await using var first = await Rig.Open(Budget, driver);
+        var id = await Begin(first);
+        driver.Current.Report(new Report.Text("old", 380));
+        await Queue(first, id, driver, "second");
+        await Queue(first, id, driver, "third");
+        var input = new string('z', 100);
+        await Queue(first, id, driver, input);
+        driver.Current.Report(new Report.Text("unfinished"));
+        await first.Until(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["text"]!.GetValue<string>() == "unfinished");
+
+        var fresh = new Scripted(Rig.Provider, handsBack: false);
+        await using var again = await first.Restart(fresh);
+        await again.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        Assert.Equal([input], fresh.Turns.Where(t => t.Input.Kind != "summarise").Select(t => t.Input.Text));
+        Assert.DoesNotContain(fresh.Starts.SelectMany(s => s.Window), e => e.Text == "unfinished");
+    }
+
+    [Fact]
+    public async Task A_smaller_summary_cast_takes_the_prefix_it_can_fit_and_its_own_act_stays_out_of_the_work()
+    {
+        var driver = Held();
+        var recap = new Scripted("recap", acts: [ActClass.Read]);
+        var budget = Budget with { Reserve = 15_500, CompactionCast = new("recap", "model-asked") };
+        await using var rig = await Rig.Open(budget, driver, recap);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old", 300));
+        driver.Current.Report(new Report.Text("later", 250));
+        await Queue(rig, id, driver, "second");
+        await Queue(rig, id, driver, "third");
+        driver.Current.Report(new Report.Fill(15_000, 32_000));
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+
+        Assert.Equal("old", Assert.Single(Assert.Single(recap.Starts).Window).Text);
+        Assert.Single(recap.Happened);
+        Assert.Equal(["", "build", Scripted.Said, "later", "second", "third"], driver.Starts.Last().Window.Select(e => e.Text));
+    }
+
+    [Fact]
     public async Task A_live_fill_at_yield_leaves_an_open_helper_and_question_out_of_the_summary()
     {
         var settings = """
@@ -172,13 +214,12 @@ public sealed class CompactionTests
         driver.Current.Report(new Report.Text("old", 240));
         await Queue(rig, id, driver, "second");
         var input = new string('y', length);
-        var ran = (await Queue(rig, id, driver, input))[^1];
-        Assert.Equal("recap", Rig.Body(ran)["ran"]!["provider"]!.GetValue<string>());
-        var end = (await Next(rig, id, ran.Seq))[^1];
+        var read = await Queue(rig, id, driver, input);
+        Assert.Contains(read, m => Rig.Written(RunOpened, id)(m) && Rig.Body(m)["provider"]!.GetValue<string>() == "recap");
         var view = await View(rig, id);
         Assert.Contains(Scripted.Fell, Assert.Single(view["compactions"]!.AsArray())!["failed"]!.GetValue<string>());
         Assert.Contains(view["entries"]!.AsArray(), e => e!["text"]!.GetValue<string>() == "old");
         if (length == 300) Assert.Equal(input, driver.Turns.Last().Input.Text);
-        else Assert.Contains("limit", Rig.Body(end)["failed"]!.GetValue<string>());
+        else Assert.Contains("limit", Rig.Body(read[^1])["failed"]!.GetValue<string>());
     }
 }
