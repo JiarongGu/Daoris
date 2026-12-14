@@ -413,9 +413,10 @@ public sealed class MachineTests
     }
 
     [Theory]
-    [InlineData(WorkTake.None)]
-    [InlineData(WorkTake.Direct)]
-    public void Stop_during_admission_keeps_the_older_answer_but_drops_the_accepted_reset(WorkTake take)
+    [InlineData(WorkTake.None, false)]
+    [InlineData(WorkTake.Direct, false)]
+    [InlineData(WorkTake.Direct, true)]
+    public void A_reset_precedes_the_deferred_answer_and_stop_during_admission_drops_only_the_reset(WorkTake take, bool moving)
     {
         var s = new Session("s") { State = Working, Resident = true, Turning = true, Run = 1, Turn = 1 };
         if (take == WorkTake.Direct)
@@ -423,11 +424,13 @@ public sealed class MachineTests
             s = Session.Fold(s, new SessionFact.Entered("s", new(1, Entry.Question, "check")));
             s = Session.Fold(s, new SessionFact.TurnStarted("s", 1, 1, 1));
         }
-        s = Session.Fold(s, new SessionFact.Entered("s", new(s.Entries.Count + 1, Entry.Answer, "reply")));
         s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("limited")), take: take).After(s);
+        if (moving) s = Session.Fold(s, s.Wait! with { OnReset = new("s", new("p"), new("q"), LimitStep.Agent, false, []) });
+        s = Session.Fold(s, new SessionFact.Entered("s", new(s.Entries.Count + 1, Entry.Answer, "reply")));
         s = Session.Fold(s, new SessionFact.RunClosed("s", 1, "parked"));
         s = Machine.On(s, null, new Input.Reset(1, 1, "continue"), take: take).After(s);
         Assert.Equal(Entry.Reset, s.NextInput?.Kind);
+        Assert.Equal(s.TakenQuestion, Session.Fold(s, new SessionFact.TurnStarted("s", 2, 2, s.NextInput!.N)).TakenQuestion);
         s = Machine.On(s, null, new Verb.Stop(), take: take).After(s);
         Assert.Equal(Entry.Answer, s.Entries[Assert.Single(s.Waiting) - 1].Kind);
     }

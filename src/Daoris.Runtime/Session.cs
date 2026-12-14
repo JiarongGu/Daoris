@@ -300,11 +300,11 @@ public sealed record Session(string Id)
             (Entry.Thought, _) when Summarising => next,
             (Entry.ActResult, _) when Summarising && entry.Act?.Run == Run => next,
             (Entry.Message, not null) => next with { Offered = Offered.Add(entry.N) },
-            (Entry.Brief or Entry.Message or Entry.Reset or Entry.Question or Entry.Answer, null) => next with
+            (Entry.Brief or Entry.Message or Entry.Question or Entry.Answer, null) => next with
             {
                 Waiting = Waiting.Add(entry.N), PendingBrief = entry.Kind == Entry.Brief ? null : PendingBrief,
             },
-            (Entry.Continue, _) => next with { Waiting = Waiting.Insert(0, entry.N) },
+            (Entry.Continue or Entry.Reset, _) => next with { Waiting = Waiting.Insert(0, entry.N) },
             _ => next with
             {
                 Delivered = Delivered.Add(entry.N), Fragments = entry.Kind is Entry.Said or Entry.Partial ? [] : Fragments,
