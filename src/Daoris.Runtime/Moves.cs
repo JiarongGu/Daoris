@@ -14,12 +14,12 @@ public sealed partial class RuntimeService
                 yield return new(account, reset);
     }
 
-    async Task<Given> ExplainAsync(Session s, Cast cast, IEnumerable<string>? except, CancellationToken ct)
+    async Task<(Given? Choice, string? Error)> ExplainAsync(Session s, Cast cast, IEnumerable<string>? except, CancellationToken ct)
     {
         var answer = await Configured(ConfigurationService.Explain, s.Id, s.Attempt, s.Role, s.Place, ct, cast, except).ConfigureAwait(false);
-        if (answer.Reply?.Message is { Kind: ConfigurationService.Explained } reply) return Given.FromBody(reply.Body);
+        if (answer.Reply?.Message is { Kind: ConfigurationService.Explained } reply) return (Given.FromBody(reply.Body), null);
         ct.ThrowIfCancellationRequested();
-        throw new InvalidOperationException(answer.Reply?.Message.Text ?? Machine.Why(answer));
+        return (null, answer.Reply?.Message.Text ?? Machine.Why(answer));
     }
 
     static IEnumerable<(Cast Cast, LimitStep Why)> Candidates(Given given, Cast current, ImmutableArray<LimitStep> steps)
@@ -45,6 +45,8 @@ public sealed partial class RuntimeService
         foreach (var (cast, why) in Candidates(life.Given!, current, steps))
         {
             if (Provider(cast).Item2 is not { } card || RunPlan.Resolve(card, cast, policy.Reserve) is not { Limit: > 0 } resolved) continue;
+            var pinned = Window.Assemble(s.Entries, s.Delivered.Where(n => s.Entries[n - 1].Pinned), card.Seeding);
+            if (pinned.Fill > resolved.Limit) continue;
             var target = resolved.Cast;
             var spent = Excluded(target, now).ToList();
             if (current.Provider == target.Provider && (s.Limit!.Family is null || target.Model == current.Model))
@@ -57,7 +59,8 @@ public sealed partial class RuntimeService
             {
                 var blocked = spent.Where(a => a.Reset.Next > time).Select(a => a.Account).ToArray();
                 ImmutableArray<string> except = [.. blocked.OfType<string>()];
-                var choice = await ExplainAsync(s, target, except, life.Token).ConfigureAwait(false);
+                var (choice, _) = await ExplainAsync(s, target, except, life.Token).ConfigureAwait(false);
+                if (choice is null) break;
                 if (Unavailable(choice, card) is not null || blocked.Contains(choice.Cast.Account)) continue;
                 var to = choice.Cast;
                 if (to == current) break;

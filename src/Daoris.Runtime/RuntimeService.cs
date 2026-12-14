@@ -479,7 +479,8 @@ public sealed partial class RuntimeService
         var given = attempt.Given;
         if (session.Selected is { } selected)
         {
-            var choice = await ExplainAsync(session, selected.Cast, session.Moving?.Except, opening).ConfigureAwait(false);
+            var (choice, error) = await ExplainAsync(session, selected.Cast, session.Moving?.Except, opening).ConfigureAwait(false);
+            if (choice is null) return (null, null, error);
             given = given with { Cast = choice.Cast, Env = choice.Env, Pinned = selected.Pinned, Refusal = choice.Refusal };
         }
         else given = await given.ForRunAsync(asked, ExplainCast(session, opening)).ConfigureAwait(false);
