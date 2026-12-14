@@ -670,8 +670,10 @@ public sealed class MicrokernelTests
         Assert.Equal(Kinds.Interrupted, (await cut.WaitAsync(Patience.Token)).Word);
     }
 
-    [Fact]
-    public async Task A_stale_unit_does_not_retry_a_parked_take_before_the_retry_tick()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stale_acknowledgement_alone_or_in_a_unit_leaves_the_parked_take_for_the_retry_tick(bool alone)
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
@@ -682,6 +684,7 @@ public sealed class MicrokernelTests
         store.Refuse = true;
         var read = reader.ReadAsync();
         await clock.UntilWaiting(clock.Now + FakeClock.Retry, Patience.Token);
+        if (alone) await reader.Acknowledge(0).WaitAsync(Patience.Token);
         // A read queued after the first refusal must have run by the third batch.
         for (var i = 0; i < 3; i++)
         {
