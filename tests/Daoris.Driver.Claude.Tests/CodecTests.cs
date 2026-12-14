@@ -230,6 +230,8 @@ public class CodecTests
             new(Types + "2011-2018", """{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming","queued_turn_count":0}""", new TurnEnded("interrupted"))
         ]);
         yield return ("foreign queue", stopping, [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "other"))]);
+        yield return ("late receipt naming the next input", stopping with { Turn = new(8, "next") },
+            [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "next"))]);
         yield return ("merged input", Turning, [Broken(Types + "2011", foreign.Replace("\"job\"", "\"start\",\"job\""))]);
         yield return ("live context and compaction", Running, [
             new(Ts + "sdkcontextusage", """{"type":"assistant","message":{"model":"m","content":[]},"context_usage":{"total_tokens":310,"raw_max_tokens":1000}}""", new Fill(310, 1000)),
