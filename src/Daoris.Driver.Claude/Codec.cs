@@ -14,10 +14,12 @@ public sealed partial class Codec
     Request? incoming;
     ImmutableArray<string> inputs = [];
 
-    Codec(Protocol before)
+    Codec(Protocol before) => state = before;
+
+    TurnState Turn
     {
-        state = before;
-        turn = before.Current ?? new(injectedInput: null);
+        get => state.Turn ?? throw new JsonException();
+        set => state = state with { Turn = value };
     }
 
     public static Reading Read(Protocol state, string? line)
@@ -28,7 +30,7 @@ public sealed partial class Codec
         var codec = new Codec(state);
         try
         {
-            return codec.Envelope(JsonElement.Parse(line), line);
+            return codec.Envelope(JsonElement.Parse(line));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {
@@ -39,29 +41,35 @@ public sealed partial class Codec
         }
     }
 
-    Reading Envelope(JsonElement frame, string line)
+    Reading Envelope(JsonElement frame)
     {
         var before = state;
         var type = frame.Name("type");
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
-        if (parent is null && type is "assistant" or "stream_event" or "result") inputs = Inputs(frame);
         if (frame.Optional("session_id") is { } session && state.SessionId is { } mark && mark != session)
             throw new JsonException();
 
-        SelectTurn(type, frame, parent);
         if (Replay(type, frame, out var skip)) return new(before, []);
+        if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new JsonException();
+        if (type == "user" && frame.TryGetProperty("origin", out var origin)
+            && origin.ValueKind != JsonValueKind.Null && origin.Name("kind") != "human") throw new JsonException();
+        if (parent is null && type is "assistant" or "stream_event" or "result")
+        {
+            inputs = Inputs(frame);
+            if (!inputs.IsEmpty && !inputs.Contains(Turn.InputUuid)) throw new JsonException();
+        }
 
         switch (type)
         {
-            case "system": SystemMessage(frame, parent, line); break;
+            case "system": SystemMessage(frame, parent); break;
             case "stream_event": Stream(frame, parent); break;
             case "assistant": Assistant(frame, parent, skip); break;
             case "user": User(frame.GetProperty("message").GetProperty("content"), parent, skip); break;
             case "result": if (parent is null) Finish(frame); break;
             case "rate_limit_event": Rate(frame.GetProperty("rate_limit_info")); break;
             case "control_request": break;
-            case "control_cancel_request": Cancel(frame.Name("request_id")); break;
+            case "control_cancel_request": state = state with { Pending = state.Pending.Remove(frame.Name("request_id")) }; break;
             case "control_response": Response(frame.GetProperty("response")); break;
             case "command_lifecycle": Lifecycle(frame.Name("command_uuid"), frame.Name("state")); break;
             case "conversation_reset":
@@ -71,17 +79,20 @@ public sealed partial class Codec
                 break;
             default: throw new JsonException();
         }
-        return Publish(before);
+        return new(state, reports.ToImmutable(), reply, incoming, before.SessionId is null ? state.SessionId : null);
     }
 
     bool Replay(string type, JsonElement frame, out int skip)
     {
         skip = 0;
-        if (type == "control_request" || frame.Optional("uuid") is not { } uuid) return false;
-        if (type == "result" && state.LastResult is { } last && last.Optional("uuid") == uuid)
-            return JsonElement.DeepEquals(last, frame) ? true : throw new JsonException();
+        if (type is not ("assistant" or "stream_event" or "user" or "result") || frame.Optional("uuid") is not { } uuid) return false;
 
-        if (turn.Frames.TryGetValue((type, uuid), out var prior))
+        if (type == "result")
+        {
+            if (state.LastResult is not { } last || last.Optional("uuid") != uuid) return false;
+            return JsonElement.DeepEquals(last, frame) ? true : throw new JsonException();
+        }
+        if (Turn.Frames.TryGetValue((type, uuid), out var prior))
         {
             if (JsonElement.DeepEquals(prior, frame)) return true;
             if (type is not ("assistant" or "user") || !SameExcept(prior, frame, "message")) throw new JsonException();
@@ -95,7 +106,7 @@ public sealed partial class Codec
             for (var index = 0; index < skip; index++)
                 if (!JsonElement.DeepEquals(prefix[index], blocks[index])) throw new JsonException();
         }
-        turn = turn with { Frames = turn.Frames.SetItem((type, uuid), frame) };
+        Turn = Turn with { Frames = Turn.Frames.SetItem((type, uuid), frame) };
         return false;
     }
 
@@ -103,21 +114,19 @@ public sealed partial class Codec
         before.GetPropertyCount() == after.GetPropertyCount() && before.EnumerateObject().All(field =>
             field.NameEquals(except) || after.TryGetProperty(field.Name, out var value) && JsonElement.DeepEquals(field.Value, value));
 
-    void SystemMessage(JsonElement frame, string? parent, string line)
+    void SystemMessage(JsonElement frame, string? parent)
     {
         switch (frame.Name("subtype"))
         {
             case "init" when parent is null:
                 var id = frame.Name("session_id");
                 var tools = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier()).ToArray();
-                var unknown = tools.Where(name => Known(name) is null).ToImmutableArray();
-                var missing = state.Doors.Keys.Where(door => !tools.Contains(DoorPrefix + door)).ToImmutableArray();
-                if (state.ResumeMark != null && id != state.ResumeMark) throw new JsonException();
-                state = state with { SessionId = id, UnknownTools = unknown, MissingDoors = missing };
-                if (!unknown.IsEmpty || !missing.IsEmpty) reports.Add(new Malformed(line));
+                if (state.ResumeMark != null && id != state.ResumeMark || tools.Any(name => Known(name) is null)
+                    || state.Doors.Keys.Any(door => !tools.Contains(DoorPrefix + door))) throw new JsonException();
+                state = state with { SessionId = id };
                 break;
             case "compact_boundary":
-                if (parent is null) Emit(new ProviderCompacted());
+                if (parent is null) reports.Add(new ProviderCompacted());
                 break;
             case "session_state_changed":
                 if (frame.Name("state") == "idle") Reconcile();
@@ -145,7 +154,7 @@ public sealed partial class Codec
                         if (parent is null)
                         {
                             Evidence();
-                            Emit(new Partial(text));
+                            reports.Add(new Partial(text));
                         }
                         break;
                     case "thinking_delta" or "signature_delta" or "input_json_delta" or "citations_delta": break;
@@ -164,7 +173,7 @@ public sealed partial class Codec
         if (frame.TryGetProperty("aborted", out var aborted) && aborted.GetBoolean()) return;
         if (frame.Optional("error") is { } error)
         {
-            if (parent is null && error == "rate_limit" && !turn.Limited) Limit(null);
+            if (parent is null && error == "rate_limit" && !Turn.Limited) Limit(null);
             return;
         }
         if (parent is null)
@@ -176,8 +185,8 @@ public sealed partial class Codec
         {
             switch (block.Name("type"))
             {
-                case "text": if (parent is null) Emit(new Text(block.Text("text"))); break;
-                case "thinking": if (parent is null) Emit(new Thought(block.Text("thinking"))); break;
+                case "text": if (parent is null) reports.Add(new Text(block.Text("text"))); break;
+                case "thinking": if (parent is null) reports.Add(new Thought(block.Text("thinking"))); break;
                 case "tool_use": Observe(block, parent); break;
                 case "server_tool_use":
                     block.Name("id");
@@ -219,11 +228,11 @@ public sealed partial class Codec
 
     void Evidence(string? model = null)
     {
-        var ran = new Ran("claude", null, model ?? turn.Evidence?.Model, null);
-        if (turn.Evidence != ran)
+        var ran = new Ran("claude", null, model ?? Turn.Evidence?.Model, null);
+        if (Turn.Evidence != ran)
         {
-            Emit(ran);
-            turn = turn with { Evidence = ran };
+            reports.Add(ran);
+            Turn = Turn with { Evidence = ran };
         }
         foreach (var id in inputs) Delivery(id, true);
     }
@@ -250,7 +259,7 @@ public sealed partial class Codec
     {
         var window = context.GetProperty(capacity).GetInt32();
         if (window <= 0) throw new JsonException();
-        Emit(new Fill(context.Count(used), window));
+        reports.Add(new Fill(context.Count(used), window));
     }
 }
 

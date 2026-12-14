@@ -16,7 +16,7 @@ public sealed partial class Codec
         };
         if (!rejected || info.Optional("overageStatus") is "allowed" or "allowed_warning")
         {
-            turn = turn with { Limited = false };
+            if (state.Turn != null) Turn = Turn with { Limited = false };
             return;
         }
         Limit(info.TryGetProperty("resetsAt", out var time) && time.ValueKind != JsonValueKind.Null
@@ -25,8 +25,8 @@ public sealed partial class Codec
 
     void Limit(DateTimeOffset? resets)
     {
-        turn = turn with { Limited = true };
-        Emit(new LimitHit(Resets: resets));
+        if (state.Turn != null) Turn = Turn with { Limited = true };
+        reports.Add(new LimitHit(Resets: resets));
     }
 
     void Finish(JsonElement result)
@@ -42,7 +42,7 @@ public sealed partial class Codec
             "aborted_streaming" or "aborted_tools" => new TurnEnded("interrupted"),
             "prompt_too_long" => new TurnEnded("overflow"),
             "blocking_limit" => new TurnEnded("limited"),
-            "api_error" or null when turn.Limited && failed && result.TryGetProperty("api_error_status", out var code)
+            "api_error" or null when Turn.Limited && failed && result.TryGetProperty("api_error_status", out var code)
                 && code.ValueKind != JsonValueKind.Null && code.GetInt32() == 429 => new TurnEnded("limited"),
             null or "completed" when !failed && subtype == "success" => new TurnEnded("yielded"),
             null or "completed" or "max_turns" or "tool_deferred" or "hook_stopped" or "stop_hook_prevented" or "background_requested"
@@ -55,27 +55,15 @@ public sealed partial class Codec
         if (!inputs.IsEmpty) Evidence();
         Reconcile();
         if (result.TryGetProperty("usage", out var usage))
-            Emit(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
-        if (end.Reason == "limited" && !turn.Limited) Emit(new LimitHit());
-        CloseUses(turn);
-        if (!injected && closesInjected)
+            reports.Add(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
+        if (end.Reason == "limited" && !Turn.Limited) reports.Add(new LimitHit());
+        foreach (var (id, use) in Turn.Open.OrderBy(pair => pair.Value.Order))
         {
-            CloseUses(state.Injected!);
-            unnumbered.Add(_ => end);
+            ReportUnasked(id, use);
+            Release(id);
         }
-        Emit(end);
-        finished = true;
-        state = state with { LastResult = result };
-    }
-
-    void CloseUses(TurnState owner)
-    {
-        foreach (var (id, use) in owner.Open.OrderBy(pair => pair.Value.Order))
-        {
-            ReportUnasked(owner, id, use);
-            Release(owner, use.PermissionId, id);
-            Release(owner, use.CallId, id);
-        }
+        reports.Add(end);
+        state = state with { Turn = null, LastResult = result };
     }
 
     static string Detail(JsonElement result, string fallback)

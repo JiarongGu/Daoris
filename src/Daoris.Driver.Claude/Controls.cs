@@ -14,7 +14,7 @@ public sealed partial class Codec
             case "can_use_tool":
                 incoming = new(id, RequestKind.Permission);
                 var tool = request.Name("tool_use_id");
-                Permission(id, tool, request.Name("tool_name"), request.GetProperty("input"), request.Optional("agent_id"));
+                Permission(tool, request.Name("tool_name"), request.GetProperty("input"), request.Optional("agent_id"));
                 incoming = incoming with { ToolUseId = tool };
                 break;
             case "mcp_message":
@@ -23,7 +23,6 @@ public sealed partial class Codec
             default: throw new JsonException();
         }
         if (state.Pending.ContainsKey(id)) throw new JsonException();
-        if (incoming.ToolUseId != null) incoming = incoming with { Turn = turn.Number };
         state = state with { Pending = state.Pending.Add(id, incoming) };
     }
 
@@ -49,28 +48,14 @@ public sealed partial class Codec
         if (kind != RequestKind.CallTool) return;
         var call = message.GetProperty("params");
         var tool = call.GetProperty("_meta").Name("claudecode/toolUseId");
-        Door(id, tool, call.Name("name"), call.GetProperty("arguments"));
+        Door(tool, call.Name("name"), call.GetProperty("arguments"));
         incoming = incoming with { ToolUseId = tool };
     }
 
-    void Cancel(string id)
+    void Release(string tool)
     {
-        if (!state.Pending.TryGetValue(id, out var request)) return;
-        state = state with { Pending = state.Pending.Remove(id) };
-        var owner = request.Turn is null ? state.Injected : state.Turn;
-        if (request.ToolUseId is not { } tool || owner == null || !owner.Open.TryGetValue(tool, out var use)) return;
-        if (use.PermissionId == id) use = use with { PermissionId = null };
-        if (use.CallId == id) use = use with { CallId = null };
-        var updated = owner with { Open = owner.Open.SetItem(tool, use) };
-        if (owner.Number == turn.Number) turn = updated;
-        else if (owner.Number is null) state = state with { Injected = updated };
-        else state = state with { Turn = updated };
-    }
-
-    void Release(TurnState owner, string? id, string tool)
-    {
-        if (id != null && state.Pending.TryGetValue(id, out var request) && request.ToolUseId == tool && request.Turn == owner.Number)
-            state = state with { Pending = state.Pending.Remove(id) };
+        var ids = state.Pending.Values.Where(r => r.ToolUseId == tool).Select(r => r.Id);
+        state = state with { Pending = state.Pending.RemoveRange(ids) };
     }
 
     void Response(JsonElement response)

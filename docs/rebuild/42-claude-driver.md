@@ -18,7 +18,7 @@ protocol is described through the SDKs. Read it in Anthropic's Python SDK source
 wire. The shapes below are what to try until the recordings prove them.
 
 ## The card in full mode
-The provider's own tools stay on. The settings can hold a class where its every tool asks before acting.
+The provider's own tools stay on except where they can start turns. The settings can hold a class where its every tool asks before acting.
 One tool that goes ahead on its own is enough to lose that claim for the class.
 
 | Class | What the card can say | Evidence to keep |
@@ -50,6 +50,13 @@ The session's consumer asks Hal through `IMachine`. Run `claude -p` in the place
   `CLAUDE.md` or settings file was read.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
 - Exactly Hal's environment plus the givens, including `CLAUDE_CONFIG_DIR` for the account's dedicated home.
+- In 6c set [`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`](https://code.claude.com/docs/en/env-vars).
+  Bash, PowerShell and subagents lose background runs, as do forked skills. Timed-out commands stop.
+  Long MCP calls and subagents stay in the foreground. Two exceptions remain. Remove Monitor with
+  [`--disallowedTools Monitor`](https://code.claude.com/docs/en/cli-reference#cli-flags).
+  Set [`CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND=1`](https://code.claude.com/docs/en/mcp#what-a-call-needs-to-become-an-mcp-task)
+  and offer only the Daoris SDK server, with no task capability. Turn off background sessions separately
+  with `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` and scheduled prompts with `CLAUDE_CODE_DISABLE_CRON=1`.
 
 An interrupt ends a turn and keeps the run. To end the run, interrupt work still going on, close stdin,
 ask Hal to stop the tree and finally to kill it if it still lives. Each wait has a bound. Report the end
@@ -101,26 +108,26 @@ Each lands alone.
    requests awaiting replies. A read gives back the next state, ordered reports and any control reply
    or incoming request. A malformed request with an id still needs an error answer. The reader keeps
    its kind and JSON-RPC id for 6c. A repeated live request id leaves its first owner in place and
-   returns the second refusal on the read. Cancellation frees the request id. The tool use keeps
-   whether it has already been asked or called, so a replay cannot propose the act again.
+   returns the second refusal on the read. Only the pending request names the tool use it serves.
+   Cancellation frees the request id. The use remembers a proposal even after cancellation.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
    and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
-   - Only a result naming the runtime input in `user_message_uuid` or `user_message_uuids` ends that
-     turn. A notification can start a turn that also consumes our prompt, so origin alone cannot
-     decide this. Keep injected output, tools and replay history separate. Its control requests still
-     wait in the run's pending set. The read carries its reports separately in `Injected`. **6c settles
-     who numbers such a turn** before those reports can go to the runtime.
+   - Only the runtime's `Turn(number, input)` opens a turn. Top-level replies that name inputs must
+     include that input UUID in `user_message_uuid` or `user_message_uuids`. A result ends the turn
+     even if it names none (interruption, error or an older CLI). An unstamped result alone cannot
+     confirm delivery. A foreign reply, a nonhuman user frame or turn output while idle is
+     `Malformed` and fails capture. Rate limits belong to the run and never open a turn.
    - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` sets `SessionId`.
      The first init and EOF are facts on the read. In 6c and 6f the run combines them with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.
    - The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
      The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known
-     even in `other`. Match Daoris tools to the offered doors. Unknown names go in `UnknownTools`
-     and absent doors in `MissingDoors`. Either makes the line `Malformed`. Server-side blocks need
+     even in `other`. Match Daoris tools to the offered doors. An unknown name or missing door
+     makes the whole init line `Malformed`. Server-side blocks need
      no local act. The reader consumes mirror errors and conversation resets without ending the run.
    - The reader keeps an open tool use until its ask or result shows whether it waited. A permission ask
      proposes a provider tool once, with the ask's input even if the CLI normalised it. Keep the ask's
-     `agent_id` and the observation's `parent_tool_use_id` distinct. Both must agree on whether the
+     `agent_id` and the observation's `parent_tool_use_id` distinct. Their presence must agree on whether the
      caller is a child. A seen act is proposed beside its result or, if that never comes, before
      the turn ends. Capture can then detect a decided class that ran without asking. Only the MCP call proposes
      a door, using `RunDoor.ReadInput`. Capture must check the call's `_meta["claudecode/toolUseId"]`.

@@ -38,39 +38,44 @@ public sealed partial class Codec
         var input = block.GetProperty("input");
         var use = Match(id, block.Name("name"), input);
         if (use.ObservedInput is { } prior && (use.Parent != parent || !JsonElement.DeepEquals(prior, input))) throw new JsonException();
-        if (use.Asked && (use.AgentId is null) != (parent is null)) throw new JsonException();
-        turn = turn with { Open = turn.Open.SetItem(id, use with { ObservedInput = input, Parent = parent }) };
+        if (use.ChildPermission is { } child && child != (parent != null)) throw new JsonException();
+        Turn = Turn with { Open = Turn.Open.SetItem(id, use with { ObservedInput = input, Parent = parent }) };
     }
 
     ToolUse Match(string id, string name, JsonElement input)
     {
-        if (input.ValueKind != JsonValueKind.Object || turn.Completed.Contains(id)) throw new JsonException();
-        if (!turn.Open.TryGetValue(id, out var use)) return new(name, input) { Order = turn.Open.Count + turn.Completed.Count };
+        if (input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
+        if (!Turn.Open.TryGetValue(id, out var use)) return new(name, input) { Order = Turn.Open.Count + Turn.Completed.Count };
         if (use.Name != name) throw new JsonException();
         return use;
     }
 
-    void Permission(string request, string id, string name, JsonElement input, string? agent)
+    ActId Act(string id) => new(state.Run, Turn.Number, id);
+
+    void Permission(string id, string name, JsonElement input, string? agent)
     {
-        var use = Match(id, name, input).WithPermission(request, agent, input);
+        var use = Match(id, name, input);
+        if (use.ChildPermission.HasValue || use.Proposed || use.ObservedInput != null && (use.Parent is null) != (agent is null))
+            throw new JsonException();
         var of = Classify(name);
-        turn = turn with { Open = turn.Open.SetItem(id, use) };
-        if (of != ActClass.Door) Act(turn, id, act => new ActProposed(act, of, null, input.GetRawText()));
+        use = use with { Input = input, ChildPermission = agent != null, Proposed = of != ActClass.Door };
+        Turn = Turn with { Open = Turn.Open.SetItem(id, use) };
+        if (use.Proposed) reports.Add(new ActProposed(Act(id), of, null, input.GetRawText()));
     }
 
-    void Door(string request, string id, string door, JsonElement input)
+    void Door(string id, string door, JsonElement input)
     {
-        var use = Match(id, DoorPrefix + door, input).WithCall(request, input);
-        turn = turn with { Open = turn.Open.SetItem(id, use) };
+        var use = Match(id, DoorPrefix + door, input);
+        if (use.Proposed || !JsonElement.DeepEquals(use.Input, input)) throw new JsonException();
+        Turn = Turn with { Open = Turn.Open.SetItem(id, use with { Proposed = true }) };
         var text = state.Doors[door].ReadInput(input);
-        Act(turn, id, act => new ActProposed(act, ActClass.Door, door, text));
+        reports.Add(new ActProposed(Act(id), ActClass.Door, door, text));
     }
 
-    void ReportUnasked(TurnState owner, string id, ToolUse use)
+    void ReportUnasked(string id, ToolUse use)
     {
         var of = Classify(use.Name);
-        if (use.Asked || of == ActClass.Door) return;
-        Act(owner, id, act => new ActProposed(act, of, null, use.Input.GetRawText()));
+        if (!use.Proposed && of != ActClass.Door) reports.Add(new ActProposed(Act(id), of, null, use.Input.GetRawText()));
     }
 
     void Complete(JsonElement block, string? parent)
@@ -78,15 +83,15 @@ public sealed partial class Codec
         var id = block.Name("tool_use_id");
         bool? error = block.TryGetProperty("is_error", out var flag) && flag.ValueKind != JsonValueKind.Null
             ? flag.GetBoolean() : null;
-        if (turn.Completed.Contains(id)) return;
-        var use = turn.Open[id];
-        if (use.ObservedInput != null && parent != use.Parent || use.Asked && (use.AgentId is null) != (parent is null))
+        if (Turn.Completed.Contains(id)) return;
+        var use = Turn.Open[id];
+        if (use.ObservedInput != null && parent != use.Parent || use.ChildPermission is { } child && child != (parent != null))
             throw new JsonException();
         var of = Classify(use.Name);
         if (use.Refused && error == false) throw new JsonException();
         if (of != ActClass.Door && !use.Refused)
         {
-            ReportUnasked(turn, id, use);
+            ReportUnasked(id, use);
             var result = block.TryGetProperty("content", out var content) ? content.ValueKind switch
             {
                 JsonValueKind.String => content.GetString()!,
@@ -94,14 +99,13 @@ public sealed partial class Codec
                 JsonValueKind.Null => "",
                 _ => throw new JsonException()
             } : "";
-            Act(turn, id, act => new ActDone(act, result));
+            reports.Add(new ActDone(Act(id), result));
         }
-        Release(turn, use.PermissionId, id);
-        Release(turn, use.CallId, id);
-        turn = turn with
+        Release(id);
+        Turn = Turn with
         {
-            Open = turn.Open.Remove(id),
-            Completed = turn.Completed.Add(id)
+            Open = Turn.Open.Remove(id),
+            Completed = Turn.Completed.Add(id)
         };
     }
 }
