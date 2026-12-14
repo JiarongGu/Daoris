@@ -190,10 +190,12 @@ public sealed partial class Codec
     {
         var message = frame.GetProperty("message");
         var model = message.Name("model");
-        if (frame.TryGetProperty("aborted", out var aborted) && aborted.GetBoolean()) return;
-        if (frame.Optional("error") is { } error)
+        var aborted = frame.TryGetProperty("aborted", out var flag) && flag.GetBoolean();
+        var error = frame.Optional("error");
+        if (aborted || error != null)
         {
-            if (parent is null && error == "rate_limit" && !Turn.Limited) Limit(null);
+            if (!inputs.IsEmpty) Evidence();
+            if (!aborted && parent is null && error == "rate_limit" && !Turn.Limited) Limit(null);
             return;
         }
         if (parent is null)

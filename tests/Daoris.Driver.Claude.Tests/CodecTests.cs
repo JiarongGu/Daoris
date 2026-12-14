@@ -336,6 +336,11 @@ public class CodecTests
                 new LimitHit()),
             new(Inferred + Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"api_error_status":429,"result":"limited"}""", new Ran("claude", null, null, null), new TurnEnded("limited"))
         ]);
+        yield return ("stamped error", offering, [
+            new("@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts:4161",
+                """{"type":"assistant","user_message_uuids":["start","one"],"error":"rate_limit","message":{"model":"<synthetic>","content":[]}}""",
+                new Ran("claude", null, null, null), new SayTaken(12), new LimitHit())
+        ]);
         const string collision = """{"type":"assistant","parent_tool_use_id":"c","message":{"model":"child","content":[{"type":"tool_use","id":"b","name":"Read","input":{}}]}}""";
         const string moved = """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"a","input":{"file_path":"elsewhere"}}}""";
         var childAsk = ask.Replace("\"tool_name\"", "\"agent_id\":\"child\",\"tool_name\"");
