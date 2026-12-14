@@ -413,25 +413,28 @@ public sealed class HelperTests
     }
 
     [Fact]
-    public async Task Reissuing_a_direct_question_leaves_the_parent_free_to_open_its_helper()
+    public async Task Resuming_a_direct_question_leaves_the_parent_free_to_open_its_helper()
     {
         var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
         await Ran(rig, helper, 1);
+        await rig.Call(Interrupt, helper);
+        await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
         await rig.Call(Say, id, "ask");
         await Ran(rig, id, 2);
         var ask = JsonSerializer.Serialize(new { text = "checked?", session = helper, deadline = rig.Clock.Now.AddHours(1) });
-        var sent = new TaskCompletionSource<Stored>(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.Store.Wrote = m => { if (Rig.Written(WorkAsk, helper)(m)) sent.TrySetResult(m); };
         parent.Current.Report(new Report.ActProposed(new(1, 2, "q"), ActClass.Door, Session.Ask, ask));
-        await sent.Task.WaitAsync(Patience.Token);
+        await Ran(rig, helper, 2);
 
-        sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var again = await rig.Restart();
-        var work = await sent.Task.WaitAsync(Patience.Token);
-        Assert.Equal(Rig.Body(again.Record().Last(Rig.Written(Opened, helper)))["consumer"]!.GetValue<long>(), work.Message.About);
+        Assert.Equal(Entry.Continue, Rig.Body(again.Record().Last(Rig.Written(Entered, helper)))["entry"]!["kind"]!.GetValue<string>());
+        await Ran(again, helper, 3);
+        child.Current.Report(new Report.TurnEnded("yielded"));
+        await Ran(again, id, 3);
+        Assert.Single(again.Record(), Rig.Written(WorkAsk, helper).Invoke);
+        Assert.Equal(Entry.Answer, parent.Turns.Last().Input.Kind);
     }
 
     [Theory]

@@ -11,6 +11,25 @@ public sealed class SessionTests
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
 
     [Theory]
+    [InlineData(Kinds.TakeResume)]
+    [InlineData(Kinds.RequestRehome)]
+    public async Task A_full_session_and_its_helper_can_each_continue_only_their_own_work(string kind)
+    {
+        await using var rig = await Rig.Open();
+        await rig.Served(Prepare, Builder);
+        var session = Assert.Single(rig.Opened());
+        var helper = new Consumer(100, session.Id, Attrs.None.With("kind", "helper").With("session", "child"), rig.Clock.Now);
+        var rules = new Authority(new(Services.Charter.Rules), new(rig.Store.Load().Conditions), _ => [new Consumer(rig.Config.Consumer, null,
+            Attrs.None.With(Services.Attr, Services.Config), rig.Clock.Now)]);
+        Judged Decide(string previous, params Consumer[] chain) =>
+            Gate.Decide(new([.. chain], kind, "work", Attrs.None.With("previous.session", previous), rig.Clock.Now), rules).Judged;
+        Assert.Equal(Judged.Allowed, Decide("s", session));
+        Assert.Equal(Judged.Denied, Decide("child", session));
+        Assert.Equal(Judged.Allowed, Decide("child", helper, session));
+        Assert.Equal(Judged.Denied, Decide("s", helper, session));
+    }
+
+    [Theory]
     [InlineData("full", "session", "door.refused@1", nameof(Verdict.Denied))]
     [InlineData("full", "session", "other.act@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
