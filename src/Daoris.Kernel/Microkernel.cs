@@ -32,7 +32,8 @@ public sealed class Microkernel : IAsyncDisposable
     readonly ITimer timer;
     readonly Task loop;
     State state;
-    bool refused, reread;
+    DateTimeOffset? retryAt;
+    bool reread;
     volatile Exception? fault;
     volatile ImmutableHashSet<long> live;   // the consumers live in the record, for an attach to read off the loop
 
@@ -239,11 +240,10 @@ public sealed class Microkernel : IAsyncDisposable
             try { store.Commit(changes); }
             catch (Exception e)
             {
-                refused = true;
                 Fail(batch, e, park: true);
                 return null;
             }
-            refused = false;
+            if (!reread) retryAt = null;
         }
         if (applied) cuts.Clear();
         state.Keys = state.Keys.Clear();
@@ -292,6 +292,11 @@ public sealed class Microkernel : IAsyncDisposable
             Dictionary<long, IDisposable>? theirs = null;
             try
             {
+                if (retryAt > now && batch.RemoveAll(w => w is Work.Do { Command: Command.Tick, Done: null }) > 0)
+                {
+                    Arm(now);
+                    if (batch.Count == 0) continue;
+                }
                 var kept = (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
                 var stepped = new List<(Work Work, Outcome Outcome)>();
                 if (WriteBatch(batch, now, stepped) is not { } changes)
@@ -301,6 +306,8 @@ public sealed class Microkernel : IAsyncDisposable
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter, and what memory alone kept
                     Core.Apply(state, charter, lease);
                     (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside) = kept;
+                    now = clock.GetUtcNow();
+                    retryAt = now + retry;
                     Arm(now);
                     continue;
                 }
@@ -332,7 +339,8 @@ public sealed class Microkernel : IAsyncDisposable
                 foreach (var (r, take, ended) in reads)
                     r.Done.TrySetResult(take is { } t ? new Read(store.Get(t.Seq)!, t.Pos, t.Receipt, t.Attempt,
                         t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null, t.Request, ended) : null);
-                if (refused && !batch.Any(w => w is Work.Do { Command: Command.Tick })) continue;
+                if (retryAt is not null && !batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null })) continue;
+                retryAt = null;
                 now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time
                 Serve(now);
                 Arm(now);
@@ -373,7 +381,8 @@ public sealed class Microkernel : IAsyncDisposable
     {
         var wait = cuts.Count > 0 || reread ? TimeSpan.Zero : state.NextDue(now) is { } due ? due - now : Nap;   // a cut, or a read a refused batch held: the next batch's
         wait = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > Nap ? Nap : wait;
-        timer.Change(refused && wait < retry ? retry : wait, Timeout.InfiniteTimeSpan);
+        if (retryAt is { } at && at - now > wait) wait = at - now;
+        timer.Change(wait, Timeout.InfiniteTimeSpan);
     }
 
     public async ValueTask DisposeAsync()

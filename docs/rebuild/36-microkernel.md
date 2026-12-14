@@ -165,8 +165,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   memberships, takes, calls, last receipt and the waiting messages a live object goes beside. A failed write
   throws to the senders and a read in that batch waits on. After a write failure the kernel spaces its own ticks
   by at least the retry span its opener gives until a batch is written. It still tries a handle's send at once.
-  A batch with nothing to write leaves the wait in force. While the record refuses writes, the tick retries a
-  refused take or a message given back no sooner than that span.
+  A batch with nothing to write leaves the wait in force. A read parked by a failed write waits for a tick
+  at or after the retry deadline, even if a send succeeds in the meantime.
 
 ## Tests
 The tests use the test stub's fake clock and one lease. They run in memory except for file tests of exclusive

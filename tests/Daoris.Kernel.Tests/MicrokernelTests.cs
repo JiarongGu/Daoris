@@ -939,28 +939,37 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task Stale_acknowledgements_alone_and_in_units_leave_the_parked_take_for_the_retry_tick()
+    public async Task A_tick_during_a_failed_take_and_stale_acknowledgements_leave_the_take_for_the_retry_deadline()
     {
         using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
+        var store = new Refusing(inner, () => clock.Now = clock.NextDue!.Value);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var reader = kernel.Attach(kernel.Members[0]);
         await reader.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
         var sent = await reader.SendAdmittedAsync(Broadcast("work@1"));
+        var retryAt = clock.NextDue!.Value + FakeClock.Retry;
         store.Refuse = true;
         var read = reader.ReadAsync();
-        await clock.UntilWaiting(clock.Now + FakeClock.Retry, Patience.Token);
-        await reader.Acknowledge(0).WaitAsync(Patience.Token);
-        // A read queued after the first refusal must have run by the third batch.
-        for (var i = 0; i < 3; i++)
+        await clock.UntilWaiting(retryAt, Patience.Token);
+        async Task StillParked()
         {
-            var unit = reader.BeginUnit();
-            unit.Acknowledge(0);
-            await unit.CommitAsync().WaitAsync(Patience.Token);
+            // A read queued by the preceding batch must run before the second unit.
+            for (var i = 0; i < 2; i++)
+            {
+                using var unit = reader.BeginUnit();
+                unit.Acknowledge(0);
+                await unit.CommitAsync().WaitAsync(Patience.Token);
+            }
+            Assert.Equal(1, store.Refused);
+            Assert.False(read.IsCompleted);
         }
-        Assert.Equal(1, store.Refused);
+        await StillParked();
+        await reader.Acknowledge(0).WaitAsync(Patience.Token);
+        await StillParked();
         store.Refuse = false;
-        clock.Now += FakeClock.Retry;
+        await reader.SendAdmittedAsync(Broadcast("other@1")).WaitAsync(Patience.Token);
+        await StillParked();
+        clock.Now = retryAt;
         Assert.Equal(sent.Seq, (await read.WaitAsync(Patience.Token))!.Message.Seq);
     }
 
@@ -1287,7 +1296,7 @@ public sealed class MicrokernelTests
 
     /// <summary>The record, refusing every write (and, when told, every read) while told to, as a full or vanished disk would, counting the writes it
     /// refused.</summary>
-    sealed class Refusing(IStore inner) : IStore
+    sealed class Refusing(IStore inner, Action? firstRefusal = null) : IStore
     {
         int refused;
         public bool Refuse, RefuseLoad, RefuseGet, RefuseReplay, CloseOnFailure, BreakWake;
@@ -1304,7 +1313,7 @@ public sealed class MicrokernelTests
         {
             if (Refuse)
             {
-                Interlocked.Increment(ref refused);
+                if (Interlocked.Increment(ref refused) == 1) firstRefusal?.Invoke();
                 throw new IOException("the disk is full");
             }
             try { inner.Commit(changes); }
