@@ -58,13 +58,14 @@ public sealed partial class RuntimeService
     {
         var agent = life.Agent;
         long? re = input switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null };
-        Task<Answer> Explain(string role) => Configured(ConfigurationService.Explain, s.Id, s.Attempt, role, s.Place, life.Token);
         var requests = new Dictionary<Do, Message>();
         foreach (var ask in step.Then.OfType<Do.Ask>())
         {
-            var question = step.After(s).Questions[ask.Question];
+            var asking = step.After(s);
+            Task<Answer> Explain(string role) => Configured(ConfigurationService.Explain, s.Id, asking.Attempt, role, s.Place, life.Token);
+            var question = asking.Questions[ask.Question];
             var target = question.Session is { } other ? living.GetValueOrDefault(other) : null;
-            var route = await question.RouteAsync(s, ask.Question, agent!, target, Explain, clock, life.Token).ConfigureAwait(false);
+            var route = await question.RouteAsync(asking, s.Attempt, ask.Question, agent!, target, Explain, clock, life.Token).ConfigureAwait(false);
             if (route.Reply is { } resolved) step = step.Resolved(s, ask, resolved);
             else requests.Add(ask, route.Request!);
         }

@@ -32,20 +32,18 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
 
     internal static Question Read(string body) => Read(JsonSerializer.Deserialize<JsonElement>(body));
 
-    internal async Task<(Message? Request, Input.Reply? Reply)> RouteAsync(Session sender, long id, Handle agent, Life? target,
+    internal async Task<(Message? Request, Input.Reply? Reply)> RouteAsync(Session sender, int priorAttempt, long id, Handle agent, Life? target,
         Func<string, Task<Answer>> explain, TimeProvider clock, CancellationToken ct)
     {
         string Key(int attempt) => FormattableString.Invariant($"question/{sender.Id}/{id}/{attempt}");
-        var retry = sender.Questions.ContainsKey(id);
         var request = new Message(RuntimeService.WorkAsk, (Role ?? Session)!)
         {
             Request = true, Re = id, Deadline = Deadline, Body = Text, Key = Key(sender.Attempt),
         };
-        if (retry)
+        if (priorAttempt != sender.Attempt)
         {
-            var previous = await agent.CallAsync(request, cancel: ct).ConfigureAwait(false);
+            var previous = await agent.CallAsync(request with { Key = Key(priorAttempt) }, cancel: ct).ConfigureAwait(false);
             if (previous.Word is not (Kinds.Ended or Kinds.Interrupted)) return (null, Answered(id, previous));
-            request = request with { Key = Key(sender.Attempt + 1) };
         }
         long? about = null;
         var kind = request.Kind;
