@@ -17,6 +17,9 @@ public sealed class MachineTests
     [Theory]
     [InlineData("WaitingOnPerson", "say", "WaitingOnPerson", "context.entry / notify answer")]
     [InlineData("WaitingOnPerson waiting", "wake", "Working", "turn.started:2 session.state / turn:2")]
+    [InlineData("WaitingOnPerson closing waiting", "wake", "WaitingOnPerson", "/")]
+    [InlineData("WaitingOnPerson closing", "reset", "WaitingOnPerson", "/")]
+    [InlineData("WaitingOnPerson closing", "park", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson cold waiting", "wake", "Starting", "session.state / admit")]
     [InlineData("WaitingOnPerson", "park", "WaitingOnPerson", "/ close listen")]
     [InlineData("WaitingOnPerson", "old park", "WaitingOnPerson", "/")]
@@ -190,6 +193,7 @@ public sealed class MachineTests
         {
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "wake" => new Input.Wake(),
+            "reset" => new Input.Wake(Entry.Reset, "ready"),
             "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
             "parent ended" => new Input.ParentEnded(),
             "close failed" => new Input.CloseFailed("fell"),
@@ -232,7 +236,7 @@ public sealed class MachineTests
             }),
         };
 
-        var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn");
+        var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn", closing: words.Contains("closing"));
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
         if (next == "Failed" && happened is "limited" or "providerFailed" or "overflow")

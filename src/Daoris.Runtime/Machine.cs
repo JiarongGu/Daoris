@@ -83,7 +83,8 @@ public static class Machine
 
     /// <summary>The step an input comes to, the verb in hand <paramref name="held"/> (a verb is taken into hand as it comes); a message said goes to the
     /// running turn where <paramref name="midTurn"/>, its run's card, says it takes one.</summary>
-    public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false, WindowBudget? budget = null) => (s, input) switch
+    public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false, WindowBudget? budget = null,
+        bool closing = false) => (s, input) switch
     {
         (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
         ({ } at, Input.Prepared p) => Write(at, [p.Opened, .. FirstEntries(at)], PreparedState(at),
@@ -94,6 +95,7 @@ public static class Machine
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached),
         ({ } at, SessionFact last) => Recover(at, last),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
+        (_, Input.Park or Input.Wake) when closing => Nothing,
         ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
         ({ } at, Input.Wake w) => at.Idle ? Wake(at, w, budget) : Nothing,

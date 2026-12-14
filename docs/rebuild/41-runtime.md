@@ -233,7 +233,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Parking.** Whenever a resident run becomes idle with no input waiting, the runtime
   schedules `runtime.park` about the consumer, including after a limit, overflow,
   provider failure or interruption. The timer fires after `Policy.Park`.
-  Only the same idle run and turn can act on it. The runtime closes the run with the
+  Only the same idle run and turn can act on it. A run stops being idle as soon as
+  close begins, even while its final report waits in the inbox. The runtime closes the run with the
   stop bound, records its end as `run.closed` with reason `parked` and gives up the place. The consumer
   stays with the attempt. Its asynchronous read needs no process or thread.
 - **Waking.** A message, a taken question, a question's completion, a helper's outcome or a `work.reset` timer

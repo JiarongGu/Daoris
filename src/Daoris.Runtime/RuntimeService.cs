@@ -328,7 +328,7 @@ public sealed class RuntimeService
                 try
                 {
                     await StepAsync(id, life, item).ConfigureAwait(false);
-                    if (Table()[id].Idle) life.Pull();
+                    if (Table()[id].Idle && life.Current?.Closing != true) life.Pull();
                 }
                 catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)
                     && Table()[id].Close is null)
@@ -403,7 +403,7 @@ public sealed class RuntimeService
         };
         if (input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened } && life.Work is { Ended.IsCancellationRequested: true })
             input = new Input.Withdrawn();
-        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null, life.Budget);
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true);
         await WriteAsync(step, item switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null }).ConfigureAwait(false);
         if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
         var ended = s.Summarising ? null : step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
@@ -436,7 +436,7 @@ public sealed class RuntimeService
         var m = read.Message.Message;
         if (read.Request)
         {
-            if (Table()[id] is not { Idle: true, Waiting.IsEmpty: true } idle || read.Ended.IsCancellationRequested)
+            if (Table()[id] is not { Idle: true, Waiting.IsEmpty: true } idle || life.Current?.Closing == true || read.Ended.IsCancellationRequested)
             {
                 await agent.GiveBack(read.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
                 await StepAsync(id, life, new Input.Wake()).ConfigureAwait(false);
