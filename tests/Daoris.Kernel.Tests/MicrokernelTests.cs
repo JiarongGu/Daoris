@@ -938,18 +938,27 @@ public sealed class MicrokernelTests
         Assert.Equal(Kinds.Interrupted, (await cut.WaitAsync(Patience.Token)).Word);
     }
 
-    [Fact]
-    public async Task A_tick_during_a_failed_take_and_stale_acknowledgements_leave_the_take_for_the_retry_deadline()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failed_take_waits_for_the_retry_tick_through_stale_acknowledgements_without_blocking_other_readers(bool watching)
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner, () => clock.Now = clock.NextDue!.Value);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var reader = kernel.Attach(kernel.Members[0]);
         await reader.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
+        var other = kernel.Attach(await Start(reader));
+        if (watching) await Group(reader, "facts", ["work@1"], watches: true, members: other.Consumer);
         var sent = await reader.SendAdmittedAsync(Broadcast("work@1"));
         var retryAt = clock.NextDue!.Value + FakeClock.Retry;
-        store.Refuse = true;
-        var read = reader.ReadAsync();
+        Task<Read?> read = null!, pending = null!;
+        await reader.SendAsync(new Message(null!, "shapeless"), new Probe(then: () =>
+        {
+            store.Refuse = true;
+            read = reader.ReadAsync();
+            pending = other.ReadAsync();
+        })).WaitAsync(Patience.Token);
         await clock.UntilWaiting(retryAt, Patience.Token);
         async Task StillParked()
         {
@@ -967,8 +976,10 @@ public sealed class MicrokernelTests
         await reader.Acknowledge(0).WaitAsync(Patience.Token);
         await StillParked();
         store.Refuse = false;
-        await reader.SendAdmittedAsync(Broadcast("other@1")).WaitAsync(Patience.Token);
+        var note = await reader.SendAdmittedAsync(Note(other.Consumer)).WaitAsync(Patience.Token);
         await StillParked();
+        Assert.True(pending.IsCompleted);
+        Assert.Equal(watching ? sent.Seq : note.Seq, (await pending)!.Message.Seq);
         clock.Now = retryAt;
         Assert.Equal(sent.Seq, (await read.WaitAsync(Patience.Token))!.Message.Seq);
     }

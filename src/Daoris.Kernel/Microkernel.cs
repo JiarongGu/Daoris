@@ -27,13 +27,13 @@ public sealed class Microkernel : IAsyncDisposable
     readonly ConcurrentDictionary<long, Handle> attached = new();
     readonly List<Handle> handles = [];
     readonly List<Command.Cut> cuts = [];
+    readonly List<Work.Reading> retries = [];
     readonly Waits waits = new();
     readonly Attachments attachments = new();
     readonly ITimer timer;
     readonly Task loop;
     State state;
     DateTimeOffset? retryAt;
-    bool reread;
     volatile Exception? fault;
     volatile ImmutableHashSet<long> live;   // the consumers live in the record, for an attach to read off the loop
 
@@ -145,7 +145,7 @@ public sealed class Microkernel : IAsyncDisposable
     }
 
     /// <summary>End unsettled work. At commit the attachments have already changed hands. A read waits on only after a failed write.</summary>
-    void Fail(IEnumerable<Work> works, Exception e, bool park = false, bool committed = false)
+    void Fail(IEnumerable<Work> works, Exception e, bool committed = false)
     {
         foreach (var w in works)
             if (w is Work.Do d)
@@ -154,17 +154,13 @@ public sealed class Microkernel : IAsyncDisposable
                 d.Done?.TrySetException(e);
             }
             else if (w is Work.Commit unit && !unit.Done.Task.IsCompleted) unit.Fail(e);
-            else if (w is Work.Reading r)
-            {
-                if (park) waits.Park(r.Handle, r.Reader);   // stepped again no sooner than the retry span
-                else r.Reader.Interrupt(e);
-                reread |= park;
-            }
+            else if (w is Work.Reading r) r.Reader.Interrupt(e);
     }
 
     /// <summary>What the run kept in memory ends with it: every wait, and every attachment the kernel still keeps.</summary>
     void Close()
     {
+        Fail(retries, Stopped());
         waits.Interrupt(_ => true, "the kernel stopped");
         attachments.Close();
     }
@@ -240,10 +236,16 @@ public sealed class Microkernel : IAsyncDisposable
             try { store.Commit(changes); }
             catch (Exception e)
             {
-                Fail(batch, e, park: true);
+                foreach (var (work, outcome) in stepped)
+                    if (work is Work.Reading r)
+                    {
+                        if (outcome.Took is { Receipt: not 0 }) retries.Add(r);
+                        else waits.Park(r.Handle, r.Reader);
+                    }
+                Fail(batch.Where(w => w is not Work.Reading), e);
                 return null;
             }
-            if (!reread) retryAt = null;
+            if (retries.Count == 0) retryAt = null;
         }
         if (applied) cuts.Clear();
         state.Keys = state.Keys.Clear();
@@ -272,6 +274,8 @@ public sealed class Microkernel : IAsyncDisposable
                         break;
                     case Work.Leave l:
                         handles.Remove(l.Handle);
+                        foreach (var r in retries.Where(r => r.Handle == l.Handle)) waits.Park(r.Handle, r.Reader);
+                        retries.RemoveAll(r => r.Handle == l.Handle);
                         waits.Interrupt(h => h == l.Handle, "its handle detached");
                         var consumer = l.Handle.Consumer;   // what it held as it detached is cut, in each batch until one with the cut is written
                         cuts.Add(new Command.Cut(consumer, [.. state.Takes.Values.Where(t => t.Taker == consumer).Select(t => t.Receipt)],
@@ -339,8 +343,13 @@ public sealed class Microkernel : IAsyncDisposable
                 foreach (var (r, take, ended) in reads)
                     r.Done.TrySetResult(take is { } t ? new Read(store.Get(t.Seq)!, t.Pos, t.Receipt, t.Attempt,
                         t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null, t.Request, ended) : null);
-                if (retryAt is not null && !batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null })) continue;
-                retryAt = null;
+                if (retryAt is not null && batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null }))
+                {
+                    retryAt = null;
+                    foreach (var r in retries) waits.Park(r.Handle, r.Reader);
+                    retries.Clear();
+                }
+                else if (retryAt is not null && changes.Empty) continue;
                 now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time
                 Serve(now);
                 Arm(now);
@@ -368,7 +377,6 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>Retry a bounded read even when its watch is empty, so the reader can learn it has caught up.</summary>
     void Serve(DateTimeOffset now)
     {
-        reread = false;
         bool Ready(Handle handle, List<Waits.Reader> pending) => !state.Live(handle.Consumer)
             || pending.Any(r => r.Command.Replay is not null) || Core.Readable(state, handle.Consumer, now).Any();
         foreach (var (handle, reads) in waits.Waiting(Ready).ToList())
@@ -379,10 +387,10 @@ public sealed class Microkernel : IAsyncDisposable
 
     void Arm(DateTimeOffset now)
     {
-        var wait = cuts.Count > 0 || reread ? TimeSpan.Zero : state.NextDue(now) is { } due ? due - now : Nap;   // a cut, or a read a refused batch held: the next batch's
-        wait = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > Nap ? Nap : wait;
-        if (retryAt is { } at && at - now > wait) wait = at - now;
-        timer.Change(wait, Timeout.InfiniteTimeSpan);
+        var wait = cuts.Count > 0 ? TimeSpan.Zero : state.NextDue(now) is { } due ? due - now : Nap;
+        if (retryAt is { } at) wait = at - now;
+        else if (wait > Nap) wait = Nap;
+        timer.Change(wait < TimeSpan.Zero ? TimeSpan.Zero : wait, Timeout.InfiniteTimeSpan);
     }
 
     public async ValueTask DisposeAsync()
