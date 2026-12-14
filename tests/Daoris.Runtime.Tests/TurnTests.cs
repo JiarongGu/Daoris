@@ -101,7 +101,7 @@ public sealed class TurnTests
     }
 
     [Fact]
-    public async Task A_denied_turn_start_leaves_its_opening_out_of_the_record_and_the_live_window()
+    public async Task A_denied_turn_start_fails_the_session_without_committing_the_opening()
     {
         var driver = new Scripted(Rig.Provider);
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = TurnStarted }, Rig.Machine(), null, [driver]);
@@ -109,6 +109,7 @@ public sealed class TurnTests
         await driver.Disposed.Task.WaitAsync(Patience.Token);
         Assert.Empty(Rig.Body((await rig.Call(Context, id)).Reply!)["runs"]!.AsArray());
         Assert.DoesNotContain(rig.Record(), Rig.Written(RunOpened, id).Invoke);
+        Assert.Contains(rig.Record(), Rig.Became(id, SessionState.Failed).Invoke);
         Assert.Empty(driver.Turns);
     }
 

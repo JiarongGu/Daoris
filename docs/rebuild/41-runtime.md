@@ -327,8 +327,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 
 ### Failures
 - **A step fails.** The refusing member's index identifies the action. A failed or denied fact
-  leaves the fold at the last committed step. The life closes the run, gives up its place, attempts
-  release and refuses outstanding and later verbs. A stale or late answer drops the receipt.
+  leaves the fold at the last committed step. The life feeds a step exception back as
+  `Input.Failed` so the machine records the failure and releases the attempt. If that write
+  also fails, the life still closes the run and attempts release. A stale or late answer drops the receipt.
   An independent driver report can still settle without it. A denied call leaves the kernel's
   decision. The machine records the refusal and its facts together before telling the driver.
 - **The session fails.** For work, a missing provider or driver, a refused initial prepare, an invalid first

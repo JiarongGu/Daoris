@@ -311,8 +311,15 @@ public sealed partial class RuntimeService
             while (Table()[id] is not { Ended: true, HasChildren: false } || life.Agent is not null)
             {
                 var item = await life.Next().ConfigureAwait(false);
-                await StepAsync(id, life, item).ConfigureAwait(false);
-                if (Table()[id].Idle && life.Current?.Closing != true) life.Pull();
+                try
+                {
+                    await StepAsync(id, life, item).ConfigureAwait(false);
+                    if (Table()[id].Idle && life.Current?.Closing != true) life.Pull();
+                }
+                catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended)
+                {
+                    await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
+                }
             }
         }
         catch (Exception e)
