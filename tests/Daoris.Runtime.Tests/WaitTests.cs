@@ -40,7 +40,6 @@ public sealed class WaitTests
 
     static long Consumer(Rig rig, string id) => Rig.Body(rig.Record().Last(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
 
-    const string Moved = "session.moved@1";
     static readonly string Accounts = Settings.Replace("\"version\": 1", $"\"version\":1,\"accounts\":{Rig.Accounts}");
 
     static void Limit(Scripted driver, DateTimeOffset until, string? family = null)
@@ -76,7 +75,8 @@ public sealed class WaitTests
         Assert.Contains(unit.Messages, Rig.Written(TurnEnded, id).Invoke);
         if (cut is not null) await rig.RuntimeEnded;
         rig.Store.Wrote = null;
-        await using var again = cut is null ? null : await rig.Restart();
+        var edited = Accounts.Replace("""{ "name": "day",""", """{ "name": "new", "env": { "WORK_HOME": "/new" } }, { "name": "day",""");
+        await using var again = cut is null ? null : await rig.Restart(machine: edited);
         var active = again ?? rig;
         await active.Ran(id, 2);
         var record = active.Record();
@@ -96,28 +96,35 @@ public sealed class WaitTests
         }
     }
 
-    [Fact]
-    public async Task A_spent_account_is_skipped_across_sessions_until_its_reset_and_the_earliest_reset_wakes_the_right_account()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_spent_account_is_skipped_across_sessions_until_its_reset_and_the_earliest_reset_wakes_the_right_account(bool firstResetsFirst)
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         var early = rig.Clock.Now.AddHours(1);
-        Limit(builder, early);
+        Limit(builder, firstResetsFirst ? early : early.AddHours(1));
         await Decision(rig, id, Moved);
         await rig.Ran(id, 2);
         var spare = builder.Current;
         var (other, _) = await rig.Start("other");
         await rig.Ran(other, 1);
         Assert.Equal("spare", builder.Starts.Last().Cast.Account);
-        spare.Report(new Report.LimitHit(Resets: early.AddHours(1)));
+        builder.Current.Report(new Report.TurnEnded("yielded"));
+        await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
+        spare.Report(new Report.LimitHit(Resets: firstResetsFirst ? early.AddHours(1) : early));
         spare.Report(new Report.TurnEnded("limited"));
         var wait = Rig.Body(await Decision(rig, id, Waiting, rig.Record().Single(Rig.Written(Moved, id)).Seq));
         Assert.Equal(early, wait["until"]!.GetValue<DateTimeOffset>());
-        rig.Clock.Now = early.AddSeconds(5);
-        await rig.Ran(id, 3);
-        Assert.Equal(("day", Entry.Reset), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Kind));
-        Assert.Single(rig.Record(), Rig.Written(Reset, id).Invoke);
+        await using var again = firstResetsFirst ? null : await rig.Restart();
+        var active = again ?? rig;
+        if (again is not null) await again.Until(Rig.Written(Opened, id));
+        active.Clock.Now = early.AddSeconds(5);
+        await active.Ran(id, 3);
+        Assert.Equal((firstResetsFirst ? "day" : "spare", Entry.Reset), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Kind));
+        Assert.Single(active.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About == Consumer(active, id));
     }
 
     [Fact]
