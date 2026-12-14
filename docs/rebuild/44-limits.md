@@ -1,0 +1,117 @@
+# 44: continuing work at a provider limit (D30)
+
+Design 65, settled by two designers, divides [the runtime's](41-runtime.md) slice 10 into three.
+Work continues where the person has given it another way. Otherwise the session shows when it
+will try again and wakes itself once. The person can always stop it.
+
+## Which account runs
+
+Only `settings/machine.json` declares accounts. Each provider has its own ordered list of names
+and environments. An account has its own home on that machine. Signing in belongs to the provider.
+The runtime holds no credentials.
+
+```json
+{
+  "version": 1,
+  "accounts": {
+    "claude": [
+      { "name": "day", "env": { "CLAUDE_CONFIG_DIR": "/homes/day" } },
+      { "name": "night", "env": { "CLAUDE_CONFIG_DIR": "/homes/night" }, "enabled": true }
+    ]
+  },
+  "defaults": { "cast": { "provider": "claude" } },
+  "roles": {
+    "builder": {
+      "cast": { "next": [{ "provider": "second", "model": "large" }] },
+      "onLimit": ["account", "agent", "wait"]
+    }
+  }
+}
+```
+
+The runtime sends the requested cast and `except`, initially an empty list of account names, to
+`config.session.prepare@1`. A requested cast replaces the role's whole choice of provider, model,
+effort and account. [Configuration](39-configuration.md) resolves that choice before opening the
+attempt's consumer. It walks the provider's list in the person's order, skipping disabled accounts
+and those in `except`. Enabled defaults to true. A cast naming an account pins it. Automatic
+selection can use only that account. With no eligible choice prepare refuses with “no account ready”.
+With no accounts declared for the provider and no pin the driver keeps its usual home.
+
+Configuration stamps `provider` and, where selected, `account` on the same consumer. An account
+is an attribute. The kernel interprets neither field. The given carries the selected cast and
+distinguishes a pin from an automatic choice. Apply the account environment after all ordinary
+environment settings. For [Claude](42-claude-driver.md) this makes the launch and transcript lookup
+use the same `CLAUDE_CONFIG_DIR`. The runtime uses the given as prepared. The run records its
+effective cast and `turn.ran` still records the driver's evidence of what ran.
+
+## What to do at a limit
+
+`onLimit` and `cast.next` each resolve as one key in defaults and role blocks, in the usual scope
+order. A narrower list replaces a wider list whole. Both lists travel with the given, count in
+`GivenHash` and appear with their origins in explain. Neither changes the permission profile.
+The default is `["account", "agent", "wait"]`. Try the steps in order and take the first that can act.
+
+| Step | Action |
+|---|---|
+| `account` | Choose a ready account of this provider, respecting a pin. |
+| `agent` | Walk `cast.next` in order. Each entry is a whole cast with its own provider. Only listing a cast permits an automatic change of agent or model. |
+| `wait` | Hold the session and wake it at the earliest available reset, or probe when unknown. |
+| `stop` | Stop the session for the person to resume. |
+
+`session.start` can replace the list with its own `onLimit`. Record that choice so replay preserves
+it. A person can change it while waiting with `session.limit`.
+
+## Hold and wake once
+
+Fold `account.limited` into `Limit { Account, Family?, Resets, Attempts }`. Decide at the turn's
+`limited` end, after stop and hand-back have had precedence. Any other turn end clears the limit.
+A provider exiting just after the limit is an expected close. It spends no death retry. Keep and
+renew a taken question through the limit so its eventual work turn can answer the same request.
+While the limit stands only the matching reset or a person's message can start a turn. Other
+inputs wait.
+
+Commit the limited turn end, `session.waiting { reason, account, until?, probe, attempt, next }`
+and a due `work.reset` about the consumer in [one unit](43-once.md). With a known reset allow a
+small margin after it. Otherwise schedule the first probe 15 minutes from now. Double the delay
+after each unsuccessful probe up to four hours. The wake itself is one real turn. A further
+limit goes through the same decision and cannot start an immediate retry loop.
+
+Guard the reset body `{ run, turn, text }` as for parking. Only the outstanding wait for that run
+and turn accepts the text. A late or repeated wake is inert. The kernel's open ends the old
+consumer's timers, so recovery re-arms an outstanding wait on the new consumer at its recorded due time.
+
+## Moving and measuring
+
+The runtime folds `limitedUntil` from its own facts, by provider and account and, where reported,
+model family. It supplies the spent accounts in `except`. Configuration keeps no usage state.
+Record `session.moved { from, to, why }`, close the run and release the attempt. Prepare attempt
+n+1 and open cold from the same session's entries. Moving to `cast.next[i]` takes the same step.
+Where every allowed choice is limited, wait for the earliest reset.
+
+Across sessions, join `turn.usage` totals to the run's cast by provider and account and keep
+`limitedUntil` beside them. A driver's quota report becomes `account.usage@1`. Choice needs only
+the person's order and `limitedUntil`. There is no poll.
+
+In layer 6 the window reads `account.limited`, `session.waiting`, `session.moved`, `account.usage`
+and `turn.ran`. Show the wait, its next wake and what ran. Offer a message to continue now, stop,
+`session.limit` and settings by scope.
+
+## Borrowed and rejected
+
+From [Orca's accounts and switching](../entries/orca-index.md#accounts-sign-in-limits-and-switching)
+take one home per account and a walk in the person's order that skips spent accounts until reset.
+Reject opt-in account switching because the person asked that work continue. Reject history shared by
+junction because the entries already hold the conversation. A successor session would give a
+second way to hand off work that a new attempt can carry. Ranking by headroom would change the
+person's order. Set aside a non-generating usage read for unknown resets until a capture proves
+the driver can read usage.
+
+## Slices
+
+- **10a.** Accounts in the cast, prepare with the requested cast and exclusions, a pin, scoped
+  `onLimit` and `cast.next`, and proof of the home at launch.
+- **10b.** The limit fold, hold and wait, session policy overrides, recovery and probes. A limit
+  keeps a question's take and the following exit triggers no death retry.
+- **10c.** Moves to the next account or listed agent, waiting when all are limited, and the usage fold.
+
+Only the rebuild's current record shape is read (D2). Older builds over a purged store are unsupported.
