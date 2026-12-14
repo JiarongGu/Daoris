@@ -204,7 +204,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   the open question and queues the entry as turn input, even when a turn is still running.
   The driver's entry starts with `Answer to <id>` on its own line, followed by the answer
   text, `kernel.timed_out`, `kernel.interrupted` or a refusal with its
-  reason. Only an open question accepts a reply. A deadline is a take-by time. Once taken, the lease governs the work (D26).
+  reason. Only an open question accepts a reply. A deadline is a take-by time.
+  Once taken, the lease governs the work (D26).
 - **One read between turns.** An idle session with a consumer and no pending message offer
   or act other than a started helper keeps one `ReadAsync` outstanding except during the pause
   after returning work. It covers both the role's taking groups (note 39) and messages about that
@@ -213,9 +214,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   Without a consumer, a message first starts preparation. A request racing an already
   waiting input goes back immediately. No read remains to take another question during the turn.
 - **A take.** The machine decides whether to reserve a place, take the work, reply or give it back.
-  The life carries out those actions and watches the receipt. Without a place a parked reader gives
-  a role request back before recording input.
-  Another idle reader can take it immediately. Only the returning reader pauses its next
+  The life carries out those actions. Without a place a parked reader gives a role request back
+  before recording input. Another idle reader can take it immediately. Only the returning reader pauses its next
   read for `Policy.Backoff` or until notified of input, so it cannot keep taking the same
   request in a busy loop. The take-by deadline applies again. Stopping
   during opening also returns unstarted role work. Before detaching a stopped queue
@@ -227,9 +227,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   renewed through admission, any summary and the work turn. The wiring supplies `TakeLeases` at open.
   Each renewal runs at half the lease of its take, configuration's queue lease for a role,
   the kernel's direct lease for a session and the runtime group's lease for verbs.
-  At the work turn's yield the session acknowledges with `work.answer` carrying the turn's last completed
-  text, empty if it wrote none. Any other end of that work turn while the take still holds answers
-  `work.interrupted`. The life watches the receipt's end
+  A yielding work turn answers with `work.answer` carrying the last completed text, empty if it wrote none.
+  Any other end of that work turn while the take still holds answers `work.interrupted`.
+  The life watches the receipt's end
   through admission, opening and the turn. Losing it drops only that question's queued
   input and releases its place, or interrupts the running turn with the usual bound.
   A withdrawal during a summary closes it and leaves other inputs waiting. A late notification
@@ -282,10 +282,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   During preparation its life reads the same inbox for a stop or the end of its parent.
   Either cancels the open. Items read during the wait keep their order.
 - **Settlement.** Without an explicit `hand_back`, a helper waits for open questions,
-  helpers, doors, message offers and queued input. Check again when a door settles,
+  helpers, doors, message offers and queued input. It checks again when a door settles,
   even on a late refusal. With nothing pending, a yield hands back the same text as a
-  question would. Any other work turn end fails the helper with the turn's reason unless
-  the person is interrupting it. Otherwise the parent's act could wait forever.
+  question would. Unless a person is interrupting the turn, a limit, overflow, provider
+  failure or interruption fails the helper with the turn's reason. A helper waiting for
+  a person could hold its parent's act open forever.
 - **Return.** The child's `session.closed` supplies the outcome. Its parent's life writes one
   `act.outcome` for the matching open act, with `re` pointing to that close. It settles the act
   and queues one `answer` entry together. The entry begins with `Helper <id>` on its own line,
@@ -344,7 +345,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     Windows closes the last handle on the [kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172).
     The new Hal starts with an empty table.
   - `Machine.On` receives each session's last fact after folding it. Facts commit separately.
-    Recovery finishes the missing state change after a turn ends, adds any missing initial entries
+    Recovery finishes a missing state change after a turn or session ends, adds any missing initial entries
     from the recorded brief and completes a pending failure. A failing `run.closed` carries
     `failed` until session close. On exhaustion `turn.ended` already carries the failure, so a
     crash before run close cannot grant another retry. Only the current record shape is read (D2).
@@ -353,13 +354,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     the intents. These repairs finish before any run reopens.
     A recorded start with no opening or close prepares attempt 1 even if its answer was lost.
     Working and acting sessions normally prepare attempt n+1 with `continue`. A second crash before
-    `turn.started` leaves that input waiting once. Starting and queued sessions keep their input,
-    as does a session that lost a summary. Recovery never adds `continue` for the summary.
-    The next admission checks the window again. A crash after a summary's `turn.ended`
-    but before `context.trimmed` can repeat the summary. This costs one extra run and
-    loses nothing because the original entries remain in the window.
-    These rules have one exception for
-    a question whose take was lost. A lost take leaves neither a pending question
+    `turn.started` leaves that input waiting once. Starting and queued sessions keep their input.
+    A lost summary leaves the work queue intact and adds no `continue`. The next admission
+    checks the window again. Even after the summary's `turn.ended`, a crash before
+    `context.trimmed` can repeat the summary because the source entries remain in the window.
+    A lost take leaves neither a pending question
     input nor a `continue` for the taker. Stopping before admission also drops that input.
     Stopped, done and failed sessions stay so. The fold recovers every opening and the last mark's coverage.
   - **Helpers survive by parent and act.** Replay folds each child request into both sessions.
@@ -368,8 +367,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     so a stopped or ended parent closes its descendants before any runs are admitted.
     The fold keeps each close and its sequence. Replay supplies missing outcomes to still-open
     acts from descendants up to parents, in close order among siblings. Once the outcome is on
-    record, only the queued input remains to deliver. Recovery closes any child left without
-    a recorded close whose parent act already ended. A start intent with no recorded child
+    record, only the queued input remains to deliver. If the parent act already ended,
+    recovery closes any child left without a recorded close. A start intent with no recorded child
     follows ordinary cut-off, since no session can supply its outcome.
   - **Questions survive by id.** A waiting session that served queues or has open questions or helpers
     prepares a new consumer without reserving a place or launching a driver. Other idle
@@ -421,10 +420,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   A ready run whose delivered entries or next input changed during launch gets another check.
   For both the threshold and the hard limit, add the next input to the larger of the assembled
   fill and the resident provider's live count. A fresh run has only the assembled estimate.
-  Measure the input actually waiting first. After each trim, count the oldest input that
-  will wait once close returns outstanding offers. Only the actual close changes the queue.
-  Above the threshold, take the steps below in order. After a change, count the new window
-  afresh and stop as soon as it is at or below the threshold.
+  Measure the input actually waiting first. Above the threshold, take the steps below in order.
+  After each trim, count the new window with the oldest input that will wait once close returns
+  outstanding offers. Only the actual close changes the queue. Stop at or below the threshold.
   - The fold keeps the input numbers that began work turns. Protect everything from the first
     retained input onward in delivery order, including messages confirmed mid-turn. All three
     steps also stop before the first entry outside the work run's confirmed prefix at the
@@ -481,7 +479,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     first door outcome. The next seed can repeat a result without repeating its act.
     A rewrite retires the old mark, even if an early prefix still matches. The provider cannot
     remove or replace entries from a suffix alone. The fold applies the same rewrite to the
-    confirmed prefix so a lost summary can be planned again without crossing a gap. A provider
+    confirmed prefix to preserve gaps in coverage. A provider
     compaction report also retires the mark. A summary run keeps the work prefix for planning
     and supplies no new work coverage or work mark.
     The first work run after a rewrite opens cold with the complete compacted window. Its own
@@ -639,6 +637,9 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   returns promptly with no run, reports or program left behind.
 
 ## Planned policy and work
+- Revisit how the record represents late results. A question writes `session.answered`.
+  A helper writes `act.outcome` with an `answer` entry. Other doors silently add their result
+  to the delivered entries without waking the session.
 - A future `runtime.drain` will park sessions at turn boundaries before an update.
 - Slice 10 adds waiting on a limit, probing when the reset is unknown, moving accounts, usage
   folds and `OnLimit`. Prepare will take the requested cast so the consumer's provider matches
