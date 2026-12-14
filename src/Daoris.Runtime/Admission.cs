@@ -36,13 +36,13 @@ sealed class Admission(int capacity)
         }
     }
 
-    public bool Admit(Life life, int attempt)
+    public Input.Admission Admit(Life life, int attempt)
     {
         lock (gate)
         {
             var place = places.GetValueOrDefault(life) ?? Join(life);
             place.Prepared = attempt;
-            return place.Waiting is null;
+            return new(attempt, place.Waiting is null);
         }
     }
 
@@ -62,7 +62,7 @@ sealed class Admission(int capacity)
             if (queue.First is not { Value: var next }) return;
             queue.RemoveFirst();
             next.Waiting = null;
-            if (next.Prepared is { } attempt) next.Life.Admit(attempt);
+            if (next.Prepared is { } attempt) next.Life.Post(new Input.Admission(attempt, Given: true));
         }
     }
 }

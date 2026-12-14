@@ -129,9 +129,6 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         (Machine, Given, Provider, Budget) = (null, null, default, null);
     }
 
-    /// <summary>The attempt's turn for a run has come.</summary>
-    public void Admit(int attempt) => inbox.Writer.TryWrite(new Input.Admission(attempt, Given: true));
-
     public void Backoff(Input.Retry retry, TimeSpan span, TimeProvider clock) => _ = AfterAsync(retry, Task.Delay(span, clock, Token));
 
     async Task AfterAsync(object input, Task delay)
