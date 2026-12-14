@@ -171,7 +171,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Completion.** `session.answered` names the asker as subject, the durable question id
   as `re` and `question`, and carries the end and an `answer` entry. This single fact removes
   the open question and queues the entry as turn input, even when a turn is still running.
-  It holds the answer text, `kernel.timed_out`, `kernel.interrupted` or a refusal with its
+  The driver's entry starts with `Answer to <id>` on its own line, followed by the answer
+  text, `kernel.timed_out`, `kernel.interrupted` or a refusal with its
   reason. A deadline is a take-by time. Once taken, the lease governs the work (D26).
 - **One read between turns.** When the session is idle, with no open act or message offer,
   its attempt has one outstanding `ReadAsync`. It covers both the taking groups configuration

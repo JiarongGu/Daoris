@@ -102,7 +102,7 @@ public sealed class WaitTests
         Assert.Equal(q, answer.Message.Re);
         first.Current.Report(new Report.TurnEnded("yielded"));
         await Ran(rig, id, 3);
-        Assert.Equal(["build", "keep building", "a new test"], first.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["build", "keep building", $"Answer to {q}\na new test"], first.Turns.Select(t => t.Input.Text));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class WaitTests
         await Ran(rig, id, 2);
         var work = rig.Record().Single(m => m.Message.Kind == Direct);
         Assert.Equal((Consumer(rig, target), deadline, q), (work.Message.About, work.Message.Deadline, work.Message.Re));
-        Assert.Equal(Kinds.TimedOut, first.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\n{Kinds.TimedOut}", first.Turns.Last().Input.Text);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class WaitTests
         await rig.Call(Stop, target);
         await Ran(rig, id, 2);
         Assert.Equal(q, rig.Record().Single(Rig.Written(Answered, id)).Message.Re);
-        Assert.Equal(Kinds.Interrupted, first.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", first.Turns.Last().Input.Text);
     }
 
     static async Task Park(Rig rig, string id)
@@ -208,7 +208,7 @@ public sealed class WaitTests
         await using var rig = await Rig.Open(Settings, drivers: driver);
         var (id, _) = await rig.Start("build");
         var deadline = rig.Clock.Now + FakeClock.Lease;
-        await Ask(rig, driver, id, deadline);
+        var q = await Ask(rig, driver, id, deadline);
         await rig.Call(Say, id, "still working");
         await Ran(rig, id, 2);
         var interrupt = rig.Call(Interrupt, id);
@@ -219,7 +219,7 @@ public sealed class WaitTests
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Configuration.ConfigurationService.Release);
         rig.Clock.Now = deadline;
         await Ran(rig, id, 3);
-        Assert.Equal(Kinds.TimedOut, driver.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\n{Kinds.TimedOut}", driver.Turns.Last().Input.Text);
     }
 
     [Fact]
@@ -284,7 +284,7 @@ public sealed class WaitTests
         var work = again.Record().Single(m => m.Message.Kind == Direct);
         Assert.Equal((Consumer(again, target), q), (work.Message.About, work.Message.Re));
         Assert.Equal(["help", "what changed?"], second.Turns.Select(t => t.Input.Text));
-        Assert.Equal("checked", first.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\nchecked", first.Turns.Last().Input.Text);
         Assert.Equal(2, first.Starts.Count);
     }
 
@@ -305,7 +305,7 @@ public sealed class WaitTests
         Assert.All(work, m => Assert.Equal((q, deadline), (m.Message.Re, m.Message.Deadline)));
         again.Clock.Now = deadline;
         await Ran(again, id, 2);
-        Assert.Equal(["build", Kinds.TimedOut], driver.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["build", $"Answer to {q}\n{Kinds.TimedOut}"], driver.Turns.Select(t => t.Input.Text));
         await using var last = await again.Restart(new Scripted(Rig.Provider), Rig.Machine());
         await last.Until(Rig.Became(id, SessionState.Done));
         Assert.Equal(2, last.Record().Count(m => m.Message.Kind == Role));
