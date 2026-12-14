@@ -421,6 +421,24 @@ public sealed class WaitTests
         Assert.Single(rig.Record(), m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Question);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_restricted_session_can_stop_with_an_open_role_question(bool askForWithdrawal)
+    {
+        var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "harness": "restricted",""");
+        if (askForWithdrawal)
+            settings = settings.Replace("\"doors\": {", """ "doors": { "withdraw": { "kind": "kernel.withdraw", "is": "own" },""")
+                .Replace("\"defaults\": {", """ "defaults": { "doors": { "withdraw": "ask" },""");
+        await using var rig = await Rig.Open(settings, drivers: builder);
+        var (id, _) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
+        var work = (await rig.Until(m => m.Message.Kind == Role))[^1];
+
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        var stop = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Became(id, SessionState.Stopped)));
+        Assert.Equal(Kinds.Ended, stop.Closed.GetValueOrDefault(work.Seq)?.Word);
+    }
+
     [Fact]
     public async Task Stopping_the_asker_interrupts_the_turn_and_resume_observes_that_ending()
     {

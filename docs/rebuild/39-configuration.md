@@ -201,7 +201,9 @@ by their attributes.
   start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
   no live session carries.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
-  (`service`: `hal`, `config`, then `runtime`). Each has a firm wildcard allow. A firm deny reserves
+  (`service`: `hal`, `config`, then `runtime`). Each has a firm wildcard allow. The charter also gives every
+  consumer a standing allow for `kernel.withdraw`. The kernel limits it to the sender's own waits.
+  A profile cannot block a stop by asking for approval or denying that withdrawal. A firm deny reserves
   attribute replacement for configuration among the services. Each open makes them afresh, with new ids the surface
   attaches in the charter's order (`Microkernel.Members`); it has no fallback, since every ask is one `gate.ask`, which
   configuration's group `config.asks` reads. They are the Hal service, configuration and, since layer 3 began, the
