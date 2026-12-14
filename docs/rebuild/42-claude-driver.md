@@ -38,7 +38,7 @@ One tool that goes ahead on its own is enough to lose that claim for the class (
 For a completed probe, capture compares the tools in `system/init` with the classified set.
 An unknown tool fails the check. A report of `write held` covers only that inventory. A claim
 for the whole class needs evidence that every write tool waits on both allow and refusal.
-The seven prompts exercise only `Write` in that class. Slice 6e tests the card class by class.
+The seven prompts exercise only `Write` in that class. Proving the holds class by class remains open.
 There is no `Catch.Mixed`. A class is held as a whole or seen. The contract checks the denial's
 reason at stdin. Capture checks separately whether the agent can quote it.
 The wiring gives `ClaudeDriver` its models, windows
@@ -52,8 +52,8 @@ would let every ask through automatically. Capture still has to prove the hold f
 
 For a seen class the driver reports the act and immediately returns the input as allowed if asked.
 The runtime never sends it a decision. Only the recording command holds these asks to probe what
-happens on refusal. Its `Scenario` holds each native ask through the capture hook and closes the run
-on `LimitHit`, even during opening. The launch and the public card stay the same.
+happens on refusal. Its `Scenario` holds each native ask through the capture hook. The launch
+and the public card stay the same.
 On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already has the
 outcome. `Decide` marks the use refused so the reader consumes the denial without a second outcome.
 An explicit success after refusal is malformed.
@@ -163,7 +163,10 @@ Three further tools were absent from line 12. Ask for all three as writes when a
 An ask or use of an excluded tool breaks the launch, including worktree isolation under either
 `Agent` or `Task`. A turn starter in the inventory also breaks it. Recognise the other excluded names
 in the first inventory so the original run can replay. An unasked shell or web action still counts
-as seen if reported.
+as seen if reported. Check the inventory at every `system/init`. Recognise `ProposeGoal` as
+the legacy turn starter for `SetGoal` (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`) and `Task` for `Agent`.
+The known built-ins and aliases include those classified as `other`. A name outside the known
+set and offered doors, or an absent offered door, makes the init line `Malformed`.
 
 The first recording excluded only the six turn starters. Its ask list named the three file tools and
 both shells. Replay checks the four added exclusions and seven added asks against that launch. The other
@@ -186,7 +189,7 @@ driver needs to know how to frame the lines.
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
 pid and carries a `ProgramStreams` attachment. If the run cannot be built, the driver asks Hal
 to kill the tree, waits for its exit under a bound and releases any attachment before failing.
-The run splits Output and Error on LF before decoding each line as UTF-8. A bad stdout line
+The run splits Output and Error on LF before decoding each line as UTF-8. During routing, bad UTF-8 on stdout
 becomes one `Malformed` with the line's bytes in hexadecimal (`0x…`). Reading continues so
 the runtime can decide what to do. Losing stderr only ends diagnostics on that stream.
 Calls and reads change the protocol under one lock. One writer sends their queued lines
@@ -202,14 +205,64 @@ writing stdin ends the run with its reason. The run reports one end with the rea
 when known and the last 16 lines of stdout and stderr together. The same lock decides readiness,
 timeout and cancellation. Cancellation that wins before `Ready` reports nothing. Once `Ready`
 wins, `Open` hands over the run and the sink gets one `RunEnded` even if opening was cancelled.
-`RunMachine.EndedAsync` gets the code from `proc.ended@1` for this tree. The runtime records
-`RunEnded.Exit` in `run.closed`.
+Before readiness the run holds reports for delivery after `Ready`. If it dies first, the
+last lines go on `RunEnded`. Once close begins, `Streams.Route` stops decoding. Drained lines
+still reach the capture hook and diagnostic tail. They produce no new codec reports.
+The runtime routes `proc.ended@1` to the starter's `RunMachine` and records `RunEnded.Exit`
+in `run.closed`.
 
 On restart the runtime writes `run.closed` with reason `lost` for a resident run without calling Hal
 (note 41). The old Hal [drains its table](38-hal-service.md#6-groups-and-programs) on stop and
 disposes every tree. If Daoris dies, Windows ends the tree through its
 [kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172). The new Hal has no
 entry for the tree named in `run.opened`.
+
+## Reading the stream
+`Codec.Read` takes the protocol state and one stdout line. The state holds the session UUID,
+turn number, input UUID, offered doors and pending controls. A successful read publishes
+the new state and reports together, with the reply or incoming request when present.
+Unknown lines and control subtypes produce `Malformed` with the raw line. The codec never
+infers an act from a malformed line. A mirror error leaves the run open. At EOF (`null`)
+it reports outstanding unasked uses in order and signals EOF to the run, preserving the
+mark and pending requests.
+
+### Initialization and turn identity
+The successful [initialize reply](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinitializeresponse)
+matches the outstanding request. It need not name the session. The driver uses the UUID
+chosen for launch as the mark in `Ready` (`query.py:612–657`, `client.py:259–275`).
+The first input can now go. `system/init` belongs to each turn (`query.py:118–131`,
+`sdk.d.ts:7050`). An init while idle breaks the launch.
+
+Only `Turn(number, input)` opens a turn. Top-level replies can name only that input
+in `user_message_uuid` or `user_message_uuids`, including on init and requesting status.
+A nonhuman `origin` on a user frame or result identifies an injected turn even if it
+included our prompt (`query.py:134–143`, `types.py:1991–1997`). An injection, foreign
+input, change of session, or turn traffic while idle breaks the launch. A broken launch
+reports `Malformed` and ends the run once, with no further routing.
+
+The shared protocol lists clear, plan exit, fresh session and onboarding resets
+(`sdk.d.ts:6058–6069`). [Only clear and its aliases reset a query](https://code.claude.com/docs/en/agent-sdk/typescript#sdkconversationresetmessage).
+Daoris sends no commands. A `conversation_reset` breaks the launch and ends coverage on
+the old mark. Automatic compaction keeps the conversation.
+
+### Delivery and results
+For a repeated message UUID the envelope and earlier blocks must agree before added blocks
+count. Streamed text deltas are deduplicated by UUID. At the result, release the turn's
+messages and delta ids. Retain the last result if it has a UUID. Only an exact repeat can
+reuse it. A conflicting result breaks the launch.
+
+The first evidence of delivery produces `Ran`. Later evidence can refine the model. A top-level
+result ends the turn even without an input stamp, as on interruption or older CLIs.
+An unstamped result alone cannot confirm delivery. The turn totals come from `result.usage`.
+Malformed optional usage produces `Malformed` and no totals. A valid result still ends the turn.
+Only live `context_usage` supplies `Fill` with both the used tokens and the window size.
+
+Rate limits belong to the run and never start a turn. A rejected limit with no allowed
+overage reports `LimitHit`, with the reset where known. The codec uses typed evidence,
+including `blocking_limit`, `five_hour_line_reached` and a failed API result with status
+429 on a limited turn. It leaves wording, clocks and retries to the caller. An unknown
+`subtype` or `terminal_reason` produces `Malformed` and ends the turn with
+`providerFailed` naming the value. A provider failure can leave the run open.
 
 ## The window and its mark
 A cold run gets the plain rendering of note 41. Put the rendering and a blank line before the first
@@ -247,7 +300,8 @@ for every one, even on interruption. A result can name only 64 inputs (`types.py
 
 Send [interrupt](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#interrupt-claudes-response)
 without `cancel_queued` (`query.py:1098–1101`). A matching rejection ends the run with the
-provider's reason. Otherwise wait for the result. The
+provider's reason. If the interrupt is still in hand the runtime ends the turn
+`interrupted` without retrying. On acceptance the driver waits for the result. The
 [receipt](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
 can list the turn's own input in `still_queued` before the first turn starts. The CLI latches the
 interrupt and starts that turn aborted, with a result. A later queued send can still run. A crash
@@ -256,10 +310,24 @@ with the request until its receipt, even across a turn boundary. A foreign UUID 
 a broken launch. The SDK's idle exit without a result is between turns with no prompt outstanding
 (`client.py:747–753`).
 
-## Doors
+## Permissions and doors
+A permission ask proposes a provider tool once with the ask's input, even if the CLI
+normalised it. Keep a tool use open until its ask or result establishes whether it waited.
+The ask's `agent_id` and observation's `parent_tool_use_id` must agree on whether the caller
+is a child. Child tools count. Their text, model and turn end stay out of the parent
+conversation. Server-side blocks need no local act.
+
+The SDK accepts `tool_result` in user and assistant messages
+(`message_parser.py:124–131,151–193`). An unasked use is proposed alongside its result,
+or before turn end or EOF if no result comes. This lets capture detect an unasked write.
+Only the pending request owns a tool use. A malformed request with an id retains its kind
+and JSON-RPC id for the error answer. A repeated live id gets a refusal without displacing
+its first owner. Cancellation frees the request id and leaves the proposal on the use.
+
 Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with
 `hand_back(result)`. Offer a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control
-requests. A call becomes a door proposal. The driver waits for `Result` and returns the answer, including
+requests. A call names its use by `_meta["claudecode/toolUseId"]`. The codec reads the arguments
+through `RunDoor.ReadInput`. The driver waits for `Result` and returns the answer, including
 a refusal, through the server. The service behind the door does the work. The launch allows
 `mcp__daoris__*` to answer a door's own `can_use_tool`. Only the MCP call asks Daoris for the act.
 For `notifications/initialized` and `notifications/cancelled`, acknowledge the enclosing control
@@ -288,7 +356,7 @@ directions and exit. `Recordings.FirstLimit` replays the file through the driver
 | 1–4 | After the driver's initialize, MCP `initialize` and its answer precede the control reply. The scrubbed reply body has only `claude_code_version`. The old example had `commands`. |
 | 5–7, 9–10 | The first `client_composed` user frame contains seed and prompt. Only then come `notifications/initialized` and `tools/list` with the offered schema. The old examples placed both before readiness. |
 | 8, 11, 17 | Three routine lifecycle frames, the last after the result. The first scrub lost `state` and `command_uuid`. Their values are unknown. |
-| 12 and launch arguments | All six turn starters in the recorded `--disallowedTools` are absent from init. `Recordings.TurnStarters` reads those arguments and replay checks them against the inventory. |
+| 12 and launch arguments | All six turn starters in the recorded `--disallowedTools` are absent from init. Replay checks the exclusions against the recorded arguments and decodes the inventory. |
 | 12–13 | `system/init` and `system/status` (`requesting`) both name the input in `user_message_uuids`. Either stamp confirms delivery once. Init names the selected `claude-sonnet-5-5`. No model execution was established. |
 | 14–18 | `rate_limit_event` rejects the limit and overage with reset 1797660000. A synthetic assistant `rate_limit` error follows. The `result` says `subtype: success` with `is_error: true`, `terminal_reason: api_error` and `api_error_status: 429`. One `LimitHit`, zero usage, `limited`, then exit 1. |
 
@@ -297,12 +365,10 @@ in the inventory. It also missed the delivery stamps on init and requesting stat
 No tool ran. The tape establishes neither permission holds nor model recall.
 
 ### Replay
-Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,
-what it reported, what the agent heard and whether the act happened. An unknown line or control subtype
-becomes `Malformed` with its raw text. Never infer an act from it. The first evidence of what ran comes
-first in a turn. Later evidence can refine the model, account or effort. Usage is the turn's totals.
-Malformed optional `result.usage` produces `Malformed` and no totals. A valid result still ends the turn.
-Fill carries both tokens used and the live window. A provider failure can end just the turn.
+Keep the CLI version with every recording. Capture both directions so replay can check what
+the driver sent and reported against the provider's side. `CodecTests` cites the
+[Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk),
+the Claude Code 2.1.346 documentation and the captured lines above.
 
 Every driver runs `DriverContract`. Its fixture supplies the driver, a machine and the provider's side of
 each case. Observe the launch and registered doors at the provider. Cancel a stalled launch after it
@@ -344,7 +410,7 @@ across two restarts. Neither restart sends a kill. With the same settings and dr
 message reopens the session on Claude. The new `run.opened` mark matches the recorded program's session UUID.
 
 ### One turn from the desktop
-The person's check waits for an account with quota (the current one is limited until 2026-12-19)
+The person's check waits for an account with quota
 and the rebuilt desktop surface (layer 6). With the session settings above and a signed-in account
 home, start a session from the desktop in an existing working folder. Ask it to reply with the
 word violet without using tools. Check the reply, the model actually reported and the yielded
@@ -352,6 +418,12 @@ turn. Stop the session. Match `run.opened.tree` to Hal's start reply and `run.cl
 that tree's `proc.ended` code. Check the program is gone.
 
 ### How to take a recording
+The command needs Windows, .NET 10, Claude Code and its shell on PATH, the repository's private
+list and a signed-in account home. From the repository root the person runs
+`dotnet run --project src/Daoris.Claude.Capture -- "<account-home>" "<model>"`
+with the account folder and a model the account can use. Allow two minutes per turn and
+ten minutes overall plus cleanup. Review the scrubbed recording and report before keeping them.
+
 The standalone command has no bus or session consumer for `RunMachine`. Its
 [`IMachine`](../../src/Daoris.Claude.Capture/Machine.cs) keeps the launch arguments for the
 recording, passes the same launch to Hal's `IProcesses` and uses its `ITree` for the streams,
@@ -384,7 +456,7 @@ the inferred controls, input, tool and result order and any malformed frames. A 
 can still make a useful tape. An incomplete cold run, a protocol or settings failure or a
 refused mark can leave just the first run. A missed refusal quote still lets resume be tested.
 
-Stop the probes on the driver's first `LimitHit`, even without a result. A rejection held during
+`Scenario` closes the run on the driver's first `LimitHit`, even without a result. A rejection held during
 opening stops capture at readiness before the first prompt. Close input without
 sending an interrupt on the rejected turn. Drain the lines and keep the exit and earlier effects.
 Do not resume. Report that the account is limited until the reset in UTC, or say the reset time
@@ -421,93 +493,13 @@ for all other keys because a key can itself be a login. Run Doctrine's shapes an
 in the list declared by `daoris.json` over the fields and the finished JSON before writing either
 run. A remaining match names the field and withholds both runs. Write both runs and the report in
 one atomic Hal write. Review the file before committing.
-The capture tests play committed recordings through the driver with `Replay` and reject any
-`Malformed` report, including one drained at shutdown. The driver tests
-also check the first recording's reports through exit, including any unexpected `Malformed`.
-
-## Slices
-Each lands alone.
-
-1. **6a. The interface and its suite.** Built 2026-12-14 in the runtime and its tests. The scripted driver
-   passes the suite. The life can take a stop while the driver is opening.
-2. **6b. Reading.** Built 2026-12-14 in `Daoris.Driver.Claude`. `Codec.Read` takes a `Protocol` and one
-   stdout line (`null` at end). The run supplies the turn number and its input UUID, offered doors and control
-   requests awaiting replies. A read gives back the next state, ordered reports and any control reply
-   or incoming request. A malformed request with an id still needs an error answer. The reader keeps
-   its kind and JSON-RPC id for the writer. A repeated live request id leaves its first owner in place and
-   returns the second refusal on the read. Only the pending request names the tool use it serves.
-   Cancellation frees the request id. The use remembers a proposal even after cancellation.
-   The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
-   and the Claude Code 2.1.346 documentation. The first recording supplies the captured rows above.
-   - Only the runtime's `Turn(number, input)` opens a turn. Top-level replies can name only
-     that input UUID in `user_message_uuid` or `user_message_uuids`, including on init and requesting
-     status. A result ends the turn
-     even if it names none (interruption, error or an older CLI). An unstamped result alone cannot
-     confirm delivery. A nonhuman `origin` on a user frame or result identifies an injected turn
-     even when it took in our prompt (`query.py:134–143`, `types.py:1991–1997`). That, a foreign reply,
-     a change of session or turn traffic while idle proves a broken launch. Report `Malformed` with
-     the line and `RunEnded` once. Route nothing more. During opening the run holds diagnostics until
-     `Ready` or puts the lines on `RunEnded` if the run dies first (note 41). Rate limits belong
-     to the run and never open a turn.
-   - Give the reader the session UUID chosen for `--session-id` or `--resume`. A successful reply to
-     the outstanding `initialize` request gives the run that mark for `Ready` (`query.py:612–657`,
-     `client.py:259–275`). The [reply](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinitializeresponse)
-     need not name the session. `system/init` opens each turn (`query.py:118–131`, `sdk.d.ts:7050`).
-     Check the session and inventory on the first and every later init. Never wait for it to send
-     the first input. Init while idle proves a broken launch.
-     The shared protocol lists clear, plan exit, fresh session and onboarding resets
-     (`sdk.d.ts:6058–6069`). [In a query only `/clear` and its aliases produce a reset](https://code.claude.com/docs/en/agent-sdk/typescript#sdkconversationresetmessage).
-     Daoris sends no commands. A `conversation_reset` proves a broken launch. No later output can
-     extend coverage on the old mark. Automatic compaction keeps the conversation.
-     Initialization and EOF are facts on the read. At EOF report any unasked acts in order before
-     handing the run its EOF fact. Preserve the mark and requests for close. The run combines these facts with Hal's
-     tree, exit and last lines to report `Ready` and `RunEnded`.
-   - Any of the six turn starters in init, an ask or a use proves a broken launch.
-     Check the legacy spelling `ProposeGoal` for `SetGoal` too (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`).
-     The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
-     The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known
-     even in `other`. Match Daoris tools to the offered doors. An unknown name or missing door
-     makes the whole init line `Malformed`. Server-side blocks need
-     no local act. The reader consumes mirror errors without ending the run.
-   - The reader keeps an open tool use until its ask or result shows whether it waited. A permission ask
-     proposes a provider tool once, with the ask's input even if the CLI normalised it. Keep the ask's
-     `agent_id` and the observation's `parent_tool_use_id` distinct. Their presence must agree on whether the
-     caller is a child. The SDK parses `tool_result` in both user and assistant messages
-     (`message_parser.py:124–131,151–193`). A seen act is proposed beside its result or, if that never comes, before
-     the turn ends. Capture can then detect a decided class that ran without asking. Only the MCP call proposes
-     a door, using `RunDoor.ReadInput`. Capture must check the call's `_meta["claudecode/toolUseId"]`.
-     A child's tools count, but its text, model and turn end stay out of the parent conversation.
-   - For a repeated message UUID the envelope and earlier blocks must agree before any added blocks
-     count. Keep only the UUIDs of streamed text deltas to suppress repeated partials. Release
-     the turn's messages and delta IDs at its result. Keep the last result if it has a UUID. Only
-     an exact repeat can reuse that result ID. A conflicting result proves a broken launch.
-   - Treat `blocking_limit` and `five_hour_line_reached` as limited turns.
-     A result with an unknown `subtype` or `terminal_reason` still ends the turn. Report
-     `Malformed` and end it with `providerFailed` naming the unknown value.
-     The reader uses typed limit evidence and leaves wording, retries and clocks
-     outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
-3. **6c. Writing.** Built 2026-12-14 in `Daoris.Driver.Claude` and its tests. The codec writes the
-   lines. `ClaudeDriver` opens a `ClaudeRun` from `Launch` through the existing machine and streams.
-   The hand-written recordings still run without an account.
-4. **6d. Capture.** Tool built and tested with a fake on 2026-12-14. The first real capture above
-   stopped at a limit on turn one. The other probes need an account with allowance.
-   On Windows with .NET 10, Claude Code and its shell on PATH, the repository's private
-   list and a signed-in account home, the person runs
-   `dotnet run --project src/Daoris.Claude.Capture -- "<account-home>" "<model>"`
-   at the repository root. Substitute the account folder and a model the account can use.
-   Append `--dedicated-home` only when the home is set aside for this capture. Allow
-   a few minutes for seven turns, at most two minutes per turn and ten minutes overall plus cleanup.
-   Review each scrubbed recording and its report before keeping it and correcting the codec by it.
-5. **6e. Acts.** Prove the holds and the doors class by class. Check every tool in a class before
-   claiming the whole class waits.
-6. **6f. Through Hal.** Built 2026-12-14. A configured session runs through the Hal service and keeps
-   the program's exit. Hal ends its trees. Recovery records `lost` without sending a kill.
-   The person's [one-turn desktop check](#one-turn-from-the-desktop)
-   waits for an account with quota.
-7. **6g. The remaining recordings.** Outstanding seed recall, resume and interrupt cases,
-   compaction and malformed input.
+The capture tests replay every committed run and reject any `Malformed` report the driver
+emitted, including reports still queued when disposal finishes. The driver tests also check
+the first recording's reports through exit.
 
 ## Left out, and to whom
 Codex settles the late proposal of a seen act at its completion. Restricted mode comes with the other
 drivers. The runtime decides trimming and compaction in slice 9, and what to do at a limit in slice 10.
-Account setup and sign-in stay with the account work. No provider code or capture belongs to 6a.
+Account setup and sign-in stay with the account work. The first recording stopped on turn one.
+Class-wide holds, door calls, seed recall, resume, interruption, compaction and malformed input
+still need recordings.
