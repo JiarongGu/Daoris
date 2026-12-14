@@ -4,36 +4,52 @@ namespace Daoris.Driver.Claude;
 
 public sealed partial class Codec
 {
-    void Request(string id, JsonElement request)
+    void Request(JsonElement frame)
     {
-        if (state.Pending.ContainsKey(id)) throw new JsonException();
-        string? tool;
+        var id = frame.Name("request_id");
+        incoming = new(id);
+        var request = frame.GetProperty("request");
         switch (request.Name("subtype"))
         {
             case "can_use_tool":
-                tool = request.Name("tool_use_id");
+                incoming = new(id, RequestKind.Permission);
+                var tool = request.Name("tool_use_id");
                 Permission(id, tool, request.Name("tool_name"), request.GetProperty("input"));
+                incoming = incoming with { ToolUseId = tool };
                 break;
-            case "mcp_message" when request.Name("server_name") == "daoris":
-                tool = Mcp(id, request.GetProperty("message"));
+            case "mcp_message":
+                Mcp(id, request);
                 break;
             default: throw new JsonException();
         }
-        state = state with { Pending = state.Pending.Add(id, new(request, tool)) };
+        if (state.Pending.ContainsKey(id)) throw new JsonException();
+        state = state with { Pending = state.Pending.Add(id, incoming) };
     }
 
-    string? Mcp(string id, JsonElement message)
+    void Mcp(string id, JsonElement request)
     {
-        if (message.Name("jsonrpc") != "2.0") throw new JsonException();
-        var method = message.Name("method");
-        if (method == "notifications/initialized") return null;
-        if (message.GetProperty("id").ValueKind is not (JsonValueKind.String or JsonValueKind.Number)) throw new JsonException();
-        if (method is "initialize" or "tools/list" or "ping") return null;
-        if (method != "tools/call") throw new JsonException();
+        incoming = new(id, RequestKind.UnsupportedMcp);
+        var message = request.GetProperty("message");
+        if (message.TryGetProperty("id", out var rpc) && rpc.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+            incoming = incoming with { RpcId = rpc };
+        var kind = message.Name("method") switch
+        {
+            "initialize" => RequestKind.Initialize,
+            "notifications/initialized" => RequestKind.Initialized,
+            "ping" => RequestKind.Ping,
+            "tools/list" => RequestKind.ListTools,
+            "tools/call" => RequestKind.CallTool,
+            _ => throw new JsonException()
+        };
+        incoming = incoming with { Kind = kind };
+        if (request.Name("server_name") != "daoris" || message.Name("jsonrpc") != "2.0") throw new JsonException();
+        if (kind == RequestKind.Initialized && rpc.ValueKind == JsonValueKind.Undefined) return;
+        if (incoming.RpcId is null || kind == RequestKind.Initialized) throw new JsonException();
+        if (kind != RequestKind.CallTool) return;
         var call = message.GetProperty("params");
         var tool = call.GetProperty("_meta").Name("claudecode/toolUseId");
         Door(id, tool, call.Name("name"), call.GetProperty("arguments"));
-        return tool;
+        incoming = incoming with { ToolUseId = tool };
     }
 
     void Response(JsonElement response)

@@ -29,6 +29,11 @@ public class CodecTests
         Check = read => Assert.Equal(Turning, read.State)
     };
 
+    static Line Refuse(string source, string wire, string id = "q") => new(source, wire, new Malformed(wire))
+    {
+        Check = read => Assert.True(read.State.Pending[id] is { MustRefuse: true, ToolUseId: null })
+    };
+
     static readonly Protocol Opening = new(2);
     static readonly Protocol Turning = Opening with { SessionId = "s", Turn = 7 };
     static readonly Ran Model = new("claude", null, "m", null);
@@ -120,7 +125,7 @@ public class CodecTests
         ]);
         yield return ("MCP setup", Opening, [
             new(Inferred + Query + "1059", """{"type":"control_request","request_id":"list","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":1,"method":"tools/list"}}}""")
-                { Check = read => Assert.Null(read.State.Pending["list"].ToolUseId) }
+                { Check = read => Assert.True(read.State.Pending["list"] is { Kind: RequestKind.ListTools, RpcId: { } rpc, MustRefuse: false, ToolUseId: null } && rpc.GetInt32() == 1) }
         ]);
 
         var offers = Turning.Offers.Add("one", 12).Add("two", 14);
@@ -182,10 +187,15 @@ public class CodecTests
 
         yield return ("broken", Turning, [Bad(Docs + "headless", "{?")]);
         yield return ("type", Turning, [Bad(Parser + "397", """{"type":"future"}""")]);
-        yield return ("request", Turning, [Bad(Query + "982", """{"type":"control_request","request_id":"x","request":{"subtype":"future"}}""")]);
+        yield return ("request", Turning, [Refuse(Query + "982", """{"type":"control_request","request_id":"x","request":{"subtype":"future"}}""", "x")]);
+        yield return ("unsupported hook", Running, [Refuse(Query + "1000-1010", """{"type":"control_request","request_id":"q","request":{"subtype":"hook_callback"}}""")]);
+        yield return ("repeat ask", Running, [new(Ask, ask, write), Refuse(Query + "1000", ask.Replace("\"q\"", "\"r\""), "r")]);
+        yield return ("absent door", Running, [Refuse(Query + "1071-1088", call)]);
+        yield return ("missing meta", Running with { Doors = doors }, [Refuse(Inferred + Query + "1083", call.Replace("_meta", "missing"))]);
+        yield return ("cancel notification", Opening, [Refuse(Query + "976-980", """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","method":"notifications/cancelled"}}}""")]);
         yield return ("response", Turning, [Bad(Types + "3290", """{"type":"control_response","response":{"subtype":"future","request_id":"x"}}""")]);
         yield return ("atomic", Turning, [Bad(Parser + "168", """{"type":"assistant","uuid":"t","message":{"model":"m","content":[{"type":"tool_use","name":"Read","id":"a","input":{}},{"type":"text","text":1}]}}""")]);
-        yield return ("bad control", Turning, [Bad(Ask, """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","input":{}}}""")]);
+        yield return ("bad control", Turning, [Refuse(Ask, """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","input":{}}}""")]);
         yield return ("orphan", Turning, [Bad(Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"?"}]}}""")]);
         yield return ("unknown end", Turning, [Bad(Result, """{"type":"result","subtype":"success","is_error":false,"terminal_reason":"future"}""")]);
         yield return ("bad time", Turning, [Bad(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":9223372036854775807}}""")]);
@@ -228,7 +238,7 @@ public class CodecTests
         const string moved = """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"a","input":{"file_path":"elsewhere"}}}""";
         yield return ("conflicting uses", Running, [
             new(Tool, uses),
-            new(Inferred + Ask, moved, new Malformed(moved)) { Check = read => Assert.Empty(read.State.Pending) },
+            Refuse(Inferred + Ask, moved.Replace("\"q\"", "\"r\""), "r"),
             new(Inferred + Tool, collision, new Malformed(collision)),
             new(Ask, ask, write),
             new(Done, results, new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), new ActDone(A, "written"))

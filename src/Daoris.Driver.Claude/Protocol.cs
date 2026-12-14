@@ -5,7 +5,9 @@ using Daoris.Runtime;
 namespace Daoris.Driver.Claude;
 
 public enum Control { Initialize, Interrupt, ContextUsage }
-public sealed record Request(JsonElement Body, string? ToolUseId);
+public enum RequestKind { Permission, Initialize, Initialized, Ping, ListTools, CallTool, UnsupportedMcp, Unsupported }
+public sealed record Request(string Id, RequestKind Kind = RequestKind.Unsupported, JsonElement? RpcId = null,
+    string? ToolUseId = null, bool MustRefuse = false);
 public sealed record Reply(string RequestId, JsonElement Body, string? Error);
 public sealed record ToolUse(string Name, JsonElement Input)
 {
@@ -34,4 +36,4 @@ public sealed record Protocol(int Run)
     internal bool Ended { get; init; }
 }
 
-public sealed record Reading(Protocol State, ImmutableArray<Report> Reports, Reply? Reply = null);
+public sealed record Reading(Protocol State, ImmutableArray<Report> Reports, Reply? Reply = null, Request? Request = null);

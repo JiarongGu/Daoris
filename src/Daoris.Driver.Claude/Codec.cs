@@ -11,6 +11,7 @@ public sealed partial class Codec
     Protocol state;
     readonly ImmutableArray<Report>.Builder reports = ImmutableArray.CreateBuilder<Report>();
     Reply? reply;
+    Request? incoming;
 
     Codec(Protocol before) => state = before;
 
@@ -19,21 +20,25 @@ public sealed partial class Codec
         if (state.Ended) return new(state, []);
         if (line is null)
             return new(new Protocol(state.Run) { Ended = true }, [new RunEnded("end of stream")]);
+        var codec = new Codec(state);
         try
         {
-            var codec = new Codec(state);
             codec.Envelope(JsonElement.Parse(line), line);
-            return new(codec.state, codec.reports.ToImmutable(), codec.reply);
+            return new(codec.state, codec.reports.ToImmutable(), codec.reply, codec.incoming);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {
-            return new(state, [new Malformed(line)]);
+            var refusal = codec.incoming is { } request ? request with { MustRefuse = true, ToolUseId = null } : null;
+            if (refusal != null && !state.Pending.ContainsKey(refusal.Id))
+                state = state with { Pending = state.Pending.Add(refusal.Id, refusal) };
+            return new(state, [new Malformed(line)], Request: refusal);
         }
     }
 
     void Envelope(JsonElement frame, string line)
     {
         var type = frame.Name("type");
+        if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
         if (frame.Optional("session_id") is { } session && state.SessionId is { } mark && mark != session)
             throw new JsonException();
@@ -56,7 +61,7 @@ public sealed partial class Codec
             case "user": User(frame.GetProperty("message").GetProperty("content"), parent, skip); break;
             case "result": if (parent is null) Finish(frame); break;
             case "rate_limit_event": Rate(frame.GetProperty("rate_limit_info")); break;
-            case "control_request": Request(frame.Name("request_id"), frame.GetProperty("request")); break;
+            case "control_request": break;
             case "control_cancel_request": state = state with { Pending = state.Pending.Remove(frame.Name("request_id")) }; break;
             case "control_response": Response(frame.GetProperty("response")); break;
             case "command_lifecycle": Lifecycle(frame.Name("command_uuid"), frame.Name("state")); break;

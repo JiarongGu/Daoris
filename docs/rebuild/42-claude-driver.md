@@ -72,7 +72,8 @@ confirm each. A message the turn missed goes to the next turn.
 Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with
 `hand_back(result)`. Try a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control
 requests. A call becomes a door proposal. The driver waits for `Result` and returns the answer, including
-a refusal, through the server. The service behind the door does the work.
+a refusal, through the server. The service behind the door does the work. In 6c the launch allows
+`mcp__daoris__*` to answer a door's own `can_use_tool`. Only the MCP call asks Daoris for the act.
 
 ## The recordings and the contract
 Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,
@@ -95,7 +96,10 @@ Each lands alone.
    passes the suite. The life can take a stop while the driver is opening.
 2. **6b. Reading.** Built 2026-12-14 in `Daoris.Driver.Claude`. `Codec.Read` takes a `Protocol` and one
    stdout line (`null` at end). The run supplies the turn number, offered doors, message UUIDs and control
-   requests awaiting replies. A read gives back the next state, ordered reports and any control reply.
+   requests awaiting replies. A read gives back the next state, ordered reports and any control reply
+   or incoming request. A malformed request with an id still needs an error answer. The reader keeps
+   its kind and JSON-RPC id for 6c. A repeated live request id leaves its first owner in place and
+   returns the second refusal on the read.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
    and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
    - Only `system/init` gives the mark. The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
