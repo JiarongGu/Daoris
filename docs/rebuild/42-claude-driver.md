@@ -361,8 +361,8 @@ Keep protocol fields and the probe's words,
 replace working and account paths by `$work` and `$home`, and discard account metadata,
 free prose and diagnostic contents. Scrub in memory with a field allow-list. Keep lifecycle
 `state` and `command_uuid`, context counts and tool isolation in their wire contexts. Report
-each distinct field name removed, including nested fields, without its value. Check the names
-as identifiers before reporting them. Run Doctrine's shapes and the expressions
+removed schema keys by name, including nested fields in a malformed envelope. Use `[unknown]`
+for all other keys because a key can itself be a login. Run Doctrine's shapes and the expressions
 in the list declared by `daoris.json` over the fields and the finished JSON before writing either
 run. A remaining match names the field and withholds both runs. Review the file before committing.
 The capture tests play committed recordings through the driver with `Replay`. The driver tests

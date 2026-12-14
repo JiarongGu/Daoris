@@ -105,13 +105,17 @@ public sealed class CaptureTests : IDisposable
         Assert.Contains("request_id", Assert.Single(data.Report));
     }
 
-    [Fact]
-    public void A_private_key_cannot_enter_the_dropped_field_report()
+    [Theory]
+    [InlineData("""{"planted-login":{"account_id":"secret"}}""")]
+    [InlineData("""{"a/b @c":{"account_id":"secret"}}""")]
+    [InlineData("""[{"account_id":{"private-canary":"secret"}}]""")]
+    public void Dropped_keys_are_anonymous_except_for_known_fields_even_in_a_malformed_envelope(string wire)
     {
         var scrub = new Scrub("/work", "/account", s => s.Contains(Private));
-        var line = new Line(Side.Out, $$"""{"{{Private}}":"secret"}""", "sample");
-        var error = Assert.Throws<InvalidDataException>(() => scrub.Clean(new([new("test", [line])], [], true)));
-        Assert.DoesNotContain(Private, error.Message);
+        var line = new Line(Side.Out, wire, "sample");
+        var (data, _) = scrub.Clean(new([new("test", [line])], [], true));
+        Assert.Equal("Dropped fields [unknown], account_id", Assert.Single(data.Report));
+        Assert.Equal(wire.StartsWith('[') ? "[malformed]" : "{}", data.Runs[0].Lines[0].Wire);
     }
 
     internal static async Task Play(Recording tape, CancellationToken ct)

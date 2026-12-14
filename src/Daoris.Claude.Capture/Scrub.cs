@@ -54,24 +54,27 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
     {
         if (line.Side == Side.Exit) return line;
         if (line.Side == Side.Error) return line with { Wire = "[diagnostic]" };
-        JsonObject? frame;
-        try { frame = JsonNode.Parse(line.Wire) as JsonObject; }
-        catch (JsonException) { frame = null; }
-        if (frame == null) return line with { Wire = "[malformed]" };
+        JsonNode? node;
+        try { node = JsonNode.Parse(line.Wire); }
+        catch (JsonException) { node = null; }
+        if (node is not JsonObject frame)
+        {
+            NoteDropped(node);
+            return line with { Wire = "[malformed]" };
+        }
         if (line.Side == Side.Out || frame["response"]?["response"]?["updatedInput"] != null)
             Filter(frame, line.Source, "");
         Scan(frame, line.Source);
         return line with { Wire = frame.ToJsonString() };
     }
 
-    void NoteDropped(JsonNode? node)
+    void NoteDropped(JsonNode? node, string? key = null)
     {
+        if (key != null)
+            dropped.Add(Fields.Contains(key) || key is "account" or "displayName" or "email" or "user_name" or "account_id"
+                or "accessToken" or "commands" or "capabilities" or "clientInfo" or "version" ? key : "[unknown]");
         if (node is JsonObject obj)
-            foreach (var (name, value) in obj)
-            {
-                dropped.Add(Identifier(name, "dropped field"));
-                NoteDropped(value);
-            }
+            foreach (var (name, value) in obj) NoteDropped(value, name);
         else if (node is JsonArray array)
             foreach (var item in array) NoteDropped(item);
     }
@@ -94,8 +97,7 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
                     || name == "name" && !tool && key != "params"
                     || name == "id" && !tool && key != "message" && !obj.ContainsKey("jsonrpc"))
                 {
-                    dropped.Add(Identifier(name, "dropped field"));
-                    NoteDropped(child);
+                    NoteDropped(child, name);
                     obj.Remove(name);
                 }
                 else if (child != null) Filter(child, field + "." + name, name);
