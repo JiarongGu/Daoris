@@ -235,6 +235,25 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_second_turn_inside_the_park_window_outlives_the_first_turns_timer()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false);
+        var policy = new Policy(1, Rig.Ending) { Park = Rig.Ending * 2 };
+        await using var rig = await Rig.Open(policy, driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Call(Interrupt, id);
+        var due = rig.Record().Single(Rig.Written(RuntimeService.Park, id)).Message.Due!.Value;
+        rig.Clock.Now += policy.Park / 2;
+        var say = await rig.Call(Say, id, "again");
+        await rig.Until(m => m.Seq > say.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        rig.Clock.Now = due;
+        await rig.Window.SendAdmittedAsync(new Message(Reset, id) { About = Consumer(rig, id), Body = "ready" });
+        await Ran(rig, id, 3);
+        Assert.Single(driver.Starts);
+    }
+
+    [Fact]
     public async Task Closing_a_deaf_run_keeps_the_askers_consumer_until_the_question_wakes_it()
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
