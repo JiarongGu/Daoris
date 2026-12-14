@@ -103,7 +103,8 @@ and turn accepts the text `continue` as a reset entry. A late or repeated wake i
 kernel's open ends the old consumer's timers. Recovery prepares a listening attempt even
 without queues and re-arms the wait in the new consumer's opening unit at the recorded `next`.
 Once a reset or message is waiting for admission, recovery already has its input and sends
-no replacement timer. Withdrawal during a wait clears the question's take in the fold.
+no replacement timer. Withdrawal clears the question's take. If the limited turn was answering
+that question, withdrawal ends an unspent wait. A wake already accepted for admission still runs.
 
 ## Moving and measuring (10c)
 

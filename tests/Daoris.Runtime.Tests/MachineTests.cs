@@ -326,6 +326,36 @@ public sealed class MachineTests
         if (after is not null) Assert.Equal(Enumerable.Range(1, after.Entries.Count), after.Entries.Select(e => e.N));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Entry.Message)]
+    [InlineData(Entry.Reset)]
+    public void Withdrawing_a_parked_question_ends_an_unspent_wait_but_keeps_an_accepted_wake(string? wake)
+    {
+        var s = new Session("s") { State = WaitingOnPerson, Resident = true, Run = 1 };
+        s = Machine.On(s, null, new Input.Offer("check"), take: WorkTake.Direct).After(s);
+        s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("limited")), take: WorkTake.Direct).After(s);
+        s = Session.Fold(s, new SessionFact.RunClosed("s", 1, "parked"));
+        var reset = new Input.Reset(1, 1, "continue");
+        if (wake is not null)
+        {
+            s = Machine.On(s, null, wake == Entry.Reset ? reset : new Verb.Say("now"), attached: true, take: WorkTake.Direct).After(s);
+            if (wake == Entry.Message) s = Machine.On(s, null, new Input.Wake(), take: WorkTake.Direct).After(s);
+            Assert.Equal(Starting, s.State);
+        }
+        var lost = Machine.On(s, null, new Input.Withdrawn(), take: WorkTake.Lost);
+        s = lost.After(s);
+        Assert.Null(s.TakenQuestion);
+        if (wake is null) Assert.Null(s.Wait);
+        else
+        {
+            Assert.Contains(new Do.Notify(), lost.Then);
+            Assert.Equal(wake, s.NextInput?.Kind);
+            Assert.Contains(new Do.Admit(), Machine.On(s, null, new Input.Wake()).Then);
+        }
+        Assert.Empty(Machine.On(s, null, reset).Written);
+    }
+
     [Fact]
     public void Losing_the_work_reply_retries_the_stop_without_the_take()
     {

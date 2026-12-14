@@ -132,6 +132,6 @@ public static partial class Machine
             if (end.Reason == "limited") return AtLimit(after, facts, Answered(held is Verb.Interrupt), (Input.FromRun)input);
         }
         return Write(s, facts, withdrawn ? WaitingOnPerson : Starting,
-            [.. Answered(held is Verb.Interrupt), new Do.Close(), .. withdrawn ? Withdraw(s) : [new Do.Open()]]);
+            [.. Answered(held is Verb.Interrupt), new Do.Close(), withdrawn ? new Do.Leave() : new Do.Open()]);
     }
 }

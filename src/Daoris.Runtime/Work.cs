@@ -44,16 +44,17 @@ public static partial class Machine
             if (s.Ended || s.State == Stopped) return Nothing;
             var step = s.Wait is not null && s.State == WaitingOnPerson ? new Step([LostQuestion(s)], [])
                 : s.Summarising ? Summary(s, held, lost, budget)!
-                : !s.Turning ? Moved(s, WaitingOnPerson, [new Do.Close(), .. Withdraw(s)])
+                : !s.Turning ? Moved(s, WaitingOnPerson, new Do.Close(), new Do.Leave())
                 : lost.BeforeTurn ? Then(s, held, MarkInterrupt(s.EndTurn("interrupted"), held, withdrawn: true), budget: budget)
                 : held is Verb.Interrupt ? Nothing : new Step([], [new Do.Interrupt(s.Turn)]);
+            if (!s.Turning || s.Summarising) step = AfterWithdrawal(s, step);
             return take == WorkTake.None ? step : step with { Then = [new Do.GiveBack(), .. step.Then] };
         }
         if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
             input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion is not null && take == WorkTake.None) };
         var decided = Decide(s, held, input, midTurn, attached, budget);
         if (input is Input.Prepared && s.Wait is not null && s.Listening && s.TakenQuestion is not null && take == WorkTake.None)
-            return decided with { Written = decided.Written.Add(LostQuestion(s)) };
+            return AfterWithdrawal(s, decided with { Written = decided.Written.Add(LostQuestion(s)) });
         return FinishTake(s, take, decided);
     }
 
@@ -71,7 +72,8 @@ public static partial class Machine
         return decided with { Then = [finish, .. decided.Then] };
     }
 
-    static Do[] Withdraw(Session s) => s.Waiting.Count > 1 ? [new Do.Leave(), new Do.Notify()] : [new Do.Leave()];
+    static Step AfterWithdrawal(Session s, Step step) => step.After(s).NextInput is null
+        ? step : step with { Then = step.Then.Add(new Do.Notify()) };
 
     static Step Wake(Session s, Entry input, WindowBudget? budget, WorkItem? work = null)
     {
