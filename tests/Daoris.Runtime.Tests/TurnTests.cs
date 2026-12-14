@@ -87,6 +87,8 @@ public sealed class TurnTests
         sink.Report(new Report.ProviderCompacted());
         sink.Report(new Report.LimitHit(Resets: rig.Clock.Now));
         sink.Report(new Report.Usage(30, 9));
+        await rig.Until(Rig.Written(Used, id));
+        Assert.Null(rig.Service.Accounts.GetValueOrDefault((Rig.Provider, null))?.LimitedUntil);
         sink.Report(new Report.RunEnded("died", 12, ["last"]));
         await rig.Until(Rig.Became(id, SessionState.Failed));
 
@@ -97,6 +99,7 @@ public sealed class TurnTests
         Assert.Equal(1, Fact("context.compacted@1").GetProperty("run").GetInt32());
         Assert.Equal(rig.Clock.Now, Fact("account.limited@1").GetProperty("resets").GetDateTimeOffset());
         Assert.Equal(9, Fact(Used).GetProperty("usage").GetProperty("output").GetInt32());
+        Assert.Null(again.Service.Accounts[(Rig.Provider, null)].LimitedUntil);
         var closed = Fact(RunClosed);
         Assert.Equal((12, "last"), (closed.GetProperty("exit").GetInt32(), closed.GetProperty("lastLines")[0].GetString()));
     }

@@ -34,13 +34,9 @@ public sealed partial class RuntimeService
 
     void Measure(Session? before, Session session, SessionFact fact)
     {
-        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.Limited or SessionFact.TurnEnded { Reason: "limited" })) return;
+        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded { Reason: "limited" })) return;
         if (session.Runs.LastOrDefault() is not { } run) return;
-        var key = (run.Provider, fact switch
-        {
-            SessionFact.Limited or SessionFact.TurnEnded => session.Limit?.Account,
-            _ => run.Cast.Account,
-        });
+        var key = (run.Provider, fact is SessionFact.TurnEnded ? session.Limit?.Account : run.Cast.Account);
         var account = accounts.GetValueOrDefault(key) ?? new AccountUsage();
         switch (fact)
         {
@@ -51,9 +47,6 @@ public sealed partial class RuntimeService
                 break;
             case SessionFact.AccountUsed reading:
                 account = account with { Quota = reading.Quota };
-                break;
-            case SessionFact.Limited { Resets: { } until } hit:
-                account = account.Limited(run.Cast.Model, hit.Family, new(until, until.AddSeconds(5)));
                 break;
             case SessionFact.TurnEnded { LimitedAt: { } at }:
                 var wait = session.Limit!.Wait(session.Id, at);

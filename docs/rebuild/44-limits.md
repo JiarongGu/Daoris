@@ -81,10 +81,8 @@ permission to move at that reset leaves the wake on the current cast.
 
 ## Hold and wake once
 
-Fold `account.limited` with the open run's provider and whether it is a summary. A missing account
-takes the run's cast account. Count consecutive limited turns by provider, account and reported
-model family, once per end even with several reports. A summary-only limit does not move the
-work attempt.
+Keep `account.limited` on the turn with the open run's provider and whether it is a summary.
+A missing account takes the run's cast account. A summary-only limit does not move the work attempt.
 Decide at the turn's `limited` end, after stop and hand-back have had precedence.
 Any other turn end clears the limit.
 A provider exiting just after the limit is an expected close. It spends no death retry. If a wake
@@ -116,6 +114,7 @@ work, wait or queues releases the consumer the wait kept.
 
 ## Moving and measuring (10c)
 
+Only a committed `limited` end spends an account, once per turn even with several reports.
 Only the `account` and `agent` steps of `onLimit` exclude spent accounts when checking a
 candidate's provider and model with explain. Ordinary starts, retries and recovery send no
 exclusions. Configuration keeps no usage state. With no eligible account the policy goes on.
