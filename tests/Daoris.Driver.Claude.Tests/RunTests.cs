@@ -268,6 +268,7 @@ public sealed class RunTests : IRunSink
     [InlineData("WebSearch", ActClass.Fetch, Catch.Seen)]
     [InlineData("ListAgents", ActClass.Other, Catch.Seen)]
     [InlineData("ListPeers", ActClass.Other, Catch.Seen)]
+    [InlineData("McpTaskCheck", ActClass.Other, Catch.Seen)]
     [InlineData("DesignSync", ActClass.Write, Catch.Decided)]
     [InlineData("PublishPlugin", ActClass.Write, Catch.Decided)]
     [InlineData("PushNotification", ActClass.Write, Catch.Decided)]

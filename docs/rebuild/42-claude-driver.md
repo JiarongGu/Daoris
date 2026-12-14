@@ -79,7 +79,7 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
   Pass no channel or remote control flags.
 
 ### Exclusions
-Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags) for these four reasons.
+Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags) for these three reasons only.
 
 - Only the runtime starts a turn. Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`,
   `RemoteTrigger` and `Workflow`.
@@ -87,7 +87,6 @@ Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flag
   through the environment.
 - The runtime gives the agent its place. Remove `EnterWorktree`, `ExitWorktree` and
   `Agent(isolation:worktree)`. Keep the helper in that place.
-- The server offers no MCP task capability. Remove `McpTaskCheck` because it has no task to check.
 
 ### Keep the runtime the only source of turns
 The launch sets these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
@@ -124,7 +123,7 @@ The launch sets these [environment variables](https://code.claude.com/docs/en/en
 ### The 28 tools at the first init
 Line 12 gives the spellings. Classes belong to the card. The [tools reference](https://code.claude.com/docs/en/tools-reference)
 describes the built-ins. The three names marked with an asterisk are absent from its table. Their treatment is inferred
-from the related features and the limited work this run offers. The inventory proves presence alone.
+from the related features. The inventory proves presence alone.
 
 | Tool on the wire | Class | Current launch and reason |
 |---|---|---|
@@ -138,7 +137,7 @@ from the related features and the limited work this run offers. The inventory pr
 | ExitWorktree | other | Disallow. Leaving or removing a copy belongs to Daoris. |
 | Glob, Grep, Read | read | Seen. The launch adds no folder restriction on reads. |
 | ListAgents | other | Seen, as is the spelling `ListPeers`. Listing sessions only reads and cannot wake a recipient. |
-| [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Disallow. The one SDK server offers no asynchronous tasks to check. |
+| [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Seen. Check the state of an MCP task without starting a turn, waking a session or changing place. |
 | [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | write | Ask. Distribute a plugin outside the session. |
 | PushNotification | write | Ask. Notify the owner on another device. |
 | ReportFindings | other | Seen. Report structured review findings in the session. |
@@ -164,7 +163,7 @@ in the first inventory so the original run can replay. An unasked shell or web a
 as seen if reported.
 
 The first recording excluded only the six turn starters. Its ask list named the three file tools and
-both shells. Replay checks the five added exclusions and seven added asks against that launch. The other
+both shells. Replay checks the four added exclusions and seven added asks against that launch. The other
 arguments must agree apart from a fresh session UUID. The new settings still need a real capture.
 
 ### The process

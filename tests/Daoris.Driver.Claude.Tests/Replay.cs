@@ -38,7 +38,7 @@ sealed class Replay(Recording recording) : IMachine
     public static void CheckTools(string[] args)
     {
         static string Option(string[] argv, string flag) => argv[Array.IndexOf(argv, flag) + 1];
-        string[] excluded = [.. Recordings.TurnStarters, "SendMessage", "EnterWorktree", "ExitWorktree", "Agent(isolation:worktree)", "McpTaskCheck"];
+        string[] excluded = [.. Recordings.TurnStarters, "SendMessage", "EnterWorktree", "ExitWorktree", "Agent(isolation:worktree)"];
         Assert.Equivalent(excluded, Option(args, "--disallowedTools").Split(','), strict: true);
         var expected = JsonNode.Parse(Option(Recordings.FirstLimit.Arguments, "--settings"))!;
         var actual = JsonNode.Parse(Option(args, "--settings"))!;

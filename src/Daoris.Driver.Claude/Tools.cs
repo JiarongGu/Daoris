@@ -13,7 +13,7 @@ public sealed partial class Codec
         "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide", "Artifact", "SendUserFile", "ClaudeDesign"];
     internal static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
     internal static readonly ImmutableArray<string> TurnStarters = ["Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow"];
-    internal static readonly ImmutableArray<string> Unavailable = ["SendMessage", "EnterWorktree", "ExitWorktree", "McpTaskCheck"];
+    internal static readonly ImmutableArray<string> Unavailable = ["SendMessage", "EnterWorktree", "ExitWorktree"];
 
     static bool StartsTurn(string name) => name == "ProposeGoal" || TurnStarters.Contains(name);
 
@@ -27,7 +27,7 @@ public sealed partial class Codec
         _ when Unavailable.Contains(name) => ActClass.Other,
         "AskUserQuestion" or "CronDelete" or "CronList"
             or "EndConversation" or "EnterPlanMode" or "ExitPlanMode"
-            or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "OfferChromeSetup" or "Projects"
+            or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "McpTaskCheck" or "OfferChromeSetup" or "Projects"
             or "propose_skills" or "ReadMcpResourceDirTool" or "ReadMcpResourceTool"
             or "ReadNotifications" or "ReportFindings" or "SendFeedback"
             or "SendUserMessage"
