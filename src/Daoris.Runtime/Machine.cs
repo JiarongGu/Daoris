@@ -105,7 +105,6 @@ public static partial class Machine
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached),
-        ({ } at, SessionFact) => Recover(at),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
         ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
@@ -254,7 +253,7 @@ public static partial class Machine
         var settling = s.Inactive && held is not Verb.Resume;
         var state = settling ? s.State : s.Listening ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
         return Write(s, [opened, .. FirstEntries(s)], state,
-            [.. Answered(held is Verb.Resume), .. s.Open.Values.Where(a => a.Child is null).OrderBy(a => a.Seq).Select(a => new Do.Publish(a.Intent)),
+            [.. Answered(held is Verb.Resume), .. s.PendingActs.OrderBy(a => a.Seq).Select(a => new Do.Publish(a.Intent)),
                 .. settling ? [] : s.Questions.Keys.Select(q => new Do.Ask(q)),
                 .. s.Listening || s.Busy ? [] : new Do[] { new Do.Admit() }]);
     }
@@ -297,7 +296,7 @@ public static partial class Machine
         var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
         Do[] then = s.Receives(act) ? [new Do.Result(act, end, text)]
-            : recovery && s.State is Starting or Queued && s.Open.Values.Count(a => a.Child is null) == 1 ? [new Do.Admit()] : [];
+            : recovery && s.State is Starting or Queued && s.PendingActs.Count() == 1 ? [new Do.Admit()] : [];
         if (recovery && answer.Reply is null) return Settled(s, held, Cut(s, act), then);
         if (end == ActEnd.Done && open.Intent.Door == Session.HelperStart)
         {

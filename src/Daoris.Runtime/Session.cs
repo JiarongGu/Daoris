@@ -21,7 +21,7 @@ public sealed record Session(string Id)
     public Parent? Parent { get; init; }
     internal long RequestedAt { get; init; }
     internal (SessionFact.Closed Fact, long Seq)? Close { get; init; }
-    internal bool Ended => Close is not null || State is SessionState.Done or SessionState.Failed;
+    internal bool Ended => State is SessionState.Done or SessionState.Failed;
     internal bool Inactive => Ended || State == SessionState.Stopped;
     public int Attempt { get; init; }
     public long Consumer { get; init; }
@@ -53,7 +53,8 @@ public sealed record Session(string Id)
     internal string LastText { get; init; } = "";
     internal string? EndReason { get; init; }
     internal bool HeldByPerson { get; init; }
-    internal bool Busy => Open.Values.Any(a => a.Child is null);
+    internal IEnumerable<OpenAct> PendingActs => Open.Values.Where(a => a.Child is null);
+    internal bool Busy => PendingActs.Any();
     internal bool HasChildren => Open.Values.Any(a => a.Child is not null);
     internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && Offered.IsEmpty;
     internal bool Parkable => Idle && Resident && Waiting.IsEmpty;

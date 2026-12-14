@@ -11,29 +11,22 @@ public sealed partial class RuntimeService
         Request = i.Door is not null, Deadline = i.Door is null ? null : clock.GetUtcNow() + leases.Runtime,
     };
 
-    async Task<SessionFact[]> StageAsync(Unit unit, Machine.Step step)
+    sealed class FactRefused(string why) : InvalidOperationException(why);
+
+    async Task<int> WriteAsync(Machine.Step step, Func<Unit, bool>? append = null)
     {
+        using var unit = handle.BeginUnit();
         var facts = step.Written.ToArray();
         for (var i = 0; i < facts.Length; i++)
         {
             facts[i] = await Kept(facts[i]).ConfigureAwait(false);
             unit.Send(facts[i].ToMessage());
         }
-        return facts;
-    }
-
-    async Task<int> CommitAsync(Unit unit, SessionFact[] facts, Read? start = null)
-    {
+        if (append?.Invoke(unit) != true && facts.Length == 0) return -1;
         var results = await unit.CommitAsync().ConfigureAwait(false);
         var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
-        if (refused >= 0)
-        {
-            if (refused >= facts.Length) return refused;
-            var why = $"{facts[refused].Kind} was refused: {results[refused].Reason}";
-            if (start is null) throw new InvalidOperationException(why);
-            await handle.Acknowledge(start.Receipt, Refusal(start.Message.Message, why)).ConfigureAwait(false);
-            return refused;
-        }
+        if (refused >= facts.Length) return refused;
+        if (refused >= 0) throw new FactRefused($"{facts[refused].Kind} was refused: {results[refused].Reason}");
         lock (gate)
             for (var i = 0; i < facts.Length; i++) Fold(facts[i], results[i].Seq);
         foreach (var close in facts.OfType<SessionFact.Closed>())
@@ -42,26 +35,14 @@ public sealed partial class RuntimeService
         return -1;
     }
 
-    async Task<bool> WriteAsync(Machine.Step step, Read? read = null)
-    {
-        if (step.Written.IsEmpty) return true;
-        using var unit = handle.BeginUnit();
-        var facts = await StageAsync(unit, step).ConfigureAwait(false);
-        var id = facts[0].Session;
-        if (read is not null) unit.Acknowledge(read.Receipt, new Message(Started, id) { Attrs = Attrs.None.With("session", id) });
-        return await CommitAsync(unit, facts, read).ConfigureAwait(false) < 0;
-    }
-
     async Task ApplyAsync(Session s, Life life, Machine.Step step, object? input, Read? read)
     {
         var agent = life.Agent;
-        while (true)
+        int verb = -1, work = -1, wake = -1, notice = -1, start = -1;
+        var calls = new Dictionary<int, (Do Action, Task<Input> Answer)>();
+        bool Append(Unit unit)
         {
-            using var unit = handle.BeginUnit();
-            var facts = await StageAsync(unit, step).ConfigureAwait(false);
-            var notice = read is { Request: false } ? unit.Acknowledge(read.Receipt, by: agent) : -1;
-            int verb = -1, work = -1;
-            var calls = new Dictionary<int, (Do Action, Task<Answer> Answer, Func<Answer, Input> Read)>();
+            if (read is { Request: false }) notice = unit.Acknowledge(read.Receipt, by: agent);
             foreach (var action in step.Then)
                 switch (action)
                 {
@@ -81,46 +62,48 @@ public sealed partial class RuntimeService
                         break;
                     case Do.Notify:
                     case Do.Release { Drain: true } when life.Reading is { IsCompleted: false }:
-                        unit.Send(new Message(WorkReady, s.Id) { About = agent!.Consumer });
+                        wake = unit.Send(new Message(WorkReady, s.Id) { About = agent!.Consumer });
                         break;
                     case Do.Publish p:
                         var act = Publication(p.Intent);
                         var call = unit.Call(act, agent, p.Index, act.Request ? life.Token : life.Current!.Token);
-                        calls.Add(call.Index, (p, call.Answer, a => new Input.Published(p.Intent.Act, a, p.Index is null)));
+                        async Task<Input> Published() => new Input.Published(p.Intent.Act, await call.Answer.ConfigureAwait(false), p.Index is null);
+                        calls.Add(call.Index, (p, Published()));
                         break;
                     case Do.Send q:
                         var request = unit.Call(q.Route.Request, agent, cancel: life.Token);
-                        calls.Add(request.Index, (q, request.Answer, a => Question.Answered(q.Route.Question, a)));
+                        async Task<Input> Reply() => Question.Answered(q.Route.Question, await request.Answer.ConfigureAwait(false));
+                        calls.Add(request.Index, (q, Reply()));
                         break;
                 }
-            var answering = verb >= 0;
-            if (!answering && input is Verb && life.InHand?.Read is { Started: false } held)
-                verb = unit.Start(held.Receipt);
+            if (verb < 0 && input is Verb && life.InHand?.Read is { Started: false } held)
+                start = unit.Start(held.Receipt);
             if (!s.Parkable && step.After(s) is { Parkable: true } idle)
-                unit.Send(new Message(Park, s.Id)
+                wake = unit.Send(new Message(Park, s.Id)
                 {
                     About = idle.Consumer, Due = clock.GetUtcNow() + policy.Park, Body = JsonSerializer.Serialize(new Input.Park(idle.Run, idle.Turn)),
                 });
 
-            var refused = await CommitAsync(unit, facts).ConfigureAwait(false);
-            if (calls.TryGetValue(refused, out var failed))
-            {
-                var answer = await failed.Answer.ConfigureAwait(false);
-                step = step.Resolved(s, failed.Action, failed.Read(answer));
-                continue;
-            }
-            if (refused < 0 ? answering : refused == verb) life.Answered()!.Renewal.Dispose();
-            if (refused >= 0)
-            {
-                if (refused == work) life.EndWork();
-                else if (refused != notice && refused != verb) throw new InvalidOperationException("the session's wake was refused");
-                if (Machine.Retry(input) is { } retry) await StepAsync(s.Id, life, retry).ConfigureAwait(false);
-                return;
-            }
-            foreach (var (_, answer, receive) in calls.Values) _ = life.AwaitAsync(agent!, answer, receive);
-            if (facts.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
-            foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
+            return notice >= 0 || verb >= 0 || start >= 0 || work >= 0 || wake >= 0 || calls.Count > 0;
+        }
+
+        var refused = await WriteAsync(step, Append).ConfigureAwait(false);
+        if (calls.TryGetValue(refused, out var failed))
+        {
+            var resolved = step.Resolved(s, failed.Action, await failed.Answer.ConfigureAwait(false));
+            await ApplyAsync(s, life, resolved, input, read).ConfigureAwait(false);
             return;
         }
+        if (refused < 0 ? verb >= 0 : refused == verb || refused == start) life.Answered()!.Renewal.Dispose();
+        if (refused >= 0)
+        {
+            if (refused == work) life.EndWork();
+            else if (refused == wake) throw new InvalidOperationException("the session's wake was refused");
+            if (Machine.Retry(input) is { } retry) await StepAsync(s.Id, life, retry).ConfigureAwait(false);
+            return;
+        }
+        foreach (var (_, answer) in calls.Values) _ = life.AwaitAsync(agent!, answer);
+        if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
+        foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
     }
 }

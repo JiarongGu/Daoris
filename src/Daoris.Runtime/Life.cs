@@ -24,6 +24,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
     public RunMachine? Machine { get; set; }
+    public int Prepared { get; set; }
     public Handle? Agent => Machine?.Agent;
     public Task<Read?>? Reading { get; private set; }
     RetryRead? paused;
@@ -110,12 +111,12 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
     public void ResumePull() => paused = null;
 
-    public async Task AwaitAsync<T>(Handle agent, Task<T> pending, Func<T, object>? read = null)
+    public async Task AwaitAsync<T>(Handle agent, Task<T> pending)
     {
         try
         {
             if (await pending.ConfigureAwait(false) is { } item)
-                inbox.Writer.TryWrite(new FromAttempt(agent, read?.Invoke(item) ?? item));
+                inbox.Writer.TryWrite(new FromAttempt(agent, item));
         }
         catch (Exception e) { inbox.Writer.TryWrite(new FromAttempt(agent, new Input.Failed(e.Message))); }
     }

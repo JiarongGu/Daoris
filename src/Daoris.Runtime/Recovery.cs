@@ -9,7 +9,7 @@ public static partial class Machine
     {
         if (s.Parent is not { } parent) return null;
         var owner = sessions[parent.Session];
-        if (owner.State is Stopped or Done or Failed) return new Input.ParentEnded();
+        if (owner.Inactive) return new Input.ParentEnded();
         return owner.Open.ContainsKey(parent.Act) ? null : new Input.Failed("the parent act already ended");
     }
 
@@ -23,15 +23,15 @@ public static partial class Machine
             s = Session.Fold(s, fact);
         }
 
-        if (s.State is Working or Acting && (s.Summarising || !s.Turning && s.Cuts == 0 && HandBack(s) is null))
-            Add(new SessionFact.Became(s.Id, s.Close is { } end ? end.Fact.Failed is null ? Done : Failed : s.Waiting.IsEmpty ? WaitingOnPerson : Starting));
+        if (s.State is Working or Acting && s.Runs.LastOrDefault()?.Summary is not null)
+            Add(new SessionFact.Became(s.Id, s.Waiting.IsEmpty ? WaitingOnPerson : Starting));
         foreach (var fact in Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"))) Add(fact);
         if (HandBack(s) is { } close)
         {
             Add(close);
             Add(new SessionFact.Became(s.Id, close.Failed is null ? Done : Failed, close.Failed));
         }
-        else if (s.TakenQuestion.HasValue && s.State is not (Stopped or Done or Failed))
+        else if (s.TakenQuestion.HasValue && !s.Inactive)
             Add(new SessionFact.Became(s.Id, WaitingOnPerson));
 
         if (!s.Busy && (s.Inactive || s.Listening && !s.NeedsConsumer)) return new(written.ToImmutable(), []);

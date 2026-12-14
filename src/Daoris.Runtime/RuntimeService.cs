@@ -248,7 +248,12 @@ public sealed partial class RuntimeService
         var cast = new Cast(Text(m, "provider"), Text(m, "model"), Text(m, "effort"));
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, m.Body, cast == new Cast() ? null : cast);
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
-        if (await WriteAsync(step, read).ConfigureAwait(false)) StartLife(id, step.Then);
+        var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
+        try
+        {
+            if (await WriteAsync(step, u => u.Acknowledge(read.Receipt, reply) >= 0).ConfigureAwait(false) < 0) StartLife(id, step.Then);
+        }
+        catch (FactRefused e) { await handle.Acknowledge(read.Receipt, Refusal(m, e.Message)).ConfigureAwait(false); }
     }
 
     void StartLife(string id, ImmutableArray<Do> actions)
@@ -432,7 +437,7 @@ public sealed partial class RuntimeService
             case Do.Admit:
                 life.Token.ThrowIfCancellationRequested();
                 await StepAsync(id, life, Unavailable(life.Given!, life.Provider.Card) is { } unavailable
-                    ? new Input.Failed(unavailable) : admission.Admit(life, Table()[id].Attempt)).ConfigureAwait(false);
+                    ? new Input.Failed(unavailable) : admission.Admit(life, life.Prepared)).ConfigureAwait(false);
                 break;
             case Do.Open opening:
                 await OpenRunAsync(id, life, opening).ConfigureAwait(false);
@@ -496,8 +501,7 @@ public sealed partial class RuntimeService
                 }
                 life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);
-                var s = Table()[id];
-                if (s.Parent is null) await Configured(ConfigurationService.Release, id, s.Consumer == releasing.Consumer ? s.Attempt : s.Attempt + 1).ConfigureAwait(false);
+                if (Table()[id].Parent is null) await Configured(ConfigurationService.Release, id, life.Prepared).ConfigureAwait(false);
                 else await ConfigurationService.EndConsumerAsync(handle, releasing.Consumer, id, "released").ConfigureAwait(false);
                 break;
         }
@@ -561,6 +565,7 @@ public sealed partial class RuntimeService
             given = Given.FromBody(reply.Body);
             agent = attach(given.Consumer!.Value);
         }
+        life.Prepared = p.Attempt;
         life.Machine = new RunMachine(agent, handle.Consumer, detached.Token, clock, leases.Runtime);
         life.Given = given with { Cast = p.Asked ?? given.Cast };
         life.Provider = Provider(life.Given.Cast);

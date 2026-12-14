@@ -28,7 +28,8 @@ each starting from one input. Within a turn the agent can propose acts.
 it returns ordered facts and actions. The runtime commits the facts, receipts, replies, wakes and
 keyed calls together across the runtime and session handles ([note 43](43-once.md), D29). The machine
 can project the step on an immutable session. Only a successful commit updates the live table, through
-`Session.Fold` with each fact's returned sequence. Driver calls follow that commit. Only `session.state` changes
+`Session.Fold` with each fact's returned sequence. Driver calls follow that commit. A step with
+nothing to write carries out its actions directly. Only `session.state` changes
 the folded state. A session can be queued, starting, working, acting, waiting on the person, stopped,
 done or failed. `Resident` records separately whether it holds a run. A parked session stays
 `WaitingOnPerson` with `Resident` false. Its attempt can still read work.
