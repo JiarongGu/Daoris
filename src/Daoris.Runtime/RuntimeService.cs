@@ -382,8 +382,7 @@ public sealed class RuntimeService
         if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed }))
             foreach (var act in s.Open.Values)
                 if (act.Child is { } child && living.TryGetValue(child, out var helper)) helper.Post(new Input.ParentEnded());
-        if (s.Parent is { } parent && (s.Returned is null || s.HasChildren) && Table()[id] is { Returned: { } result, HasChildren: false })
-            living[parent.Session].Post(result);
+        var after = Table()[id];
         var ended = step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (life.Work is { } work && (ended is not null || input is Input.Withdrawn
             || input is Verb.Stop && !s.Turning && work.Message.Message.About is null))
@@ -398,6 +397,8 @@ public sealed class RuntimeService
             }
         }
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
+        if (s.Parent is { } parent && (s.Returned is null || s.HasChildren) && after is { Returned: { } result, HasChildren: false })
+            living.GetValueOrDefault(parent.Session)?.Post(result);
         if (!s.Parkable && Table()[id] is { Parkable: true } idle)
             await handle.SendAsync(new Message(Park, id)
             {

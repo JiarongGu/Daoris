@@ -109,7 +109,8 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
 - **Stop.** The life records the stop as it reads it. It interrupts a running turn, closes the run
   and gives up its place before answering. Without a resident run it releases even a place
   reserved during recovery, without waiting for a run report. The turn, close and outstanding queue read can
-  each cost one `Policy.Ending`. The answer also waits for the outcomes of its started helpers.
+  each cost one `Policy.Ending`. The answer also waits for the outcomes of its started helpers,
+  including the bounded closes of their descendants.
   If the provider exits first the turn ends `cut` and the session stays stopped.
 - **Resume.** Prepare attempt n+1 from the fold. Answer at `session.opened`. A refused prepare
   leaves the session stopped with the reason in the reply. The oldest pending entry supplies
@@ -264,6 +265,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   A parked parent wakes through `work.ready` and competes for a place again.
 - **Tree.** A parent's stop, hand-back or failure ends its unfinished children, each closing
   its own children in turn. A child closed this way records a failure with the parent id.
+  A child passes its close to its parent only after its own driver close and its children's
+  outcomes. Each driver close has its own `Policy.Ending` bound. If the parent's life is
+  already gone, replay supplies the recorded close.
   A stopped parent keeps the outcome until resume. A done or failed parent never runs again.
   Shutting down the runtime leaves the tree for recovery.
 

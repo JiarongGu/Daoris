@@ -248,14 +248,21 @@ public sealed class HelperTests
             await rig.Until(Rig.Became(id, SessionState.Done));
         }
         foreach (var session in new[] { helper, nested }) await rig.Until(Rig.Written(Closed, session));
-        await rig.Until(Rig.Written(ActOutcome, helper));
-        await rig.Until(Rig.Written(ActOutcome, id));
+        bool Returned(Stored m, string owner) => Rig.Written(ActOutcome, owner)(m) && Rig.Body(m)["act"]!["id"]!.GetValue<string>() == "start";
+        var facts = await rig.Until(m => Returned(m, id));
+        foreach (var (descendant, owner) in new[] { (nested, helper), (helper, id) })
+        {
+            var consumer = Rig.Body(facts.Single(Rig.Written(Opened, descendant)))["consumer"]!.GetValue<long>();
+            var outcome = facts.Single(m => Returned(m, owner));
+            Assert.Contains(facts, m => m.Seq < outcome.Seq && m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
+        }
+        Assert.True(leaf.Disposed.Task.IsCompleted);
         Assert.Equal(stop ? 1 : 2, parent.Turns.Count);
         Assert.Equal(Refused, (await rig.Call(Resume, nested)).Reply?.Message.Kind);
         if (!stop) return;
         Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
         await Ran(rig, id, 2);
-        Assert.Contains(helper, parent.Turns.Last().Input.Text);
+        Assert.Equal($"Helper {helper}\nparent session {id} ended or stopped", parent.Turns.Last().Input.Text);
     }
 
     [Theory]
