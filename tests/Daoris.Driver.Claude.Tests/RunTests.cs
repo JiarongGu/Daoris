@@ -272,6 +272,9 @@ public sealed class RunTests : IRunSink
     [InlineData("PublishPlugin", ActClass.Write, Catch.Decided)]
     [InlineData("PushNotification", ActClass.Write, Catch.Decided)]
     [InlineData("ShareOnboardingGuide", ActClass.Write, Catch.Decided)]
+    [InlineData("Artifact", ActClass.Write, Catch.Decided)]
+    [InlineData("SendUserFile", ActClass.Write, Catch.Decided)]
+    [InlineData("ClaudeDesign", ActClass.Write, Catch.Decided)]
     public async Task Only_asks_in_a_decided_class_wait_for_the_runtime(string tool, ActClass of, Catch caught)
     {
         var reply = caught == Catch.Decided ? """{"behavior":"deny","message":"declined"}""" : """{"behavior":"allow","updatedInput":{}}""";

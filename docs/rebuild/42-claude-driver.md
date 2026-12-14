@@ -43,8 +43,8 @@ side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` i
 and the runtime's `TimeProvider` for the handshake and shutdown bounds.
 
 Each act id is used once in a turn. An ask on an available tool of the provider's own becomes
-an `ActProposed`. Publishing a design, a plugin, a notification or a guide writes to a destination
-outside the session. These four belong to `write` so each ask waits for the runtime's `Decide`
+an `ActProposed`. Publishing or sending content outside the session belongs to `write`.
+Each ask for one of these tools waits for the runtime's `Decide`
 through the same `act.own.write@1` permission as a file change (note 41). Leaving them in `other`
 would let every ask through automatically. Capture still has to prove the hold for each tool.
 
@@ -63,7 +63,8 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
 - Stream-json in and out, partial messages included.
 - `--permission-mode manual --permission-prompt-tool stdio` and inline `permissions.ask` for
   `Write`, `Edit`, `NotebookEdit`, `DesignSync`, `PublishPlugin`, `PushNotification`,
-  `ShareOnboardingGuide`, `Bash` and `PowerShell`. Reads have no launch restriction by folder.
+  `ShareOnboardingGuide`, `Artifact`, `SendUserFile`, `ClaudeDesign`, `Bash` and `PowerShell`.
+  Reads have no launch restriction by folder.
   The installed Claude Code 2.1.346 lists `manual` among the modes in
   `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
 - `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Proving that no
@@ -149,13 +150,21 @@ from the related features and the limited work this run offers. The inventory pr
 | WebFetch, WebSearch | fetch | Available and seen until the class is settled. |
 | [mcp__daoris__hand_back](https://code.claude.com/docs/en/agent-sdk/custom-tools) | door | The runtime decides the registered MCP call because handing back a result ends the session. |
 
+Three further tools were absent from line 12. Ask for all three as writes when available.
+
+- [Artifact](https://code.claude.com/docs/en/tools-reference) publishes a file to claude.ai.
+- [SendUserFile](https://code.claude.com/docs/en/tools-reference) sends a file to the user's device.
+- [ClaudeDesign](https://code.claude.com/docs/en/tools-reference) is absent from the reference table.
+  Daoris includes it because its [project operations](https://harness.dtmont.com/claude-code/tools/#claudedesign)
+  can write files outside the session.
+
 An ask or use of an excluded tool breaks the launch, including worktree isolation under either
 `Agent` or `Task`. A turn starter in the inventory also breaks it. Recognise the other excluded names
 in the first inventory so the original run can replay. An unasked shell or web action still counts
 as seen if reported.
 
 The first recording excluded only the six turn starters. Its ask list named the three file tools and
-both shells. Replay checks the five added exclusions and four added asks against that launch. The other
+both shells. Replay checks the five added exclusions and seven added asks against that launch. The other
 arguments must agree apart from a fresh session UUID. The new settings still need a real capture.
 
 ### The process

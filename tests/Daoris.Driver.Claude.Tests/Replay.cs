@@ -43,7 +43,8 @@ sealed class Replay(Recording recording) : IMachine
         var expected = JsonNode.Parse(Option(Recordings.FirstLimit.Arguments, "--settings"))!;
         var actual = JsonNode.Parse(Option(args, "--settings"))!;
         var asks = expected["permissions"]!["ask"]!.AsArray();
-        foreach (var tool in new[] { "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide" }) asks.Add(tool);
+        foreach (var tool in new[] { "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide",
+            "Artifact", "SendUserFile", "ClaudeDesign" }) asks.Add(tool);
         var launched = actual["permissions"]!["ask"]!;
         Assert.Equivalent(asks.Deserialize<string[]>(), launched.Deserialize<string[]>(), strict: true);
         expected["permissions"]!["ask"] = launched.DeepClone();

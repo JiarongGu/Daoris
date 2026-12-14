@@ -10,7 +10,7 @@ public sealed partial class Codec
     const string DoorPrefix = "mcp__daoris__";
 
     internal static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit",
-        "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide"];
+        "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide", "Artifact", "SendUserFile", "ClaudeDesign"];
     internal static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
     internal static readonly ImmutableArray<string> TurnStarters = ["Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow"];
     internal static readonly ImmutableArray<string> Unavailable = ["SendMessage", "EnterWorktree", "ExitWorktree", "McpTaskCheck"];
@@ -25,12 +25,12 @@ public sealed partial class Codec
         "WebFetch" or "WebSearch" => ActClass.Fetch,
         "Agent" or "Task" => ActClass.Helper,
         _ when Unavailable.Contains(name) => ActClass.Other,
-        "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList"
+        "AskUserQuestion" or "CronDelete" or "CronList"
             or "EndConversation" or "EnterPlanMode" or "ExitPlanMode"
             or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "OfferChromeSetup" or "Projects"
             or "propose_skills" or "ReadMcpResourceDirTool" or "ReadMcpResourceTool"
             or "ReadNotifications" or "ReportFindings" or "SendFeedback"
-            or "SendUserFile" or "SendUserMessage"
+            or "SendUserMessage"
             or "ShowOnboardingRolePicker" or "Skill" or "SubagentHandback" or "TaskCreate" or "TaskGet"
             or "TaskList" or "TaskStop" or "TaskUpdate" or "TodoWrite" or "ToolSearch" or "WaitForMcpServers"
             or "KillShell" or "KillBash" or "ListPeers" or "Brief" or "ListMcpResources"
