@@ -255,6 +255,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Run.** The child starts with its own instructions and brief alone. It uses ordinary session
   admission, runs, questions, parking and verbs. A stop addressed to the child leaves it
   resumable under the same parent, even if the stop withdrew a pending consumer open.
+  During preparation its life reads the same inbox for a stop or the end of its parent.
+  Either cancels the open. Items read during the wait keep their order.
 - **Yield.** Without an explicit `hand_back`, a helper that yields with no open question or
   helper of its own and no waiting input closes with the turn's last completed text, empty
   if it wrote none, just as a question is answered. A pending message offer waits for

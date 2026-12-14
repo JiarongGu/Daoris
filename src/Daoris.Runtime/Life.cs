@@ -12,18 +12,15 @@ sealed class Life : IDisposable
 {
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
     readonly Queue<Asked> behind = [];
-    readonly CancellationTokenSource stop;
-    readonly Lock gate = new();
-    CancellationTokenSource? preparing;
-    int stops;
+    readonly Queue<object> deferred = [];
 
     public Life(CancellationToken stopping, ImmutableArray<Do> first)
     {
-        stop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        Token = stopping;
         foreach (var action in first) inbox.Writer.TryWrite(action);
     }
 
-    public CancellationToken Token => stop.Token;
+    public CancellationToken Token { get; }
 
     /// <summary>The life itself, once it is under way.</summary>
     public Task Ended { get; set; } = Task.CompletedTask;
@@ -56,31 +53,28 @@ sealed class Life : IDisposable
         Current = null;
     }
 
-    public bool Post(object item)
-    {
-        lock (gate)
-        {
-            if (!inbox.Writer.TryWrite(item)) return false;
-            if (item is Asked { Verb: Verb.Stop } or Input.ParentEnded)
-            {
-                stops++;
-                preparing?.Cancel();
-            }
-            return true;
-        }
-    }
+    public bool Post(object item) => inbox.Writer.TryWrite(item);
 
-    // A stop can be waiting in the inbox before the consumer open reaches the gate.
-    public CancellationToken Preparing
+    // During a consumer open, notice a stop in the same inbox without overtaking earlier items.
+    public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Func<CancellationToken, Task<T>> open)
     {
-        get
+        static bool Stops(object item) => item is Asked { Verb: Verb.Stop } or Input.ParentEnded;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        if (behind.Any(Stops) || deferred.Any(Stops)) stop.Cancel();
+        var pending = open(stop.Token);
+        while (!stop.IsCancellationRequested)
         {
-            lock (gate)
+            for (var left = inbox.Reader.Count; left > 0 && inbox.Reader.TryRead(out var item); left--)
             {
-                if (stops > 0) return new CancellationToken(true);
-                return (preparing ??= CancellationTokenSource.CreateLinkedTokenSource(Token)).Token;
+                deferred.Enqueue(item);
+                if (Stops(item)) { stop.Cancel(); break; }
             }
+            if (pending.IsCompleted || stop.IsCancellationRequested) break;
+            await Task.WhenAny(pending, inbox.Reader.WaitToReadAsync(stop.Token).AsTask()).ConfigureAwait(false);
         }
+        var stopped = stop.IsCancellationRequested;
+        stop.Cancel();
+        return (await pending.ConfigureAwait(false), stopped || Token.IsCancellationRequested);
     }
 
     public sealed record Attempt(Handle Agent, Given Given);
@@ -157,17 +151,7 @@ sealed class Life : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    public void Hold(Asked asked)
-    {
-        InHand = asked;
-        if (asked.Verb is Verb.Stop)
-            lock (gate)
-            {
-                stops--;
-                preparing?.Dispose();
-                preparing = null;
-            }
-    }
+    public void Hold(Asked asked) => InHand = asked;
 
     /// <summary>The verb in hand, let go to be answered.</summary>
     public Asked? Answered()
@@ -189,7 +173,7 @@ sealed class Life : IDisposable
         while (true)
         {
             if (InHand is null && behind.TryDequeue(out var waited)) return waited;
-            var next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
+            var next = deferred.TryDequeue(out var earlier) ? earlier : await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
             if (next is FromRun sent && sent.From != Current) continue;
             if (next is RetryRead retry)
             {
@@ -222,7 +206,7 @@ sealed class Life : IDisposable
         inbox.Writer.TryComplete();
         if (Answered() is { } held) yield return held;
         while (behind.TryDequeue(out var waited)) yield return waited;
-        while (inbox.Reader.TryRead(out var next))
+        while (deferred.TryDequeue(out var next) || inbox.Reader.TryRead(out next))
             if (next is Asked asked) yield return asked;
             else if (next is Lookup ready) ready.TrySetResult(null);
     }
@@ -231,8 +215,6 @@ sealed class Life : IDisposable
     {
         EndWork();
         foreach (var left in Left()) left.Renewal.Dispose();
-        lock (gate) preparing?.Dispose();
-        stop.Dispose();
     }
 
     /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it or for its acts and an interrupt's wait for its

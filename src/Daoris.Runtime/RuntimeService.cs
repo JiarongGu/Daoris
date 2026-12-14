@@ -560,11 +560,10 @@ public sealed class RuntimeService
         }
     }
 
-    async Task<Given?> PrepareHelperAsync(string id, Life life, Parent parent)
+    async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, CancellationToken opening)
     {
-        var opening = life.Preparing;
         Life.Attempt? attempt = null;
-        if (living.TryGetValue(parent.Session, out var owner))
+        if (!opening.IsCancellationRequested && living.TryGetValue(parent.Session, out var owner))
         {
             var lookup = owner.AttemptAsync();
             while (!opening.IsCancellationRequested)
@@ -576,28 +575,36 @@ public sealed class RuntimeService
                 catch (TimeoutException) { }
                 catch (OperationCanceledException) when (opening.IsCancellationRequested) { break; }
         }
+        if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
         var open = new Message(Kinds.ConsumerOpen, id) { Body = """{"attrs":{"kind":"helper"}}""" };
-        var answer = attempt is null || opening.IsCancellationRequested ? null : await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
-        if (opening.IsCancellationRequested || life.Token.IsCancellationRequested)
-        {
-            if (answer?.Made is { } late) await ConfigurationService.EndConsumerAsync(handle, late, id, "the open was stopped").ConfigureAwait(false);
-            life.Token.ThrowIfCancellationRequested();
-            if (life.InHand?.Verb is Verb.Resume) await StepAsync(id, life, new Input.Unprepared("the open was stopped")).ConfigureAwait(false);
-            return null;
-        }
-        if (answer?.Made is { } consumer) return attempt!.Given with { Consumer = consumer, Queues = attempt.Given.Queues.Clear() };
-        await StepAsync(id, life, new Input.Unprepared(answer is null ? "the parent has no consumer" : Machine.Why(answer))).ConfigureAwait(false);
-        return null;
+        var answer = await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
+        if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
+        var given = attempt.Given with { Consumer = consumer, Queues = attempt.Given.Queues.Clear() };
+        return (given, opening.IsCancellationRequested ? null : attach(consumer), null);
     }
 
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
     {
-        Given? given;
-        var parent = Table()[id].Parent;
-        if (parent is not null)
+        Given given;
+        Handle agent;
+        if (Table()[id].Parent is { } parent)
         {
-            given = await PrepareHelperAsync(id, life, parent).ConfigureAwait(false);
-            if (given is null) return;
+            var (opened, stopped) = await life.PrepareAsync(ct => OpenHelperAsync(id, parent, ct)).ConfigureAwait(false);
+            if (stopped)
+            {
+                if (opened.Agent is { } late) await late.DisposeAsync().ConfigureAwait(false);
+                if (opened.Given?.Consumer is { } consumer)
+                    await ConfigurationService.EndConsumerAsync(handle, consumer, id, "the open was stopped").ConfigureAwait(false);
+                life.Token.ThrowIfCancellationRequested();
+                if (life.InHand?.Verb is Verb.Resume) await StepAsync(id, life, new Input.Unprepared("the open was stopped")).ConfigureAwait(false);
+                return;
+            }
+            if (opened.Why is { } why)
+            {
+                await StepAsync(id, life, new Input.Unprepared(why)).ConfigureAwait(false);
+                return;
+            }
+            (given, agent) = (opened.Given!, opened.Agent!);
         }
         else
         {
@@ -609,13 +616,13 @@ public sealed class RuntimeService
                 return;
             }
             given = Given.FromBody(reply.Body);
+            agent = attach(given.Consumer!.Value);
         }
-        life.Machine = new RunMachine(attach(given.Consumer!.Value), handle.Consumer, detached.Token, clock, leases.Runtime);
-        if (parent is not null) life.Token.ThrowIfCancellationRequested();
+        life.Machine = new RunMachine(agent, handle.Consumer, detached.Token, clock, leases.Runtime);
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };
-        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Machine.Agent.Consumer, !given.Queues.IsEmpty)))
+        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }
 

@@ -167,8 +167,10 @@ public sealed class HelperTests
         Assert.Equal($"Helper {helper}\nreviewed", System.Text.Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / path))!));
     }
 
-    [Fact]
-    public async Task Shutdown_ends_a_late_consumer_without_opening_the_attempt()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stop_ends_a_late_consumer_without_opening_the_attempt(bool shutdown)
     {
         var parent = Held();
         await using var rig = await Rig.Open(Settings, drivers: parent);
@@ -183,10 +185,19 @@ public sealed class HelperTests
         };
         var helper = await Spawn(rig, id, parent);
         var late = await attached.Task.WaitAsync(Patience.Token);
-        rig.RequestStop();
-        try { await parent.Disposed.Task.WaitAsync(Patience.Token); }
+        var stopping = shutdown ? null : rig.Call(Stop, helper);
+        try
+        {
+            if (shutdown)
+            {
+                rig.RequestStop();
+                await parent.Disposed.Task.WaitAsync(Patience.Token);
+            }
+            else await rig.Call(Context, id);
+        }
         finally { resume.Set(); }
-        await rig.Stop();
+        if (stopping is null) await rig.Stop();
+        else Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
         var marker = await rig.Window.SendAdmittedAsync(new Message(WorkReady, id));
         var facts = await rig.Until(m => m.Seq == marker.Seq);
         Assert.Contains(facts, m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(late));
