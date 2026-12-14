@@ -231,11 +231,7 @@ public class CodecTests
         ]);
         yield return ("foreign queue", stopping, [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "other"))]);
         yield return ("merged input", Turning, [Broken(Types + "2011", foreign.Replace("\"job\"", "\"start\",\"job\""))]);
-        yield return ("control replies", Running with { Awaiting = Running.Awaiting.Add("ctx", new Control.ContextUsage()).Add("stop", new Control.Interrupt("start")) }, [
-            new(Types + "1084", """{"type":"control_response","response":{"subtype":"success","request_id":"ctx","response":{"totalTokens":310,"maxTokens":1000,"rawMaxTokens":2000}}}""",
-                new Fill(310, 1000)) { Check = read => Assert.Equal("stop", Assert.Single(read.State.Awaiting).Key) },
-            new(Types + "3284", """{"type":"control_response","response":{"subtype":"error","request_id":"stop","error":"late"}}""")
-                { Check = read => Assert.Equal("late", read.Reply!.Error) },
+        yield return ("live context and compaction", Running, [
             new(Ts + "sdkcontextusage", """{"type":"assistant","message":{"model":"m","content":[]},"context_usage":{"total_tokens":310,"raw_max_tokens":1000}}""", new Fill(310, 1000)),
             new(Ts + "sdkcompactboundarymessage", """{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":310}}""", new ProviderCompacted())
         ]);

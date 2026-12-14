@@ -183,7 +183,12 @@ public sealed partial class Codec
         if (parent is null)
         {
             Evidence(model);
-            if (frame.TryGetProperty("context_usage", out var context)) FillWindow(context, "total_tokens", "raw_max_tokens");
+            if (frame.TryGetProperty("context_usage", out var context))
+            {
+                var window = context.GetProperty("raw_max_tokens").GetInt32();
+                if (window <= 0) throw new JsonException();
+                reports.Add(new Fill(context.Count("total_tokens"), window));
+            }
         }
         foreach (var block in message.GetProperty("content").EnumerateArray().Skip(skip))
         {
@@ -243,13 +248,6 @@ public sealed partial class Codec
             reports.Add(ran);
             Turn = Turn with { Evidence = ran };
         }
-    }
-
-    void FillWindow(JsonElement context, string used, string capacity)
-    {
-        var window = context.GetProperty(capacity).GetInt32();
-        if (window <= 0) throw new JsonException();
-        reports.Add(new Fill(context.Count(used), window));
     }
 }
 

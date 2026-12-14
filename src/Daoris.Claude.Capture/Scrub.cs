@@ -26,7 +26,7 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
         "queued_turn_count", "still_queued", "resumes_deferred_tool", "event", "delta", "index", "partial_json",
         "claude_code_version", "rate_limit_info", "status", "overageStatus", "resetsAt", "api_error_status",
         "setting_sources", "settingSources", "settings_sources", "settingsSources", "memory_files", "errors",
-        "state", "command_uuid", "totalTokens", "maxTokens", "isolation"
+        "state", "command_uuid", "isolation"
     };
 
     readonly SortedSet<string> dropped = new(StringComparer.Ordinal);
@@ -93,7 +93,6 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
                     || name == "request_id" && !control
                     || name is "state" or "command_uuid" && type != "command_lifecycle"
                     || name == "isolation" && key is not ("input" or "updatedInput")
-                    || name is "totalTokens" or "maxTokens" && key != "response"
                     || name == "name" && !tool && key != "params"
                     || name == "id" && !tool && key != "message" && !obj.ContainsKey("jsonrpc"))
                 {

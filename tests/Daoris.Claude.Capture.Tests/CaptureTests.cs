@@ -88,7 +88,7 @@ public sealed class CaptureTests : IDisposable
 
     [Theory]
     [InlineData("""{"type":"command_lifecycle","state":"completed","command_uuid":"start"}""")]
-    [InlineData("""{"type":"control_response","response":{"response":{"totalTokens":23,"maxTokens":100}}}""")]
+    [InlineData("""{"type":"assistant","context_usage":{"total_tokens":23,"raw_max_tokens":100}}""")]
     [InlineData("""{"type":"control_request","request":{"input":{"isolation":"worktree"}}}""")]
     [InlineData("""{"type":"control_cancel_request","request_id":"cancel"}""")]
     public void Scrubbing_keeps_fields_needed_to_read_the_protocol(string wire)

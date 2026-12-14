@@ -71,7 +71,7 @@ public sealed partial class Codec
         switch (response.Name("subtype"))
         {
             case "error":
-                reply = new(id, response, response.Text("error"));
+                reply = new(id, response.Text("error"));
                 break;
             case "success":
                 response.TryGetProperty("response", out var body);
@@ -82,11 +82,10 @@ public sealed partial class Codec
                     if (body.TryGetProperty("resumes_deferred_tool", out var resumes) && resumes.GetBoolean()) throw new BrokenLaunch();
                     initialized = state.SessionId;
                 }
-                if (control is Control.ContextUsage) FillWindow(body, "totalTokens", "maxTokens");
                 if (control is Control.Interrupt stop && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("still_queued", out var queued)
                     && queued.EnumerateArray().Any(item => item.Identifier() != stop.InputUuid))
                     throw new BrokenLaunch();
-                reply = new(id, response, null);
+                reply = new(id, null);
                 break;
             default: throw new JsonException();
         }
