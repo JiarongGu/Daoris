@@ -100,8 +100,8 @@ public static partial class Machine
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
         ({ } at, Input.Wake w) => at.Idle ? Wake(at, w, budget) : Nothing,
         ({ State: Stopped or Done or Failed }, Input.Withdrawn) => Nothing,
-        ({ Summarising: true } at, Input.Withdrawn) =>
-            EndSummary(at, held, budget!, at.EndTurn("interrupted", "question withdrawn"), withdrawn: true),
+        ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
+        ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
         ({ Turning: true } at, Input.Withdrawn) => held is Verb.Stop or Verb.Interrupt ? Nothing : new([], [new Do.Interrupt(at.Turn)]),
         ({ } at, Input.Withdrawn) => Moved(at, WaitingOnPerson, [new Do.Close(), .. Withdraw(at)]),
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
@@ -122,21 +122,6 @@ public static partial class Machine
         ({ } at, Input.Admission a) when a.Attempt != at.Attempt || at.State is not (Starting or Queued) => Nothing,
         ({ } at, Input.Admission { Given: false }) => Moved(at, Queued),
         ({ } at, Input.Admission) => Between(at, [], [], budget, admitted: true),
-        ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
-        ({ } at, Input.NoSummary missing) => new(
-            [.. missing.Closed is { } closed ? new SessionFact[] { closed with { Summary = true } } : [],
-                new SessionFact.Trimmed(at.Id, missing.Closed?.Run, at.Turn, "summary", missing.Pressure, [],
-                    Cast: missing.Cast, Failed: missing.Why)], [new Do.Close(), new Do.Open()]),
-        ({ } at, Input.FromRun { What: SessionFact.RunOpened { Summary: not null } summary }) => StartSummary(at, summary),
-        ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: Input.Died death }) =>
-            EndSummary(at, held, budget!, at.EndTurn("cut", death.Closed.Reason), death.Closed),
-        ({ Summarising: true } at, Input.FromRun { What: Input.Failed error }) => at.State == Stopped
-            ? InterruptEnded(at, held, at.EndTurn("interrupted", error.Why))
-            : EndSummary(at, held, budget!, at.EndTurn("providerFailed", error.Why)),
-        ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: SessionFact.TurnEnded end }) =>
-            EndSummary(at, held, budget!, end),
-        ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: Input.Overdue due }) when due.Ended.Turn == at.Turn =>
-            EndSummary(at, held, budget!, due.Ended),
         ({ } at, Input.FromRun { What: Input.Died d }) => Died(at, held, d),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ Turning: false }, Input.FromRun { What: SessionFact.TurnEnded }) => Nothing,
@@ -249,20 +234,7 @@ public static partial class Machine
     {
         if (HandingBack(s)) return Write(s, facts, WaitingOnPerson, admitted ? [.. then, new Do.Leave()] : then);
         if (!s.Resident && !admitted) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
-        if (budget is not null && (facts.FirstOrDefault() is not SessionFact.RunOpened opened
-            || opened.Next != s.NextInput?.N || opened.Window.Sum(span => span.Last - span.First + 1) != s.Delivered.Count))
-        {
-            var window = s.Assemble(budget.Seeding);
-            var (changes, summary) = budget.Plan(s, window);
-            if (summary is not null || !changes.IsEmpty)
-                return Write(s, [.. facts, .. Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "compaction")), .. changes], Starting,
-                    [.. then, .. s.Resident ? [new Do.Close()] : Array.Empty<Do>(), summary ?? new Do.Open()]);
-            if (RunPlan.Excess(window, s.NextInput, budget.Limit, s.Live) is { } why)
-            {
-                var failure = Fail(s, null, why);
-                return new([.. facts, .. failure.Written], [.. then, .. failure.Then]);
-            }
-        }
+        if (Compact(s, facts, then, budget) is { } step) return step;
         if (admitted) return Moved(s, Starting, new Do.Open());
         if (s.Waiting.IsEmpty) return Write(s, facts, WaitingOnPerson, then);
         var input = s.Entries[s.Waiting[0] - 1];
@@ -270,25 +242,7 @@ public static partial class Machine
             [new Do.Turn(s.Turn + 1, input with { Text = Window.Text(input) }), .. then]);
     }
 
-    static Step StartSummary(Session s, SessionFact.RunOpened opening)
-    {
-        var prompt = RunPlan.Prompt(s.Entries.Count + 1);
-        return Write(s, [opening, new SessionFact.Entered(s.Id, prompt), new SessionFact.TurnStarted(s.Id, opening.Run, s.Turn + 1, prompt.N)],
-            Working, [new Do.Turn(s.Turn + 1, prompt)]);
-    }
-
     static Do[] Withdraw(Session s) => s.Waiting.Count > 1 ? [new Do.Leave(), new Do.Notify()] : [new Do.Leave()];
-
-    static Step EndSummary(Session s, Verb? held, WindowBudget budget, SessionFact.TurnEnded end, SessionFact.RunClosed? closed = null,
-        bool withdrawn = false)
-    {
-        var change = budget.Finish(s, s.Runs[^1], end);
-        var partial = Partial(s);
-        if (partial is not null) s = Session.Fold(s, partial);
-        return Write(s, [.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(s, end), change,
-            (closed ?? new SessionFact.RunClosed(s.Id, s.Run, "summary")) with { Summary = true }], withdrawn ? WaitingOnPerson : Starting,
-            [.. Answered(held is Verb.Interrupt), new Do.Close(), .. withdrawn ? Withdraw(s) : [new Do.Open()]]);
-    }
 
     internal static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);
 

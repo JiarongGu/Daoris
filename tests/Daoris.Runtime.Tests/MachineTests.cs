@@ -82,6 +82,8 @@ public sealed class MachineTests
     [InlineData("Stopped", "admitted", "Stopped", "/")]
     [InlineData("Starting waiting", "run opened", "Working", "run.opened turn.started:2 session.state / turn:2")]
     [InlineData("Starting", "run opened", "WaitingOnPerson", "run.opened session.state /")]
+    [InlineData("Starting waiting", "no summary", "Starting", "context.trimmed / close open")]
+    [InlineData("Starting waiting", "summary died opening", "Starting", "run.closed context.trimmed / close open")]
     [InlineData("Starting", "text", "Failed", "session.closed session.state / close release")]
     [InlineData("Working", "text", "Working", "context.entry /")]
     [InlineData("Working", "intent", "Acting", "act.intent session.state / publish")]
@@ -216,6 +218,8 @@ public sealed class MachineTests
             "fold ends at run close" => new SessionFact.RunClosed("s", 1, "closed by the runtime"),
             "fold ends at reopening" => new SessionFact.Opened("s", 1, "builder", new Place("w"), null, 7),
             "backoff ended" => new Input.Retry(1, 1),
+            "no summary" or "summary died opening" => new Input.NoSummary(new(90, 5, 80, null), new("recap"), "missing",
+                happened == "no summary" ? null : new("s", 1, "lost")),
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
             "admitted" => new Input.Admission(session!.Attempt, Given: true),
             "an earlier attempt's admission" => new Input.Admission(session!.Attempt - 1, Given: true),
