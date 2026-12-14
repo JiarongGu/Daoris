@@ -716,6 +716,18 @@ public sealed class WaitTests
         Assert.Equal(Entry.Reset, builder.Turns.Last().Input.Kind);
     }
 
+    [Fact]
+    public async Task An_answerer_that_cannot_record_its_failure_releases_the_started_take()
+    {
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = Closed }, Settings, null, [builder, reviewer]);
+        var (_, _, target) = await Reviewing(rig);
+        reviewer.Current.Report(new Report.ActDone(new(1, 2, "unknown"), "no such act"));
+        await reviewer.Disposed.Task.WaitAsync(Patience.Token);
+        Assert.Equal(Refused, (await rig.Call(Say, target, "still there?")).Reply?.Message.Kind);
+        var work = rig.Record().Single(m => m.Message.Kind == Role);
+        Assert.Equal(Kinds.Interrupted, rig.Store.Ending(work.Seq)?.Word);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -739,6 +751,7 @@ public sealed class WaitTests
         if (runtimeFirst)
         {
             await rig.Stop();
+            await rig.PastLease(target, Rig.QueueLease);
             var work = rig.Record().Single(m => m.Message.Kind == Role);
             Assert.Null(rig.Store.Ending(work.Seq));
             Assert.Contains(rig.Store.Load().Takes, t => t.Seq == work.Seq && t.Started);
@@ -756,7 +769,7 @@ public sealed class WaitTests
             rig.Clock.Now += policy.Backoff;
             await rig.Clock.UntilWaiting(due, Patience.Token);
         }
-        await active.PastLease(target, Rig.QueueLease);
+        if (!runtimeFirst) await active.PastLease(target, Rig.QueueLease);
         active.Clock.Now = due;
         await active.Ran(target, 3);
         Assert.Equal(Entry.Reset, reviewer.Turns.Last().Input.Kind);

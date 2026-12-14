@@ -80,7 +80,8 @@ sealed class Rig : IAsyncDisposable
         for (var i = 0; i < 3; i++)
         {
             clock.Now += lease / 2;
-            await Call(RuntimeService.Context, id);
+            if (running.IsCompleted) await Window.SendAdmittedAsync(new Message("tick", id)).WaitAsync(Patience.Token);
+            else await Call(RuntimeService.Context, id);
         }
     }
 

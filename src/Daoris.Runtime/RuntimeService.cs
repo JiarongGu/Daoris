@@ -307,16 +307,18 @@ public sealed partial class RuntimeService
         }
         catch (Exception e)
         {
-            var shutdown = Machine.On(Table()[id], null, new Input.Shutdown());
-            if (e is ObjectDisposedException or OperationCanceledException)
+            var stopping = life.Token.IsCancellationRequested;
+            var cleanup = stopping ? Machine.On(Table()[id], null, new Input.Shutdown())
+                : new Machine.Step([], [new Do.Close(), new Do.Release()]);
+            if (stopping && e is ObjectDisposedException or OperationCanceledException)
             {
-                try { await WriteAsync(shutdown).ConfigureAwait(false); }
+                try { await WriteAsync(cleanup).ConfigureAwait(false); }
                 catch (Exception) { } // The record can be gone before the run.
             }
-            foreach (var action in shutdown.Then)
+            foreach (var action in cleanup.Then)
                 try { await CarryAsync(id, life, action).ConfigureAwait(false); }
                 catch (Exception) { }
-            if (!life.Token.IsCancellationRequested)
+            if (!stopping)
             {
                 var sessions = Table();
                 var s = sessions[id];
