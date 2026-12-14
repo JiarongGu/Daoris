@@ -100,7 +100,7 @@ public sealed class RuntimeService
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
-        ArgumentOutOfRangeException.ThrowIfLessThan(policy.Ending, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Ending, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
         var folder = $"{home.TrimEnd('/')}/{Results}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);

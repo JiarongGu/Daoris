@@ -8,6 +8,18 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
+    [Fact]
+    public async Task The_runtime_refuses_a_zero_interrupt_wait_at_open()
+    {
+        Rig? rig = null;
+        try
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                Rig.Open(new Rig.Recorded(), Rig.Machine(), new Policy(1, TimeSpan.Zero), [], opening: r => rig = r));
+        }
+        finally { if (rig is not null) await rig.DisposeAsync(); }
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, false)]

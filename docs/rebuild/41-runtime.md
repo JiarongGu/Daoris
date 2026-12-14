@@ -41,6 +41,7 @@ kernel's retry span is: how long before a waiting run is parked, the compaction 
 and their back-off, the malformed reports allowed per turn, how many runs may be resident (admission's stand-in), how
 long to wait for any interrupted turn to end and for a run to close, the most of an act's result an entry holds
 whole (slice 3 chose 16,384 characters), and how many tokens to reserve when opening a run (slice 5).
+`Policy.Ending` must be positive so the provider has time to report the turn's end.
 `OnLimit` and the compaction cast are a person's choices, and move into the settings with the limits and compaction
 slices.
 
