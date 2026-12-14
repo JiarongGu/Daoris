@@ -196,7 +196,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   if it lives. The kernel appends `kernel.interrupted {re, group}` with no id for each interrupted take.
   Whoever reads that kind decides whether to put new work on the bus.
 - **What is about one consumer** starts at take. Unread messages go with that consumer.
-  The open holds a direct take for the opener's lease. Only keyed requests can outlive their maker.
+  The open holds a taken direct request with a key for the opener's lease.
 - **Borrowed.** Consumer robustness is a solved problem, and each move is a known one:
   - acknowledge is NATS JetStream's `Ack` and RabbitMQ's `basic.ack`;
   - give back with a time is JetStream's `Nak` with a delay and RabbitMQ's `basic.nack` with requeue;
@@ -254,10 +254,11 @@ for the patrolling agents to come.
   Ordinary commands share a transaction by batch. A unit has one transaction for all its members. The gate
   runs over rules in memory, indexed by kind; the kind is matched once against each group's kinds, and each group that
   reads it is woken once. A message is one row, however many groups read it.
-- **A take** writes the take and the cursor. The first take of a request records `started` if work
+- **A take** writes the take and any group cursor. Direct non-requests are taken and acknowledged in memory.
+  The first take of a request records `started` if work
   starts at take, otherwise `taken`. A group that starts at take also records `started` when it joins
   only unstarted takes. A separate start updates its receipt's row and records `started` for a request.
-  **An acknowledgement** removes the take, including a direct take whose group is null.
+  **An acknowledgement** removes the take, including a direct request's take whose group is null.
   With an answer it adds the answer, its decision and the request's end.
 - An act answered (a stat) is six message and decision rows, as note 38 measured, in three commits (the request,
   the take, the answer). The last commit replaces the open request with its ending. A broadcast read by one group is two rows in one

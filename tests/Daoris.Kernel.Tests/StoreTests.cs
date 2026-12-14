@@ -47,7 +47,7 @@ public sealed class StoreTests
         static IEnumerable<(Reading, KeyValuePair<long, Row>[])> Groups(State state) =>
             state.Readings.Where(l => l.Key.Group is not null).OrderBy(l => l.Key.Group).Select(l => (l.Key, l.Value.ToArray()));
         Assert.Equal(Groups(b.S), Groups(s));   // what a group gave back read back, and what it has not taken rebuilt after its cursor
-        Assert.Equal(b.S.Takes.Values.OrderBy(t => t.Receipt), s.Takes.Values.OrderBy(t => t.Receipt));
+        Assert.Equal(b.S.Takes.Values.Where(t => t.Group == "team").OrderBy(t => t.Receipt), s.Takes.Values.OrderBy(t => t.Receipt));
         Assert.Equal(new[] { held.Seq }, s.Held.Keys);
         Assert.Equal([released, timer.Seq], s.Timers.Keys.Order());
         Assert.Equal(allowed, store.Find("k"));

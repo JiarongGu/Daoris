@@ -47,8 +47,8 @@ public sealed class Changes
     public List<(string Group, long Pos, Row? Row)> Rows { get; } = [];
 
     public bool Empty => LastCondition == 0 && Messages.Count + Decisions.Count + Opened.Count + Closed.Count
-        + Consumers.Count + Conditions.Count + Retired.Count + Groups.Count + Rows.Count + Started.Count == 0
-        && Taken.Count + Untaken.Count + Held.Count == 0;
+        + Consumers.Count + Conditions.Count + Retired.Count + Groups.Count + Rows.Count + Started.Count + Held.Count == 0
+        && !Taken.Any(t => t.Recorded) && !Untaken.Any(t => t.Recorded);
 
     public void Add(Changes other)
     {
@@ -263,7 +263,7 @@ public sealed class SqliteStore : IStore
     void WriteTakes(SqliteTransaction tx, Changes changes)
     {
         long issued = 0;
-        foreach (var take in changes.Taken)
+        foreach (var take in changes.Taken.Where(t => t.Recorded))
         {
             issued = Math.Max(issued, take.Receipt);
             Exec(tx, "INSERT INTO takes(receipt, grp, pos, seq, attempt, taker, until, started) "
@@ -277,7 +277,7 @@ public sealed class SqliteStore : IStore
             Exec(tx, "UPDATE takes SET started=1 WHERE receipt=$receipt", ("$receipt", receipt));
         foreach (var take in changes.Held)
             Exec(tx, "UPDATE takes SET until=$until WHERE receipt=$receipt", ("$until", Ms(take.Until)), ("$receipt", take.Receipt));
-        foreach (var take in changes.Untaken)
+        foreach (var take in changes.Untaken.Where(t => t.Recorded))
             Exec(tx, "DELETE FROM takes WHERE receipt=$receipt", ("$receipt", take.Receipt));
     }
 

@@ -12,6 +12,21 @@ public sealed class GroupTests
     static Message FromStart() => Verb(Kinds.GroupCreate, new { name = "history", kinds = new[] { "work.*" }, watches = true, fromStart = true });
 
     [Fact]
+    public void A_direct_notice_has_no_take_writes_and_leaves_nothing_to_resume()
+    {
+        var b = new Bench();
+        b.Send(b.Tester, About(b.Tester, "notice@1"));
+        var read = b.Step(new Command.Read(b.Tester));
+        Assert.True(read.Changes.Empty);
+        Assert.True(b.Step(new Command.Ack(b.Tester, read.Took!.Receipt)).Changes.Empty);
+        b.Send(b.Tester, About(b.Tester, "wake@1"));
+        b.Read(b.Tester);
+        b.WithRecord(store => Assert.Empty(store.Load().Takes));
+        b.Reopen();
+        Assert.Empty(b.S.Takes);
+    }
+
+    [Fact]
     public void A_watch_from_the_start_reads_its_kinds_in_order_then_follows_new_broadcasts()
     {
         var b = new Bench(asks: false);

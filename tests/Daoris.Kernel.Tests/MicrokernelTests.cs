@@ -510,7 +510,7 @@ public sealed class MicrokernelTests
             var results = await Step(refuse);
             var kept = store.Load();
             Assert.Equal(last, kept.LastSeq);
-            Assert.Equal([again.Receipt, act.Receipt, note.Receipt], kept.Takes.Select(t => t.Receipt).Order());
+            Assert.Equal([again.Receipt, act.Receipt], kept.Takes.Select(t => t.Receipt).Order());
             Assert.False(kept.Takes.Single(t => t.Receipt == again.Receipt).Started);
             Assert.False(call.IsCompleted || work.IsCompleted);
             Assert.Equal(5, results.Length);

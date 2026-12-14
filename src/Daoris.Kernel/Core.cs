@@ -25,7 +25,10 @@ public sealed record Outcome(Changes Changes, Sent? Sent, Take? Took = null, Ans
 /// <summary>A take (D26): its receipt, which names it alone (none, 0, for a watching group's read, which takes nothing); its taker; the group it took from (none
 /// where the message is about the taker) and the message's read position; whether it is a request's take, which only a taker's answer ends; the how-many-th
 /// read it is; when its lease lapses unless renewed; and whether losing it interrupts the work.</summary>
-public sealed record Take(long Receipt, long Taker, string? Group, long Pos, long Seq, bool Request, int Attempt, DateTimeOffset Until, bool Started);
+public sealed record Take(long Receipt, long Taker, string? Group, long Pos, long Seq, bool Request, int Attempt, DateTimeOffset Until, bool Started)
+{
+    internal bool Recorded => Group is not null || Request;
+}
 
 /// <summary>Everything the kernel holds in memory: the consumers, rules and groups, the open requests, the rows each reading holds, the groups each consumer
 /// joined, the takes and the calls waiting, what waits (a message held by its ask, a timer not yet due), the batch's keys, the last ids handed out, and
@@ -178,7 +181,7 @@ public static partial class Core
         }
     }
 
-    /// <summary>A committed start or a direct take can survive its taker for one lease. An already held take keeps its bound.</summary>
+    /// <summary>A committed start or a direct request can survive its taker for one lease. An already held take keeps its bound.</summary>
     public static Changes Open(State s, Charter charter, TimeSpan lease, DateTimeOffset now)
     {
         var x = new Changes();
@@ -188,7 +191,7 @@ public static partial class Core
             || t.Request && s.Requests.GetValueOrDefault(t.Seq) is not { Keyed: true };
         Abandon(s, x, [.. s.Takes.Values.Where(Lost).OrderBy(t => t.Receipt)], "the kernel stopped while it was being carried out", now);
         foreach (var take in s.Takes.Values)
-            if (take.Request && !s.Requests.ContainsKey(take.Seq)) Untake(s, x, take);
+            if (!take.Recorded || take.Request && !s.Requests.ContainsKey(take.Seq)) Untake(s, x, take);
             else if (s.Live(take.Taker))
             {
                 var held = take with { Until = now + Lease(s, take.Group) };

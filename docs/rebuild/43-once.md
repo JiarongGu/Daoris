@@ -90,9 +90,10 @@ waiting call sends the maker's `kernel.withdraw` through the gate. The last call
 to commit. If the write fails, the loop retries the cancellation at the retry tick and checks again
 whether the caller is still the maker's last. An answer committed first wins. A permitted withdrawal
 ends the request for everyone. The maker's first waiting call or ordinary read gets any live attachment.
-A caller can recover an ending committed just before it lost its connection. At open a keyed request
-survives its maker. Untaken role work waits under its original deadline. Untaken direct work ends
-with its reader. An explicit consumer end still closes the requests it made.
+A caller can recover an ending committed just before it lost its connection. At open only an admitted
+keyed request survives its maker. A keyed request still held for approval goes with its sender and
+the restarted asker reads `kernel.ended`. Untaken role work waits under its original deadline.
+Untaken direct work ends with its reader. An explicit consumer end still closes the requests it made.
 
 A restarted session has a new consumer. The fact
 naming the question and the send enter the record together, so the restarted session knows which key to
@@ -130,8 +131,8 @@ before dispatch, alone or with other members. `Start` returns a member index. On
 names the taken message's sequence and the take keeps its lease. A second start or a start after the
 request ended refuses the unit. Losing a started take interrupts it except for the hold at open.
 
-At open the kernel holds a committed start for one group lease. Direct takes also have rows in
-`takes`, with a null group, and use the opener's lease. Only a keyed request can survive its maker.
+At open the kernel holds a committed start for one group lease. Of direct takes, only requests
+have rows in `takes`, with a null group, and use the opener's lease for a hold.
 A held take counts towards the group limit. Another open leaves its expiry unchanged.
 The session's next consumer calls `kernel.take.resume {group, seq}` through the gate. The group
 identifies the take when two groups hold the same broadcast. Omit it for a direct take. The gate

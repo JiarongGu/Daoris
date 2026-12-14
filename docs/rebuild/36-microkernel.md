@@ -98,8 +98,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   in that batch follows the earlier ones. Unread rows about a consumer stay in memory.
   A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
-  once the take and any group cursor are in the record. It gives the message, its read position, group if any,
-  receipt (unique across runs), the how-many-th read it is, what its sender attached, whether it is the take of a request
+  once the batch commits. Direct takes of non-requests stay in memory. A read gives the message, its read position, group if any,
+  receipt (unique across runs for recorded takes), the how-many-th read it is, what its sender attached, whether it is the take of a request
   (`Read.Request`; a watching group's read, which takes nothing and has no receipt, is not), and for that take a token.
   A taking group's limit counts both outstanding takes and given-back messages. A take still counts if
   its request ends first. At a limit of one a message given back holds the group until its time. The
@@ -118,7 +118,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   the take in the record. An unstarted take goes back at once to its own group at the same read position.
   Its old receipt expires and its request token fires. The next take gets a new receipt and counts another
   attempt. A started take ends interrupted except at open, which holds committed starts and direct
-  takes for one lease while their work is still open ([note 43](43-once.md#when-work-starts)).
+  requests for one lease while their work is still open ([note 43](43-once.md#when-work-starts)).
   A permitted `kernel.take.resume` call gets a fresh receipt and token for that work. Its group never reads
   it again. On expiry a request ends interrupted and anything else has a decision saying `interrupted` that names the
   group in its reason. The kernel gathers takes lost together before ending a request and announces each
