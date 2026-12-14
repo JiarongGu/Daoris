@@ -83,7 +83,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         lock (gate)
         {
             ct.ThrowIfCancellationRequested();
-            if (!Closing) call();
+            if (!Closing && writeFailure is null) call();
         }
         return Task.CompletedTask;
     }
@@ -111,7 +111,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         Answer(request, Codec.Answer(request, state.Doors));
     }
 
-    void Read(string? line)
+    void Read(string? line, string? loss)
     {
         var read = Codec.Read(state, line);
         if (read.Reply is { Error: { } error } reply && state.Awaiting[reply.RequestId] is Control.Interrupt)
@@ -132,7 +132,8 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
             else if (ready) sink.Report(report);
             else early.Add(report);
         }
-        if (read.EndOfStream || !ready && read.Reply?.Error != null) Lost(read.Reply?.Error ?? "end of stream");
+        if (read.EndOfStream) Lost(writeFailure ?? loss ?? "end of stream");
+        else if (!ready && read.Reply?.Error is { } failure) Lost(failure);
     }
 
     void Lost(string reason)
@@ -146,8 +147,11 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
     {
         lock (gate)
         {
-            if (!Closing) Interrupt();
-            Close("closed");
+            if (!Closing && writeFailure is null)
+            {
+                Interrupt();
+                Close("closed");
+            }
         }
         return new(lifetime);
     }

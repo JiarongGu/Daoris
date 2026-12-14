@@ -125,8 +125,11 @@ with each non-ASCII-alphanumeric character replaced by a hyphen and the
 past 200 Unicode code points. For 6d, does the CLI use the SDK's realpath and NFC before this
 step, including for a linked folder or a decomposed name? The driver uses the supplied spelling
 because `IMachine` cannot resolve links. A missing transcript refuses the mark.
-A warm launch that loses its streams before the `initialize` reply or receives an initialization error
-also refuses it, without reporting a death or spending a retry. Either stdin or stdout can go first. The runtime
+A warm launch that loses stdout before the `initialize` reply or receives an initialization error
+also refuses the mark, without reporting a death or spending a retry. If stdin breaks first, stop
+taking calls and give stdout two seconds to deliver buffered reports, including a possible `Ready`.
+At EOF or the bound, report any unasked acts and settle the loss. Only a warm opening still
+without `Ready` refuses the mark. The runtime
 opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage on `Ran`
 from provider output confirming the turn input and any seed sent with it. **Inferred until captured.**
 

@@ -71,6 +71,11 @@ public sealed class RunTests : IRunSink
     async Task ExpireExit(Replay machine)
     {
         await machine.Waiting.WaitAsync(ct);
+        await AdvanceGrace();
+    }
+
+    async Task AdvanceGrace()
+    {
         var due = clock.Now.AddSeconds(2);
         await clock.UntilWaiting(due, ct);
         clock.Now = due;
@@ -106,6 +111,32 @@ public sealed class RunTests : IRunSink
         await End(await Open(machine, Start with { Mark = Mark }), machine);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Broken_stdin_drains_the_last_reports_before_settling(bool result)
+    {
+        Stream? input = null;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var use = Out("""{"type":"assistant","message":{"model":"actual","content":[{"type":"tool_use","id":"a","name":"Read","input":{}}]}}""");
+        var machine = new Replay(Tape([Initialize, Recordings.Ready, use, .. result ? new[] { Recordings.Yield } : [], Exit(7)]))
+        {
+            Attach = streams => { input = streams.Input; return streams; },
+            Before = row => row == use ? release.Task : Task.CompletedTask
+        };
+        var run = await Open(machine);
+        input!.Dispose();
+        await run.Turn(8, new(1, Entry.Message, "go"), ct).WaitAsync(ct);
+        await clock.UntilWaiting(clock.Now.AddSeconds(2), ct);
+        release.SetResult();
+        await Next<Report.Ran>();
+        Assert.Equal(new ActId(Start.Run, 8, "a"), (await Next<ActProposed>()).Act);
+        if (result) await Next<TurnEnded>();
+        Assert.Equal(7, (await Next<RunEnded>()).Exit);
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        Finished(machine);
+    }
+
     [Fact]
     public async Task A_throwing_sink_closes_the_run_with_the_reader_error()
     {
@@ -139,6 +170,7 @@ public sealed class RunTests : IRunSink
     {
         var machine = new Replay(Tape()) { Attach = s => new(new BadInput(s.Input), s.Output, s.Error, s.Dispose) };
         var opening = Driver.Open(Start, this, machine, ct);
+        await AdvanceGrace();
         await End(await opening.WaitAsync(ct), machine, "write failed");
     }
 
@@ -285,6 +317,7 @@ public sealed class RunTests : IRunSink
             Transcript = $"/account/projects/-work/{Mark}.jsonl", InputClosed = true, Stubborn = true
         };
         var opening = Driver.Open(Start with { Mark = Mark }, this, machine, ct);
+        await AdvanceGrace();
         await ExpireExit(machine);
         await Assert.ThrowsAsync<MarkRefusedException>(() => opening.WaitAsync(ct));
         Finished(machine);

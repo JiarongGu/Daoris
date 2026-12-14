@@ -13,6 +13,7 @@ sealed partial class ClaudeRun
     readonly Channel<string> input = Channel.CreateUnbounded<string>();
     readonly Queue<string> tail = [];
     readonly TaskCompletionSource<string> closing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    string? writeFailure;
     Task lifetime = Task.CompletedTask;
 
     bool Closing => closing.Task.IsCompleted;
@@ -28,7 +29,7 @@ sealed partial class ClaudeRun
         using var reading = new CancellationTokenSource();
         var errors = ReadLines(streams.Error, false, reading.Token);
         var output = ReadLines(streams.Output, true, reading.Token);
-        var writes = WriteLines(reading.Token);
+        var writes = WriteLines(output, reading.Token);
         var reason = await closing.Task.ConfigureAwait(false);
         int? exit = null;
         try
@@ -66,7 +67,7 @@ sealed partial class ClaudeRun
         catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException or HalFault) { }
     }
 
-    async Task WriteLines(CancellationToken ct)
+    async Task WriteLines(Task output, CancellationToken ct)
     {
         try
         {
@@ -78,13 +79,21 @@ sealed partial class ClaudeRun
         }
         catch (Exception e)
         {
-            lock (gate) Lost(e.Message);
+            lock (gate)
+            {
+                if (Closing) return;
+                writeFailure = e.Message;
+                input.Writer.TryComplete();
+            }
+            await Bounded(clock, _ => Task.WhenAny(output, closing.Task)).ConfigureAwait(false);
+            lock (gate) Route(null);
         }
     }
 
-    void Route(string? line)
+    void Route(string? line, string? loss = null)
     {
-        try { Read(line); }
+        if (Closing) return;
+        try { Read(line, loss); }
         catch (Exception e) { Close(e.Message); }
     }
 
@@ -100,7 +109,7 @@ sealed partial class ClaudeRun
         {
             if (tail.Count == 16) tail.Dequeue();
             tail.Enqueue(line);
-            if (stdout && !Closing) Route(line);
+            if (stdout) Route(line);
         }
     }
 
@@ -123,12 +132,11 @@ sealed partial class ClaudeRun
                 line.Write(rest);
             }
             if (line.WrittenCount != 0) Line(line.WrittenSpan, stdout);
-            lock (gate)
-                if (stdout && !Closing) Route(null);
+            if (stdout) lock (gate) Route(null);
         }
         catch (Exception e)
         {
-            if (stdout) lock (gate) Lost(e.Message);
+            if (stdout) lock (gate) Route(null, e.Message);
         }
     }
 }
