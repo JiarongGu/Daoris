@@ -13,6 +13,7 @@ public sealed partial class Codec
     Protocol state;
     readonly ImmutableArray<Report>.Builder reports = ImmutableArray.CreateBuilder<Report>();
     Reply? reply;
+    string? initialized;
     Request? incoming;
     bool stamped;
 
@@ -56,7 +57,7 @@ public sealed partial class Codec
         var type = frame.Name("type");
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
-        if (frame.Optional("session_id") is { } session && state.SessionId is { } mark && mark != session) throw new BrokenLaunch();
+        if (frame.Optional("session_id") is { } session && session != state.SessionId) throw new BrokenLaunch();
 
         if (Replay(type, frame, out var skip)) return new(before, []);
         if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new BrokenLaunch();
@@ -83,7 +84,7 @@ public sealed partial class Codec
             case "conversation_reset": throw new BrokenLaunch();
             default: throw new JsonException();
         }
-        return new(state, reports.ToImmutable(), reply, incoming, before.Initialized ? null : state.SessionId);
+        return new(state, reports.ToImmutable(), reply, incoming, initialized);
     }
 
     bool Replay(string type, JsonElement frame, out int skip)
@@ -123,11 +124,11 @@ public sealed partial class Codec
         switch (frame.Name("subtype"))
         {
             case "init" when parent is null:
-                var id = frame.Name("session_id");
+                if (state.Turn is null) throw new BrokenLaunch();
+                frame.Name("session_id");
                 var tools = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier()).ToArray();
-                if (state.ResumeMark != null && id != state.ResumeMark || tools.Any(name => Known(name) is null)
+                if (tools.Any(name => Known(name) is null)
                     || state.Doors.Keys.Any(door => !tools.Contains(DoorPrefix + door))) throw new JsonException();
-                state = state with { SessionId = id, Initialized = true };
                 break;
             case "compact_boundary":
                 if (parent is null) reports.Add(new ProviderCompacted());

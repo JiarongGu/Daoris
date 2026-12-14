@@ -33,8 +33,8 @@ public class CodecTests
         Check = read => Assert.True(read.State.Pending[id] is { MustRefuse: true, ToolUseId: null })
     };
 
-    static readonly Protocol Opening = new(2);
-    static readonly Protocol Turning = Codec.Read(Opening, """{"type":"system","subtype":"init","session_id":"s","tools":[]}""").State with { Turn = new(7, "start") };
+    static readonly Protocol Opening = new(2, "s");
+    static readonly Protocol Turning = Opening with { Turn = new(7, "start") };
     static readonly Ran Model = new("claude", null, "m", null);
     static readonly Protocol Running = Turning with { Turn = Turning.Turn! with { Evidence = Model } };
     static readonly ActId A = new(2, 7, "a");
@@ -45,23 +45,29 @@ public class CodecTests
         const string init = """{"type":"system","subtype":"init","uuid":"i","session_id":"s","model":"default","tools":["Read","Task","mcp__daoris__hand_back"]}""";
         const string unknown = """{"type":"system","subtype":"init","session_id":"s","tools":["NewTool","Agent","Another"]}""";
         var doors = Running.Doors.Add("hand_back", RunDoor.Of("hand_back", new("act.hand_back@1", Configuration.DoorIs.Tool, Configuration.Cell.Allow)));
-        yield return ("opening and idle limits", Opening with { Doors = doors }, [
-            new(Ts + "sdksystemmessage", init) { Check = read => Assert.Equal("s", read.Initialized) },
-            new(Inferred + Stream, init) { Check = read => Assert.Null(read.Initialized) },
+        var opening = Opening with { Awaiting = Opening.Awaiting.Add("open", Control.Initialize) };
+        const string ready = """{"type":"control_response","response":{"request_id":"open","subtype":"success","response":{"commands":[]}}}""";
+        yield return ("opening and idle limits", opening, [
+            new(Query + "612-657", ready) { Check = read => Assert.Equal("s", read.Initialized) },
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"""),
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new LimitHit())
         ]);
-        yield return ("warm mark", new Protocol(2, "s") with { Doors = doors }, [
-            Bad(Types + "1660", init.Replace("\"s\"", "\"other\"")),
-            new(Types + "1660", init) { Check = read => Assert.Equal("s", read.State.SessionId) }
+        yield return ("initialize error", opening, [
+            new(Types + "3284", """{"type":"control_response","response":{"request_id":"open","subtype":"error","error":"failed"}}""")
+                { Check = read => Assert.Null(read.Initialized) }
         ]);
-        yield return ("inventory", Opening, [Bad(Ts + "sdksystemmessage", unknown)]);
+        yield return ("init while idle", Opening with { Doors = doors }, [Broken(Query + "118-131", init)]);
+        yield return ("first init", Turning with { Doors = doors }, [
+            new(Query + "118-131", init) { Check = read => Assert.Null(read.Initialized) }
+        ]);
+        yield return ("wrong mark", Turning with { Doors = doors }, [Broken(Types + "1660", init.Replace("\"s\"", "\"other\""))]);
+        yield return ("inventory", Turning, [Bad(Ts + "sdksystemmessage", unknown)]);
 
         const string builtins = Ts + "builtin_tool_names-and-legacy_tool_name_aliases";
-        yield return ("known other", Opening, [new(builtins, init.Replace("mcp__daoris__hand_back", "TodoWrite"))]);
-        yield return ("unknown door", Opening, [Bad(builtins, init)]);
+        yield return ("known other", Turning, [new(builtins, init.Replace("mcp__daoris__hand_back", "TodoWrite"))]);
+        yield return ("unknown door", Turning, [Bad(builtins, init)]);
         var missing = init.Replace("mcp__daoris__hand_back", "Write");
-        yield return ("missing door", Opening with { Doors = doors }, [Bad(builtins, missing)]);
+        yield return ("missing door", Turning with { Doors = doors }, [Bad(builtins, missing)]);
         yield return ("server use", Running, [new(Parser + "194-201", """{"type":"assistant","message":{"model":"m","content":[{"type":"server_tool_use","id":"a","name":"advisor","input":{}},{"type":"text","text":"ok"}]}}""", new Text("ok"))]);
         yield return ("advisor result", Running, [new(Parser + "202-208", """{"type":"assistant","message":{"model":"m","content":[{"type":"advisor_tool_result","tool_use_id":"a","content":{}}]}}""")]);
         yield return ("mirror", Running, [new(Parser + "292-299", """{"type":"system","subtype":"mirror_error","error":"failed"}""")]);
@@ -212,7 +218,7 @@ public class CodecTests
             new(Ts + "sdkcompactboundarymessage", """{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":310}}""", new ProviderCompacted())
         ]);
         const string finish = """{"type":"result","user_message_uuid":"start","uuid":"end","subtype":"success","is_error":false,"terminal_reason":"completed","result":"hello","usage":{"input_tokens":5,"output_tokens":2,"cache_read_input_tokens":100},"modelUsage":{"m":{"inputTokens":99,"contextWindow":1000}}}""";
-        yield return ("reset", Running with { ResumeMark = "s" }, [
+        yield return ("reset", Running, [
             Broken(Ts + "sdkconversationresetmessage", reset), new(Stream, text)
         ]);
         yield return ("totals", Running, [

@@ -70,7 +70,7 @@ rendering before the first turn's input. In either case the brief goes once.
 
 The session UUID is the resume mark. The runtime checks the cast and the exact prefix. Before launch the
 driver checks for the transcript under this account's home. A missing transcript refuses the mark. A warm
-launch that exits before `init` also refuses it, without reporting a death or spending a retry. The runtime
+launch that exits before the `initialize` reply also refuses it, without reporting a death or spending a retry. The runtime
 opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage only on confirmed
 delivery. **Inferred until captured.** Set `Ready.Seeded` only on confirmation at open. Report `Ran`
 only from provider output confirming the turn input and any seed sent with it.
@@ -139,12 +139,17 @@ Each lands alone.
      even when it took in our prompt (`query.py:134–143`, `types.py:1991–1997`). That, a foreign reply,
      a change of session or turn traffic while idle proves a broken launch. Report `Malformed` with
      the line and `RunEnded` once. Route nothing more. Rate limits belong to the run and never open a turn.
-   - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` confirms the opening.
+   - Give the reader the session UUID chosen for `--session-id` or `--resume`. A successful reply to
+     the outstanding `initialize` request gives 6c that mark for `Ready` (`query.py:612–657`,
+     `client.py:259–275`). The [reply](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinitializeresponse)
+     need not name the session. `system/init` opens each turn (`query.py:118–131`, `sdk.d.ts:7050`).
+     Check the session and inventory on the first and every later init. Never wait for it to send
+     the first input. Init while idle proves a broken launch.
      The shared protocol lists clear, plan exit, fresh session and onboarding resets
      (`sdk.d.ts:6058–6069`). [In a query only `/clear` and its aliases produce a reset](https://code.claude.com/docs/en/agent-sdk/typescript#sdkconversationresetmessage).
      Daoris sends no commands. A `conversation_reset` proves a broken launch. No later output can
      extend coverage on the old mark. Automatic compaction keeps the conversation.
-     The first init and EOF are facts on the read. At EOF report any unasked acts in order before
+     Initialization and EOF are facts on the read. At EOF report any unasked acts in order before
      handing the run its EOF fact. Preserve the mark and requests for close. In 6c and 6f the run combines these facts with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.
    - The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
