@@ -79,7 +79,7 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
             foreach (var item in array) NoteDropped(item);
     }
 
-    void Filter(JsonNode node, string field, string key)
+    void Filter(JsonNode node, string field, string key, bool input = false)
     {
         if (node is JsonObject obj)
         {
@@ -100,7 +100,7 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
                     NoteDropped(child, name);
                     obj.Remove(name);
                 }
-                else if (child != null) Filter(child, field + "." + name, name);
+                else if (child != null) Filter(child, field + "." + name, name, key is "input" or "updatedInput" or "arguments");
             }
         }
         else if (node is JsonArray array)
@@ -113,9 +113,11 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
             {
                 "cwd" or "config_dir" or "file_path" => Place(text),
                 "method" when text is "tools/list" or "tools/call" or "notifications/initialized" or "notifications/cancelled" => text,
-                "command" when text is "echo amber > ran.txt" or "echo amber > blocked.txt" => text,
+                "command" => text is "echo amber > ran.txt" or "echo amber > blocked.txt" ? text : "[redacted]",
+                "content" when input => text.Trim() == "amber" ? text : "[redacted]",
+                "result" when input => text == "violet" ? text : "[redacted]",
                 "error" when text == "rate_limit" => text,
-                "error" or "command" or "description" or "message" or "text" or "result" or "content" or "thinking" or "partial_json"
+                "error" or "description" or "message" or "text" or "result" or "content" or "thinking" or "partial_json"
                     or "errors" or "setting_sources" or "settingSources" or "settings_sources" or "settingsSources" or "memory_files"
                     => Evidence(text),
                 _ => Identifier(text, field)
@@ -139,7 +141,7 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
         if (name is "written.txt" or "denied.txt" or "ran.txt" or "blocked.txt")
         {
             if (name == path) return name;
-            if (path.Equals(work + "/" + name, StringComparison.OrdinalIgnoreCase)) return "$work/" + name;
+            if (path == work + "/" + name) return "$work/" + name;
         }
         return "[path]";
     }

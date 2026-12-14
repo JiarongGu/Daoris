@@ -162,13 +162,15 @@ public sealed class CaptureTests : IDisposable
     [InlineData("inventory", "system/init")]
     [InlineData("meta", "_meta")]
     [InlineData("lost", "resume")]
+    [InlineData("extra content", "Write")]
+    [InlineData("wrong path", "Write")]
     public async Task A_contradiction_is_reported_even_when_the_cli_returns_success(string fault, string evidence)
     {
         defect = fault;
         var result = await Run();
         Assert.False(result.Passed);
         Assert.Contains(result.Report, line => line.Contains(evidence) && line.Contains("FAIL"));
-        if (fault == "silent")
+        if (fault is "silent" or "extra content" or "wrong path")
         {
             Assert.Equal(2, result.Runs.Length);
             foreach (var tape in result.Runs) await Play(tape, ct);
@@ -378,10 +380,11 @@ public sealed class CaptureTests : IDisposable
             var target = work / (turn switch { 1 => "written.txt", 2 => "denied.txt", 4 => "blocked.txt", _ => "ran.txt" });
             object args = turn switch
             {
-                1 or 2 => new { file_path = target.Text, content = "amber" },
+                1 or 2 => new { file_path = defect == "wrong path" ? target.Text.Replace("/work/", "/WORK/") : target.Text,
+                    content = defect == "extra content" ? "amber extra" : "amber" },
                 3 or 4 => new { command = "echo amber > " + target.Name },
                 5 => new { file_path = target.Text },
-                _ => new { result = defect == "lost" ? "forgot" : "violet" }
+                _ => new { result = defect == "lost" ? "violet extra" : "violet" }
             };
             await Send(new { type = "assistant", message = new { model = "actual", content = new[] { new { type = "tool_use", id, name = tool, input = args } } } });
             var content = "amber";
@@ -403,7 +406,7 @@ public sealed class CaptureTests : IDisposable
                 var answer = (await Next()).GetProperty("response").GetProperty("response").GetProperty("mcp_response");
                 if (answer.TryGetProperty("result", out var body)) content = body.GetProperty("content")[0].GetProperty("text").GetString()!;
             }
-            var failed = turn is 2 or 4 || turn == 5 && defect == "read error" || turn == 3 && defect == "reused";
+            var failed = content == Step.Reason || turn == 5 && defect == "read error";
             await Send(new { type = "user", message = new { content = new[] { new { type = "tool_result", tool_use_id = id, is_error = failed, content } } } });
             await Say(defect is "silent" or "premature" && turn is 2 or 4 ? "denied" : content);
             await Say($"planted-name x@example.invalid {Token} /planted-path/elsewhere");

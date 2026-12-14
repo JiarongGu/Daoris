@@ -361,7 +361,8 @@ Keep the actual arguments, wire order, protocol ids and observed model. Keep `re
 on control requests, cancellations and replies. An assistant's API request id can identify the account.
 Keep protocol fields and the probe's words,
 replace working and account paths by `$work` and `$home`, and discard account metadata,
-free prose and diagnostic contents. Scrub in memory with a field allow-list. Keep lifecycle
+free prose and diagnostic contents. Keep matching probe inputs intact apart from path substitution.
+Redact a near match so replay cannot approve a refused input. Scrub in memory with a field allow-list. Keep lifecycle
 `state` and `command_uuid`, context counts and tool isolation in their wire contexts. Report
 removed schema keys by name, including nested fields in a malformed envelope. Use `[unknown]`
 for all other keys because a key can itself be a login. Run Doctrine's shapes and the expressions
