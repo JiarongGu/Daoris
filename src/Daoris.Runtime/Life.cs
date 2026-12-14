@@ -31,7 +31,8 @@ sealed class Life : IDisposable
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
     public RunMachine? Machine { get; set; }
     public Handle? Agent => Machine?.Agent;
-    bool pulling;
+    public Task<Read?>? Reading { get; private set; }
+    RetryRead? paused;
     public Read? Work { get; private set; }
     ITimer? renewal;
     CancellationTokenRegistration withdrawn;
@@ -65,6 +66,7 @@ sealed class Life : IDisposable
     }
 
     sealed record FromAttempt(Handle From, object What);
+    sealed class RetryRead;
     sealed record Lost(long Receipt);
 
     public void Take(Read read, ITimer timer)
@@ -84,10 +86,15 @@ sealed class Life : IDisposable
 
     public void Pull()
     {
-        if (pulling || Agent is not { } agent) return;
-        pulling = true;
-        _ = AwaitAsync(agent, agent.ReadAsync());
+        if (paused is not null || Reading is not null || Agent is not { } agent) return;
+        Reading = agent.ReadAsync();
+        _ = AwaitAsync(agent, Reading);
     }
+
+    public void PausePull(TimeSpan span, TimeProvider clock) =>
+        _ = AfterAsync(paused = new RetryRead(), Task.Delay(span, clock, Token));
+
+    public void ResumePull() => paused = null;
 
     public async Task AwaitAsync<T>(Handle agent, Task<T> pending)
     {
@@ -102,7 +109,8 @@ sealed class Life : IDisposable
     public void Release()
     {
         EndWork();
-        pulling = false;
+        Reading = null;
+        paused = null;
         (Machine, Given, Driver) = (null, null, null);
     }
 
@@ -145,6 +153,15 @@ sealed class Life : IDisposable
             if (InHand is null && behind.TryDequeue(out var waited)) return waited;
             var next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
             if (next is FromRun sent && sent.From != Current) continue;
+            if (next is RetryRead retry)
+            {
+                if (retry == paused)
+                {
+                    paused = null;
+                    Pull();
+                }
+                continue;
+            }
             if (next is Lost lost)
             {
                 if (lost.Receipt != Work?.Receipt) continue;
@@ -154,7 +171,7 @@ sealed class Life : IDisposable
             {
                 if (attempt.From != Agent) continue;
                 next = attempt.What;
-                if (next is Read) pulling = false;
+                if (next is Read) Reading = null;
             }
             if (next is Asked asked && InHand is not null) behind.Enqueue(asked);
             else return next;

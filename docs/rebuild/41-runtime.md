@@ -69,6 +69,7 @@ tree into `CloseFailed`.
 - **Admission.** At most `Policy.Resident` runs can hold places. A prepared session needing a run
   starts or queues in arrival order. A stale admission cannot start a stopped session or another attempt.
   A queued session that stops gives up its place, even if just admitted. Resume queues afresh.
+  A parked reader can reserve a place for role work only if one is immediately free.
 - **A run opens.** The wiring passes the drivers to `RuntimeService.OpenAsync`. The runtime indexes them by
   `Describe().Provider`. Configuration resolves `cast.provider` from the defaults and role settings. A cast on
   `session.start` replaces that whole cast. Context assembles the window against the selected driver's card.
@@ -178,14 +179,22 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   The driver's entry starts with `Answer to <id>` on its own line, followed by the answer
   text, `kernel.timed_out`, `kernel.interrupted` or a refusal with its
   reason. A deadline is a take-by time. Once taken, the lease governs the work (D26).
-- **One read between turns.** When the session is idle, with no open act or message offer,
-  its attempt has one outstanding `ReadAsync`. It covers both the taking groups configuration
+- **One read between turns.** An idle session with a consumer and no open act or message
+  offer keeps one `ReadAsync` outstanding except during the pause after returning work.
+  It covers both the taking groups configuration
   joined (note 39) and messages about that consumer (D26). A person's message or an answer is recorded
   first. An idle session with a consumer always gets a `work.ready` notice to check its
   waiting entries. Without a consumer, a message first starts preparation.
   This puts the wake on the same read as incoming work. A request racing an already waiting
   input goes back immediately. No read remains to take another question during the turn.
-- **A take.** The request body becomes a `question` entry. Its receipt stays with this life,
+- **A take.** Without a place a parked reader gives a role request back before recording input.
+  Another idle reader can take it immediately. Only the returning reader pauses its next
+  read for `Policy.Backoff` or until notified of input, so it cannot keep taking the same
+  request in a busy loop. The take-by deadline applies again. Stopping
+  during opening also returns unstarted role work. Before detaching a stopped queue
+  member the runtime wakes and settles any outstanding read so a racing take goes back too.
+  A direct question can wait for admission because only its target can answer.
+  An accepted request becomes a `question` entry. Its receipt stays with this life,
   renewed through admission and the turn. The wiring supplies `TakeLeases` at open.
   Each renewal runs at half the lease of its take, configuration's queue lease for a role,
   the kernel's direct lease for a session and the runtime group's lease for verbs.

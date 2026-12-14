@@ -15,19 +15,25 @@ sealed class Admission(int capacity)
     readonly Lock gate = new();
     readonly Dictionary<Life, Place> places = [];
     readonly LinkedList<Place> queue = [];
+    bool Full => places.Count - queue.Count >= capacity;
 
     Place Join(Life life)
     {
         var place = new Place(life);
-        if (places.Count - queue.Count >= capacity)
+        if (Full)
             place.Waiting = queue.AddLast(place);
         places.Add(life, place);
         return place;
     }
 
-    public void Reserve(Life life)
+    public bool Reserve(Life life, bool wait = true)
     {
-        lock (gate) Join(life);
+        lock (gate)
+        {
+            if (!wait && Full) return false;
+            Join(life);
+            return true;
+        }
     }
 
     public bool Admit(Life life, int attempt)

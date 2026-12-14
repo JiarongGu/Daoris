@@ -354,13 +354,14 @@ public sealed class RuntimeService
         var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null);
         await WriteAsync(step, item is Input.Published published ? published.Answer.Seq : null).ConfigureAwait(false);
         var ended = step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
-        if ((ended is not null || input is Input.Withdrawn) && life.Work is { } work)
+        if (life.Work is { } work && (ended is not null || input is Input.Withdrawn
+            || input is Verb.Stop && !s.Turning && work.Message.Message.About is null))
         {
             life.EndWork();
-            if (work.Ended.IsCancellationRequested) await life.Agent!.GiveBack(work.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
+            if (ended is null || work.Ended.IsCancellationRequested) await life.Agent!.GiveBack(work.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
             else
             {
-                var reply = ended?.Reason == "yielded" ? new Message(WorkAnswer, work.Message.Message.Subject) { Body = s.LastText }
+                var reply = ended.Reason == "yielded" ? new Message(WorkAnswer, work.Message.Message.Subject) { Body = s.LastText }
                     : new Message(WorkInterrupted, work.Message.Message.Subject);
                 await life.Agent!.Acknowledge(work.Receipt, reply).ConfigureAwait(false);
             }
@@ -379,10 +380,16 @@ public sealed class RuntimeService
         var m = read.Message.Message;
         if (read.Request)
         {
-            if (Table()[id] is not { Idle: true, Waiting.IsEmpty: true } || read.Ended.IsCancellationRequested)
+            if (Table()[id] is not { Idle: true, Waiting.IsEmpty: true } idle || read.Ended.IsCancellationRequested)
             {
                 await agent.GiveBack(read.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
                 await StepAsync(id, life, new Input.Wake()).ConfigureAwait(false);
+                return;
+            }
+            if (m.About is null && !idle.Resident && !admission.Reserve(life, wait: false))
+            {
+                await agent.GiveBack(read.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
+                life.PausePull(policy.Backoff, clock);
                 return;
             }
             life.Take(read, Renewing(agent, read, m.About is null ? leases.Queue : leases.Direct));
@@ -457,6 +464,7 @@ public sealed class RuntimeService
                 else life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
             case Do.Notify:
+                life.ResumePull();
                 await handle.SendAdmittedAsync(new Message(WorkReady, id) { About = life.Agent!.Consumer }).ConfigureAwait(false);
                 break;
             case Do.Say say:
@@ -500,6 +508,12 @@ public sealed class RuntimeService
                 life.Detach();
                 admission.Leave(life);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
+                if (life.Reading is { } reading && !life.Token.IsCancellationRequested && Table()[id] is { Serves: true, State: SessionState.Stopped })
+                {
+                    if (!reading.IsCompleted) await CarryAsync(id, life, new Do.Notify()).ConfigureAwait(false);
+                    if (await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)
+                        await ReadWorkAsync(id, life, last).ConfigureAwait(false);
+                }
                 life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);

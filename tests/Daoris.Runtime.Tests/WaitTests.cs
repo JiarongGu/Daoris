@@ -371,8 +371,84 @@ public sealed class WaitTests
         Assert.Equal("keep", second.Turns.Last().Input.Text);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_parked_reader_without_a_place_returns_the_request_for_another_member_or_timeout(bool available)
+    {
+        var (first, second) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), first, second);
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await Ran(rig, target, 1);
+        second.Current.Report(new Report.TurnEnded("yielded"));
+        await Park(rig, target);
+        var (busy, _) = await rig.Start("busy", new(Rig.Provider), role: "reviewer");
+        await Ran(rig, busy, 1);
+        var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var consumer = Consumer(rig, target);
+        rig.Store.Taken = t => { if (t.Request && t.Taker == consumer) taken.TrySetResult(); };
+        var request = rig.Window.CallAsync(new Message(Role, "reviewer")
+        {
+            Request = true, Deadline = rig.Clock.Now + Rig.Ending, Body = "check",
+        }).WaitAsync(Patience.Token);
+        await taken.Task.WaitAsync(Patience.Token);
+        if (available)
+        {
+            first.Current.Report(new Report.TurnEnded("yielded"));
+            await Ran(rig, busy, 2);
+            first.Current.Report(new Report.TurnEnded("yielded"));
+            Assert.Equal(Consumer(rig, busy), (await request).Reply?.From);
+        }
+        else
+        {
+            rig.Clock.Now += Rig.Ending;
+            Assert.Equal(Kinds.TimedOut, (await request).Word);
+        }
+        Assert.DoesNotContain(rig.Record(), Rig.Became(target, SessionState.Queued).Invoke);
+        Assert.Single(second.Turns);
+    }
+
     [Fact]
-    public async Task Stopping_while_a_take_waits_for_admission_does_not_leave_the_interrupted_question_for_resume()
+    public async Task A_role_request_racing_a_parked_readers_stop_is_still_available_after_stop()
+    {
+        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), Held(), new Scripted("second", handsBack: false));
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await Park(rig, target);
+        var (busy, _) = await rig.Start("busy");
+        await Ran(rig, busy, 1);
+        Task<Sent>? sent = null;
+        rig.Store.Taken = t =>
+        {
+            if (t.Taker == rig.Runtime && t.Request)
+                sent = rig.Window.SendAdmittedAsync(new Message(Role, "reviewer") { Request = true, Deadline = rig.Clock.Now + Rig.Ending });
+        };
+        await rig.Call(Stop, target);
+        var request = await sent!.WaitAsync(Patience.Token);
+        Assert.Contains(rig.Store.Load().Requests, r => r.Seq == request.Seq && !r.Taken);
+    }
+
+    [Fact]
+    public async Task Stopping_a_role_reader_during_open_returns_the_request_for_the_next_member()
+    {
+        await using var rig = await Rig.Open(Settings, drivers: new Scripted("second", handsBack: false));
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await rig.Until(Rig.Became(target, SessionState.WaitingOnPerson));
+        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var launch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var driver = new Scripted("second", opened: (_, _) => opening.TrySetResult(), launch: launch.Task, handsBack: false);
+        await using var again = await rig.Restart(driver);
+        var ask = again.Call(Role, "reviewer", "check");
+        await opening.Task.WaitAsync(Patience.Token);
+        await again.Call(Stop, target);
+        Assert.Contains(again.Store.Load().Requests, r => r.Subject == "reviewer" && !r.Taken);
+        launch.SetResult();
+        var (other, _) = await again.Start("another", role: "reviewer");
+        var reply = (await ask).Reply;
+        Assert.Equal(Consumer(again, other), reply?.From);
+    }
+
+    [Fact]
+    public async Task Stopping_while_a_direct_take_waits_for_admission_does_not_leave_the_question_for_resume()
     {
         var (first, second) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), first, second);
@@ -382,7 +458,10 @@ public sealed class WaitTests
         await Park(rig, target);
         var (id, _) = await rig.Start("build");
         await Ran(rig, id, 1);
-        var ask = rig.Call(Role, "reviewer", "check");
+        var ask = rig.Window.CallAsync(new Message(Direct, target)
+        {
+            About = Consumer(rig, target), Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = "check",
+        }).WaitAsync(Patience.Token);
         await rig.Until(Rig.Became(target, SessionState.Queued));
         await rig.Call(Stop, target);
         Assert.Equal(Kinds.Interrupted, (await ask).Word);
