@@ -16,6 +16,13 @@ its own permissions. Later members see earlier members in order. Only committed 
 fold, callers and readers. A refusal leaves just what the refusing member would have recorded alone.
 An approval or timer committed with a send can decide its fate later.
 
+At a [provider limit](44-limits.md) the work turn's end, visible wait, state change and
+`work.reset` timer commit together, along with parking when the run becomes idle. The
+question's started receipt stays open and renews across the wait. Accepting the reset
+commits its acknowledgement with the input entry and the start of work or admission.
+Recovery of an outstanding wait sends the replacement timer with `session.opened` on the
+new consumer at the same due time. A reset names the run and turn whose wait it can spend.
+
 [Note 40](40-bus.md#reading) defines the unit API. [Note 36](36-microkernel.md#the-kernel) describes
 commit, undo and the evidence a refusal retains.
 
@@ -72,3 +79,5 @@ on the strength of a missing outcome.
    just before the asker could write `session.answered`.
 6. **Long questions.** Restart both sides before a reply. Check both orders of rejoining and
    the expiry of an unclaimed take.
+7. **Limits.** Cut the limited end before commit. Check that no wake survives. Restart after
+   commit and check one wake at the recorded time. Park across a lease and answer the same request.

@@ -45,6 +45,7 @@ public sealed partial class RuntimeService
     public const string Taken = "context.taken@1", Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
         Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
     public const string Trimmed = "context.trimmed@1";
+    public const string Waiting = "session.waiting@1", ChangeLimit = "session.limit@1", LimitChanged = "session.limit.changed@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
     public const string Park = "runtime.park@1", WorkReady = "work.ready@1", Reset = "work.reset@1";
@@ -65,7 +66,7 @@ public sealed partial class RuntimeService
 
     /// <summary>Every request note 41 has the runtime take, named now, since a group's kinds never change under its name; never `session.*`, which would take
     /// the runtime's own facts.</summary>
-    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", Context, "runtime.drain@1", HandBack, Ask, HelperStart];
+    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, ChangeLimit, "session.move@1", Context, "runtime.drain@1", HandBack, Ask, HelperStart];
 
     readonly Handle handle;
     readonly string home;
@@ -170,7 +171,7 @@ public sealed partial class RuntimeService
                         : stopping.IsCancellationRequested ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
                         : m.Kind switch
                         {
-                            Start => StartAsync(read),
+                            Start or ChangeLimit => WithPolicyAsync(read),
                             Context => handle.Acknowledge(read.Receipt, ContextOf(m)),
                             Say => AskAsync(read, new Verb.Say(m.Body)),
                             Stop => AskAsync(read, new Verb.Stop()),
@@ -209,12 +210,12 @@ public sealed partial class RuntimeService
     }
 
     /// <summary>Record the start and give out its id, the start's seq, together.</summary>
-    async Task StartAsync(Read read)
+    async Task StartAsync(Read read, ImmutableArray<LimitStep>? onLimit)
     {
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var m = read.Message.Message;
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
-        var start = new SessionFact.Requested(id, Text(m, "role")!, place, m.Body, ConfigurationService.RequestedCast(m));
+        var start = new SessionFact.Requested(id, Text(m, "role")!, place, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit);
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
@@ -350,12 +351,13 @@ public sealed partial class RuntimeService
         var input = item switch
         {
             Asked asked => life.Hold(asked),
+            Read { Request: true } read when s.Wait is not null => new Input.Offer(read.Message.Message.Body),
             Read { Request: true } read => Offer(life, read),
             Read { Message.Message: { Kind: Park } m } => JsonSerializer.Deserialize<Input.Park>(m.Body),
             Read { Message.Message.Kind: WorkReady } => new Input.Wake(),
-            Read { Message.Message: { Kind: Reset } m } => new Input.Wake(Entry.Reset, m.Body),
+            Read { Message.Message: { Kind: Reset } m } when m.Subject == id => ReadReset(m.Body),
             Read => null,
-            Life.FromRun sent => RunReports.Read(s, sent, policy.Retries),
+            Life.FromRun sent => RunReports.Read(s, sent, policy.Retries, clock.GetUtcNow(), life.Given!.OnLimit),
             _ => item,
         };
         var step = input is null ? Machine.Nothing :

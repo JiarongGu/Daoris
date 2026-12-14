@@ -27,6 +27,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public int Prepared { get; set; }
     public Handle? Agent => Machine?.Agent;
     public Task<Read?>? Reading { get; private set; }
+    public DateTimeOffset ParkDue { get; set; }
     RetryRead? paused;
     public Read? Work { get; private set; }
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost

@@ -34,6 +34,10 @@ public sealed record Session(string Id)
     public string Role { get; init; } = "";
     public Place Place { get; init; } = new();
     public Cast? Asked { get; init; }
+    public ImmutableArray<LimitStep>? OnLimit { get; init; }
+    public Limit? Limit { get; init; }
+    public SessionFact.Waiting? Wait { get; init; }
+    SessionFact.Limited? Hit { get; init; }
     public SessionState State { get; init; }
     public bool Resident { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
@@ -50,7 +54,7 @@ public sealed record Session(string Id)
     ImmutableList<int>? BeforeDoor { get; init; }
     internal ImmutableList<int> Offered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
-    internal Entry? NextInput => Waiting.IsEmpty ? null : Entries[Waiting[0] - 1];
+    internal Entry? NextInput => Waiting.Select(n => Entries[n - 1]).FirstOrDefault(e => Wait is null || e.Kind is Entry.Message or Entry.Reset);
     public int Run { get; init; }
     public int Turn { get; init; }
     public bool Turning { get; init; }
@@ -62,9 +66,9 @@ public sealed record Session(string Id)
     internal bool Busy => PendingActs.Any();
     internal bool HasChildren => Open.Values.Any(a => a.Child is not null);
     internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && Offered.IsEmpty;
-    internal bool Parkable => Idle && Resident && Waiting.IsEmpty;
-    internal bool Listening => State == SessionState.WaitingOnPerson && Waiting.IsEmpty;
-    internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren;
+    internal bool Parkable => Idle && Resident && NextInput is null;
+    internal bool Listening => State == SessionState.WaitingOnPerson && NextInput is null;
+    internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Wait is not null;
     internal Report.Ran? Ran { get; init; }
     internal Report.Fill? Live { get; init; }
     internal ImmutableList<string> Fragments { get; init; } = [];
@@ -84,7 +88,7 @@ public sealed record Session(string Id)
     {
         (null, SessionFact.Requested r) => new Session(r.Session)
         {
-            Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief, Parent = r.Parent, RequestedAt = seq,
+            Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief, Parent = r.Parent, RequestedAt = seq, OnLimit = r.OnLimit,
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.Entries.Count + 1, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
@@ -99,13 +103,17 @@ public sealed record Session(string Id)
             Turn = t.Turn, Turning = true, EndReason = null, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
             HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
-            TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing) ? question : null,
+            TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing || s.Wait is not null) ? question : null,
+            Wait = null,
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live },
         ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
-        ({ } s, SessionFact.Used or SessionFact.Limited or SessionFact.Malformed) => s,
+        ({ } s, SessionFact.Limited hit) => s with { Hit = hit },
+        ({ } s, SessionFact.Waiting wait) => s with { Wait = wait },
+        ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit },
+        ({ } s, SessionFact.Used or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded { Result.Kind: Entry.Answer } o) => s.Enter(o.Result) with { Open = s.Open.Remove(o.Act) },
@@ -139,7 +147,8 @@ public sealed record Session(string Id)
             State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0,
             OpeningWork = OpeningWork && change.State is SessionState.Starting or SessionState.Queued,
         };
-        if (change.State == SessionState.Stopped) next = next with { RefusedKeys = [] };
+        if (next.Inactive) next = next with { Wait = null, RefusedKeys = [] };
+        if (next.Wait is not null && State != SessionState.WaitingOnPerson) return next;
         if (change.State is SessionState.WaitingOnPerson or SessionState.Stopped && TakenQuestion is { } question)
             return next with { Waiting = Continuing ? Waiting.RemoveAt(0) : Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0 };
         if (change.State == SessionState.Stopped && Continuing) return next with { Waiting = Waiting.RemoveAt(0) };
@@ -209,7 +218,7 @@ public sealed record Session(string Id)
 
     Session Finish(SessionFact.TurnEnded end)
     {
-        var after = this with { Turning = false, Ran = null, Fragments = [], HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person };
+        var after = this with { Turning = false, Ran = null, Hit = null, Fragments = [], HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person };
         if (Summarising) return after;
         var cut = end.Reason == "cut";
         return (cut ? after.ReturnOffers() : after) with
@@ -217,7 +226,8 @@ public sealed record Session(string Id)
             Covered = end.Ran is null ? Covered : (cut ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
             BeforeDoor = null,
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
-            TakenQuestion = cut && !end.QuestionEnded ? TakenQuestion : null,
+            Limit = end.Reason == "limited" ? Limit.From(Limit, Hit, Runs.LastOrDefault()?.Cast.Account) : null,
+            TakenQuestion = (cut || end.Reason == "limited") && !end.QuestionEnded ? TakenQuestion : null,
             Cuts = cut && !end.QuestionEnded ? Cuts + 1 : 0,
         };
     }

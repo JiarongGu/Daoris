@@ -1,10 +1,13 @@
+using System.Collections.Immutable;
+using Daoris.Configuration;
+
 namespace Daoris.Runtime;
 
 /// <summary>Join a report to the session as folded when it reaches the front of the inbox.
 /// The machine settles acts and gives entries their next numbers.</summary>
 static class RunReports
 {
-    public static Input Read(Session s, Life.FromRun sent, int retries)
+    public static Input Read(Session s, Life.FromRun sent, int retries, DateTimeOffset now, ImmutableArray<LimitStep> onLimit)
     {
         var opening = sent.From.Opened;
         if (!s.Resident && opening.Summary is { } pressure && sent.What is not Report.Ready)
@@ -30,11 +33,11 @@ static class RunReports
             Report.Usage usage => new SessionFact.Used(s.Id, run, s.Turn, usage),
             Report.Fill fill => new SessionFact.Filled(s.Id, run, fill),
             Report.ProviderCompacted => new SessionFact.Compacted(s.Id, run, s.Turn),
-            Report.LimitHit limit => new SessionFact.Limited(s.Id, run, limit.Account, limit.Resets),
+            Report.LimitHit limit => new SessionFact.Limited(s.Id, run, limit.Account ?? opening.Cast.Account, limit.Resets, limit.Family),
             Report.Malformed bad => new SessionFact.Malformed(s.Id, run, s.Turn, bad.Raw),
             Report.TurnEnded end => s.EndTurn(end.Reason, end.Detail),
             _ => throw new InvalidOperationException($"{sent.What} is no input from a run"),
-        });
+        }, now, onLimit);
     }
 
     static SessionFact.RunClosed Closed(SessionFact.RunOpened opening, Report.RunEnded end) =>

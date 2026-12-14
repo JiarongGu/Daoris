@@ -73,12 +73,12 @@ time for a long seed after a minute of handshake without holding a place indefin
 
 ## The life of a session
 - **Start.** `session.start@1` takes the role and place as configuration names them, an optional
-  cast (`provider`, `model`, `effort`, `account`) and the brief as its body. The runtime writes
+  cast (`provider`, `model`, `effort`, `account`), an optional `onLimit` list and the brief as its body. The runtime writes
   `session.requested` and answers `session.started@1` in one unit. Its `session` is the start request's
   sequence number. A denied fact refuses the start. A lapsed take or withdrawn request leaves
   no session to prepare.
 - **Prepare.** For a session without a parent the runtime asks configuration for the next attempt,
-  beginning at 1, with its role, place, requested cast and `except` (empty in slice 10a).
+  beginning at 1, with its role, place, requested cast and `except` (empty until slice 10c).
   It reads the reply with `Given.FromBody`. A helper opens
   under its parent's current attempt as described below. The kinds and givens still live in
   configuration pending the protocol split in note 39. `session.opened` records the attempt,
@@ -96,14 +96,17 @@ time for a long seed after a minute of handshake without holding a place indefin
   any other act. At Ready the runtime writes `run.opened` with the run's number, cast, window, how it opened,
   the new mark and Hal's tree name where there is one.
 - **A turn.** The first run opens with the instructions and takes the brief as input. Thereafter
-  the oldest waiting input goes to the next work turn, except for recovery's `continue`.
+  the oldest eligible input goes to the next work turn. Recovery puts `continue` first.
+  A [limit wait](44-limits.md) admits only a person's message or its own reset.
   A summary run takes its own prompt and leaves that queue alone. The runtime writes
   `turn.started` with the input entry number before calling `Turn`. It keeps streamed fragments
   until completed text or turn end. Before a cut or forced interruption it writes unfinished text
   as one `partial` entry alongside `turn.ended`, clearing the fragments.
   Each `turn.ran` refines what provider output establishes about the actual provider, account,
   model and effort. `turn.ended` keeps the best evidence and the reason. Yield, interruption,
-  limit, overflow or `providerFailed` with detail can leave the run ready for further input.
+  overflow or `providerFailed` with detail can leave the run ready for further input.
+  A limited work turn applies the session's override or the attempt's `onLimit` after
+  hand-back and stop. A policy stop is resumable and schedules no wake.
 - **Hand-back.** The runtime serves `hand_back(result)` for consumers it holds. The originating
   turn receives the door result. When that turn ends the runtime writes `session.closed` with the
   handed-back input, closes the run and releases the attempt. Success after the turn ends closes
@@ -122,6 +125,8 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
   names its work turn. During a summary the message waits for work. A driver that misses
   an offer returns the entry to the queue. A message reaching a
   session waiting on the person starts a turn, preparing an attempt first if necessary.
+- **Limit.** While waiting at a limit, `session.limit` replaces the session's `onLimit`
+  attribute. A change that keeps the wait leaves the scheduled wake alone.
 - **Interrupt.** Requires a running turn. The deadline names the run and turn. A timely end
   lets a work run stay open. A summary run ends with its single turn.
   At `Policy.Ending` the runtime ends the turn `interrupted` and closes the run
@@ -228,7 +233,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **One read between turns.** An idle session with a consumer and no pending message offer
   or act other than a started helper keeps one `ReadAsync` outstanding except during the pause
   after returning work. It covers both the role's taking groups (note 39) and messages about that
-  consumer (D26). Alongside a person's message, an answer or a helper's outcome, the runtime sends
+  consumer (D26). Alongside a person's message, an eligible answer or a helper's outcome, the runtime sends
   `work.ready` to the idle consumer. This puts the wake on the same read as incoming work.
   Without a consumer, a message first starts preparation. A request racing an already
   waiting input goes back immediately. No read remains to take another question during the turn.
@@ -252,22 +257,26 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   receipt before dispatch. A summary leaves it unstarted. After start the role worker must
   answer, even on a stop. Direct work starts at take. A yielding work turn answers in the turn-end unit with `work.answer`
   carrying the last completed text, empty if it wrote none.
-  Any other end of that work turn while the take still holds answers `work.interrupted`.
+  A limit wait keeps renewing the same receipt through parking and the next work turn.
+  Other ends while the take still holds answer `work.interrupted`.
   The life watches the receipt's end
   through admission, opening and the turn. Losing it drops only that question's queued
   input and releases its place, or interrupts the running turn with the usual bound.
   A withdrawal during a summary closes it and leaves other inputs waiting. A late notification
   cannot interrupt a later take.
-- **Parking.** Whenever a resident run becomes idle with no input waiting, the runtime
+- **Parking.** Whenever a resident run becomes idle with no eligible input waiting, the runtime
   schedules `runtime.park` about the consumer, including after a limit, overflow,
   provider failure or interruption. The timer fires after `Policy.Park`.
   Only the same idle run and turn can act on it. A run stops being idle as soon as
   close begins, even while its final report waits in the inbox. The runtime closes the run with the
   stop bound, records its end as `run.closed` with reason `parked` and gives up the place. The consumer
   stays with the attempt. Its asynchronous read needs no process or thread.
-- **Waking.** A message, a taken question, a question's completion, a helper's outcome or a `work.reset` timer
-  about the consumer starts a turn. The reset's body is the input. A parked session seeks admission again and
-  opens from its entries and mark. Slice 10 decides when a limit calls for a reset.
+- **Waking.** Normally a message, a taken question, a question's completion or a helper's outcome
+  starts a turn. During a limit wait, answers and helper outcomes queue. The reader returns
+  offers without replacing a held question and pauses until a message or the next timer.
+  An older offer in front of a due timer goes back with a short delay to let that timer through.
+  A matching `work.reset` takes only the `text` of `{ run, turn, text }` as input.
+  A parked session seeks admission again and opens from its entries and mark.
 
 ### Helpers (slice 8)
 - **Start.** Offer `helper.start` as a tool on `act.helper.start@1`. It takes a string `brief`.
@@ -316,13 +325,14 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   a turn, even if queued before the interruption. The hold survives resume, direct work,
   settlement and recovery. Cutting a withdrawn question returns the helper to its prior wait.
   With nothing pending and no hold, a yield hands back the same text as a question would.
-  A limit, overflow, provider failure or other interruption fails the helper with the turn's reason.
+  A limit follows the same policy as for a parent. Overflow, provider failure or other
+  interruption fails the helper with the turn's reason.
 - **Return.** The child's `session.closed` supplies the outcome. Its parent's life writes one
   `act.outcome` for the matching open act, with `re` pointing to that close. It settles the act
   and queues one `answer` entry together. The entry begins with `Helper <id>` on its own line,
   followed by the hand-back on success or the reason on failure, including a failed prepare.
   It follows the same input path as a question's answer. A busy parent takes it between turns.
-  A parked parent wakes through `work.ready` and competes for a place again.
+  A parked parent outside a limit wait wakes through `work.ready` and competes for a place again.
 - **Tree.** A parent's stop, hand-back or failure ends its unfinished children, each closing
   its own children in turn. A child closed this way records a failure with the parent id.
   The runtime sends the outcome to the parent as soon as it records the close, even if
@@ -355,7 +365,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   nothing to release. Reports and call failures belong to their run until `run.closed`. A settled
   run drops later reports. A close failure detaches the run. When its end was still expected, this
   fails a stop or park, or finishes closing the run of a completed session. The place is then released.
-- **The provider exits.** Death during the first work launch or unexpectedly between work turns fails the session.
+- **The provider exits.** An exit immediately after a limit closes the run and frees its place,
+  keeping the wait without spending a retry. Death during the first work launch or unexpectedly between work turns fails the session.
   Mid-turn death normally ends the turn `cut` with what ran. The runtime records the run's reason,
   exit and last lines when available, settles its own acts and leaves doors running. Hand-back and
   stop take precedence. With a person's interrupt in hand the turn ends `interrupted` and the session
@@ -412,7 +423,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     acts from descendants up to parents, in close order among siblings. Once the outcome is on
     record, only the queued input remains to deliver. If the parent act already ended,
     recovery closes any child left without a recorded close.
-  - **Questions survive by id.** A waiting session that served queues or has open questions or helpers
+  - **Questions survive by id.** A waiting session that served queues, has open questions or helpers or awaits a limit reset
     prepares a new consumer without reserving a place or launching a driver. Other idle
     sessions prepare on the next message or direct question. The new consumer resends each
     `session.asked` key in the opening unit. The gate judges the recorded request and who
@@ -439,9 +450,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     that position. Recovery actions precede verbs in each life's inbox. The request loop can
     serve other sessions during launch. An early place waits for prepare. Refusal hands it on.
     Withdrawal during shutdown leaves the session for replay.
-- **Limits and malformed input.** The runtime records `account.limited` on `LimitHit` and
-  `run.malformed` on `Malformed`, retaining the raw line. Neither fact alone ends a turn or
-  triggers a retry. Only a driver can decode an act.
+- **Limits and malformed input.** A `LimitHit` records `account.limited`. A `limited` work
+  turn end can commit [a wait and one reset](44-limits.md) in the same unit (D30).
+  After restart the new consumer's opening re-arms an outstanding reset at its recorded time.
+  `run.malformed` retains the raw line on `Malformed`. Neither report alone ends a turn
+  or triggers a retry. Only a driver can decode an act.
 
 
 ## Context
@@ -595,7 +608,7 @@ A driver translates and decides nothing. It holds no session state. There is one
   | `Usage(input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
   | `Fill(tokens, window)` | `context.fill` with the live count and capacity. Only work counts towards session fill, cleared on compaction or close |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |
-  | `LimitHit(account?, resets?)` | `account.limited` with the account and reset where known |
+  | `LimitHit(account?, resets?, family?)` | `account.limited` with the reported or cast account, reset and model family where known |
   | `Malformed(raw)` | `run.malformed` keeps the line whole |
   | `TurnEnded(reason, detail?)` | The end of this turn alone, including a provider failure |
   | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence even on the last retry |
@@ -642,14 +655,15 @@ version `@1`. The runtime currently refuses `session.move` and `runtime.drain` w
 
 | Kinds | Made by | Read by |
 |---|---|---|
-| `session.start`, `resume`, `stop`, `interrupt`, `say`, `move`, `context` | the window or sessions through doors | the runtime takes |
+| `session.start`, `resume`, `stop`, `interrupt`, `say`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
 | `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opened`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
 | `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |
 | `work.answer`, `work.interrupted` | the taker | the request's maker |
-| `work.ready`, `runtime.park`, `work.reset` | the runtime or a reset timer's maker | the session's consumer |
+| `session.waiting`, `session.limit.changed` | the runtime | the window watches and the runtime folds |
+| `work.ready`, `runtime.park`, `work.reset` | the runtime | the session's consumer |
 
 The runtime asks configuration to prepare and release sessions without parents, explain role queues
 and resolve casts for helpers and summaries.
@@ -703,8 +717,7 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   A helper writes `act.outcome` with an `answer` entry. Other doors add their result to
   the delivered entries. A refused `hand_back` wakes any input waiting behind it.
 - A future `runtime.drain` will park sessions at turn boundaries before an update.
-- Slice 10a gives the attempt its account, `onLimit` and `cast.next` through prepare.
-  [Note 44](44-limits.md) leaves the hold, wait, probe and recovery to 10b and moves and usage to 10c.
+- [Note 44](44-limits.md) leaves moves to another account or listed agent and usage to 10c.
 - Other drivers, starting with Codex over app-server, and restricted execution follow.
   A malformed-report allowance per turn is planned. The proposed response to exceeding it
   is one reopen, then failure on repetition.

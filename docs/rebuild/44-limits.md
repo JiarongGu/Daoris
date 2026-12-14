@@ -71,29 +71,39 @@ in order and take the first that can act. If none can, stop for the person to re
 | `wait` | Hold the session and wake it at the earliest available reset, or probe when unknown. |
 | `stop` | Stop the session for the person to resume. |
 
-`session.start` can replace the list with its own `onLimit`. Record that choice so replay preserves
-it. A person can change it while waiting with `session.limit`.
+`session.start` can replace the list with its own `onLimit` attribute, a nonempty list of step
+names. `session.requested` records the override for replay. While waiting a person can send
+`session.limit` with the same attribute. The runtime records `session.limit.changed` and applies
+the new order immediately. Keeping the wait keeps its original due time. In 10b the move
+steps fall through to the first `wait` or `stop`. With neither, the session stops resumably.
 
 ## Hold and wake once
 
-Fold `account.limited` into `Limit { Account, Family?, Resets, Attempts }`. Decide at the turn's
-`limited` end, after stop and hand-back have had precedence. Any other turn end clears the limit.
+Fold `account.limited` into `Limit { Account, Family?, Resets, Attempts }`. A missing account
+takes the open run's cast account. A named model family limits only that family. Count
+consecutive limited work turns in that scope, once per end even with several reports.
+Decide at the work turn's `limited` end, after stop and hand-back have had precedence.
+Any other work turn end clears the limit.
 A provider exiting just after the limit is an expected close. It spends no death retry. While
 waiting, keep and renew the take of a question so the work turn can answer the same request.
 While the limit stands only the matching reset or a person's message can start a turn. Other
 inputs wait.
 
 Commit the limited turn end, `session.waiting { reason, account, until?, probe, attempt, next }`
-and a due `work.reset` about the consumer in [one unit](43-once.md). With a known reset allow a
-small margin after it. Otherwise schedule the first probe 15 minutes from now. Double the delay
+and a due `work.reset` about the consumer in [one unit](43-once.md). The reason is `limit`.
+For a known reset, `until` is the provider's time and `next` is five seconds later to allow
+for clock skew. If that due time has already passed, treat the reset as unknown so a repeated
+report cannot cause an immediate loop. For an unknown reset omit `until`, set `probe` and
+schedule the first probe 15 minutes from now. Double the delay
 after each unsuccessful probe up to four hours. The wake itself is one real turn. A further
 limit goes through the same decision and cannot start an immediate retry loop.
 
 Guard the reset body `{ run, turn, text }` as for parking. Only the outstanding wait for that run
-and turn accepts the text. A late or repeated wake is inert. The kernel's open ends the old
-consumer's timers, so recovery re-arms an outstanding wait on the new consumer at its recorded due time.
+and turn accepts the text `continue` as a reset entry. A late or repeated wake is inert. The
+kernel's open ends the old consumer's timers. Recovery prepares a listening attempt even
+without queues and re-arms the wait in the new consumer's opening unit at the recorded `next`.
 
-## Moving and measuring
+## Moving and measuring (10c)
 
 The runtime folds `limitedUntil` from its own facts, by provider and account and, where reported,
 model family. It supplies the spent accounts in `except`. Configuration keeps no usage state.
@@ -114,6 +124,8 @@ and `turn.ran`. Show the wait, its next wake and what ran. Offer a message to co
 
 From [Orca's accounts and switching](../entries/orca-index.md#accounts-sign-in-limits-and-switching)
 take one home per account and a walk in the person's order that skips spent accounts until reset.
+Keep the link between a continuation and the turn that hit the limit. A bus timer replaces
+Orca's periodic sweep because it can commit with the wait and name the exact consumer.
 Reject opt-in account switching because the person asked that work continue. Reject history shared by
 junction because the entries already hold the conversation. A successor session would give a
 second way to hand off work that a new attempt can carry. Ranking by headroom would change the

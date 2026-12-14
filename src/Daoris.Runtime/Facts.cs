@@ -18,7 +18,8 @@ public sealed record WorkItem(long Seq, string? Group);
 public abstract record SessionFact(string Session)
 {
     /// <summary>What the start asked, committed with its answer so the first prepare can be made after a restart.</summary>
-    public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked, Parent? Parent = null) : SessionFact(Session);
+    public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked, Parent? Parent = null,
+        ImmutableArray<LimitStep>? OnLimit = null) : SessionFact(Session);
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session);
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
@@ -44,7 +45,12 @@ public abstract record SessionFact(string Session)
     public sealed record Compacted(string Session, int Run, int Turn) : SessionFact(Session);
     public sealed record Trimmed(string Session, int? Run, int Turn, string Step, Pressure Why, ImmutableArray<EntrySpan> Dropped,
         int? Head = null, Cast? Cast = null, Report.Ran? Ran = null, string? Failed = null) : SessionFact(Session);
-    public sealed record Limited(string Session, int Run, string? Account, DateTimeOffset? Resets) : SessionFact(Session);
+    public sealed record Limited(string Session, int Run, string? Account, DateTimeOffset? Resets, string? Family = null) : SessionFact(Session);
+    public sealed record Waiting(string Session, string? Account, DateTimeOffset? Until, bool Probe, int Attempt, DateTimeOffset Next) : SessionFact(Session)
+    {
+        public string Reason => "limit";
+    }
+    public sealed record LimitChanged(string Session, ImmutableArray<LimitStep> OnLimit) : SessionFact(Session);
     public sealed record Malformed(string Session, int Run, int Turn, string Raw) : SessionFact(Session);
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris
     /// decides it or only saw it.</summary>
@@ -97,6 +103,8 @@ public abstract record SessionFact(string Session)
         [typeof(Compacted)] = RuntimeService.Compacted,
         [typeof(Trimmed)] = RuntimeService.Trimmed,
         [typeof(Limited)] = RuntimeService.Limited,
+        [typeof(Waiting)] = RuntimeService.Waiting,
+        [typeof(LimitChanged)] = RuntimeService.LimitChanged,
         [typeof(Malformed)] = RuntimeService.Malformed,
         [typeof(ActIntended)] = RuntimeService.ActIntent,
         [typeof(ActEnded)] = RuntimeService.ActOutcome,

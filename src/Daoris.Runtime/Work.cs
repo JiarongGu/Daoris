@@ -13,7 +13,7 @@ public static partial class Machine
         Verb.Stop when lostWork => input,
         Input.Prepared => new Do.Release(),
         Input.Offer { Reserved: true } => new Do.Leave(),
-        Input.Offer or Input.Park or Input.Wake or Verb or Input.Unprepared => null,
+        Input.Offer or Input.Park or Input.Wake or Input.Reset or Verb or Input.Unprepared => null,
         _ => input,
     };
 
@@ -23,17 +23,20 @@ public static partial class Machine
         if (s is null) return Decide(s, held, input, midTurn, attached, budget);
         if (input is Input.Offer offer)
         {
-            if (!s.Idle || closing || !s.Waiting.IsEmpty || take == WorkTake.Lost)
+            if (!s.Idle || closing || !s.Waiting.IsEmpty || s.Wait is not null || take == WorkTake.Lost)
             {
-                var wake = !closing && s.Idle && !s.Waiting.IsEmpty ? Between(s, [], [], budget) : Nothing;
-                return wake with { Then = [new Do.GiveBack(), .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
+                var wake = !closing && s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
+                return wake with { Then = [new Do.GiveBack(Pause: s.Wait is not null && s.Listening),
+                    .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
             }
             if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
                 return new([], [offer.Reserved is null ? new Do.Reserve(offer) : new Do.GiveBack(Pause: true)]);
-            return FinishTake(s, take, Wake(s, new(Entry.Question, offer.Text), budget, offer.Work));
+            return FinishTake(s, take, Wake(s, Next(s, Entry.Question, offer.Text), budget, offer.Work));
         }
-        if (closing && input is Input.Park or Input.Wake) return Nothing;
-        if (input is Input.Wake w) return s.Idle ? Wake(s, w, budget) : Nothing;
+        if (closing && input is Input.Park or Input.Wake or Input.Reset) return Nothing;
+        if (input is Input.Wake) return s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
+        if (input is Input.Reset reset) return s.Idle && s.Listening && s.Wait is not null && reset.Text is not null
+            && (reset.Run, reset.Turn) == (s.Run, s.Turn) ? Wake(s, Next(s, Entry.Reset, reset.Text), budget) : Nothing;
         if (s.TakenQuestion is not null && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
             input = new Input.Withdrawn();
         if (input is Input.Withdrawn lost)
@@ -54,18 +57,18 @@ public static partial class Machine
     {
         if (take == WorkTake.None) return decided;
         var end = s.Summarising ? null : decided.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
+        if (decided.Written.Any(f => f is SessionFact.Waiting)) return decided;
         if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped or Done or Failed })) return decided;
-        Do finish = take == WorkTake.Lost || end is null && take == WorkTake.Role ? new Do.GiveBack()
+        Do finish = take == WorkTake.Lost || end is null && take == WorkTake.Role && s.Wait is null ? new Do.GiveBack()
             : end?.Reason == "yielded" ? new Do.Reply(RuntimeService.WorkAnswer, s.LastText) : new Do.Reply(RuntimeService.WorkInterrupted);
         return decided with { Then = [finish, .. decided.Then] };
     }
 
     static Do[] Withdraw(Session s) => s.Waiting.Count > 1 ? [new Do.Leave(), new Do.Notify()] : [new Do.Leave()];
 
-    static Step Wake(Session s, Input.Wake wake, WindowBudget? budget, WorkItem? work = null)
+    static Step Wake(Session s, Entry input, WindowBudget? budget, WorkItem? work = null)
     {
-        if (wake.Kind is null) return s.Waiting.IsEmpty ? Nothing : Between(s, [], [], budget);
-        var fact = new SessionFact.Entered(s.Id, Next(s, wake.Kind, wake.Text), Work: work);
+        var fact = new SessionFact.Entered(s.Id, input, Work: work);
         return Between(Session.Fold(s, fact), [fact], [], budget);
     }
 }

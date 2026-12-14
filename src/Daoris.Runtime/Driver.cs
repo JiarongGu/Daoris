@@ -123,7 +123,7 @@ public abstract record Report
     public sealed record Usage(long Input, long Output) : Report;
     public sealed record Fill(long Tokens, int Window) : Report;
     public sealed record ProviderCompacted : Report;
-    public sealed record LimitHit(string? Account = null, DateTimeOffset? Resets = null) : Report;
+    public sealed record LimitHit(string? Account = null, DateTimeOffset? Resets = null, string? Family = null) : Report;
     public sealed record Malformed(string Raw) : Report;
     public sealed record TurnEnded(string Reason, string? Detail = null) : Report
     {

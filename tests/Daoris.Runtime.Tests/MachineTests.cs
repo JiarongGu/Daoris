@@ -255,7 +255,7 @@ public sealed class MachineTests
         {
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "wake" => new Input.Wake(),
-            "reset" => new Input.Wake(Entry.Reset, "ready"),
+            "reset" => new Input.Reset(1, 1, "ready"),
             "routed" => new Input.Routed(1, new Message(RuntimeService.WorkAsk, "builder") { Request = true }),
             "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
             "parent ended" => new Input.ParentEnded(),
