@@ -98,6 +98,7 @@ public sealed class MachineTests
     [InlineData("Working cold between", "fold ends at run close", "WaitingOnPerson", "session.state /")]
     [InlineData("Working second-run", "fault", "Working", "/")]
     [InlineData("Working waiting holding-interrupt", "overdue", "Starting", "turn.ended run.closed session.state / answer close leave admit")]
+    [InlineData("Working offered holding-interrupt", "overdue", "Starting", "turn.ended run.closed session.state / answer close leave admit")]
     [InlineData("Acting a-open waiting holding-interrupt", "overdue", "WaitingOnPerson", "turn.ended run.closed session.state / answer close leave")]
     [InlineData("Working holding-interrupt", "previous turn overdue", "Working", "/")]
     [InlineData("Acting streaming o-open holding-interrupt", "overdue", "WaitingOnPerson", "context.entry:partial=still working turn.ended run.closed act.cutoff session.state / answer close release")]
@@ -121,7 +122,8 @@ public sealed class MachineTests
                 .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
-        if (happened is "say missed" or "second miss") session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
+        if (words.Contains("offered") || happened is "say missed" or "second miss")
+            session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
         if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));

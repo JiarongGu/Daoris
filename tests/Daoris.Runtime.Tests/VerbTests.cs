@@ -144,7 +144,7 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task An_interrupt_answered_in_time_keeps_the_run_and_its_deadline_cannot_end_the_next_turn()
+    public async Task Two_interrupts_answered_in_time_keep_the_same_run()
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(drivers: driver);
@@ -154,8 +154,6 @@ public sealed class VerbTests
         var answer = await rig.Call(Interrupt, id);
         Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
         await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
-
-        rig.Clock.Now += Rig.Ending;
 
         Assert.Equal(CarriedOut, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
         Assert.Single(driver.Starts);
