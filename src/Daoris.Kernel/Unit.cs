@@ -27,11 +27,12 @@ public sealed class Unit : IDisposable
         return (index, caller.Done.Task);
     }
 
-    /// <summary>Withdraw the maker's send if it still waits. A denial or need for approval refuses the unit.</summary>
-    public int Withdraw(string key, Handle? by = null)
+    /// <summary>Withdraw a send if it still waits. For a request under a different maker, the unit's owner
+    /// can seek permission to withdraw for that subject as a charter member. A refusal undoes the unit.</summary>
+    public int Withdraw(string key, Handle? by = null, string? forSubject = null)
     {
         by ??= owner;
-        return Add(by, new Command.Withdraw(by.Consumer, key));
+        return Add(by, new Command.Withdraw(by.Consumer, key, owner.Consumer, forSubject));
     }
 
     /// <summary>Commit this take's start before outside dispatch. The take stays open. Its message's sequence is the result.</summary>

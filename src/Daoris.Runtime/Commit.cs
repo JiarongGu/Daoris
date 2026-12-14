@@ -53,8 +53,7 @@ public sealed partial class RuntimeService
         bool Append(Unit unit)
         {
             if (input is Verb.Stop && step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped }))
-                foreach (var question in s.Questions.Values)
-                    if (question.Key is { } key) withdraw = unit.Withdraw(key, agent);
+                foreach (var key in s.Withdrawals) withdraw = unit.Withdraw(key, agent, forSubject: s.Id);
             if (read is { Request: false }) notice = unit.Acknowledge(read.Receipt, by: agent);
             foreach (var action in step.Then)
                 switch (action)

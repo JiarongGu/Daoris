@@ -178,6 +178,31 @@ public sealed class WaitTests
         Assert.Contains(Kinds.Refused, builder.Turns.Last().Input.Text);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stop_after_a_refused_rehome_leaves_no_work_waiting_under_the_old_maker(bool reopenIdle)
+    {
+        var store = new Rig.Recorded { Deny = Kinds.RequestRehome };
+        await using var rig = await Rig.Open(store, Settings, null, [builder]);
+        var (id, _) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
+        var work = (await rig.Until(m => m.Message.Kind == Role))[^1];
+        await using var again = await rig.Restart();
+        var ran = await Ran(again, id, 2);
+        Assert.Contains(Kinds.Refused, builder.Turns.Last().Input.Text);
+        if (reopenIdle)
+        {
+            builder.Current.Report(new Report.TurnEnded("yielded"));
+            await again.Until(m => m.Seq > ran.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        }
+        await using var idle = reopenIdle ? await again.Restart() : null;
+
+        Assert.Equal(CarriedOut, (await (idle ?? again).Call(Stop, id)).Reply?.Message.Kind);
+        var stop = Assert.Single(store.Commits, c => c.Messages.Any(Rig.Became(id, SessionState.Stopped)));
+        Assert.Equal(Kinds.Ended, stop.Closed.GetValueOrDefault(work.Seq)?.Word);
+        Assert.Equal(work.From, Assert.Single(stop.Messages, m => m.Message.Kind == Kinds.Withdraw).From);
+    }
+
     [Fact]
     public async Task A_parked_target_takes_its_own_question_and_stopping_the_taker_interrupts_the_asker()
     {

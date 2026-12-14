@@ -9,7 +9,7 @@ namespace Daoris.Kernel;
 public abstract record Command
 {
     public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false) : Command;
-    internal sealed record Withdraw(long From, string Key) : Command;
+    internal sealed record Withdraw(long From, string Key, long Owner, string? ForSubject) : Command;
     public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null) : Command;
     public sealed record Start(long Consumer, long Receipt) : Command;
     public sealed record Ack(long Consumer, long Receipt, Message? Answer = null) : Command;
@@ -166,10 +166,7 @@ public static partial class Core
             case Command.Send send:
                 var sent = Send(s, x, send, now);
                 return new(x, sent, Answered: send.Call ? Wait(s, send, sent) : null);
-            case Command.Withdraw w:
-                if (s.Keys.TryGetValue(w.Key, out var keyed) && Withdrawal(s, w.From, keyed.First.Seq) is { } withdraw)
-                    return new(x, Send(s, x, withdraw, now, immediate: true));
-                return new(x, new Sent(0, Verdict.Admitted));
+            case Command.Withdraw w: return new(x, Withdraw(s, x, w, now));
             case Command.Read read:
                 if (!s.Live(read.Consumer)) return new(x, null);
                 var took = Read(s, x, read, now);
@@ -221,15 +218,31 @@ public static partial class Core
 
     // ---- a send ----
 
-    internal static Command.Send? Withdrawal(State s, long from, long seq)
+    internal static Command.Send? Withdrawal(State s, long seq)
     {
         var request = s.Requests.GetValueOrDefault(seq);
         var waiting = s.Held.GetValueOrDefault(seq) ?? s.Timers.GetValueOrDefault(seq);
-        if ((request?.Maker ?? waiting?.From) != from) return null;
+        if ((request?.Maker ?? waiting?.From) is not { } from) return null;
         return new(from, new Message(Kinds.Withdraw, request?.Subject ?? waiting!.Message.Subject) { Body = $$"""{"seq":{{seq}}}""" });
     }
 
-    static Sent Send(State s, Changes x, Command.Send send, DateTimeOffset now, bool immediate = false)
+    static Sent Withdraw(State s, Changes x, Command.Withdraw w, DateTimeOffset now)
+    {
+        if (!s.Keys.TryGetValue(w.Key, out var keyed) || Withdrawal(s, keyed.First.Seq) is not { } send)
+            return new(0, Verdict.Admitted);
+        if (send.From != w.From)
+        {
+            if (!keyed.First.Message.Request || w.ForSubject is not { } subject || s.Consumers.GetValueOrDefault(w.Owner) is not { Parent: null, Ended: null })
+                return new(0, Verdict.Denied, "the send still waits under another maker");
+            var act = new Message(Kinds.WithdrawFor, subject) { Attrs = Previous(s, send.From).With("seq", keyed.First.Seq) };
+            if (Judge(s, new Stored(0, w.Owner, now, act), now).Judged != Judged.Allowed)
+                return new(0, Verdict.Denied, "the unit cannot withdraw for this maker");
+        }
+        // The maker may have ended at open. Only this kernel-built withdrawal can still act as that maker.
+        return Admit(s, x, Record(s, x, send.From, send.Message, now), false, now, immediate: true);
+    }
+
+    static Sent Send(State s, Changes x, Command.Send send, DateTimeOffset now)
     {
         var (from, m) = (send.From, send.Message);
         if (!s.Live(from)) return new Sent(0, Verdict.Denied, "the sender is not a live consumer");
@@ -241,7 +254,7 @@ public static partial class Core
         var wrong = Shape(m, now);
         // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record
         var st = Record(s, x, from, wrong is not null ? new Message(m.Kind ?? "", m.Subject ?? "") { About = m.About, Key = m.Key } : m, now);
-        var sent = wrong is null ? Admit(s, x, st, send.Attached, now, immediate) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
+        var sent = wrong is null ? Admit(s, x, st, send.Attached, now, immediate: false) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         return Remember(s, st, sent);
     }
 

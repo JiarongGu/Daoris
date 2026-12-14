@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Daoris.Configuration;
+using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
@@ -27,6 +28,9 @@ public sealed record Session(string Id)
     public long Consumer { get; init; }
     internal bool Serves { get; init; }
     public ImmutableSortedDictionary<long, Question> Questions { get; init; } = ImmutableSortedDictionary<long, Question>.Empty;
+    // A refused resend settles the question here, but the original request can still wait under its old maker.
+    ImmutableList<string> RefusedKeys { get; init; } = [];
+    internal IEnumerable<string> Withdrawals => Questions.Values.Select(q => q.Key).OfType<string>().Concat(RefusedKeys);
     public string Role { get; init; } = "";
     public Place Place { get; init; } = new();
     public Cast? Asked { get; init; }
@@ -106,12 +110,16 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.ActEnded { Result.Kind: Entry.Answer } o) => s.Enter(o.Result) with { Open = s.Open.Remove(o.Act) },
         ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End, o.Question),
         ({ } s, SessionFact.QuestionSent a) => s with { Questions = s.Questions.SetItem(a.Question, s.Questions[a.Question] with { Key = a.Key }) },
-        ({ } s, SessionFact.Answered a) => s.Enter(a.Input) with { Questions = s.Questions.Remove(a.Question) },
+        ({ } s, SessionFact.Answered a) => s.Enter(a.Input) with
+        {
+            Questions = s.Questions.Remove(a.Question),
+            RefusedKeys = a.End == Kinds.Refused && s.Questions[a.Question].Key is { } key ? s.RefusedKeys.Add(key) : s.RefusedKeys,
+        },
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
         ({ } s, SessionFact.Closed c) => s with
         {
-            Result = c.Result, PendingBrief = null, Questions = s.Questions.Clear(),
+            Result = c.Result, PendingBrief = null, Questions = s.Questions.Clear(), RefusedKeys = [],
             Close = (c, seq),
         },
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
@@ -126,6 +134,7 @@ public sealed record Session(string Id)
     Session Move(SessionFact.Became change, long seq)
     {
         var next = this with { State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0 };
+        if (change.State == SessionState.Stopped) next = next with { RefusedKeys = [] };
         if (change.State is SessionState.WaitingOnPerson or SessionState.Stopped && TakenQuestion is { } question)
             return next with { Waiting = Continuing ? Waiting.RemoveAt(0) : Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0 };
         if (change.State == SessionState.Stopped && Continuing) return next with { Waiting = Waiting.RemoveAt(0) };

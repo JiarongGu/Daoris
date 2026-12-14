@@ -161,6 +161,22 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task Another_callers_unit_cannot_commit_a_withdrawal_while_the_makers_request_still_waits()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (_, maker, other) = await Callers(kernel);
+        var request = Act(other.Consumer) with { Key = "question" };
+        var sent = await maker.SendAdmittedAsync(request);
+        using var unit = other.BeginUnit();
+        var fact = unit.Send(Done());
+        var withdraw = unit.Withdraw(request.Key);
+        var results = await unit.CommitAsync().WaitAsync(Patience.Token);
+        Assert.Equal((Verdict.Undone, Verdict.Denied), (results[fact].Verdict, results[withdraw].Verdict));
+        Assert.Equal(sent.Seq, Assert.Single(store.Load().Requests).Seq);
+    }
+
+    [Fact]
     public async Task Rejoining_a_direct_request_changes_the_maker_only_at_commit_and_the_reply_and_attachment_follow_it()
     {
         using var store = new SqliteStore(":memory:");

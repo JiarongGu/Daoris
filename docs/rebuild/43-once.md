@@ -13,8 +13,9 @@ More than one attempt may be needed to commit a handling. A request still has on
 
 A handle collects everything the consumer writes in response to one message. The runtime can write its
 facts and answer a verb through its own handle, and reply to work, give it back or publish a request
-through the session's handle. Both handles belong to the same kernel. Each member keeps the consumer of
-its own handle. The gate judges each send as usual. The taker's receipt suffices for a start, an
+through the session's handle. Both handles belong to the same kernel. Each member uses its own handle's
+consumer except for a withdrawal on behalf of a request's current maker, described below.
+The gate judges each send as usual. The taker's receipt suffices for a start, an
 acknowledgement with or without an answer, or a give-back. There is no permission to judge on the unit itself.
 
 The loop steps the members in order into one change set. As with commands sent in order, later members
@@ -102,9 +103,22 @@ same step sets `Maker` to that consumer and extends the original sender's resend
 Its lifetime and right to withdraw then govern the request, and the reply decision, notice and live
 attachment follow it. No second member of a role queue takes a new copy of the question.
 
-The runtime commits a stop and the maker's withdrawals of its outstanding questions in one unit.
-`Unit.Withdraw(key, by)` sends `kernel.withdraw` for a key still waiting under that maker.
-A prior ending stands. A denial or need for approval refuses the unit.
+The runtime commits a stop and the withdrawals of its outstanding questions in one unit.
+A refused resend settles the question for the session but can leave the original request open.
+The fold keeps the refused key for the next stop, including across another restart.
+A prior ending stands.
+
+`Unit.Withdraw(key, by)` withdraws a send still waiting under `by`. If a request waits under
+another maker, the runtime can act for that maker by supplying the session id as `forSubject`,
+even when it has no session handle. The kernel checks `kernel.withdraw.for` for the unit's owner,
+a live charter member, with that subject, the sequence and the maker's attributes under
+`msg.previous.*`. [Configuration](39-configuration.md) permits only the runtime and requires
+the maker's session to match. This check grants no right to rejoin the request.
+
+The kernel then judges and records `kernel.withdraw` as the **current maker**, even if that
+consumer ended at open. Retrying as the new consumer could never reach a request whose transfer
+was refused. A denial or need for approval refuses the unit. Cancelling a call still checks the
+caller's own identity.
 
 When the maker has gone, the resend must pass the gate for `kernel.request.rehome` to take over
 an open request or recover an asked result. The kernel makes this judgement inside the resend,

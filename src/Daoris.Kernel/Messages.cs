@@ -63,7 +63,7 @@ public static class Kinds
     public const string ConsumerOpen = "kernel.consumer.open", ConsumerEnd = "kernel.consumer.end", ConsumerAttrs = "kernel.consumer.attrs",
         ConditionRegister = "kernel.condition.register", ConditionRetire = "kernel.condition.retire", GroupCreate = "kernel.group.create",
         GroupJoin = "kernel.group.join", GroupLeave = "kernel.group.leave", Withdraw = "kernel.withdraw", TakeResume = "kernel.take.resume";
-    public const string RequestRehome = "kernel.request.rehome";
+    public const string RequestRehome = "kernel.request.rehome", WithdrawFor = "kernel.withdraw.for";
     /// <summary>An ask: the kernel's request for a held message, read by a taking group that reads its kind, whose taker acknowledges it with an answer whose
     /// `answer` attribute is `refuse`, `once` or `always`.</summary>
     public const string Ask = "gate.ask", Released = "kernel.released", Refused = "kernel.refused", TimedOut = "kernel.timed_out",

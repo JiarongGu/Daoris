@@ -33,6 +33,28 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public async Task Only_the_runtime_can_withdraw_for_a_session_without_its_handle_and_only_for_the_makers_session()
+    {
+        await using var rig = await Rig.Open();
+        await rig.Served(Prepare, Builder);
+        await using var maker = rig.Kernel.Attach(Assert.Single(rig.Opened()).Id);
+        var request = new Message("work@1", "work") { About = rig.Window.Consumer, Request = true, Key = "q", Deadline = rig.Clock.Now.AddHours(1) };
+        var sent = await maker.SendAdmittedAsync(request);
+        async Task<Verdict> Withdraw(Handle who, string session)
+        {
+            using var unit = who.BeginUnit();
+            var index = unit.Withdraw(request.Key, forSubject: session);
+            return (await unit.CommitAsync().WaitAsync(Patience.Token))[index].Verdict;
+        }
+
+        Assert.Equal(Verdict.Denied, await Withdraw(rig.Config, "s"));
+        Assert.Equal(Verdict.Denied, await Withdraw(rig.Runtime, "other"));
+        Assert.Equal(Verdict.Admitted, await Withdraw(rig.Runtime, "s"));
+        Assert.Equal(Kinds.Ended, rig.Store.Ending(sent.Seq)?.Word);
+        Assert.Equal(maker.Consumer, Assert.Single(rig.Record(), m => m.Message.Kind == Kinds.Withdraw).From);
+    }
+
+    [Fact]
     public async Task Only_configuration_can_replace_a_sessions_attributes()
     {
         await using var rig = await Rig.Open();

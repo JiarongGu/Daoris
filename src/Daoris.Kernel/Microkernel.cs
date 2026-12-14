@@ -224,7 +224,8 @@ public sealed class Microkernel : IAsyncDisposable
                     applied = StepUnit(unit, before!);
                     break;
                 case Work.Cancel c when waits.IsLast(c.Caller, c.Seq):
-                    if (Core.Withdrawal(state, c.Caller.Handle.Consumer, c.Seq) is { } withdraw) Step(withdraw with { Call = true });
+                    if (Core.Withdrawal(state, c.Seq) is { } withdraw && withdraw.From == c.Caller.Handle.Consumer)
+                        Step(withdraw with { Call = true });
                     break;
             }
         if (!changes.Empty)

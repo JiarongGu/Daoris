@@ -17,6 +17,11 @@ public static class Services
         .. Continuation(Effect.Deny, new("consumer.session", Op.Missing), new("msg.previous.session", Op.Missing),
             new("consumer.session", Op.Ne, Other: "msg.previous.session")),
         new(0, Effect.Allow, new(Kinds.Withdraw, [])),   // A sender can withdraw only its own waits, even when stopping.
+        .. new Test[]
+        {
+            new($"consumer.{Attr}", Op.Missing), new($"consumer.{Attr}", Op.Ne, Value.Of(Runtime)),
+            new("msg.previous.session", Op.Missing), new("msg.previous.session", Op.Ne, Other: "msg.subject"),
+        }.Select(test => new Condition(0, Effect.Deny, new(Kinds.WithdrawFor, [test]))),
     ]);
 
     internal static IEnumerable<Condition> Continuation(Effect effect, params Test[] tests) =>
