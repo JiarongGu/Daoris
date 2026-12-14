@@ -56,11 +56,7 @@ public sealed partial class Codec
         var type = frame.Name("type");
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
-        if (frame.Optional("session_id") is { } session)
-        {
-            if (state.SessionId is { } mark && mark != session) throw new BrokenLaunch();
-            if (state.Initialized && state.SessionId is null) state = state with { SessionId = session };
-        }
+        if (frame.Optional("session_id") is { } session && state.SessionId is { } mark && mark != session) throw new BrokenLaunch();
 
         if (Replay(type, frame, out var skip)) return new(before, []);
         if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new BrokenLaunch();
@@ -88,19 +84,7 @@ public sealed partial class Codec
                     && frame.Optional("command_uuid") is { } id && Turn.Offers.ContainsKey(id))
                     Turn = Turn with { FinishedOffers = Turn.FinishedOffers.Add(id) };
                 break;
-            case "conversation_reset":
-                frame.Name("new_conversation_id");
-                frame.Name("uuid");
-                frame.Name("session_id");
-                ReportOpenUses();
-                Reconcile(ending: true);
-                Release();
-                state = state with
-                {
-                    SessionId = null, ResumeMark = null, LastResult = null,
-                    Turn = state.Turn is { } turn ? new(turn.Number, turn.InputUuid) : null
-                };
-                break;
+            case "conversation_reset": throw new BrokenLaunch();
             default: throw new JsonException();
         }
         return new(state, reports.ToImmutable(), reply, incoming, before.Initialized ? null : state.SessionId);

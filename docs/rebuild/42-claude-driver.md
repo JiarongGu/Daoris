@@ -141,10 +141,10 @@ Each lands alone.
      a change of session or turn traffic while idle proves a broken launch. Report `Malformed` with
      the line and `RunEnded` once. Route nothing more. Rate limits belong to the run and never open a turn.
    - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` confirms the opening.
-     A conversation reset retires that mark, the old session id, replay frames, tool uses and offers.
-     Keep the connection and the runtime's turn number and input. Take the next `session_id` from the
-     following traffic without another opening. The reset's `new_conversation_id` is a separate key
-     (`types.py:2090–2108`).
+     The shared protocol lists clear, plan exit, fresh session and onboarding resets
+     (`sdk.d.ts:6058–6069`). [In a query only `/clear` and its aliases produce a reset](https://code.claude.com/docs/en/agent-sdk/typescript#sdkconversationresetmessage).
+     Daoris sends no commands. A `conversation_reset` proves a broken launch. No later output can
+     extend coverage on the old mark. Automatic compaction keeps the conversation.
      The first init and EOF are facts on the read. At EOF report any unasked acts in order before
      handing the run its EOF fact. Preserve the mark, offers and requests for close. In 6c and 6f the run combines these facts with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.
@@ -152,7 +152,7 @@ Each lands alone.
      The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known
      even in `other`. Match Daoris tools to the offered doors. An unknown name or missing door
      makes the whole init line `Malformed`. Server-side blocks need
-     no local act. The reader consumes mirror errors and conversation resets without ending the run.
+     no local act. The reader consumes mirror errors without ending the run.
    - The reader keeps an open tool use until its ask or result shows whether it waited. A permission ask
      proposes a provider tool once, with the ask's input even if the CLI normalised it. Keep the ask's
      `agent_id` and the observation's `parent_tool_use_id` distinct. Their presence must agree on whether the

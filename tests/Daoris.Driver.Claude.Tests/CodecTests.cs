@@ -221,20 +221,15 @@ public class CodecTests
             new(Ts + "sdkcompactboundarymessage", """{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":310}}""", new ProviderCompacted())
         ]);
         const string finish = """{"type":"result","user_message_uuid":"start","uuid":"end","subtype":"success","is_error":false,"terminal_reason":"completed","result":"hello","usage":{"input_tokens":5,"output_tokens":2,"cache_read_input_tokens":100},"modelUsage":{"m":{"inputTokens":99,"contextWindow":1000}}}""";
-        yield return ("reset", offered with { ResumeMark = "s" }, [
-            new(Stream, text, new Text("hello")), new(Ask, ask, write),
-            new(Types + "2090-2108", reset, new SayNotTaken(12), new SayNotTaken(14))
-                { Check = read => Assert.True(read.State is { SessionId: null, ResumeMark: null, Pending.Count: 0 }) },
-            new(Types + "2102-2108", delta.Replace("\"s\"", "\"fresh\""), new Ran("claude", null, null, null), new Partial("hel"))
-                { Check = read => Assert.True(read.Initialized == null && read.State.SessionId == "fresh") },
-            new(Stream, text, Model, new Text("hello")), Broken(Stream, delta)
+        yield return ("reset", Running with { ResumeMark = "s" }, [
+            Broken(Ts + "sdkconversationresetmessage", reset), new(Stream, text)
         ]);
         yield return ("totals", Running, [
             new(Stream, text, new Text("hello")),
             new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}"""),
             new(Result, finish, new Usage(5, 2), new TurnEnded("yielded"))
                 { Check = read => Assert.Contains(new Text("hello"), Codec.Read(read.State with { Turn = new(8, "next") }, text).Reports) },
-            new(Inferred + Result, finish), new(Parser + "384-390", reset), Broken(Result, finish)
+            new(Inferred + Result, finish), Broken(Parser + "384-390", reset)
         ]);
         yield return ("rejected", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning"}}"""),
