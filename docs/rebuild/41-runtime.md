@@ -617,7 +617,8 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   closure, a held consumer open, direct work for a helper alongside role work, both question routes with different leases,
   withdrawals, returns to the queue, reissue of open questions after restart, stale timers and failed parking closes.
   Compaction cases cover live and estimated pressure, both seed formats, a smaller cast,
-  the original and replacement marks, lost and stalled summaries and withdrawal during a summary.
+  the original and replacement marks, lost and stalled summaries, a summary that saves
+  nothing, withdrawal, interruption, stop and expiry during the summary turn.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
   Each decided class of the provider's own exercises both decisions. A refused act stays undone and
   an allowed one happens once. A completion must follow its proposal. Cancellation during launch

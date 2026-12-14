@@ -244,17 +244,41 @@ public sealed class CompactionTests
         Assert.Single(driver.Starts);
     }
 
-    [Fact]
-    public async Task Stopping_just_before_the_summary_deadline_closes_the_run_and_preserves_resume()
+    [Theory]
+    [InlineData("interrupt", "interrupted")]
+    [InlineData("timeout", "timed out")]
+    [InlineData("yield", "did not shorten")]
+    public async Task An_unsuccessful_summary_keeps_the_source_and_runs_the_waiting_input(string end, string why)
     {
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
+        var driver = Held();
+        await using var rig = await Rig.Open(Budget, driver);
+        var (id, summary) = await StartSummary(rig, driver);
+        driver.Current.Report(new Report.Text("longer than the original"));
+        if (end == "interrupt") Assert.Equal(CarriedOut, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
+        else if (end == "timeout") await rig.Advance(Budget.SummaryTimeout);
+        else driver.Current.Report(new Report.TurnEnded("yielded"));
+
+        var read = await Next(rig, id, summary);
+        var trim = Rig.Body(Assert.Single(read, Rig.Written(Trimmed, id).Invoke));
+        Assert.Contains(why, trim["failed"]?.GetValue<string>());
+        Assert.Empty(trim["dropped"]!.AsArray());
+        Assert.Contains(driver.Starts.Last().Window, e => e.Text == "old");
+        Assert.Equal("waiting", driver.Turns.Last().Input.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stopped_summary_closes_before_reply_and_preserves_resume_even_at_the_deadline(bool deadline)
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, deadline ? Scripted.Deaf : null);
         await using var rig = await Rig.Open(Budget, driver);
         var (id, summary) = await StartSummary(rig, driver);
         var remaining = Rig.Ending / 2;
-        rig.Clock.Now += Budget.SummaryTimeout - remaining;
+        if (deadline) rig.Clock.Now += Budget.SummaryTimeout - remaining;
         var stop = rig.Call(Stop, id);
         await driver.Interrupted.WaitAsync(Patience.Token);
-        await rig.Advance(remaining);
+        if (deadline) await rig.Advance(remaining);
 
         var reply = (await stop).Reply!;
         Assert.Equal(CarriedOut, reply.Message.Kind);
