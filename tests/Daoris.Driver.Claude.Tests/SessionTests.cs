@@ -16,7 +16,7 @@ public sealed class SessionTests
     static readonly Policy Policy = new(1, Rig.Ending);
     static readonly Line[] Handshake = [Initialize, .. McpInitialize, Ready];
 
-    static async Task<Rig> Open(bool accounts = false)
+    static async Task<Rig> Open(bool accounts = false, bool spare = false)
     {
         var settings = JsonNode.Parse(Rig.Machine())!;
         settings["defaults"]!["cast"]!["provider"] = "claude";
@@ -24,6 +24,7 @@ public sealed class SessionTests
         if (accounts)
         {
             settings["accounts"] = JsonNode.Parse("""{"claude":[{"name":"day","env":{"CLAUDE_CONFIG_DIR":"/homes/day"}}]}""");
+            if (spare) settings["accounts"]!["claude"]!.AsArray().Add(JsonNode.Parse("""{"name":"night","env":{"CLAUDE_CONFIG_DIR":"/homes/night"}}"""));
             settings["defaults"]!["env"]!["CLAUDE_CONFIG_DIR"] = "/ordinary";
         }
         var clock = new FakeClock();
@@ -44,25 +45,35 @@ public sealed class SessionTests
         return id;
     }
 
-    [Fact]
-    public async Task The_recorded_rate_event_reaches_the_account_beside_the_limited_turn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_recorded_rate_event_reaches_the_account_and_a_move_launches_in_the_next_home(bool spare)
     {
-        await using var rig = await Open(accounts: true);
+        await using var rig = await Open(accounts: true, spare);
         var input = JsonNode.Parse(FirstInput.GetRawText())!;
         input["message"]!["content"] = "[instructions]\n\n\ngo";
         var lines = FirstLimit.Lines.ToArray();
         lines[4] = lines[4] with { Wire = input.ToJsonString() };
         var replay = new Replay(FirstLimit with { Lines = lines });
-        rig.Processes.Register("claude", replay.Play);
+        var next = new Replay(Tape([.. Handshake, User(@"[instructions]\n\n\n[brief]\ngo\n\ncontinue"), Ran, Yield]));
+        var launches = 0;
+        rig.Processes.Register("claude", (io, ct) => (++launches == 1 ? replay : next).Play(io, ct));
         var (id, _) = await rig.Start("go");
-        await rig.Until(m => m.Message.Kind is RunClosed or Closed);
+        await rig.Until(m => m.Message.Kind == Closed || Rig.Became(id, SessionState.WaitingOnPerson)(m));
         replay.Verify();
+        next.Verify();
         var record = rig.Record();
-        var reading = Rig.Body(Assert.Single(record, Rig.Written("account.usage@1", id).Invoke));
+        var reading = Rig.Body(Assert.Single(record, Rig.Written(AccountUsed, id).Invoke));
         Assert.Equal("day", reading["account"]!.ToString());
         Assert.Equal("rejected", reading["quota"]!["status"]!.ToString());
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), reading["quota"]!["resets"]!.GetValue<DateTimeOffset>());
-        Assert.Single(record, Rig.Written(Waiting, id).Invoke);
+        Assert.Single(record, Rig.Written(spare ? Moved : Waiting, id).Invoke);
+        if (spare)
+        {
+            var launch = record.Last(m => m.Message.Kind == HalProtocol.Start);
+            Assert.Contains("CLAUDE_CONFIG_DIR=/homes/night", Assert.IsType<Value.Texts>(launch.Message.Attrs[HalProtocol.AttrNames.Env]).V);
+        }
         await using var again = await rig.Restart();
         var account = again.Service.Accounts[("claude", "day")];
         Assert.Equal("rejected", account.Quota!.Status);

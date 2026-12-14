@@ -34,6 +34,9 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson limited taking cold serves", "take withdrawn", "WaitingOnPerson", "session.state / giveback")]
     [InlineData("WaitingOnPerson limited taking lost-question waiting", "wake", "WaitingOnPerson", "/ close listen")]
     [InlineData("WaitingOnPerson limited taking lost-question", "died", "WaitingOnPerson", "run.closed / close release")]
+    [InlineData("Working taking", "work", "Working", "/ returnoffer")]
+    [InlineData("WaitingOnPerson limited taking moving", "take withdrawn", "Starting", "/ giveback")]
+    [InlineData("WaitingOnPerson limited taking moving cold role", "stop", "Stopped", "session.state / reply:work.interrupted@1 close release answer")]
     [InlineData("WaitingOnPerson closing", "park", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson cold waiting", "wake", "Starting", "session.state / admit")]
     [InlineData("WaitingOnPerson", "park", "WaitingOnPerson", "/ close listen")]
@@ -250,6 +253,11 @@ public sealed class MachineTests
             if (!resident) session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "parked"));
             if (words.Contains("lost-question"))
                 session = Machine.On(session, null, new Input.Withdrawn(), take: WorkTake.Lost).After(session);
+            if (words.Contains("moving"))
+            {
+                var change = new Verb.ChangeLimit([LimitStep.Agent]) { Move = new("s", new("p"), new("q"), "agent", false, []) };
+                session = Machine.On(session, change, change, take: WorkTake.Role).After(session);
+            }
         }
         if (words.Contains("serves")) session = Session.Fold(session, new SessionFact.Opened("s", 1, "builder", new(), null, 7, true));
         if (words.Contains("said"))
@@ -319,7 +327,7 @@ public sealed class MachineTests
                 ? new(words.Contains("small-window") ? 1 : 100, Seeding.Native, 80, 1, 10) : null);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
-        if (words.Contains("limited") && happened == "take withdrawn") Assert.Null(after!.TakenQuestion);
+        if (words.Contains("limited") && happened == "take withdrawn" && !words.Contains("moving")) Assert.Null(after!.TakenQuestion);
         if (words.Contains("taking") && happened == "died" && !words.Contains("lost-question"))
             Assert.Contains(new Do.Open(), Machine.On(after, null, new Input.Admission(after!.Attempt, true)).Then);
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")

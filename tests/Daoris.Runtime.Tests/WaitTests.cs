@@ -97,9 +97,10 @@ public sealed class WaitTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_spent_account_is_skipped_across_sessions_until_its_reset_and_the_earliest_reset_wakes_the_right_account(bool firstResetsFirst)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task A_spent_account_is_skipped_across_sessions_until_its_reset_and_the_earliest_reset_wakes_the_right_account(bool firstResetsFirst, bool waitOnly)
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var (id, _) = await rig.Start("build");
@@ -121,9 +122,17 @@ public sealed class WaitTests
         await using var again = firstResetsFirst ? null : await rig.Restart();
         var active = again ?? rig;
         if (again is not null) await again.Until(Rig.Written(Opened, id));
+        if (waitOnly)
+        {
+            var change = new Message(ChangeLimit, id)
+            {
+                Request = true, Deadline = rig.Clock.Now + Rig.Ending, Attrs = Attrs.None.With("onLimit", Value.List("wait")),
+            };
+            Assert.Equal(CarriedOut, (await active.Window.CallAsync(change).WaitAsync(Patience.Token)).Reply!.Message.Kind);
+        }
         active.Clock.Now = early.AddSeconds(5);
         await active.Ran(id, 3);
-        Assert.Equal((firstResetsFirst ? "day" : "spare", Entry.Reset), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Kind));
+        Assert.Equal((firstResetsFirst && !waitOnly ? "day" : "spare", Entry.Reset), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Kind));
         Assert.Single(active.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About == Consumer(active, id));
     }
 
