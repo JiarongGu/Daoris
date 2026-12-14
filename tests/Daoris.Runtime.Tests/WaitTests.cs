@@ -193,6 +193,24 @@ public sealed class WaitTests
     }
 
     [Theory]
+    [InlineData("large", "scripted", "spare")]
+    [InlineData(null, "second", "night")]
+    public async Task A_listed_model_inherits_the_pin_on_its_provider_only(string? family, string provider, string account)
+    {
+        var settings = Accounts.Replace("\"provider\": \"scripted\"", """
+            "provider":"scripted","account":"spare","next":[{"provider":"scripted","account":"day","model":"model-asked"},
+              {"provider":"scripted","model":"asked"},{"provider":"second","model":"asked"}]
+            """);
+        await using var rig = await Rig.Open(settings, null, builder, reviewer);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        Limit(builder, rig.Clock.Now.AddHours(1), family);
+        var move = Rig.Body(await Decision(rig, id, Moved));
+        Assert.Equal(new Cast(provider, "asked", Account: account), move["to"].Deserialize<Cast>(JsonSerializerOptions.Web));
+        Assert.Equal(family is not null, move["pinned"]!.GetValue<bool>());
+    }
+
+    [Theory]
     [InlineData("missing", "asked")]
     [InlineData("bare", "unknown")]
     [InlineData("bare", "small")]

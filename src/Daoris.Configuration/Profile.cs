@@ -116,7 +116,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var shadowed = Env.Keys.Where(names.Contains).ToArray();
         return this with
         {
-            Selected = account, Cast = Cast with { Account = account.Name },
+            Selected = account,
             Env = Env.RemoveRange(shadowed).SetItems(account.Env),
             Origins = Origins.RemoveRange(shadowed.Select(key => $"env.{key}")),
         };
@@ -131,9 +131,9 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         for (var i = 0; i < accounts.Length; i++)
         {
             var account = accounts[i];
-            if (!account.Enabled || (Pinned && account.Name != Cast.Account) || except?.Contains(account.Name) == true) continue;
+            if (!account.Enabled || except?.Contains(account.Name) == true || Cast.OnAccount(account.Name) is not { } cast) continue;
             var path = $"accounts.{provider}[{i}]";
-            var selected = WithAccount(account);
+            var selected = WithAccount(account) with { Cast = cast };
             var origins = selected.Origins.ToBuilder();
             if (!Pinned) origins["cast.account"] = new(machine.Name, $"{path}.name");
             foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");

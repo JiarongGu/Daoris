@@ -17,7 +17,10 @@ public enum DoorIs { Tool, Mcp, Plugin, Own }
 public sealed record Declaration(string Kind, DoorIs Is);
 
 /// <summary>Who plays the role.</summary>
-public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null, string? Account = null);
+public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null, string? Account = null)
+{
+    public Cast? OnAccount(string? name) => Account is null ? this with { Account = name } : Account == name ? this : null;
+}
 
 public sealed record Account(string Name, ImmutableSortedDictionary<string, string> Env, bool Enabled);
 

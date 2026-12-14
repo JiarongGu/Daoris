@@ -26,12 +26,13 @@ public sealed partial class RuntimeService
     {
         foreach (var step in Limit.Moves(steps))
         {
-            if (step == LimitStep.Account && !given.Pinned && current.Account is not null)
-                yield return (current with { Account = null }, step);
-            if (step == LimitStep.Agent)
-                foreach (var cast in given.Next)
-                    if (!given.Pinned || cast.Provider != current.Provider || cast.Account == current.Account)
-                        yield return (cast, step);
+            if (step == LimitStep.Account && current.Account is null) continue;
+            var choices = step == LimitStep.Agent ? given.Next : [current with { Account = null }];
+            foreach (var cast in choices)
+            {
+                var candidate = given.Pinned && cast.Provider == current.Provider ? cast.OnAccount(current.Account) : cast;
+                if (candidate is not null) yield return (candidate, step);
+            }
         }
     }
 

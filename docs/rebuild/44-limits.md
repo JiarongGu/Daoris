@@ -34,7 +34,9 @@ The runtime sends the requested cast and an optional `except` list of account na
 effort and account. [Configuration](39-configuration.md) resolves that choice before opening the
 attempt's consumer. It walks the provider's list in the person's order, skipping disabled accounts
 and those in `except`. Enabled defaults to true. A cast naming an account pins it. Automatic
-selection can use only that account. With no eligible choice prepare refuses with “no account ready”.
+selection on that provider can use only that account. A `cast.next` entry on the same provider
+inherits the pin if it omits the account. A conflicting pin rules the entry out.
+With no eligible choice prepare refuses with “no account ready”.
 With no accounts declared for the provider and no pin the driver keeps its usual home.
 
 A reload keeps the live attempt's whole cast (provider, model, effort and account), pin status
