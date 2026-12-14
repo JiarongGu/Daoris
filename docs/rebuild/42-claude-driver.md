@@ -32,7 +32,8 @@ One tool that goes ahead on its own is enough to lose that claim for the class.
 Capture compares the tools in `system/init` with the classified set. An unknown tool fails the capture.
 There is no `Catch.Mixed`. A class is held as a whole or seen. The card also says whether a refusal's
 reason reaches the agent natively. Leave this false until a distinctive sentence turns up on the agent's
-side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` its models and windows.
+side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` its models, windows
+and the runtime's `TimeProvider` for the handshake and shutdown bounds.
 
 Each act id is used once in a turn. An ask on the provider's own tool becomes an `ActProposed`.
 Only a decided class waits for `Decide`. In full mode an ask on a seen class gets its input back

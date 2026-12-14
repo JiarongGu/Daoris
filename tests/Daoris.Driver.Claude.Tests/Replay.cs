@@ -14,11 +14,13 @@ sealed class Replay(Recording recording) : IMachine
 {
     readonly Dictionary<string, string> ids = [];
     readonly TaskCompletionSource launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
     ExceptionDispatchInfo? failure;
     ITree? tree;
     bool released;
 
     public Task Launched => launched.Task;
+    public Task Waiting => waiting.Task;
     public Action<ExceptionDispatchInfo>? Failed { get; set; }
     public List<StartSpec> Starts { get; } = [];
     public List<ActId> Effects { get; } = [];
@@ -79,6 +81,7 @@ sealed class Replay(Recording recording) : IMachine
     public async Task<int> EndedAsync(string name, CancellationToken ct)
     {
         Assert.Equal("tree", name);
+        waiting.TrySetResult();
         return (await tree!.Exited.WaitAsync(ct)).Code;
     }
 

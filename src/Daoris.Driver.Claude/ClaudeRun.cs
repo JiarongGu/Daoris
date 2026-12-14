@@ -4,7 +4,8 @@ using static Daoris.Runtime.Report;
 
 namespace Daoris.Driver.Claude;
 
-sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine, ProgramStarted program) : IRun
+sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
+    ProgramStarted program, TimeProvider clock) : IRun
 {
     readonly Lock gate = new();
     readonly TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -18,7 +19,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         state = state with { Awaiting = state.Awaiting.Add(id, new Control.Initialize()) };
         Send(Codec.Initialize(id));
         lifetime = Serve();
-        try { await opened.Task.WaitAsync(TimeSpan.FromMinutes(1), ct).ConfigureAwait(false); }
+        try { await opened.Task.WaitAsync(TimeSpan.FromMinutes(1), clock, ct).ConfigureAwait(false); }
         catch (Exception error) when (error is OperationCanceledException or TimeoutException)
         {
             lock (gate)

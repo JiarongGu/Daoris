@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Runtime;
 using Daoris.Runtime.Tests;
+using Daoris.Testing;
 using Xunit;
 using static Daoris.Driver.Claude.Tests.Recordings;
 using static Daoris.Runtime.Report;
@@ -19,14 +20,16 @@ public sealed class ClaudeContract : DriverContract, IDisposable
     protected override Trial Arrange(Scene scene, ActClass? act)
     {
         replay = new Replay(Contract(scene, act));
-        return new(RunTests.Driver, replay, () => replay.Offered, () => replay.Effects, () => replay.Refusal,
+        return new(RunTests.CreateDriver(new()), replay, () => replay.Offered, () => replay.Effects, () => replay.Refusal,
             () => replay.Starts.Count, replay.Launched, replay.Live);
     }
 }
 
 public sealed class RunTests : IRunSink
 {
-    internal static IDriver Driver => new ClaudeDriver("/account", [new("requested", 200_000)]);
+    readonly FakeClock clock = new();
+    internal static IDriver CreateDriver(FakeClock clock) => new ClaudeDriver("/account", [new("requested", 200_000)], clock);
+    IDriver Driver => CreateDriver(clock);
     const string Mark = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
     static readonly RunStart Start = new("s", 4, new("claude", "requested", "high"), Harness.Full,
         ImmutableSortedDictionary<string, RunDoor>.Empty, [], "", null, "/work",
@@ -51,10 +54,32 @@ public sealed class RunTests : IRunSink
 
     async Task End(IRun run, Replay machine, string reason = "closed", int exit = 0)
     {
-        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        var closed = run.DisposeAsync().AsTask();
+        if (machine.Stubborn) await ExpireExit(machine);
+        await closed.WaitAsync(ct);
         var end = await Next<RunEnded>();
         Assert.Equal((reason, exit), (end.Reason, end.Exit));
         Finished(machine);
+    }
+
+    async Task ExpireExit(Replay machine)
+    {
+        await machine.Waiting.WaitAsync(ct);
+        var due = clock.Now.AddSeconds(2);
+        await clock.UntilWaiting(due, ct);
+        clock.Now = due;
+    }
+
+    [Fact]
+    public async Task A_silent_handshake_ends_on_the_driver_clock()
+    {
+        var machine = new Replay(Tape(Initialize));
+        var opening = Driver.Open(Start, this, machine, ct);
+        await machine.Launched.WaitAsync(ct);
+        var due = clock.Now.AddMinutes(1);
+        await clock.UntilWaiting(due, ct);
+        clock.Now = due;
+        await End(await opening.WaitAsync(ct), machine, "initialize timed out");
     }
 
     void Finished(Replay machine)
@@ -158,7 +183,9 @@ public sealed class RunTests : IRunSink
         {
             Transcript = $"/account/projects/-work/{Mark}.jsonl", InputClosed = true, Stubborn = true
         };
-        await Assert.ThrowsAsync<MarkRefusedException>(() => Driver.Open(Start with { Mark = Mark }, this, machine, ct).WaitAsync(ct));
+        var opening = Driver.Open(Start with { Mark = Mark }, this, machine, ct);
+        await ExpireExit(machine);
+        await Assert.ThrowsAsync<MarkRefusedException>(() => opening.WaitAsync(ct));
         Finished(machine);
     }
 

@@ -5,7 +5,7 @@ using Daoris.Runtime;
 
 namespace Daoris.Driver.Claude;
 
-public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> models) : IDriver
+public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> models, TimeProvider clock) : IDriver
 {
     readonly Card card = new("claude")
     {
@@ -31,7 +31,7 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
         }
         var program = Value(await machine.StartAsync(launch.Program, launch.Arguments, launch.Folder, launch.Environment, ct).ConfigureAwait(false));
         var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
-        var run = new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program);
+        var run = new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock);
         return await run.Open(ct).ConfigureAwait(false);
     }
 

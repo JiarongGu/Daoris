@@ -59,9 +59,9 @@ sealed partial class ClaudeRun
         }
     }
 
-    static async Task Bounded(Func<CancellationToken, Task> wait)
+    async Task Bounded(Func<CancellationToken, Task> wait)
     {
-        using var bound = new CancellationTokenSource(Grace);
+        using var bound = new CancellationTokenSource(Grace, clock);
         try { await wait(bound.Token).WaitAsync(bound.Token).ConfigureAwait(false); }
         catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException or HalFault) { }
     }
