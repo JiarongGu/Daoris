@@ -26,10 +26,12 @@ The record's one writer commits the change set in one SQLite transaction. A deni
 a stale receipt restores the unit's starting state without reading the record. No proposed answer reaches
 its caller and no fact reaches a fold on that path. Only the refusing index returns the refusal and its reason.
 Every other member returns `Undone` with sequence zero, including those after the refusal.
-The loop keeps a denied or unread message or a late answer with its original decision, without judging it again after undo.
-Its result names the recorded sequence. An earlier member it followed by index leaves no `re` if its
-message was undone. A stale receipt adds nothing to the record. A failed write of
-the decision throws like any other record failure.
+The unit keeps exactly what the refusing member would keep alone. A denied or unread send keeps its message
+and decision. A late answer keeps both and ends its take if the request had already ended before the unit.
+A withdrawal undone with the unit leaves its request and take open. A stale receipt writes nothing. The loop keeps
+the original judgement without judging again after undo. The result names the recorded sequence. An earlier
+member followed by index leaves no `re` if its message was undone. A failed write of the decision throws
+like any other record failure.
 
 A held send commits with its ask and a scheduled one with its due time. Their later
 decisions stand on their own. On success each member returns its result, including its sequence, so
@@ -112,8 +114,8 @@ on the strength of a missing outcome.
 
 ## Slices and their proofs
 
-1. **The unit.** Cut the record or refuse a member between writes. Either the entire step is there
-   or none of its effects are. Only the refusing member can leave a decision. Two handles retain their
+1. **The unit.** Cut the record or refuse a member between writes. Check the step's effects against
+   the refusal rule above. Two handles retain their
    own permissions and stamps. A held member stays held. Even a fast answer reaches only its call.
 2. **Record-wide keys and returned endings.** Send the key from a new consumer after a restart.
    The same sequence and recorded answer or kernel word return without a second append.

@@ -122,8 +122,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **A request** ends once: every ending is one conditional change of its state, so a second ending finds it over.
 - **The answer.** The taker acknowledges the request with its answer. The kernel ends the request answered and appends
   the answer about the request's maker, `re` the request. An answer to a request already ended is refused `late`, and
-  what it carried beside it is disposed. In a unit the record keeps the late answer and its decision. The other
-  writes are undone and the take stays as it was.
+  what it carried beside it is disposed.
 - **The take-by time.** If nobody has taken the request by its deadline, it ends, and the kernel appends
   `kernel.timed_out` about its maker (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its

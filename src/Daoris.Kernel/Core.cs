@@ -219,13 +219,18 @@ public static partial class Core
         return sent;
     }
 
-    /// <summary>Keep the judgement already made, even if an earlier member changed the rules. Only its message and decision survive undo.</summary>
-    internal static Sent KeepRefusal(State s, Changes x, Outcome outcome, bool followsMember)
+    /// <summary>Keep the refusal as judged, even if an earlier member changed the rules.</summary>
+    internal static Sent KeepRefusal(State s, Changes x, Command command, Outcome outcome, bool followsMember)
     {
         var sent = outcome.Sent!;
         if (sent.Seq <= s.LastSeq) return sent;
         var message = outcome.Changes.Messages.Single(m => m.Seq == sent.Seq);
         var decision = outcome.Changes.Decisions.Single(d => d.Seq == sent.Seq);
+        if (decision.Outcome == "late" && command is Command.Ack ack)
+        {
+            var take = s.Takes[ack.Receipt];
+            if (!s.Requests.ContainsKey(take.Seq)) Untake(s, x, take);
+        }
         var m = message.Message;
         if (followsMember && m.Re > s.LastSeq) m = m with { Re = null };
         var kept = Record(s, x, message.From, m, message.At);

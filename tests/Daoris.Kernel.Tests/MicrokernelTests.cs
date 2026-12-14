@@ -175,7 +175,7 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_late_answer_keeps_only_its_decision_after_undo_and_the_take_still_holds()
+    public async Task A_late_answer_in_a_refused_unit_ends_its_take_when_the_decision_is_written()
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
@@ -183,7 +183,13 @@ public sealed class MicrokernelTests
         var (tester, caller, reader) = await Callers(kernel);
         var act = await caller.SendAsync(Act(reader.Consumer));
         var take = await Next(reader);
-        await caller.SendAdmittedAsync(Verb(Kinds.Withdraw, new { seq = act.Seq }));
+        var withdraw = Verb(Kinds.Withdraw, new { seq = act.Seq });
+        var undone = caller.BeginUnit();
+        undone.Send(withdraw);
+        undone.Acknowledge(take.Receipt, Answered(), reader);
+        await undone.CommitAsync().WaitAsync(Patience.Token);
+        Assert.Equal(Verdict.Admitted, (await reader.Renew(take.Receipt).WaitAsync(Patience.Token)).Verdict);
+        await caller.SendAdmittedAsync(withdraw);
         Task<Sent[]> Reply()
         {
             var unit = tester.BeginUnit();
@@ -198,7 +204,7 @@ public sealed class MicrokernelTests
         var decision = Assert.Single(store.Last!.Decisions);
         Assert.Equal(("late", late.Seq, late.Reason), (decision.Outcome, decision.Seq, decision.Error));
         Assert.Equal(Answered() with { Re = act.Seq }, Assert.Single(store.Last.Messages).Message);
-        Assert.Equal(Verdict.Admitted, (await reader.Acknowledge(take.Receipt)).Verdict);
+        Assert.Equal(Verdict.Denied, (await reader.Acknowledge(take.Receipt).WaitAsync(Patience.Token)).Verdict);
     }
 
     [Theory]
