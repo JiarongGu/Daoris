@@ -21,6 +21,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson closing", "reset", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson", "reset", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson limited waiting", "wake", "WaitingOnPerson", "/")]
+    [InlineData("WaitingOnPerson limited waiting", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson limited waiting", "park", "WaitingOnPerson", "/ close listen")]
     [InlineData("WaitingOnPerson limited role", "work", "WaitingOnPerson", "/ giveback pause")]
     [InlineData("WaitingOnPerson limited child", "returned", "WaitingOnPerson", "act.outcome:done /")]
@@ -148,6 +149,7 @@ public sealed class MachineTests
     [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
     [InlineData("Working taking", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
+    [InlineData("Working taking summary", "limited", "WaitingOnPerson", "turn.ended context.trimmed run.closed session.waiting session.state / close leave")]
     [InlineData("Stopped turning holding-stop", "limited", "Stopped", "turn.ended / close listen")]
     [InlineData("Working handed-back", "limited", "Done", "turn.ended session.closed session.state / close listen")]
     [InlineData("Working", "overflow", "WaitingOnPerson", "turn.ended session.state /")]
@@ -312,7 +314,7 @@ public sealed class MachineTests
         if (words.Contains("taking") && happened == "died")
             Assert.Contains(new Do.Open(), Machine.On(after, null, new Input.Admission(after!.Attempt, true)).Then);
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
-            Assert.Equal(words.Contains("waiting") ? [2] : Array.Empty<int>(), after!.Waiting);
+            Assert.Equal(words.Contains("waiting") ? [2] : happened == "limited" && words.Contains("summary") ? [4] : Array.Empty<int>(), after!.Waiting);
         if (take == WorkTake.Direct && happened == "turn ended") Assert.Empty(Assert.Single(step.Then.OfType<Do.Reply>()).Body);
         if (words.Contains("helper") && happened == "turn ended" && next == "Done") Assert.Equal(words.Contains("said") ? "reviewed" : "", after!.Result);
         if (state is "Working" or "Working holding-interrupt" && happened is "limited" or "providerFailed" or "overflow" or "interrupted")
