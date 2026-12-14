@@ -31,7 +31,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
             .. Codec.Fetches, .. capture ? [] : Codec.Executions];
         var settings = JsonSerializer.Serialize(new
         {
-            permissions = new { ask = capture ? Codec.Writes.AddRange(Codec.Executions) : Codec.Writes },
+            permissions = new { ask = capture ? Codec.Writes.AddRange(Codec.Executions) : Codec.Writes, blockReadsOutsideWorkingDirectories = true },
             disableAllHooks = true, crossSessionInbound = "refuse"
         });
         const string server = """{"mcpServers":{"daoris":{"type":"sdk","name":"daoris"}}}""";

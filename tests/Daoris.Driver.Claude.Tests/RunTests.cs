@@ -253,7 +253,7 @@ public sealed class RunTests : IRunSink
             "SendMessage", "ShareOnboardingGuide", "Agent(isolation:worktree)", "Bash", "PowerShell", "WebFetch", "WebSearch" }, denied, strict: true);
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"mcpServers":{"daoris":{"type":"sdk","name":"daoris"}}}"""),
             JsonElement.Parse(Option("--mcp-config"))));
-        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit"]},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit"],"blockReadsOutsideWorkingDirectories":true},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),
             JsonElement.Parse(Option("--settings"))));
         Assert.Equal(new Dictionary<string, string>
         {

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Daoris.Hal;
 using Daoris.Runtime;
@@ -115,6 +116,11 @@ public sealed class CaptureTests : IDisposable
         var denied = Array.IndexOf(tape.Arguments, "--disallowedTools") + 1;
         Assert.Subset(actual[denied].Split(',').ToHashSet(), tape.Arguments[denied].Split(',').ToHashSet());
         actual[denied] = tape.Arguments[denied];
+        var settings = Array.IndexOf(tape.Arguments, "--settings") + 1;
+        var expected = JsonNode.Parse(tape.Arguments[settings])!;
+        expected["permissions"]!["blockReadsOutsideWorkingDirectories"] ??= true;
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(actual[settings])));
+        actual[settings] = tape.Arguments[settings];
         Assert.Equal(tape.Arguments.SkipLast(1), actual);
         Assert.Equal(tape.Effects.Select(e => e.Act), machine.Effects);
     }

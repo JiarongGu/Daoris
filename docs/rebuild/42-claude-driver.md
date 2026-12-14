@@ -109,11 +109,11 @@ from the related features and the limited work this run offers. The inventory pr
 | AskUserQuestion | other | In-session question |
 | Bash, PowerShell | run | Disallow outside capture. Commands can change files elsewhere or contact services. D28 requires proof that both shells wait. Only capture asks for them and accepts just the specified local echo. |
 | [DesignSync](https://code.claude.com/docs/en/commands)\* | other | Disallow. Uploading designs to another project has no role here. |
-| Edit, NotebookEdit, Write | write | Ask for local changes so the runtime decides. |
+| Edit, NotebookEdit, Write | write | The runtime decides the requested file change, including any outside path, because it changes persistent content. The holds still need capture. |
 | EnterPlanMode, ExitPlanMode | other | In-session planning |
 | [EnterWorktree](https://code.claude.com/docs/en/tools-reference#enterworktree-tool-behavior) | other | Disallow. Daoris picks the working copy. Claude cannot create or switch to another. |
 | ExitWorktree | other | Disallow. Leaving or removing a copy belongs to Daoris. |
-| Glob, Grep, Read | read | File discovery and reads |
+| Glob, Grep, Read | read | Seen in the folder. Disallow outside reads with [`permissions.blockReadsOutsideWorkingDirectories`](https://code.claude.com/docs/en/permissions#block-file-tool-reads-and-writes-outside-the-working-directories) because the runtime cannot hold them. Claude Code exempts files it needs itself. |
 | ListAgents | other | Disallow. Enumerating other sessions serves no purpose without messaging. |
 | [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Disallow. The one SDK server offers no asynchronous tasks to check. |
 | [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | other | Disallow. Distributing a plugin is outside the run. |
@@ -129,8 +129,9 @@ An outside action in a seen class would be auto-allowed. Exclude it at launch an
 permission ask for an excluded tool as a broken launch. Keep recognising the names in inventories
 so the original run can replay. A use of an excluded `other` tool or worktree helper breaks the launch.
 An unasked shell or web action still counts as seen if reported. The new exclusions still need a
-fresh capture. Replay checks that the current capture launch keeps
-every recorded denial and matches the other arguments apart from the session UUID.
+fresh capture. Replay checks that the current capture launch keeps every recorded denial.
+It accepts the added outside-read block and a fresh session UUID and checks the other arguments
+against the tape.
 
 ### The process
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
