@@ -7,8 +7,6 @@ public sealed partial class RuntimeService
 {
     sealed record Spent(string? Account, AccountUsage.Reset Reset);
 
-    Cast Effective(Cast cast) => cast.Model is not null ? cast : cast with { Model = Provider(cast).Item2?.Resolve(null)?.Name };
-
     IEnumerable<Spent> Excluded(Cast cast, DateTimeOffset now)
     {
         foreach (var ((provider, account), usage) in Accounts)
@@ -45,7 +43,8 @@ public sealed partial class RuntimeService
         SessionFact.Waiting? earlier = null;
         foreach (var (cast, why) in Candidates(life.Given!, current, steps))
         {
-            var target = Effective(cast);
+            if (Provider(cast).Item2 is not { } card || RunPlan.Resolve(card, cast, policy.Reserve) is not { Limit: > 0 } resolved) continue;
+            var target = resolved.Cast;
             var spent = Excluded(target, now).ToList();
             if (current.Provider == target.Provider && (s.Limit!.Family is null || target.Model == current.Model))
             {
@@ -57,9 +56,9 @@ public sealed partial class RuntimeService
             {
                 var blocked = spent.Where(a => a.Reset.Next > time).Select(a => a.Account).ToArray();
                 ImmutableArray<string> except = [.. blocked.OfType<string>()];
-                var choice = await ExplainAsync(s, cast, except, life.Token).ConfigureAwait(false);
-                if (choice.Refusal is not null || blocked.Contains(choice.Cast.Account)) continue;
-                var to = Effective(choice.Cast);
+                var choice = await ExplainAsync(s, target, except, life.Token).ConfigureAwait(false);
+                if (Unavailable(choice, card) is not null || blocked.Contains(choice.Cast.Account)) continue;
+                var to = choice.Cast;
                 if (to == current) break;
                 var move = new SessionFact.Moved(s.Id, current, to, why, choice.Pinned, except);
                 if (time == now) return (move, null);

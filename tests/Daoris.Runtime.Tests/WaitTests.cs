@@ -192,14 +192,18 @@ public sealed class WaitTests
         else Assert.Empty(day.Families);
     }
 
-    [Fact]
-    public async Task A_pinned_account_waits_and_a_limit_change_can_choose_a_listed_agent_but_no_other_account()
+    [Theory]
+    [InlineData("missing", "asked")]
+    [InlineData("bare", "unknown")]
+    [InlineData("bare", "small")]
+    public async Task A_pinned_account_waits_and_a_limit_change_chooses_the_first_runnable_agent(string provider, string model)
     {
-        var settings = Accounts.Replace("\"provider\": \"scripted\"", """
-            "provider":"scripted","account":"day","next":[{"provider":"second","account":"off"},{"provider":"bare","model":"asked"}]
+        var settings = Accounts.Replace("\"provider\": \"scripted\"", $$"""
+            "provider":"scripted","account":"day","next":[{"provider":"second","account":"off"},
+              {"provider":"{{provider}}","model":"{{model}}"},{"provider":"bare","model":"asked"}]
             """).Replace("\"defaults\": {", """ "defaults": { "onLimit":["account","wait"],""");
         var bare = Held("bare");
-        await using var rig = await Rig.Open(settings, null, builder, bare);
+        await using var rig = await Rig.Open(settings, null, builder, reviewer, bare);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         Limit(builder, rig.Clock.Now.AddHours(1));

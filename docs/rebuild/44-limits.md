@@ -69,7 +69,7 @@ in order and take the first that can act. If none can, stop for the person to re
 | Step | Action |
 |---|---|
 | `account` | Choose a ready account of this provider, respecting a pin. |
-| `agent` | Walk `cast.next` in order. Each entry is a whole cast with its own provider. Only listing a cast permits an automatic change of agent or model. |
+| `agent` | Walk `cast.next` in order, skipping entries without a suitable driver or usable model window. Each entry is a whole cast with its own provider. Only listing a cast permits an automatic change of agent or model. |
 | `wait` | Hold the session and wake it at the earliest available reset, or probe when unknown. |
 | `stop` | Stop the session for the person to resume. |
 
