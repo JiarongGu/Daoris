@@ -182,6 +182,8 @@ public sealed class Microkernel : IAsyncDisposable
             var last = state.LastSeq;
             var outcome = Core.Step(state, command, now);
             changes.Add(outcome.Changes);
+            if (outcome.Answered is { Word: null } done && done.Seq <= last)
+                outcome = outcome with { Answered = changes.Closed.GetValueOrDefault(done.Seq) ?? store.Ending(done.Seq) ?? done };
             attachments.Stepped(command, attachment, outcome, last);
             return outcome;
         }
@@ -267,7 +269,7 @@ public sealed class Microkernel : IAsyncDisposable
                         waits.Interrupt(h => h == l.Handle, "its handle detached");
                         var consumer = l.Handle.Consumer;   // what it held as it detached is cut, in each batch until one with the cut is written
                         cuts.Add(new Command.Cut(consumer, [.. state.Takes.Values.Where(t => t.Taker == consumer).Select(t => t.Receipt)],
-                            [.. state.Calls.Where(p => p.Value == consumer).Select(p => p.Key)]));
+                            [.. state.Calls.Where(p => p.Value.Contains(consumer)).Select(p => p.Key)]));
                         break;
                 }
             // what a handle no longer attached asked (just as it detached) is dropped, so it never touches the consumer's next handle's takes
@@ -448,7 +450,8 @@ public sealed class Handle : IAsyncDisposable
         return created.Made ?? 0;
     }
 
-    /// <summary>Sends as the consumer and awaits, once, the answer or the kernel's word on it (refused, timed out, ended, interrupted; released or refused
+    /// <summary>Sends as the consumer and awaits the answer or the kernel's word on it. Reusing a request's key joins the original wait or returns
+    /// its recorded ending (refused, timed out, ended, interrupted; released or refused
     /// for a held message that is no request), never <see cref="OperationCanceledException"/>: a cancel sends the consumer's own `kernel.withdraw`, and once
     /// that is carried out the call ends `kernel.ended`. It throws only where a send does.</summary>
     public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default) =>

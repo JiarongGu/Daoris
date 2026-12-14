@@ -62,24 +62,25 @@ public static partial class Core
     {
         var going = Family(s, id).ToList();
         foreach (var gone in going) Put(s, x, s.Consumers[gone] with { Ended = now });
-        foreach (var call in s.Calls.Where(p => going.Contains(p.Value)).Select(p => p.Key).ToList())
-        {
-            s.Calls = s.Calls.Remove(call);
-            x.Answers.Add(new Answer(call, null, Kinds.Interrupted, "its consumer ended", null));
-        }
+        foreach (var (seq, callers) in s.Calls)
+            foreach (var caller in callers.Where(going.Contains))
+            {
+                s.RemoveCaller(seq, caller);
+                x.Answers.Add((caller, new Answer(seq, null, Kinds.Interrupted, "its consumer ended", null)));
+            }
         Abandon(s, x, [.. s.Takes.Values.Where(t => going.Contains(t.Taker)).OrderBy(t => t.Receipt)], $"its taker ended with consumer {id}", now);
         foreach (var gone in going)
         {
             foreach (var rule in s.Conditions.All.Where(c => c.SetBy == gone)) Remove(s, x, rule.Id, now);
             foreach (var r in s.Requests.Values.Where(r => r.About == gone || r.Maker == gone).OrderBy(r => r.Seq).ToList())
-            {
                 Close(s, x, r.Seq, now);
-                TellMaker(s, x, Kinds.Ended, r, now);
-            }
             s.Readings = s.Readings.Remove(new Reading(null, gone));
             s.Joined = s.Joined.Remove(gone);
             foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == gone).OrderBy(w => w.Seq))
+            {
                 Drop(s, x, waiting, "cancelled", now, "its sender ended");
+                Notify(s, x, Kinds.Ended, waiting, now);
+            }
             if (reason is not null)
                 Emit(s, x, new Message(Kinds.ConsumerEnded, Itself) { Attrs = Attrs.None.With("consumer", gone).With("reason", reason) }, now);
         }
@@ -191,10 +192,7 @@ public static partial class Core
     {
         if (Number(b, "seq") is not { } seq) return (null, "a withdrawal names a seq");
         if (s.Requests.TryGetValue(seq, out var r) && r.Maker == from && r.Holds is null)
-        {
             Close(s, x, r.Seq, now);
-            TellMaker(s, x, Kinds.Ended, r, now);
-        }
         else if ((s.Held.TryGetValue(seq, out var waiting) || s.Timers.TryGetValue(seq, out waiting)) && waiting.From == from)
         {
             Drop(s, x, waiting, "cancelled", now, "its sender withdrew it");

@@ -131,10 +131,11 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads its kind.
   An act caught in place is a broadcast no group reads, its verdict its permit.
 - **A call** (`Handle.CallAsync` or `Unit.Call`) sends a message and awaits its answer or the kernel's word on it
-  (refused, timed out, ended, interrupted, released or refused for a held message that is no request). The core registers it at the send's
-  step (`State.Calls`) and, as the request's answer or the kernel's word on it is written about the caller, gives it to
-  the call and to no read, so a caller needs no loop; the loop completes the call (`Waits.cs`) once that batch is in the
-  record. A unit returns the answer task alongside the member index. Commit arms the wait and its cancellation,
+  (refused, timed out, ended, interrupted, released or refused for a held message that is no request).
+  The core registers callers by the original send's sequence (`State.Calls`). Calling again with the same key
+  joins that wait. Once the batch commits, the loop (`Waits.cs`) gives every caller the same answer or word.
+  Only the first waiting call gets a live object attached to the answer. A unit returns the answer task
+  alongside the member index. Commit arms the wait and its cancellation,
   even if the sender has yet to await the commit. A timer that asks nothing answers at once, and a later refusal
   of it is the caller's to read. A verb asks nothing whatever its flag. A call on a verb ends with what it made (a
   new consumer's id, say), carried out at once or released by its ask. A request's take hands its reader a token
@@ -143,15 +144,17 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   group, answered by another group, has its call end with that answer. A call's cancel sends its consumer's own
   `kernel.withdraw`, judged like any message: carried out, the call ends `kernel.ended`; an answer already written wins.
   Calls and takes are the run's: a handle detaching, its consumer ending or the kernel stopping ends its calls
-  interrupted and fires its takes' tokens, and an answer still owed at a restart is read by no one, its caller ended
-  with the run. A handle detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it
+  interrupted and fires its takes' tokens. A new consumer can call with the key after a restart to recover the
+  recorded ending. A handle detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it
   detached) in its next batch, and again until a batch with it is written, so an answer that comes after is its
   consumer's next handle's to read; its leave is queued before its consumer may attach another, so the cut holds nothing
   of the next handle's. A call whose request is interrupted ends `kernel.interrupted`. For each committed batch the
   loop registers pending callers, fires the affected takes' tokens and wakes waiting callers. Only then does it
   complete immediate answers, including a `Unit.Call` that withdrew a request.
 - **The record** (`Store.cs`) uses SQLite with WAL, full sync, one exclusive writer and group commit. Messages and decisions
-  are append-only, and the kernel's state sits beside them. A unit ([note 43](43-once.md), slice 1) gets a batch of
+  are append-only, and the kernel's state sits beside them. Closing a request replaces its open row with one
+  ending keyed by its sequence. It holds the answer's sequence or the kernel's word and any refusal text.
+  A unit ([note 43](43-once.md), slice 1) gets a batch of
   its own. The loop steps its members in order into one change set and writes it in one transaction. At commit
   it fires tokens, settles calls and returns results for the fold. Readers wait for watch replay to succeed.
   A fault while stepping, settling or replaying stops the loop and ends outstanding waits. Results already

@@ -25,7 +25,7 @@ public sealed record OpenRequest(long Seq, long? Maker, long? About, long Pos, s
 /// loop once the batch is in the record, the calls it ended, the takes whose tokens fire and the takes it ended.</summary>
 public sealed class Changes
 {
-    public List<Answer> Answers { get; } = [];
+    public List<(long Consumer, Answer Answer)> Answers { get; } = [];
     public List<long> Fired { get; } = [];
     /// <summary>The takes the batch made and those it ended: a group's in its table of takes, what is about one consumer in memory only.</summary>
     public List<Take> Taken { get; } = [];
@@ -33,7 +33,7 @@ public sealed class Changes
     public List<Stored> Messages { get; } = [];
     public List<DecisionRow> Decisions { get; } = [];
     public List<OpenRequest> Opened { get; } = [];
-    public List<long> Closed { get; } = [];
+    public Dictionary<long, Answer> Closed { get; } = [];
     public List<Consumer> Consumers { get; } = [];
     public List<Condition> Conditions { get; } = [];
     public long LastCondition { get; internal set; }
@@ -48,7 +48,8 @@ public sealed class Changes
     public void Add(Changes other)
     {
         LastCondition = Math.Max(LastCondition, other.LastCondition);
-        Messages.AddRange(other.Messages); Decisions.AddRange(other.Decisions); Opened.AddRange(other.Opened); Closed.AddRange(other.Closed);
+        Messages.AddRange(other.Messages); Decisions.AddRange(other.Decisions); Opened.AddRange(other.Opened);
+        foreach (var (seq, ending) in other.Closed) Closed.Add(seq, ending);
         Consumers.AddRange(other.Consumers); Conditions.AddRange(other.Conditions); Retired.AddRange(other.Retired); Groups.AddRange(other.Groups);
         Rows.AddRange(other.Rows); Answers.AddRange(other.Answers); Fired.AddRange(other.Fired); Taken.AddRange(other.Taken); Untaken.AddRange(other.Untaken);
     }
@@ -71,6 +72,7 @@ public interface IStore : IDisposable
     /// <summary>Writes the whole batch, or throws and writes nothing.</summary>
     void Commit(Changes changes);
     Sent? Find(string key);
+    Answer? Ending(long seq);
     Stored? Get(long seq);
 }
 
@@ -130,6 +132,8 @@ public sealed class SqliteStore : IStore
           lim INTEGER NOT NULL, lease INTEGER NOT NULL, cursor INTEGER);
         CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
           deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS endings (seq INTEGER PRIMARY KEY, reply INTEGER, word TEXT, reason TEXT,
+          CHECK ((reply IS NULL) <> (word IS NULL)));
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
           taker INTEGER NOT NULL, until INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS given_back (grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempts INTEGER NOT NULL, retry INTEGER,
@@ -225,7 +229,12 @@ public sealed class SqliteStore : IStore
                     ("$seq", o.Seq), ("$asker", o.Maker), ("$about", o.About), ("$pos", o.Pos), ("$subject", o.Subject), ("$deadline", Ms(o.Deadline)),
                     ("$holds", o.Holds), ("$asking", JsonSerializer.Serialize((o.Asking.IsDefault ? [] : o.Asking).Select(p => new[] { p.Rule, p.Level }))),
                     ("$lacking", JsonSerializer.Serialize(o.Lacking.IsDefault ? [] : o.Lacking.ToArray())), ("$taken", o.Taken ? 1 : 0));
-            foreach (var seq in c.Closed) Exec(tx, "DELETE FROM requests WHERE seq=$seq", ("$seq", seq));
+            foreach (var (seq, ending) in c.Closed)
+            {
+                Exec(tx, "DELETE FROM requests WHERE seq=$seq", ("$seq", seq));
+                Exec(tx, "INSERT INTO endings(seq, reply, word, reason) VALUES ($seq,$reply,$word,$reason)",
+                    ("$seq", seq), ("$reply", ending.Reply?.Seq), ("$word", ending.Word), ("$reason", ending.Reason));
+            }
             var (taken, untaken) = (c.Taken.Where(t => t.Group is not null).ToList(), c.Untaken.Where(t => t.Group is not null));   // a group's: the record's
             foreach (var t in taken)   // each receipt is made once and ended once, so the takes made go in before the takes ended go out
                 Exec(tx, "INSERT INTO takes(receipt, grp, pos, seq, attempt, taker, until) VALUES ($receipt,$grp,$pos,$seq,$attempt,$taker,$until)", ("$receipt", t.Receipt),
@@ -247,6 +256,18 @@ public sealed class SqliteStore : IStore
         lock (use) return Rows("SELECT m.seq, d.outcome, d.error, d.made FROM messages m JOIN decisions d ON d.id = "
             + "(SELECT MIN(id) FROM decisions WHERE seq = m.seq) WHERE m.key = $key",
             r => new Sent(r.GetInt64(0), Verdicts(r.GetString(1)), S(r, 2), N(r, 3)), ("$key", key)).SingleOrDefault();
+    }
+
+    public Answer? Ending(long seq)
+    {
+        lock (use)
+        {
+            var end = Rows("SELECT reply, word, reason FROM endings WHERE seq=$seq",
+                r => new { Reply = N(r, 0), Word = S(r, 1), Reason = S(r, 2) }, ("$seq", seq)).SingleOrDefault();
+            if (end is null) return null;
+            var reply = end.Reply is { } id ? Get(id) ?? throw new InvalidOperationException($"missing answer {id} to {seq}") : null;
+            return new Answer(seq, reply, end.Word, end.Reason, null);
+        }
     }
 
     public Stored? Get(long seq)

@@ -70,13 +70,17 @@ those keys except the key of a refusal the record keeps. Sending a key again ret
 sequence and verdict without appending. The record has one current shape (D2). A change of shape requires
 a fresh record. Running an older build over it is unsupported.
 
-In slice 2 the request's ending links to its answer's sequence. An ordinary message may share
-the answer's `About` and `Re`, so searching by those fields could return the wrong message. The caller
-gets the linked answer or the kernel's recorded word on the request. If it is still open, the caller
-waits on that same request. This works even if the kernel committed the answer just before the caller
-lost its connection.
+Closing a request records one ending in `endings`, keyed by the request's sequence. Its decisions can
+describe several takes. Only the ending identifies the answer's sequence or the kernel's word, even
+when the maker has gone and there is nobody to notify. An ordinary message may share the answer's
+`About` and `Re`, so searching by those fields could return the wrong message.
 
-A keyed request survives its maker at an open. The fact naming the question and the send enter the
+`Handle.CallAsync` and `Unit.Call` return the linked answer or recorded word on a resend. While the
+request is open each caller waits on that same request. All receive the result once. The first waiting
+call alone gets any live attachment. A caller can recover an ending committed just before it lost its
+connection. At an open a taken request is interrupted and an untaken request ends with its maker.
+
+In slice 6 a keyed request survives its maker at an open. The fact naming the question and the send enter the
 record together, so the session knows which key to send from its new consumer. The previous consumer
 still ends. No second member of a role queue takes a new copy of the question.
 

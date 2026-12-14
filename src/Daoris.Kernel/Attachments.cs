@@ -19,7 +19,7 @@ sealed class Attachments
         if (item is not null)
             given.Add((item, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.Unread) } sent && sent.Seq > last ? sent.Seq : null));
         if (outcome.Took is { Receipt: not 0 } took) taken.Add((took.Seq, took.Receipt));
-        taken.AddRange(outcome.Changes.Answers.Where(a => a.Reply is not null).Select(a => (a.Reply!.Seq, (long?)null)));
+        taken.AddRange(outcome.Changes.Answers.Where(a => a.Answer.Reply is not null).Select(a => (a.Answer.Reply!.Seq, (long?)null)));
         if (command is Command.GiveBack giving && outcome.Sent is { Verdict: Verdict.Admitted }) back.Add(giving.Receipt);
     }
 

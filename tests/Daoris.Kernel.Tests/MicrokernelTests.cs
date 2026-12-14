@@ -1189,6 +1189,7 @@ public sealed class MicrokernelTests
         public Changes? Last { get; private set; }
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public Sent? Find(string key) => Found ?? inner.Find(key);
+        public Answer? Ending(long seq) => inner.Ending(seq);
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) =>
             RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(watches);
         public void Commit(Changes changes)
@@ -1206,7 +1207,7 @@ public sealed class MicrokernelTests
             }
             Last = changes;
             Written++;
-            if (BreakWake) changes.Answers.Add(null!);
+            if (BreakWake) changes.Answers.Add(default);
         }
         public Stored? Get(long seq) => RefuseGet ? throw new IOException("the disk is gone") : inner.Get(seq);
         public void Dispose() { }

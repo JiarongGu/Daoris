@@ -122,8 +122,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 ## Requests, answers and notices
 - **A request** ends once: every ending is one conditional change of its state, so a second ending finds it over.
 - **The answer.** The taker acknowledges the request with its answer. The kernel ends the request answered and appends
-  the answer about the request's maker, `re` the request. An answer to a request already ended is refused `late`, and
-  what it carried beside it is disposed.
+  the answer about the request's maker, `re` the request. The ending records the answer's sequence.
+  An answer to a request already ended is refused `late`, and what it carried beside it is disposed.
 - **The take-by time.** If nobody has taken the request by its deadline, it ends, and the kernel appends
   `kernel.timed_out` about its maker (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its
@@ -137,9 +137,9 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   ended, or another taker's ending came first), its take's token fires, so an act nobody waits for can stop. The kernel
   records `kernel.ended` about the taker, but no read takes that notice and no call ends with it: the token is the take's
   word. A request that ends untaken is skipped by every group.
-- **A call** is a promise on the handle: it appends a request and resolves with the answer about the caller, or the
-  kernel's word (refused, timed out, ended, interrupted). The kernel matches it by `re`, and nothing of a call reaches
-  the caller's reads. Nothing blocks on it.
+- **A call** waits for the request's answer or the kernel's word (refused, timed out, ended, interrupted).
+  Another call with its key waits on the same request or returns its recorded ending, even from another
+  consumer after a restart. Ordinary messages with the same `about` and `re` never answer the call.
 - **Notices.** A service that started something for a consumer appends its notices about it, `re` the request
   (`proc.ended@1` about the program's starter, or about the consumer its `tell` names).
 - If two taking groups read one request's kind, a member of each may take it, and the request still ends once: the first
@@ -212,7 +212,8 @@ message passing.
 A message, an answer or a notice may carry a live object beside it (a stream, Hal's open lease on a folder). It never
 enters the record: the kernel keeps it in memory by its message's `seq`. The object moves to its reader and is never
 shared, as a descriptor passed over a Unix socket.
-- It is handed to the reader in the take of its message, and by no other path: a watching group's read never brings it.
+- It goes to the taker of its message or, for an answer to a call, to the first waiting caller alone.
+  A watch and a replay of a recorded ending never bring it.
 - It needs exactly one possible reader: its message is about one consumer, or its kind is read by exactly one taking
   group at the append; a watching group is never counted. Otherwise the append is refused and the object disposed. One
   held or scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads
@@ -243,8 +244,8 @@ for the patrolling agents to come.
 - **A take** writes the take and the cursor, and a request's take the record's row that its act started. **An
   acknowledgement** removes the take; with an answer it adds the answer, its decision and the request's end. What is
   about one consumer keeps its take in memory. Settling that take alone without an answer writes nothing.
-- An act answered (a stat) is six rows, as note 38 measured, in three commits (the request, the take, the answer): one
-  fewer, since the caller's reading of its answer writes nothing. A broadcast read by one group is two rows in one
+- An act answered (a stat) is six message and decision rows, as note 38 measured, in three commits (the request,
+  the take, the answer). The last commit replaces the open request with its ending. A broadcast read by one group is two rows in one
   commit, and its take and its acknowledgement a commit each, which group commit shares under load.
 - **Memory** holds the groups and their members, each group's waiting read positions, each consumer's unread messages,
   the rules, the open requests and the live objects. The clock keeps nothing of its own. The open rebuilds the

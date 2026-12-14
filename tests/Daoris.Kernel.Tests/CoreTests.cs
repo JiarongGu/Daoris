@@ -93,7 +93,7 @@ public sealed class CoreTests
             var refused = answer == "refuse";
             var notice = Assert.Single(b.Told(a, refused ? Kinds.Refused : Kinds.Released));
             Assert.Equal((refused ? "refused" : "released", refused ? 0 : 1), (b.Outcome(sent.Seq), b.Unread(c).Count()));
-            Assert.Equal((refused ? reason : null, refused ? reason : null), (notice.Message.Text, Assert.Single(b.All.Answers).Reason));
+            Assert.Equal((refused ? reason : null, refused ? reason : null), (notice.Message.Text, Assert.Single(b.All.Answers).Answer.Reason));
             Assert.Equal([answer == "always" ? Verdict.Admitted : Verdict.Held, Verdict.Held, Verdict.Held],
                 new[] { Note(c), Note(c, "task-2"), Note(a) }.Select(m => b.Send(a, m).Verdict));   // always grants exactly the act shown, once and refuse nothing
         }
@@ -141,7 +141,7 @@ public sealed class CoreTests
         Assert.Equal(now.Sent!.Made, now.Answered!.Made);
         var held = b.Step(new Command.Send(a, Verb(Kinds.ConsumerOpen, new { }), Call: true)).Sent!.Seq;
         b.Answer(b.Tester, b.Asks.Single().Seq, "once");
-        Assert.Equal(a, b.S.Consumers[b.All.Answers.Single(x => x.Seq == held).Made!.Value].Parent);   // the one its release made, for its caller to attach
+        Assert.Equal(a, b.S.Consumers[b.All.Answers.Single(x => x.Answer.Seq == held).Answer.Made!.Value].Parent);   // the one its release made, for its caller to attach
     }
 
     [Fact]

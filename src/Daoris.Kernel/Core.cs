@@ -46,12 +46,12 @@ public sealed class State
     public ImmutableDictionary<long, OpenRequest> Requests { get; internal set; } = ImmutableDictionary<long, OpenRequest>.Empty;
     /// <summary>The rows each reading holds by read position, none taken (a group's rebuilt after its cursor, beside what it gave back; what is
     /// about a consumer kept only in memory, since a consumer lives one run), the groups each consumer joined, the takes by their receipts, each until its
-    /// taker acknowledges it or gives it back (a group's in its table of takes), and the calls waiting, each its caller by its send's seq: immutable, so the
+    /// taker acknowledges it or gives it back (a group's in its table of takes), and the callers waiting by send sequence: immutable, so the
     /// loop keeps them as they were before a batch the record refuses.</summary>
     public ImmutableDictionary<Reading, ImmutableSortedDictionary<long, Row>> Readings { get; set; } = ImmutableDictionary<Reading, ImmutableSortedDictionary<long, Row>>.Empty;
     public ImmutableDictionary<long, ImmutableHashSet<string>> Joined { get; set; } = ImmutableDictionary<long, ImmutableHashSet<string>>.Empty;
     public ImmutableDictionary<long, Take> Takes { get; set; } = ImmutableDictionary<long, Take>.Empty;
-    public ImmutableDictionary<long, long> Calls { get; set; } = ImmutableDictionary<long, long>.Empty;
+    public ImmutableDictionary<long, ImmutableList<long>> Calls { get; set; } = ImmutableDictionary<long, ImmutableList<long>>.Empty;
     public long LastTake { get; set; }
     public ImmutableDictionary<long, Stored> Held { get; internal set; } = ImmutableDictionary<long, Stored>.Empty;
     public ImmutableDictionary<long, Stored> Timers { get; internal set; } = ImmutableDictionary<long, Stored>.Empty;
@@ -64,6 +64,13 @@ public sealed class State
     internal ImmutableDictionary<string, Sent> Keys { get; set; } = ImmutableDictionary<string, Sent>.Empty;
 
     internal State Snapshot() => (State)MemberwiseClone();   // every collection, including the sets of approvals, is immutable
+
+    internal void RemoveCaller(long seq, long consumer)
+    {
+        if (!Calls.TryGetValue(seq, out var callers)) return;
+        var left = callers.Remove(consumer);
+        Calls = left.IsEmpty ? Calls.Remove(seq) : Calls.SetItem(seq, left);
+    }
 
     public static State From(Loaded l)
     {
@@ -152,9 +159,8 @@ public static partial class Core
         switch (c)
         {
             case Command.Send send:
-                var last = s.LastSeq;
                 var sent = Send(s, x, send, now);
-                return new(x, sent, Answered: send.Call ? Wait(s, send.From, sent, last) : null);
+                return new(x, sent, Answered: send.Call ? Wait(s, send.From, sent) : null);
             case Command.Read read:
                 if (!s.Live(read.Consumer)) return new(x, null);
                 var took = Read(s, x, read, now);
@@ -249,14 +255,13 @@ public static partial class Core
         return st;
     }
 
-    /// <summary>A call on a send waits where something about it is still to come (an open request, a held message, a request not yet due); else it ends at
-    /// once, with this: refused (denied, unread, or a resend of a key already used), or gone where it asks nothing, with what a verb made.</summary>
-    static Answer? Wait(State s, long from, Sent sent, long last)
+    /// <summary>Wait on the original request. For a resend that no longer waits the writer supplies the recorded ending.</summary>
+    static Answer? Wait(State s, long from, Sent sent)
     {
         if (sent.Verdict is Verdict.Denied or Verdict.Unread) return new(sent.Seq, null, Kinds.Refused, sent.Reason, null);
-        if (sent.Seq <= last) return new(sent.Seq, null, Kinds.Refused, "a resend of a key already used is no call", null);
         if (!Waiting(s, sent.Seq) && !s.Held.ContainsKey(sent.Seq)) return new(sent.Seq, null, null, null, null, sent.Made);
-        s.Calls = s.Calls.SetItem(sent.Seq, from);
+        var callers = s.Calls.GetValueOrDefault(sent.Seq) ?? [];
+        if (!callers.Contains(from)) s.Calls = s.Calls.SetItem(sent.Seq, callers.Add(from));
         return null;
     }
 
@@ -427,34 +432,28 @@ public static partial class Core
     static Sent Emit(State s, Changes x, Message m, DateTimeOffset now, Asked? ask = null) =>
         Route(s, x, Record(s, x, null, m, now), [], now, "allowed", ask);
 
-    /// <summary>A notice of the kernel's about a message (its Re), about one consumer, written only while that consumer lives.</summary>
-    static void Tell(State s, Changes x, string kind, long? about, string subject, long re, DateTimeOffset now, long? made = null, string? text = null)
+    /// <summary>Record the ending even without a caller or a live maker. Only a live maker gets a notice.</summary>
+    static void Tell(State s, Changes x, Answer answer, long? maker, string subject, DateTimeOffset now, bool request)
     {
-        if (about is { } id && s.Live(id)) Told(s, x, Record(s, x, null, new Message(kind, subject) { About = id, Re = re, Text = text }, now), kind, now, made);
-    }
-
-    /// <summary>The kernel's word on a request, or its answer, about one consumer: its call's where it calls on the request, read by no read; else a row of
-    /// what is about it.</summary>
-    static Sent Told(State s, Changes x, Stored st, string? word, DateTimeOffset now, long? made = null) =>
-        Called(s, x, st, word, made) ? Fact(x, st.Seq, now, "allowed", Verdict.Admitted) : Route(s, x, st, [], now, "allowed");
-
-    /// <summary>Whether a message about one consumer, the kernel's word on a request or its answer, is that consumer's call on the request, which ends with it
-    /// (and what a verb released made) save at the release of what still waits. A taker's notice is never a call's: its take's (<see cref="Close"/>).</summary>
-    static bool Called(State s, Changes x, Stored st, string? word, long? made)
-    {
-        if (st.Message is not { About: { } about, Re: { } re } || !s.Calls.TryGetValue(re, out var caller) || caller != about) return false;
-        if (word != Kinds.Released || !Waiting(s, re))
+        var callers = s.Calls.GetValueOrDefault(answer.Seq);
+        if (answer.Word != Kinds.Released || !Waiting(s, answer.Seq))
         {
-            s.Calls = s.Calls.Remove(re);
-            x.Answers.Add(new Answer(re, word is null ? st : null, word, word == Kinds.Refused ? st.Message.Text : null, null, made));
+            if (request) x.Closed.Add(answer.Seq, answer);
+            if (callers is not null)
+            {
+                s.Calls = s.Calls.Remove(answer.Seq);
+                foreach (var caller in callers) x.Answers.Add((caller, answer));
+            }
         }
-        return true;
+        if (maker is not { } id || !s.Live(id)) return;
+        var st = answer.Reply ?? Record(s, x, null, new Message(answer.Word!, subject) { About = id, Re = answer.Seq, Text = answer.Reason }, now);
+        if (callers is not null) Fact(x, st.Seq, now, "allowed", Verdict.Admitted);
+        else Route(s, x, st, [], now, "allowed");
     }
 
     static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, long? made = null, string? text = null) =>
-        Tell(s, x, kind, about.From, about.Message.Subject, about.Seq, now, made, text);
-
-    static void TellMaker(State s, Changes x, string kind, OpenRequest r, DateTimeOffset now) => Tell(s, x, kind, r.Maker, r.Subject, r.Seq, now);
+        Tell(s, x, new Answer(about.Seq, null, kind, text, null, made), about.From, about.Message.Subject, now,
+            about.Message.Request && !Kinds.Verbs.Contains(about.Message.Kind));
 
     static Sent Fact(Changes x, long seq, DateTimeOffset now, string outcome, Verdict verdict, ImmutableArray<long> by = default, string? reason = null,
         string? approved = null, long? made = null, long? pos = null)
@@ -499,7 +498,7 @@ public static partial class Core
         var waiting = s.Held[held];
         var (carried, wrong) = Carried(st, open);
         if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
-        Close(s, x, open.Seq, now, answered: take.Receipt);
+        Close(s, x, open.Seq, now, answered: take.Receipt, reply: st);
         Untake(s, x, take);
         var sent = Fact(x, st.Seq, now, "allowed", Verdict.Admitted);
         if (answer == "refuse")
@@ -606,11 +605,11 @@ public static partial class Core
     /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save the takes going with it (<see cref="Abandon"/>); the
     /// notice is its take's, read by no read and never ending a call, so a taker that also calls on the request has its call end by the answer or its own word
     /// as maker. A take lasts, and holds its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
-    static void Close(State s, Changes x, long seq, DateTimeOffset now, long answered = 0, IReadOnlyList<Take>? going = null)
+    static void Close(State s, Changes x, long seq, DateTimeOffset now, string word = Kinds.Ended, long answered = 0, Stored? reply = null,
+        IReadOnlyList<Take>? going = null)
     {
         if (!s.Requests.TryGetValue(seq, out var r)) return;
         s.Requests = s.Requests.Remove(seq);
-        x.Closed.Add(seq);
         foreach (var at in r.About is { } about ? new[] { new Reading(null, about) } : [.. s.Groups.Keys.Select(g => new Reading(g))]) Clear(s, x, at, r.Pos);
         foreach (var take in s.Takes.Values.Where(t => t.Seq == seq && t.Receipt != answered).OrderBy(t => t.Receipt).ToList())
         {
@@ -618,6 +617,7 @@ public static partial class Core
             if (going?.Any(t => t.Receipt == take.Receipt) != true && s.Live(take.Taker))
                 Fact(x, Record(s, x, null, new Message(Kinds.Ended, r.Subject) { About = take.Taker, Re = seq }, now).Seq, now, "allowed", Verdict.Admitted);
         }
+        Tell(s, x, new Answer(seq, reply, reply is null ? word : null, null, null), r.Maker, r.Subject, now, request: true);
     }
 
     // ---- time ----
@@ -652,11 +652,7 @@ public static partial class Core
             Drop(s, x, waiting, "timed_out", now, "no answer by the deadline");
             Notify(s, x, Kinds.TimedOut, waiting, now);
         }
-        else
-        {
-            Close(s, x, r.Seq, now);
-            TellMaker(s, x, Kinds.TimedOut, r, now);
-        }
+        else Close(s, x, r.Seq, now, Kinds.TimedOut);
     }
 
     // ---- reads and takes ----
@@ -733,10 +729,10 @@ public static partial class Core
             return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
         }
         if (open.Holds is not null) return Answer(s, x, st, open, take, now);
-        Close(s, x, open.Seq, now, answered: take.Receipt);
+        Close(s, x, open.Seq, now, answered: take.Receipt, reply: st);
         Untake(s, x, take);
         Fact(x, open.Seq, now, "finished", Verdict.Admitted);
-        return Told(s, x, st, null, now);
+        return new Sent(st.Seq, Verdict.Admitted);
     }
 
     /// <summary>A taker gives a message back with the time to read it again: a row again of its reading where it still waits (anything but a request that
@@ -769,7 +765,7 @@ public static partial class Core
     static void Cut(State s, Changes x, Command.Cut cut, DateTimeOffset now)
     {
         Abandon(s, x, [.. cut.Takes.Select(receipt => Current(s, cut.Consumer, receipt)).OfType<Take>()], "its taker's handle detached", now);
-        s.Calls = s.Calls.RemoveRange(cut.Calls.Where(seq => s.Calls.GetValueOrDefault(seq) == cut.Consumer));
+        foreach (var seq in cut.Calls) s.RemoveCaller(seq, cut.Consumer);
     }
 
     /// <summary>The takes whose taker went, together: one whose lease lapsed, or every one its handle, its consumer or the kernel held as it went. Each ends
@@ -796,9 +792,8 @@ public static partial class Core
     /// refused, since no one allowed it.</summary>
     static void Interrupt(State s, Changes x, OpenRequest r, DateTimeOffset now, string reason, IReadOnlyList<Take> going)
     {
-        Close(s, x, r.Seq, now, going: going);
+        Close(s, x, r.Seq, now, Kinds.Interrupted, going: going);
         Fact(x, r.Seq, now, "interrupted", Verdict.Denied, reason: reason);
-        TellMaker(s, x, Kinds.Interrupted, r, now);
         foreach (var group in going.Where(t => t.Seq == r.Seq).Select(t => t.Group).DefaultIfEmpty()) Announce(s, x, r.Seq, group, now);
         if (r.Holds is not { } held || !s.Held.TryGetValue(held, out var waiting)) return;
         Drop(s, x, waiting, "refused", now, $"its ask {r.Seq} was interrupted");

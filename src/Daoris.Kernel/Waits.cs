@@ -5,11 +5,16 @@ namespace Daoris.Kernel;
 /// completes them here.</summary>
 sealed class Waits
 {
-    readonly Dictionary<long, Caller> calls = [];
+    readonly Dictionary<(long Seq, long Consumer), List<Caller>> calls = [];
     readonly Dictionary<long, Taker> takes = [];
     readonly Dictionary<Handle, List<Reader>> reads = [];
 
-    public void Called(Caller caller, long seq) => calls[seq] = caller;
+    public void Called(Caller caller, long seq)
+    {
+        var key = (seq, caller.Handle.Consumer);
+        if (!calls.TryGetValue(key, out var waiting)) calls[key] = waiting = [];
+        waiting.Add(caller);
+    }
 
     /// <summary>Register a committed take's token before the batch can fire it, even while its reader awaits replay.</summary>
     public CancellationToken Took(Handle handle, Take take)
@@ -26,11 +31,16 @@ sealed class Waits
     {
         foreach (var receipt in changes.Fired) if (takes.TryGetValue(receipt, out var taker)) taker.Fire();
         foreach (var take in changes.Untaken) takes.Remove(take.Receipt);
-        foreach (var answer in changes.Answers)
+        foreach (var (consumer, answer) in changes.Answers)
         {
             var item = answer.Reply is { } reply && theirs.Remove(reply.Seq, out var given) ? given : null;
-            if (calls.Remove(answer.Seq, out var call)) call.Finish(answer with { Attachment = item });
-            else Attachments.Drop(item);
+            if (calls.Remove((answer.Seq, consumer), out var waiting))
+                foreach (var call in waiting)
+                {
+                    call.Finish(item is null ? answer : answer with { Attachment = item });
+                    item = null;
+                }
+            Attachments.Drop(item);
         }
     }
 
@@ -66,10 +76,10 @@ sealed class Waits
     /// and a waiting read ends.</summary>
     public void Interrupt(Func<Handle, bool> whose, string reason)
     {
-        foreach (var (seq, call) in calls.Where(p => whose(p.Value.Handle)).ToList())
+        foreach (var (key, waiting) in calls.Where(p => whose(p.Value[0].Handle)).ToList())
         {
-            calls.Remove(seq);
-            call.Finish(new Answer(seq, null, Kinds.Interrupted, reason, null));
+            calls.Remove(key);
+            foreach (var call in waiting) call.Finish(new Answer(key.Seq, null, Kinds.Interrupted, reason, null));
         }
         foreach (var (receipt, take) in takes.Where(p => whose(p.Value.Handle)).ToList())
         {

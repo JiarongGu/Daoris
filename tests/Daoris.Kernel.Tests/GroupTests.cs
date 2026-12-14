@@ -202,7 +202,7 @@ public sealed class GroupTests
         b.Take(c, call);   // the caller takes its own broadcast in its group
         var answer = b.Reply(d, call);   // and the other group answers it first
         Assert.Equal((long?)call, b.Told(c, Kinds.Ended).Single().Message.Re);   // the losing take's notice, its taker's
-        var ended = b.All.Answers.Single(a => a.Seq == call);
+        var ended = b.All.Answers.Single(a => a.Answer.Seq == call).Answer;
         Assert.Equal(((long?)answer.Seq, (string?)null), (ended.Reply?.Seq, ended.Word));
     }
 
