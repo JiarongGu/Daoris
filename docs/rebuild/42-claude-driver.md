@@ -36,7 +36,9 @@ One tool that goes ahead on its own is enough to lose that claim for the class (
 | `other` | Seen for the remaining available tools, including ListAgents | Each would have to wait to change the class |
 
 For a completed probe, capture compares the tools in `system/init` with the classified set.
-An unknown tool fails the check.
+An unknown tool fails the check. A report of `write held` covers only that inventory. A claim
+for the whole class needs evidence that every write tool waits on both allow and refusal.
+The seven prompts exercise only `Write` in that class. Slice 6e tests the card class by class.
 There is no `Catch.Mixed`. A class is held as a whole or seen. The card also says whether a refusal's
 reason reaches the agent natively. Leave this false until a distinctive sentence turns up on the agent's
 side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` its models, windows
@@ -311,9 +313,11 @@ malformed output then death, a refused mark, two interrupted turns
 and cancellation before Ready. The suite omits restricted execution on a full-only card.
 
 ### How to take a recording
-The command composes the driver with Hal for one account on Windows. The runtime's `RunMachine`
-requires a live session consumer, its bus and its lease. The desktop path comes in 6f. Here a
-one-tree `IMachine` passes the driver's launch to Hal's `IProcesses` and uses its `ITree` for the
+The command composes the driver with Hal for one account on Windows. The runtime's
+[`RunMachine`](../../src/Daoris.Runtime/RunMachine.cs) needs a live session consumer and a bus
+to call Hal and receive the exit event. Slice 6f wires that path into the desktop. Standalone
+capture has no session consumer, so its [`IMachine`](../../src/Daoris.Claude.Capture/Machine.cs)
+passes one launch to Hal's `IProcesses` and uses its `ITree` for the
 streams, stop, kill and exit. The same path takes `FakeProcesses` in tests. Hal supplies the required
 environment. Give it the program and shell search paths, point HOME, USERPROFILE and temp at
 the disposable parent of the empty working folder under `_fixtures/`, and name the person's
@@ -457,7 +461,8 @@ Each lands alone.
    Append `--dedicated-home` only when the home is set aside for this capture. Allow
    a few minutes for seven turns, at most two minutes per turn and ten minutes overall plus cleanup.
    Review each scrubbed recording and its report before keeping it and correcting the codec by it.
-5. **6e. Acts.** The holds, the doors and the truth of the card, class by class.
+5. **6e. Acts.** Prove the holds and the doors class by class. Check every tool in a class before
+   claiming the whole class waits.
 6. **6f. Through Hal.** Wire the driver to Hal's real program, check the exit in `RunEnded` and end a lost tree on recovery.
    A person checks one real turn from the desktop.
 7. **6g. The remaining recordings.** Outstanding seed recall, resume and interrupt cases,
