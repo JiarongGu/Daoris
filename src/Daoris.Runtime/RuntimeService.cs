@@ -163,6 +163,8 @@ public sealed class RuntimeService
             if (s.State is SessionState.Done or SessionState.Failed) continue;
             if (s.Parent is { } parent && table[parent.Session].State is SessionState.Stopped or SessionState.Done or SessionState.Failed)
                 await WriteAsync(Machine.On(s, null, new Input.ParentEnded()), null).ConfigureAwait(false);
+            else if (s.Parent is { } owner && !table[owner.Session].Open.ContainsKey(owner.Act))
+                await WriteAsync(Machine.On(s, null, new Input.Failed("the parent act already ended")), null).ConfigureAwait(false);
             else recovered.Add((id, step.Then));
         }
         foreach (var id in parentsFirst.Reverse())
@@ -317,6 +319,7 @@ public sealed class RuntimeService
     /// failed and holds nothing. The runtime's stop refuses outstanding verbs, closes the run and releases the attempt, leaving the state for recovery.</summary>
     async Task LiveAsync(string id, Life life)
     {
+        string? failure = null;
         try
         {
             while (Table()[id] is not { State: SessionState.Done or SessionState.Failed, HasChildren: false } || life.Agent is not null)
@@ -328,7 +331,7 @@ public sealed class RuntimeService
                     if (Table()[id].Idle) life.Pull();
                 }
                 catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)
-                    && Table()[id].State is not (SessionState.Done or SessionState.Failed))
+                    && Table()[id].Close is null)
                 {
                     await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
                 }
@@ -336,6 +339,7 @@ public sealed class RuntimeService
         }
         catch (Exception e)
         {
+            failure = e.Message;
             var shutdown = Machine.On(Table()[id], null, new Input.Shutdown());
             if (e is ObjectDisposedException or OperationCanceledException)
             {
@@ -346,9 +350,23 @@ public sealed class RuntimeService
                 try { await CarryAsync(id, life, action).ConfigureAwait(false); }
                 catch (Exception) { }
         }
+        finally
+        {
+            var sessions = Table();
+            var s = sessions[id];
+            EndChildren(s);
+            if (s.Parent is { } parent && sessions[parent.Session].Open.ContainsKey(parent.Act))
+                living.GetValueOrDefault(parent.Session)?.Post(Returned(s) ?? new(parent.Act, new(id, Failed: failure), null));
+        }
         foreach (var left in life.Left())
             try { await (life.Token.IsCancellationRequested ? Reply(left, "the runtime is stopping") : Refuse(left)).ConfigureAwait(false); }
             catch (Exception) { }
+    }
+
+    void EndChildren(Session s)
+    {
+        foreach (var act in s.Open.Values)
+            if (act.Child is { } child) living.GetValueOrDefault(child)?.Post(new Input.ParentEnded());
     }
 
     /// <summary>One step: what came made the machine's input, a verb taken into hand first; the facts the machine names written in their order, the first
@@ -387,10 +405,7 @@ public sealed class RuntimeService
             input = new Input.Withdrawn();
         var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null, life.Budget);
         await WriteAsync(step, item switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null }).ConfigureAwait(false);
-        if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed }))
-            foreach (var act in s.Open.Values)
-                if (act.Child is { } child && living.TryGetValue(child, out var helper)) helper.Post(new Input.ParentEnded());
-        var after = Table()[id];
+        if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
         var ended = s.Summarising ? null : step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (life.Work is { } work && (ended is not null || input is Input.Withdrawn
             || input is Verb.Stop && (!s.Turning || s.Summarising) && work.Message.Message.About is null))
@@ -405,8 +420,6 @@ public sealed class RuntimeService
             }
         }
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
-        if (s.Parent is { } parent && (s.Close is null || s.HasChildren) && Returned(after) is { } result)
-            living.GetValueOrDefault(parent.Session)?.Post(result);
         if (!s.Parkable && Table()[id] is { Parkable: true } idle)
             await handle.SendAsync(new Message(Park, id)
             {
@@ -414,7 +427,7 @@ public sealed class RuntimeService
             }).ConfigureAwait(false);
     }
 
-    static Input.Returned? Returned(Session s) => s is { Parent: { } parent, Close: { } close, HasChildren: false }
+    static Input.Returned? Returned(Session s) => s is { Parent: { } parent, Close: { } close }
         ? new(parent.Act, close.Fact, close.Seq) : null;
 
     async Task ReadWorkAsync(string id, Life life, Read read)

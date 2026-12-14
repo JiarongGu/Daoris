@@ -289,9 +289,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   A parked parent wakes through `work.ready` and competes for a place again.
 - **Tree.** A parent's stop, hand-back or failure ends its unfinished children, each closing
   its own children in turn. A child closed this way records a failure with the parent id.
-  A child passes its close to its parent only after its own driver close and its children's
-  outcomes. Each driver close has its own `Policy.Ending` bound. If the parent's life is
-  already gone, replay supplies the recorded close.
+  Ordinarily a child exits after its own driver close and its children's outcomes.
+  Each driver close has its own `Policy.Ending` bound. Even if cleanup throws, an exiting
+  life tells its open children to end and sends its close to the open parent act. If the
+  close could not be recorded, the act receives the failure without a close sequence.
+  If the parent's life is already gone, replay supplies the recorded close.
   A stopped parent keeps the outcome until resume. A done or failed parent never runs again.
   Shutting down the runtime leaves the tree for recovery. A consumer that opens as the
   runtime stops is ended even if its attempt never reached `session.opened`.
@@ -361,7 +363,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     so a stopped or ended parent closes its descendants before any runs are admitted.
     The fold keeps each close and its sequence. Replay supplies missing outcomes to still-open
     acts from descendants up to parents, in close order among siblings. Once the outcome is on
-    record, only the queued input remains to deliver. A start intent with no recorded child
+    record, only the queued input remains to deliver. Recovery closes any child left without
+    a recorded close whose parent act already ended. A start intent with no recorded child
     follows ordinary cut-off, since no session can supply its outcome.
   - **Questions survive by id.** A waiting session that served queues or has open questions or helpers
     prepares a new consumer without reserving a place or launching a driver. Other idle

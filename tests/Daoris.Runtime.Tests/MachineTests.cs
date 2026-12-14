@@ -30,6 +30,12 @@ public sealed class MachineTests
     [InlineData("Stopped cold holding-stop child", "returned", "Stopped", "act.outcome:done / release answer")]
     [InlineData("Done", "returned", "Done", "/")]
     [InlineData("Working a-open", "returned", "Working", "/")]
+    [InlineData("Working helper", "parent ended", "Failed", "turn.ended run.closed session.closed session.state / close release")]
+    [InlineData("Done helper", "parent ended", "Done", "/")]
+    [InlineData("Failed helper", "close failed", "Failed", "/")]
+    [InlineData("Working helper between closed", "parent ended", "Working", "/")]
+    [InlineData("Working helper between closed", "close failed", "Working", "/")]
+    [InlineData("Working helper between closed", "lost", "Done", "session.state run.closed /")]
     [InlineData("Working", "say", "Working", "context.entry / answer")]
     [InlineData("Working", "say mid-turn", "Working", "context.entry>1 / say:1 answer")]
     [InlineData("WaitingOnPerson", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
@@ -171,6 +177,7 @@ public sealed class MachineTests
             session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "yielded"));
         if (happened == "offer taken after yield") session = Session.Fold(session, new SessionFact.Became("s", WaitingOnPerson));
         if (words.Contains("interrupted")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "interrupted"));
+        if (words.Contains("closed")) session = Session.Fold(session, new SessionFact.Closed("s", "built"), 8);
         if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
@@ -184,6 +191,8 @@ public sealed class MachineTests
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "wake" => new Input.Wake(),
             "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
+            "parent ended" => new Input.ParentEnded(),
+            "close failed" => new Input.CloseFailed("fell"),
             "returned" or "child failed" => new Input.Returned(Intent.Act, happened == "returned" ? new("child", "built") : new("child", Failed: "limited"), 8),
             "park" or "old park" => new Input.Park(1, happened == "park" ? 1 : 0),
             "interrupt" => new Verb.Interrupt(),

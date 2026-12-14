@@ -36,7 +36,7 @@ public abstract record Input
     public sealed record Withdrawn : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
     public sealed record Reply(long Question, string End, string Text) : Input;
-    public sealed record Returned(ActId Act, SessionFact.Closed Close, long Seq) : Input;
+    public sealed record Returned(ActId Act, SessionFact.Closed Close, long? Seq) : Input;
     public sealed record ParentEnded : Input;
 }
 
@@ -107,12 +107,12 @@ public static class Machine
         ({ } at, Input.Returned r) => at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing : Then(at, held, new SessionFact.ActEnded(at.Id, r.Act,
             r.Close.Failed is null ? ActEnd.Done : ActEnd.Refused,
             Next(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act }), attached),
-        ({ State: Done or Failed }, Input.ParentEnded) => Nothing,
+        ({ Close: not null } or { State: Done or Failed }, Input.ParentEnded or Input.Failed) => Nothing,
         ({ } at, Input.ParentEnded) => Fail(at, held, $"parent session {at.Parent!.Session} ended or stopped"),
-        ({ State: Done } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
-        ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),
         ({ State: Failed }, _) => Nothing,
-        ({ State: Done }, Input.Failed) => Nothing,
+        ({ State: Done } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
+        ({ Close: not null }, Input.CloseFailed) => Nothing,
+        ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
         ({ } at, Input.Retry r) => InBackoff(at) && (at.Attempt, at.Run) == (r.Attempt, r.Run)
             ? new(at.Continuing ? [] : [Continue(at)], [new Do.Admit()]) : Nothing,
@@ -314,7 +314,7 @@ public static class Machine
             foreach (var entry in FirstEntries(s)) Add(entry);
         var state = last switch
         {
-            SessionFact.Closed c => c.Failed is null ? Done : Failed,
+            _ when s.Close is { } close => close.Fact.Failed is null ? Done : Failed,
             _ when s.Summarising && s.State is not (Stopped or Done or Failed) => s.Waiting.IsEmpty ? WaitingOnPerson : Starting,
             SessionFact.Opened => PreparedState(s),
             SessionFact.Entered { Entry.Kind: Entry.Instructions or Entry.Brief } => Starting,
@@ -326,7 +326,7 @@ public static class Machine
                 => s.Waiting.IsEmpty ? WaitingOnPerson : Starting,
             _ => s.State,
         };
-        if (state != s.State) Add(new SessionFact.Became(s.Id, state, (last as SessionFact.Closed)?.Failed));
+        if (state != s.State) Add(new SessionFact.Became(s.Id, state, s.Close?.Fact.Failed));
         foreach (var fact in Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"), doors: true)) Add(fact);
         if (s.PendingFailure is { } why)
         {

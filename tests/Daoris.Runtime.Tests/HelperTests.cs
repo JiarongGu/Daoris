@@ -176,6 +176,25 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_life_lost_before_it_can_record_a_close_still_returns_the_failure_to_its_parent()
+    {
+        var parent = Held();
+        await using var rig = await Rig.Open(Settings, null, parent, Held("second"));
+        var (id, _) = await rig.Start("build");
+        await Ran(rig, id, 1);
+        rig.Attached = _ => throw new OperationCanceledException("attachment lost");
+        var helper = await Spawn(rig, id, parent);
+        await rig.Call(Interrupt, helper);
+        await rig.Call(Say, id, "next");
+        await Ran(rig, id, 2);
+        Assert.Equal($"Helper {helper}\nattachment lost", parent.Turns.Last().Input.Text);
+        await using var again = await rig.Restart();
+        var through = await again.Window.DeclareAndJoinAsync("helper.replay", [Closed], fromStart: true);
+        var close = await again.Window.ReadThroughAsync("helper.replay", through).WaitAsync(Patience.Token);
+        Assert.Equal(helper, close?.Message.Message.Subject);
+    }
+
+    [Fact]
     public async Task A_shortened_answer_names_the_whole_result_in_the_parents_turn()
     {
         var (parent, child) = (Held(), Held("second"));
