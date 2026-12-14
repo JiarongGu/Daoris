@@ -26,6 +26,8 @@ public class CodecTests
 
     static Line Bad(string source, string wire) => new(source, wire, new Malformed(wire));
 
+    static Line Broken(string source, string wire) => new(source, wire, new Malformed(wire), new RunEnded("broken launch"));
+
     static Line Refuse(string source, string wire, string id = "q") => new(source, wire, new Malformed(wire))
     {
         Check = read => Assert.True(read.State.Pending[id] is { MustRefuse: true, ToolUseId: null })
@@ -109,15 +111,17 @@ public class CodecTests
         var write = new ActProposed(A, ActClass.Write, null, """{"file_path":"note"}""");
         const string unstamped = """{"type":"result","subtype":"success","is_error":false}""";
         const string foreign = """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["job"]}""";
-        yield return ("foreign input", Running, [
-            Bad(Types + "1644", text.Replace("\"uuid\"", "\"user_message_uuid\":\"job\",\"uuid\"")),
-            Bad(Types + "1998", foreign), new(Ask, ask, write), new(Query + "543-547", unstamped, new TurnEnded("yielded"))
-                { Check = read => Assert.Empty(read.State.Pending) }
+        yield return ("foreign input", Running, [Broken(Types + "1644", text.Replace("\"uuid\"", "\"user_message_uuid\":\"job\",\"uuid\""))]);
+        yield return ("foreign result", Running, [Broken(Types + "1998", foreign)]);
+        yield return ("injected result", Running, [
+            Broken(Types + "1991-1997", """{"type":"result","origin":{"kind":"task-notification"},"user_message_uuid":"start","subtype":"success","is_error":false}"""),
+            new(Ask, ask) { Check = read => Assert.Null(read.Request) }, new(Result, unstamped)
         ]);
-        yield return ("nonhuman", Turning, [Bad(Types + "1624-1628", """{"type":"user","origin":{"kind":"task-notification"},"message":{"content":"job"}}""")]);
+        yield return ("nonhuman", Turning, [Broken(Types + "1624-1628", """{"type":"user","origin":{"kind":"task-notification"},"message":{"content":"job"}}""")]);
+        yield return ("human result", Running, [new(Query + "134-143", """{"type":"result","origin":{"kind":"human"},"subtype":"success","is_error":false}""", new TurnEnded("yielded"))]);
         foreach (var (name, wire) in new[] { ("assistant", text), ("stream", delta), ("result", unstamped) })
-            yield return (name + " while idle", Opening, [Bad("note 41, The driver interface", wire)]);
-        yield return ("ask while idle", Opening, [Refuse(Ask, ask)]);
+            yield return (name + " while idle", Opening, [Broken("note 41, The driver interface", wire)]);
+        yield return ("ask while idle", Opening, [Broken(Ask, ask)]);
         yield return ("missing input on error", Turning, [
             new(Types + "2011-2018", """{"type":"result","subtype":"error_during_execution","is_error":true}""", TurnEnded.ProviderFailure("error_during_execution"))
         ]);
@@ -223,14 +227,14 @@ public class CodecTests
                 { Check = read => Assert.True(read.State is { SessionId: null, ResumeMark: null, Pending.Count: 0 }) },
             new(Types + "2102-2108", delta.Replace("\"s\"", "\"fresh\""), new Ran("claude", null, null, null), new Partial("hel"))
                 { Check = read => Assert.True(read.Initialized == null && read.State.SessionId == "fresh") },
-            new(Stream, text, Model, new Text("hello")), Bad(Stream, delta)
+            new(Stream, text, Model, new Text("hello")), Broken(Stream, delta)
         ]);
         yield return ("totals", Running, [
             new(Stream, text, new Text("hello")),
             new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}"""),
             new(Result, finish, new Usage(5, 2), new TurnEnded("yielded"))
                 { Check = read => Assert.Contains(new Text("hello"), Codec.Read(read.State with { Turn = new(8, "next") }, text).Reports) },
-            new(Inferred + Result, finish), new(Parser + "384-390", reset), Bad(Result, finish)
+            new(Inferred + Result, finish), new(Parser + "384-390", reset), Broken(Result, finish)
         ]);
         yield return ("rejected", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning"}}"""),
@@ -274,7 +278,7 @@ public class CodecTests
         yield return ("orphan", Turning, [Bad(Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"?"}]}}""")]);
         yield return ("unknown end", Turning, [Bad(Result, """{"type":"result","subtype":"success","is_error":false,"terminal_reason":"future"}""")]);
         yield return ("bad time", Turning, [Bad(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":9223372036854775807}}""")]);
-        yield return ("session", Turning, [Bad(Ts + "sdksystemmessage", """{"type":"result","session_id":"another","subtype":"success","is_error":false}""")]);
+        yield return ("session", Turning, [Broken(Ts + "sdksystemmessage", """{"type":"result","session_id":"another","subtype":"success","is_error":false}""")]);
         const string dropped = """{"type":"command_lifecycle","command_uuid":"two","state":"discarded"}""";
         const string idle = """{"type":"system","subtype":"session_state_changed","state":"idle"}""";
         yield return ("discard followed by receipt", offered, [

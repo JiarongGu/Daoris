@@ -136,8 +136,10 @@ Each lands alone.
    - Only the runtime's `Turn(number, input)` opens a turn. Top-level replies that name inputs must
      include that input UUID in `user_message_uuid` or `user_message_uuids`. A result ends the turn
      even if it names none (interruption, error or an older CLI). An unstamped result alone cannot
-     confirm delivery. A foreign reply, a nonhuman user frame or turn output while idle is
-     `Malformed` and fails capture. Rate limits belong to the run and never open a turn.
+     confirm delivery. A nonhuman `origin` on a user frame or result identifies an injected turn
+     even when it took in our prompt (`query.py:134–143`, `types.py:1991–1997`). That, a foreign reply,
+     a change of session or turn traffic while idle proves a broken launch. Report `Malformed` with
+     the line and `RunEnded` once. Route nothing more. Rate limits belong to the run and never open a turn.
    - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` confirms the opening.
      A conversation reset retires that mark, the old session id, replay frames, tool uses and offers.
      Keep the connection and the runtime's turn number and input. Take the next `session_id` from the

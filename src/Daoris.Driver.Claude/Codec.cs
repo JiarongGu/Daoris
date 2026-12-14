@@ -8,6 +8,8 @@ namespace Daoris.Driver.Claude;
 /// <summary>One decoder per line. Publish its state and reports together only after the last block decodes.</summary>
 public sealed partial class Codec
 {
+    sealed class BrokenLaunch : Exception;
+
     Protocol state;
     readonly ImmutableArray<Report>.Builder reports = ImmutableArray.CreateBuilder<Report>();
     Reply? reply;
@@ -18,7 +20,7 @@ public sealed partial class Codec
 
     TurnState Turn
     {
-        get => state.Turn ?? throw new JsonException();
+        get => state.Turn ?? throw new BrokenLaunch();
         set => state = state with { Turn = value };
     }
 
@@ -34,6 +36,10 @@ public sealed partial class Codec
         try
         {
             return codec.Envelope(JsonElement.Parse(line));
+        }
+        catch (BrokenLaunch)
+        {
+            return new(state with { Ended = true }, [new Malformed(line), new RunEnded("broken launch")]);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {
@@ -52,18 +58,18 @@ public sealed partial class Codec
         var parent = frame.Optional("parent_tool_use_id");
         if (frame.Optional("session_id") is { } session)
         {
-            if (state.SessionId is { } mark && mark != session) throw new JsonException();
+            if (state.SessionId is { } mark && mark != session) throw new BrokenLaunch();
             if (state.Initialized && state.SessionId is null) state = state with { SessionId = session };
         }
 
         if (Replay(type, frame, out var skip)) return new(before, []);
-        if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new JsonException();
-        if (type == "user" && frame.TryGetProperty("origin", out var origin)
-            && origin.ValueKind != JsonValueKind.Null && origin.Name("kind") != "human") throw new JsonException();
+        if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new BrokenLaunch();
+        if (type is "user" or "result" && frame.TryGetProperty("origin", out var origin)
+            && origin.ValueKind != JsonValueKind.Null && origin.Name("kind") != "human") throw new BrokenLaunch();
         if (parent is null && type is "assistant" or "stream_event" or "result")
         {
             inputs = Inputs(frame);
-            if (!inputs.IsEmpty && !inputs.Contains(Turn.InputUuid)) throw new JsonException();
+            if (!inputs.IsEmpty && !inputs.Contains(Turn.InputUuid)) throw new BrokenLaunch();
         }
 
         switch (type)
