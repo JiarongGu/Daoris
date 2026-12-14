@@ -122,6 +122,10 @@ public sealed class CompactionTests
         var end = Assert.Single(resumed, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == start.Run);
         Assert.Equal("actual", Rig.Body(end)["ran"]!["model"]!.GetValue<string>());
         Assert.Equal("actual", (await View(rig, id))["compactions"]![0]!["ran"]!["model"]!.GetValue<string>());
+
+        driver.Current.Report(new Report.Fill(450, 32_000));
+        await Queue(rig, id, driver, "fifth");
+        Assert.Equal("[message]\nsecond", driver.Starts.Last().Plain);
     }
 
     [Fact]

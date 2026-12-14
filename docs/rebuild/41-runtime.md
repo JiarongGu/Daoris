@@ -418,9 +418,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     Keep the call and act id, the original entry number in `reference` and any `kept` or
     `notKept`. The plain rendering adds `[entry] <number>`. The original result keeps its number.
   - **Thoughts.** Remove the old thoughts from the delivered spans.
-  - **Summary.** Take the oldest contiguous stretch of eligible entries, stopping at the first
-    protected one. Use the longest prefix of whole entries that fits on the summary cast beside
-    its prompt and reserve. The same assembly counts and renders either seed format. This keeps
+  - **Summary.** Protected entries separate the eligible stretches. Skip stretches containing
+    only earlier summaries. From the oldest remaining stretch take the longest prefix of whole
+    entries that fits on the summary cast beside its prompt and reserve. The same assembly
+    counts and renders either seed format. This keeps
     the first request and latest exchanges as in [Orca's handoff](../entries/orca-index.md).
     Daoris uses the card's token window in place of separate character budgets for prose and tools.
   - **One turn of its own.** Record the resident run's close before changing its window. Keep the place,

@@ -62,8 +62,15 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
             if (!thoughts.IsEmpty) Apply(new(session.Id, session.Run, session.Turn, "thoughts", pressure, thoughts));
         }
         if (pressure is null) return (changes.ToImmutable(), null);
-        var source = EntrySpan.Of([.. Older().SkipWhile(i => !Eligible(i.Entry)).TakeWhile(i => Eligible(i.Entry))]);
-        return (changes.ToImmutable(), source.IsEmpty ? null : new Do.Open(pressure, source));
+        var source = new List<Window.Item>();
+        bool HasWork() => source.Any(i => i.Entry.Kind != Entry.Summary);
+        foreach (var item in Older())
+        {
+            if (Eligible(item.Entry)) source.Add(item);
+            else if (HasWork()) break;
+            else source.Clear();
+        }
+        return (changes.ToImmutable(), HasWork() ? new Do.Open(pressure, EntrySpan.Of([.. source])) : null);
     }
 
     internal SessionFact.Trimmed Finish(Session session, SessionFact.RunOpened opening, SessionFact.TurnEnded end)
