@@ -20,7 +20,8 @@ public static partial class Machine
             if (!owner.Open.ContainsKey(parent.Act)) return Fail(s, null, "the parent act already ended", before: [.. lost.Written]);
         }
         if (s.State == Stopped) return lost;
-        if (s.TakenQuestion.HasValue) return Write(s, [.. lost.Written], WaitingOnPerson, []);
+        if (s.TakenQuestion is { Work.Group: not null } offer && s.Waiting.Contains(offer.Entry.N))
+            return Write(s, [.. lost.Written], WaitingOnPerson, []);
         if (s.State is Working or Acting && s.Runs.LastOrDefault()?.Summary is not null)
             return Write(s, [.. lost.Written], s.Waiting.IsEmpty ? WaitingOnPerson : Starting, []);
         return s.Cuts > 0 && !s.Continuing ? new([.. lost.Written, Continue(s)], []) : lost;

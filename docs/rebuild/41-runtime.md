@@ -195,7 +195,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   and supply its consumer to helpers. If the session has stopped when the route returns
   to the inbox, the question waits for resume. For an active session the step commits
   `session.asked` and the work call together, with the question text as body, the target as
-  subject and the id as `re`. The fact names the session, question and attempt that form the key.
+  subject and the id as `re`. The fact keeps the question id and its key, `question/<id>`.
+  The id already names one sequence across the record.
 - **A role.** The runtime asks `config.explain` for the target role at the asker's place.
   When its queues name one distinct concrete kind, the runtime broadcasts that kind.
   With no unique kind or a glob, the settings leave the choice open and the runtime
@@ -207,6 +208,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **One session.** A `work.ask@1` request is about the named session's current consumer.
   Only that consumer can take it. Its life supplies the id, preparing a listening attempt
   if the session has none after restart. A missing or ended session interrupts the question.
+  An open ends an untaken direct request with its reader. Once taken, the session can resume it.
 - **Permission.** The gate judges both the door and the work request on the asker's
   consumer. Configuration compiles the rules (note 39). For example, a cell on
   `work.ask.reviewer@1` can refuse that publish even where the `ask` tool is allowed.
@@ -236,7 +238,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   session close before the work turn answers it with `work.interrupted` even while children close.
   A withdrawal cannot reopen a stopped or ended session.
   The life starts renewing the receipt as it takes the request. An accepted request becomes
-  a `question` entry. Renewal continues through admission, any summary and the work turn.
+  a `question` entry. Its `context.entry` keeps the work request's sequence and the taking
+  group (null for direct work). Renewal continues through admission, any summary and the work turn.
   The wiring supplies `TakeLeases` at open.
   Each renewal runs at half the lease of its take, configuration's queue lease for a role,
   the kernel's direct lease for a session and the runtime group's lease for verbs.
@@ -282,7 +285,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   On recovery that parent can itself be waiting for permission to open. At each runtime
   lease the child waits again on the same lookup until it completes or a stop cancels it.
   A missing parent consumer fails preparation with a reason.
-  The parent's handle calls `kernel.consumer.open` with `{"attrs":{"kind":"helper"}}`.
+  The parent's handle calls `kernel.consumer.open` with `kind=helper` and the child's own
+  `session` id in its attributes.
   The call returns the consumer id even when a person first has to allow it. The runtime
   attaches that consumer and uses the parent's givens with the chosen cast and no queues.
   A helper has its own brief and may use a cast the role never declared. It can answer a
@@ -361,7 +365,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   The same input stays pending. Exhaustion fails the session with the last reason. An ordinary
   turn end or a new attempt resets the count. A stop drops an undelivered `continue`.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
-  - Every consumer lived one kernel run (D26), so no session holds one now. The kernel ended their requests.
+  - Every consumer lived one kernel run (D26). Keyed requests can outlive their makers (note 43).
   - The runtime writes `run.closed` with reason `lost` for each resident session without calling Hal.
     Any running turn first gets the same partial entry and `turn.ended` cut as on a provider death, even during a stop.
     A tree named in `run.opened` cannot outlive the Hal that started it. On stop the service
@@ -381,8 +385,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     `turn.started` leaves that input waiting once. Starting and queued sessions keep their input.
     A lost summary leaves the work queue intact and adds no `continue`. The next admission
     checks the window again. The summary's end and `context.trimmed` commit together.
-    A lost take leaves neither a pending question
-    input nor a `continue` for the taker. Stopping before admission also drops that input.
+    Unstarted role work returns to the group and its old reader drops the queued question.
+    Stopping before admission also drops that input.
     Stopped, done and failed sessions stay so. The fold recovers every opening and the last mark's coverage.
   - **Helpers survive by parent and act.** Replay folds each child request into both sessions.
     A parent with an open helper keeps a consumer even when idle. Each child needing an attempt
@@ -394,15 +398,21 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     recovery closes any child left without a recorded close.
   - **Questions survive by id.** A waiting session that served queues or has open questions or helpers
     prepares a new consumer without reserving a place or launching a driver. Other idle
-    sessions prepare on the next message or direct question. When there is a `session.asked`,
-    the new consumer probes its last key before resolving a target or checking the deadline. The gate judges the
-    recorded message for this consumer. A committed reply, even just before a crash, supplies
-    `session.answered` through the inbox. Only the answer entry remains to deliver.
-    A request still open at restart ends with its maker or is interrupted. A probe refused
-    with sequence zero tells only that this consumer cannot recover the old answer. In all
-    three cases, until slice 6 of note 43, route again with the new attempt's key,
-    the same question id and the original absolute deadline. An elapsed deadline times
-    out immediately. Older builds over a purged store are unsupported (D2).
+    sessions prepare on the next message or direct question. The new consumer resends each
+    `session.asked` key in the opening unit. The gate judges the recorded request and who
+    may take it over (note 39). On joining, the new consumer becomes the maker and waits.
+    A reply committed on either side of the open, a refusal or an interruption supplies
+    `session.answered` through the inbox once. Only questions without a committed
+    `session.asked` still need a route. An explicit stop ends the maker's requests and
+    resume observes that ending.
+  - **The answerer resumes a take.** The kernel holds a started role or direct take for one
+    lease at open. During prepare the new consumer calls `kernel.take.resume` with the
+    group and sequence from the question entry. Success supplies the receipt to renew and
+    the token to watch. A queued direct input stays queued. A cut work turn continues
+    from its recorded entries with `continue` and answers the original request in its
+    turn-end unit. The two sessions can rejoin in either order. If the take is gone or
+    the gate refuses resume, the answerer drops that input or continuation. A hold left
+    unclaimed interrupts the request at expiry.
   - The runtime reserves places for active sessions first, then for queued sessions in order of
     their original `session.state` sequence. Another opening or a crash during preparation keeps
     that position. Recovery actions precede verbs in each life's inbox. The request loop can
@@ -623,9 +633,10 @@ The driver and agent use it for acts and Hal calls.
 The kernel gate alone judges publication. The updater is a future caller.
 
 ## Settled with evidence (asked of Fable once)
-- **E1. A take lasts at most one kernel run (D26).** The request can finish once the start is on
-  record because the hand-back can be read by session id. Questions use the same separation
-  between a durable id and a live request. A helper's id links its durable start and close.
+- **E1. A receipt lasts at most one kernel run (D26).** A start request can finish once
+  the start is on record because the hand-back can be read by session id. A helper's id
+  links its durable start and close. A question can span runs on one keyed request, with
+  a fresh receipt on resume (D29).
 - **E2. Consumers last at most one kernel run.** After a restart a session prepares a new
   attempt when it needs to run, listen to a queue, publish work or hold a helper.
 - **E3. The fold needs the record from its start.** The watching group starts at the first read position, as with
@@ -653,7 +664,7 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   closure, a held consumer open, direct work for a helper alongside role work, both question routes with different leases,
   withdrawal in the admission queue and during work, a role request racing a parked reader's stop,
   stale starts, a denied fact, a cut at turn start, redelivery to a fresh reader, recovery
-  of a committed answer and reissue of unfinished work, parking and failed parking closes.
+  of a committed answer, resumption of unfinished work, expiry of a refused hold, parking and failed parking closes.
   Compaction runs cover both seed formats, a smaller cast, the original and replacement
   marks, lost and stalled summaries, stop, interruption and expiry during the summary
   turn, and the failure still visible in context after a failed summary leaves work over the limit.

@@ -94,11 +94,7 @@ public sealed class WaitTests
         var work = rig.Record().Single(m => m.Message.Kind == (direct ? Direct : Role));
         Assert.Equal((Consumer(rig, id), q), (work.From, work.Message.Re));
         Assert.Equal("what changed?", reviewer.Turns.Last().Input.Text);
-        for (var i = 0; i < 3; i++)
-        {
-            rig.Clock.Now += (direct ? Rig.DirectLease : Rig.QueueLease) / 2;
-            await rig.Call(Context, review);
-        }
+        await WorkPastLease(rig, review, direct);
         reviewer.Current.Report(new Report.Text("draft"));
         reviewer.Current.Report(new Report.Text("a new test"));
         reviewer.Current.Report(new Report.Thought("private"));
@@ -170,6 +166,15 @@ public sealed class WaitTests
         await Ran(rig, id, 2);
         Assert.Equal(q, rig.Record().Single(Rig.Written(Answered, id)).Message.Re);
         Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", builder.Turns.Last().Input.Text);
+    }
+
+    static async Task WorkPastLease(Rig rig, string id, bool direct)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            rig.Clock.Now += (direct ? Rig.DirectLease : Rig.QueueLease) / 2;
+            await rig.Call(Context, id);
+        }
     }
 
     static async Task Park(Rig rig, string id, DateTimeOffset? expected = null)
@@ -260,6 +265,7 @@ public sealed class WaitTests
             await Ran(again, target, 3);
             Assert.Equal(Entry.Continue, reviewer.Turns.Last().Input.Kind);
             Assert.Contains(reviewer.Starts.Last().Window, e => e is { Kind: Entry.Partial, Text: "progress" });
+            await WorkPastLease(again, target, kind == Direct);
             reviewer.Current.Report(new Report.Text("checked"));
             reviewer.Current.Report(new Report.TurnEnded("yielded"));
         }
@@ -300,6 +306,27 @@ public sealed class WaitTests
         await Ran(again, id, 2);
         Assert.Equal($"Answer to {q}\nchecked", builder.Turns.Last().Input.Text);
         Assert.Equal(Consumer(again, id), again.Record().Single(m => m.Message.Kind == WorkAnswer).Message.About);
+    }
+
+    [Fact]
+    public async Task A_refused_resume_drops_the_continuation_and_the_asker_learns_of_expiry_after_one_lease()
+    {
+        var store = new Rig.Recorded { Deny = Kinds.TakeResume };
+        await using var rig = await Rig.Open(store, Settings, null, [builder, reviewer]);
+        var target = await Reviewer(rig);
+        var (id, q) = await Ask(rig, rig.Clock.Now + Rig.Ending);
+        await Ran(rig, target, 2);
+        await using var again = await rig.Restart();
+        await again.Until(Rig.Written(Opened, id));
+        await again.Until(Rig.Became(target, SessionState.WaitingOnPerson));
+        var context = (await again.Call(Context, target)).Reply!;
+        Assert.Empty(Rig.Body(context)["waiting"]!.AsArray());
+        Assert.DoesNotContain(again.Record(), Rig.Written(Answered, id).Invoke);
+        again.Clock.Now += Rig.QueueLease;
+        await Ran(again, id, 2);
+        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", builder.Turns.Last().Input.Text);
+        Assert.Single(again.Record(), m => m.Message.Kind == Role);
+        Assert.Equal(2, reviewer.Turns.Count);
     }
 
     [Fact]

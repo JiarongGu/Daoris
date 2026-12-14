@@ -30,7 +30,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     RetryRead? paused;
     public Read? Work { get; private set; }
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
-        : Work.Message.Message.About is null ? WorkTake.Role : WorkTake.Direct;
+        : Work.Group is null ? WorkTake.Direct : Work.Started ? WorkTake.Resumed : WorkTake.Role;
     ITimer? renewal;
     CancellationTokenRegistration withdrawn;
     public Given? Given { get; set; }
@@ -88,7 +88,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         Work = read;
         renewal = timer;
         withdrawn = read.Ended.Register(() => Post(new Input.Withdrawn(read.Receipt)));
-        return new(read.Message.Message.Body);
+        return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
     }
 
     public void EndWork()

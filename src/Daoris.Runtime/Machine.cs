@@ -33,7 +33,7 @@ public abstract record Input
     public sealed record Retry(int Attempt, int Run) : Input;
     public sealed record Park(int Run, int Turn) : Input;
     public sealed record Wake(string? Kind = null, string Text = "") : Input;
-    public sealed record Offer(string Text, bool? Reserved = null) : Input;
+    public sealed record Offer(string Text, bool? Reserved = null, WorkItem? Work = null) : Input;
     public sealed record Withdrawn(long? Receipt = null, bool BeforeTurn = false) : Input;
     public sealed record Published(ActId Act, Answer Answer, bool Recovery = false) : Input;
     public sealed record Routed(long Question, Message Request) : Input;
@@ -48,7 +48,7 @@ public abstract record Input
 /// keeping the consumer, wait before a retry, release the attempt, and answer or refuse the verb in hand.</summary>
 public abstract record Do
 {
-    public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked) : Do;
+    public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked, WorkItem? Work) : Do;
     public sealed record Admit : Do;
     public sealed record Open(Pressure? Summary = null, ImmutableArray<EntrySpan> Source = default) : Do;
     public sealed record Turn(int Number, Entry Input) : Do;
@@ -112,7 +112,7 @@ public static partial class Machine
         ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
         ({ } at, Input.Published p) => Published(at, held, p).Following(p.Answer.Seq),
         ({ } at, Input.Routed r) => at.Inactive || !at.Questions.ContainsKey(r.Question) ? Nothing
-            : new([new SessionFact.QuestionSent(at.Id, r.Question, at.Attempt) { Re = r.Question }], [new Do.Send(r)]),
+            : new([new SessionFact.QuestionSent(at.Id, r.Question, r.Request.Key!) { Re = r.Question }], [new Do.Send(r)]),
         ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing : Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
             Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))) { Re = r.Question }, attached),
         ({ } at, Input.Returned r) => at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing : Then(at, held, new SessionFact.ActEnded(at.Id, r.Act,
@@ -179,7 +179,7 @@ public static partial class Machine
     static Step InterruptEnded(Session s, Verb? held, SessionFact.TurnEnded end, SessionFact.RunClosed? closed = null)
     {
         if (!s.Turning || end.Turn != s.Turn) return Nothing;
-        end = MarkInterrupt(end, held, held is null && s.TakenQuestion.HasValue);
+        end = MarkInterrupt(end, held, held is null && s.TakenQuestion is not null);
         var partial = Partial(s);
         if (partial is not null) s = Session.Fold(s, partial);
         var after = Session.Fold(s, end);
@@ -246,7 +246,7 @@ public static partial class Machine
             [new Do.Turn(s.Turn + 1, input with { Text = Window.Text(input) }), .. then]);
     }
 
-    internal static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);
+    internal static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked, s.TakenQuestion?.Work);
 
     static Step Prepared(Session s, Verb? held, SessionFact.Opened opened)
     {
@@ -254,7 +254,8 @@ public static partial class Machine
         var state = settling ? s.State : s.Listening ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
         return Write(s, [opened, .. FirstEntries(s)], state,
             [.. Answered(held is Verb.Resume), .. s.PendingActs.OrderBy(a => a.Seq).Select(a => new Do.Publish(a.Intent)),
-                .. settling ? [] : s.Questions.Keys.Select(q => new Do.Ask(q)),
+                .. settling ? [] : s.Questions.Select(q => q.Value.Key is { } key
+                    ? (Do)new Do.Send(new(q.Key, new Message(RuntimeService.WorkAsk, s.Id) { Key = key })) : new Do.Ask(q.Key)),
                 .. s.Listening || s.Busy ? [] : new Do[] { new Do.Admit() }]);
     }
 
@@ -273,7 +274,7 @@ public static partial class Machine
         if (death.Closing && s.State == WaitingOnPerson)
             return new([death.Closed with { Reason = "parked" }], [new Do.Leave()]);
         if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), death.Closed);
-        if (s.Turning && s.TakenQuestion.HasValue && s.State != Stopped && s.Result is null)
+        if (s.Turning && s.TakenQuestion is not null && s.State != Stopped && s.Result is null)
             return InterruptEnded(s, held, s.EndTurn("cut"), death.Closed);
         var launchingRetry = !s.Resident && s.State == Starting && s.Continuing;
         if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)

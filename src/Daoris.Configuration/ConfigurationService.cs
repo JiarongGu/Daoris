@@ -70,7 +70,7 @@ public sealed class ConfigurationService
         await handle.DeclareAndJoinAsync(Requests, ["config.session.*", Write, Explain], 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease).ConfigureAwait(false);
         var sessions = new Sessions(handle, lease);
-        await sessions.RegisterHelpersAsync().ConfigureAwait(false);
+        await sessions.RegisterStandingAsync().ConfigureAwait(false);
         var (hal, folder) = (new HalClient(handle), $"{home.TrimEnd('/')}/{Scope.Folder}");
         var opened = await hal.OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
         var held = opened.Value ?? throw new InvalidOperationException($"configuration's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");

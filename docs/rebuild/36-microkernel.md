@@ -65,12 +65,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - resume a held take by group and sequence, or withdraw what a sender left waiting.
 - **Waiting** (`Core.cs`): a request ends once: by a taker's answer, by its maker's withdrawal (`kernel.withdraw`), with
   its maker or the consumer it is about (with the exceptions at open above), `unread` at once where no taking group reads it, at its deadline if untaken,
-  or interrupted when a started take loses its taker. An interruption tells the maker `kernel.interrupted`.
+  or interrupted when a started take is lost. An interruption records `kernel.interrupted` and tells a live maker.
   A deadline is a take-by time (D26). Any take stops it, even before work starts. A give-back restores it
   once no take holds the request (two taking groups may each hold one). A request that ends is in no
   reading any more, taken or not. A taken request that ends
   without its taker's answer (its maker's withdrawal or end, or another taker's answer or interruption, where two taking
-  groups read its kind) is told to that taker, `kernel.ended` about it, and its take's token fires, so an act no one
+  groups read its kind) loses any holds awaiting resume. A live taker gets `kernel.ended` about it, and its take's token fires, so an act no one
   waits for can stop (`38-hal-service.md`); its take lasts, holding its place in its group's limit, until the taker
   acknowledges it or gives it back, and an answer then is refused late. A held message's one ask, `gate.ask` with no
   consumer it is about, shows the act in its body and lists there each rule asked with the level it stood at (`asked`)
@@ -120,7 +120,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   attempt. A started take ends interrupted except at open, which holds committed starts and direct
   takes for one lease while their work is still open ([note 43](43-once.md#when-work-starts)).
   A permitted `kernel.take.resume` call gets a fresh receipt and token for that work. Its group never reads
-  it again. A request ends interrupted and anything else has a decision saying `interrupted` that names the
+  it again. On expiry a request ends interrupted and anything else has a decision saying `interrupted` that names the
   group in its reason. The kernel gathers takes lost together before ending a request and announces each
   interrupted take with a `kernel.interrupted` broadcast naming the message in `re` and the group in `group`.
   A request that ended first stays closed. A lapse comes first in a step, so a late start, renewal,
@@ -174,7 +174,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   failed take, including those in the failed batch.
 
 ## Tests
-The tests use the test stub's fake clock and one lease. They run in memory except for file tests of exclusive
+The tests use the test stub's fake clock and exercise group and direct leases. They run in memory except for file tests of exclusive
 access, restart and a record cut between a unit's inserts. Tests exercise the core on a table (`Bench`) and the
 loop through handles. Each open on the bench reads back the record of what changed, as a restart does.
 `HoleTests` and `ReviewTwoTests` hold the two reviews' findings, and each test failed before its fix.

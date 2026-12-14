@@ -2,7 +2,7 @@ using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
 
-public enum WorkTake { None, Direct, Role, Lost }
+public enum WorkTake { None, Direct, Role, Lost, Resumed }
 
 public static partial class Machine
 {
@@ -29,11 +29,11 @@ public static partial class Machine
             }
             if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
                 return new([], [offer.Reserved is null ? new Do.Reserve(offer) : new Do.GiveBack(Pause: true)]);
-            return FinishTake(s, take, Wake(s, new(Entry.Question, offer.Text), budget));
+            return FinishTake(s, take, Wake(s, new(Entry.Question, offer.Text), budget, offer.Work));
         }
         if (closing && input is Input.Park or Input.Wake) return Nothing;
         if (input is Input.Wake w) return s.Idle ? Wake(s, w, budget) : Nothing;
-        if (s.TakenQuestion.HasValue && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
+        if (s.TakenQuestion is not null && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
             input = new Input.Withdrawn();
         if (input is Input.Withdrawn lost)
         {
@@ -45,7 +45,7 @@ public static partial class Machine
             return take == WorkTake.None ? step : step with { Then = [new Do.GiveBack(), .. step.Then] };
         }
         if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
-            input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion.HasValue && take == WorkTake.None) };
+            input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion is not null && take == WorkTake.None) };
         return FinishTake(s, take, Decide(s, held, input, midTurn, attached, budget));
     }
 
@@ -61,10 +61,10 @@ public static partial class Machine
 
     static Do[] Withdraw(Session s) => s.Waiting.Count > 1 ? [new Do.Leave(), new Do.Notify()] : [new Do.Leave()];
 
-    static Step Wake(Session s, Input.Wake wake, WindowBudget? budget)
+    static Step Wake(Session s, Input.Wake wake, WindowBudget? budget, WorkItem? work = null)
     {
         if (wake.Kind is null) return s.Waiting.IsEmpty ? Nothing : Between(s, [], [], budget);
-        var fact = new SessionFact.Entered(s.Id, Next(s, wake.Kind, wake.Text));
+        var fact = new SessionFact.Entered(s.Id, Next(s, wake.Kind, wake.Text), Work: work);
         return Between(Session.Fold(s, fact), [fact], [], budget);
     }
 }

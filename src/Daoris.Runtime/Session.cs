@@ -49,7 +49,7 @@ public sealed record Session(string Id)
     public int Run { get; init; }
     public int Turn { get; init; }
     public bool Turning { get; init; }
-    internal int? TakenQuestion { get; init; }
+    internal SessionFact.Entered? TakenQuestion { get; init; }
     internal string LastText { get; init; } = "";
     internal string? EndReason { get; init; }
     internal bool HeldByPerson { get; init; }
@@ -84,7 +84,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.Entries.Count + 1, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = s.Close?.Fact.Result, Cuts = 0 },
-        ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
+        ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn) with { TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion },
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
@@ -94,7 +94,7 @@ public sealed record Session(string Id)
             Turn = t.Turn, Turning = true, EndReason = null, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
             HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
-            TakenQuestion = s.TakenQuestion == t.Input ? t.Input : null,
+            TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing) ? question : null,
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live },
@@ -105,7 +105,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded { Result.Kind: Entry.Answer } o) => s.Enter(o.Result) with { Open = s.Open.Remove(o.Act) },
         ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End, o.Question),
-        ({ } s, SessionFact.QuestionSent a) => s with { Questions = s.Questions.SetItem(a.Question, s.Questions[a.Question] with { Attempt = a.Attempt }) },
+        ({ } s, SessionFact.QuestionSent a) => s with { Questions = s.Questions.SetItem(a.Question, s.Questions[a.Question] with { Key = a.Key }) },
         ({ } s, SessionFact.Answered a) => s.Enter(a.Input) with { Questions = s.Questions.Remove(a.Question) },
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
@@ -126,9 +126,9 @@ public sealed record Session(string Id)
     Session Move(SessionFact.Became change, long seq)
     {
         var next = this with { State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0 };
+        if (change.State is SessionState.WaitingOnPerson or SessionState.Stopped && TakenQuestion is { } question)
+            return next with { Waiting = Continuing ? Waiting.RemoveAt(0) : Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0 };
         if (change.State == SessionState.Stopped && Continuing) return next with { Waiting = Waiting.RemoveAt(0) };
-        if (change.State is SessionState.WaitingOnPerson or SessionState.Stopped && TakenQuestion is { } input)
-            return next with { Waiting = Waiting.Remove(input), TakenQuestion = null, Cuts = 0 };
         return next;
     }
 
@@ -235,7 +235,6 @@ public sealed record Session(string Id)
             (Entry.Brief or Entry.Message or Entry.Reset or Entry.Question or Entry.Answer, null) => next with
             {
                 Waiting = Waiting.Add(entry.N), PendingBrief = entry.Kind == Entry.Brief ? null : PendingBrief,
-                TakenQuestion = entry.Kind == Entry.Question ? entry.N : TakenQuestion,
             },
             (Entry.Continue, _) => next with { Waiting = Waiting.Insert(0, entry.N) },
             _ => next with

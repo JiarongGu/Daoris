@@ -31,7 +31,7 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
         session = session.ReturnOffers();
         var recent = session.Inputs[^Retain];
         var uncovered = session.Delivered.ElementAtOrDefault(session.Covered.Count);
-        bool Eligible(Entry e) => !e.Pinned && e.Kind != Entry.CutOff && e.N != session.TakenQuestion
+        bool Eligible(Entry e) => !e.Pinned && e.Kind != Entry.CutOff && e.N != session.TakenQuestion?.Entry.N
             && !(e.Act is { } act && session.Open.ContainsKey(act))
             && !(e.QuestionId is { } id && session.Questions.ContainsKey(id));
 

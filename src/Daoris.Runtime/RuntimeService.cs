@@ -386,7 +386,7 @@ public sealed partial class RuntimeService
         var input = item switch
         {
             Asked asked => life.Hold(asked),
-            Read { Request: true } read => life.Offer(read, Renewing(life.Agent!, read, read.Message.Message.About is null ? leases.Queue : leases.Direct)),
+            Read { Request: true } read => Offer(life, read),
             Read { Message.Message: var m } => m.Kind switch
             {
                 Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
@@ -468,11 +468,7 @@ public sealed partial class RuntimeService
                 life.Current.Bound(new Life.Due(i.Running), policy.Ending, clock);
                 break;
             case Do.Ask q:
-                var asking = Table()[id];
-                var question = asking.Questions[q.Question];
-                var target = question.Session is { } other ? living.GetValueOrDefault(other) : null;
-                Task<Answer> Explain(string role) => Configured(ConfigurationService.Explain, id, asking.Attempt, role, asking.Place, life.Token);
-                _ = life.AwaitAsync(life.Agent!, question.RouteAsync(asking, q.Question, life.Agent!, target, Explain, clock, life.Token));
+                _ = life.AwaitAsync(life.Agent!, RouteAsync(Table()[id], q.Question, life.Token));
                 break;
             case Do.Decide d:
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
@@ -525,12 +521,14 @@ public sealed partial class RuntimeService
                 catch (OperationCanceledException) when (opening.IsCancellationRequested) { break; }
         }
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
-        var open = new Message(Kinds.ConsumerOpen, id) { Body = """{"attrs":{"kind":"helper"}}""" };
+        var open = new Message(Kinds.ConsumerOpen, id) { Body = JsonSerializer.Serialize(new { attrs = new { kind = "helper", session = id } }) };
         var answer = await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
         if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
         var given = attempt.Given with { Consumer = consumer, Queues = attempt.Given.Queues.Clear() };
         return (given, opening.IsCancellationRequested ? null : attach(consumer), null);
     }
+
+    Input.Offer Offer(Life life, Read read) => life.Offer(read, Renewing(life.Agent!, read, read.Group is null ? leases.Direct : leases.Queue));
 
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
     {
@@ -569,6 +567,11 @@ public sealed partial class RuntimeService
         }
         life.Prepared = p.Attempt;
         life.Machine = new RunMachine(agent, handle.Consumer, detached.Token, clock, leases.Runtime);
+        if (p.Work is { } work)
+        {
+            var resume = new Message(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
+            if ((await agent.CallAsync(resume, cancel: life.Token).ConfigureAwait(false)).Resumed is { } read) Offer(life, read);
+        }
         life.Given = given with { Cast = p.Asked ?? given.Cast };
         life.Provider = Provider(life.Given.Cast);
         life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, life.Given, policy) : null;
@@ -613,6 +616,35 @@ public sealed partial class RuntimeService
     ImmutableDictionary<string, Session> Table()
     {
         lock (gate) return table;
+    }
+
+    async Task<Input> RouteAsync(Session sender, long id, CancellationToken ct)
+    {
+        var (text, deadline, role, session) = sender.Questions[id];
+        long? about = null;
+        var kind = WorkAsk;
+        var left = deadline - clock.GetUtcNow();
+        Input.Reply Timeout() => new(id, Kinds.TimedOut, Kinds.TimedOut);
+        if (left <= TimeSpan.Zero) return Timeout();
+        if (role is not null)
+        {
+            var profile = await Configured(ConfigurationService.Explain, sender.Id, sender.Attempt, role, sender.Place, ct).ConfigureAwait(false);
+            if (profile.Reply?.Message is not { Kind: ConfigurationService.Explained } given)
+                return new Input.Reply(id, Kinds.Refused, profile.Reply?.Message.Text ?? Machine.Why(profile));
+            var kinds = Given.FromBody(given.Body).Queues.Values.Distinct().ToArray();
+            kind = kinds is [var one] && !Glob.Wild(one) ? one : $"work.ask.{role}@1";
+        }
+        else
+        {
+            if (living.TryGetValue(session!, out var target))
+                try { about = (await target.AttemptAsync().WaitAsync(left, clock, ct).ConfigureAwait(false))?.Agent.Consumer; }
+                catch (TimeoutException) { return Timeout(); }
+            if (about is null) return new Input.Reply(id, Kinds.Interrupted, Kinds.Interrupted);
+        }
+        return deadline <= clock.GetUtcNow() ? Timeout() : new Input.Routed(id, new Message(kind, (role ?? session)!)
+        {
+            Request = true, About = about, Re = id, Deadline = deadline, Body = text, Key = FormattableString.Invariant($"question/{id}"),
+        });
     }
 
     ITimer Renewing(Handle reader, Read read, TimeSpan lease) =>

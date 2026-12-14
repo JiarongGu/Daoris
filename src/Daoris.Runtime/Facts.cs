@@ -11,6 +11,8 @@ public enum Opening { Cold, Warm, Refused }
 
 public enum InterruptSource { Person, Withdrawal }
 
+public sealed record WorkItem(long Seq, string? Group);
+
 /// <summary>What the runtime writes about a session (note 41), each a broadcast whose subject is the session's id and whose body is the fact: the kinds the
 /// window watches and the runtime folds into its table.</summary>
 public abstract record SessionFact(string Session)
@@ -20,7 +22,7 @@ public abstract record SessionFact(string Session)
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session);
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
-    public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);
+    public sealed record Entered(string Session, Entry Entry, int? Turn = null, WorkItem? Work = null) : SessionFact(Session);
     public sealed record Taken(string Session, int Entry) : SessionFact(Session);
     /// <summary>A message offered mid-turn that the driver could not deliver. Its entry number stays the same.</summary>
     public sealed record Deferred(string Session, int Entry) : SessionFact(Session);
@@ -50,7 +52,7 @@ public abstract record SessionFact(string Session)
         : SessionFact(Session);
     /// <summary>An act's outcome: how it ended, and its result, the entry it becomes.</summary>
     public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result, long? Question = null) : SessionFact(Session);
-    public sealed record QuestionSent(string Session, long Question, int Attempt) : SessionFact(Session);
+    public sealed record QuestionSent(string Session, long Question, string Key) : SessionFact(Session);
     public sealed record Answered(string Session, long Question, string End, Entry Input) : SessionFact(Session);
     /// <summary>An act settled without an outcome, with the note it leaves as an entry.</summary>
     public sealed record CutOff(string Session, ActId Act, Entry Note) : SessionFact(Session);

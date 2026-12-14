@@ -138,6 +138,8 @@ identifies the take when two groups hold the same broadcast. Omit it for a direc
 gets the former taker's stored attributes under `msg.previous.*`. Success returns the same position
 and attempt with a fresh receipt, lease and token in `Answer.Resumed`. The consumer can then answer
 the original request. An unclaimed take interrupts at expiry. If the request ends first the hold goes too.
+[Configuration](39-configuration.md) compares the sender's session with `msg.previous.session`
+for both permissions. The kernel supplies the stored attributes and knows no session.
 
 In slice 4 a watch with a stored cursor commits its advance in the unit that handles the broadcast. A refusal
 leaves it at the previous position. A watch from the start still replays into memory on each declaration.

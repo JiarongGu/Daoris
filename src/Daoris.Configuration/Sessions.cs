@@ -193,11 +193,17 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         return kept;
     }
 
-    /// <summary>A helper is its session (note 32): one standing allow of everything at any level whose consumer carries `kind=helper`, the mark a session
-    /// opens its helpers with, so a helper's own level passes and its session's level judges what it does. Registered at configuration's start, it ends
-    /// with configuration's consumer, as every stored rule does.</summary>
-    public Task RegisterHelpersAsync() =>
-        Register("helpers", [new Condition(0, Effect.Allow, new Match("*", [new Test("consumer.kind", Op.Eq, Value.Of("helper"))]))]);
+    public Task RegisterStandingAsync()
+    {
+        var sender = new Test("consumer.id", Op.Eq, Other: "msg.sender");
+        var same = new Test("consumer.session", Op.Eq, Other: "msg.previous.session");
+        var rules = new[] { Kinds.TakeResume, Kinds.RequestRehome }.SelectMany(kind => new[]
+        {
+            new Condition(0, Effect.Allow, new(kind, [sender, same])),
+            new Condition(0, Effect.Deny, new(kind, [sender, same with { Op = Op.Ne }])),
+        });
+        return Register("standing", [new Condition(0, Effect.Allow, new("*", [new Test("consumer.kind", Op.Eq, Value.Of("helper"))])), .. rules]);
+    }
 
     /// <summary>A set registered under its origin, a profile's `profile/` and the profile's hash; the id the kernel gave its first rule, the rest following
     /// in their order.</summary>

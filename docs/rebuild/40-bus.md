@@ -39,9 +39,9 @@ one consumer's id or none; `re`, the `seq` it follows from (the request an answe
 `deadline`, its take-by time; and a timer's `due`, before which it gets no read position. Its subject, attributes,
 text and body are as in note 36. An optional key names one append across the whole record. Even a new consumer
 after a restart gets the first send's sequence and verdict when the gate permits its resend.
-- **About one consumer.** Only that consumer reads it, whatever its kind, and no group sees it: an answer, the kernel's
-  word on a request, a service's notice. One appended about a consumer that has ended is refused `unread` and never
-  becomes readable; the record keeps the attempt, and the service learns it may let go of what it held for that one.
+- **About one consumer.** Only that consumer can take it on an ordinary read, and no group sees it.
+  A new message about an ended consumer is refused `unread`. A reply to an open request still
+  settles it when its maker is gone. The maker's successor can recover the reply by key.
 - **A broadcast** carries no id. Every group that reads its kind reads it: each taking group, one member of it takes it;
   each watching group reads it past its cursor. A request no taking group reads ends `unread` at once. Any other
   broadcast nobody reads stays in the record: an act carried out where it was caught is one, its verdict its permit.
@@ -132,8 +132,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **The answer.** The taker acknowledges the request with its answer. The kernel ends the request answered and appends
   the answer about the request's maker, `re` the request. The ending records the answer's sequence.
   An answer to a request already ended is refused `late`, and what it carried beside it is disposed.
-- **The take-by time.** If nobody has taken the request by its deadline, it ends, and the kernel appends
-  `kernel.timed_out` about its maker (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
+- **The take-by time.** If nobody has taken the request by its deadline, the kernel records
+  `kernel.timed_out` and tells the maker if it lives (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its
   deadline no longer applies; its take's lease is the taker's liveness, never the request's deadline (Reading). Given
   back, it is untaken again once no take holds it. The deadline holds again, including after a loss before start.
@@ -144,8 +144,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   The permitted resend then changes the maker in the same step. An explicit end still closes the request.
 - **The taker learns it by its token.** When a taken request ends without its taker's answer (withdrawn, its maker
   ended, or another taker's ending came first), its take's token fires, so an act nobody waits for can stop. The kernel
-  records `kernel.ended` about the taker, but no read takes that notice and no call ends with it: the token is the take's
-  word. A request that ends untaken is skipped by every group.
+  records `kernel.ended` about the live taker. No read takes that notice and no call ends with it.
+  A hold awaiting resume ends with the request. A request that ends untaken is skipped by every group.
 - **A call** waits for the request's answer or the kernel's word (refused, timed out, ended, interrupted).
   Another permitted call with its key waits on the same request or returns its recorded ending, even from another
   consumer after a restart. Ordinary messages with the same `about` and `re` never answer the call.
@@ -232,9 +232,9 @@ shared, as a descriptor passed over a Unix socket.
   acknowledgement commits. On loss before start the next reader gets it and the stale reader must never
   dispose it. If two takes of the same message occur in one batch, only the final receipt brings the
   object. An interrupted take keeps it.
-- The kernel disposes it when its message is refused or `unread`, ends untaken, or is held and refused, and every one it
-  keeps when it stops. A restart has none: a request that carried one ended with its maker, and a reader whose take of
-  any other message brings none where its kind needs one refuses it, as now (note 38, section 2).
+- The kernel disposes it when its message is refused or `unread`, ends untaken, or is held and refused.
+  It disposes everything it still keeps when it stops. A keyed request can survive an open, but a
+  live attachment cannot. A reader that needs the missing object refuses the work (note 38, section 2).
 
 ## What a patroller can see
 No timer stands in for a missing reader. What nobody answers is seen by reading the bus: a request whose kind no taking

@@ -168,7 +168,8 @@ by their attributes.
   which one session of the role would work at a time. Who may put work into a queue is the gate's to judge, by the
   sender's rules on the queue's kind; configuration judges nothing.
 - **Helpers.** A helper is its session (`32-helpers.md`). It acts with its session's permissions,
-  nothing narrowed for it. A session opens its helpers with `kind=helper` (its own consumer carries `kind=agent`), and
+  nothing narrowed for it. A session opens each helper with `kind=helper` and the helper's
+  own `session` id (the session's consumer carries `kind=agent`), and
   configuration registers at its start one standing allow of every kind at any level whose consumer carries
   `kind=helper`, which ends with configuration's consumer as every stored rule does. A helper's own level then passes
   and its session's level judges what it does, through the meet, so every ask a helper raises names its session's
@@ -178,6 +179,12 @@ by their attributes.
   full session's helpers asked for every act; a helper given its session's `profile`, since a change while running
   switches only the session's, so its helpers would keep a retired hash; and a child taking its parent's attributes,
   by which a session would take `service=config`.
+- **Continuing a session.** For `kernel.take.resume` and `kernel.request.rehome` (note 43)
+  configuration registers standing rules at the sending level (`consumer.id = msg.sender`).
+  Allow where `consumer.session = msg.previous.session` and deny where they differ, so
+  even a full profile cannot take over another session's work. The gate judges each parent
+  level as usual. For example, if session `17` took work from `queue/reviews`, its next
+  consumer can resume it. Session `18` on that same queue cannot.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
   is handed (cast, env), the compaction overrides and the queues the role serves. A given change registers no rule.
 
@@ -204,7 +211,7 @@ by their attributes.
   consumer, then configuration's, then the runtime's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration
-  (`ConfigurationService.OpenAsync`) registers its helpers' allow (Sessions, above), takes its write lease on `settings`
+  (`ConfigurationService.OpenAsync`) registers the standing rules for helpers and continuing sessions, takes its write lease on `settings`
   under Daoris's home through the Hal service,
   making the folder on a first run, opens its watch there (`watch.open@1`, `most` one) before it reads, so no edit
   after the read goes unseen, reads every settings file there (an empty folder is the defaults; a file that does not
