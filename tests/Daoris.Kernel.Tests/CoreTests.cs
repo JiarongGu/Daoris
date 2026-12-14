@@ -260,6 +260,25 @@ public sealed class CoreTests
         Assert.Empty(b.S.Requests);
     }
 
+    [Theory]
+    [InlineData(-1, Kinds.TimedOut)]
+    [InlineData(0, Kinds.TimedOut)]
+    [InlineData(1, Kinds.Ended)]
+    public void A_lapse_restores_the_deadline_before_a_withdrawal_due_at_that_instant(int offset, string ending)
+    {
+        var b = new Bench();
+        var reader = b.Start();
+        b.Group("team", ["work.*"], startAtCommit: true);
+        b.Join("team", reader);
+        var lapse = b.Now + FakeClock.Lease;
+        var seq = b.Send(b.Tester, Broadcast("work.run@1") with { Request = true, Deadline = lapse.AddSeconds(offset) }).Seq;
+        b.Take(reader, seq);
+        Assert.Equal(Verdict.Scheduled, b.Send(b.Tester, Verb(Kinds.Withdraw, new { seq }) with { Due = lapse }).Verdict);
+        b.Pass(FakeClock.Lease + TimeSpan.FromMinutes(1));
+        var notice = b.All.Messages.Single(m => m.Message.Re == seq && m.Message.About == b.Tester);
+        Assert.Equal((ending, ending), (notice.Message.Kind, b.All.Closed[seq].Word));
+    }
+
     [Fact]
     public void Expiry_comes_first_a_request_past_its_deadline_that_no_one_took_ends_timed_out_at_whichever_door_reaches_it()
     {

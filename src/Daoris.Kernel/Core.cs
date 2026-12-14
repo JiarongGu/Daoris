@@ -642,20 +642,26 @@ public static partial class Core
 
     /// <summary>What has fallen due, first in every step, so expiry and lapse come before anything that would reach them, and in the order it fell due, the
     /// earliest time first, so a late step settles it as steps on time would have, each recorded now. At each time: a request no one took by it times out,
-    /// one held (its ask taken or not) or waiting as a timer among them; the takes whose leases lapsed go together; a rule past its end leaves; then each timer
-    /// due is judged again. Each time settles everything due by it, and the clock is the earliest left, so the times only rise.</summary>
+    /// one held (its ask taken or not) or waiting as a timer among them. Leases lapse together and any deadlines they restore apply before
+    /// rules expire and timers fire. Each time settles everything due by it, and the clock is the earliest left, so the times only rise.</summary>
     static void Due(State s, Changes x, DateTimeOffset now)
     {
         for (var due = s.NextDue(now); due <= now; due = s.NextDue(now))
         {
-            foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= due).OrderBy(r => r.Seq).ToList())
-                if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
+            void ExpireUntaken()
+            {
+                foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= due).OrderBy(r => r.Seq).ToList())
+                    if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
+            }
+            ExpireUntaken();
             foreach (var w in s.Held.Values.Concat(s.Timers.Values).Where(w => w.Message.Request && w.Message.Deadline <= due).OrderBy(w => w.Seq).ToList())
             {
                 Drop(s, x, w, "timed_out", now, "its deadline passed while it waited");
                 Notify(s, x, Kinds.TimedOut, w, now);
             }
-            Abandon(s, x, [.. s.Takes.Values.Where(t => t.Until <= due).OrderBy(t => t.Receipt)], "its lease lapsed", now);
+            var lapsed = s.Takes.Values.Where(t => t.Until <= due).OrderBy(t => t.Receipt).ToList();
+            Abandon(s, x, lapsed, "its lease lapsed", now);
+            if (lapsed.Any(t => t.Request && !t.Started)) ExpireUntaken();
             foreach (var c in s.Conditions.All.Where(c => c.Expires <= due).ToList()) Remove(s, x, c.Id, now);
             foreach (var t in s.Timers.Values.Where(t => t.Message.Due <= due).OrderBy(t => t.Seq).ToList())
                 if (s.Timers.ContainsKey(t.Seq)) Again(s, x, t, now, "fired");   // unless one due before it withdrew it or ended its sender

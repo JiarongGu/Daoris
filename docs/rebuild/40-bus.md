@@ -131,6 +131,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its
   deadline no longer applies; its take's lease is the taker's liveness, never the request's deadline (Reading). Given
   back, it is untaken again once no take holds it. The deadline holds again, including after a loss before start.
+  If the last take lapses at or past the deadline, the request times out before timers due at that instant fire.
 - **Withdrawal.** The maker withdraws its own request (`kernel.withdraw {seq}`). It ends, and the maker is told
   `kernel.ended`. [Note 43](43-once.md#one-key-for-the-life-of-a-request) says when cancelling a call withdraws it.
 - **The maker's end** ends every open request it made. Work that must outlive the one who put it on the bus (a task for
