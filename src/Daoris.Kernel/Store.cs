@@ -19,7 +19,7 @@ public sealed record Row(long Seq, int Attempts = 0, DateTimeOffset? NextAt = nu
 /// taken; for an ask, the message it holds, the rules it asks, each with the level of the chain it stood at, and the levels no rule allowed; and whether a
 /// take holds it (its deadline stops until the last take goes back, whether or not work started).</summary>
 public sealed record OpenRequest(long Seq, long? Maker, long? About, long Pos, string Subject, DateTimeOffset Deadline, long? Holds = null,
-    ImmutableArray<(long Rule, long Level)> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false);
+    ImmutableArray<(long Rule, long Level)> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, bool Keyed = false);
 
 /// <summary>What one batch writes, in one transaction: the facts (messages and decisions) and the kernel's state beside them; and, in memory only for the
 /// loop once the batch is in the record, the calls it ended, the takes whose tokens fire and the takes it ended.</summary>
@@ -27,9 +27,11 @@ public sealed class Changes
 {
     public List<(long Consumer, Answer Answer)> Answers { get; } = [];
     public List<long> Fired { get; } = [];
-    /// <summary>The takes the batch made, started and ended. Only a group's takes enter the record.</summary>
+    /// <summary>The takes the batch made, started, held across an open and ended.</summary>
     public List<Take> Taken { get; } = [];
     public List<long> Started { get; } = [];
+    public List<Take> Held { get; } = [];
+    internal Dictionary<long, Take> Resumed { get; } = [];
     public List<Take> Untaken { get; } = [];
     public HashSet<long> GivenBack { get; } = [];
     public List<Stored> Messages { get; } = [];
@@ -46,7 +48,7 @@ public sealed class Changes
 
     public bool Empty => LastCondition == 0 && Messages.Count + Decisions.Count + Opened.Count + Closed.Count
         + Consumers.Count + Conditions.Count + Retired.Count + Groups.Count + Rows.Count + Started.Count == 0
-        && !Taken.Any(t => t.Group is not null) && !Untaken.Any(t => t.Group is not null);
+        && Taken.Count + Untaken.Count + Held.Count == 0;
 
     public void Add(Changes other)
     {
@@ -57,6 +59,8 @@ public sealed class Changes
         Rows.AddRange(other.Rows); Answers.AddRange(other.Answers); Fired.AddRange(other.Fired);
         Taken.AddRange(other.Taken);
         Started.AddRange(other.Started);
+        Held.AddRange(other.Held);
+        foreach (var (verb, take) in other.Resumed) Resumed.Add(verb, take);
         Untaken.AddRange(other.Untaken);
         GivenBack.UnionWith(other.GivenBack);
     }
@@ -141,7 +145,7 @@ public sealed class SqliteStore : IStore
           deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS endings (seq INTEGER PRIMARY KEY, reply INTEGER, word TEXT, reason TEXT, made INTEGER,
           CHECK ((reply IS NULL) <> (word IS NULL)));
-        CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
+        CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
           taker INTEGER NOT NULL, until INTEGER NOT NULL, started INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS given_back (grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempts INTEGER NOT NULL, retry INTEGER,
           PRIMARY KEY (grp, pos));
@@ -166,12 +170,13 @@ public sealed class SqliteStore : IStore
             var groups = Rows("SELECT name, kinds, watches, from_start, lim, lease, start_at_commit, cursor FROM groups",
                 r => new Group(r.GetString(0), [.. JsonSerializer.Deserialize<string[]>(r.GetString(1))!], r.GetBoolean(2), r.GetBoolean(3),
                     r.GetInt32(4), TimeSpan.FromMilliseconds(r.GetInt64(5)), r.GetBoolean(6), N(r, 7) ?? 0));
-            var requests = Rows("SELECT seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken FROM requests", r => new OpenRequest(r.GetInt64(0),
+            var requests = Rows("SELECT r.seq, asker, r.about, pos, r.subject, r.deadline, holds, asking, lacking, taken, m.key IS NOT NULL "
+                + "FROM requests r JOIN messages m ON m.seq = r.seq", r => new OpenRequest(r.GetInt64(0),
                 N(r, 1), N(r, 2), r.GetInt64(3), r.GetString(4), Time(r.GetInt64(5)), N(r, 6), [.. JsonSerializer.Deserialize<long[][]>(r.GetString(7))!.Select(p => (p[0], p[1]))],
-                [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetInt64(9) != 0));
+                [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetBoolean(9), r.GetBoolean(10)));
             var takes = Rows("SELECT t.receipt, t.taker, t.grp, t.pos, t.seq, m.request, t.attempt, t.until, t.started "
                 + "FROM takes t JOIN messages m ON m.seq = t.seq",
-                r => new Take(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4), r.GetBoolean(5),
+                r => new Take(r.GetInt64(0), r.GetInt64(1), S(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetBoolean(5),
                     r.GetInt32(6), Time(r.GetInt64(7)), r.GetBoolean(8)));
             var rows = Rows("SELECT grp, pos, seq, attempts, retry FROM given_back", r => (r.GetString(0), r.GetInt64(1), new Row(r.GetInt64(2), (int)r.GetInt64(3), T(r, 4))));
             var admitted = Scalar("SELECT MIN(cursor) FROM groups") is long lowest ? Admitted(lowest) : [];
@@ -260,7 +265,6 @@ public sealed class SqliteStore : IStore
         long issued = 0;
         foreach (var take in changes.Taken)
         {
-            if (take.Group is null) continue;
             issued = Math.Max(issued, take.Receipt);
             Exec(tx, "INSERT INTO takes(receipt, grp, pos, seq, attempt, taker, until, started) "
                 + "VALUES ($receipt,$grp,$pos,$seq,$attempt,$taker,$until,$started)",
@@ -271,8 +275,10 @@ public sealed class SqliteStore : IStore
             Exec(tx, "INSERT OR REPLACE INTO meta(key, value) VALUES ('last_take', $n)", ("$n", issued));
         foreach (var receipt in changes.Started)
             Exec(tx, "UPDATE takes SET started=1 WHERE receipt=$receipt", ("$receipt", receipt));
+        foreach (var take in changes.Held)
+            Exec(tx, "UPDATE takes SET until=$until WHERE receipt=$receipt", ("$until", Ms(take.Until)), ("$receipt", take.Receipt));
         foreach (var take in changes.Untaken)
-            if (take.Group is not null) Exec(tx, "DELETE FROM takes WHERE receipt=$receipt", ("$receipt", take.Receipt));
+            Exec(tx, "DELETE FROM takes WHERE receipt=$receipt", ("$receipt", take.Receipt));
     }
 
     public Sent? Find(string key)

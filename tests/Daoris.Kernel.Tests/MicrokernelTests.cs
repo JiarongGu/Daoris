@@ -196,6 +196,34 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_resume_released_by_the_gate_returns_the_same_take_and_a_new_token_that_fires_on_withdrawal()
+    {
+        using var store = new SqliteStore(":memory:");
+        Message request;
+        Read original;
+        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        {
+            var (_, maker, reader) = await Callers(kernel);
+            request = Act(reader.Consumer) with { Key = "q" };
+            await maker.SendAdmittedAsync(request);
+            original = await Next(reader);
+        }
+        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = await Tester(next);
+        var worker = next.Attach(await Start(tester));
+        await tester.SendAdmittedAsync(request);
+        var seq = original.Message.Seq;
+        var resuming = worker.CallAsync(Verb(Kinds.TakeResume, new { seq }));
+        await tester.Acknowledge((await Next(tester)).Receipt, Said("once"));
+        var resumed = (await resuming.WaitAsync(Patience.Token)).Resumed!;
+        Assert.Equal((original.Message, original.Pos, original.Attempt), (resumed.Message, resumed.Pos, resumed.Attempt));
+        Assert.NotEqual(original.Receipt, resumed.Receipt);
+        Assert.False(resumed.Ended.IsCancellationRequested);
+        await tester.SendAdmittedAsync(Verb(Kinds.Withdraw, new { seq }));
+        await Fired(resumed.Ended);
+    }
+
+    [Fact]
     public async Task Every_caller_on_an_open_key_waits_for_one_answer_and_only_the_first_gets_the_attachment()
     {
         using var store = new SqliteStore(":memory:");
@@ -482,7 +510,8 @@ public sealed class MicrokernelTests
             var results = await Step(refuse);
             var kept = store.Load();
             Assert.Equal(last, kept.LastSeq);
-            Assert.False(Assert.Single(kept.Takes).Started);
+            Assert.Equal([again.Receipt, act.Receipt, note.Receipt], kept.Takes.Select(t => t.Receipt).Order());
+            Assert.False(kept.Takes.Single(t => t.Receipt == again.Receipt).Started);
             Assert.False(call.IsCompleted || work.IsCompleted);
             Assert.Equal(5, results.Length);
             var why = results[at];

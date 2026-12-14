@@ -3,7 +3,7 @@
 Design 64 extends the bus of [note 40](40-bus.md). When a parent asks a question, a restart must neither
 make a second agent work on it nor leave the parent waiting for an answer already given. The runtime
 commits each step in one unit. The question's key recovers a reply already in the record even if the
-parent has yet to write `session.answered` ([note 41](41-runtime.md)). Slice 6 covers requests still open.
+parent has yet to write `session.answered` ([note 41](41-runtime.md)). An open request keeps the same key.
 
 Once means **one committed handling per group**. Members of one taking group compete for one message.
 Every group subscribed to a broadcast gets its own reading. A watch takes nothing from any of them.
@@ -68,7 +68,7 @@ as needed. At open, a waiting message needs only a flag saying whether its key s
 The writer also sees keys used earlier in the batch. Undo releases those keys except the key of a
 refusal the record keeps. On a resend the gate judges the first message's stored kind, subject, `About`
 and attributes as sent by the consumer sending it now. An allow returns the first send's sequence and
-verdict. If the gate would ask, only the consumer that first sent the message gets that result. Its call
+verdict. If the gate would ask, the original sender or its permitted successor gets that result. Its call
 joins the wait while the message is held or the request is open, or returns the recorded ending.
 A resend appends nothing and raises no new ask. A denial, or an ask for any other consumer, returns a
 refusal with its reason and sequence zero. The consumer can send a new message under a new key.
@@ -90,15 +90,22 @@ waiting call sends the maker's `kernel.withdraw` through the gate. The last call
 to commit. If the write fails, the loop retries the cancellation at the retry tick and checks again
 whether the caller is still the maker's last. An answer committed first wins. A permitted withdrawal
 ends the request for everyone. The maker's first waiting call or ordinary read gets any live attachment.
-A caller can recover an ending committed just before it lost its connection. At an open a started take
-interrupts its request. Unstarted takes go back. A request left untaken ends with its maker.
+A caller can recover an ending committed just before it lost its connection. At open a keyed request
+survives its maker. Untaken role work waits under its original deadline. Untaken direct work ends
+with its reader. An explicit consumer end still closes the requests it made.
 
-A restarted session has a new consumer. In slice 6 a keyed request survives its maker at an open. The fact
+A restarted session has a new consumer. The fact
 naming the question and the send enter the record together, so the restarted session knows which key to
 send. The previous consumer still ends. When the session's next consumer rejoins the open request, the
 same step sets `Maker` to that consumer and extends the original sender's resend rule to it.
 Its lifetime and right to withdraw then govern the request, and the reply decision, notice and live
 attachment follow it. No second member of a role queue takes a new copy of the question.
+
+When the maker has gone, the resend must pass the gate for `kernel.request.rehome` to take over
+an open request or recover an asked result. The kernel makes this judgement inside the resend,
+without appending a verb. It supplies the original subject and sequence and the former maker's
+attributes under `msg.previous.*`. A refusal or an ask leaves the maker unchanged. An allowed
+resend while a maker lives joins the wait and leaves that maker in place.
 
 ## When work starts
 
@@ -121,13 +128,16 @@ Taking a request stops its deadline in either mode. The deadline holds again as 
 For outside work, check `Read.Started` on the take. If false, commit `unit.Start(read.Receipt, by: taker)`
 before dispatch, alone or with other members. `Start` returns a member index. On commit its result
 names the taken message's sequence and the take keeps its lease. A second start or a start after the
-request ended refuses the unit. Losing a started take interrupts it, including at an open in slice 3.
+request ended refuses the unit. Losing a started take interrupts it except for the hold at open.
 
-In slice 6 an open will hold a committed start for one lease. The session's next consumer will ask
-`kernel.take.resume {group, seq}` through the gate. Two taking groups may each hold the same broadcast.
-The group identifies which take to resume.
-It can then answer the original request. If nobody resumes the take in time, the kernel interrupts it
-as today. A started take of a message about one consumer also needs a row in the record for this to work.
+At open the kernel holds a committed start for one group lease. Direct takes also have rows in
+`takes`, with a null group, and use the opener's lease. Only a keyed request can survive its maker.
+A held take counts towards the group limit. Another open leaves its expiry unchanged.
+The session's next consumer calls `kernel.take.resume {group, seq}` through the gate. The group
+identifies the take when two groups hold the same broadcast. Omit it for a direct take. The gate
+gets the former taker's stored attributes under `msg.previous.*`. Success returns the same position
+and attempt with a fresh receipt, lease and token in `Answer.Resumed`. The consumer can then answer
+the original request. An unclaimed take interrupts at expiry. If the request ends first the hold goes too.
 
 In slice 4 a watch with a stored cursor commits its advance in the unit that handles the broadcast. A refusal
 leaves it at the previous position. A watch from the start still replays into memory on each declaration.

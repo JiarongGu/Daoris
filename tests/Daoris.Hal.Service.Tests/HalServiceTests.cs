@@ -594,9 +594,9 @@ public sealed class HalServiceTests
                 await read;   // Hal took it and acknowledged it
             }),
         };
-        Assert.Equal(new Dictionary<string, (int, int)>   // what is about a consumer is read in memory: a caller's reading of its answer writes nothing
+        Assert.Equal(new Dictionary<string, (int, int)>
         {
-            ["stat"] = (6, 3), ["write"] = (6, 3), ["start"] = (8, 4), ["lease"] = (8, 4), ["watch"] = (8, 4), ["end"] = (4, 3),
+            ["stat"] = (6, 3), ["write"] = (6, 3), ["start"] = (8, 6), ["lease"] = (8, 6), ["watch"] = (8, 6), ["end"] = (4, 3),
         }, each);
 
         var mix = await Cost(() =>

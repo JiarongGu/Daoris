@@ -46,17 +46,18 @@ kernel's verbs).
 The rows and commits of each act are a test's (section 9). An act answered, a stat or a whole write, is six rows (the
 ask and its decision, the take, the answer and its decision, the request's end) in three commits (the ask, Hal's read
 that takes it, the acknowledgement with its answer): the answer is its caller's call's, so nothing of it is read or
-written again (D26). A start and its end, a lease's life and a watch's life are each eight rows in four commits: the
-act's, then the event and its decision, which its reader reads in memory. A consumer's end is four rows (the verb, the
+written again (D26). A start and its end, a lease's life and a watch's life are each eight rows in six commits.
+After the act come the event and its decision, the direct take and its acknowledgement (D29).
+A consumer's end is four rows (the verb, the
 kernel's broadcast, and their decisions) in three commits up to Hal's acknowledgement of the broadcast: its take from
 `hal.ends` and that acknowledgement write a row of the group's table of takes and no message; renewing a lease writes
 nothing. A file's content and a program's bytes are never among them, though a start's environment is, in its act.
 Two numbers were measured once, on 2026-12-12, and no test pins them. A row is about 107 bytes on disk: a temporary
 case ran 1,000 stats of short paths through the service on a file, and the file's length once the record closed, over
 the rows written, gave it; a longer path makes the rows that name it longer. A mix of 100 stats, 10 writes and a start,
-eight at once, took 47 to 51 commits in six runs of the counts test, where one at a time takes 334; how many share a
-commit is the scheduling's. A busy agent-hour (18,000 reads, each an act answered as a stat is, 1,800 writes, 180
-starts) is then 120,240 rows, about 13 MB, in at most 60,120 commits. Five busy sessions write about 65 MB an hour before
+eight at once, took 47 to 51 commits in six runs before direct takes entered the record. Today one at a time takes 336.
+Scheduling determines how many share a commit. A busy agent-hour (18,000 reads, each an act answered as a stat is, 1,800 writes, 180
+starts) is then 120,240 rows, about 13 MB, in at most 60,480 commits. Five busy sessions write about 65 MB an hour before
 retention. The record's period segments and the retention service (record readers, this layer) bound it.
 
 ## Slices

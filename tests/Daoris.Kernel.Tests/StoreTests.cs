@@ -27,7 +27,7 @@ public sealed class StoreTests
         var ended = b.Send(b.Tester, Broadcast("note@1", "s6") with { Request = true, Deadline = b.Now.AddHours(1) }).Seq;
         b.Step(new Command.GiveBack(c, b.Take(c, allowed.Seq), b.Now.AddMinutes(1)));
         b.Take(c, taken.Seq);   // taking what is about c on the way
-        var working = b.Take(c, ended);
+        b.Take(c, ended);
         b.Send(b.Tester, Verb(Kinds.Withdraw, new { seq = ended }));   // its request ended, its take holds on until its taker settles it
         var about = b.Send(a, About(c, "note@1", "s7") with { Attrs = git });
 

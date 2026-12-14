@@ -81,6 +81,8 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
     watch would repeat history for the first. The service keeps the single-member rule.
 - `kernel.group.join {group, consumer}` and `kernel.group.leave {group, consumer}`: the one acting and the one joined
   may differ. Leaving stops new takes from the group; takes already held stay the taker's to acknowledge.
+- `kernel.take.resume {group, seq}` claims a take held at open. Omit the group for direct work.
+  The new receipt is in `Made`. A call also gets the original reading in `Answer.Resumed` with its new token.
 
 A consumer reads what is about it without joining anything: that is its default. The rest is the public area, read
 through the groups it joins; it may be in several. Members compete for a taking group's next message, with no
@@ -91,12 +93,15 @@ Hal service, configuration and the runtime) and gives the opener their ids in th
 consumer like any other; what enters there is judged root once, at the window's entry, outside the kernel (note 39).
 
 ## Where the gate sits
-A consumer appends and reads under one id, the one the kernel issued. The gate judges three things, by permission:
+A consumer appends and reads under one id, the one the kernel issued. Permissions govern these operations.
 - **appending**: whether a message may go onto the bus;
 - **subscribing**, which is joining a group: whether a consumer may read a kind. A join is judged over the group, the
   kinds it reads and the consumer joined, so a rule can say who may read what;
 - **taking**, and a watching group's read: allowed by the subscription the gate already judged, or because the message
-  is about the taker. No take is judged again, message by message.
+  is about the taker. Taking requires no further judgement.
+- **continuing after an open** requires permission to resume the take or become the maker of the
+  request. Both judgements expose the previous consumer's attributes as `msg.previous.<attr>`
+  ([note 43](43-once.md#one-key-for-the-life-of-a-request)).
 
 The kernel issued every id and judges every act, so it already holds what it needs to match an answer, a take or an
 acknowledgement to the right consumer, and nothing else is needed. The person: "权限有没有 和自己发出去的Id就能对上
@@ -135,8 +140,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   If the last take lapses at or past the deadline, the request times out before timers due at that instant fire.
 - **Withdrawal.** The maker withdraws its own request (`kernel.withdraw {seq}`). It ends, and the maker is told
   `kernel.ended`. [Note 43](43-once.md#one-key-for-the-life-of-a-request) says when cancelling a call withdraws it.
-- **The maker's end** ends every open request it made. Work that must outlive the one who put it on the bus (a task for
-  a role) is no request: it waits for its group, whoever made it.
+- **The maker's end** closes its requests except at kernel open, where a keyed request survives.
+  The permitted resend then changes the maker in the same step. An explicit end still closes the request.
 - **The taker learns it by its token.** When a taken request ends without its taker's answer (withdrawn, its maker
   ended, or another taker's ending came first), its take's token fires, so an act nobody waits for can stop. The kernel
   records `kernel.ended` about the taker, but no read takes that notice and no call ends with it: the token is the take's
@@ -184,12 +189,14 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **Before start.** The message goes back immediately at its original read position in that group alone.
   The next take counts another attempt and gets a fresh receipt. A reader that finishes in one unit
   needs no separate start. For outside work it commits `Start(receipt)` before dispatch.
-- **After start.** The take ends interrupted. Its group never takes the message again. Each other group
+- **At open** a group that starts at commit holds started work for one lease, counting it towards its limit.
+  The next consumer can resume the same attempt. Unclaimed work interrupts when the lease expires.
+- **Other losses after start** interrupt the take. Its group never takes the message again. Each other group
   keeps its own reading of a broadcast. A request still ends once, its maker told `kernel.interrupted`
   if it lives. The kernel appends `kernel.interrupted {re, group}` with no id for each interrupted take.
   Whoever reads that kind decides whether to put new work on the bus.
-- **What is about one consumer** is taken and acknowledged in memory, and its take holds a lease like any other: a
-  consumer does not outlive its run.
+- **What is about one consumer** starts at take. Unread messages go with that consumer.
+  The open holds a direct take for the opener's lease. Only keyed requests can outlive their maker.
 - **Borrowed.** Consumer robustness is a solved problem, and each move is a known one:
   - acknowledge is NATS JetStream's `Ack` and RabbitMQ's `basic.ack`;
   - give back with a time is JetStream's `Nak` with a delay and RabbitMQ's `basic.nack` with requeue;
@@ -250,9 +257,8 @@ for the patrolling agents to come.
 - **A take** writes the take and the cursor. The first take of a request records `started` if work
   starts at take, otherwise `taken`. A group that starts at take also records `started` when it joins
   only unstarted takes. A separate start updates its receipt's row and records `started` for a request.
-  **An acknowledgement** removes the take.
-  With an answer it adds the answer, its decision and the request's end. What is
-  about one consumer keeps its take in memory. Settling that take alone without an answer writes nothing.
+  **An acknowledgement** removes the take, including a direct take whose group is null.
+  With an answer it adds the answer, its decision and the request's end.
 - An act answered (a stat) is six message and decision rows, as note 38 measured, in three commits (the request,
   the take, the answer). The last commit replaces the open request with its ending. A broadcast read by one group is two rows in one
   commit, and its take and its acknowledgement a commit each, which group commit shares under load.
@@ -292,5 +298,5 @@ Each leaves the solution building and green, and deletes what it replaces (`AGEN
    observers, holders and the fallback go; the Hal service reads through its groups.
 6. A started take whose taker goes ends interrupted and announced, `kernel.interrupted {re, group}`,
    for policy to put on the bus again. [Note 43, slice 3](43-once.md#when-work-starts) adds the choice
-   to start at commit and return work lost before then.
+   to start at commit and return work lost before then. Slice 6 holds starts across an open for one lease.
 7. Later, when a patroller or the window's feed needs it: `kernel.look`.

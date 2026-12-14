@@ -178,21 +178,26 @@ public static partial class Core
         }
     }
 
-    /// <summary>The changes a run starts with: the kernel's broadcast (<see cref="Kinds.Opened"/>), so the record says where each run began; every take left in
-    /// the record abandoned, all at once, since every taker went with the kernel, and every request still taken (its take, of what was about its taker, kept
-    /// in memory only) interrupted, never run again: whoever carried it out reconciles; every consumer of the last run ended (it lived one run), the rules it
-    /// set, what it asked and the requests waiting for it ending with it; then one consumer made for each of the charter's members, in its order.</summary>
+    /// <summary>A committed start or a direct take can survive its taker for one lease. An already held take keeps its bound.</summary>
     public static Changes Open(State s, Charter charter, TimeSpan lease, DateTimeOffset now)
     {
         var x = new Changes();
+        Apply(s, charter, lease);
         Emit(s, x, new Message(Kinds.Opened, Itself), now);
-        const string why = "the kernel stopped while it was being carried out";
-        Abandon(s, x, [.. s.Takes.Values.OrderBy(t => t.Receipt)], why, now);
-        foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList()) Interrupt(s, x, r, now, why, []);
+        bool Lost(Take t) => !t.Started || t.Group is { } group && !s.Groups[group].StartAtCommit
+            || t.Request && s.Requests.GetValueOrDefault(t.Seq) is not { Keyed: true };
+        Abandon(s, x, [.. s.Takes.Values.Where(Lost).OrderBy(t => t.Receipt)], "the kernel stopped while it was being carried out", now);
+        foreach (var take in s.Takes.Values)
+            if (take.Request && !s.Requests.ContainsKey(take.Seq)) Untake(s, x, take);
+            else if (s.Live(take.Taker))
+            {
+                var held = take with { Until = now + Lease(s, take.Group) };
+                s.Takes = s.Takes.SetItem(take.Receipt, held);
+                x.Held.Add(held);
+            }
         foreach (var a in s.Consumers.Values.Where(a => a.Ended is null).OrderBy(a => a.Id).ToList())
             if (s.Live(a.Id)) End(s, x, a.Id, null, now);
         foreach (var attrs in charter.Members) Put(s, x, new Consumer(++s.LastConsumer, null, attrs, now));
-        Apply(s, charter, lease);
         return x;
     }
 
@@ -215,20 +220,41 @@ public static partial class Core
         if (m.Key is { } key && s.Keys.TryGetValue(key, out var earlier))
         {
             if (Shape(m, now, resend: true) is { } error) return new Sent(0, Verdict.Denied, error);
-            var decision = Judge(s, earlier.First with { From = from }, now);
-            return decision.Judged switch
-            {
-                Judged.Allowed => earlier.Result,
-                Judged.Asked when from == earlier.First.From => earlier.Result,
-                Judged.Asked => new Sent(0, Verdict.Denied, "A resend cannot wait for approval. Send a new message with a new key."),
-                _ => new Sent(0, Verdict.Denied, Why(decision)),
-            };
+            return Resend(s, x, from, earlier.First, earlier.Result, now);
         }
         var wrong = Shape(m, now);
         // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record
         var st = Record(s, x, from, wrong is not null ? new Message(m.Kind ?? "", m.Subject ?? "") { About = m.About, Key = m.Key } : m, now);
         var sent = wrong is null ? Admit(s, x, st, send.Attached, now) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         return Remember(s, st, sent);
+    }
+
+    static Sent Resend(State s, Changes x, long from, Stored first, Sent result, DateTimeOffset now)
+    {
+        var decision = Judge(s, first with { From = from }, now);
+        if (decision.Judged == Judged.Denied) return new(0, Verdict.Denied, Why(decision));
+        var open = s.Requests.GetValueOrDefault(first.Seq);
+        var maker = open?.Maker ?? first.From!.Value;
+        if (maker == from || decision.Judged == Judged.Allowed && (open is null || s.Live(maker))) return result;
+        if (!s.Live(maker) && first.Message.Request)
+        {
+            var rehome = new Message(Kinds.RequestRehome, first.Message.Subject) { Attrs = Previous(s, maker).With("seq", first.Seq) };
+            var permission = Judge(s, new Stored(0, from, now, rehome), now);
+            if (permission.Judged == Judged.Denied) return new(0, Verdict.Denied, Why(permission));
+            if (permission.Judged == Judged.Allowed)
+            {
+                if (open is not null) Keep(s, x, open with { Maker = from });
+                return result;
+            }
+        }
+        return new(0, Verdict.Denied, "A resend cannot wait for approval. Send a new message with a new key.");
+    }
+
+    static Attrs Previous(State s, long id)
+    {
+        var attrs = Attrs.None;
+        foreach (var (key, value) in s.Consumers[id].Attrs.All) attrs = attrs.With($"previous.{key}", value);
+        return attrs.With("previous.id", id);
     }
 
     static Sent Remember(State s, Stored st, Sent sent)
@@ -358,6 +384,11 @@ public static partial class Core
     static Attrs Facts(State s, Message m)
     {
         if (!Kinds.Verbs.Contains(m.Kind) || Body(m) is not { } body) return m.Attrs;
+        if (m.Kind == Kinds.TakeResume && HeldTake(s, body) is { } held)
+        {
+            var facts = Previous(s, held.Taker).With("seq", held.Seq);
+            return held.Group is { } nameOfGroup ? facts.With("group", nameOfGroup) : facts;
+        }
         var attrs = m.Attrs;
         foreach (var (name, node) in body)
             attrs = node switch
@@ -415,9 +446,8 @@ public static partial class Core
         foreach (var at in readers) Put(s, x, at, pos, new Row(st.Seq));
         if (m.Request)
         {
-            var open = new OpenRequest(st.Seq, st.From, m.About, pos, m.Subject, m.Deadline!.Value, ask is null ? null : m.Re, ask?.Rules ?? [], ask?.Lacking ?? []);
-            s.Requests = s.Requests.Add(st.Seq, open);
-            x.Opened.Add(open);
+            Keep(s, x, new OpenRequest(st.Seq, st.From, m.About, pos, m.Subject, m.Deadline!.Value, ask is null ? null : m.Re,
+                ask?.Rules ?? [], ask?.Lacking ?? [], Keyed: m.Key is not null));
         }
         return Fact(x, st.Seq, now, outcome, Verdict.Admitted, by, pos: pos);
     }
@@ -463,7 +493,12 @@ public static partial class Core
                 foreach (var caller in callers) x.Answers.Add((caller, answer));
             }
         }
-        if (maker is not { } id || !s.Live(id)) return;
+        if (maker is not { } id) return;
+        if (!s.Live(id))
+        {
+            if (answer.Reply is { } reply) Fact(x, reply.Seq, now, "allowed", Verdict.Admitted);
+            return;
+        }
         var st = answer.Reply ?? Record(s, x, null, new Message(answer.Word!, subject) { About = id, Re = answer.Seq, Text = answer.Reason }, now);
         if (callers?.Contains(id) == true) Fact(x, st.Seq, now, "allowed", Verdict.Admitted);
         else Route(s, x, st, [], now, "allowed");
@@ -632,8 +667,10 @@ public static partial class Core
         foreach (var take in s.Takes.Values.Where(t => t.Seq == seq && t.Receipt != answered).OrderBy(t => t.Receipt).ToList())
         {
             x.Fired.Add(take.Receipt);
-            if (going?.Any(t => t.Receipt == take.Receipt) != true && s.Live(take.Taker))
+            if (going?.Any(t => t.Receipt == take.Receipt) == true) continue;
+            if (s.Live(take.Taker))
                 Fact(x, Record(s, x, null, new Message(Kinds.Ended, r.Subject) { About = take.Taker, Re = seq }, now).Seq, now, "allowed", Verdict.Admitted);
+            else Untake(s, x, take);
         }
         Tell(s, x, new Answer(seq, reply, reply is null ? word : null, null, null), r.Maker, r.Subject, now, recordEnding: true);
     }
@@ -720,18 +757,22 @@ public static partial class Core
         return take;
     }
 
-    /// <summary>Record when a request first becomes taken or loses its last take.</summary>
-    static void Mark(State s, Changes x, OpenRequest r, DateTimeOffset now, string outcome)
+    static void Keep(State s, Changes x, OpenRequest r)
     {
         s.Requests = s.Requests.SetItem(r.Seq, r);
         x.Opened.Add(r);
+    }
+
+    static void Mark(State s, Changes x, OpenRequest r, DateTimeOffset now, string outcome)
+    {
+        Keep(s, x, r);
         Fact(x, r.Seq, now, outcome, Verdict.Admitted);
     }
 
     static readonly Sent Stale = new(0, Verdict.Denied, "not a take this consumer holds");
 
     /// <summary>The take a receipt names, where it is the consumer's: any other changes nothing.</summary>
-    static Take? Current(State s, long consumer, long receipt) => s.Takes.TryGetValue(receipt, out var t) && t.Taker == consumer ? t : null;
+    static Take? Current(State s, long consumer, long receipt) => s.Takes.TryGetValue(receipt, out var t) && t.Taker == consumer && s.Live(consumer) ? t : null;
 
     static Sent StartTake(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
     {
@@ -796,10 +837,12 @@ public static partial class Core
             Mark(s, x, request with { Taken = false }, now, "given_back");
     }
 
+    static TimeSpan Lease(State s, string? group) => group is null ? s.Lease : s.Groups[group].Lease;
+
     static Sent Renew(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
     {
         if (Current(s, consumer, receipt) is not { } take) return Stale;
-        s.Takes = s.Takes.SetItem(receipt, take with { Until = now + (take.Group is { } g ? s.Groups[g].Lease : s.Lease) });   // in memory only: a renewal writes nothing
+        s.Takes = s.Takes.SetItem(receipt, take with { Until = now + Lease(s, take.Group) });   // in memory only: a renewal writes nothing
         return new Sent(take.Seq, Verdict.Admitted);
     }
 

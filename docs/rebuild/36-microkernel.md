@@ -24,8 +24,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 ## The kernel
 - **Consumers** (`Identity.cs`, D26) have an id the kernel issues from a durable counter, never chosen and never
   reused, a parent and attributes, and no name. A new consumer (`kernel.consumer.open`) is its opener's child, at most
-  32 levels deep. A consumer lives one run: each open ends every consumer of the last, what it asked or left waiting (a
-  held message, a timer), the requests about it and what was about it ending with it, then makes one consumer for each
+  32 levels deep. A consumer lives one run. Each open ends the previous consumers, their held messages,
+  timers and unkeyed requests. A keyed request survives its maker at open. A direct request still needs
+  a take to survive the loss of its reader. The open then makes one consumer for each
   member of the charter, which lists them by their attributes, and gives the opener their ids in its order
   (`Microkernel.Members`).
   The opener attaches a live consumer's handle by its id (`Microkernel.Attach`; an id never issued, or a consumer
@@ -61,9 +62,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - make a group (`kernel.group.create`), and join a consumer to it or let it leave (`join`, `leave`), each judged.
     The gate reads the declaration's fields, including `kinds`, `watches`, `fromStart` and `startAtCommit`, and a join's group, its
     kinds and the consumer joined;
-  - withdraw what a sender left waiting.
+  - resume a held take by group and sequence, or withdraw what a sender left waiting.
 - **Waiting** (`Core.cs`): a request ends once: by a taker's answer, by its maker's withdrawal (`kernel.withdraw`), with
-  its maker, with the consumer it is about, `unread` at once where no taking group reads it, at its deadline if untaken,
+  its maker or the consumer it is about (with the exceptions at open above), `unread` at once where no taking group reads it, at its deadline if untaken,
   or interrupted when a started take loses its taker. An interruption tells the maker `kernel.interrupted`.
   A deadline is a take-by time (D26). Any take stops it, even before work starts. A give-back restores it
   once no take holds the request (two taking groups may each hold one). A request that ends is in no
@@ -94,12 +95,11 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   (`decisions.pos`). For groups with a stored cursor the open rebuilds the rows after it, beside the takes (`takes`)
   and what the group gave back (`given_back`). A `fromStart` watch keeps its cursor in memory. At each declaration
   its reader waits until the loop commits the batch and rebuilds the watch's rows from the start, so even a broadcast
-  in that batch follows the earlier ones. What is about a consumer stays in memory, since it lives one run.
+  in that batch follows the earlier ones. Unread rows about a consumer stay in memory.
   A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
-  once the take and the group's cursor are in the record: the message, its read position, its receipt (a take id, unique to the take:
-  across runs for a group's takes, which the record keeps; within the run for what is about one consumer, since its
-  consumer lives one run), the how-many-th read it is, what its sender attached, whether it is the take of a request
+  once the take and any group cursor are in the record. It gives the message, its read position, group if any,
+  receipt (unique across runs), the how-many-th read it is, what its sender attached, whether it is the take of a request
   (`Read.Request`; a watching group's read, which takes nothing and has no receipt, is not), and for that take a token.
   A taking group's limit counts both outstanding takes and given-back messages. A take still counts if
   its request ends first. At a limit of one a message given back holds the group until its time. The
@@ -117,7 +117,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   The taker goes when its lease lapses, its handle detaches, its consumer ends or the kernel opens with
   the take in the record. An unstarted take goes back at once to its own group at the same read position.
   Its old receipt expires and its request token fires. The next take gets a new receipt and counts another
-  attempt. A started take, including one about a single consumer, ends interrupted. Its group never reads
+  attempt. A started take ends interrupted except at open, which holds committed starts and direct
+  takes for one lease while their work is still open ([note 43](43-once.md#when-work-starts)).
+  A permitted `kernel.take.resume` call gets a fresh receipt and token for that work. Its group never reads
   it again. A request ends interrupted and anything else has a decision saying `interrupted` that names the
   group in its reason. The kernel gathers takes lost together before ending a request and announces each
   interrupted take with a `kernel.interrupted` broadcast naming the message in `re` and the group in `group`.
@@ -145,9 +147,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   answer), and the notice of it is the take's, no read's and no call's: a caller that took its own broadcast in one
   group, answered by another group, has its call end with that answer. An answer already written wins over
   [a caller's cancellation](43-once.md#one-key-for-the-life-of-a-request).
-  Calls and takes are the run's: a handle detaching, its consumer ending or the kernel stopping ends its calls
-  interrupted and fires its takes' tokens. A new consumer can call with the key after a restart to recover the
-  recorded ending. A handle detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it
+  The live waits belong to the run. A handle detaching, its consumer ending or the kernel stopping ends its calls
+  interrupted and fires its takes' tokens. A new consumer can call with the key after a restart to take over
+  as maker through the gate or recover the recorded ending. A handle detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it
   detached) in its next batch, and again until a batch with it is written, so an answer that comes after is its
   consumer's next handle's to read; its leave is queued before its consumer may attach another, so the cut holds nothing
   of the next handle's. A call whose request is interrupted ends `kernel.interrupted`. For each committed batch the

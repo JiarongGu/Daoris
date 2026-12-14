@@ -306,6 +306,23 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void An_interruption_at_open_leaves_no_hold_in_another_group_for_the_ended_request()
+    {
+        var b = new Bench();
+        foreach (var name in new[] { "a", "b" })
+        {
+            b.Group(name, ["work.*"], startAtCommit: name == "a");
+            b.Join(name, b.Tester);
+        }
+        var seq = b.Send(b.Tester, Request(Broadcast("work.review@1"), b.Now.AddHours(1)) with { Key = "q" }).Seq;
+        b.Step(new Command.Start(b.Tester, b.Read(b.Tester)!.Receipt));
+        b.Read(b.Tester);
+        b.Reopen();
+        Assert.Equal(Kinds.Interrupted, b.All.Closed[seq].Word);
+        Assert.Empty(b.S.Takes);
+    }
+
+    [Fact]
     public void An_untaken_keyed_request_survives_an_open_but_ends_with_its_new_maker()
     {
         var b = new Bench();

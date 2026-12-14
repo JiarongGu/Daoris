@@ -334,14 +334,20 @@ public sealed class Microkernel : IAsyncDisposable
                         else if (o.CaughtUp) reads.Add((r.Reader, null, default));
                         else waits.Park(r.Handle, r.Reader);
                     }
-                waits.Woke(changes, attachments);
+                var resumed = new Dictionary<(long, long), Read>();
+                foreach (var (verb, take) in changes.Resumed)
+                    if (handles.FirstOrDefault(h => h.Consumer == take.Taker) is { } owner)
+                        resumed.Add((owner.Consumer, verb), Reading(take, waits.Took(owner, take)));
+                Answer Complete(long consumer, Answer answer) => resumed.TryGetValue((consumer, answer.Seq), out var read)
+                    ? answer with { Resumed = read } : answer;
+                waits.Woke(changes, attachments, Complete);
                 if (batch is [Work.Cancel cancel]) waits.Cancel(state, cancel.Caller, cancel.Seq);
                 foreach (var (w, o) in stepped)
                     if (w is Work.Do d)
                     {
                         if (d.Caller is { } caller)
                         {
-                            if (o.Answered is { } answer) caller.Finish(answer);
+                            if (o.Answered is { } answer) caller.Finish(Complete(caller.Handle.Consumer, answer));
                             else caller.Arm(Cancel, o.Sent!.Seq);
                         }
                         d.Done?.TrySetResult(o.Sent);
@@ -349,8 +355,7 @@ public sealed class Microkernel : IAsyncDisposable
                 if (batch is [Work.Commit unit]) unit.Finish();
                 if (state.Replaying.Count > 0) Replay(state, store);
                 foreach (var (r, take, ended) in reads)
-                    r.Done.TrySetResult(take is { } t ? new Read(store.Get(t.Seq)!, t.Pos, t.Receipt, t.Attempt,
-                        attachments.ForRead(t.Receipt), t.Request, ended, t.Started) : null);
+                    r.Done.TrySetResult(take is { } t ? Reading(t, ended) : null);
                 if (retryAt is not null && batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null }))
                 {
                     retryAt = null;
@@ -370,6 +375,9 @@ public sealed class Microkernel : IAsyncDisposable
             }
         }
     }
+
+    Read Reading(Take take, CancellationToken ended) => new(store.Get(take.Seq)!, take.Pos, take.Receipt, take.Attempt,
+        attachments.ForRead(take.Receipt), take.Request, ended, take.Started, take.Group);
 
     /// <summary>The batch is in the record, so its broadcasts follow the earlier ones in the same reading.</summary>
     internal static void Replay(State state, IStore store)

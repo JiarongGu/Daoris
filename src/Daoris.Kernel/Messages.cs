@@ -46,19 +46,24 @@ public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long
 /// Only a request's take has an Ended token. It fires if the take is lost or the request ends without this reader's answer.
 /// The reader owns the attachment unless it gives the take back. In a group that starts at commit the reader only borrows it
 /// until start or acknowledgement commits. On loss before start the next reader gets it and the stale reader must never dispose it.</summary>
-public sealed record Read(Stored Message, long Pos, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended, bool Started);
+public sealed record Read(Stored Message, long Pos, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended, bool Started,
+    string? Group = null);
 
 /// <summary>What a call came to: its send's seq, and the answer with what its taker attached, or else the kernel's word (a notice's kind; none where a
 /// message that is no request went at once) and why where the kernel said; and what a kernel verb made, carried out at once or released by its ask. A call
 /// on a message that asks nothing and is scheduled for later (a timer) answers at once, and a later refusal of it is the caller's to read.</summary>
-public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reason, IDisposable? Attachment, long? Made = null);
+public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reason, IDisposable? Attachment, long? Made = null)
+{
+    public Read? Resumed { get; init; }
+}
 
 /// <summary>The kernel's own kinds: its verbs (its acts, which it carries out), its notices (about one consumer), its ask and its broadcasts.</summary>
 public static class Kinds
 {
     public const string ConsumerOpen = "kernel.consumer.open", ConsumerEnd = "kernel.consumer.end", ConsumerAttrs = "kernel.consumer.attrs",
         ConditionRegister = "kernel.condition.register", ConditionRetire = "kernel.condition.retire", GroupCreate = "kernel.group.create",
-        GroupJoin = "kernel.group.join", GroupLeave = "kernel.group.leave", Withdraw = "kernel.withdraw";
+        GroupJoin = "kernel.group.join", GroupLeave = "kernel.group.leave", Withdraw = "kernel.withdraw", TakeResume = "kernel.take.resume";
+    public const string RequestRehome = "kernel.request.rehome";
     /// <summary>An ask: the kernel's request for a held message, read by a taking group that reads its kind, whose taker acknowledges it with an answer whose
     /// `answer` attribute is `refuse`, `once` or `always`.</summary>
     public const string Ask = "gate.ask", Released = "kernel.released", Refused = "kernel.refused", TimedOut = "kernel.timed_out",
@@ -73,5 +78,5 @@ public static class Kinds
     public const string ConsumerEnded = "kernel.consumer.ended";
 
     public static readonly IReadOnlySet<string> Verbs = new HashSet<string>(StringComparer.Ordinal)
-        { ConsumerOpen, ConsumerEnd, ConsumerAttrs, ConditionRegister, ConditionRetire, GroupCreate, GroupJoin, GroupLeave, Withdraw };
+        { ConsumerOpen, ConsumerEnd, ConsumerAttrs, ConditionRegister, ConditionRetire, GroupCreate, GroupJoin, GroupLeave, Withdraw, TakeResume };
 }

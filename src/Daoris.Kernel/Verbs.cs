@@ -29,6 +29,7 @@ public static partial class Core
             Kinds.GroupCreate => Create(s, x, body),
             Kinds.GroupJoin => Join(s, body, joins: true),
             Kinds.GroupLeave => Join(s, body, joins: false),
+            Kinds.TakeResume => Resume(s, x, from, st.Seq, body, now),
             _ => Withdraw(s, x, from, body, now),
         };
         return wrong is null ? Fact(x, st.Seq, now, outcome, Verdict.Admitted, by, made: made) : Fact(x, st.Seq, now, "denied", Verdict.Denied, by, reason: wrong);
@@ -68,11 +69,13 @@ public static partial class Core
                 s.RemoveCaller(seq, caller);
                 x.Answers.Add((caller, new Answer(seq, null, Kinds.Interrupted, "its consumer ended", null)));
             }
-        Abandon(s, x, [.. s.Takes.Values.Where(t => going.Contains(t.Taker)).OrderBy(t => t.Receipt)], $"its taker ended with consumer {id}", now);
+        if (reason is not null)
+            Abandon(s, x, [.. s.Takes.Values.Where(t => going.Contains(t.Taker)).OrderBy(t => t.Receipt)], $"its taker ended with consumer {id}", now);
         foreach (var gone in going)
         {
             foreach (var rule in s.Conditions.All.Where(c => c.SetBy == gone)) Remove(s, x, rule.Id, now);
-            foreach (var r in s.Requests.Values.Where(r => r.About == gone || r.Maker == gone).OrderBy(r => r.Seq).ToList())
+            foreach (var r in s.Requests.Values.Where(r => r.About == gone && (reason is not null || !r.Taken)
+                || r.Maker == gone && (reason is not null || !r.Keyed)).OrderBy(r => r.Seq).ToList())
                 Close(s, x, r.Seq, now);
             s.Readings = s.Readings.Remove(new Reading(null, gone));
             s.Joined = s.Joined.Remove(gone);
@@ -187,6 +190,25 @@ public static partial class Core
         var mine = s.Joined.GetValueOrDefault(id) ?? [];
         s.Joined = s.Joined.SetItem(id, joins ? mine.Add(name) : mine.Remove(name));
         return (null, null);
+    }
+
+    static Take? HeldTake(State s, JsonObject body)
+    {
+        if (Number(body, "seq") is not { } seq) return null;
+        var group = Text(body, "group");
+        if (body["group"] is not null && group is null) return null;
+        return s.Takes.Values.FirstOrDefault(t => t.Seq == seq && t.Group == group && !s.Live(t.Taker));
+    }
+
+    static (long?, string?) Resume(State s, Changes x, long from, long verb, JsonObject body, DateTimeOffset now)
+    {
+        if (HeldTake(s, body) is not { } held) return (null, "no such take is held for resume");
+        Untake(s, x, held);
+        var take = held with { Taker = from, Receipt = ++s.LastTake, Until = now + Lease(s, held.Group) };
+        s.Takes = s.Takes.Add(take.Receipt, take);
+        x.Taken.Add(take);
+        x.Resumed.Add(verb, take);
+        return (take.Receipt, null);
     }
 
     /// <summary>A sender withdraws what it left waiting (a request it asked, taken or not, a message held by its ask, a timer) and is told it ended, which ends
