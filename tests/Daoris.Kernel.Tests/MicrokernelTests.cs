@@ -105,6 +105,111 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_keyed_call_after_an_open_returns_the_linked_answer_among_messages_with_the_same_about_and_re()
+    {
+        using var store = new SqliteStore(":memory:");
+        Message request;
+        Answer first;
+        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        {
+            var (_, maker, reader) = await Callers(kernel);
+            request = Act(reader.Consumer) with { Key = "question" };
+            var call = maker.CallAsync(request);
+            var take = await Next(reader);
+            var other = Answered("ordinary") with { About = maker.Consumer, Re = take.Message.Seq };
+            await reader.SendAdmittedAsync(other).WaitAsync(Patience.Token);
+            var reply = await reader.Acknowledge(take.Receipt, Answered("answer")).WaitAsync(Patience.Token);
+            await reader.SendAdmittedAsync(other).WaitAsync(Patience.Token);
+            first = await call.WaitAsync(Patience.Token);
+            Assert.Equal(reply.Seq, first.Reply!.Seq);
+        }
+        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var before = store.Load().LastSeq;
+        var answer = await next.Attach(next.Members[0]).CallAsync(request).WaitAsync(Patience.Token);
+        Assert.Equal((first.Seq, first.Reply.Seq, "answer"), (answer.Seq, answer.Reply?.Seq, answer.Reply?.Message.Body));
+        Assert.Equal(before, store.Load().LastSeq);
+    }
+
+    [Theory]
+    [InlineData(Kinds.Ended)]
+    [InlineData(Kinds.TimedOut)]
+    [InlineData(Kinds.Interrupted)]
+    [InlineData(Kinds.Refused)]
+    public async Task A_keyed_request_after_an_open_returns_the_recorded_word_even_without_an_original_call(string word)
+    {
+        using var store = new SqliteStore(":memory:");
+        Message request;
+        Sent sent;
+        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        {
+            var (tester, maker, reader) = await Callers(kernel);
+            request = Act(reader.Consumer) with { Key = "question", Deadline = clock.Now.AddSeconds(10) };
+            if (word == Kinds.Refused) request = request with { Kind = "held@1" };
+            sent = await maker.SendAsync(request).WaitAsync(Patience.Token);
+            if (word == Kinds.Interrupted) await Next(reader);
+            if (word == Kinds.Refused)
+                await tester.Acknowledge((await Next(tester)).Receipt, Said("refuse") with { Text = "declined" }).WaitAsync(Patience.Token);
+            if (word == Kinds.TimedOut)
+            {
+                clock.Now = request.Deadline!.Value;
+                Assert.Equal(word, (await Next(maker)).Message.Message.Kind);
+            }
+        }
+        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var before = store.Load().LastSeq;
+        var answer = await next.Attach(next.Members[0]).CallAsync(request).WaitAsync(Patience.Token);
+        Assert.Equal(new Answer(sent.Seq, null, word, word == Kinds.Refused ? "declined" : null, null), answer);
+        Assert.Equal(before, store.Load().LastSeq);
+    }
+
+    [Fact]
+    public async Task Every_caller_on_an_open_key_waits_for_one_answer_and_only_the_first_gets_the_attachment()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, maker, reader) = await Callers(kernel);
+        var request = Act(reader.Consumer) with { Key = "question" };
+        var first = maker.CallAsync(request);
+        var take = await Next(reader);
+        using var unit = maker.BeginUnit();
+        var again = unit.Call(request);
+        var other = unit.Call(request, tester);
+        var results = await unit.CommitAsync().WaitAsync(Patience.Token);
+        Assert.All(results, sent => Assert.Equal(take.Message.Seq, sent.Seq));
+        Assert.False(again.Answer.IsCompleted);
+        using var item = new Probe();
+        var reply = await reader.Acknowledge(take.Receipt, Answered(), item).WaitAsync(Patience.Token);
+        var answers = await Task.WhenAll(first, again.Answer, other.Answer).WaitAsync(Patience.Token);
+        Assert.All(answers, answer => Assert.Equal(reply.Seq, answer.Reply?.Seq));
+        Assert.Same(item, answers[0].Attachment);
+        Assert.Single(answers, a => a.Attachment is not null);
+        await Nothing(tester, reader);
+        await Nothing(tester, maker);
+    }
+
+    [Fact]
+    public async Task A_key_ends_inside_the_answering_unit_and_reopens_on_undo()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (_, maker, reader) = await Callers(kernel);
+        var request = Act(reader.Consumer) with { Key = "question" };
+        var sent = await maker.SendAdmittedAsync(request).WaitAsync(Patience.Token);
+        var take = await Next(reader);
+        foreach (var refuse in new[] { true, false })
+        {
+            using var unit = reader.BeginUnit();
+            var reply = unit.Acknowledge(take.Receipt, Answered());
+            var again = unit.Call(request, maker);
+            if (refuse) unit.Acknowledge(0);
+            var results = await unit.CommitAsync().WaitAsync(Patience.Token);
+            var answer = await again.Answer.WaitAsync(Patience.Token);
+            if (refuse) Assert.Equal(Kinds.Refused, answer.Word);
+            else Assert.Equal((sent.Seq, results[reply].Seq), (answer.Seq, answer.Reply?.Seq));
+        }
+    }
+
+    [Fact]
     public async Task A_refused_unit_needs_no_reload_and_keeps_the_earlier_approval_of_a_message_held_again()
     {
         using var inner = new SqliteStore(":memory:");
