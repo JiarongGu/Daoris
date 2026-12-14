@@ -327,6 +327,32 @@ public sealed class MachineTests
     }
 
     [Theory]
+    [InlineData("unknown", 15)]
+    [InlineData("unknown unknown", 30)]
+    [InlineData("unknown unknown unknown", 60)]
+    [InlineData("unknown unknown unknown unknown", 120)]
+    [InlineData("unknown unknown unknown unknown unknown", 240)]
+    [InlineData("unknown unknown unknown unknown unknown unknown", 240)]
+    public void The_limit_delay_counts_failed_probes(string limits, int minutes)
+    {
+        var s = new Session("s") { State = Working, Resident = true, Run = 1, Turn = 1, Turning = true };
+        var now = DateTimeOffset.UnixEpoch;
+        var reports = limits.Split(' ');
+        foreach (var report in reports)
+        {
+            if (s.Wait is { } wait)
+            {
+                now = wait.Next;
+                var entry = new Entry(s.Entries.Count + 1, Entry.Reset, "continue");
+                s = Session.Fold(s, new SessionFact.Entered("s", entry));
+                s = Session.Fold(s, new SessionFact.TurnStarted("s", s.Run, s.Turn + 1, entry.N)) with { State = Working };
+            }
+            s = Machine.On(s, null, new Input.FromRun(s.Run, s.EndTurn("limited"), now)).After(s);
+        }
+        Assert.Equal((reports.Length, true, now.AddMinutes(minutes)), (s.Wait!.Attempt, s.Wait.Probe, s.Wait.Next));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData(Entry.Message)]
     [InlineData(Entry.Reset)]

@@ -296,30 +296,26 @@ public sealed class WaitTests
     }
 
     [Fact]
-    public async Task Each_unknown_limit_buys_one_probe_at_the_next_backoff_even_when_the_provider_exits()
+    public async Task An_unknown_limit_wakes_once_at_the_recorded_probe_even_when_the_provider_exits()
     {
         await using var rig = await Rig.Open(drivers: builder);
         var (id, _) = await rig.Start("build");
-        var start = await rig.Ran(id, 1);
-        foreach (var (i, minutes) in new[] { 15, 30, 60, 120, 240, 240 }.Index())
-        {
-            builder.Current.Report(new Report.LimitHit("day"));
-            builder.Current.Report(new Report.TurnEnded("limited"));
-            builder.Current.Report(new Report.RunEnded("exit", 1));
-            await rig.Until(m => m.Seq > start.Seq && Rig.Written(RunClosed, id)(m));
-            var record = rig.Record();
-            Assert.DoesNotContain(record, Rig.Written(Closed, id).Invoke);
-            var wait = Rig.Body(Assert.Single(record, m => m.Seq > start.Seq && m.Message.Kind == Waiting));
-            Assert.Equal((i + 1, true, "day"), (wait["attempt"]!.GetValue<int>(), wait["probe"]!.GetValue<bool>(), wait["account"]!.ToString()));
-            var due = start.At.AddMinutes(minutes);
-            Assert.Equal(due, Assert.Single(record, m => m.Seq > start.Seq && m.Message.Kind == Reset).Message.Due);
-            rig.Clock.Now = due.AddTicks(-1);
-            await rig.Call(Context, id);
-            Assert.Equal(i + 1, builder.Turns.Count);
-            rig.Clock.Now = due;
-            start = await rig.Ran(id, i + 2);
-            Assert.Equal((due, Entry.Reset), (start.At, builder.Turns.Last().Input.Kind));
-        }
+        await rig.Ran(id, 1);
+        builder.Current.Report(new Report.LimitHit("day"));
+        builder.Current.Report(new Report.TurnEnded("limited"));
+        builder.Current.Report(new Report.RunEnded("exit", 1));
+        await rig.Until(Rig.Written(RunClosed, id));
+        var record = rig.Record();
+        Assert.DoesNotContain(record, Rig.Written(Closed, id).Invoke);
+        var wait = Rig.Body(Assert.Single(record, Rig.Written(Waiting, id).Invoke));
+        Assert.Equal((1, true, "day"), (wait["attempt"]!.GetValue<int>(), wait["probe"]!.GetValue<bool>(), wait["account"]!.ToString()));
+        var due = wait["next"]!.GetValue<DateTimeOffset>();
+        Assert.Equal(due, Assert.Single(record, Rig.Written(Reset, id).Invoke).Message.Due);
+        rig.Clock.Now = due.AddTicks(-1);
+        await rig.Call(Context, id);
+        Assert.Single(builder.Turns);
+        rig.Clock.Now = due;
+        Assert.Equal((due, Entry.Reset), ((await rig.Ran(id, 2)).At, builder.Turns.Last().Input.Kind));
     }
 
     [Fact]
