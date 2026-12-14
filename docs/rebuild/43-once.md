@@ -141,7 +141,8 @@ A held take counts towards the group limit. Another open leaves its expiry uncha
 The session's next consumer calls `kernel.take.resume {group, seq}` through the gate. The group
 identifies the take when two groups hold the same broadcast. Omit it for a direct take. The gate
 gets the former taker's stored attributes under `msg.previous.*`. Success returns the same position
-and attempt with a fresh receipt, lease and token in `Answer.Resumed`. The consumer can then answer
+and attempt with a fresh receipt, lease and token in `Answer.Resumed` on the calling handle.
+A replacement handle cannot inherit a pending call's token. The consumer can then answer
 the original request. A direct resume also moves the open request's reader, so a give-back and
 the request's end use the same queue. An unclaimed take interrupts at expiry. If the request ends first the hold goes too.
 When the hold goes, the kernel ends any resume still awaiting approval for that take and closes its ask.

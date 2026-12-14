@@ -195,10 +195,13 @@ public sealed class MicrokernelTests
         Assert.Empty(store.Load().Takes);
     }
 
-    [Fact]
-    public async Task A_resume_released_by_the_gate_returns_the_same_take_and_a_new_token_that_fires_on_withdrawal()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_resume_released_by_the_gate_reads_the_take_and_binds_its_token_only_for_the_calling_handle(bool replace)
     {
-        using var store = new SqliteStore(":memory:");
+        using var record = new SqliteStore(":memory:");
+        using var store = new Refusing(record);
         Message request;
         Read original;
         await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
@@ -214,7 +217,19 @@ public sealed class MicrokernelTests
         await tester.SendAdmittedAsync(request);
         var seq = original.Message.Seq;
         var resuming = worker.CallAsync(Verb(Kinds.TakeResume, new { seq }));
-        await tester.Acknowledge((await Next(tester)).Receipt, Said("once"));
+        var approval = await Next(tester);
+        if (replace)
+        {
+            await worker.DisposeAsync();
+            await using var replacement = next.Attach(worker.Consumer);
+            Assert.Equal(Kinds.Interrupted, (await resuming.WaitAsync(Patience.Token)).Word);
+            store.RefuseGet = true;
+            Assert.Equal(Verdict.Admitted, (await tester.Acknowledge(approval.Receipt, Said("once"))).Verdict);
+            store.RefuseGet = false;
+            Assert.Equal(Kinds.Released, (await Next(replacement)).Message.Message.Kind);
+            return;
+        }
+        await tester.Acknowledge(approval.Receipt, Said("once"));
         var resumed = (await resuming.WaitAsync(Patience.Token)).Resumed!;
         Assert.Equal((original.Message, original.Pos, original.Attempt), (resumed.Message, resumed.Pos, resumed.Attempt));
         Assert.NotEqual(original.Receipt, resumed.Receipt);

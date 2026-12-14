@@ -320,19 +320,27 @@ public sealed class Microkernel : IAsyncDisposable
                 attachments.Committed(state, changes);
                 foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);
                 var reads = new List<(Waits.Reader Reader, Take? Take, CancellationToken Ended)>();
+                var resumed = new Dictionary<(Handle, long), Read>();
+                void Bind(Handle caller, long verb)
+                {
+                    if (changes.Resumed.TryGetValue(verb, out var take) && take.Taker == caller.Consumer && !resumed.ContainsKey((caller, verb)))
+                        resumed.Add((caller, verb), Reading(take, waits.Took(caller, take)));
+                }
                 foreach (var (w, o) in stepped)
-                    if (w is Work.Do { Caller: { } caller } && o.Answered is null) waits.Called(caller, o.Sent!.Seq);
+                    if (w is Work.Do { Caller: { } caller })
+                    {
+                        if (o.Answered is { } answer) Bind(caller.Handle, answer.Seq);
+                        else waits.Called(caller, o.Sent!.Seq);
+                    }
                     else if (w is Work.Reading r)
                     {
                         if (o.Took is { } t) reads.Add((r.Reader, t, waits.Took(r.Handle, t)));
                         else if (o.CaughtUp) reads.Add((r.Reader, null, default));
                         else waits.Park(r.Handle, r.Reader);
                     }
-                var resumed = new Dictionary<(long, long), Read>();
                 foreach (var (verb, take) in changes.Resumed)
-                    if (handles.FirstOrDefault(h => h.Consumer == take.Taker) is { } owner)
-                        resumed.Add((owner.Consumer, verb), Reading(take, waits.Took(owner, take)));
-                Answer Complete(long consumer, Answer answer) => resumed.TryGetValue((consumer, answer.Seq), out var read)
+                    if (waits.Calling(verb, take.Taker) is { } waiting) Bind(waiting, verb);
+                Answer Complete(Handle caller, Answer answer) => resumed.TryGetValue((caller, answer.Seq), out var read)
                     ? answer with { Resumed = read } : answer;
                 waits.Woke(changes, attachments, Complete);
                 if (batch is [Work.Cancel cancel]) waits.Cancel(state, cancel.Caller, cancel.Seq);
@@ -341,7 +349,7 @@ public sealed class Microkernel : IAsyncDisposable
                     {
                         if (d.Caller is { } caller)
                         {
-                            if (o.Answered is { } answer) caller.Finish(Complete(caller.Handle.Consumer, answer));
+                            if (o.Answered is { } answer) caller.Finish(Complete(caller.Handle, answer));
                             else caller.Arm(Cancel, o.Sent!.Seq);
                         }
                         d.Done?.TrySetResult(o.Sent);
