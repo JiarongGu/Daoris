@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
@@ -10,11 +11,14 @@ using static Daoris.Runtime.Report;
 
 namespace Daoris.Driver.Claude.Tests;
 
-public sealed class ClaudeContract : DriverContract
+public sealed class ClaudeContract : DriverContract, IDisposable
 {
+    Replay? replay;
+    public void Dispose() => replay?.Verify();
+
     protected override Trial Arrange(Scene scene, ActClass? act)
     {
-        var replay = new Replay(Contract(scene, act));
+        replay = new Replay(Contract(scene, act));
         return new(RunTests.Driver, replay, () => replay.Offered, () => replay.Effects, () => replay.Refusal,
             () => replay.Starts.Count, replay.Launched, replay.Live);
     }
@@ -27,13 +31,19 @@ public sealed class RunTests : IRunSink
     static readonly RunStart Start = new("s", 4, new("claude", "requested", "high"), Harness.Full,
         ImmutableSortedDictionary<string, RunDoor>.Empty, [], "", null, "/work",
         ImmutableSortedDictionary<string, string>.Empty.Add("SHELL", "given").Add("CLAUDE_CODE_DISABLE_CRON", "0"));
-    readonly Channel<Report> reports = Channel.CreateUnbounded<Report>();
+    readonly Channel<object> reports = Channel.CreateUnbounded<object>();
     readonly CancellationToken ct = Patience.Token;
     void IRunSink.Report(Report report) => reports.Writer.TryWrite(report);
-    async Task<T> Next<T>() where T : Report => Assert.IsType<T>(await reports.Reader.ReadAsync(ct));
+    async Task<T> Next<T>() where T : Report
+    {
+        var next = await reports.Reader.ReadAsync(ct);
+        if (next is ExceptionDispatchInfo error) error.Throw();
+        return Assert.IsType<T>(next);
+    }
 
     async Task<IRun> Open(Replay machine, RunStart? start = null)
     {
+        machine.Failed = error => reports.Writer.TryWrite(error);
         var run = await Driver.Open(start ?? Start, this, machine, ct).WaitAsync(ct);
         Assert.Equal(new Report.Ready(machine.Session, "tree", false), await Next<Report.Ready>());
         return run;
@@ -51,6 +61,18 @@ public sealed class RunTests : IRunSink
     {
         Assert.False(machine.Live());
         Assert.False(reports.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task A_wrong_line_surfaces_both_sides_at_the_next_report()
+    {
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User("recorded text")));
+        var run = await Open(machine);
+        await run.Turn(1, new(1, Entry.Brief, "sent text"), ct).WaitAsync(ct);
+        var error = await Assert.ThrowsAnyAsync<Xunit.Sdk.XunitException>(() => Next<Report.Ran>());
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        Assert.Contains("recorded text", error.Message);
+        Assert.Contains("sent text", error.Message);
     }
 
     [Fact]

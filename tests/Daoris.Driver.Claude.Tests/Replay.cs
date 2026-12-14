@@ -19,6 +19,7 @@ sealed class Replay(Recording recording) : IMachine
     bool released;
 
     public Task Launched => launched.Task;
+    public Action<ExceptionDispatchInfo>? Failed { get; set; }
     public List<StartSpec> Starts { get; } = [];
     public List<ActId> Effects { get; } = [];
     public string[] Offered { get; private set; } = [];
@@ -29,9 +30,11 @@ sealed class Replay(Recording recording) : IMachine
     public List<string> Stops { get; } = [];
     public string Session => ids["$session"];
 
+    public void Verify() => failure?.Throw();
+
     public bool Live()
     {
-        failure?.Throw();
+        Verify();
         return tree != null && (!released || !tree.Exited.IsCompleted);
     }
 
@@ -125,6 +128,7 @@ sealed class Replay(Recording recording) : IMachine
         catch (Exception e)
         {
             failure = ExceptionDispatchInfo.Capture(e);
+            Failed?.Invoke(failure);
             launched.TrySetException(e);
             return 1;
         }
@@ -134,17 +138,24 @@ sealed class Replay(Recording recording) : IMachine
 
     void Check(Line line, string? actual)
     {
-        Assert.NotNull(actual);
-        var frame = JsonElement.Parse(actual);
-        if (frame.GetProperty("type").GetString()! is "user" or "control_request")
+        JsonElement frame;
+        try
         {
-            var key = frame.GetProperty("type").GetString()! == "user" ? "uuid" : "request_id";
-            var id = Guid.ParseExact(frame.GetProperty(key).GetString()!, "D").ToString();
-            Assert.DoesNotContain(id, ids.Values);
-            ids.Add(JsonElement.Parse(line.Wire).GetProperty(key).GetString()!, id);
+            Assert.NotNull(actual);
+            frame = JsonElement.Parse(actual);
+            if (frame.GetProperty("type").GetString()! is "user" or "control_request")
+            {
+                var key = frame.GetProperty("type").GetString()! == "user" ? "uuid" : "request_id";
+                var id = Guid.ParseExact(frame.GetProperty(key).GetString()!, "D").ToString();
+                Assert.DoesNotContain(id, ids.Values);
+                ids.Add(JsonElement.Parse(line.Wire).GetProperty(key).GetString()!, id);
+            }
+            Assert.True(JsonElement.DeepEquals(JsonElement.Parse(Expand(line.Wire)), frame));
         }
-        var expected = Expand(line.Wire);
-        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(expected), frame), $"{recording.Cli} {line.Source}\n{expected}\n{actual}");
+        catch (Exception e)
+        {
+            throw new Xunit.Sdk.XunitException($"{recording.Cli} {line.Source}\nexpected {Expand(line.Wire)}\nactual {actual ?? "EOF"}", e);
+        }
         if (frame.GetProperty("type").GetString()! != "control_response" || !frame.GetProperty("response").TryGetProperty("response", out var reply)) return;
         if (reply.TryGetProperty("message", out var why)) Refusal = why.GetString();
         if (!reply.TryGetProperty("mcp_response", out var rpc) || !rpc.TryGetProperty("result", out var result)) return;

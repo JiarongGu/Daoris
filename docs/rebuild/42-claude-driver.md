@@ -184,7 +184,8 @@ rows cite the SDK or say **inferred**. For 6d keep the same rows with capture pr
 recorded. The table lets a broken line stay raw and lets several cases share a handshake.
 
 `Replay` implements `IMachine` over `FakeProcesses`. It checks each stdin line as JSON before
-releasing the next rows, observes the tools and refusal text in replies and takes effects from
+releasing the next rows and checks buffered input at exit. A mismatch gives the row's source
+and both lines. Replay observes the tools and refusal text in replies and takes effects from
 their own rows. This checks ordering and translation. Only capture can prove a tool waited or a
 refusal left its target alone. `ClaudeContract` links the same suite as the scripted driver. It
 exercises all seven classes, malformed output then death, a refused mark, two interrupted turns
