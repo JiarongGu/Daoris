@@ -77,7 +77,8 @@ public class CodecTests
             ]);
 
         const string builtins = Ts + "builtin_tool_names-and-legacy_tool_name_aliases";
-        yield return ("turn starter at init", Turning, [Broken(builtins, init.Replace("mcp__daoris__hand_back", "ProposeGoal"))]);
+        foreach (var starter in new[] { "ProposeGoal", "CronCreate" })
+            yield return ("init with " + starter, Turning, [Broken(builtins, init.Replace("mcp__daoris__hand_back", starter))]);
         yield return ("known other", Turning, [new(builtins, init.Replace("mcp__daoris__hand_back", "TodoWrite"))]);
         yield return ("unknown door", Turning, [Bad(builtins, init)]);
         var missing = init.Replace("mcp__daoris__hand_back", "Write");
