@@ -85,11 +85,24 @@ public sealed class CaptureTests : IDisposable
     [InlineData("""{"type":"command_lifecycle","state":"completed","command_uuid":"start"}""")]
     [InlineData("""{"type":"control_response","response":{"response":{"totalTokens":23,"maxTokens":100}}}""")]
     [InlineData("""{"type":"control_request","request":{"input":{"isolation":"worktree"}}}""")]
+    [InlineData("""{"type":"control_cancel_request","request_id":"cancel"}""")]
     public void Scrubbing_keeps_fields_needed_to_read_the_protocol(string wire)
     {
         var scrub = new Scrub("/work", "/account", _ => false);
         var (data, _) = scrub.Clean(new([new("test", [new(Side.Out, wire, "sample")])], [], true));
         Assert.Equal(wire, data.Runs[0].Lines[0].Wire);
+    }
+
+    [Fact]
+    public void Only_control_ids_survive_even_inside_a_control_frame()
+    {
+        var scrub = new Scrub("/work", "/account", _ => false);
+        Line[] lines = [new(Side.Out, """{"type":"assistant","request_id":"req_private"}""", "assistant"),
+            new(Side.Out, """{"type":"control_response","response":{"request_id":"open","response":{"request_id":"req_nested"}}}""", "reply")];
+        var (data, json) = scrub.Clean(new([new("test", lines)], [], true));
+        Assert.DoesNotContain("req_", json);
+        Assert.Contains("open", data.Runs[0].Lines[1].Wire);
+        Assert.Contains("request_id", Assert.Single(data.Report));
     }
 
     [Fact]

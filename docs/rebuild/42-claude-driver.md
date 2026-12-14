@@ -248,7 +248,8 @@ Ping, cancellation, calls, refusals and errors still await capture.
 ## The recordings and the contract
 ### Captured on Claude Code 2.1.346
 The [first recording](../../tests/Daoris.Driver.Claude.Tests/Captures/7617d79d-2e2a-4da7-854c-3eb5c0deb058.json)
-keeps the original arguments and report, including failures from the old reader. Line numbers count both
+keeps the original arguments and report, including failures from the old reader. A second scrub
+removed the assistant's API request id on line 15 and recorded the dropped field. Line numbers count both
 directions and exit. `Recordings.FirstLimit` replays the file through the driver.
 
 | Lines | Captured evidence |
@@ -288,7 +289,7 @@ The hand-written rows cite the SDK or say
 tests link the capture command's `Recording.cs` so both use the same rows, each with its source.
 Replay pairs the recorded `--session-id` or `--resume` value with the live launch's
 value and binds other driver ids at stdin. Use recorded UUIDs or whole placeholders such as
-`$session`, `$open`, `$input1` and `$stop1`. Keep provider ids as recorded. The table lets a broken
+`$session`, `$open`, `$input1` and `$stop1`. Keep control ids as recorded. The table lets a broken
 line stay raw and lets several cases share a handshake.
 
 `Replay` implements `IMachine` over `FakeProcesses`. It checks each stdin line as JSON before
@@ -354,8 +355,9 @@ removed between checks or a policy delivered some other way.
 
 Take the CLI version from `system/init.claude_code_version`. If a limit intervenes before init,
 take it from the matching initialize reply. Without a version report the limit and write no tape.
-Keep the actual arguments, driver
-and provider ids, wire order and observed model. Keep protocol fields and the probe's words,
+Keep the actual arguments, wire order, protocol ids and observed model. Keep `request_id` only
+on control requests, cancellations and replies. An assistant's API request id can identify the account.
+Keep protocol fields and the probe's words,
 replace working and account paths by `$work` and `$home`, and discard account metadata,
 free prose and diagnostic contents. Scrub in memory with a field allow-list. Keep lifecycle
 `state` and `command_uuid`, context counts and tool isolation in their wire contexts. Report

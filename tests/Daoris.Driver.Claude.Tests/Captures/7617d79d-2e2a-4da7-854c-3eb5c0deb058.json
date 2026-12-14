@@ -75,7 +75,7 @@
         },
         {
           "Side": "Out",
-          "Wire": "{\"type\":\"assistant\",\"message\":{\"id\":\"1eec7b16-548b-4ea5-a414-65684701c05f\",\"model\":\"\\u003Csynthetic\\u003E\",\"role\":\"assistant\",\"type\":\"message\",\"usage\":{\"input_tokens\":0,\"output_tokens\":0},\"content\":[{\"type\":\"text\",\"text\":\"[redacted]\"}]},\"parent_tool_use_id\":null,\"session_id\":\"7617d79d-2e2a-4da7-854c-3eb5c0deb058\",\"uuid\":\"c24775fe-daa6-4c42-9bcd-1c8c814340e0\",\"error\":\"rate_limit\",\"request_id\":\"req_011Ci1A7b6r8CGfT65wLArAJ\",\"api_error_status\":429,\"user_message_uuid\":\"ed8b276e-fba9-4cd7-bf98-862da8fc0edb\",\"user_message_uuids\":[\"ed8b276e-fba9-4cd7-bf98-862da8fc0edb\"]}",
+          "Wire": "{\"type\":\"assistant\",\"message\":{\"id\":\"1eec7b16-548b-4ea5-a414-65684701c05f\",\"model\":\"\\u003Csynthetic\\u003E\",\"role\":\"assistant\",\"type\":\"message\",\"usage\":{\"input_tokens\":0,\"output_tokens\":0},\"content\":[{\"type\":\"text\",\"text\":\"[redacted]\"}]},\"parent_tool_use_id\":null,\"session_id\":\"7617d79d-2e2a-4da7-854c-3eb5c0deb058\",\"uuid\":\"c24775fe-daa6-4c42-9bcd-1c8c814340e0\",\"error\":\"rate_limit\",\"api_error_status\":429,\"user_message_uuid\":\"ed8b276e-fba9-4cd7-bf98-862da8fc0edb\",\"user_message_uuids\":[\"ed8b276e-fba9-4cd7-bf98-862da8fc0edb\"]}",
           "Source": "capture run 1 line 15"
         },
         {
@@ -140,7 +140,8 @@
     "FAIL CLAUDE.md and settings files unopened at monitored locations",
     "write unproven, incomplete inventory",
     "run unproven, incomplete inventory",
-    "Fetch, helper, other and unobserved inferred rows remain unproven."
+    "Fetch, helper, other and unobserved inferred rows remain unproven.",
+    "Dropped fields request_id"
   ],
   "Passed": false
 }

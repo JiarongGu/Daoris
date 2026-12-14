@@ -82,9 +82,12 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
         {
             var type = obj["type"]?.ToString();
             var tool = type is "tool_use" or "server_tool_use";
+            var control = obj.Parent == null ? type is "control_request" or "control_cancel_request"
+                : key == "response" && obj.Parent is JsonObject { Parent: null } frame && frame["type"]?.ToString() == "control_response";
             foreach (var (name, child) in obj.ToArray())
             {
                 if (!Fields.Contains(name)
+                    || name == "request_id" && !control
                     || name is "state" or "command_uuid" && type != "command_lifecycle"
                     || name == "isolation" && key is not ("input" or "updatedInput")
                     || name is "totalTokens" or "maxTokens" && key != "response"
