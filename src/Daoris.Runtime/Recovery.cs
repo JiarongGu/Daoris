@@ -48,14 +48,15 @@ public sealed partial class RuntimeService
     static Input.Returned? Returned(Session s) => s is { Parent: { } parent, Close: { } close }
         ? new(parent.Act, close.Fact, close.Seq) : null;
 
-    void Fold(SessionFact fact, long seq)
+    internal void Fold(SessionFact fact, long seq)
     {
         if (fact is SessionFact.Requested { Parent: { } parent })
             table = table.SetItem(parent.Session, Session.Fold(table[parent.Session], fact, seq));
         var before = table.GetValueOrDefault(fact.Session);
+        if (fact is SessionFact.Used && seq <= before!.UsageSeq) return;
         if (fact is SessionFact.TurnEnded { Reason: "limited" }) before = BeforeEnd(before!);
         var session = Session.Fold(before, fact, seq);
-        Measure(before, session, fact);
+        Measure(before, session, fact, seq);
         table = table.SetItem(fact.Session, session);
     }
 

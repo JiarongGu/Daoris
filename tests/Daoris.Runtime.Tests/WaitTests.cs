@@ -168,6 +168,62 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_pending_usage_commit_does_not_delay_another_sessions_submission()
+    {
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var (first, _) = await rig.Start("build");
+        var (second, _) = await rig.Start("review", role: "reviewer");
+        await rig.Ran(first, 1);
+        await rig.Ran(second, 1);
+        using var release = new ManualResetEventSlim();
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(Rig.Written(Used, first))) return;
+            writing.SetResult();
+            release.Wait(Patience.Token);
+        };
+        Task<bool> Usage(string id) => rig.Service.WriteAsync(new([new SessionFact.Used(id, 1, 1, new(1, 2))], []));
+        var pending = Usage(first);
+        await writing.Task.WaitAsync(Patience.Token);
+        var other = Usage(second);
+        var marker = rig.Window.SendAdmittedAsync(new Message("marker", second));
+        release.Set();
+        await Task.WhenAll(pending, other, marker).WaitAsync(Patience.Token);
+        Assert.True(rig.Record().Single(Rig.Written(Used, second)).Seq < (await marker).Seq);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    [InlineData("large", true)]
+    [InlineData("large", false)]
+    public async Task A_late_fold_preserves_each_turns_usage_and_the_latest_quota_and_limit_or_clear(string? family, bool clearLast)
+    {
+        await using var rig = await Rig.Open();
+        var service = rig.Service;
+        long seq = 0;
+        foreach (var id in new[] { "hit", "clear" })
+        {
+            service.Fold(new SessionFact.Requested(id, "builder", new(), "build", null), ++seq);
+            service.Fold(new SessionFact.RunOpened(id, 1, new("p", "m"), null, Opening.Cold, Seeding.Native, [], 100, 0), ++seq);
+        }
+        service.Fold(new SessionFact.AccountUsed("hit", 1, null, new("new")), 9);
+        service.Fold(new SessionFact.Used("hit", 1, 1, new(5, 2)), 8);
+        service.Fold(new SessionFact.Used("clear", 1, 1, new(4, 1)), 7);
+        service.Fold(new SessionFact.Used("hit", 1, 1, new(1, 0)), 6);
+        service.Fold(new SessionFact.AccountUsed("clear", 1, null, new("old")), 5);
+        service.Fold(new SessionFact.Limited("hit", 1, null, null, family), 10);
+        var hit = new SessionFact.TurnEnded("hit", 1, 1, null, "limited") { LimitedAt = rig.Clock.Now };
+        var clear = new SessionFact.TurnEnded("clear", 1, 1, new("p", null, "m", null), "yielded");
+        service.Fold(clearLast ? clear : hit, 12);
+        service.Fold(clearLast ? hit : clear, 11);
+        var account = service.Accounts[("p", null)];
+        Assert.Equal(clearLast, account.For("m") is null);
+        Assert.Equal(("new", new Report.Usage(9, 3)), (account.Quota?.Status, account.Totals));
+    }
+
+    [Fact]
     public async Task Concurrent_quota_reports_follow_record_order()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);

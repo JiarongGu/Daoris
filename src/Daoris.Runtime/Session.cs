@@ -91,6 +91,7 @@ public sealed record Session(string Id)
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     internal Report.Ran? Ran { get; init; }
     internal Report.Usage TurnUsage { get; init; } = new(0, 0);
+    internal long UsageSeq { get; init; }
     internal Report.Fill? Live { get; init; }
     internal ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
@@ -141,7 +142,7 @@ public sealed record Session(string Id)
             Resume = null, Wait = null, LastLimit = null, Reported = null, Probe = s.ScheduledProbe,
         },
         ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit, LimitChanged = true },
-        ({ } s, SessionFact.Used used) => s with { TurnUsage = used.Usage },
+        ({ } s, SessionFact.Used used) => s with { TurnUsage = used.Usage, UsageSeq = seq },
         ({ } s, SessionFact.AccountUsed or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },

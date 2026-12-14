@@ -14,27 +14,49 @@ public sealed record AccountUsage
     public Reset? Limit { get; init; }
     public DateTimeOffset? LimitedUntil => Limit?.Until ?? Limit?.Next;
     public ImmutableDictionary<string, Reset> Families { get; init; } = ImmutableDictionary<string, Reset>.Empty;
-    ImmutableDictionary<string, string> Models { get; init; } = ImmutableDictionary<string, string>.Empty;
+    // Sessions can resume out of commit order. A clear keeps its sequence even when no limit has arrived yet.
+    internal long QuotaSeq { get; init; }
+    long LimitSeq { get; init; }
+    ImmutableDictionary<string, long> FamilySeq { get; init; } = ImmutableDictionary<string, long>.Empty;
+    ImmutableDictionary<string, (string? Family, long Seq, long Cleared)> Models { get; init; } =
+        ImmutableDictionary<string, (string?, long, long)>.Empty;
 
     internal Reset? For(string? model)
     {
-        if (model is null || !Families.TryGetValue(Models.GetValueOrDefault(model, model), out var family)) return Limit;
+        if (model is null || !Families.TryGetValue(Models.GetValueOrDefault(model).Family ?? model, out var family)) return Limit;
         return Limit?.Next > family.Next ? Limit : family;
     }
 
-    internal AccountUsage Limited(string? model, string? family, Reset reset) => family is null
-        ? this with { Limit = reset }
-        : this with { Families = Families.SetItem(family, reset), Models = model is null ? Models : Models.SetItem(model, family) };
-
-    internal AccountUsage Clear(string? model) => this with
+    AccountUsage SetFamily(string name, Reset? reset, long seq) => seq <= FamilySeq.GetValueOrDefault(name) ? this : this with
     {
-        Limit = null, Families = model is null ? Families : Families.Remove(Models.GetValueOrDefault(model, model)),
+        FamilySeq = FamilySeq.SetItem(name, seq),
+        Families = reset is null ? Families.Remove(name) : Families.SetItem(name, reset),
     };
+
+    internal AccountUsage Limited(string? model, Reset reset, long seq)
+    {
+        if (reset.Last.Family is not { } family)
+            return seq > LimitSeq ? this with { Limit = reset, LimitSeq = seq } : this;
+        if (model is null) return SetFamily(family, reset, seq);
+        var prior = Models.GetValueOrDefault(model);
+        var next = seq > prior.Seq ? this with { Models = Models.SetItem(model, (family, seq, prior.Cleared)) } : this;
+        // The yield may have arrived before the report that identifies its family.
+        return prior.Cleared > seq && prior.Seq < seq ? next.SetFamily(family, null, prior.Cleared) : next.SetFamily(family, reset, seq);
+    }
+
+    internal AccountUsage Clear(string? model, long seq)
+    {
+        var next = seq > LimitSeq ? this with { Limit = null, LimitSeq = seq } : this;
+        if (model is null) return next;
+        var known = Models.GetValueOrDefault(model);
+        if (seq <= known.Cleared) return next;
+        next = next with { Models = Models.SetItem(model, (known.Family, known.Seq, seq)) };
+        return next.SetFamily(known.Family ?? model, null, seq);
+    }
 }
 
 public sealed partial class RuntimeService
 {
-    readonly SemaphoreSlim accountWrites = new(1, 1);
     ImmutableDictionary<(string Provider, string? Account), AccountUsage> accounts = ImmutableDictionary<(string, string?), AccountUsage>.Empty;
 
     public IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> Accounts
@@ -51,19 +73,11 @@ public sealed partial class RuntimeService
         return session with { LastLimit = reset?.Last };
     }
 
-    static bool Measures(SessionFact fact) => fact is SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded;
-
-    void Measure(Session? before, Session session, SessionFact fact)
+    void Measure(Session? before, Session session, SessionFact fact, long seq)
     {
-        if (!Measures(fact)) return;
+        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded)) return;
         if (session.Runs.LastOrDefault() is not { } run) return;
         var key = (run.Provider, fact is SessionFact.TurnEnded ? session.Limit?.Account ?? run.Cast.Account : run.Cast.Account);
-        if (fact is SessionFact.TurnEnded { Reason: not "limited" } end)
-        {
-            if (end is { Reason: "yielded", Ran: not null, InterruptedBy: null } && accounts.TryGetValue(key, out var prior))
-                accounts = accounts.SetItem(key, prior.Clear(run.Cast.Model));
-            return;
-        }
         var account = accounts.GetValueOrDefault(key) ?? new AccountUsage();
         switch (fact)
         {
@@ -72,12 +86,16 @@ public sealed partial class RuntimeService
                 var totals = new Report.Usage(account.Totals.Input + used.Usage.Input - last.Input, account.Totals.Output + used.Usage.Output - last.Output);
                 account = account with { Totals = totals };
                 break;
-            case SessionFact.AccountUsed reading:
-                account = account with { Quota = reading.Quota };
+            case SessionFact.AccountUsed reading when seq > account.QuotaSeq:
+                account = account with { Quota = reading.Quota, QuotaSeq = seq };
                 break;
-            case SessionFact.TurnEnded { LimitedAt: { } at }:
-                account = account.Limited(run.Cast.Model, session.Limit!.Family, session.Limit.Wait(at));
+            case SessionFact.TurnEnded { Reason: "limited", LimitedAt: { } at }:
+                account = account.Limited(run.Cast.Model, session.Limit!.Wait(at), seq);
                 break;
+            case SessionFact.TurnEnded { Reason: "yielded", Ran: not null, InterruptedBy: null }:
+                account = account.Clear(run.Cast.Model, seq);
+                break;
+            default: return;
         }
         accounts = accounts.SetItem(key, account);
     }

@@ -205,7 +205,6 @@ public sealed partial class RuntimeService
         finally
         {
             foreach (var life in living.Values) life.Dispose();
-            accountWrites.Dispose();
             stop.Dispose();
             results.Dispose();
         }

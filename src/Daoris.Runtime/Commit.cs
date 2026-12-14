@@ -15,14 +15,13 @@ public sealed partial class RuntimeService
 
     sealed class FactRefused(string why) : InvalidOperationException(why);
 
-    delegate void Append(Unit unit, Action<int, Func<Task>> onRefusal);
+    internal delegate void Append(Unit unit, Action<int, Func<Task>> onRefusal);
 
-    async Task<bool> WriteAsync(Machine.Step step, Append? append = null, Handle? agent = null)
+    internal async Task<bool> WriteAsync(Machine.Step step, Append? append = null, Handle? agent = null)
     {
         var facts = step.Written.ToArray();
         for (var i = 0; i < facts.Length; i++) facts[i] = await Kept(facts[i]).ConfigureAwait(false);
         var terminal = step.Terminal;
-        var measures = facts.Any(Measures);
         while (true)
         {
             using var unit = handle.BeginUnit();
@@ -33,23 +32,14 @@ public sealed partial class RuntimeService
             var refusals = new List<(int Index, Func<Task> Handle)>();
             append?.Invoke(unit, (index, handler) => refusals.Add((index, handler)));
             if (facts.Length == 0 && refusals.Count == 0) return true;
-            // Sessions can resume out of order after commit. Order shared account writes through the fold.
-            Sent[] results;
-            int refused;
-            if (measures && !await accountWrites.WaitAsync(leases.Runtime).ConfigureAwait(false))
-                throw new TimeoutException("the account write timed out");
-            try
+            var results = await unit.CommitAsync().ConfigureAwait(false);
+            var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
+            if (refused < 0)
             {
-                results = await unit.CommitAsync().ConfigureAwait(false);
-                refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
-                if (refused < 0)
-                {
-                    lock (gate)
-                        for (var i = 0; i < facts.Length; i++) Fold(facts[i], results[i].Seq);
-                    break;
-                }
+                lock (gate)
+                    for (var i = 0; i < facts.Length; i++) Fold(facts[i], results[i].Seq);
+                break;
             }
-            finally { if (measures) accountWrites.Release(); }
             if (refused >= facts.Length && refused <= lastWithdrawal)
             {
                 terminal = null; // Retry once with the same facts and receipts, omitting all withdrawals.
