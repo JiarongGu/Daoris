@@ -65,6 +65,7 @@ public sealed partial class Codec
             && origin.ValueKind != JsonValueKind.Null && origin.Name("kind") != "human") throw new BrokenLaunch();
         if (parent is null && type is "assistant" or "stream_event" or "result")
         {
+            if (frame.Optional("resume_reason") != null) throw new BrokenLaunch();
             if (frame.Optional("user_message_uuid") is { } id) Stamp(id);
             if (frame.TryGetProperty("user_message_uuids", out var list) && list.ValueKind != JsonValueKind.Null)
                 foreach (var uuid in list.EnumerateArray()) Stamp(uuid.Identifier());

@@ -73,6 +73,7 @@ public sealed partial class Codec
                 if (control == Control.Initialize)
                 {
                     if (body.ValueKind != JsonValueKind.Object) throw new JsonException();
+                    if (body.TryGetProperty("resumes_deferred_tool", out var resumes) && resumes.GetBoolean()) throw new BrokenLaunch();
                     initialized = state.SessionId;
                 }
                 if (control == Control.ContextUsage) FillWindow(body, "totalTokens", "maxTokens");

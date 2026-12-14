@@ -12,6 +12,7 @@ public class CodecTests
     const string Types = Sdk + "types.py:";
     const string Docs = "Claude Code 2.1.346 https://code.claude.com/docs/en/";
     const string Ts = Docs + "agent-sdk/typescript#";
+    const string Declarations = "@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts:";
     const string Stream = Docs + "agent-sdk/streaming-output";
     const string Ask = Types + "3190";
     const string Tool = Parser + "178";
@@ -55,6 +56,10 @@ public class CodecTests
         yield return ("initialize error", opening, [
             new(Types + "3284", """{"type":"control_response","response":{"request_id":"open","subtype":"error","error":"failed"}}""")
                 { Check = read => Assert.Null(read.Initialized) }
+        ]);
+        yield return ("deferred resume", opening, [
+            Broken(Declarations + "5331-5333", ready.Replace("\"commands\":[]", "\"resumes_deferred_tool\":true"))
+                with { Check = read => Assert.Null(read.Initialized) }
         ]);
         yield return ("init while idle", Opening with { Doors = doors }, [Broken(Query + "118-131", init)]);
         yield return ("first init", Turning with { Doors = doors }, [
@@ -119,6 +124,8 @@ public class CodecTests
         const string foreign = """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["job"]}""";
         yield return ("foreign input", Running, [Broken(Types + "1644", text.Replace("\"uuid\"", "\"user_message_uuid\":\"job\",\"uuid\""))]);
         yield return ("foreign result", Running, [Broken(Types + "1998", foreign)]);
+        yield return ("automatic resume", Turning, [Broken(Declarations + "6753-6755",
+            """{"type":"result","resume_reason":"interrupted_turn","subtype":"success","is_error":false}""")]);
         yield return ("injected result", Running, [
             Broken(Types + "1991-1997", """{"type":"result","origin":{"kind":"task-notification"},"user_message_uuid":"start","subtype":"success","is_error":false}"""),
             new(Ask, ask) { Check = read => Assert.Null(read.Request) }, new(Result, unstamped)
@@ -235,7 +242,7 @@ public class CodecTests
         ]);
         foreach (var reason in new[] { "blocking_limit", "five_hour_line_reached" })
             yield return (reason, Turning, [
-                new("@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts:11208",
+                new(Declarations + "11208",
                     $$"""{"type":"result","user_message_uuids":["start"],"subtype":"success","is_error":true,"terminal_reason":"{{reason}}"}""",
                     new Ran("claude", null, null, null), new LimitHit(), new TurnEnded("limited"))
             ]);
@@ -291,7 +298,7 @@ public class CodecTests
             new(Inferred + Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"api_error_status":429,"result":"limited"}""", new Ran("claude", null, null, null), new TurnEnded("limited"))
         ]);
         yield return ("stamped error", Turning, [
-            new("@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts:4161",
+            new(Declarations + "4161",
                 """{"type":"assistant","user_message_uuids":["start"],"error":"rate_limit","message":{"model":"<synthetic>","content":[]}}""",
                 new Ran("claude", null, null, null), new LimitHit())
         ]);

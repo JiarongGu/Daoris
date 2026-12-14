@@ -57,6 +57,11 @@ The session's consumer asks Hal through `IMachine`. Run `claude -p` in the place
   Set [`CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND=1`](https://code.claude.com/docs/en/mcp#what-a-call-needs-to-become-an-mcp-task)
   and offer only the Daoris SDK server, with no task capability. Turn off background sessions separately
   with `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` and scheduled prompts with `CLAUDE_CODE_DISABLE_CRON=1`.
+- Set [`CLAUDE_CODE_RESUME_INTERRUPTED_TURN=0`](https://code.claude.com/docs/en/env-vars). A
+  [deferred tool call](https://code.claude.com/docs/en/hooks#defer-a-tool-call-for-later) can also run
+  on resume without a new prompt. Load no `PreToolUse` hook that defers and resume only Daoris's
+  own transcripts. A true `resumes_deferred_tool` on the initialize reply precludes `Ready`.
+  It or a `resume_reason` on a reply proves a broken launch (`sdk.d.ts:5331–5333,4169–4171,6500–6502,6753–6755`).
 
 An interrupt ends a turn and keeps the run. To end the run, interrupt work still going on, close stdin,
 ask Hal to stop the tree and finally to kill it if it still lives. Each wait has a bound. Report the end
@@ -138,7 +143,9 @@ Each lands alone.
      confirm delivery. A nonhuman `origin` on a user frame or result identifies an injected turn
      even when it took in our prompt (`query.py:134–143`, `types.py:1991–1997`). That, a foreign reply,
      a change of session or turn traffic while idle proves a broken launch. Report `Malformed` with
-     the line and `RunEnded` once. Route nothing more. Rate limits belong to the run and never open a turn.
+     the line and `RunEnded` once. Route nothing more. During opening 6c holds diagnostics until
+     `Ready` or puts the lines on `RunEnded` if the run dies first (note 41). Rate limits belong
+     to the run and never open a turn.
    - Give the reader the session UUID chosen for `--session-id` or `--resume`. A successful reply to
      the outstanding `initialize` request gives 6c that mark for `Ready` (`query.py:612–657`,
      `client.py:259–275`). The [reply](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinitializeresponse)
