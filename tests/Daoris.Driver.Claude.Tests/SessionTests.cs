@@ -48,7 +48,8 @@ public sealed class SessionTests
     public async Task The_recorded_rate_event_reaches_the_account_beside_the_limited_turn()
     {
         await using var rig = await Open(accounts: true);
-        var replay = new Replay(Tape([.. Handshake, User(@"[instructions]\n\n\ngo"), .. Initialized, List, Doors,
+        var user = User(@"[instructions]\n\n\ngo");
+        var replay = new Replay(Tape([.. Handshake, user with { Wire = user.Wire.Replace("$input1", FirstInput.GetProperty("uuid").GetString()) }, .. Initialized, List, Doors,
             Init("\"mcp__daoris__hand_back\""), Ran, Rejected, ApiError, LimitExit]));
         rig.Processes.Register("claude", replay.Play);
         var (id, _) = await rig.Start("go");
@@ -60,6 +61,10 @@ public sealed class SessionTests
         Assert.Equal("rejected", reading["quota"]!["status"]!.ToString());
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), reading["quota"]!["resets"]!.GetValue<DateTimeOffset>());
         Assert.Single(record, Rig.Written(Waiting, id).Invoke);
+        await using var again = await rig.Restart();
+        var account = again.Service.Accounts[("claude", "day")];
+        Assert.Equal("rejected", account.Quota!.Status);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), account.LimitedUntil);
     }
 
     static async Task<string> ThroughRetry(Rig rig)

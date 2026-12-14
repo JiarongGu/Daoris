@@ -121,6 +121,36 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task Usage_replays_turn_totals_by_launch_account_and_a_named_limit_only_spends_its_family()
+    {
+        await using var rig = await Rig.Open(Accounts, drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        builder.Current.Report(new Report.Usage(4, 1));
+        builder.Current.Report(new Report.Usage(12, 3));
+        var until = rig.Clock.Now.AddHours(1);
+        Limit(builder, until, "large");
+        await Decision(rig, id, Moved);
+        await rig.Ran(id, 2);
+        builder.Current.Report(new Report.Usage(5, 2));
+        builder.Current.Report(new Report.TurnEnded("yielded"));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (other, _) = await rig.Start("other", new(Rig.Provider, "asked"));
+        await rig.Ran(other, 1);
+        Assert.Equal("day", builder.Starts.Last().Cast.Account);
+        builder.Current.Report(new Report.Usage(9, 4));
+        builder.Current.Report(new Report.TurnEnded("yielded"));
+        await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
+        await using var again = await rig.Restart();
+        var accounts = again.Service.Accounts;
+        var day = accounts[(Rig.Provider, "day")];
+        Assert.Equal(new Report.Usage(21, 7), day.Totals);
+        Assert.Equal(new Report.Usage(5, 2), accounts[(Rig.Provider, "spare")].Totals);
+        Assert.Null(day.LimitedUntil);
+        Assert.Equal(until, day.Families["large"]);
+    }
+
+    [Fact]
     public async Task A_pinned_account_waits_and_a_limit_change_can_choose_a_listed_agent_but_no_other_account()
     {
         var settings = Accounts.Replace("\"provider\": \"scripted\"", """

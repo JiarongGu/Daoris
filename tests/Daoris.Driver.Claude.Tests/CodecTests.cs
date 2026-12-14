@@ -50,8 +50,8 @@ public class CodecTests
         var opening = Opening with { Awaiting = Opening.Awaiting.Add(open, new Control.Initialize()) };
         yield return ("opening and idle limits", opening, [
             new(Recordings.Ready.Source, Recordings.Ready.Wire) { Check = read => Assert.Equal("s", read.Initialized) },
-            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"""),
-            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new LimitHit())
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}""", new Quota("allowed")),
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new Quota("rejected"), new LimitHit())
         ]);
         yield return ("initialize error", opening, [
             new(Types + "3284", $$$"""{"type":"control_response","response":{"request_id":"{{{open}}}","subtype":"error","error":"failed"}}""")
@@ -248,19 +248,23 @@ public class CodecTests
         ]);
         yield return ("totals", Running, [
             new(Stream, text, new Text("hello")),
-            new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}"""),
+            new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}""",
+                new Quota("rejected", Overage: "allowed")),
             new(Result, finish, new Usage(5, 2), new TurnEnded("yielded"))
                 { Check = read => Assert.Contains(new Text("hello"), Codec.Read(read.State with { Turn = new(8, "next") }, text).Reports) },
             new(Inferred + Result, finish),
             Broken(Types + "1991-1997", finish.Replace("\"uuid\"", "\"origin\":{\"kind\":\"channel\"},\"uuid\""))
         ]);
         yield return ("rejected", Running, [
-            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning"}}"""),
-            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""", new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","utilization":0.85,"rateLimitType":"five_hour"}}""",
+                new Quota("allowed_warning", Utilization: 0.85, Window: "five_hour")),
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""",
+                new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1800000000)), new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
             new(Inferred + Recordings.ApiError.Source, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded("limited"))
         ]);
         yield return ("captured rejection", captured, [
-            new(Recordings.Rejected.Source, Recordings.Rejected.Wire, new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1797660000))),
+            new(Recordings.Rejected.Source, Recordings.Rejected.Wire, new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1797660000), "rejected"),
+                new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1797660000))),
             new(Recordings.Synthetic.Source, Recordings.Synthetic.Wire, new Ran("claude", null, null, null)),
             new(Recordings.ApiError.Source, Recordings.ApiError.Wire, new Usage(0, 0), new TurnEnded("limited"))
         ]);
@@ -314,7 +318,7 @@ public class CodecTests
                 new Ran("claude", null, null, null), TurnEnded.ProviderFailure("failed\ndetails"))
         ]);
         yield return ("optional status", Running, [
-            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new LimitHit()),
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new Quota("rejected"), new LimitHit()),
             new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"error_during_execution","is_error":true,"terminal_reason":"api_error","errors":["unrelated"]}""",
                 TurnEnded.ProviderFailure("unrelated"))
         ]);

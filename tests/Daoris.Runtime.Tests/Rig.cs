@@ -64,6 +64,7 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; }
 
     public long Runtime => runtime.Consumer;
+    public RuntimeService Service { get; private set; } = null!;
     public Action<long>? Attached { get; set; }
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
@@ -147,8 +148,9 @@ sealed class Rig : IAsyncDisposable
             Attached?.Invoke(consumer);
             return agent;
         }
-        running = (await RuntimeService.OpenAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock,
-            place => $"/work/{place.Workspace}")).RunAsync(stopping.Token);
+        Service = await RuntimeService.OpenAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock,
+            place => $"/work/{place.Workspace}");
+        running = Service.RunAsync(stopping.Token);
     }
 
     /// <summary>The machine's settings: the scripted provider cast, and each of its classes declared own on its kind, its cell as

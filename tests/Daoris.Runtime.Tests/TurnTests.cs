@@ -53,6 +53,7 @@ public sealed class TurnTests
         var sink = driver.Current;
         sink.Report(actual with { Effort = null });
         sink.Report(new Report.Thought("plan", 6));
+        sink.Report(new Report.Usage(12, 1));
         sink.Report(new Report.Usage(20, 4));
         sink.Report(new Report.Fill(17, 99));
         sink.Report(Report.TurnEnded.ProviderFailure("busy"));
@@ -61,7 +62,7 @@ public sealed class TurnTests
         var end = Rig.Body(read.Single(Rig.Written(TurnEnded, id)));
         Assert.Equal(("providerFailed", "busy"), (end["reason"]!.GetValue<string>(), end["detail"]!.GetValue<string>()));
         Assert.Equal(actual, end["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
-        Assert.Equal(new Report.Usage(20, 4), Rig.Body(read.Single(Rig.Written(Used, id)))["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
+        Assert.Equal(new Report.Usage(20, 4), Rig.Body(read.Last(Rig.Written(Used, id)))["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
         Assert.Null(end["usage"]);
         var view = Rig.Body((await rig.Call(Context, id)).Reply!);
         Assert.Equal(new Report.Fill(17, 99), view["live"].Deserialize<Report.Fill>(JsonSerializerOptions.Web));
@@ -70,6 +71,7 @@ public sealed class TurnTests
 
         await rig.Call(Say, id, "again");
         await rig.Ran(id, 2);
+        Assert.Equal(new Report.Usage(20, 4), rig.Service.Accounts[(Rig.Provider, null)].Totals);
         Assert.Single(driver.Starts);
     }
 

@@ -83,6 +83,28 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_helper_moves_without_leaving_its_parent_or_changing_its_parents_account()
+    {
+        var settings = JsonNode.Parse(Settings)!;
+        settings["accounts"] = JsonNode.Parse(Rig.Accounts);
+        await using var rig = await Rig.Open(settings.ToJsonString(), drivers: parent);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent, Rig.Provider);
+        await rig.Ran(helper, 1);
+        parent.Current.Report(new Report.TurnEnded("limited"));
+        var decision = (await rig.Until(m => m.Message.Subject == helper && m.Message.Kind is "session.moved@1" or Waiting or Closed))[^1];
+        Assert.Equal("session.moved@1", decision.Message.Kind);
+        await rig.Ran(helper, 2);
+        var consumers = rig.Store.Load().Consumers;
+        var owner = consumers.Single(c => c.Attrs["session"] == Value.Of(id));
+        var moved = consumers.Single(c => c.Attrs["session"] == Value.Of(helper));
+        Assert.Equal(owner.Id, moved.Parent);
+        Assert.Equal(Value.Of("day"), owner.Attrs["account"]);
+        Assert.Equal(Value.Of("spare"), moved.Attrs["account"]);
+        Assert.Equal("/spare", parent.Starts.Last().Env["WORK_HOME"]);
+    }
+
+    [Fact]
     public async Task A_helper_can_pin_a_later_account_on_another_provider()
     {
         var settings = JsonNode.Parse(Pinned())!;

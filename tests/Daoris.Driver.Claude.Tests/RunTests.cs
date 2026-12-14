@@ -435,7 +435,9 @@ public sealed class RunTests : IRunSink
         var prompt = FirstInput.GetProperty("message").GetProperty("content").GetString()!;
         await run.Turn(1, new(1, Entry.Message, prompt), ct).WaitAsync(ct);
         Assert.Null((await Next<Report.Ran>()).Model);
-        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), (await Next<LimitHit>()).Resets);
+        var quota = await Next<Quota>();
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), quota.Resets);
+        Assert.Equal(quota.Resets, (await Next<LimitHit>()).Resets);
         Assert.Equal(new Usage(0, 0), await Next<Usage>());
         Assert.Equal("limited", (await Next<TurnEnded>()).Reason);
         Assert.Equal(int.Parse(LimitExit.Wire), (await Next<RunEnded>()).Exit);
