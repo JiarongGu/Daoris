@@ -355,7 +355,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   exit and last lines when available, settles its own acts and leaves doors running. Hand-back and
   stop take precedence. With a person's interrupt in hand the turn ends `interrupted` and the session
   can take waiting or new input. It adds no retry or `continue`. A cut question turn interrupts
-  the request and likewise receives no retry.
+  the request and likewise receives no retry. Its `turn.ended` marks `questionEnded` so
+  the fold clears the take and the next waiting input can run even after a restart.
 - **Retry.** An unrequested death during work frees the place and keeps the attempt.
   A summary has one turn and no retry. Its failure follows the rules under Context.
   `Policy.Retries` defaults to two, allowing a transient failure and a repeat. Each

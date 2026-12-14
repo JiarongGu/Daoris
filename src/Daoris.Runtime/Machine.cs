@@ -277,7 +277,7 @@ public static partial class Machine
             return new([death.Closed with { Reason = "parked" }], [new Do.Leave()]);
         if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), death.Closed);
         if (s.Turning && s.TakenQuestion is not null && s.State != Stopped && s.Result is null)
-            return InterruptEnded(s, held, s.EndTurn("cut"), death.Closed);
+            return InterruptEnded(s, held, s.EndTurn("cut") with { QuestionEnded = true }, death.Closed);
         var launchingRetry = !s.Resident && s.State == Starting && s.Continuing;
         if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
             return Then(s, held, death.Closed);

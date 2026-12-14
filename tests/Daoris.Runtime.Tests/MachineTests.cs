@@ -50,6 +50,7 @@ public sealed class MachineTests
     [InlineData("Working asking holding-interrupt", "overdue", "WaitingOnPerson", "turn.ended run.closed session.state / answer close leave")]
     [InlineData("Working taking", "turn ended", "WaitingOnPerson", "turn.ended session.state / reply:work.answer@1")]
     [InlineData("Working taking", "overflow", "WaitingOnPerson", "turn.ended session.state / reply:work.interrupted@1")]
+    [InlineData("Working taking waiting", "died", "Starting", "turn.ended run.closed session.state / reply:work.interrupted@1 close leave admit")]
     [InlineData("Working taking lost", "turn ended", "WaitingOnPerson", "turn.ended session.state / giveback")]
     [InlineData("WaitingOnPerson", "work", "Working", "context.entry turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson small-window", "work", "Failed", "context.entry run.closed session.closed session.state / reply:work.interrupted@1 close release")]
@@ -290,6 +291,8 @@ public sealed class MachineTests
                 ? new(words.Contains("small-window") ? 1 : 100, Seeding.Native, 80, 1, 10, new("recap")) : null);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
+        if (words.Contains("taking") && happened == "died")
+            Assert.Contains(new Do.Open(), Machine.On(after, null, new Input.Admission(after!.Attempt, true)).Then);
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
             Assert.Equal(words.Contains("waiting") ? [2] : Array.Empty<int>(), after!.Waiting);
         if (take == WorkTake.Direct && happened == "turn ended") Assert.Empty(Assert.Single(step.Then.OfType<Do.Reply>()).Body);

@@ -60,6 +60,8 @@ public abstract record SessionFact(string Session)
     {
         public string? Detail { get; init; }
         public InterruptSource? InterruptedBy { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool QuestionEnded { get; init; }
     }
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);

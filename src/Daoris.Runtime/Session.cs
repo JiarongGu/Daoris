@@ -212,8 +212,8 @@ public sealed record Session(string Id)
             Covered = end.Ran is null ? Covered : (cut ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
             BeforeDoor = null,
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
-            TakenQuestion = cut ? TakenQuestion : null,
-            Cuts = cut ? Cuts + 1 : 0,
+            TakenQuestion = cut && !end.QuestionEnded ? TakenQuestion : null,
+            Cuts = cut && !end.QuestionEnded ? Cuts + 1 : 0,
         };
     }
 
