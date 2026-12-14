@@ -30,7 +30,10 @@ public abstract record Input
     public sealed record FromRun(int Run, object What, DateTimeOffset At = default, ImmutableArray<LimitStep> OnLimit = default) : Input;
     public sealed record Died(SessionFact.RunClosed Closed, int Retries, bool Closing = false) : Input;
     public sealed record Retry(int Attempt, int Run) : Input;
-    public sealed record Park(int Run, int Turn) : Input;
+    public sealed record Park(int Run, int Turn) : Input
+    {
+        internal bool Matches(Session s) => s.Parkable && (Run, Turn) == (s.Run, s.Turn);
+    }
     public sealed record Wake : Input;
     public sealed record Reset(int Run, int Turn, string Text) : Input;
     public sealed record Offer(string Text, bool? Reserved = null, WorkItem? Work = null) : Input;
@@ -64,7 +67,15 @@ public abstract record Do
     public sealed record Release(bool Drain = false) : Do;
     public sealed record Reserve(Input.Offer Offer) : Do;
     public sealed record GiveBack(bool Pause = false) : Do;
-    public sealed record ReturnOffer(DateTimeOffset? Wake) : Do;
+    public sealed record ReturnOffer(DateTimeOffset? Wake) : Do
+    {
+        internal DateTimeOffset? NextPull(Session s, (Input.Park Timer, DateTimeOffset Due)? park, DateTimeOffset now)
+        {
+            if (park is not { } p || !p.Timer.Matches(s) || Wake is null || p.Due >= Wake) return Wake;
+            // A due park for this turn can be behind the returned offer in read order. Let it through.
+            return p.Due > now ? p.Due : now;
+        }
+    }
     public sealed record Reply(string Kind, string Body = "") : Do;
     public sealed record Answer : Do;
     public sealed record Refuse(string Why) : Do;
@@ -112,7 +123,7 @@ public static partial class Machine
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
-        ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
+        ({ } at, Input.Park p) => p.Matches(at)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, _) when Summary(at, held, input, budget) is { } step => step,

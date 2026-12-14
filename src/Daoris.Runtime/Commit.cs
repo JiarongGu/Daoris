@@ -58,7 +58,8 @@ public sealed partial class RuntimeService
     {
         var agent = life.Agent;
         var calls = new List<Task<Input>>();
-        DateTimeOffset? park = null, pause = null;
+        (Input.Park Timer, DateTimeOffset Due)? park = null;
+        DateTimeOffset? pause = null;
         Task Retry(bool work) => Machine.Retry(input, work) is { } retry ? StepAsync(s.Id, life, retry) : Task.CompletedTask;
         Task LostWork() { life.EndWork(); return Retry(true); }
         Task LostVerb() { life.Answered()!.Renewal.Dispose(); return Retry(false); }
@@ -93,7 +94,7 @@ public sealed partial class RuntimeService
                         break;
                     case Do.ReturnOffer offer:
                         var now = clock.GetUtcNow();
-                        var next = s.Resident && life.ParkDue < offer.Wake ? life.ParkDue : offer.Wake;
+                        var next = offer.NextPull(s, life.Park, now);
                         pause = next > now ? next : null;
                         on(unit.GiveBack(read!.Receipt, next <= now ? now + policy.Backoff : now, agent), () => Retry(false));
                         break;
@@ -124,10 +125,10 @@ public sealed partial class RuntimeService
             }
             if (step.Parking(s) is { } idle)
             {
-                park = clock.GetUtcNow() + policy.Park;
+                park = (new(idle.Run, idle.Turn), clock.GetUtcNow() + policy.Park);
                 on(unit.Send(new Message(Park, s.Id)
                 {
-                    About = idle.Consumer, Due = park, Body = JsonSerializer.Serialize(new Input.Park(idle.Run, idle.Turn)),
+                    About = idle.Consumer, Due = park.Value.Due, Body = JsonSerializer.Serialize(park.Value.Timer),
                 }), NoWake);
             }
             if (step.Resetting(s) is { Wait: { } reset } waiting)
@@ -139,7 +140,7 @@ public sealed partial class RuntimeService
         }
 
         if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
-        if (park is { } due) life.ParkDue = due;
+        if (park is not null) life.Park = park;
         if (pause is { } at)
         {
             var delay = at - clock.GetUtcNow();

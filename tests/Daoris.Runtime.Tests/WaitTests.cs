@@ -412,6 +412,18 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public void An_offer_only_shortens_the_pause_for_the_current_park()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var offer = new Do.ReturnOffer(now.AddMinutes(15));
+        var s = new Session("s") { State = SessionState.WaitingOnPerson, Run = 1, Turn = 2, Resident = true };
+        Assert.Equal(offer.Wake, offer.NextPull(s, null, now));
+        Assert.Equal(offer.Wake, offer.NextPull(s, (new(1, 1), now), now));
+        Assert.Equal(now.AddMinutes(5), offer.NextPull(s, (new(1, 2), now.AddMinutes(5)), now));
+        Assert.Equal(now, offer.NextPull(s, (new(1, 2), now), now));
+    }
+
+    [Fact]
     public async Task An_offer_waits_behind_the_person_and_the_old_reset_cannot_start_another_turn()
     {
         await using var rig = await Rig.Open(Settings, drivers: reviewer);
