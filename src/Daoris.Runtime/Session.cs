@@ -29,6 +29,7 @@ public sealed record Session(string Id)
     public ImmutableList<int> Delivered { get; init; } = [];
     internal ImmutableList<int> Covered { get; init; } = [];
     ImmutableList<int>? BeforeGap { get; init; }
+    ImmutableList<int>? BeforeDoor { get; init; }
     internal ImmutableList<int> Offered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
     public int Run { get; init; }
@@ -121,7 +122,8 @@ public sealed record Session(string Id)
 
     Session Finish(SessionFact.TurnEnded end) => (end.Reason == "cut" ? ReturnOffers() : this) with
     {
-        Covered = end.Ran is null ? Covered : BeforeGap ?? Delivered,
+        Covered = end.Ran is null ? Covered : (end.Reason == "cut" ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
+        BeforeDoor = null,
         Turning = false,
         Ran = null,
         Fragments = [],
@@ -166,10 +168,12 @@ public sealed record Session(string Id)
     {
         var intent = Open[act].Intent;
         var call = new Call(intent.Class, intent.Door, intent.Input, end);
+        var offered = intent.Door is not null && Receives(act);
         return Enter(entry with { Act = act, Call = call }) with
         {
             Open = Open.Remove(act),
-            BeforeGap = BeforeGap ?? (end is null || intent.Door is not null && !Receives(act) ? Delivered : null),
+            BeforeDoor = BeforeDoor ?? (offered ? BeforeGap ?? Delivered : null),
+            BeforeGap = BeforeGap ?? (end is null || intent.Door is not null && !offered ? Delivered : null),
             Result = end == ActEnd.Done && intent.Door == HandBack ? intent.Input : Result,
         };
     }

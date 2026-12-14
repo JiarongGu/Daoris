@@ -264,7 +264,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     input and any deferred seed. A cut before that evidence leaves the previous prefix in force.
     Coverage stops at the first entry the run never received. A cut-off or a door result that missed
     its originating turn stays in the next seed with everything after it, even when another turn ran.
-    This includes outcomes arriving between assembly and Ready.
+    This includes outcomes arriving between assembly and Ready. A driver waits for a door result,
+    but a cut turn has no receipt for it. Even with `Ran`, coverage then stops before the turn's
+    first door outcome. The next seed can repeat a result without repeating its act.
     `RunPlan.Decide` chooses warm only if the card takes marks, the last opening has one for the same
     provider, model and effort, and the covered entries form an exact prefix in delivery order.
     The driver receives that mark and the remaining suffix. A driver unable to restore that window refuses the mark

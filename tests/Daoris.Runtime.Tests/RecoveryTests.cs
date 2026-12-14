@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Configuration;
+using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
@@ -9,6 +10,28 @@ namespace Daoris.Runtime.Tests;
 public sealed class RecoveryTests
 {
     static readonly Policy Policy = new(4, Rig.Ending, Retries: 2);
+
+    [Fact]
+    public async Task A_warm_restart_after_the_outcome_write_includes_the_door_result_without_repeating_the_act()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, resumes: true);
+        await using var first = await Rig.Open(drivers: driver);
+        await first.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
+        var (id, _) = await first.Start("build it");
+        await first.Until(Rig.Written(TurnRan, id));
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
+        var door = await first.Asked(kind: Act("build"));
+        first.Store.Wrote = m => { if (m.Message.Kind == ActOutcome) _ = first.DropRuntime(); };
+        await first.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
+        await first.Until(Rig.Written(ActOutcome, id));
+
+        var resumed = new TaskCompletionSource<RunStart>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var again = await first.Restart(new Scripted(Rig.Provider, resumes: true, opened: (start, _) => resumed.SetResult(start)));
+        var start = await resumed.Task.WaitAsync(Patience.Token);
+        Assert.Equal("mark", start.Mark);
+        Assert.Equal("built", Assert.Single(start.Window).Text);
+        Assert.Single(again.Record(), Rig.Written(Act("build"), id).Invoke);
+    }
 
     [Theory]
     [InlineData(false)]
