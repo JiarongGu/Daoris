@@ -329,6 +329,49 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task Stopping_the_asker_interrupts_the_turn_before_a_resumed_question_is_taken_again()
+    {
+        var (first, second) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, null, first, second);
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await Ran(rig, target, 1);
+        second.Current.Report(new Report.TurnEnded("yielded"));
+        var (id, _) = await rig.Start("build");
+        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease);
+        await Ran(rig, target, 2);
+        await rig.Call(Stop, id);
+        await rig.Call(Resume, id);
+        await second.Interrupted.WaitAsync(Patience.Token);
+        var next = await Ran(rig, target, 3);
+        var prior = rig.Record().Last(m => m.Seq < next.Seq && Rig.Written(TurnEnded, target)(m));
+        Assert.Equal("interrupted", Rig.Body(prior)["reason"]!.GetValue<string>());
+        Assert.Equal([q, q], rig.Record().Where(m => m.Message.Kind == Role).Select(m => m.Message.Re!.Value));
+    }
+
+    [Fact]
+    public async Task Withdrawing_a_direct_question_in_the_admission_queue_keeps_only_the_other_input()
+    {
+        var (first, second) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), first, second);
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await Ran(rig, target, 1);
+        second.Current.Report(new Report.TurnEnded("yielded"));
+        await Park(rig, target);
+        var (busy, _) = await rig.Start("busy");
+        await Ran(rig, busy, 1);
+        var ask = await rig.Window.SendAdmittedAsync(new Message(Direct, target)
+        {
+            About = Consumer(rig, target), Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = "discard",
+        });
+        await rig.Until(Rig.Became(target, SessionState.Queued));
+        await rig.Call(Say, target, "keep");
+        await rig.Window.SendAdmittedAsync(new Message(Kinds.Withdraw, target) { Body = JsonSerializer.Serialize(new { seq = ask.Seq }) });
+        await rig.Call(Stop, busy);
+        await Ran(rig, target, 2);
+        Assert.Equal("keep", second.Turns.Last().Input.Text);
+    }
+
+    [Fact]
     public async Task Stopping_while_a_take_waits_for_admission_does_not_leave_the_interrupted_question_for_resume()
     {
         var (first, second) = (Held(), Held("second"));

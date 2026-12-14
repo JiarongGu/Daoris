@@ -32,7 +32,9 @@ sealed class Life : IDisposable
     public RunMachine? Machine { get; set; }
     public Handle? Agent => Machine?.Agent;
     bool pulling;
-    public (Read Read, ITimer Renewal)? Work { get; set; }
+    public Read? Work { get; private set; }
+    ITimer? renewal;
+    CancellationTokenRegistration withdrawn;
     public Given? Given { get; set; }
     public IDriver? Driver
     {
@@ -63,6 +65,22 @@ sealed class Life : IDisposable
     }
 
     sealed record FromAttempt(Handle From, object What);
+    sealed record Lost(long Receipt);
+
+    public void Take(Read read, ITimer timer)
+    {
+        Work = read;
+        renewal = timer;
+        withdrawn = read.Ended.Register(() => inbox.Writer.TryWrite(new Lost(read.Receipt)));
+    }
+
+    public void EndWork()
+    {
+        withdrawn.Dispose();
+        renewal?.Dispose();
+        renewal = null;
+        Work = null;
+    }
 
     public void Pull()
     {
@@ -83,8 +101,7 @@ sealed class Life : IDisposable
 
     public void Release()
     {
-        Work?.Renewal.Dispose();
-        Work = null;
+        EndWork();
         pulling = false;
         (Machine, Given, Driver) = (null, null, null);
     }
@@ -128,6 +145,11 @@ sealed class Life : IDisposable
             if (InHand is null && behind.TryDequeue(out var waited)) return waited;
             var next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
             if (next is FromRun sent && sent.From != Current) continue;
+            if (next is Lost lost)
+            {
+                if (lost.Receipt != Work?.Receipt) continue;
+                return new Input.Withdrawn();
+            }
             if (next is FromAttempt attempt)
             {
                 if (attempt.From != Agent) continue;
@@ -152,7 +174,7 @@ sealed class Life : IDisposable
 
     public void Dispose()
     {
-        Work?.Renewal.Dispose();
+        EndWork();
         foreach (var left in Left()) left.Renewal.Dispose();
         stop.Dispose();
     }

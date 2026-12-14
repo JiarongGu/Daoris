@@ -32,6 +32,7 @@ public abstract record Input
     public sealed record Retry(int Attempt, int Run) : Input;
     public sealed record Park(int Run, int Turn) : Input;
     public sealed record Wake(string? Kind = null, string Text = "") : Input;
+    public sealed record Withdrawn : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
     public sealed record Reply(long Question, string End, string Text) : Input;
 }
@@ -92,6 +93,9 @@ public static class Machine
         ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
         ({ } at, Input.Wake w) => at.Idle ? Wake(at, w) : Nothing,
+        ({ Turning: true } at, Input.Withdrawn) => held is Verb.Stop or Verb.Interrupt ? Nothing : new([], [new Do.Interrupt(at.Turn)]),
+        ({ } at, Input.Withdrawn) => Moved(at, WaitingOnPerson, [new Do.Close(), new Do.Leave(),
+            .. at.Waiting.Count > 1 ? [new Do.Notify()] : Array.Empty<Do>()]),
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
         ({ } at, Input.Reply r) => Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
             Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))), attached),

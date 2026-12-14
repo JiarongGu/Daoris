@@ -349,16 +349,21 @@ public sealed class RuntimeService
             Life.FromRun sent => RunReports.Read(s, life.Card!, sent, policy.Retries),
             _ => item,
         };
+        if (input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened } && life.Work is { Ended.IsCancellationRequested: true })
+            input = new Input.Withdrawn();
         var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null);
         await WriteAsync(step, item is Input.Published published ? published.Answer.Seq : null).ConfigureAwait(false);
         var ended = step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
-        if (ended is not null && life.Work is { } work)
+        if ((ended is not null || input is Input.Withdrawn) && life.Work is { } work)
         {
-            life.Work = null;
-            using var renewal = work.Renewal;
-            var reply = ended.Reason == "yielded" ? new Message(WorkAnswer, work.Read.Message.Message.Subject) { Body = s.LastText }
-                : new Message(WorkInterrupted, work.Read.Message.Message.Subject);
-            await life.Agent!.Acknowledge(work.Read.Receipt, reply).ConfigureAwait(false);
+            life.EndWork();
+            if (work.Ended.IsCancellationRequested) await life.Agent!.GiveBack(work.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
+            else
+            {
+                var reply = ended?.Reason == "yielded" ? new Message(WorkAnswer, work.Message.Message.Subject) { Body = s.LastText }
+                    : new Message(WorkInterrupted, work.Message.Message.Subject);
+                await life.Agent!.Acknowledge(work.Receipt, reply).ConfigureAwait(false);
+            }
         }
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
         if (!s.Parkable && Table()[id] is { Parkable: true } idle)
@@ -380,7 +385,7 @@ public sealed class RuntimeService
                 await StepAsync(id, life, new Input.Wake()).ConfigureAwait(false);
                 return;
             }
-            life.Work = (read, Renewing(agent, read, m.About is null ? leases.Queue : leases.Direct));
+            life.Take(read, Renewing(agent, read, m.About is null ? leases.Queue : leases.Direct));
             await StepAsync(id, life, new Input.Wake(Entry.Question, m.Body)).ConfigureAwait(false);
             return;
         }
@@ -444,7 +449,12 @@ public sealed class RuntimeService
                 else life.Open((RunPlan.Seed)plan);
                 break;
             case Do.Turn t:
-                life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
+                if (life.Work is { Ended.IsCancellationRequested: true })
+                {
+                    var at = Table()[id];
+                    await StepAsync(id, life, new Input.FromRun(at.Run, at.EndTurn("interrupted"))).ConfigureAwait(false);
+                }
+                else life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
             case Do.Notify:
                 await handle.SendAdmittedAsync(new Message(WorkReady, id) { About = life.Agent!.Consumer }).ConfigureAwait(false);

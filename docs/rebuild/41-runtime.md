@@ -191,7 +191,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   the kernel's direct lease for a session and the runtime group's lease for verbs.
   At yield the session acknowledges
   with `work.answer` carrying the turn's last completed text, empty if it wrote none. A cut
-  or interrupted turn answers `work.interrupted`. Losing the take interrupts it in the kernel.
+  or interrupted turn answers `work.interrupted`. The life watches the receipt's end
+  through admission, opening and the turn. Losing it drops only that question's queued
+  input and releases its place, or interrupts the running turn with the usual bound.
+  A late notification cannot interrupt a later take.
 - **Parking.** Whenever a resident run becomes idle with no input waiting, the runtime
   schedules `runtime.park` about the consumer, including after a limit, overflow,
   provider failure or interruption. The timer fires after `Policy.Park`.
