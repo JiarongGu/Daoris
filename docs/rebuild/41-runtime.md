@@ -116,6 +116,9 @@ slices.
   open and no hand-back is waiting on the person. A session ends only by handing back, failing or being stopped.
 
 ### Failures
+- **A step fails.** The life feeds the error back to the machine once. If that step also fails,
+  the life closes the run, gives up its place and attempts release even if the record is unavailable.
+  It closes its inbox and refuses outstanding and later verbs. Recovery sees the last committed fact.
 - **The provider's process dies mid-turn.** The runtime keeps the fragments since the last completed text together
   as one `partial` entry and ends the turn `cut` with what ran. It closes the run with its reason and cuts off
   the provider's own acts with their notes. Acts on Daoris's doors go on. Their outcomes still land as entries, even

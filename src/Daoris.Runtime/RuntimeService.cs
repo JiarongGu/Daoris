@@ -229,7 +229,8 @@ public sealed class RuntimeService
 
     /// <summary>A verb no life will carry out, refused as the machine says its session's state gives.</summary>
     Task<Sent> Refuse(Asked asked) =>
-        Reply(asked, Machine.On(Table().GetValueOrDefault(asked.Read.Message.Message.Subject), asked.Verb, asked.Verb).Then.OfType<Do.Refuse>().First().Why);
+        Reply(asked, Machine.On(Table().GetValueOrDefault(asked.Read.Message.Message.Subject), asked.Verb, asked.Verb)
+            .Then.OfType<Do.Refuse>().FirstOrDefault()?.Why ?? "its session could not record its failure");
 
     /// <summary>The door `hand_back`, carried out as its service: done for a session the runtime holds, which closes with its result at its turn's end;
     /// refused for any other maker.</summary>
@@ -248,25 +249,30 @@ public sealed class RuntimeService
         try
         {
             while (Table()[id].State is not (SessionState.Done or SessionState.Failed) || life.Agent is not null)
-                await Feed(id, life, await life.Next().ConfigureAwait(false)).ConfigureAwait(false);
-            foreach (var left in life.Left()) await Refuse(left).ConfigureAwait(false);
+            {
+                var item = await life.Next().ConfigureAwait(false);
+                try { await StepAsync(id, life, item).ConfigureAwait(false); }
+                catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException))
+                {
+                    await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
+                }
+            }
         }
-        catch (Exception e) when (e is ObjectDisposedException or OperationCanceledException)
+        catch (Exception e)
         {
-            try { await StepAsync(id, life, new Input.Shutdown()).ConfigureAwait(false); }
-            catch (Exception gone) when (gone is ObjectDisposedException or OperationCanceledException) { }
+            var shutdown = Machine.On(Table()[id], null, new Input.Shutdown());
+            if (e is ObjectDisposedException or OperationCanceledException)
+            {
+                try { await WriteAsync(shutdown, null).ConfigureAwait(false); }
+                catch (Exception) { } // The record can be gone before the run.
+            }
+            foreach (var action in shutdown.Then)
+                try { await CarryAsync(id, life, action).ConfigureAwait(false); }
+                catch (Exception) { }
         }
-    }
-
-    /// <summary>What comes to a life, given to the machine, and what it names carried out; anything that fails as it is carried out is given to the machine
-    /// next, as the session's failure.</summary>
-    async Task Feed(string id, Life life, object item)
-    {
-        try { await StepAsync(id, life, item).ConfigureAwait(false); }
-        catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException))
-        {
-            await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
-        }
+        foreach (var left in life.Left())
+            try { await Refuse(left).ConfigureAwait(false); }
+            catch (Exception) { }
     }
 
     /// <summary>One step: what came made the machine's input, a verb taken into hand first; the facts the machine names written in their order, the first

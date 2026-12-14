@@ -204,7 +204,7 @@ sealed class Rig : IAsyncDisposable
         Store.Dispose();
     }
 
-    public sealed class Recorded : CommitStore
+    public class Recorded : CommitStore
     {
         public Action<Take>? Taken { get; set; }
         public Action<Stored>? Wrote { get; set; }

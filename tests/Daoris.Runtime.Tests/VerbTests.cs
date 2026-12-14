@@ -8,6 +8,33 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
+    sealed class RefuseTurnEnd : Rig.Recorded
+    {
+        int refusals = 2;
+
+        public override void Commit(Changes changes)
+        {
+            if (changes.Messages.Any(m => m.Message.Kind == TurnEnded) && refusals-- > 0) throw new IOException("cannot record turn end");
+            base.Commit(changes);
+        }
+    }
+
+    [Fact]
+    public async Task Failure_to_record_the_failure_refuses_verbs_and_releases_the_run_and_place()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(new RefuseTurnEnd(), Rig.Machine(), new Policy(1, Rig.Ending), [driver]);
+        var (id, _) = await rig.Start("first");
+        await rig.Until(Rig.Written(TurnRan, id));
+        var (next, _) = await rig.Start("next");
+        await rig.Until(Rig.Became(next, SessionState.Queued));
+
+        Assert.Equal(Refused, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
+        await rig.Until(Rig.Written(TurnStarted, next));
+        Assert.True(driver.Disposed.Task.IsCompleted);
+        Assert.Equal(Refused, (await rig.Call(Say, id, "again")).Reply?.Message.Kind);
+    }
+
     [Fact]
     public async Task The_runtime_refuses_a_zero_interrupt_wait_at_open()
     {
