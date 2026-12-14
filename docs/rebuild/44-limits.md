@@ -118,8 +118,11 @@ The runtime folds `limitedUntil` from its own facts, by provider and account and
 model family. It supplies the spent accounts in `except`. Configuration keeps no usage state.
 Record `session.moved { from, to, why }` and close the run. A move releases the old attempt and
 opens attempt n+1 cold from the same session's entries. Moving to `cast.next[i]` takes the same step.
-Releasing a consumer interrupts its started takes. A move must hand a held question's take to
-the next attempt's consumer. Slice 10c decides how.
+The next attempt keeps the session's live consumer. Configuration re-stamps `provider` and
+`account` with the same attribute replacement it uses on reload. Releasing the consumer would
+interrupt its started takes and end its helpers. Keeping it leaves the receipt and renewal in
+place, so no live handover or change to `kernel.take.resume` is needed. After a kernel restart
+the new consumer resumes the held take as usual.
 
 The runtime folds its own facts at commit and on replay. Across sessions, `RuntimeService.Accounts`
 joins `turn.usage` to the run's cast by provider and account, including a provider's unnamed home.

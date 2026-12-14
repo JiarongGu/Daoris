@@ -72,11 +72,12 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given, Account? Selected)
 {
     public bool Accepted { get; set; }
+    public ImmutableArray<string> Joined { get; } = [.. Given.Queues.Keys];
     public long Consumer => Given.Consumer!.Value;
     public string Profile => Given.ProfileHash;
 }
 
-/// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
+/// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: a consumer can stay across a move, with the
 /// session's attributes, judged by its profile's rule set while a live session carries the profile. A prepare, a release, a reply refused late and a reload's
 /// switch are each a plan (<see cref="Plans"/>), carried out here step by step on the bus and recorded as each step comes to; what an ask reached is found
 /// the same way. The queues the settings declare are declared as they are read. Its requests, the asks and the reloads come one at a time, as configuration
@@ -118,11 +119,13 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         var m = read.Message.Message;
         Key key;
         Session session;
+        var reuse = m.Attrs["reuse"] is Value.Number id ? (long?)id.V : null;
+        var helper = reuse is not null && Text(m, "kind") == "helper";
         try
         {
             key = Attempt(m) ?? throw new ArgumentException("it lacks its session or its attempt");
-            var plan = Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision, ConfigurationService.RequestedCast(m), Except(m));
-            session = (await CarryAsync(key, plan).ConfigureAwait(false))!;
+            var plan = Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision, ConfigurationService.RequestedCast(m), Except(m), reuse, helper);
+            session = (await CarryAsync(key, plan, reuse, helper).ConfigureAwait(false))!;
         }
         catch (Exception e)
         {
@@ -131,7 +134,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         }
         var reply = new Message(ConfigurationService.Prepared, m.Subject) { Body = session.Given.ToBody() };
         if ((await handle.Acknowledge(read.Receipt, reply).ConfigureAwait(false)).Verdict == Verdict.Admitted) session.Accepted = true;
-        else if (Plans.Late(live, key) is { } late) await CarryAsync(key, late).ConfigureAwait(false);
+        else if (!helper && Plans.Late(live, key) is { } late) await CarryAsync(key, late).ConfigureAwait(false);
     }
 
     /// <summary>A release, its plan carried out: answered released, or refused with its sentence, one naming no attempt prepared among them.</summary>
@@ -180,10 +183,10 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     /// <summary>A plan's steps carried out in its order on the attempt's consumer, the one its open makes or the live session's, each recorded as it comes to: a
     /// set by the id the kernel gave its first rule, the consumer by its id, the attempt as kept. A step refused throws its sentence; one after an open first
     /// ends that consumer and retires the plan's undo. The attempt as kept.</summary>
-    async Task<Session?> CarryAsync(Key key, Plan plan)
+    async Task<Session?> CarryAsync(Key key, Plan plan, long? reuse = null, bool helper = false)
     {
         var kept = live.GetValueOrDefault(key);
-        var (consumer, opened) = (kept?.Consumer, (long?)null);
+        var (consumer, opened) = (kept?.Consumer ?? reuse, (long?)null);
         try
         {
             foreach (var step in plan.Steps)
@@ -202,7 +205,8 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                         break;
                     case Step.Join j:
                         if (j.Refused is { } why) throw new InvalidOperationException(why);
-                        await handle.SendAdmittedAsync(new Message(Kinds.GroupJoin, Group(j.Queue)) { Body = JsonSerializer.Serialize(new { group = Group(j.Queue), consumer }) })
+                        await handle.SendAdmittedAsync(new Message(j.Leave ? Kinds.GroupLeave : Kinds.GroupJoin, Group(j.Queue))
+                            { Body = JsonSerializer.Serialize(new { group = Group(j.Queue), consumer }) })
                             .ConfigureAwait(false);
                         break;
                     case Step.End e:
@@ -210,6 +214,8 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                         break;
                     case Step.Keep k:
                         kept = k.Session is null ? null : k.Session with { Given = k.Session.Given with { Consumer = consumer } };
+                        if (helper) break;
+                        if (reuse is not null) live.Remove((key.Session, key.Attempt - 1));
                         if (kept is null) live.Remove(key);
                         else live[key] = kept;
                         if (k.Told)

@@ -13,7 +13,7 @@ abstract record Step
     public sealed record Register(string Profile, ImmutableArray<Condition> Rules, ImmutableArray<string> Doors) : Step;
     public sealed record Open(Attrs Attrs, string Subject) : Step;
     public sealed record Switch(Attrs Attrs) : Step;
-    public sealed record Join(string Queue, string? Refused) : Step;
+    public sealed record Join(string Queue, string? Refused, bool Leave = false) : Step;
     public sealed record End(string Reason) : Step;
     public sealed record Keep(Session? Session, bool Told = false) : Step;
     public sealed record Retire(string Profile) : Step;
@@ -39,19 +39,33 @@ static class Plans
     /// joined to each queue its role serves (one the kernel refused refusing it), and the attempt kept, its undo the set it registered.</summary>
     public static Plan Prepare(IReadOnlyDictionary<Key, Session> live, IReadOnlyDictionary<string, (string Kind, string? Refused)> queues, Key key,
         (string Role, Place Place) at, string subject, IReadOnlyList<SettingsFile> settings, string revision, Cast? requested = null,
-        IReadOnlyCollection<string>? except = null)
+        IReadOnlyCollection<string>? except = null, long? reuse = null, bool helper = false)
     {
         if (live.TryGetValue(key, out var session)) return new([new Step.Keep(session)]);
         var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except);
         if (profile.Refusal is { } why) throw new InvalidOperationException(why);
         var rules = Compiler.Compile(profile);
-        var given = ForRun(null, profile, revision);
+        var given = ForRun(reuse, profile, revision);
+        if (reuse is not null && helper)
+        {
+            var child = given.ConsumerAttrs("helper", key.Session);
+            return new([new Step.Switch(child), new Step.Keep(new(at.Role, at.Place, child, false, given, profile.Selected))]);
+        }
         var attrs = given.ConsumerAttrs("agent", key.Session).With("role", at.Role).With("place", Value.List(at.Place.Names))
             .With("profile", profile.ProfileHash);
+        var keep = new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected));
+        var joins = profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused));
+        if (reuse is not null)
+        {
+            if (!live.TryGetValue((key.Session, key.Attempt - 1), out var previous) || previous.Consumer != reuse
+                || (previous.Role, previous.Place) != at || previous.Profile != profile.ProfileHash)
+                throw new InvalidOperationException("the previous attempt does not hold this consumer and profile");
+            return new([.. joins.Where(j => !previous.Joined.Contains(j.Queue)),
+                .. previous.Joined.Except(profile.Queues.Keys).Select(q => new Step.Join(q, null, Leave: true)),
+                new Step.Switch(attrs), keep]);
+        }
         var register = Registers(live, profile, rules);
-        return new([.. register, new Step.Open(attrs, subject), .. profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused)),
-            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected))],
-            register.OfType<Step.Register>().FirstOrDefault()?.Profile);
+        return new([.. register, new Step.Open(attrs, subject), .. joins, keep], register.OfType<Step.Register>().FirstOrDefault()?.Profile);
     }
 
     /// <summary>A reload's switch, none for a session resolved from this revision: where its profile changed, the new set registered, its attributes set

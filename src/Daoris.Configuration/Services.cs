@@ -14,6 +14,8 @@ public static class Services
     static Charter Of(Attrs[] members) => new([.. members], [
         .. members.Select(m => new Condition(0, Effect.Allow, new Match("*", [.. m.All.Select(a => new Test($"consumer.{a.Key}", Op.Eq, a.Value))]))),
         new(0, Effect.Deny, new(Kinds.ConsumerAttrs, [new($"consumer.{Attr}", Op.Ne, Value.Of(Config))])),
+        .. NotRuntime("consumer").Select(test => new Condition(0, Effect.Deny,
+            new(ConfigurationService.Prepare, [new("msg.reuse", Op.Exists), test]))),
         .. Continuation(Effect.Deny, new("consumer.session", Op.Missing), new("msg.previous.session", Op.Missing),
             new("consumer.session", Op.Ne, Other: "msg.previous.session")),
         new(0, Effect.Allow, new(Kinds.Withdraw, [])),   // A sender can withdraw only its own waits, even when stopping.

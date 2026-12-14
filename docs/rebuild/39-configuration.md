@@ -20,7 +20,7 @@ by their attributes.
   `config` (note 40): `config.session.*`, `config.write@1` and `config.explain@1`, all declared at slice 4, since a
   group's kinds never change under its name (the sessions' served from slice 4, write and explain from slice 8); never
   `config.*`, which would match what configuration itself sends (`config.loaded@1`, `config.ask@1`). For each
-  attempt it prepares, configuration opens the consumer, sets its attributes, registers the rules its settings
+  attempt it prepares, configuration opens or reuses the consumer, sets its attributes, registers the rules its settings
   compile to and joins the consumer to the queues its role serves. The parent opens its helpers (note 41).
   Configuration resolves [helper and summary casts](44-limits.md#which-account-runs) from the attempt's
   givens and, for a different provider, the settings. Only configuration reads the settings.
@@ -136,12 +136,20 @@ by their attributes.
   provider and no pin, the driver supplies its usual home. An account variable overrides every spelling
   of the same name that differs only in case. Explain gives the winning spelling and its machine file origin.
   Configuration registers the rule set if no live session carries that profile yet. It opens the session's
-  consumer as its own child, one per attempt, living one run. Its attributes are `kind=agent`, `role`,
+  consumer as its own child, living at most one kernel run. Its attributes are `kind=agent`, `role`,
   `place` (the named scopes widest first, omitting the machine), `session`, `profile` (the profile hash)
   and `provider` and `account` where the resolved cast names them. Configuration joins the consumer to
   each queue the role serves (Queues, below). The `config.session.prepared@1` reply gives the consumer's
   id, harness mode, doors, environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
   compaction, queues, the two hashes and the revision.
+
+  A [move](44-limits.md#moving-and-measuring-10c) names the consumer in `reuse`. The charter reserves
+  this form of prepare for the runtime. The previous attempt must hold that consumer under the same
+  session, role, place and permission profile. Configuration joins new queues and leaves old ones,
+  replaces the attributes and keeps the consumer under the new attempt alone. Leaving a queue
+  preserves an existing take. A helper's prepare with `reuse` and `kind=helper` only replaces
+  the helper attributes. The parent still owns that consumer and supplies its permissions.
+
   A step that fails (a scope's name refused, a queue whose declaration the kernel
   refused, a verb the kernel refuses) is answered `config.refused@1` with its sentence. One before the open leaves no
   consumer, and a set the attempt registered stays: it tests a profile no live consumer carries, so it judges no one,
@@ -149,7 +157,7 @@ by their attributes.
   set the attempt registered where no live session carries it, so no failure leaves a consumer. The runtime, Daoris's
   own code, is given that consumer's handle by the wiring, by its id (`Microkernel.Attach`), as Hal's is. A reply
   (configuration's answer as it acknowledges its take of the prepare) the kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
-  configuration, its answer refused, ends the consumer, unless a reply of that attempt was accepted before. Slice 4
+  configuration, its answer refused, ends its own consumer, unless a reply of that attempt was accepted before. Slice 4
   settled the two cases that leaves, and both keep the consumer:
   - the reply to a resend, refused after an earlier reply was read: the earlier reply handed the consumer to the
     runtime, which may hold its handle and run the session under it; the refusal says only that the runtime stopped
@@ -173,8 +181,8 @@ by their attributes.
   resolves the live sessions again. The group starts work at commit so an agent can start its take
   with its work turn (D29). Made again with its kind, a group keeps its cursor and takes configuration's limit
   and lease. So what is put there before any session serves it, or while it has no member, waits for the next session
-  configuration joins to it, which reads what waited (the kernel's, note 40's Consumers and groups). A prepare only
-  joins. A queue is one name across the settings: one the machine declares is shared by the sessions of every
+  configuration joins to it, which reads what waited (the kernel's, note 40's Consumers and groups).
+  A queue is one name across the settings: one the machine declares is shared by the sessions of every
   workspace whose role serves it, and the runtime is given no work filtered by place. A queue's kind is fixed under its
   name for as long as the record keeps the group, since the kernel refuses a group made again with other kinds (a new
   subscription is a new group): a declaration the kernel refuses is told `config.rejected@1`, its subject the group,
@@ -268,11 +276,11 @@ message is judged by the new set, never by both or neither), and retires the set
 one profile switch together, in one reload. The runtime is told `config.given.changed@1` about the session's consumer,
 what is given now, where the given hash changed: what a harness was started with applies at its next attempt, or live
 where its driver can, and the record says which; a change in what is given registers no rule, and the consumer's
-`provider` and `account` stay as its open set them. A reload keeps the
+`provider` and `account` stay as its last prepare set them. A reload keeps the
 [attempt's whole cast and home](44-limits.md#which-account-runs) while applying ordinary environment and permission changes.
 A change to the role's queues is a given change: it applies at the session's next
-attempt, whose prepare joins the queues then in force, and it never moves a live session between groups, its consumer
-staying in the queues its prepare joined until it ends. Each session switched has its reply rebuilt from what is in force, so a resend
+attempt, whose prepare joins the queues then in force. A reload leaves the consumer in its
+current groups until that prepare or release. Each session switched has its reply rebuilt from what is in force, so a resend
 is answered with it; a session whose switch failed keeps its reply, what it is judged by. `config.changed@1` is told
 last, with the files' revision; `config.rejected@1`, told before it, names each session still judged by an older
 profile. A program already running behind a door later closed is the runtime's to stop.
