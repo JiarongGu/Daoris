@@ -58,7 +58,7 @@ by their attributes.
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast` gives the `provider`, `model`, `effort` and optional `account` pin. Its `next` key gives an ordered
     list of whole casts, each requiring a provider. The list defaults to empty.
-  - `onLimit` orders the steps `account`, `agent`, `wait` and `stop`. It defaults to `["account","agent","wait"]`.
+  - `onLimit` lists one or more steps in order from `account`, `agent`, `wait` and `stop`. It defaults to `["account","agent","wait"]`.
     A narrower block replaces each of `onLimit` and `cast.next` independently, each list whole.
   - `compaction` overrides the runtime policy (note 41). Its optional keys are `threshold` (integer percent from 1 to 100),
     `retain` (positive whole turns) and `cast` (provider, optional model and effort). Each wins separately.

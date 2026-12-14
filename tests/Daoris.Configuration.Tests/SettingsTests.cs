@@ -171,6 +171,8 @@ public sealed class SettingsTests
         "settings/workspaces/w.json is refused: it holds accounts, where version, defaults, roles, doors or queues is expected")]
     [InlineData("""{ "version": 1, "defaults": { "onLimit": ["wait", "retry"] } }""", false,
         "settings/workspaces/w.json is refused: defaults.onLimit[1] is \"retry\", where \"account\", \"agent\", \"wait\" or \"stop\" is expected")]
+    [InlineData("""{ "version": 1, "roles": { "builder": { "onLimit": [] } } }""", false,
+        "settings/workspaces/w.json is refused: roles.builder.onLimit is empty, where at least one step is expected")]
     [InlineData("""{ "version": 1, "defaults": { "cast": { "next": [{ "model": "small" }] } } }""", false,
         "settings/workspaces/w.json is refused: defaults.cast.next[0].provider is missing, where a text is expected")]
     [InlineData("""{ "version": 1, "defaults": { "compaction": { "threshold": 101 } } }""", false,

@@ -1,8 +1,8 @@
 # 44: continuing work at a provider limit (D30)
 
 Design 65, settled by two designers, divides [the runtime's](41-runtime.md) slice 10 into three.
-Work continues where the person has given it another way. Otherwise the session shows when it
-will try again and wakes itself once. The person can always stop it.
+The person's policy decides whether work continues, waits or stops. A waiting session shows
+when it will try again and wakes itself once. The person can always stop it.
 
 ## Which account runs
 
@@ -44,8 +44,8 @@ same choice. Only a new attempt walks the edited list.
 Configuration stamps `provider` and, where selected, `account` on the same consumer. An account
 is an attribute. The kernel interprets neither field. The given carries the selected cast and
 distinguishes a pin from an automatic choice. Account variables override ordinary settings by
-name, ignoring case as the launch environment does. For [Claude](42-claude-driver.md) this makes the launch and transcript lookup
-use the same `CLAUDE_CONFIG_DIR`. The runtime uses the given as prepared. The run records its
+name, ignoring case as the launch environment does. For [Claude](42-claude-driver.md) this makes
+the launch and transcript lookup use the same `CLAUDE_CONFIG_DIR`. The run records its
 effective cast and `turn.ran` still records the driver's evidence of what ran.
 
 Configuration resolves helper and summary casts too. On the attempt's provider they keep its
@@ -58,7 +58,9 @@ that names an account other than the attempt's.
 `onLimit` and `cast.next` each resolve as one key in defaults and role blocks, in the usual scope
 order. A narrower list replaces a wider list whole. Both lists travel with the given, count in
 `GivenHash` and appear with their origins in explain. Neither changes the permission profile.
-The default is `["account", "agent", "wait"]`. Try the steps in order and take the first that can act.
+The default is `["account", "agent", "wait"]`. Settings reject an empty `onLimit`. Try the steps
+in order and take the first that can act. If none can, stop for the person to resume. This includes
+`["account"]` with no ready account and `["agent"]` with no `cast.next`.
 
 | Step | Action |
 |---|---|
@@ -74,8 +76,8 @@ it. A person can change it while waiting with `session.limit`.
 
 Fold `account.limited` into `Limit { Account, Family?, Resets, Attempts }`. Decide at the turn's
 `limited` end, after stop and hand-back have had precedence. Any other turn end clears the limit.
-A provider exiting just after the limit is an expected close. It spends no death retry. Keep and
-renew a taken question through the limit so its eventual work turn can answer the same request.
+A provider exiting just after the limit is an expected close. It spends no death retry. While
+waiting, keep and renew the take of a question so the work turn can answer the same request.
 While the limit stands only the matching reset or a person's message can start a turn. Other
 inputs wait.
 
@@ -93,9 +95,10 @@ consumer's timers, so recovery re-arms an outstanding wait on the new consumer a
 
 The runtime folds `limitedUntil` from its own facts, by provider and account and, where reported,
 model family. It supplies the spent accounts in `except`. Configuration keeps no usage state.
-Record `session.moved { from, to, why }`, close the run and release the attempt. Prepare attempt
-n+1 and open cold from the same session's entries. Moving to `cast.next[i]` takes the same step.
-Where every allowed choice is limited, wait for the earliest reset.
+Record `session.moved { from, to, why }` and close the run. A move releases the old attempt and
+opens attempt n+1 cold from the same session's entries. Moving to `cast.next[i]` takes the same step.
+Releasing a consumer interrupts its started takes. A move must hand a held question's take to
+the next attempt's consumer. Slice 10c decides how.
 
 Across sessions, join `turn.usage` totals to the run's cast by provider and account and keep
 `limitedUntil` beside them. A driver's quota report becomes `account.usage@1`. Choice needs only
@@ -119,8 +122,7 @@ the driver can read usage.
 
 - **10a.** Accounts in the cast, prepare with the requested cast and exclusions, a pin, scoped
   `onLimit` and `cast.next`, and proof of the home at launch.
-- **10b.** The limit fold, hold and wait, session policy overrides, recovery and probes. A limit
-  keeps a question's take and the following exit triggers no death retry.
-- **10c.** Moves to the next account or listed agent, waiting when all are limited, and the usage fold.
+- **10b.** The limit fold, hold and wait, session policy overrides, recovery and probes.
+- **10c.** Moves to the next account or listed agent and the usage fold.
 
 Only the rebuild's current record shape is read (D2). Older builds over a purged store are unsupported.

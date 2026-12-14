@@ -184,8 +184,14 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
                 ReadCast(cast, $"{at}.cast"),
                 Map(keys.GetValueOrDefault("queues"), Join(at, "queues"), (v, path) => One(Booleans, v, path)),
                 Compaction(keys.GetValueOrDefault("compaction"), Join(at, "compaction")),
-                keys.TryGetValue("onLimit", out var steps) ? List(steps, $"{at}.onLimit", (v, path) => One(Steps, v, path)) : null,
+                keys.TryGetValue("onLimit", out var steps) ? OnLimit(steps, $"{at}.onLimit") : null,
                 cast.TryGetValue("next", out var next) ? List(next, $"{at}.cast.next", (v, path) => WholeCast(v, path, CastKeys)) : null);
+        }
+
+        ImmutableArray<LimitStep> OnLimit(JsonElement e, string at)
+        {
+            var steps = List(e, at, (v, path) => One(Steps, v, path));
+            return steps.IsEmpty ? throw Refused($"{at} is empty", "at least one step") : steps;
         }
 
         Cast ReadCast(Dictionary<string, JsonElement> cast, string at)
