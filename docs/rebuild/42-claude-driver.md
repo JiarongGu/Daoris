@@ -73,7 +73,9 @@ Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger`, `W
 
 - Set `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for Bash, PowerShell, subagents and forked skills.
   Leave `CLAUDE_AUTO_BACKGROUND_TASKS` unset and set `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` for
-  background sessions. [Monitor](https://code.claude.com/docs/en/tools-reference#monitor-tool)
+  background sessions. Set [`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`](https://code.claude.com/docs/en/agent-teams)
+  so a named helper cannot launch a teammate in another session.
+  [Monitor](https://code.claude.com/docs/en/tools-reference#monitor-tool)
   runs separately and can wake the agent for each event.
 - Set [`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0`](https://code.claude.com/docs/en/mcp#automatic-backgrounding-of-long-tool-calls).
   Offer only the Daoris SDK server, without task capability. [Stream-json MCP tasks](https://code.claude.com/docs/en/mcp#what-a-call-needs-to-become-an-mcp-task)
@@ -105,10 +107,10 @@ from the related features and the limited work this run offers. The inventory pr
 
 | Tool on the wire | Class | Current launch and reason |
 |---|---|---|
-| [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Foreground Agent. Disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) because a helper could otherwise create a separate checkout. |
+| [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Foreground Agent. Disable teams and disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) so a helper cannot start a teammate or create a separate checkout. |
 | AskUserQuestion | other | In-session question |
 | Bash, PowerShell | run | Disallow outside capture. Commands can change files elsewhere or contact services. D28 requires proof that both shells wait. Only capture asks for them and accepts just the specified local echo. |
-| [DesignSync](https://code.claude.com/docs/en/commands)\* | other | Disallow. Uploading designs to another project has no role here. |
+| [DesignSync](https://code.claude.com/docs/en/commands)\* | other | Disallow. Publishing a design system uploads project content. |
 | Edit, NotebookEdit, Write | write | The runtime decides the requested file change, including any outside path, because it changes persistent content. The holds still need capture. |
 | EnterPlanMode, ExitPlanMode | other | In-session planning |
 | [EnterWorktree](https://code.claude.com/docs/en/tools-reference#enterworktree-tool-behavior) | other | Disallow. Daoris picks the working copy. Claude cannot create or switch to another. |
@@ -121,7 +123,9 @@ from the related features and the limited work this run offers. The inventory pr
 | ReportFindings | other | Structured review output in the session |
 | [SendMessage](https://code.claude.com/docs/en/cross-session-messaging) | other | Disallow. A message can start a recipient's turn and an idle notice can wake the sender. |
 | ShareOnboardingGuide | other | Disallow. It uploads a guide and creates a share link outside the session. |
-| Skill, TaskStop, ToolSearch | other | In-session skills, stopping a task and tool discovery |
+| Skill | other | Run a skill in the conversation. Its tool calls have their own classes. |
+| TaskStop | other | Stop a session task. Teams and background tasks are disabled. |
+| ToolSearch | other | Discover tools in this session. |
 | WebFetch, WebSearch | fetch | Disallow. URLs and queries go to outside services and the runtime cannot hold this class. |
 | [mcp__daoris__hand_back](https://code.claude.com/docs/en/agent-sdk/custom-tools) | door | The runtime decides the registered MCP call because handing back a result ends the session. |
 
