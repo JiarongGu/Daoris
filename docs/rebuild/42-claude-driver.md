@@ -364,7 +364,8 @@ free prose and diagnostic contents. Scrub in memory with a field allow-list. Kee
 removed schema keys by name, including nested fields in a malformed envelope. Use `[unknown]`
 for all other keys because a key can itself be a login. Run Doctrine's shapes and the expressions
 in the list declared by `daoris.json` over the fields and the finished JSON before writing either
-run. A remaining match names the field and withholds both runs. Review the file before committing.
+run. A remaining match names the field and withholds both runs. Write both runs and the report in
+one atomic Hal write. Review the file before committing.
 The capture tests play committed recordings through the driver with `Replay`. The driver tests
 also check the first recording's reports through exit, including any unexpected `Malformed`.
 

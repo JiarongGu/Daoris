@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using Daoris.Doctrine;
 using Daoris.Hal;
 using Daoris.Runtime;
@@ -11,7 +12,8 @@ static class Capture
         CancellationToken ct, TimeSpan? hold = null, bool machineSettings = false, bool dedicatedHome = false)
     {
         var home = Path.TrimEndingDirectorySeparator(Path.GetFullPath(account)).Replace('\\', '/');
-        var scratch = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/')) / "_fixtures" / ("capture-" + Guid.NewGuid().ToString("N"));
+        var repo = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/'));
+        var scratch = repo / "_fixtures" / ("capture-" + Guid.NewGuid().ToString("N"));
         var work = scratch / "work";
         Func<string, bool> scan;
         try { scan = Checks.PrivateNameScan(root); }
@@ -51,9 +53,9 @@ static class Capture
                 findings.Check(await reads.Unopened(), "CLAUDE.md and settings files unopened at monitored locations");
             else findings.UnprovenConfiguration();
             var (data, json) = scrub.Clean(findings.Finish(tapes));
-            var output = Path.Combine(root, "tests", "Daoris.Driver.Claude.Tests", "Captures");
-            Directory.CreateDirectory(output);
-            await File.WriteAllTextAsync(Path.Combine(output, $"{tapes[0].Arguments.Last()}.json"), json, ct);
+            var output = repo / "tests/Daoris.Driver.Claude.Tests/Captures";
+            await files.CreateFolderAsync(output);
+            await files.WriteWholeAsync(output / $"{tapes[0].Arguments.Last()}.json", Encoding.UTF8.GetBytes(json), ct);
             return data;
         }
         finally

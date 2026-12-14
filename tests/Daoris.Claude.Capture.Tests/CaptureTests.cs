@@ -14,7 +14,7 @@ public sealed class CaptureTests : IDisposable
     readonly MemoryFiles files = new();
     readonly string root;
     readonly string home;
-    string Output => Path.Combine(root, "tests", "Daoris.Driver.Claude.Tests", "Captures");
+    FilePath Output => FilePath.Parse(root.Replace('\\', '/')) / "tests/Daoris.Driver.Claude.Tests/Captures";
     FilePath work;
     FilePath project;
     string? defect;
@@ -47,7 +47,9 @@ public sealed class CaptureTests : IDisposable
     {
         var result = await Run();
         Assert.True(result.Passed, string.Join('\n', result.Report));
-        var json = File.ReadAllText(Assert.Single(Directory.GetFiles(Output)));
+        var recording = await files.ListAsync(Output).SingleAsync(ct);
+        Assert.Equal(result.Runs[0].Arguments.Last() + ".json", recording.Path.Name);
+        var json = Encoding.UTF8.GetString((await files.ReadAsync(recording.Path, ct))!);
         foreach (var secret in new[] { Path.GetFileName(root), Login, "planted-home", "planted-name", "planted-id",
             "planted-user", "example.invalid", Token, "planted-path", "opaque-key", "profile-alias", "profile-identifier" })
             Assert.DoesNotContain(secret, json);
@@ -59,7 +61,7 @@ public sealed class CaptureTests : IDisposable
         Assert.Null(await files.StatAsync(work));
         Assert.Null(await files.StatAsync(project));
         Assert.NotNull(await files.StatAsync(project.Parent!.Value));
-        var tapes = Recordings.Captured(Output).ToArray();
+        var tapes = JsonSerializer.Deserialize<CaptureSet>(json)!.Runs;
         Assert.Equal(2, tapes.Length);
         Assert.Equal(tapes[0].Arguments.Last(), tapes[1].Arguments.Last());
         Assert.Contains("--resume", tapes[1].Arguments);
@@ -264,7 +266,7 @@ public sealed class CaptureTests : IDisposable
         var error = await Assert.ThrowsAsync<InvalidDataException>(Run);
         Assert.Contains("request_id", error.Message);
         Assert.DoesNotContain(Private, error.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.False(Directory.Exists(Output) && Directory.EnumerateFiles(Output).Any());
+        Assert.False(await files.StatAsync(Output) != null && await files.ListAsync(Output).AnyAsync(ct));
         Assert.Null(await files.StatAsync(work));
         Assert.Null(await files.StatAsync(project));
     }
