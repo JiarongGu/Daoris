@@ -525,7 +525,8 @@ public sealed partial class RuntimeService
         var given = life.Given!;
         if (opening.Summary is not null)
         {
-            var summary = life.Summary ??= await given.ForSummaryAsync(policy.CompactionCast, ExplainCast(session, life.Token)).ConfigureAwait(false);
+            var summary = life.Summary ?? await given.ForSummaryAsync(policy.CompactionCast, ExplainCast(session, life.Token)).ConfigureAwait(false);
+            if (summary.Refusal is null) life.Summary = summary;
             given = summary with { Doors = summary.Doors.Clear() };
         }
         var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);

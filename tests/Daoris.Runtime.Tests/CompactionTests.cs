@@ -1,5 +1,7 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Daoris.Configuration;
+using Daoris.Hal;
 using Daoris.Kernel;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
@@ -62,6 +64,37 @@ public sealed class CompactionTests
         var start = summary.Starts.Last();
         Assert.Equal((account, work, other), (start.Cast.Account, start.Env.GetValueOrDefault("WORK_HOME"), start.Env.GetValueOrDefault("OTHER_HOME")));
         Assert.Equal(account, Rig.Body(read.Last(Rig.Written(RunOpened, id)))["cast"]!["account"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_refused_summary_tries_again_when_an_account_becomes_ready_in_the_same_attempt()
+    {
+        var driver = Held();
+        var second = new Scripted("second", new TaskCompletionSource().Task);
+        var settings = $$"""{"version":1,"accounts":{{Rig.Accounts}} }""";
+        var disabled = JsonNode.Parse(settings)!;
+        disabled["accounts"]!["second"]![1]!["enabled"] = false;
+        await using var rig = await Rig.Open(disabled.ToJsonString(), Budget with { CompactionCast = new("second"), Retain = 1 }, driver, second);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old", 380));
+        await Queue(rig, id, driver, "second");
+        driver.Current.Report(new Report.Fill(450, 32_000));
+        var failed = await Queue(rig, id, driver, "third");
+        Assert.Contains("no account ready", Rig.Body(failed.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
+
+        await rig.Window.DeclareAndJoinAsync("reload", [ConfigurationService.Changed], fromStart: false);
+        await rig.Files.WriteWholeAsync(FilePath.Parse(Rig.Home) / Scope.Machine.File(grants: false), Encoding.UTF8.GetBytes(settings));
+        await rig.Until(m => m.Message.Kind == ConfigurationService.Changed);
+        driver.Current.Report(new Report.Fill(450, 32_000));
+        var summary = (await Queue(rig, id, driver, "fourth"))[^1];
+        Assert.Equal("night", Assert.Single(second.Starts).Cast.Account);
+
+        second.Current.Report(new Report.TurnEnded("providerFailed", Scripted.Fell));
+        await Next(rig, id, summary.Seq);
+        driver.Current.Report(new Report.Fill(450, 32_000));
+        await Queue(rig, id, driver, "fifth");
+        Assert.Equal(2, second.Starts.Count);
+        Assert.Equal(2, rig.Record().Count(Rig.Written(ConfigurationService.Explain, id)));
     }
 
     static readonly WindowBudget WindowLimit = new(500, Seeding.Native, 80, 1, Budget.Head);

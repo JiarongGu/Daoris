@@ -493,8 +493,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     the first request and latest exchanges as in [Orca's handoff](../entries/orca-index.md).
     Daoris uses the card's token window in place of separate character budgets for prose and tools.
   - **One turn of its own.** Record the resident run's close before changing its window. Keep the place,
-    attempt, consumer, harness and folder. Configuration resolves the [summary cast and
-    environment](44-limits.md#which-account-runs) once per attempt. Open cold with
+    attempt, consumer, harness and folder. Reuse the first [summary cast and
+    environment](44-limits.md#which-account-runs) that configuration resolves for the attempt.
+    After a refusal, ask again when the next summary is needed. Open cold with
     the selected entries and no Daoris doors. A provider's own acts take the usual intent,
     permission and outcome paths. The run has its own number and `run.opened.summary` gives
     the pressure that caused it. A recorded `summarise` prompt starts one numbered turn.
