@@ -125,9 +125,11 @@ public static class Gate
     static List<Condition> Matching(List<Condition> rules, Request r, Consumer p, ImmutableArray<string>.Builder errors) =>
         [.. rules.Where(c => Fits(c, r, p, errors) ?? c.Effect != Effect.Allow)];
 
-    /// <summary>Whether the setter of a stored allow itself holds the act: decided for its own chain, every level allowed and none denying. An ask is an
-    /// approval of one act, never a lack of power, so it does not count against the setter. The charter's rules have no setter and end the walk; a setter
-    /// already on the walk, or a walk too deep, holds nothing.</summary>
+    /// <summary>The setter of a stored allow holds the act if every level of its chain allows it and none denies it.
+    /// The walk keeps `msg.sender` bound to the original sender. Denies pinned to `consumer.id = msg.sender`
+    /// therefore no longer apply to the rule setter when it checks another consumer's act, so configuration holds `kernel.take.resume`.
+    /// An ask for approval of one act does not count against the setter. The charter's rules have no setter and end the walk.
+    /// A setter already on the walk, or a walk too deep, holds nothing.</summary>
     static bool Holds(long? setter, Request r, Authority a, ImmutableHashSet<long> walking, Dictionary<long, bool> known)
     {
         if (setter is not { } id) return true;
