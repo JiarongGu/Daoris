@@ -1,3 +1,4 @@
+using Daoris.Kernel;
 using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
@@ -5,6 +6,9 @@ namespace Daoris.Runtime;
 public static partial class Machine
 {
     static string ParentFailure(Parent parent) => $"parent session {parent.Session} ended or stopped";
+
+    internal static Message Recovered(Session s, Message verb) => verb.Kind == RuntimeService.Stop && s.State == Stopped
+        ? new(RuntimeService.CarriedOut, s.Id) : RuntimeService.Refusal(verb, "the runtime stopped before completing it");
 
     /// <summary>A lost run has no driver to call and no consumer to release.</summary>
     internal static Step Recover(Session s, IReadOnlyDictionary<string, Session> sessions)

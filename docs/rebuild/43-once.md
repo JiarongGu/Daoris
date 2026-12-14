@@ -159,7 +159,8 @@ the original request. A direct resume also moves the open request's reader, so a
 the request's end use the same queue. An unclaimed take interrupts at expiry. If the request ends first the hold goes too.
 When the hold goes, the kernel ends any resume still awaiting approval for that take and closes its ask.
 [Configuration](39-configuration.md) requires the sender's session and `msg.previous.session`
-to be present and equal for both permissions. Only configuration can replace a session's attributes.
+to be present and equal for session work. It also lets the runtime resume its own takes.
+Only configuration can replace a session's attributes.
 The kernel supplies the stored attributes and knows no session.
 
 In slice 4 a watch with a stored cursor commits its advance in the unit that handles the broadcast. A refusal

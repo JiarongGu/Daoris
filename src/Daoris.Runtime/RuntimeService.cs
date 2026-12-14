@@ -149,9 +149,15 @@ public sealed partial class RuntimeService
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true).ConfigureAwait(false);
         const string watch = "runtime.facts";
-        var through = await handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true).ConfigureAwait(false);
+        var verbs = new List<Stored>();
+        var through = await handle.DeclareAndJoinAsync(watch, [.. SessionFact.Watched, Stop, Interrupt, Resume], fromStart: true).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
-            Fold(SessionFact.Read(read.Message.Message), read.Message.Seq);
+        {
+            var m = read.Message.Message;
+            if (m.Kind is not (Stop or Interrupt or Resume)) Fold(SessionFact.Read(m), read.Message.Seq);
+            else if (m.Request && m.Key is not null) verbs.Add(read.Message);
+        }
+        await LeaveAsync(watch).ConfigureAwait(false);
         var parentsFirst = table.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
         foreach (var id in parentsFirst)
             await WriteAsync(Machine.Recover(table[id], table)).ConfigureAwait(false);
@@ -160,6 +166,12 @@ public sealed partial class RuntimeService
             var returns = table[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(table[a.Child!]));
             foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
                 await WriteAsync(Machine.On(table[id], null, result)).ConfigureAwait(false);
+        }
+        foreach (var (seq, _, _, verb) in verbs)
+        {
+            var resume = ResumeTake(verb.Subject, new(seq, Requests));
+            if ((await handle.CallAsync(resume).ConfigureAwait(false)).Resumed is { } held)
+                await handle.Acknowledge(held.Receipt, Machine.Recovered(table[verb.Subject], verb)).ConfigureAwait(false);
         }
         foreach (var s in table.Values.OrderBy(s => s.QueuedAt).ThenBy(s => s.RequestedAt))
         {
@@ -170,6 +182,9 @@ public sealed partial class RuntimeService
             if (active) admission.Reserve(life);
         }
     }
+
+    Task LeaveAsync(string group) => handle.SendAdmittedAsync(new Message(Kinds.GroupLeave, group)
+        { Body = JsonSerializer.Serialize(new { group, consumer = handle.Consumer }) });
 
     /// <summary>Serves until it is stopped or the handle's reads end, then stops the sessions it holds, each releasing what it was given while the handle
     /// lives, waits for them, and lets its lease go.</summary>
@@ -187,8 +202,7 @@ public sealed partial class RuntimeService
                 var next = handle.ReadAsync();
                 if (ending is null && await Task.WhenAny(requested.Task, next).ConfigureAwait(false) == requested.Task)
                 {
-                    var body = JsonSerializer.Serialize(new { group = Requests, consumer = handle.Consumer });
-                    await handle.SendAdmittedAsync(new Message(Kinds.GroupLeave, Requests) { Body = body }).ConfigureAwait(false);
+                    await LeaveAsync(Requests).ConfigureAwait(false);
                     ending = StopAsync();
                 }
                 if (ending is not null && await Task.WhenAny(next, ending).ConfigureAwait(false) == ending) break;
@@ -571,7 +585,7 @@ public sealed partial class RuntimeService
         life.Machine = new RunMachine(agent, handle.Consumer, detached.Token, clock, leases.Runtime);
         if (p.Work is { } work)
         {
-            var resume = new Message(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
+            var resume = ResumeTake(id, work);
             var (answer, _) = await life.PrepareAsync(ct => agent.CallAsync(resume, cancel: ct)).ConfigureAwait(false);
             if (answer.Resumed is { } read) Offer(life, read);
         }
@@ -680,5 +694,7 @@ public sealed partial class RuntimeService
 
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
 
-    static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
+    static Message ResumeTake(string id, WorkItem work) => new(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
+
+    internal static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
 }

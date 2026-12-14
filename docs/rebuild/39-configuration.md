@@ -181,7 +181,8 @@ by their attributes.
   by which a session would take `service=config`.
 - **Continuing a session.** For `kernel.take.resume` and `kernel.request.rehome` (note 43)
   the charter denies a missing or different session at the sending level (`consumer.id = msg.sender`),
-  even for services. A standing allow when `consumer.session = msg.previous.session` leaves
+  with one exception. For take resume alone the runtime service can claim its own previous
+  takes to settle unfinished verbs (note 41). A standing allow when `consumer.session = msg.previous.session` leaves
   the profile's asks and denials in force.
   Configuration reserves `kernel.consumer.attrs` for its own consumer because it replaces
   all attributes, including the session. The gate judges each parent

@@ -369,6 +369,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   turn end or a new attempt resets the count. A stop drops an undelivered `continue`.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
   - Every consumer lived one kernel run (D26). Keyed requests can outlive their makers (note 43).
+  - Replay also sees open keyed stops, interrupts and resumes. After recovering the sessions
+    and their helper outcomes, the runtime claims its own held takes on those verbs. It answers
+    a recorded stop as done. An interrupt or resume without a committed outcome is refused
+    because its run or preparation was lost. Unstarted verbs stay in the ordinary queue.
   - The runtime writes `run.closed` with reason `lost` for each resident session without calling Hal.
     Any running turn first gets the same partial entry and `turn.ended` cut as on a provider death, even during a stop.
     A tree named in `run.opened` cannot outlive the Hal that started it. On stop the service
@@ -653,8 +657,8 @@ The kernel gate alone judges publication. The updater is a future caller.
   Kafka's `earliest`. Each declaration resets the cursor (note 40) because the fold is lost whenever the runtime
   stops. The watch replays only broadcasts. It cannot see work replies addressed to the old consumer.
   `DeclareAndJoinAsync` returns the record's last read position at the reset. The runtime folds
-  `ReadThroughAsync("runtime.facts", end)` through that position until it returns null. Only then
-  does it serve requests with `ReadAsync`. It passes over watch copies of facts already folded live.
+  `ReadThroughAsync("runtime.facts", end)` through that position until it returns null, then
+  leaves the watch. It folds new facts at commit and serves requests with `ReadAsync`.
   A marker fact would duplicate the position the kernel already knows.
   A table kept beside the record was rejected, since it would be a second truth. A snapshot that bounds the
   replay comes when replay time is measured as a problem.

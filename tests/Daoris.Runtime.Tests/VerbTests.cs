@@ -78,6 +78,22 @@ public sealed class VerbTests
     }
 
     [Theory]
+    [InlineData(Stop, CarriedOut)]
+    [InlineData(Interrupt, Refused)]
+    public async Task Recovery_answers_a_started_verb_from_the_committed_session_before_the_lease_expires(string kind, string expected)
+    {
+        await using var rig = await Rig.Open(drivers: deaf);
+        var (id, _) = await rig.Start("build");
+        await rig.Until(Rig.Written(TurnRan, id));
+        var verb = new Message(kind, id) { Key = "verb", Request = true, Deadline = rig.Clock.Now + Rig.Ending };
+        var sent = await rig.Window.SendAdmittedAsync(verb);
+        await deaf.Interrupted.WaitAsync(Patience.Token);
+        await using var again = await rig.Restart();
+        Assert.Equal(expected, rig.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
+        Assert.Equal(sent.Seq, (await again.Window.CallAsync(verb).WaitAsync(Patience.Token)).Seq);
+    }
+
+    [Theory]
     [InlineData(Stop)]
     [InlineData(Interrupt)]
     public async Task Shutdown_refuses_a_held_stop_or_a_say_behind_an_interrupt_because_the_runtime_is_stopping(string held)
