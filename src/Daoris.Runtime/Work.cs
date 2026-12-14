@@ -30,10 +30,12 @@ public static partial class Machine
             if (s.Ended || s.State == Stopped) return Nothing;
             var step = s.Summarising ? Summary(s, held, lost, budget)!
                 : !s.Turning ? Moved(s, WaitingOnPerson, [new Do.Close(), .. Withdraw(s)])
-                : lost.BeforeTurn ? Then(s, held, s.EndTurn("interrupted"), budget: budget)
+                : lost.BeforeTurn ? Then(s, held, MarkInterrupt(s.EndTurn("interrupted"), held, withdrawn: true), budget: budget)
                 : held is Verb.Interrupt ? Nothing : new Step([], [new Do.Interrupt(s.Turn)]);
             return take == WorkTake.None ? step : step with { Then = [new Do.GiveBack(), .. step.Then] };
         }
+        if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
+            input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion.HasValue && take == WorkTake.None) };
         var decided = Decide(s, held, input, midTurn, attached, budget);
         if (take == WorkTake.None) return decided;
         var end = s.Summarising ? null : decided.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();

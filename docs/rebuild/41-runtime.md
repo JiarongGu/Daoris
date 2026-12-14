@@ -283,10 +283,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   Either cancels the open. Items read during the wait keep their order.
 - **Settlement.** Without an explicit `hand_back`, a helper waits for open questions,
   helpers, doors, message offers and queued input. It checks again when a door settles,
-  even on a late refusal. With nothing pending, a yield hands back the same text as a
-  question would. Unless a person is interrupting the turn, a limit, overflow, provider
-  failure or interruption fails the helper with the turn's reason. A helper waiting for
-  a person could hold its parent's act open forever.
+  even on a late refusal. A person's interrupt is recorded on `turn.ended` and holds the
+  helper until that person speaks to it again. The hold survives direct work, settlement
+  and recovery. Cutting a withdrawn question returns the helper to its prior wait.
+  With nothing pending and no hold, a yield hands back the same text as a question would.
+  A limit, overflow, provider failure or other interruption fails the helper with the turn's reason.
 - **Return.** The child's `session.closed` supplies the outcome. Its parent's life writes one
   `act.outcome` for the matching open act, with `re` pointing to that close. It settles the act
   and queues one `answer` entry together. The entry begins with `Helper <id>` on its own line,
@@ -638,8 +639,8 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
 
 ## Planned policy and work
 - Revisit how the record represents late results. A question writes `session.answered`.
-  A helper writes `act.outcome` with an `answer` entry. Other doors silently add their result
-  to the delivered entries without waking the session.
+  A helper writes `act.outcome` with an `answer` entry. Other doors add their result to
+  the delivered entries. A refused `hand_back` wakes any input waiting behind it.
 - A future `runtime.drain` will park sessions at turn boundaries before an update.
 - Slice 10 adds waiting on a limit, probing when the reset is unknown, moving accounts, usage
   folds and `OnLimit`. Prepare will take the requested cast so the consumer's provider matches

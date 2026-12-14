@@ -119,11 +119,12 @@ public static partial class Machine
             _ => null,
         };
         if (end is null) return null;
+        var withdrawn = input is Input.Withdrawn;
+        end = MarkInterrupt(end, held, withdrawn);
         var change = budget!.Finish(s, s.Runs[^1], end);
         var partial = Partial(s);
         if (partial is not null) s = Session.Fold(s, partial);
         var close = input is Input.FromRun { What: Input.Died death } ? death.Closed : new SessionFact.RunClosed(s.Id, s.Run, "summary");
-        var withdrawn = input is Input.Withdrawn;
         return Write(s, [.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(s, end), change, close with { Summary = true }],
             withdrawn ? WaitingOnPerson : Starting, [.. Answered(held is Verb.Interrupt), new Do.Close(), .. withdrawn ? Withdraw(s) : [new Do.Open()]]);
     }

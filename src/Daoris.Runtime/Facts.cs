@@ -9,6 +9,8 @@ namespace Daoris.Runtime;
 /// <summary>A full seed, a resume with additions, or a full seed after the driver refused the mark.</summary>
 public enum Opening { Cold, Warm, Refused }
 
+public enum InterruptSource { Person, Withdrawal }
+
 /// <summary>What the runtime writes about a session (note 41), each a broadcast whose subject is the session's id and whose body is the fact: the kinds the
 /// window watches and the runtime folds into its table.</summary>
 public abstract record SessionFact(string Session)
@@ -55,6 +57,7 @@ public abstract record SessionFact(string Session)
     public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason, string? Failed = null) : SessionFact(Session)
     {
         public string? Detail { get; init; }
+        public InterruptSource? InterruptedBy { get; init; }
     }
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);

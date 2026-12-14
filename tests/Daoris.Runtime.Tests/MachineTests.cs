@@ -145,7 +145,10 @@ public sealed class MachineTests
     [InlineData("Working helper", "overflow", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Acting helper o-open", "providerFailed", "Failed", "turn.ended act.cutoff run.closed session.closed session.state / close release")]
     [InlineData("Working helper holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
-    [InlineData("WaitingOnPerson helper interrupted", "lost", "WaitingOnPerson", "run.closed /")]
+    [InlineData("WaitingOnPerson helper interrupted", "lost", "Failed", "run.closed session.closed session.state /")]
+    [InlineData("WaitingOnPerson helper interrupted a-open other-door", "outcome", "Failed", "act.outcome:done run.closed session.closed session.state / close release")]
+    [InlineData("Working helper taking", "interrupted", "Failed", "turn.ended run.closed session.closed session.state / reply:work.interrupted@1 close release")]
+    [InlineData("Working helper taking withdrawn", "interrupted", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working helper waiting", "limited", "Working", "turn.ended turn.started:2 / turn:2")]
     [InlineData("WaitingOnPerson helper yielded a-open", "door refused", "Done", "act.outcome:refused session.closed session.state / close listen")]
     [InlineData("WaitingOnPerson helper yielded a-open other-door", "door refused", "Done", "act.outcome:refused session.closed session.state / close listen")]
@@ -286,7 +289,7 @@ public sealed class MachineTests
             }),
         };
 
-        var take = what is SessionFact ? WorkTake.None : words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
+        var take = what is SessionFact || words.Contains("withdrawn") ? WorkTake.None : words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
             : words.Contains("taking") || what is Input.Offer ? WorkTake.Direct : WorkTake.None;
         var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn", closing: words.Contains("closing"), take: take,
             budget: words.Contains("summary") ? new(100, Seeding.Native, 80, 1, 10, new("recap")) : null);
@@ -300,6 +303,29 @@ public sealed class MachineTests
             Assert.Equal(happened, Assert.Single(step.Written.OfType<SessionFact.Closed>()).Failed);
         Assert.Equal((next, written), (after?.State.ToString() ?? "none", $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim()));
         if (after is not null) Assert.Equal(Enumerable.Range(1, after.Entries.Count), after.Entries.Select(e => e.N));
+    }
+
+    [Theory]
+    [InlineData("interrupted")]
+    [InlineData("yielded")]
+    public void A_persons_interrupt_holds_a_helper_through_direct_work_and_recovery_until_the_next_message(string reason)
+    {
+        var s = new Session("s") { Parent = new("parent", Intent.Act), State = Working, Turning = true, Resident = true, Run = 1, Turn = 1 };
+        void Apply(Machine.Step step) => s = step.Written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
+        Input.FromRun End(string why) => new(1, new SessionFact.TurnEnded("s", 1, s.Turn, null, why));
+        Apply(Machine.On(s, new Verb.Interrupt(), End("interrupted")));
+        Apply(Machine.On(s, null, new Input.Offer("check"), take: WorkTake.Direct));
+        var withdrawn = reason == "interrupted";
+        if (withdrawn) Apply(Machine.On(s, null, new Input.Withdrawn(), take: WorkTake.Lost));
+        var end = Machine.On(s, null, End(reason), take: withdrawn ? WorkTake.None : WorkTake.Direct);
+        var last = Assert.IsType<SessionFact.TurnEnded>(end.Written[0]);
+        var repair = Machine.On(Session.Fold(s, last), null, last);
+        Apply(end);
+        Assert.Equal((WaitingOnPerson, WaitingOnPerson), (s.State, Assert.Single(repair.Written.OfType<SessionFact.Became>()).State));
+        Apply(Machine.On(s, null, new Verb.Say("finish")));
+        Apply(Machine.On(s, null, new Input.Wake()));
+        Apply(Machine.On(s, null, End("yielded")));
+        Assert.Equal(Done, s.State);
     }
 
     [Fact]

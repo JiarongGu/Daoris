@@ -161,9 +161,14 @@ public static partial class Machine
 
     static bool InBackoff(Session s) => s.State == Starting && !s.Resident && s.Cuts > 0;
 
+    static SessionFact.TurnEnded MarkInterrupt(SessionFact.TurnEnded end, Verb? held, bool withdrawn) =>
+        held is Verb.Interrupt ? end with { InterruptedBy = InterruptSource.Person }
+        : withdrawn && end.Reason == "interrupted" ? end with { InterruptedBy = InterruptSource.Withdrawal } : end;
+
     static Step InterruptEnded(Session s, Verb? held, SessionFact.TurnEnded end, SessionFact.RunClosed? closed = null)
     {
         if (!s.Turning || end.Turn != s.Turn) return Nothing;
+        end = MarkInterrupt(end, held, held is null && s.TakenQuestion.HasValue);
         var partial = Partial(s);
         if (partial is not null) s = Session.Fold(s, partial);
         var after = Session.Fold(s, end);
@@ -194,7 +199,7 @@ public static partial class Machine
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
-            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after, held) is { } close =>
+            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after) is { } close =>
                 HandedBack(after, held, [fact, .. cuts], close),
             (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close(DropReports: false)]),
             (_, SessionFact.RunClosed c) when s.Turning && s.Result is not null => HandedBack(after, held, [.. Closed(s, c)]),
@@ -295,7 +300,7 @@ public static partial class Machine
     static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then)
     {
         var after = Session.Fold(s, fact);
-        if (!after.Turning && s.Result is null && HandBack(after, held) is { } close)
+        if (!after.Turning && s.Result is null && HandBack(after) is { } close)
             return HandedBack(after, held, [fact], close);
         if (after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
         {
@@ -307,14 +312,14 @@ public static partial class Machine
         return Write(s, [fact], Acted(after), then);
     }
 
-    static SessionFact.Closed? HandBack(Session s, Verb? held = null)
+    static SessionFact.Closed? HandBack(Session s)
     {
         if (s.Ended) return null;
         if (s.Result is not null) return new(s.Id, s.Result);
-        if (s.Parent is null || s.EndReason is null || s.State == Stopped
+        if (s.Parent is null || s.EndReason is null || s.HeldByPerson || s.State == Stopped
             || !s.Questions.IsEmpty || DoorOpen(s) || !s.Waiting.IsEmpty || !s.Offered.IsEmpty) return null;
         if (s.EndReason == "yielded") return new(s.Id, s.LastText);
-        return held is Verb.Interrupt || s is { State: WaitingOnPerson, EndReason: "interrupted" } ? null : new(s.Id, Failed: s.EndReason);
+        return new(s.Id, Failed: s.EndReason);
     }
 
     static Step HandedBack(Session s, Verb? held, SessionFact[] facts, SessionFact.Closed? close = null) =>

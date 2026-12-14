@@ -51,6 +51,7 @@ public sealed record Session(string Id)
     internal int? TakenQuestion { get; init; }
     internal string LastText { get; init; } = "";
     internal string? EndReason { get; init; }
+    internal bool HeldByPerson { get; init; }
     internal bool Busy => Open.Values.Any(a => a.Child is null);
     internal bool HasChildren => Open.Values.Any(a => a.Child is not null);
     internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && Offered.IsEmpty;
@@ -104,7 +105,6 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End, o.Question),
         ({ } s, SessionFact.Answered a) => s.Enter(a.Input) with { Questions = s.Questions.Remove(a.Question) },
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
-        ({ Summarising: true } s, SessionFact.TurnEnded) => s with { Turning = false, Ran = null, Fragments = [] },
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
         ({ } s, SessionFact.Closed c) => s with
         {
@@ -190,18 +190,21 @@ public sealed record Session(string Id)
         Effort = evidence.Effort ?? Ran?.Effort,
     };
 
-    Session Finish(SessionFact.TurnEnded end) => (end.Reason == "cut" ? ReturnOffers() : this) with
+    Session Finish(SessionFact.TurnEnded end)
     {
-        Covered = end.Ran is null ? Covered : (end.Reason == "cut" ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
-        BeforeDoor = null,
-        Turning = false,
-        EndReason = end.Reason == "cut" ? null : end.Reason,
-        TakenQuestion = end.Reason == "cut" ? TakenQuestion : null,
-        Ran = null,
-        Fragments = [],
-        Cuts = end.Reason == "cut" ? Cuts + 1 : 0,
-        PendingFailure = end.Failed,
-    };
+        var after = this with { Turning = false, Ran = null, Fragments = [], HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person };
+        if (Summarising) return after;
+        var cut = end.Reason == "cut";
+        return (cut ? after.ReturnOffers() : after) with
+        {
+            Covered = end.Ran is null ? Covered : (cut ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
+            BeforeDoor = null,
+            EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
+            TakenQuestion = cut ? TakenQuestion : null,
+            Cuts = cut ? Cuts + 1 : 0,
+            PendingFailure = end.Failed,
+        };
+    }
 
     internal Session ReturnOffers() => Offered.Aggregate(this, (session, number) => session.Defer(number));
 
@@ -218,7 +221,7 @@ public sealed record Session(string Id)
 
     Session Enter(Entry entry, int? turn = null)
     {
-        var next = this with { Entries = Entries.Add(entry) };
+        var next = this with { Entries = Entries.Add(entry), HeldByPerson = HeldByPerson && entry.Kind != Entry.Message };
         return (entry.Kind, turn) switch
         {
             (Entry.Summarise, _) => next,
