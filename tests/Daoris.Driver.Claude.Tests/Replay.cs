@@ -105,7 +105,15 @@ sealed class Replay(Recording recording) : IMachine
                         await stream.WriteAsync(Encoding.UTF8.GetBytes(Expand(line.Wire) + "\n"), ct);
                         break;
                     case Side.Effect: Effects.Add(new(1, 1, line.Wire)); break;
-                    case Side.Exit: return int.Parse(line.Wire);
+                    case Side.Exit:
+                        using (var probe = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                        {
+                            var extra = input.ReadLineAsync(probe.Token);
+                            if (!extra.IsCompleted) probe.Cancel();
+                            try { Assert.Null(await extra); }
+                            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+                        }
+                        return int.Parse(line.Wire);
                 }
             }
             Assert.Null(await input.ReadLineAsync(ct));
