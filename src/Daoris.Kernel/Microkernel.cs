@@ -168,7 +168,8 @@ public sealed class Microkernel : IAsyncDisposable
         var changes = new Changes();
         Outcome Step(Command command, IDisposable? attachment = null)
         {
-            if (command is Command.Send { Message.Key: { } key } && !state.Keys.ContainsKey(key) && store.Find(key) is { } first)
+            var key = command switch { Command.Send send => send.Message.Key, Command.Withdraw w => w.Key, _ => null };
+            if (key is not null && !state.Keys.ContainsKey(key) && store.Find(key) is { } first)
             {
                 var original = store.Get(first.Seq) ?? throw new InvalidOperationException($"missing keyed message {first.Seq}");
                 state.Keys = state.Keys.Add(key, (original, first));
@@ -223,14 +224,7 @@ public sealed class Microkernel : IAsyncDisposable
                     applied = StepUnit(unit, before!);
                     break;
                 case Work.Cancel c when waits.IsLast(c.Caller, c.Seq):
-                    var from = c.Caller.Handle.Consumer;
-                    var request = state.Requests.GetValueOrDefault(c.Seq);
-                    var waiting = state.Held.GetValueOrDefault(c.Seq) ?? state.Timers.GetValueOrDefault(c.Seq);
-                    if ((request?.Maker ?? waiting?.From) == from)
-                    {
-                        var withdraw = new Message(Kinds.Withdraw, request?.Subject ?? waiting!.Message.Subject) { Body = $$"""{"seq":{{c.Seq}}}""" };
-                        Step(new Command.Send(from, withdraw, Call: true));
-                    }
+                    if (Core.Withdrawal(state, c.Caller.Handle.Consumer, c.Seq) is { } withdraw) Step(withdraw with { Call = true });
                     break;
             }
         if (!changes.Empty)

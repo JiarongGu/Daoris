@@ -385,6 +385,9 @@ public sealed class WaitTests
         var (id, q) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
         await Ran(rig, target, 2);
         await rig.Call(Stop, id);
+        var work = Assert.Single(rig.Record(), m => m.Message.Kind == Role);
+        var stop = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Became(id, SessionState.Stopped)));
+        Assert.Equal(Kinds.Ended, stop.Closed.GetValueOrDefault(work.Seq)?.Word);
         await rig.Call(Resume, id);
         await reviewer.Interrupted.WaitAsync(Patience.Token);
         var prior = (await rig.Until(m => Rig.Written(TurnEnded, target)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2))[^1];

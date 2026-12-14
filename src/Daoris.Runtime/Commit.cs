@@ -46,10 +46,13 @@ public sealed partial class RuntimeService
     async Task ApplyAsync(Session s, Life life, Machine.Step step, object? input, Read? read)
     {
         var agent = life.Agent;
-        int verb = -1, work = -1, wake = -1, notice = -1, start = -1;
+        int verb = -1, work = -1, wake = -1, notice = -1, start = -1, withdraw = -1;
         var calls = new Dictionary<int, (Do Action, Task<Input> Answer)>();
         bool Append(Unit unit)
         {
+            if (input is Verb.Stop && step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped }))
+                foreach (var question in s.Questions.Values)
+                    if (question.Key is { } key) withdraw = unit.Withdraw(key, agent);
             if (read is { Request: false }) notice = unit.Acknowledge(read.Receipt, by: agent);
             foreach (var action in step.Then)
                 switch (action)
@@ -97,6 +100,11 @@ public sealed partial class RuntimeService
         }
 
         var refused = await WriteAsync(step, Append).ConfigureAwait(false);
+        if (refused >= 0 && refused <= withdraw)
+        {
+            await Refuse(life.Answered()!, "the session could not withdraw its questions").ConfigureAwait(false);
+            return;
+        }
         if (calls.TryGetValue(refused, out var failed))
         {
             var resolved = step.Resolved(s, failed.Action, await failed.Answer.ConfigureAwait(false));

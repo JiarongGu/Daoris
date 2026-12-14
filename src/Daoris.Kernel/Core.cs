@@ -9,6 +9,7 @@ namespace Daoris.Kernel;
 public abstract record Command
 {
     public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false) : Command;
+    internal sealed record Withdraw(long From, string Key) : Command;
     public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null) : Command;
     public sealed record Start(long Consumer, long Receipt) : Command;
     public sealed record Ack(long Consumer, long Receipt, Message? Answer = null) : Command;
@@ -165,6 +166,10 @@ public static partial class Core
             case Command.Send send:
                 var sent = Send(s, x, send, now);
                 return new(x, sent, Answered: send.Call ? Wait(s, send, sent) : null);
+            case Command.Withdraw w:
+                if (s.Keys.TryGetValue(w.Key, out var keyed) && Withdrawal(s, w.From, keyed.First.Seq) is { } withdraw)
+                    return new(x, Send(s, x, withdraw, now, immediate: true));
+                return new(x, new Sent(0, Verdict.Admitted));
             case Command.Read read:
                 if (!s.Live(read.Consumer)) return new(x, null);
                 var took = Read(s, x, read, now);
@@ -216,7 +221,15 @@ public static partial class Core
 
     // ---- a send ----
 
-    static Sent Send(State s, Changes x, Command.Send send, DateTimeOffset now)
+    internal static Command.Send? Withdrawal(State s, long from, long seq)
+    {
+        var request = s.Requests.GetValueOrDefault(seq);
+        var waiting = s.Held.GetValueOrDefault(seq) ?? s.Timers.GetValueOrDefault(seq);
+        if ((request?.Maker ?? waiting?.From) != from) return null;
+        return new(from, new Message(Kinds.Withdraw, request?.Subject ?? waiting!.Message.Subject) { Body = $$"""{"seq":{{seq}}}""" });
+    }
+
+    static Sent Send(State s, Changes x, Command.Send send, DateTimeOffset now, bool immediate = false)
     {
         var (from, m) = (send.From, send.Message);
         if (!s.Live(from)) return new Sent(0, Verdict.Denied, "the sender is not a live consumer");
@@ -228,7 +241,7 @@ public static partial class Core
         var wrong = Shape(m, now);
         // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record
         var st = Record(s, x, from, wrong is not null ? new Message(m.Kind ?? "", m.Subject ?? "") { About = m.About, Key = m.Key } : m, now);
-        var sent = wrong is null ? Admit(s, x, st, send.Attached, now) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
+        var sent = wrong is null ? Admit(s, x, st, send.Attached, now, immediate) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         return Remember(s, st, sent);
     }
 
@@ -314,7 +327,7 @@ public static partial class Core
     /// <summary>A message about a consumer that ended is refused before it can be held or wait as a timer; a live object beside it needs exactly one possible
     /// reader, the consumer it is about or the one taking group that reads its kind (a watching group is never one), checked again when one held or scheduled
     /// is admitted; the gate decides the rest.</summary>
-    static Sent Admit(State s, Changes x, Stored st, bool attached, DateTimeOffset now)
+    static Sent Admit(State s, Changes x, Stored st, bool attached, DateTimeOffset now, bool immediate)
     {
         var m = st.Message;
         if (m.About is { } about && !s.Live(about)) return Unread(x, st, [], now);
@@ -323,6 +336,7 @@ public static partial class Core
         var sent = d.Judged switch
         {
             Judged.Denied => Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d)),
+            Judged.Asked when immediate => Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: "a unit withdrawal cannot wait for approval"),
             Judged.Asked => Hold(s, x, st, d, now),
             _ => Pass(s, x, st, d.By, now, "allowed"),
         };

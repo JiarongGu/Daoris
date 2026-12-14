@@ -102,6 +102,10 @@ same step sets `Maker` to that consumer and extends the original sender's resend
 Its lifetime and right to withdraw then govern the request, and the reply decision, notice and live
 attachment follow it. No second member of a role queue takes a new copy of the question.
 
+The runtime commits a stop and the maker's withdrawals of its outstanding questions in one unit.
+`Unit.Withdraw(key, by)` sends `kernel.withdraw` for a key still waiting under that maker.
+A prior ending stands. A denial or need for approval refuses the unit.
+
 When the maker has gone, the resend must pass the gate for `kernel.request.rehome` to take over
 an open request or recover an asked result. The kernel makes this judgement inside the resend,
 without appending a verb. It supplies the original subject and sequence and the former maker's
