@@ -119,7 +119,7 @@ from the related features and the limited work this run offers. The inventory pr
 | [EnterWorktree](https://code.claude.com/docs/en/tools-reference#enterworktree-tool-behavior) | other | Disallow. Daoris picks the working copy. Claude cannot create or switch to another. |
 | ExitWorktree | other | Disallow. Leaving or removing a copy belongs to Daoris. |
 | Glob, Grep, Read | read | Seen. The launch adds no folder restriction on reads. |
-| ListAgents | other | Disallow. Enumerating other sessions serves no purpose without messaging. |
+| ListAgents | other | Seen, as is the spelling `ListPeers`. Listing sessions only reads and cannot wake a recipient. |
 | [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Disallow. The one SDK server offers no asynchronous tasks to check. |
 | [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | other | Disallow. Distributing a plugin is outside the run. |
 | PushNotification | other | Disallow. Daoris decides when to notify the owner. Claude could reach another device. |

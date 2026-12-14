@@ -12,7 +12,7 @@ public sealed partial class Codec
     internal static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit"];
     internal static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
     internal static readonly ImmutableArray<string> TurnStarters = ["Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow"];
-    internal static readonly ImmutableArray<string> Outside = ["DesignSync", "EnterWorktree", "ExitWorktree", "ListAgents",
+    internal static readonly ImmutableArray<string> Outside = ["DesignSync", "EnterWorktree", "ExitWorktree",
         "McpTaskCheck", "PublishPlugin", "PushNotification", "SendMessage", "ShareOnboardingGuide"];
 
     static bool StartsTurn(string name) => name == "ProposeGoal" || TurnStarters.Contains(name);
@@ -27,7 +27,7 @@ public sealed partial class Codec
         _ when Outside.Contains(name) => ActClass.Other,
         "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList"
             or "EndConversation" or "EnterPlanMode" or "ExitPlanMode"
-            or "ListMcpResourcesTool" or "LSP" or "OfferChromeSetup" or "Projects"
+            or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "OfferChromeSetup" or "Projects"
             or "propose_skills" or "ReadMcpResourceDirTool" or "ReadMcpResourceTool"
             or "ReadNotifications" or "ReportFindings" or "SendFeedback"
             or "SendUserFile" or "SendUserMessage"
@@ -52,7 +52,7 @@ public sealed partial class Codec
 
     ToolUse Match(string id, string name, JsonElement input)
     {
-        if (StartsTurn(name) || Outside.Contains(name) || name == "ListPeers") throw new BrokenLaunch();
+        if (StartsTurn(name) || Outside.Contains(name)) throw new BrokenLaunch();
         if (input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
         if (name is "Task" or "Agent" && input.Optional("isolation") == "worktree") throw new BrokenLaunch();
         if (!Turn.Open.TryGetValue(id, out var use))

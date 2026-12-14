@@ -266,6 +266,8 @@ public sealed class RunTests : IRunSink
     [InlineData("PowerShell", ActClass.Run)]
     [InlineData("WebFetch", ActClass.Fetch)]
     [InlineData("WebSearch", ActClass.Fetch)]
+    [InlineData("ListAgents", ActClass.Other)]
+    [InlineData("ListPeers", ActClass.Other)]
     public async Task A_seen_tool_gets_its_input_back_without_a_runtime_decision(string tool, ActClass of)
     {
         var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Ask("q", "a", tool, "{}"),
