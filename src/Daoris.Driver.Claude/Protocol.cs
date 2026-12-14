@@ -29,6 +29,7 @@ public sealed record Protocol(int Run)
     public Report.Ran? Evidence { get; init; }
     public ImmutableSortedDictionary<string, RunDoor> Doors { get; init; } = ImmutableSortedDictionary<string, RunDoor>.Empty;
     public ImmutableArray<string> UnknownTools { get; init; } = [];
+    public ImmutableArray<string> MissingDoors { get; init; } = [];
     public ImmutableDictionary<string, Control> Awaiting { get; init; } = ImmutableDictionary<string, Control>.Empty;
     public ImmutableDictionary<string, Request> Pending { get; init; } = ImmutableDictionary<string, Request>.Empty;
     public ImmutableDictionary<string, ToolUse> Open { get; init; } = ImmutableDictionary<string, ToolUse>.Empty;

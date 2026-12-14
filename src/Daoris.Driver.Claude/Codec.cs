@@ -65,6 +65,11 @@ public sealed partial class Codec
             case "control_cancel_request": Cancel(frame.Name("request_id")); break;
             case "control_response": Response(frame.GetProperty("response")); break;
             case "command_lifecycle": Lifecycle(frame.Name("command_uuid"), frame.Name("state")); break;
+            case "conversation_reset":
+                frame.Name("new_conversation_id");
+                frame.Name("uuid");
+                frame.Name("session_id");
+                break;
             default: throw new JsonException();
         }
     }
@@ -75,16 +80,17 @@ public sealed partial class Codec
         {
             case "init" when parent is null:
                 var id = frame.Name("session_id");
-                var unknown = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier())
-                    .Where(name => name != "Task" && Classify(name) == ActClass.Other).ToImmutableArray();
+                var tools = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier()).ToArray();
+                var unknown = tools.Where(name => Known(name) is null).ToImmutableArray();
+                var missing = state.Doors.Keys.Where(door => !tools.Contains(DoorPrefix + door)).ToImmutableArray();
                 if (state.SessionId is null) reports.Add(new Ready(id));
-                state = state with { SessionId = id, UnknownTools = unknown };
-                if (!unknown.IsEmpty) reports.Add(new Malformed(line));
+                state = state with { SessionId = id, UnknownTools = unknown, MissingDoors = missing };
+                if (!unknown.IsEmpty || !missing.IsEmpty) reports.Add(new Malformed(line));
                 break;
             case "compact_boundary":
                 if (parent is null) reports.Add(new ProviderCompacted());
                 break;
-            case "status" or "task_started" or "task_progress" or "task_notification" or "task_updated" or "api_retry":
+            case "mirror_error" or "status" or "task_started" or "task_progress" or "task_notification" or "task_updated" or "api_retry":
                 break;
             default: throw new JsonException();
         }
@@ -141,6 +147,15 @@ public sealed partial class Codec
                 case "text": if (parent is null) reports.Add(new Text(block.Text("text"))); break;
                 case "thinking": if (parent is null) reports.Add(new Thought(block.Text("thinking"))); break;
                 case "tool_use": Observe(block, parent); break;
+                case "server_tool_use":
+                    block.Name("id");
+                    block.Name("name");
+                    if (block.GetProperty("input").ValueKind != JsonValueKind.Object) throw new JsonException();
+                    break;
+                case "advisor_tool_result":
+                    block.Name("tool_use_id");
+                    if (block.GetProperty("content").ValueKind != JsonValueKind.Object) throw new JsonException();
+                    break;
                 case "tool_result": Complete(block, parent); break;
                 default: throw new JsonException();
             }

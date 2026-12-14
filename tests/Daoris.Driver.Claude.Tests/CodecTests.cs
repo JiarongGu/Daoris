@@ -45,7 +45,8 @@ public class CodecTests
     {
         const string init = """{"type":"system","subtype":"init","uuid":"i","session_id":"s","model":"default","tools":["Read","Task","mcp__daoris__hand_back"]}""";
         const string unknown = """{"type":"system","subtype":"init","session_id":"s","tools":["NewTool","Agent","Another"]}""";
-        yield return ("mark", Opening, [
+        var doors = Running.Doors.Add("hand_back", RunDoor.Of("hand_back", new("act.hand_back@1", Configuration.DoorIs.Tool, Configuration.Cell.Allow)));
+        yield return ("mark", Opening with { Doors = doors }, [
             new(Ts + "sdksystemmessage", init, new Ready("s")) { Check = read => Assert.Equal("s", read.State.SessionId) },
             new(Inferred + Stream, init)
         ]);
@@ -53,6 +54,18 @@ public class CodecTests
             new(Ts + "sdksystemmessage", unknown, new Ready("s"), new Malformed(unknown))
                 { Check = read => Assert.Equal<string>(["NewTool", "Another"], read.State.UnknownTools) }
         ]);
+
+        const string builtins = Ts + "builtin_tool_names-and-legacy_tool_name_aliases";
+        yield return ("known other", Opening, [new(builtins, init.Replace("mcp__daoris__hand_back", "TodoWrite"), new Ready("s"))]);
+        yield return ("unknown door", Opening, [new(builtins, init, new Ready("s"), new Malformed(init))]);
+        var missing = init.Replace("mcp__daoris__hand_back", "Write");
+        yield return ("missing door", Opening with { Doors = doors }, [
+            new(builtins, missing, new Ready("s"), new Malformed(missing)) { Check = read => Assert.Equal("hand_back", Assert.Single(read.State.MissingDoors)) }
+        ]);
+        yield return ("server use", Running, [new(Parser + "194-201", """{"type":"assistant","message":{"model":"m","content":[{"type":"server_tool_use","id":"a","name":"advisor","input":{}},{"type":"text","text":"ok"}]}}""", new Text("ok"))]);
+        yield return ("advisor result", Running, [new(Parser + "202-208", """{"type":"assistant","message":{"model":"m","content":[{"type":"advisor_tool_result","tool_use_id":"a","content":{}}]}}""")]);
+        yield return ("mirror", Running, [new(Parser + "292-299", """{"type":"system","subtype":"mirror_error","error":"failed"}""")]);
+        yield return ("reset", Running, [new(Parser + "384-390", """{"type":"conversation_reset","new_conversation_id":"c","session_id":"s","uuid":"r"}""")]);
 
         const string delta = """{"type":"stream_event","uuid":"d","session_id":"s","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hel"}}}""";
         const string text = """{"type":"assistant","uuid":"t","message":{"id":"msg","model":"m","content":[{"type":"text","text":"hello"}]}}""";
@@ -83,7 +96,7 @@ public class CodecTests
             ("Bash", ActClass.Run), ("PowerShell", ActClass.Run), ("Monitor", ActClass.Run),
             ("Read", ActClass.Read), ("Glob", ActClass.Read), ("Grep", ActClass.Read),
             ("WebFetch", ActClass.Fetch), ("WebSearch", ActClass.Fetch), ("Agent", ActClass.Helper),
-            ("mcp__elsewhere__read", ActClass.Other), ("NewTool", ActClass.Other)
+            ("Task", ActClass.Helper), ("mcp__elsewhere__read", ActClass.Other), ("NewTool", ActClass.Other)
         })
             yield return (name, Running, [
                 new(Ask, $$$$"""{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_use_id":"a","tool_name":"{{{{name}}}}","input":{}}}""",
@@ -138,7 +151,6 @@ public class CodecTests
             new(Inferred + Result, """{"type":"result","parent_tool_use_id":"a","subtype":"success","is_error":false,"usage":{"input_tokens":3,"output_tokens":2}}"""),
             new(Parser + "210", text, new Text("hello"))
         ]);
-        var doors = Running.Doors.Add("hand_back", RunDoor.Of("hand_back", new("act.hand_back@1", Configuration.DoorIs.Tool, Configuration.Cell.Allow)));
         const string call = """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"hand_back","arguments":{"result":"ok"},"_meta":{"claudecode/toolUseId":"a"}}}}}""";
         yield return ("door", Running with { Doors = doors }, [
             new(Docs + "agent-sdk/custom-tools", """{"type":"assistant","message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"mcp__daoris__hand_back","input":{"result":"ok"}}]}}"""),

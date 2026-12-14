@@ -105,7 +105,10 @@ Each lands alone.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
    and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
    - Only `system/init` gives the mark. The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
-     Unknown names go in `UnknownTools` with the whole line reported as `Malformed`.
+     The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known
+     even in `other`. Match Daoris tools to the offered doors. Unknown names go in `UnknownTools`
+     and absent doors in `MissingDoors`. Either makes the line `Malformed`. Server-side blocks need
+     no local act. The reader consumes mirror errors and conversation resets without ending the run.
    - The reader keeps an open tool use until its ask or result shows whether it waited. A permission ask
      proposes a provider tool once, with the ask's input even if the CLI normalised it. Keep the ask's
      `agent_id` and the observation's `parent_tool_use_id` distinct. Both must agree on whether the
