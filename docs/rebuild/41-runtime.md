@@ -341,7 +341,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   `Input.Failed` so the machine records the failure and releases the attempt. If that write
   also fails, the life still closes the run and attempts release. On a refused receipt the
   life lets go of what that member held. The machine retries the input except for a notice,
-  an offer or a verb, including its prepare result. It releases an unused reservation or
+  an offer or a verb, including its prepare result. If a work reply loses to withdrawal,
+  the life drops that take and retries a stop still in hand. It releases an unused reservation or
   prepared attempt. A denied call leaves the kernel's
   decision. The machine records the refusal and its facts together before telling the driver.
 - **The session fails.** For work, a missing provider or driver, a refused initial prepare, an invalid first

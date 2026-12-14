@@ -8,8 +8,9 @@ public static partial class Machine
 {
     public static Input.Withdrawn? BeforeTurn(WorkTake take) => take == WorkTake.Lost ? new(BeforeTurn: true) : null;
 
-    internal static object? Retry(object? input) => input switch
+    internal static object? Retry(object? input, bool lostWork) => input switch
     {
+        Verb.Stop when lostWork => input,
         Input.Prepared => new Do.Release(),
         Input.Offer { Reserved: true } => new Do.Leave(),
         Input.Offer or Input.Park or Input.Wake or Verb or Input.Unprepared => null,

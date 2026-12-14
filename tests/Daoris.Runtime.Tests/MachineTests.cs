@@ -300,6 +300,17 @@ public sealed class MachineTests
         if (after is not null) Assert.Equal(Enumerable.Range(1, after.Entries.Count), after.Entries.Select(e => e.N));
     }
 
+    [Fact]
+    public void Losing_the_work_reply_retries_the_stop_without_the_take()
+    {
+        var s = new Session("s") { State = Queued };
+        var stop = new Verb.Stop();
+        Assert.Contains(Machine.On(s, stop, stop, take: WorkTake.Direct).Then, a => a is Do.Reply);
+        Assert.Null(Machine.Retry(stop, lostWork: false));
+        var retry = Assert.IsType<Verb.Stop>(Machine.Retry(stop, lostWork: true));
+        Assert.Contains(new Do.Answer(), Machine.On(s, stop, retry).Then);
+    }
+
     [Theory]
     [InlineData("interrupted")]
     [InlineData("yielded")]

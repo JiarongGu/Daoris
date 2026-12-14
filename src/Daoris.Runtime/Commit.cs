@@ -120,7 +120,7 @@ public sealed partial class RuntimeService
         {
             if (refused == work) life.EndWork();
             else if (refused == wake) throw new InvalidOperationException("the session's wake was refused");
-            if (Machine.Retry(input) is { } retry) await StepAsync(s.Id, life, retry).ConfigureAwait(false);
+            if (Machine.Retry(input, refused == work) is { } retry) await StepAsync(s.Id, life, retry).ConfigureAwait(false);
             return;
         }
         foreach (var (_, answer) in calls.Values) _ = life.AwaitAsync(agent!, answer);

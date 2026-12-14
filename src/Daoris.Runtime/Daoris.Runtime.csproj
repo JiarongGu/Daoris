@@ -3,6 +3,7 @@
        references the kernel, configuration, whose prepare and release it asks for each session, and Hal's protocol, through which it keeps large results. -->
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Runtime.Tests" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
