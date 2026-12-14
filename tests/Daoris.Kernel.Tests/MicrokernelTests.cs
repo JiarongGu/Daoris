@@ -4,9 +4,16 @@ using Xunit;
 
 namespace Daoris.Kernel.Tests;
 
-public sealed class MicrokernelTests
+public sealed class MicrokernelTests : IDisposable
 {
     readonly FakeClock clock = new();
+    readonly SqliteStore inner = new(":memory:");
+    readonly Refusing store;
+
+    public MicrokernelTests() => store = new(inner);
+    public void Dispose() => inner.Dispose();
+
+    Microkernel Open(IStore record) => Microkernel.Open(record, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
 
     static async Task<long> Start(Handle tester) => (await tester.SendAsync(Verb(Kinds.ConsumerOpen, new { }))).Made!.Value;
 
@@ -72,10 +79,9 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task An_undone_key_is_free_until_a_unit_commits_it_once_across_handles_and_runs()
     {
-        using var store = new SqliteStore(":memory:");
         var note = Broadcast("done@1") with { Key = "step" };
         Sent kept;
-        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        await using (var kernel = Open(store))
         {
             var (tester, caller, _) = await Callers(kernel);
             using var undone = caller.BeginUnit();
@@ -91,7 +97,7 @@ public sealed class MicrokernelTests
             Assert.Equal(kept, sent[again]);
             Assert.Equal(kept.Seq, store.Load().LastSeq);
         }
-        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var next = Open(store);
         var before = store.Load().LastSeq;
         Assert.Equal(kept, await next.Attach(next.Members[0]).SendAsync(note).WaitAsync(Patience.Token));
         Assert.Equal(before, store.Load().LastSeq);
@@ -100,10 +106,9 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_keyed_call_after_an_open_returns_the_linked_answer_among_messages_with_the_same_about_and_re()
     {
-        using var store = new SqliteStore(":memory:");
         Message request;
         Answer first;
-        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        await using (var kernel = Open(store))
         {
             var (_, maker, reader) = await Callers(kernel);
             request = Act(reader.Consumer) with { Key = "question" };
@@ -116,7 +121,7 @@ public sealed class MicrokernelTests
             first = await call.WaitAsync(Patience.Token);
             Assert.Equal(reply.Seq, first.Reply!.Seq);
         }
-        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var next = Open(store);
         var before = store.Load().LastSeq;
         var answer = await next.Attach(next.Members[0]).CallAsync(request).WaitAsync(Patience.Token);
         Assert.Equal((first.Seq, first.Reply.Seq, "answer"), (answer.Seq, answer.Reply?.Seq, answer.Reply?.Message.Body));
@@ -126,8 +131,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task Another_callers_unit_cannot_commit_a_withdrawal_while_the_makers_request_still_waits()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (_, maker, other) = await Callers(kernel);
         var request = Act(other.Consumer) with { Key = "question" };
         var sent = await maker.SendAdmittedAsync(request);
@@ -142,17 +146,16 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task Rejoining_a_direct_request_changes_the_maker_only_at_commit_and_the_reply_and_attachment_follow_it()
     {
-        using var store = new SqliteStore(":memory:");
         Message request;
         Read take;
-        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        await using (var kernel = Open(store))
         {
             var (_, maker, reader) = await Callers(kernel);
             request = Act(reader.Consumer) with { Key = "q" };
             await maker.SendAdmittedAsync(request);
             take = await Next(reader);
         }
-        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var next = Open(store);
         var (tester, successor, worker) = await Callers(next);
         await Allow(tester, "kernel.request.rehome");
         await Allow(tester, "kernel.take.resume");
@@ -179,18 +182,16 @@ public sealed class MicrokernelTests
     [InlineData(true)]
     public async Task A_resume_released_by_the_gate_reads_the_take_and_binds_its_token_only_for_the_calling_handle(bool replace)
     {
-        using var record = new SqliteStore(":memory:");
-        using var store = new Refusing(record);
         Message request;
         Read original;
-        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        await using (var kernel = Open(store))
         {
             var (_, maker, reader) = await Callers(kernel);
             request = Act(reader.Consumer) with { Key = "q" };
             await maker.SendAdmittedAsync(request);
             original = await Next(reader);
         }
-        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var next = Open(store);
         var tester = await Tester(next);
         var worker = next.Attach(await Start(tester));
         await tester.SendAdmittedAsync(request);
@@ -220,8 +221,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task Every_caller_on_an_open_key_waits_for_one_answer_and_only_the_first_gets_the_attachment()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, maker, reader) = await Callers(kernel);
         var request = Act(reader.Consumer) with { Key = "question" };
         var first = maker.CallAsync(request);
@@ -245,9 +245,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_held_verb_replays_the_consumer_it_made_only_after_approval_commits()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var sender = kernel.Attach(await Start(tester));
         var message = Verb(Kinds.ConsumerOpen, new { }) with { Key = "held" };
@@ -269,8 +267,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task When_the_gate_would_ask_only_the_maker_can_rejoin_its_call_and_recover_its_answer()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, maker, reader) = await Callers(kernel);
         var request = Act(reader.Consumer) with { Kind = "held@1", Key = "question" };
         var first = maker.CallAsync(request);
@@ -292,8 +289,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task Another_consumer_waiting_by_key_leaves_a_plain_senders_answer_and_attachment_for_its_read()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, maker, reader) = await Callers(kernel);
         var request = Act(reader.Consumer) with { Key = "question" };
         await maker.SendAdmittedAsync(request).WaitAsync(Patience.Token);
@@ -315,8 +311,7 @@ public sealed class MicrokernelTests
     [InlineData(false)]
     public async Task Cancelling_one_wait_leaves_the_shared_request_and_its_answer_intact(bool sameMaker)
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, maker, reader) = await Callers(kernel);
         var request = Act(reader.Consumer) with { Key = "question" };
         var first = maker.CallAsync(request);
@@ -338,8 +333,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_resend_under_an_allowed_kind_is_judged_on_the_recorded_message_for_this_sender()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, maker, other) = await Callers(kernel);
         var request = Act(other.Consumer) with { Key = "question", Attrs = Attrs.None.With("target", "live") };
         var call = maker.CallAsync(request);
@@ -359,8 +353,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_denied_resend_in_the_same_unit_undoes_the_original_send_and_frees_its_key()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, other, _) = await Callers(kernel);
         await Register(tester, Rule(Effect.Deny, "fact@1"));
         var fact = Broadcast("fact@1") with { Key = "fact" };
@@ -375,8 +368,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_key_ends_inside_the_answering_unit_and_reopens_on_undo()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (_, maker, reader) = await Callers(kernel);
         var request = Act(reader.Consumer) with { Key = "question" };
         var sent = await maker.SendAdmittedAsync(request).WaitAsync(Patience.Token);
@@ -397,9 +389,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_refused_unit_needs_no_reload_and_keeps_the_earlier_approval_of_a_message_held_again()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var sender = kernel.Attach(await Start(tester));
         var held = await sender.SendAsync(Note(tester.Consumer));
@@ -419,9 +409,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_unit_keeps_each_senders_judgement_and_sequence_including_a_held_request_and_a_timer()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var other = kernel.Attach(await Start(tester));
         await tester.SendAsync(Note(other.Consumer));
@@ -450,8 +438,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_refusal_anywhere_in_a_unit_undoes_the_fact_answer_give_back_and_start_and_only_current_takes_can_commit()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         await Register(tester, Rule(Effect.Deny, "fact@1"));
         await tester.DeclareAndJoinAsync("team", ["act@1"], 1, FakeClock.Lease, startAtCommit: true).WaitAsync(Patience.Token);
@@ -524,9 +511,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_rule_named_by_a_refusal_keeps_its_id_even_when_its_registration_is_undone()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var sender = kernel.Attach(await Start(tester));
         var unit = tester.BeginUnit();
@@ -547,9 +532,8 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_stale_receipt_undoes_the_rule_but_its_id_stays_reserved_across_an_open()
     {
-        using var store = new SqliteStore(":memory:");
         long reserved;
-        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        await using (var kernel = Open(store))
         {
             var tester = kernel.Attach(kernel.Members[0]);
             reserved = store.Load().LastCondition + 1;
@@ -559,7 +543,7 @@ public sealed class MicrokernelTests
             Assert.Equal(Verdict.Undone, (await unit.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
         }
         Assert.Empty(store.Load().Conditions);
-        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var next = Open(store);
         var rule = await Allow(next.Attach(next.Members[0]), "other@1").WaitAsync(Patience.Token);
         Assert.True(rule.Made > reserved);
     }
@@ -567,9 +551,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_late_answer_in_a_refused_unit_ends_its_take_when_the_decision_is_written()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         var act = await caller.SendAsync(Act(reader.Consumer));
         var take = await Next(reader);
@@ -619,7 +601,7 @@ public sealed class MicrokernelTests
             using (var store = new SqliteStore(path))
             {
                 var closing = new Refusing(store) { CloseOnFailure = true };
-                await using var kernel = Microkernel.Open(closing, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+                await using var kernel = Open(closing);
                 var tester = kernel.Attach(kernel.Members[0]);
                 await tester.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
                 await tester.SendAsync(Broadcast("work@1") with { Request = true, Deadline = clock.Now.AddHours(1) });
@@ -638,7 +620,7 @@ public sealed class MicrokernelTests
             Assert.Equal((before.LastSeq, before.LastPos), (after.LastSeq, after.LastPos));
             Assert.Equal(Assert.Single(before.Takes), Assert.Single(after.Takes));
             Assert.True(Assert.Single(after.Requests).Taken);
-            await using var next = Microkernel.Open(reopened, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+            await using var next = Open(reopened);
             var member = next.Attach(next.Members[0]);
             await member.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
             var read = await Next(member);
@@ -654,9 +636,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_failed_watch_replay_stops_reads_but_the_committed_unit_and_its_caller_already_have_their_results()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         var call = caller.CallAsync(Act(reader.Consumer));
         var act = await Next(reader);
@@ -680,8 +660,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_unit_routes_a_fast_answer_to_the_session_call_even_before_the_runtime_awaits_commit()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (runtime, session, reader) = await Callers(kernel);
         var unit = runtime.BeginUnit();
         var fact = unit.Send(Broadcast("fact@1"));
@@ -700,8 +679,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_unit_arms_withdrawal_at_commit_and_can_end_a_call_in_that_same_commit()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         using var stop = new CancellationTokenSource();
         var unit = tester.BeginUnit();
@@ -727,9 +705,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task An_uncommitted_call_ends_on_disposal_refusal_or_write_failure_and_never_withdraws()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         using var stop = new CancellationTokenSource();
         var abandoned = tester.BeginUnit();
@@ -765,8 +741,8 @@ public sealed class MicrokernelTests
     {
         using var one = new SqliteStore(":memory:");
         using var two = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(one, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-        await using var other = Microkernel.Open(two, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(one);
+        await using var other = Open(two);
         var tester = await Tester(kernel);
         var unit = tester.BeginUnit();
         Assert.Throws<ArgumentException>(() => unit.Send(Broadcast("note@1"), other.Attach(other.Members[0])));
@@ -784,8 +760,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_reader_reads_in_read_position_order_across_its_groups_and_what_is_about_it_and_what_it_gives_back_is_read_again_when_it_said()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var (a, c) = (await Start(tester), await Start(tester));
         await Allow(tester, "note@1");
@@ -815,9 +790,8 @@ public sealed class MicrokernelTests
     [InlineData(true)]
     public async Task Shutdown_disposes_only_a_loan_still_waiting_for_a_committed_start(bool start)
     {
-        using var store = new SqliteStore(":memory:");
         var item = new Probe();
-        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        await using (var kernel = Open(store))
         {
             var reader = kernel.Attach(kernel.Members[0]);
             await reader.DeclareAndJoinAsync("files", ["write@1"], 1, FakeClock.Lease, startAtCommit: true).WaitAsync(Patience.Token);
@@ -837,8 +811,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_live_object_needs_exactly_one_possible_reader_and_a_watching_group_is_never_one()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var (files, patroller) = (kernel.Attach(await Start(tester)), kernel.Attach(await Start(tester)));
         await tester.DeclareAndJoinAsync("files", ["write@*"], 1, FakeClock.Lease, startAtCommit: true).WaitAsync(Patience.Token);
@@ -866,9 +839,8 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task An_attach_names_the_one_live_unattached_consumer()
     {
-        using var store = new SqliteStore(":memory:");
         long last;
-        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        await using (var kernel = Open(store))
         {
             var tester = await Tester(kernel);
             var (c, ended) = (await Start(tester), await Start(tester));
@@ -878,7 +850,7 @@ public sealed class MicrokernelTests
                 Assert.Throws<InvalidOperationException>(() => kernel.Attach(refused));
             last = c;
         }
-        await using var again = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var again = Open(store);
         Assert.Throws<InvalidOperationException>(() => again.Attach(last));   // the last run's, ended by this open
     }
 
@@ -886,17 +858,16 @@ public sealed class MicrokernelTests
     public async Task A_released_caller_can_attach_during_the_wake_and_an_immediate_answer_waits_until_after_it()
     {
         using var resume = new ManualResetEventSlim();
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
-        async Task<Handle> Open(Handle by)
+        async Task<Handle> OpenChild(Handle by)
         {
             var answer = await by.CallAsync(Verb(Kinds.ConsumerOpen, new { })).WaitAsync(Patience.Token);
             return kernel.Attach(answer.Made!.Value);
         }
 
-        var caller = await Open(tester);
-        var held = Open(caller);
+        var caller = await OpenChild(tester);
+        var held = OpenChild(caller);
         var ask = await Next(tester);
         Assert.Equal(Kinds.Ask, ask.Message.Message.Kind);
         Assert.False(held.IsCompleted);
@@ -926,8 +897,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_disposed_handle_does_nothing_its_reads_end_and_it_never_touches_its_successors_take()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (_, caller, reader) = await Callers(kernel);
         await caller.SendAsync(About(reader.Consumer, "done@1"));
         var d = await Next(reader);
@@ -950,8 +920,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_handle_that_attaches_while_the_last_one_leaves_keeps_its_own_takes_and_calls()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         await tester.SendAsync(Note(reader.Consumer));
         var leaving = Task.Run(() => reader.DisposeAsync().AsTask());
@@ -972,8 +941,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task An_answer_to_a_call_whose_handle_detached_is_its_consumers_next_handle_to_read()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         var call = caller.CallAsync(Act(reader.Consumer));
         var act = await Next(reader);
@@ -987,9 +955,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_batch_the_record_refuses_is_undone_and_its_sender_told()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         store.Refuse = true;
         await Assert.ThrowsAsync<IOException>(() => Start(tester));
@@ -1001,9 +967,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task What_is_about_a_consumer_is_owed_as_it_was_after_a_batch_the_record_refuses()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         var call = caller.CallAsync(Act(reader.Consumer));
         var act = await Next(reader);
@@ -1020,9 +984,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_take_cut_as_its_handle_detaches_is_cut_again_until_the_record_takes_a_batch()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, _) = await Callers(kernel);
         var doer = kernel.Attach(await Start(tester));
         var cut = caller.CallAsync(Act(doer.Consumer));
@@ -1040,9 +1002,8 @@ public sealed class MicrokernelTests
     [InlineData(true)]
     public async Task A_failed_take_keeps_its_handles_reads_in_order_until_retry_without_blocking_other_handles(bool watching)
     {
-        using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner, () => clock.Now = clock.NextDue!.Value);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var reader = kernel.Attach(kernel.Members[0]);
         await reader.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
         var other = kernel.Attach(await Start(reader));
@@ -1094,9 +1055,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_tick_the_record_refuses_is_tried_once_each_retry_span_while_a_send_is_tried_at_once()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var c = await Start(tester);
         var handle = kernel.Attach(c);
@@ -1127,9 +1086,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_fold_stops_at_the_declaration_across_gaps_without_reloading_the_kernel()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         store.RefuseLoad = true;
         var reader = kernel.Attach(kernel.Members[0]);
         Task<long> Declare() => reader.DeclareAndJoinAsync("history", ["work.opened@1"], fromStart: true);
@@ -1152,9 +1109,8 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_missing_refusal_message_stops_the_loop_instead_of_retrying_the_record()
     {
-        using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner) { Found = new(long.MaxValue, Verdict.Denied) };
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = kernel.Attach(kernel.Members[0]);
         var unit = tester.BeginUnit();
         unit.Send(Broadcast("fact@1") with { Key = "missing" });
@@ -1165,9 +1121,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_fault_waking_callers_stops_the_loop_and_ends_the_unit_its_call_and_a_parked_read()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var kernel = Open(store);
         var tester = kernel.Attach(kernel.Members[0]);
         var reading = tester.ReadAsync();
         var unit = tester.BeginUnit();
@@ -1188,7 +1142,7 @@ public sealed class MicrokernelTests
         {
             using var inner = new SqliteStore(":memory:");
             var store = new Refusing(inner);
-            await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+            await using var kernel = Open(store);
             var tester = await Tester(kernel);
             var c = await Start(tester);
             var reading = kernel.Attach(c).ReadAsync();
@@ -1212,9 +1166,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task An_attachment_stays_the_kernels_until_its_reader_takes_it_comes_back_with_a_give_back_and_is_the_readers_once_taken()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var (a, c) = (await Start(tester), await Start(tester));
         await Allow(tester, "write@1");
@@ -1240,8 +1192,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task An_attachment_whose_message_ends_before_its_reader_takes_it_is_disposed_once()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var c = await Start(tester);
         var handleC = kernel.Attach(c);
@@ -1265,8 +1216,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_give_back_that_comes_due_while_its_batch_is_written_is_read_at_once()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var tester = await Tester(kernel);
         var handle = kernel.Attach(await Start(tester));
         await tester.SendAsync(Note(handle.Consumer));
@@ -1286,8 +1236,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_call_returns_its_own_answer_or_the_kernels_word_and_nothing_of_it_is_the_callers_to_read()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         var (ending, other) = (await Start(tester), kernel.Attach(await Start(tester)));
         var call = caller.CallAsync(Act(reader.Consumer));
@@ -1328,8 +1277,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_thousand_calls_to_an_echo_reader_each_return_their_own_answer()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (_, caller, reader) = await Callers(kernel);
         var echo = Task.Run(async () =>
         {
@@ -1345,8 +1293,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_reader_holding_three_takes_answers_them_backwards_and_each_call_gets_its_own()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (_, caller, reader) = await Callers(kernel);
         string[] subjects = ["one", "two", "three"];
         var calls = subjects.Select(s => caller.CallAsync(Act(reader.Consumer, s))).ToList();
@@ -1359,9 +1306,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_refused_withdrawal_keeps_the_last_caller_and_take_until_the_retry_commits()
     {
-        using var inner = new SqliteStore(":memory:");
-        var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, maker, reader) = await Callers(kernel);
         using var stop = new CancellationTokenSource();
         using var unit = maker.BeginUnit();
@@ -1389,8 +1334,7 @@ public sealed class MicrokernelTests
     [Fact]
     public async Task A_take_ended_by_its_callers_withdrawal_fires_the_readers_token_and_an_answer_written_first_wins()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         using var stop = new CancellationTokenSource();
         var request = Act(reader.Consumer, "task-2") with { Key = "last" };
