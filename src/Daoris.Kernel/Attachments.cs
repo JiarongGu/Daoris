@@ -7,7 +7,7 @@ namespace Daoris.Kernel;
 sealed class Attachments
 {
     readonly Dictionary<long, IDisposable> kept = [];
-    readonly Dictionary<long, (long Seq, IDisposable Item)> lent = [];   // by the receipt of the take it went with
+    readonly Dictionary<long, (Take Take, IDisposable Item)> lent = [];
     readonly List<(IDisposable Item, long? Seq)> given = [];
     readonly Dictionary<long, IDisposable> reads = [];
     readonly Dictionary<(long Consumer, long Request), IDisposable> replies = [];
@@ -28,13 +28,14 @@ sealed class Attachments
             if (seq is { } written) kept[written] = item;
             else Drop(item);
         foreach (var receipt in changes.GivenBack)
-            if (lent.Remove(receipt, out var l)) kept[l.Seq] = l.Item;
+            if (lent.Remove(receipt, out var l)) kept[l.Take.Seq] = l.Item;
         foreach (var take in changes.Taken)
         {
             if (changes.GivenBack.Contains(take.Receipt) || !kept.Remove(take.Seq, out var item)) continue;
             reads.Add(take.Receipt, item);
-            lent.Add(take.Receipt, (take.Seq, item));
+            lent.Add(take.Receipt, (take, item));
         }
+        foreach (var receipt in changes.Started) lent.Remove(receipt);
         foreach (var (consumer, answer) in changes.Answers)
             if (answer.Reply is { } reply && reply.Message.About == consumer && kept.Remove(reply.Seq, out var item))
                 replies.Add((consumer, answer.Seq), item);
@@ -53,6 +54,8 @@ sealed class Attachments
     public void Close()
     {
         foreach (var item in kept.Values) Drop(item);
+        foreach (var (take, item) in lent.Values)
+            if (!take.Started && !reads.ContainsKey(take.Receipt)) Drop(item);
         foreach (var item in reads.Values) Drop(item);
         foreach (var item in replies.Values) Drop(item);
         kept.Clear();

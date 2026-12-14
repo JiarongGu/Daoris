@@ -931,6 +931,30 @@ public sealed class MicrokernelTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Shutdown_disposes_only_a_loan_still_waiting_for_a_committed_start(bool start)
+    {
+        using var store = new SqliteStore(":memory:");
+        var item = new Probe();
+        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        {
+            var reader = kernel.Attach(kernel.Members[0]);
+            await reader.DeclareAndJoinAsync("files", ["write@1"], 1, FakeClock.Lease, startAtCommit: true).WaitAsync(Patience.Token);
+            await reader.SendAsync(Broadcast("write@1"), item).WaitAsync(Patience.Token);
+            var take = await Next(reader);
+            Assert.Same(item, take.Attachment);
+            if (start)
+            {
+                using var unit = reader.BeginUnit();
+                unit.Start(take.Receipt);
+                await unit.CommitAsync().WaitAsync(Patience.Token);
+            }
+        }
+        Assert.Equal(start ? 0 : 1, item.Times);
+    }
+
     [Fact]
     public async Task A_live_object_needs_exactly_one_possible_reader_and_a_watching_group_is_never_one()
     {
