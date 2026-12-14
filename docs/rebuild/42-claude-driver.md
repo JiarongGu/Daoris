@@ -40,7 +40,8 @@ second outcome. An explicit success after refusal is malformed.
 A seen act goes by without waiting. The gate judges the session's publish in each decided case (note 41).
 
 ## The launch
-The session's consumer asks Hal through `IMachine`. Run `claude -p` in the place's folder, with these givens.
+The session's consumer asks Hal through `IMachine`. `Launch.For` builds a value with the program, arguments,
+folder, environment, session UUID and doors. Run `claude -p --verbose` in the place's folder with these givens.
 
 - Stream-json in and out, partial messages included.
 - `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write and execution
@@ -49,14 +50,16 @@ The session's consumer asks Hal through `IMachine`. Run `claude -p` in the place
 - `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Check in capture that no
   `CLAUDE.md` or settings file was read.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
-- Exactly Hal's environment plus the givens, including `CLAUDE_CONFIG_DIR` for the account's dedicated home.
+- Start with Hal's required environment and the dedicated home supplied to the driver. Overlay the givens,
+  including `CLAUDE_CONFIG_DIR` when the attempt names its own account home. Apply the turn settings below last.
+  Use no ambient environment. The model is already resolved by the runtime. Omit an unset effort.
 - Set [`client_composed:true`](https://code.claude.com/docs/en/agent-sdk/typescript#sdkusermessage)
   on every user frame so initial slashes stay text (`sdk.d.ts:7520–7523`). Choose no main agent
   with its own [`initialPrompt`](https://code.claude.com/docs/en/agent-sdk/typescript#agentdefinition).
   Pass no channel or remote control flags.
 
 ### Keep the runtime the only source of turns
-In 6c set these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
+The launch sets these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
 Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger` and `Workflow` with
 [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags).
 
@@ -97,7 +100,10 @@ so seeding the conversation starts no turn. **Inferred until captured.** If the 
 rendering before the first turn's input. In either case the brief goes once.
 
 The session UUID is the resume mark. The runtime checks the cast and the exact prefix. Before launch the
-driver checks for the transcript under this account's home. A missing transcript refuses the mark. A warm
+driver checks for `projects/<project>/<uuid>.jsonl` under this account's home. Use the given folder
+with each non-ASCII-alphanumeric character replaced by a hyphen and the
+[SDK project suffix](https://github.com/anthropics/claude-agent-sdk-python/blob/fbab8c5abe4a/src/claude_agent_sdk/_internal/sessions.py)
+past 200 characters. This spelling is inferred until capture. A missing transcript refuses the mark. A warm
 launch that exits before the `initialize` reply also refuses it, without reporting a death or spending a retry. The runtime
 opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage only on confirmed
 delivery. **Inferred until captured.** Set `Ready.Seeded` only on confirmation at open. Report `Ran`

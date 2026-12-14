@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Runtime;
 using static Daoris.Runtime.Report;
@@ -8,13 +9,16 @@ public sealed partial class Codec
 {
     const string DoorPrefix = "mcp__daoris__";
 
-    static bool StartsTurn(string name) => name is "Monitor" or "CronCreate" or "ScheduleWakeup" or "SetGoal"
-        or "ProposeGoal" or "RemoteTrigger" or "Workflow";
+    internal static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit"];
+    internal static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
+    internal static readonly ImmutableArray<string> TurnStarters = ["Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow"];
+
+    static bool StartsTurn(string name) => name == "ProposeGoal" || TurnStarters.Contains(name);
 
     ActClass? Known(string name) => name switch
     {
-        "Write" or "Edit" or "NotebookEdit" => ActClass.Write,
-        "Bash" or "PowerShell" => ActClass.Run,
+        _ when Writes.Contains(name) => ActClass.Write,
+        _ when Executions.Contains(name) => ActClass.Run,
         "Read" or "Glob" or "Grep" => ActClass.Read,
         "WebFetch" or "WebSearch" => ActClass.Fetch,
         "Agent" or "Task" => ActClass.Helper,
