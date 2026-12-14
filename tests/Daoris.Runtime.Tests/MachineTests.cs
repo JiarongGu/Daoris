@@ -158,7 +158,7 @@ public sealed class MachineTests
     [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
     [InlineData("Working taking", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
-    [InlineData("Working taking summary", "limited", "WaitingOnPerson", "turn.ended context.trimmed run.closed session.waiting session.state / close leave")]
+    [InlineData("Working taking summary", "limited", "Starting", "turn.ended context.trimmed run.closed session.state / close open")]
     [InlineData("Stopped turning holding-stop", "limited", "Stopped", "turn.ended / close listen")]
     [InlineData("Working handed-back", "limited", "Done", "turn.ended session.closed session.state / close listen")]
     [InlineData("Working", "overflow", "WaitingOnPerson", "turn.ended session.state /")]
@@ -167,6 +167,8 @@ public sealed class MachineTests
     [InlineData("Working helper", "turn ended", "Done", "turn.ended session.closed session.state / close listen")]
     [InlineData("Working helper said", "turn ended", "Done", "turn.ended session.closed session.state / close listen")]
     [InlineData("Working helper", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
+    [InlineData("Working helper stop-on-limit", "limited", "Failed", "turn.ended run.closed session.closed session.state / close release")]
+    [InlineData("WaitingOnPerson helper limited", "stop at limit", "Failed", "session.limit.changed run.closed session.closed session.state / answer close release")]
     [InlineData("Working helper", "overflow", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Acting helper o-open", "providerFailed", "Failed", "turn.ended act.cutoff run.closed session.closed session.state / close release")]
     [InlineData("Working helper holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
@@ -218,6 +220,7 @@ public sealed class MachineTests
         {
             State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident,
             Parent = words.Contains("helper") ? new("parent", Intent.Act) : null,
+            OnLimit = words.Contains("stop-on-limit") || happened == "helper started" ? [LimitStep.Stop] : null,
             Run = words.Contains("second-run") ? 2 : resident || words.Contains("after-cut") || words.Contains("cold") ? 1 : 0,
             Turn = 1, Turning = now is Working or Acting && !words.Contains("between") || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, ""), new Entry(2, Entry.Brief, "build it")],
@@ -287,6 +290,7 @@ public sealed class MachineTests
             "park" or "old park" => new Input.Park(1, happened == "park" ? 1 : 0),
             "interrupt" => new Verb.Interrupt(),
             "stop" => new Verb.Stop(),
+            "stop at limit" => new Verb.ChangeLimit([LimitStep.Stop]),
             "resume" => new Verb.Resume(),
             "prepared" => new Input.Prepared(new SessionFact.Opened("s", session!.Attempt + 1, "builder", new Place("w"), null, 7)),
             "unprepared" => new Input.Unprepared("busy"),
@@ -330,8 +334,11 @@ public sealed class MachineTests
         if (words.Contains("limited") && happened == "take withdrawn" && !words.Contains("moving")) Assert.Null(after!.TakenQuestion);
         if (words.Contains("taking") && happened == "died" && !words.Contains("lost-question"))
             Assert.Contains(new Do.Open(), Machine.On(after, null, new Input.Admission(after!.Attempt, true)).Then);
+        if (happened == "helper started")
+            Assert.Equal(session!.OnLimit, Assert.Single(step.Written.OfType<SessionFact.Requested>()).OnLimit);
+        if (happened == "limited" && words.Contains("summary")) Assert.Equal([4], after!.Waiting);
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
-            Assert.Equal(words.Contains("waiting") ? [2] : happened == "limited" && words.Contains("summary") ? [4] : Array.Empty<int>(), after!.Waiting);
+            Assert.Equal(words.Contains("waiting") ? [2] : Array.Empty<int>(), after!.Waiting);
         if (take == WorkTake.Direct && happened == "turn ended") Assert.Empty(Assert.Single(step.Then.OfType<Do.Reply>()).Body);
         if (words.Contains("helper") && happened == "turn ended" && next == "Done") Assert.Equal(words.Contains("said") ? "reviewed" : "", after!.Result);
         if (state is "Working" or "Working holding-interrupt" && happened is "limited" or "providerFailed" or "overflow" or "interrupted")

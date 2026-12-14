@@ -349,13 +349,12 @@ public sealed class CompactionTests
     {
         var s = Summarising(WithOldResult("original result"), "brief");
         s = Session.Fold(s, new SessionFact.Limited("s", 2, account, null));
-        var wait = Machine.On(s, null, new Input.FromRun(2, s.EndTurn("limited")), budget: WindowLimit).After(s);
-        var work = Fold(wait, new SessionFact.Entered("s", new(7, Entry.Reset, "continue")),
-            new SessionFact.RunOpened("s", 3, new(provider, Account: account), null, Opening.Cold, Seeding.Native, [], 500, 5),
-            new SessionFact.TurnStarted("s", 3, 4, 7), new SessionFact.TurnEnded("s", 3, 4, null, "limited"));
-        Assert.Equal(attempts, work.Limit!.Attempts);
-        Assert.Equal(("recap", true), (wait.Limit!.Provider, wait.Limit.Summary));
-        Assert.Equal((provider, false), (work.Limit.Provider, work.Limit.Summary));
+        var after = Machine.On(s, null, new Input.FromRun(2, s.EndTurn("limited")), budget: WindowLimit).After(s);
+        Assert.Null(after.Wait);
+        Assert.Equal(("recap", true), (after.Limit!.Provider, after.Limit.Summary));
+        var opening = new SessionFact.RunOpened("s", 3, new(provider, Account: account), null, Opening.Cold, Seeding.Native, [], 500, 5);
+        var work = Limit.From(after.Limit, null, opening).End(false);
+        Assert.Equal((attempts, provider, false), (work.Attempts, work.Provider, work.Summary));
     }
 
     static Session HelperWithSettledDoor()
@@ -541,6 +540,7 @@ public sealed class CompactionTests
 
     [Theory]
     [InlineData("timed out", false)]
+    [InlineData("limited", false)]
     [InlineData("interrupted", true)]
     [InlineData(Scripted.Fell, true)]
     public async Task A_failed_summary_on_the_configured_cast_keeps_the_source_and_runs_only_input_that_fits(string failure, bool overflow)
@@ -559,6 +559,12 @@ public sealed class CompactionTests
         var summary = (await Queue(rig, id, driver, input))[^1];
         Assert.Equal(Entry.Summarise, Assert.Single(recap.Turns).Input.Kind);
         if (failure == "interrupted") Assert.Equal(CarriedOut, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
+        else if (failure == "limited")
+        {
+            recap.Current.Report(new Report.TurnEnded("limited"));
+            var trimmed = (await rig.Until(Rig.Written(Trimmed, id)))[^1];
+            Assert.DoesNotContain(rig.Store.Commits.Single(c => c.Messages.Contains(trimmed)).Messages, m => m.Message.Kind == Waiting);
+        }
         else if (overflow) recap.Current.Report(new Report.TurnEnded("providerFailed", Scripted.Fell));
         else await rig.Advance(Budget.SummaryTimeout);
         var read = await Next(rig, id, summary.Seq);
@@ -570,7 +576,8 @@ public sealed class CompactionTests
             Assert.Contains(failure, Assert.Single(view["compactions"]!.AsArray())!["failed"]?.GetValue<string>());
             return;
         }
-        Assert.Contains("timed out", Rig.Body(read.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
+        Assert.Contains(failure, Rig.Body(read.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
+        if (failure == "limited") Assert.NotNull(rig.Service.Accounts[("recap", null)].Limit);
         Assert.Contains(driver.Starts.Last().Window, e => e.Text == "old");
         Assert.Equal(input, driver.Turns.Last().Input.Text);
     }

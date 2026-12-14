@@ -108,6 +108,21 @@ public sealed class RecoveryTests
     }
 
     [Fact]
+    public async Task Runtime_shutdown_leaves_a_door_call_for_recovery()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var first = await Rig.Open(drivers: driver);
+        var (id, _) = await first.Start("build");
+        var door = await first.Build(driver, id);
+        await first.Stop();
+        Assert.Null(first.Store.Ending(door.Message.Seq));
+        await first.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
+        await using var again = await first.Restart();
+        await again.Ran(id, 2);
+        Assert.Equal("built", Assert.Single(driver.Starts.Last().Window, e => e.Kind == Entry.ActResult).Text);
+    }
+
+    [Fact]
     public async Task Stopping_during_prepare_leaves_the_start_for_recovery()
     {
         await using var first = await Rig.Open();

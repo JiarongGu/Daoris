@@ -105,6 +105,25 @@ public sealed class HelperTests
         Assert.Equal(Value.Of("day"), owner.Attrs["account"]);
         Assert.Equal(Value.Of("spare"), moved.Attrs["account"]);
         Assert.Equal("/spare", parent.Starts.Last().Env["WORK_HOME"]);
+        await using var again = await rig.Restart();
+        await again.Ran(helper, 3);
+        var recovered = parent.Starts.Last(s => s.Session == helper);
+        Assert.Equal(("spare", "/spare"), (recovered.Cast.Account, recovered.Env["WORK_HOME"]));
+    }
+
+    [Fact]
+    public async Task A_helpers_pin_survives_its_parent_changing_accounts_on_restart()
+    {
+        var settings = JsonNode.Parse(Settings)!;
+        settings["accounts"] = JsonNode.Parse(Rig.Accounts);
+        await using var rig = await Rig.Open(settings.ToJsonString(), drivers: parent);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent, Rig.Provider, "day");
+        await rig.Ran(helper, 1);
+        settings["defaults"]!["cast"]!["account"] = "spare";
+        await using var again = await rig.Restart(machine: settings.ToJsonString());
+        await again.Ran(helper, 2);
+        Assert.Equal("day", parent.Starts.Last(s => s.Session == helper).Cast.Account);
     }
 
     [Fact]
