@@ -108,6 +108,14 @@ public class CodecTests
             new(Types + "1982", """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"aborted_tools"}""", new TurnEnded("interrupted"))
                 { Check = read => Assert.Empty(read.State.Open) }
         ]);
+        yield return ("cancel and reuse", Running, [
+            new(Ask, ask, write),
+            new(Query + "714-720", """{"type":"control_cancel_request","request_id":"q"}""")
+                { Check = read => Assert.Null(read.State.Open["a"].PermissionId) },
+            new(Ask, ask.Replace("\"a\"", "\"b\""), write with { Act = B }),
+            new(Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a"}]}}""", new ActDone(A, ""))
+                { Check = read => Assert.Equal("b", read.State.Pending["q"].ToolUseId) }
+        ]);
         yield return ("child", Running, [
             new(Docs + "headless#follow-subagent-messages", """{"type":"assistant","parent_tool_use_id":"a","message":{"model":"child","content":[{"type":"text","text":"hidden"},{"type":"tool_use","id":"b","name":"Glob","input":{}}]}}"""),
             new(Types + "1462", """{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":[{"type":"text","text":"x"}]}]}}""",

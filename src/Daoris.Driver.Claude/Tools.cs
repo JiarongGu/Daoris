@@ -68,7 +68,7 @@ public sealed partial class Codec
         if (of != ActClass.Door)
         {
             var act = Act(id);
-            if (!use.Held) reports.Add(new ActProposed(act, of, null, use.Input.GetRawText()));
+            if (!use.Asked) reports.Add(new ActProposed(act, of, null, use.Input.GetRawText()));
             var result = block.TryGetProperty("content", out var content) ? content.ValueKind switch
             {
                 JsonValueKind.String => content.GetString()!,
@@ -78,14 +78,12 @@ public sealed partial class Codec
             } : "";
             reports.Add(new ActDone(act, result));
         }
-        var pending = state.Pending;
-        if (use.PermissionId is { } permission) pending = pending.Remove(permission);
-        if (use.CallId is { } call) pending = pending.Remove(call);
+        Release(use.PermissionId, id);
+        Release(use.CallId, id);
         state = state with
         {
             Open = state.Open.Remove(id),
-            Completed = state.Completed.Add(id),
-            Pending = pending
+            Completed = state.Completed.Add(id)
         };
     }
 }

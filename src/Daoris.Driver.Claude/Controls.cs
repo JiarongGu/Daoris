@@ -52,6 +52,22 @@ public sealed partial class Codec
         incoming = incoming with { ToolUseId = tool };
     }
 
+    void Cancel(string id)
+    {
+        if (!state.Pending.TryGetValue(id, out var request)) return;
+        state = state with { Pending = state.Pending.Remove(id) };
+        if (request.ToolUseId is not { } tool || !state.Open.TryGetValue(tool, out var use)) return;
+        if (use.PermissionId == id) use = use with { PermissionId = null };
+        if (use.CallId == id) use = use with { CallId = null };
+        state = state with { Open = state.Open.SetItem(tool, use) };
+    }
+
+    void Release(string? id, string tool)
+    {
+        if (id != null && state.Pending.TryGetValue(id, out var request) && request.ToolUseId == tool)
+            state = state with { Pending = state.Pending.Remove(id) };
+    }
+
     void Response(JsonElement response)
     {
         var id = response.Name("request_id");
