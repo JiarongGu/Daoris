@@ -20,12 +20,13 @@ public sealed partial class Codec
     {
         if (state.Ended) return new(state, []);
         if (line is null)
-            return new(new Protocol(state.Run) { Ended = true }, [new RunEnded("end of stream")]);
+            return new(new Protocol(state.Run) { Ended = true }, [], EndOfStream: true);
         var codec = new Codec(state);
         try
         {
             codec.Envelope(JsonElement.Parse(line), line);
-            return new(codec.state, codec.reports.ToImmutable(), codec.reply, codec.incoming);
+            return new(codec.state, codec.reports.ToImmutable(), codec.reply, codec.incoming,
+                state.SessionId is null ? codec.state.SessionId : null);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {
@@ -106,7 +107,7 @@ public sealed partial class Codec
                 var tools = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier()).ToArray();
                 var unknown = tools.Where(name => Known(name) is null).ToImmutableArray();
                 var missing = state.Doors.Keys.Where(door => !tools.Contains(DoorPrefix + door)).ToImmutableArray();
-                if (state.SessionId is null) reports.Add(new Ready(id));
+                if (state.ResumeMark != null && id != state.ResumeMark) throw new JsonException();
                 state = state with { SessionId = id, UnknownTools = unknown, MissingDoors = missing };
                 if (!unknown.IsEmpty || !missing.IsEmpty) reports.Add(new Malformed(line));
                 break;

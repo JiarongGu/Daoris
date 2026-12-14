@@ -22,9 +22,9 @@ public sealed record ToolUse(string Name, JsonElement Input)
     public bool Held => PermissionId is not null || CallId is not null;
 }
 
-public sealed record Protocol(int Run)
+public sealed record Protocol(int Run, string? ResumeMark = null)
 {
-    public string? SessionId { get; init; }
+    public string? SessionId { get; internal init; }
     public int? Turn { get; init; }
     public Report.Ran? Evidence { get; init; }
     public ImmutableSortedDictionary<string, RunDoor> Doors { get; init; } = ImmutableSortedDictionary<string, RunDoor>.Empty;
@@ -43,4 +43,5 @@ public sealed record Protocol(int Run)
     internal bool Ended { get; init; }
 }
 
-public sealed record Reading(Protocol State, ImmutableArray<Report> Reports, Reply? Reply = null, Request? Request = null);
+public sealed record Reading(Protocol State, ImmutableArray<Report> Reports, Reply? Reply = null, Request? Request = null,
+    string? Initialized = null, bool EndOfStream = false);

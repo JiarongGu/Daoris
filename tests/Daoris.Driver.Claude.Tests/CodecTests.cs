@@ -35,7 +35,7 @@ public class CodecTests
     };
 
     static readonly Protocol Opening = new(2);
-    static readonly Protocol Turning = Opening with { SessionId = "s", Turn = 7 };
+    static readonly Protocol Turning = Codec.Read(Opening, """{"type":"system","subtype":"init","session_id":"s","tools":[]}""").State with { Turn = 7 };
     static readonly Ran Model = new("claude", null, "m", null);
     static readonly Protocol Running = Turning with { Evidence = Model };
     static readonly ActId A = new(2, 7, "a");
@@ -47,20 +47,25 @@ public class CodecTests
         const string unknown = """{"type":"system","subtype":"init","session_id":"s","tools":["NewTool","Agent","Another"]}""";
         var doors = Running.Doors.Add("hand_back", RunDoor.Of("hand_back", new("act.hand_back@1", Configuration.DoorIs.Tool, Configuration.Cell.Allow)));
         yield return ("mark", Opening with { Doors = doors }, [
-            new(Ts + "sdksystemmessage", init, new Ready("s")) { Check = read => Assert.Equal("s", read.State.SessionId) },
-            new(Inferred + Stream, init)
+            new(Ts + "sdksystemmessage", init) { Check = read => Assert.Equal("s", read.Initialized) },
+            new(Inferred + Stream, init) { Check = read => Assert.Null(read.Initialized) }
+        ]);
+        yield return ("warm mark", new Protocol(2, "s") with { Doors = doors }, [
+            new(Types + "1660", init.Replace("\"s\"", "\"other\""), new Malformed(init.Replace("\"s\"", "\"other\"")))
+                { Check = read => Assert.Null(read.State.SessionId) },
+            new(Types + "1660", init) { Check = read => Assert.Equal("s", read.State.SessionId) }
         ]);
         yield return ("inventory", Opening, [
-            new(Ts + "sdksystemmessage", unknown, new Ready("s"), new Malformed(unknown))
+            new(Ts + "sdksystemmessage", unknown, new Malformed(unknown))
                 { Check = read => Assert.Equal<string>(["NewTool", "Another"], read.State.UnknownTools) }
         ]);
 
         const string builtins = Ts + "builtin_tool_names-and-legacy_tool_name_aliases";
-        yield return ("known other", Opening, [new(builtins, init.Replace("mcp__daoris__hand_back", "TodoWrite"), new Ready("s"))]);
-        yield return ("unknown door", Opening, [new(builtins, init, new Ready("s"), new Malformed(init))]);
+        yield return ("known other", Opening, [new(builtins, init.Replace("mcp__daoris__hand_back", "TodoWrite"))]);
+        yield return ("unknown door", Opening, [new(builtins, init, new Malformed(init))]);
         var missing = init.Replace("mcp__daoris__hand_back", "Write");
         yield return ("missing door", Opening with { Doors = doors }, [
-            new(builtins, missing, new Ready("s"), new Malformed(missing)) { Check = read => Assert.Equal("hand_back", Assert.Single(read.State.MissingDoors)) }
+            new(builtins, missing, new Malformed(missing)) { Check = read => Assert.Equal("hand_back", Assert.Single(read.State.MissingDoors)) }
         ]);
         yield return ("server use", Running, [new(Parser + "194-201", """{"type":"assistant","message":{"model":"m","content":[{"type":"server_tool_use","id":"a","name":"advisor","input":{}},{"type":"text","text":"ok"}]}}""", new Text("ok"))]);
         yield return ("advisor result", Running, [new(Parser + "202-208", """{"type":"assistant","message":{"model":"m","content":[{"type":"advisor_tool_result","tool_use_id":"a","content":{}}]}}""")]);
@@ -230,8 +235,8 @@ public class CodecTests
             new(Inferred + Parser + "168", """{"type":"assistant","uuid":"t","message":{"id":"msg","model":"m","content":[{"type":"text","text":"hello"},{"type":"text","text":"again"}]}}""", new Text("again"))
         ]);
         yield return ("EOF", Running, [
-            new(Query + "1499", null, new RunEnded("end of stream")),
-            new(Query + "1499", null)
+            new(Query + "1499", null) { Check = read => Assert.True(read.EndOfStream) },
+            new(Query + "1499", null) { Check = read => Assert.False(read.EndOfStream) }
         ]);
 
         yield return ("broken", Turning, [Bad(Docs + "headless", "{?")]);

@@ -104,7 +104,10 @@ Each lands alone.
    returns the second refusal on the read.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
    and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
-   - Only `system/init` gives the mark. The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
+   - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` sets `SessionId`.
+     The first init and EOF are facts on the read. In 6c and 6f the run combines them with Hal's
+     tree, exit and last lines to report `Ready` and `RunEnded`.
+   - The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
      The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known
      even in `other`. Match Daoris tools to the offered doors. Unknown names go in `UnknownTools`
      and absent doors in `MissingDoors`. Either makes the line `Malformed`. Server-side blocks need
