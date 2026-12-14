@@ -294,6 +294,24 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void Withdrawal_clears_the_new_readers_queue_after_a_direct_resume_and_give_back()
+    {
+        var b = new Bench();
+        var request = Request(About(b.Tester, "work@1"), b.Now.AddHours(1)) with { Key = "q" };
+        var seq = b.Send(b.Tester, request).Seq;
+        b.Take(b.Tester, seq);
+        b.Reopen();
+        b.Send(b.Tester, request);
+        b.Policy(Rule(Effect.Allow, Kinds.TakeResume));
+        var reader = b.Start();
+        var receipt = b.Send(reader, Verb(Kinds.TakeResume, new { seq })).Made!.Value;
+        b.Step(new Command.GiveBack(reader, receipt, b.Now));
+        Assert.Equal(seq, Assert.Single(b.Unread(reader)));
+        b.Send(b.Tester, Verb(Kinds.Withdraw, new { seq }));
+        Assert.Null(b.Read(reader));
+    }
+
+    [Fact]
     public void Expiry_of_a_hold_ends_the_pending_resume_and_its_approval()
     {
         var b = new Bench();

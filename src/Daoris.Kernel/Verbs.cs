@@ -204,6 +204,7 @@ public static partial class Core
     {
         if (HeldTake(s, body) is not { } held) return (null, "no such take is held for resume");
         Untake(s, x, held, now);
+        if (held.Group is null) Keep(s, x, s.Requests[held.Seq] with { About = from });
         var take = held with { Taker = from, Receipt = ++s.LastTake, Until = now + Lease(s, held.Group) };
         s.Takes = s.Takes.Add(take.Receipt, take);
         x.Taken.Add(take);
