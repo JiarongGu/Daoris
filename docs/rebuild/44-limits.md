@@ -121,7 +121,8 @@ work, wait or queues releases the consumer the wait kept.
 ## Moving and measuring (10c)
 
 Only a committed `limited` end spends an account, once per turn even with several reports.
-Any other end clears the account-wide limit and the limit for the run's model family.
+Only an uninterrupted yield with evidence that the turn ran clears the account-wide limit
+and the limit for the run's model family.
 Only the `account` and `agent` steps of `onLimit` exclude spent accounts when checking a
 candidate's provider and model with explain. Ordinary starts, retries and recovery send no
 exclusions. Configuration keeps no usage state. Skip a candidate if its window cannot fit the
