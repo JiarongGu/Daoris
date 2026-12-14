@@ -177,7 +177,7 @@
         "tests/Daoris.Claude.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 838,
+        "production": 839,
         "tests": 469,
         "ratio": 0.56
       }
