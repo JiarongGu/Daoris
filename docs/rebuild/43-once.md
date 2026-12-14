@@ -88,9 +88,11 @@ everyone. The maker's first waiting call or ordinary read gets any live attachme
 an ending committed just before it lost its connection. At an open a taken request is interrupted and
 an untaken request ends with its maker.
 
-In slice 6 a keyed request survives its maker at an open. The fact naming the question and the send enter the
-record together, so the session knows which key to send from its new consumer. The previous consumer
-still ends. No second member of a role queue takes a new copy of the question.
+In slice 6 a keyed request survives its maker at an open. The fact naming the question and the send enter
+the record together, so the restarted session knows which key to send. The previous consumer still ends.
+The step that joins the resending consumer to the open request also sets `Maker` to that consumer.
+Its lifetime and right to withdraw then govern the request, and the reply decision, notice and live
+attachment follow it. No second member of a role queue takes a new copy of the question.
 
 ## When work starts
 
