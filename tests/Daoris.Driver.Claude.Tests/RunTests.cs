@@ -173,6 +173,14 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public void A_blank_denial_names_the_tool()
+    {
+        var use = new ToolUse("Edit", JsonElement.Parse("{}"), ActClass.Write);
+        var reply = JsonElement.Parse(Codec.Permission(new("ask"), use, false, " "));
+        Assert.Equal("Permission to use Edit has been denied.", reply.GetProperty("response").GetProperty("response").GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task A_late_interrupt_receipt_still_names_the_interrupted_input()
     {
         var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init(), Recordings.Ran, Recordings.Interrupt(),

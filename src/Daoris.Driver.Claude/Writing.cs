@@ -19,7 +19,7 @@ public sealed partial class Codec
 
     public static string Permission(Request request, ToolUse use, bool allow, string? reason) =>
         Success(request, allow ? new { behavior = "allow", updatedInput = use.Input }
-            : new { behavior = "deny", message = string.IsNullOrWhiteSpace(reason) ? "Permission denied." : reason });
+            : new { behavior = "deny", message = string.IsNullOrWhiteSpace(reason) ? $"Permission to use {use.Name} has been denied." : reason });
 
     public static string Result(Request request, ActEnd end, string text) =>
         McpResult(request, new { content = new[] { new { type = "text", text } }, isError = end == ActEnd.Refused });

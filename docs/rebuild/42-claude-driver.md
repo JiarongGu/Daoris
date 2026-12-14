@@ -154,7 +154,8 @@ request with an empty MCP result and no JSON-RPC id (`query.py:976–980`).
 
 The writers beside `Codec.Read` take their ids and data from the run and return one JSON line.
 `initialize` has null hooks. A permission success carries `behavior` and the ask's `updatedInput`
-or the denial's `message`. A control error answers an invalid request. For MCP keep the outer request
+or the denial's `message`. With a blank reason the denial names the tool (`query.py:935–938`).
+A control error answers an invalid request. For MCP keep the outer request
 id and the inner string or number id separate. Offer [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
 with just the tools capability. Answer ping with an empty result, list with the offered schemas, and
 a call with one text block and `isError` for a refusal. An unsupported method or bad parameters
