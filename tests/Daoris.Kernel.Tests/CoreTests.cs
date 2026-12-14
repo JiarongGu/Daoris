@@ -291,6 +291,7 @@ public sealed class CoreTests
             b.Now += wait;
             door(b, a, c, seq);
             Assert.Equal(Kinds.TimedOut, b.All.Messages.Single(m => m.Message.Re == seq && m.Message.About == a).Message.Kind);
+            Assert.All(b.Asks, ask => Assert.Equal(Kinds.TimedOut, b.All.Closed[ask.Seq].Word));
             Assert.Empty(b.S.Requests);
         }
     }

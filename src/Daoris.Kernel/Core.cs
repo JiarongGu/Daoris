@@ -657,12 +657,12 @@ public static partial class Core
     /// <summary>A request no one took by its deadline ends: an ask with the message it holds, any other told to its maker.</summary>
     static void TimeOut(State s, Changes x, OpenRequest r, DateTimeOffset now)
     {
+        Close(s, x, r.Seq, now, Kinds.TimedOut);
         if (r.Holds is { } held && s.Held.TryGetValue(held, out var waiting))
         {
             Drop(s, x, waiting, "timed_out", now, "no answer by the deadline");
             Notify(s, x, Kinds.TimedOut, waiting, now);
         }
-        else Close(s, x, r.Seq, now, Kinds.TimedOut);
     }
 
     // ---- reads and takes ----
