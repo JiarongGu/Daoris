@@ -33,7 +33,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     ImmutableArray<LimitStep> OnLimit, ImmutableArray<Cast> Next, bool Pinned)
 {
     internal static readonly ImmutableArray<LimitStep> DefaultOnLimit = [LimitStep.Account, LimitStep.Agent, LimitStep.Wait];
-    internal bool AccountReady { get; init; } = true;
+    internal string? Refusal { get; init; }
     internal Account? Selected { get; init; }
 
     /// <summary>Over what the gate reads: the harness and the doors.</summary>
@@ -115,8 +115,10 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except)
     {
-        if (Cast.Provider is not { } provider || machine is null || !machine.Accounts.TryGetValue(provider, out var accounts))
-            return Pinned ? this with { AccountReady = false } : this;
+        var provider = Cast.Provider;
+        if (string.IsNullOrWhiteSpace(provider)) return Pinned ? this with { Refusal = "an account needs its provider" } : this;
+        Profile Unavailable() => this with { Refusal = $"no account ready for {provider}" };
+        if (machine is null || !machine.Accounts.TryGetValue(provider, out var accounts)) return Pinned ? Unavailable() : this;
         for (var i = 0; i < accounts.Length; i++)
         {
             var account = accounts[i];
@@ -127,7 +129,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");
             return WithAccount(account) with { Origins = origins.ToImmutable() };
         }
-        return this with { AccountReady = false };
+        return Unavailable();
     }
 
     /// <summary>The scopes of the place, widest first, where the doors granted to the role in the scope's grants would each resolve to `allow`: a cell set

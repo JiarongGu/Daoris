@@ -108,7 +108,8 @@ by their attributes.
 - **What applies, and why.** `config.explain@1` names a role and a place as a prepare does (`role`, `workspace`, and
   `repository` or `room`; one naming no role, or both a repository and a room, is refused as a prepare is), and the
   gate judges it as it judges a write. The reply `config.explained@1` gives the settings in force for that role and
-  place, including the provider's own classes. Explain opens no consumer. It includes each key's origin
+  place, including the provider's own classes. If prepare would refuse the account choice, explain keeps
+  the cast and gives the reason in `refusal`. Explain opens no consumer. It includes each key's origin
   (`origins`, the file and the key's path in it, by the profile's names of its keys), the two hashes, and
   every file in force by the SHA-256 of its bytes, with the revision, as `config.loaded@1` tells them, so a writer knows
   the hash it replaces. These are the hashes in force, while a write's stale refusal names the hash on disk: they
@@ -127,7 +128,7 @@ by their attributes.
   the session on an older profile (A change while running). Optional `provider`, `model`, `effort` and `account`
   attributes supply a whole cast in place of the role's. The role's `cast.next` still applies.
   Configuration resolves the profile from the files in force. It selects the first enabled account for
-  the provider outside the `except` list of names. A pin admits only its named account. With no eligible
+  the provider outside the `except` list of names. A pin needs a provider and admits only its named account. With no eligible
   account prepare refuses with “no account ready” before opening anything. With no declaration for this
   provider and no pin, the driver supplies its usual home. The account's environment wins over ordinary
   settings. Explain shows the origins of those variables in the machine file.

@@ -43,7 +43,7 @@ static class Plans
     {
         if (live.TryGetValue(key, out var session)) return new([new Step.Keep(session)]);
         var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except);
-        if (!profile.AccountReady) throw new InvalidOperationException($"no account ready for {profile.Cast.Provider}");
+        if (profile.Refusal is { } why) throw new InvalidOperationException(why);
         var rules = Compiler.Compile(profile);
         var attrs = Attrs.None.With("kind", "agent").With("role", at.Role).With("place", Value.List(at.Place.Names)).With("session", key.Session)
             .With("profile", profile.ProfileHash);

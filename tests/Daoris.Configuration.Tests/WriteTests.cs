@@ -23,6 +23,24 @@ public sealed class WriteTests
     static async Task<string?> OnDisk(Rig rig, string name) =>
         await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
 
+    [Theory]
+    [InlineData("""{"account":"day"}""", "an account needs its provider")]
+    [InlineData("""{"provider":"p","account":"day"}""", "no account ready for p")]
+    public async Task Explain_keeps_the_pin_and_says_why_prepare_would_refuse_it(string cast, string why)
+    {
+        await using var rig = await Running((Machine, $$"""
+            { "version": 1, "defaults": { "cast": {{cast}} }, "accounts": { "p": [{ "name": "night", "env": {} }] } }
+            """));
+        var explained = await rig.Served(Explain, "role=builder");
+        var prepared = await rig.Served(Prepare, "session=s attempt=1 role=builder");
+        Assert.Equal((Explained, Refused), (explained.Kind, prepared.Kind));
+        Assert.Contains(why, prepared.Text);
+        var body = JsonNode.Parse(explained.Body)!;
+        Assert.Equal("day", body["cast"]!["account"]!.GetValue<string>());
+        Assert.Equal(why, body["refusal"]?.GetValue<string>());
+        Assert.Empty(rig.Opened());
+    }
+
     [Fact]
     public async Task Explain_and_prepare_resolve_a_roles_pin_and_replace_each_limit_list_at_its_own_scope()
     {
