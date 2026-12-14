@@ -399,6 +399,46 @@ public sealed class MicrokernelTests
         Assert.Equal(request.Seq, (await Next(tester)).Message.Seq);
     }
 
+    [Fact]
+    public async Task Only_the_current_take_can_commit_its_start_and_fact_before_dispatch()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (reader, maker, _) = await Callers(kernel);
+        await reader.DeclareAndJoinAsync("team", ["act@1"], 1, FakeClock.Lease, startAtCommit: true).WaitAsync(Patience.Token);
+        Task<Sent[]> StartWork(long receipt, bool refuse = false)
+        {
+            using var unit = maker.BeginUnit();
+            var start = unit.Start(receipt, reader);
+            unit.Send(Done(), re: start);
+            if (refuse) unit.Start(receipt);
+            return unit.CommitAsync().WaitAsync(Patience.Token);
+        }
+        var item = new Probe();
+        var call = maker.CallAsync(Broadcast("act@1") with { Request = true, Deadline = clock.Now.AddDays(1) }, item);
+        var first = await Next(reader);
+        var undone = await StartWork(first.Receipt, refuse: true);
+        Assert.Equal([Verdict.Undone, Verdict.Undone, Verdict.Denied], undone.Select(s => s.Verdict));
+        Assert.Equal(first.Message.Seq, store.Load().LastSeq);
+        clock.Now += FakeClock.Lease;
+        await reader.SendAdmittedAsync(Note(reader.Consumer)).WaitAsync(Patience.Token);
+        var again = await Next(reader);
+        Assert.Equal(first.Message.Seq, again.Message.Seq);
+        Assert.True(first.Ended.IsCancellationRequested);
+        Assert.Same(item, again.Attachment);
+        using var late = reader.BeginUnit();
+        late.Send(Done());
+        late.Acknowledge(first.Receipt, Answered());
+        var before = store.Load().LastSeq;
+        Assert.Equal([Verdict.Undone, Verdict.Denied], (await late.CommitAsync().WaitAsync(Patience.Token)).Select(s => s.Verdict));
+        Assert.Equal(before, store.Load().LastSeq);
+        var kept = await StartWork(again.Receipt);
+        Assert.Equal(new Sent(first.Message.Seq, Verdict.Admitted), kept[0]);
+        Assert.Equal(first.Message.Seq, store.Get(kept[1].Seq)!.Message.Re);
+        await reader.DisposeAsync();
+        Assert.Equal(Kinds.Interrupted, (await call.WaitAsync(Patience.Token)).Word);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

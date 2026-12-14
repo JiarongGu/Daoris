@@ -72,6 +72,18 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void A_groups_start_mode_is_fixed_across_an_open_and_a_watch_never_starts_work()
+    {
+        var b = new Bench();
+        b.Group("team", ["work.*"], startAtCommit: true);
+        b.Reopen();
+        var declaration = new { name = "team", kinds = new[] { "work.*" }, limit = 1, lease = 1000 };
+        Assert.Equal(Verdict.Denied, b.Send(b.Tester, Verb(Kinds.GroupCreate, declaration)).Verdict);
+        Assert.Equal(Verdict.Denied, b.Send(b.Tester, Verb(Kinds.GroupCreate,
+            new { name = "watch", declaration.kinds, watches = true, startAtCommit = true })).Verdict);
+    }
+
+    [Fact]
     public void One_message_read_by_two_groups_of_three_members_each_is_taken_exactly_twice_once_in_each()
     {
         var b = new Bench();
@@ -128,14 +140,16 @@ public sealed class GroupTests
         }
     }
 
-    [Fact]
-    public void A_request_two_taking_groups_read_is_untaken_only_once_no_take_holds_it()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_request_two_taking_groups_read_is_untaken_only_once_no_take_holds_it(bool loseTaker)
     {
         var b = new Bench();
         b.Policy(Rule(Effect.Allow, "*"));
         var (a, c, d) = (b.Start(), b.Start(), b.Start());
         b.Group("reviewers", ["work.*"]);
-        b.Group("auditors", ["work.*"]);
+        b.Group("auditors", ["work.*"], startAtCommit: loseTaker);
         b.Join("reviewers", c);
         b.Join("auditors", d);
         var request = b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5))).Seq;
@@ -144,13 +158,15 @@ public sealed class GroupTests
         b.Step(new Command.GiveBack(c, first, b.Now));
         b.Pass(TimeSpan.FromMinutes(5));
         Assert.Equal("allowed, started", Said());   // the other taker holds it: still taken, so its deadline no longer ends it
-        b.Step(new Command.GiveBack(d, second, b.Now));
+        b.Step(loseTaker ? new Command.Cut(d, [second], []) : new Command.GiveBack(d, second, b.Now));
         b.Pass(TimeSpan.Zero);
         Assert.Equal(("allowed, started, given_back", (long?)request), (Said(), b.Told(a, Kinds.TimedOut).Single().Message.Re));   // no take holds it: untaken
     }
 
-    [Fact]
-    public void A_take_whose_taker_goes_is_interrupted_and_announced_and_its_group_never_reads_it_again_while_another_reads_its_own()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Losing_a_taker_interrupts_started_takes_and_returns_only_the_unstarted_groups_reading(bool startAtCommit)
     {
         foreach (var way in new[] { "end", "detach", "lapse", "open" })
         {
@@ -158,15 +174,21 @@ public sealed class GroupTests
             b.Policy(Rule(Effect.Allow, "*"));
             var (a, c) = (b.Start(), b.Start());
             var other = way == "detach" ? c : b.Start(from: c);   // the second group's take a helper's, which ends with c, save where c's handle detaches
-            b.Group("reviewers", ["work.*"], limit: 2);
+            b.Group("reviewers", ["work.*"], limit: 2, startAtCommit: startAtCommit);
             b.Group("auditors", ["work.review@1"]);
             b.Group("archive", ["work.task@1"]);
+            b.Group("index", ["work.task@1"], startAtCommit: true);
             b.Join("reviewers", c);
             b.Join("auditors", other);
             var (own, shared, task) = (b.Send(a, Request(About(c, "work.review@1"), b.Now.AddMinutes(5))).Seq,   // a request about its taker
                 b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5))).Seq,   // a request two groups read
                 b.Send(a, Broadcast("work.task@1")).Seq);   // and a group's message that is no request
             foreach (var taker in new[] { c, c, c, other }) b.Read(taker);
+            if (startAtCommit)
+                foreach (var take in b.S.Takes.Values.Where(t => t.Group == "reviewers"))
+                    Assert.Equal(Verdict.Admitted, b.Step(new Command.Start(c, take.Receipt)).Sent!.Verdict);
+            b.Join("index", c);
+            var lost = b.Read(c)!;
             b.Now += way == "lapse" ? FakeClock.Lease : TimeSpan.Zero;
             var told = (way switch
             {
@@ -185,6 +207,12 @@ public sealed class GroupTests
             b.Join("reviewers", next);
             b.Join("archive", next);
             Assert.Equal((task, null), (b.Read(next)?.Seq, b.Read(next)));   // another group reads its own, and its group never reads it again
+            b.Join("index", next);
+            var again = b.Read(next);
+            Assert.Equal((task, lost.Pos, 2), (again?.Seq, again?.Pos, again?.Attempt));
+            Assert.NotEqual(lost.Receipt, again!.Receipt);
+            Assert.Equal(Verdict.Admitted, b.Ack(next, again.Receipt).Verdict);
+            Assert.Null(b.Read(next));
         }
     }
 

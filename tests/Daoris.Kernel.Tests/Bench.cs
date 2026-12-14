@@ -75,8 +75,9 @@ sealed class Bench
     public static Message Broadcast(string kind, string subject = "task-1") => new(kind, subject);
 
     /// <summary>The tester makes a group: one that takes, under its limit and its lease (the tests' where none is given), or one that watches.</summary>
-    public void Group(string name, string[] kinds, int limit = 1, TimeSpan? lease = null, bool watches = false) => Assert.Equal(Verdict.Admitted,
-        Send(Tester, Verb(Kinds.GroupCreate, new { name, kinds, limit, lease = (long)(lease ?? FakeClock.Lease).TotalMilliseconds, watches })).Verdict);
+    public void Group(string name, string[] kinds, int limit = 1, TimeSpan? lease = null, bool watches = false, bool startAtCommit = false) =>
+        Assert.Equal(Verdict.Admitted, Send(Tester, Verb(Kinds.GroupCreate,
+            new { name, kinds, limit, lease = (long)(lease ?? FakeClock.Lease).TotalMilliseconds, watches, startAtCommit })).Verdict);
 
     /// <summary>A consumer joined to a group, by the tester or by the one given.</summary>
     public Sent Join(string group, long consumer, long? by = null) => Send(by ?? Tester, Verb(Kinds.GroupJoin, new { group, consumer }));
