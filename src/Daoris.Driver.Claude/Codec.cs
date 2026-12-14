@@ -54,13 +54,13 @@ public sealed partial class Codec
     Reading Envelope(string line)
     {
         var frame = JsonElement.Parse(line);
-        var before = state;
         var type = frame.Name("type");
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
         if (frame.Optional("session_id") is { } session && session != state.SessionId) throw new BrokenLaunch();
 
-        if (Replay(type, frame, out var skip)) return new(before, []);
+        if (type == "result" && state.LastResult is { } last && frame.Optional("uuid") == last.Name("uuid"))
+            return JsonElement.DeepEquals(last, frame) ? new(state, []) : throw new BrokenLaunch();
         if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new BrokenLaunch();
         if (type is "user" or "result" && frame.TryGetProperty("origin", out var origin)
             && origin.ValueKind != JsonValueKind.Null && origin.Name("kind") != "human") throw new BrokenLaunch();
@@ -72,6 +72,7 @@ public sealed partial class Codec
                 foreach (var uuid in list.EnumerateArray()) Stamp(uuid.Identifier());
         }
 
+        if (Replay(type, frame, out var skip)) return new(state, []);
         switch (type)
         {
             case "system": SystemMessage(frame, parent); break;
@@ -92,13 +93,7 @@ public sealed partial class Codec
     bool Replay(string type, JsonElement frame, out int skip)
     {
         skip = 0;
-        if (type is not ("assistant" or "user" or "result") || frame.Optional("uuid") is not { } uuid) return false;
-
-        if (type == "result")
-        {
-            if (state.LastResult is not { } last || last.Optional("uuid") != uuid) return false;
-            return JsonElement.DeepEquals(last, frame) ? true : throw new JsonException();
-        }
+        if (type is not ("assistant" or "user") || frame.Optional("uuid") is not { } uuid) return false;
         if (Turn.Frames.TryGetValue((type, uuid), out var prior))
         {
             if (JsonElement.DeepEquals(prior, frame)) return true;

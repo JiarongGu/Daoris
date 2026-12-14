@@ -199,7 +199,8 @@ Each lands alone.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.
    - For a repeated message UUID the envelope and earlier blocks must agree before any added blocks
      count. Keep only the UUIDs of streamed text deltas to suppress repeated partials. Release
-     the turn's messages and delta IDs at its result. Keep just a result with a UUID to recognise a repeat.
+     the turn's messages and delta IDs at its result. Keep the last result if it has a UUID. Only
+     an exact repeat can reuse that result ID. A conflicting result proves a broken launch.
    - Treat `blocking_limit` and `five_hour_line_reached` as limited turns.
      A result with an unknown `subtype` or `terminal_reason` still ends the turn. Report
      `Malformed` and end it with `providerFailed` naming the unknown value.

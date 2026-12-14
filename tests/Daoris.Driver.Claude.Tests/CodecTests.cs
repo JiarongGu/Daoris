@@ -128,7 +128,10 @@ public class CodecTests
         var write = new ActProposed(A, ActClass.Write, null, """{"file_path":"note"}""");
         const string unstamped = """{"type":"result","subtype":"success","is_error":false}""";
         const string foreign = """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["job"]}""";
-        yield return ("foreign input", Running, [Broken(Types + "1644", text.Replace("\"uuid\"", "\"user_message_uuid\":\"job\",\"uuid\""))]);
+        yield return ("foreign input", Running, [
+            new(Stream, text, new Text("hello")),
+            Broken(Types + "1644", text.Replace("\"uuid\"", "\"user_message_uuid\":\"job\",\"uuid\""))
+        ]);
         yield return ("foreign result", Running, [Broken(Types + "1998", foreign)]);
         yield return ("automatic resume", Turning, [Broken(Declarations + "6753-6755",
             """{"type":"result","resume_reason":"interrupted_turn","subtype":"success","is_error":false}""")]);
@@ -239,7 +242,8 @@ public class CodecTests
             new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}"""),
             new(Result, finish, new Usage(5, 2), new TurnEnded("yielded"))
                 { Check = read => Assert.Contains(new Text("hello"), Codec.Read(read.State with { Turn = new(8, "next") }, text).Reports) },
-            new(Inferred + Result, finish), Broken(Parser + "384-390", reset)
+            new(Inferred + Result, finish),
+            Broken(Types + "1991-1997", finish.Replace("\"uuid\"", "\"origin\":{\"kind\":\"channel\"},\"uuid\""))
         ]);
         yield return ("rejected", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning"}}"""),
