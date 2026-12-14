@@ -157,7 +157,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   records that question id before the driver receives it. The fold keeps the id with the
   question from the intent. The agent can keep working while the attempt's consumer calls
   the bus with the question text as body, the target as subject and the id as `re`.
-- **A role.** The broadcast kind includes the role. For example, declare
+- **A role.** The runtime asks `config.explain` for the target role at the asker's place.
+  When its queues name one distinct concrete kind, the runtime broadcasts that kind.
+  With no unique kind or a glob, the settings leave the choice open and the runtime
+  uses `work.ask.<role>@1`. For example, declare
   `"queues": {"reviews": "work.ask.reviewer@1"}` and set `"queues": {"reviews": true}`
   on the role that serves it. Configuration declares `queue/reviews` before any session
   serves it. Idle members compete for its work. A single broadcast kind with the role in
@@ -427,11 +430,11 @@ version `@1`. The runtime currently refuses `session.move`, `runtime.drain` and
 | `session.requested`, `opened`, `state`, `closed`, `stream`, `answered`, `run.opened`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
 | `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `act.intent`, `outcome`, `cutoff`, `account.limited` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
-| `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |
+| The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |
 | `work.answer`, `work.interrupted` | the taker | the request's maker |
 | `work.ready`, `runtime.park`, `work.reset` | the runtime or a reset timer's maker | the session's consumer |
 
-The runtime asks configuration to prepare and release attempts and takes the results lease at open.
+The runtime asks configuration to prepare and release attempts and explain role queues. It takes the results lease at open.
 Configuration opens each attempt's consumer. The driver and agent use it for acts and Hal calls.
 The kernel gate alone judges publication. The updater is a future caller.
 

@@ -152,7 +152,8 @@ public sealed class WaitTests
     public async Task The_gate_can_deny_the_work_even_when_the_door_is_allowed()
     {
         var first = Held();
-        var settings = Settings.Replace("\"defaults\": {", "\"defaults\": { \"doors\": { \"review\": false },");
+        const string kind = "work.inspect@1";
+        var settings = Settings.Replace(Role, kind).Replace("\"defaults\": {", "\"defaults\": { \"doors\": { \"review\": false },");
         await using var rig = await Rig.Open(settings, drivers: first);
         var (id, _) = await rig.Start("build");
         var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease);
@@ -160,7 +161,7 @@ public sealed class WaitTests
         var record = rig.Record();
         Assert.Equal(q, record.Single(Rig.Written(Answered, id)).Message.Re);
         Assert.Contains(Kinds.Refused, first.Turns.Last().Input.Text);
-        Assert.Equal(Consumer(rig, id), record.Single(m => m.Message.Kind == Role).From);
+        Assert.Equal(Consumer(rig, id), record.Single(m => m.Message.Kind == kind).From);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
@@ -31,21 +32,30 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
 
     internal static Question Read(string body) => Read(JsonSerializer.Deserialize<JsonElement>(body));
 
-    internal async Task<Input.Reply> AskAsync(long id, Handle agent, Life? target, TimeProvider clock, CancellationToken ct)
+    internal async Task<Input.Reply> AskAsync(long id, Handle agent, Life? target, Func<string, Task<Answer>> explain, TimeProvider clock, CancellationToken ct)
     {
         Input.Reply End(string word) => new(id, word, word);
         long? about = null;
+        var kind = RuntimeService.WorkAsk;
         var left = Deadline - clock.GetUtcNow();
         if (left <= TimeSpan.Zero) return End(Kinds.TimedOut);
-        if (Session is not null)
+        if (Role is { } role)
+        {
+            var profile = await explain(role).ConfigureAwait(false);
+            if (profile.Reply?.Message is not { Kind: ConfigurationService.Explained } given)
+                return new(id, Kinds.Refused, profile.Reply?.Message.Text ?? Machine.Why(profile));
+            var kinds = Given.FromBody(given.Body).Queues.Values.Distinct().ToArray();
+            kind = kinds is [var one] && !Glob.Wild(one) ? one : $"work.ask.{role}@1";
+        }
+        else
         {
             if (target is null) return End(Kinds.Interrupted);
             try { about = await target.ConsumerAsync().WaitAsync(left, clock, ct).ConfigureAwait(false); }
             catch (TimeoutException) { return End(Kinds.TimedOut); }
             if (about is null) return End(Kinds.Interrupted);
-            if (Deadline <= clock.GetUtcNow()) return End(Kinds.TimedOut);
         }
-        var request = new Message(Role is null ? RuntimeService.WorkAsk : $"work.ask.{Role}@1", (Role ?? Session)!)
+        if (Deadline <= clock.GetUtcNow()) return End(Kinds.TimedOut);
+        var request = new Message(kind, (Role ?? Session)!)
         {
             Request = true, About = about, Re = id, Deadline = Deadline, Body = Text,
         };

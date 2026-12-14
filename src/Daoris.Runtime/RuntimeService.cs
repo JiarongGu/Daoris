@@ -458,9 +458,11 @@ public sealed class RuntimeService
                 break;
             case Do.Ask q:
                 var asker = life.Agent!;
-                var question = Table()[id].Questions[q.Question];
+                var asking = Table()[id];
+                var question = asking.Questions[q.Question];
                 var target = question.Session is { } sessionId ? living.GetValueOrDefault(sessionId) : null;
-                _ = life.AwaitAsync(asker, question.AskAsync(q.Question, asker, target, clock, life.Token));
+                Task<Answer> Explain(string role) => Configured(ConfigurationService.Explain, id, asking.Attempt, role, asking.Place, life.Token);
+                _ = life.AwaitAsync(asker, question.AskAsync(q.Question, asker, target, Explain, clock, life.Token));
                 break;
             case Do.Decide d:
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
