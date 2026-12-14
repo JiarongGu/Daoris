@@ -423,6 +423,7 @@ public sealed class MicrokernelTests
         Assert.Same(item, again.Attachment);
         var call = caller.CallAsync(Act(reader.Consumer));
         var act = await Next(reader);
+        Assert.True(act.Started);
         await tester.SendAsync(Note(reader.Consumer));
         var note = await Next(reader);
         var last = store.Load().LastSeq;
@@ -795,8 +796,10 @@ public sealed class MicrokernelTests
                 await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
                 var member = await Run(kernel);
                 (taken, left) = ((await member.SendAsync(Broadcast("work.run@1"))).Seq, (await member.SendAsync(Broadcast("work.run@1", "task-2"))).Seq);
-                first = (await Next(member)).Receipt;   // taken, never acknowledged; the group's limit of one leaves the other untaken
-                if (startAtCommit)
+                var take = await Next(member);
+                Assert.Equal(!startAtCommit, take.Started);
+                first = take.Receipt;   // taken, never acknowledged; the group's limit of one leaves the other untaken
+                if (!take.Started)
                 {
                     using var unit = member.BeginUnit();
                     unit.Start(first);
@@ -837,7 +840,9 @@ public sealed class MicrokernelTests
         await Group(tester, "patrol", ["write@*"], watches: true, members: [patroller.Consumer]);
         var (one, two) = (new Probe(), new Probe());
         Assert.Equal(Verdict.Admitted, (await tester.SendAsync(Broadcast("write@1"), one)).Verdict);
-        Assert.Null((await Next(patroller)).Attachment);   // the watching group's read, first, brings nothing and leaves the taking group's row
+        var watch = await Next(patroller);
+        Assert.False(watch.Started);
+        Assert.Null(watch.Attachment);
         Task<Read>? lost = null, next = null;
         await tester.SendAsync(new Message(null!, "shapeless"), new Probe(then: () =>
         {

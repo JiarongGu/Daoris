@@ -220,8 +220,10 @@ shared, as a descriptor passed over a Unix socket.
   group at the append; a watching group is never counted. Otherwise the append is refused and the object disposed. One
   held or scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads
   its kind.
-- A give-back, including loss before start, takes it back into the kernel's keeping. If two takes of the
-  same message occur in one batch, only the final receipt brings the object. An interrupted take keeps it.
+- A give-back returns it to the kernel. With `startAtCommit` the reader borrows it until the start or
+  acknowledgement commits. On loss before start the next reader gets it and the stale reader must never
+  dispose it. If two takes of the same message occur in one batch, only the final receipt brings the
+  object. An interrupted take keeps it.
 - The kernel disposes it when its message is refused or `unread`, ends untaken, or is held and refused, and every one it
   keeps when it stops. A restart has none: a request that carried one ended with its maker, and a reader whose take of
   any other message brings none where its kind needs one refuses it, as now (note 38, section 2).

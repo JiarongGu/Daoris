@@ -1,9 +1,9 @@
 namespace Daoris.Kernel;
 
-/// <summary>What senders attach to their messages (a stream, a large content) and takers to their answers, in memory only: kept beside a message its send or
-/// answer wrote, given to the reader whose take of it the kernel accepts (never a watching group's read), back in the kernel's keeping when that take is
-/// given back, so the next take brings it, an answer's to the call it ends, disposed when its message ends before a take, and every one kept disposed when
-/// the kernel stops. One the loop steps through a batch with, and changes only once the batch is in the record.</summary>
+/// <summary>Live objects move in memory at batch commit. A taker owns its attachment once work starts or the take completes.
+/// Until then it borrows the object. A give-back or loss before start passes it to the next taker, so a stale borrower must never
+/// dispose it. A watch gets none. An answer's object goes to the call it ends. The kernel disposes what it still keeps when
+/// the message ends or the kernel stops.</summary>
 sealed class Attachments
 {
     readonly Dictionary<long, IDisposable> kept = [];
@@ -28,7 +28,7 @@ sealed class Attachments
             if (seq is { } written) kept[written] = item;
             else Drop(item);
         foreach (var receipt in changes.GivenBack)
-            if (lent.Remove(receipt, out var l)) kept[l.Seq] = l.Item;   // given back: the kernel's again, before a take of the batch hands it on
+            if (lent.Remove(receipt, out var l)) kept[l.Seq] = l.Item;
         foreach (var take in changes.Taken)
         {
             if (changes.GivenBack.Contains(take.Receipt) || !kept.Remove(take.Seq, out var item)) continue;

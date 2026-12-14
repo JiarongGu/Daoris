@@ -41,13 +41,12 @@ public enum Verdict { Admitted, Scheduled, Held, Denied, Unread, Undone }
 /// condition's id, or the read position at a watch's reset).</summary>
 public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null);
 
-/// <summary>A message a read took (D26): its read position in admission order, its receipt, a take id unique to the take, which starting, acknowledging, giving back
-/// or renewing names (none, 0, for a watching group's read, which takes nothing); the how-many-th read of it this is; what its sender attached,
-/// the reader's from now on unless it gives the take back;
-/// whether it is the take of a request, the act itself, which only a taker's answer ends (a watching group's read, or anything else, is not); and for such a
-/// take, a token that fires when the take ends without this reader's answer (the request withdrawn, answered by another taker or its maker ended, the take
-/// lost before or after start, the handle detached or the kernel stopped).</summary>
-public sealed record Read(Stored Message, long Pos, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended);
+/// <summary>A message, its position in admission order, the take's unique receipt and its attempt number (D26).
+/// Started says whether work started at take. A watch takes nothing, so its receipt is zero and Started and Request are false.
+/// Only a request's take has an Ended token. It fires if the take is lost or the request ends without this reader's answer.
+/// The reader owns the attachment unless it gives the take back. In a group that starts at commit the reader only borrows it
+/// until start or acknowledgement commits. On loss before start the next reader gets it and the stale reader must never dispose it.</summary>
+public sealed record Read(Stored Message, long Pos, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended, bool Started);
 
 /// <summary>What a call came to: its send's seq, and the answer with what its taker attached, or else the kernel's word (a notice's kind; none where a
 /// message that is no request went at once) and why where the kernel said; and what a kernel verb made, carried out at once or released by its ask. A call

@@ -104,7 +104,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   A taking group's limit counts both outstanding takes and given-back messages. A take still counts if
   its request ends first. At a limit of one a message given back holds the group until its time. The
   record keeps whether a request is taken separately from whether each take has started.
-  Work starts at take by default. With `startAtCommit` the taker can finish in one unit or commit
+  `Read.Started` says whether work started at take, the default. A watch takes nothing and reports false.
+  With `startAtCommit` the taker can finish in one unit or commit
   `Unit.Start(receipt)` before outside dispatch. The taker ends a take with `Acknowledge(receipt, answer?)`
   or `GiveBack(receipt, at)`. Acknowledging an open request requires an answer, which ends the request
   and is about its maker. A give-back lets the group read the message again at or after the time given.
@@ -121,11 +122,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   group in its reason. The kernel gathers takes lost together before ending a request and announces each
   interrupted take with a `kernel.interrupted` broadcast naming the message in `re` and the group in `group`.
   A request that ended first stays closed. A lapse comes first in a step, so a late start, renewal,
-  acknowledgement or give-back finds a stale receipt. A sender may attach a live object to a message (`Attachments.cs`;
-  a stream, say), and
-  a taker to an answer: kept in memory only, it is given to the reader whose take of it the kernel accepts, never a
-  watching group's, and taken back with a give-back for the next take, an answer's to the call it ends, and disposed
-  when its message ends first or the kernel stops (`38-hal-service.md`). A message carrying one needs exactly one
+  acknowledgement or give-back finds a stale receipt. A sender may attach a live object such as a stream
+  to a message and a taker to an answer (`Attachments.cs`). The object lives in memory only. It goes to
+  the taker or the call the answer ends. A give-back returns it to the kernel. With `startAtCommit` the
+  reader borrows it until the start or acknowledgement commits. On loss before start the next reader
+  gets the object and the stale reader must never dispose it. The kernel disposes what it still holds
+  when the message ends or the kernel stops (`38-hal-service.md`). A message carrying one needs exactly one
   possible reader, the consumer it is about or the one taking group that reads its kind, else it is refused; one held or
   scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads its kind.
   An act caught in place is a broadcast no group reads, its verdict its permit.

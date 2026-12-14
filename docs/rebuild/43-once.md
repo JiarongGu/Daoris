@@ -119,10 +119,10 @@ the group's `startAtCommit` flag under its name and the start of each take by re
 
 Taking a request stops its deadline in either mode. The deadline holds again as soon as the last take goes back.
 
-For outside work, commit `unit.Start(read.Receipt, by: taker)` before dispatch, alone or with other
-members. `Start` returns a member index. On commit its result names the taken message's sequence and
-the take keeps its lease. A second start or a start after the request ended refuses the unit. Losing a
-started take interrupts it, including at an open in slice 3.
+For outside work, check `Read.Started` on the take. If false, commit `unit.Start(read.Receipt, by: taker)`
+before dispatch, alone or with other members. `Start` returns a member index. On commit its result
+names the taken message's sequence and the take keeps its lease. A second start or a start after the
+request ended refuses the unit. Losing a started take interrupts it, including at an open in slice 3.
 
 In slice 6 an open will hold a committed start for one lease. The session's next consumer will ask
 `kernel.take.resume {group, seq}` through the gate. Two taking groups may each hold the same broadcast.

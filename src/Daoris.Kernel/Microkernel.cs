@@ -350,7 +350,7 @@ public sealed class Microkernel : IAsyncDisposable
                 if (state.Replaying.Count > 0) Replay(state, store);
                 foreach (var (r, take, ended) in reads)
                     r.Done.TrySetResult(take is { } t ? new Read(store.Get(t.Seq)!, t.Pos, t.Receipt, t.Attempt,
-                        attachments.ForRead(t.Receipt), t.Request, ended) : null);
+                        attachments.ForRead(t.Receipt), t.Request, ended, t.Started) : null);
                 if (retryAt is not null && batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null }))
                 {
                     retryAt = null;
