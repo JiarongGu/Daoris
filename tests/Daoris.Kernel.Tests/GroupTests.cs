@@ -159,6 +159,18 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void A_committed_start_refuses_give_back_but_can_still_finish()
+    {
+        var b = new Bench();
+        b.Group("work", ["work@1"], startAtCommit: true);
+        b.Join("work", b.Tester);
+        var receipt = b.Take(b.Tester, b.Send(b.Tester, Request(Broadcast("work@1"), b.Now + FakeClock.Lease)).Seq);
+        b.Step(new Command.Start(b.Tester, receipt));
+        Assert.Equal(Verdict.Denied, b.Step(new Command.GiveBack(b.Tester, receipt, b.Now)).Sent!.Verdict);
+        Assert.Equal(Verdict.Admitted, b.Ack(b.Tester, receipt, Done()).Verdict);
+    }
+
+    [Fact]
     public void A_group_that_starts_at_take_records_the_start_even_if_another_group_took_the_request_first()
     {
         var b = new Bench();

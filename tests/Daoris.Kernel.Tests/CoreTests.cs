@@ -74,15 +74,35 @@ public sealed class CoreTests
         Assert.Contains(request, b.S.Requests.Keys);   // no misshapen answer ended its request
     }
 
-    [Fact]
-    public void A_send_with_a_key_already_used_is_the_first_send()
+    [Theory]
+    [InlineData(true, Kinds.Ended)]
+    [InlineData(true, Kinds.TimedOut)]
+    [InlineData(true, Kinds.Interrupted)]
+    [InlineData(true, Kinds.Refused)]
+    [InlineData(false, Kinds.Refused)]
+    [InlineData(false, Kinds.TimedOut)]
+    [InlineData(false, Kinds.Released)]
+    public void A_resend_recovers_the_recorded_word_without_an_original_caller(bool request, string word)
     {
         var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"));
-        var first = b.Send(a, Note(c) with { Key = "k1" });
-        Assert.Equal(first, b.Send(a, Note(c) with { Key = "k1" }));
-        Assert.Single(b.All.Messages, m => m.Message.Key == "k1");
+        var (maker, reader) = (b.Start(), b.Start());
+        var message = (request ? Note(reader) with { Request = true, Deadline = b.Now + FakeClock.Retry }
+            : Verb(Kinds.ConsumerOpen, new { })) with { Key = "k" };
+        if (request && word != Kinds.Refused) b.Policy(Rule(Effect.Allow, message.Kind));
+        var seq = b.Send(maker, message).Seq;
+        switch (word)
+        {
+            case Kinds.Interrupted: b.Take(reader, seq); b.Pass(FakeClock.Lease); break;
+            case Kinds.TimedOut: b.Pass(request ? FakeClock.Retry : Core.AskWait); break;
+            case Kinds.Refused: b.Reply(b.Tester, b.Asks.Single().Seq, Said("refuse") with { Text = "no" }); break;
+            case Kinds.Released: b.Answer(b.Tester, b.Asks.Single().Seq, "once"); break;
+        }
+        var made = word == Kinds.Released ? b.S.LastConsumer : (long?)null;
+        b.Reopen();
+        var resend = b.Step(new Command.Send(b.Tester, message, Call: true));
+        Assert.Equal(new Answer(seq, null, word, word == Kinds.Refused ? "no" : null, null, made), resend.Answered);
+        b.WithRecord(store => Assert.Equal(resend.Answered, store.Ending(seq)));
+        Assert.True(resend.Changes.Empty);
     }
 
     [Fact]

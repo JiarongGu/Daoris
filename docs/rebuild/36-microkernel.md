@@ -43,8 +43,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   with `kernel.` (its ask is `gate.ask`), and a sender sends only its verbs among them; each open first writes its own
   broadcast, `kernel.opened`, so the record says where each run began. The kernel's own messages are judged by no rule.
   A message may carry a `Key` unique across the record. A permitted resend from any consumer returns the first send's
-  sequence and verdict without another append. The writer looks up each key through the unique index as needed
-  and keeps only the current batch's keys in memory. An undone send leaves its key free.
+  sequence and verdict without another append. The writer loads the original send and its ending
+  by index into the same batch as new keys and endings. The core can therefore resolve a call
+  within the answering unit or after a restart. Undo frees the key of an undone send.
 - **The gate** (`Gate.cs`) judges each level of the chain by its rules:
   - a deny anywhere wins;
   - a level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;

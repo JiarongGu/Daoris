@@ -173,12 +173,11 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 var original = store.Get(first.Seq) ?? throw new InvalidOperationException($"missing keyed message {first.Seq}");
                 state.Keys = state.Keys.Add(key, (original, first));
+                if (store.Ending(first.Seq) is { } ending) state.Endings = state.Endings.SetItem(first.Seq, ending);
             }
             var last = state.LastSeq;
             var outcome = Core.Step(state, command, now);
             changes.Add(outcome.Changes);
-            if (outcome.Answered is { Word: null } done && done.Seq <= last)
-                outcome = outcome with { Answered = changes.Closed.GetValueOrDefault(done.Seq) ?? store.Ending(done.Seq) ?? done };
             if (attachment is not null) attachments.Stepped(attachment, outcome.Sent, last);
             return outcome;
         }
@@ -248,6 +247,7 @@ public sealed class Microkernel : IAsyncDisposable
         }
         if (applied) cuts.Clear();
         state.Keys = state.Keys.Clear();
+        state.Endings = state.Endings.Clear();
         return changes;
     }
 

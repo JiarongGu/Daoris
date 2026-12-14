@@ -37,9 +37,9 @@ sealed class Bench
     /// tester (its first member) joins `asks`.</summary>
     public Changes Reopen(Charter? charter = null)
     {
-        var keys = S.Keys;
+        var (keys, endings) = (S.Keys, S.Endings);
         WithRecord(store => S = State.From(store.Load()));
-        S.Keys = keys;   // the writer looks up earlier sends by key
+        (S.Keys, S.Endings) = (keys, endings);
         var open = Core.Open(S, charter ?? Charter, FakeClock.Lease, Now);
         All.Add(open);
         Tester = S.Members.First();

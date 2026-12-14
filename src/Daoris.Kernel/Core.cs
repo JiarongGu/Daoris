@@ -67,6 +67,7 @@ public sealed class State
     /// objects are, and kept by the loop as it was before a batch the record refuses.</summary>
     public ImmutableHashSet<long> Beside { get; set; } = [];
     internal ImmutableDictionary<string, (Stored First, Sent Result)> Keys { get; set; } = ImmutableDictionary<string, (Stored, Sent)>.Empty;
+    internal ImmutableDictionary<long, Answer> Endings { get; set; } = ImmutableDictionary<long, Answer>.Empty;
 
     internal State Snapshot() => (State)MemberwiseClone();   // every collection, including the sets of approvals, is immutable
 
@@ -313,10 +314,11 @@ public static partial class Core
         return st;
     }
 
-    /// <summary>Wait on the original request. For a resend that no longer waits the writer supplies the recorded ending.</summary>
+    /// <summary>Return the original ending or wait on the original request.</summary>
     static Answer? Wait(State s, Command.Send send, Sent sent)
     {
         if (sent.Verdict is Verdict.Denied or Verdict.Unread) return new(sent.Seq, null, Kinds.Refused, sent.Reason, null);
+        if (s.Endings.TryGetValue(sent.Seq, out var ending)) return ending;
         var held = s.Held.TryGetValue(sent.Seq, out var message) && (send.Message.Key is null || message.KeyPending);
         if (!Waiting(s, sent.Seq) && !held) return new(sent.Seq, null, null, null, null, sent.Made);
         s.Calls = s.Calls.SetItem(sent.Seq, (s.Calls.GetValueOrDefault(sent.Seq) ?? []).Add(send.From));
@@ -504,6 +506,7 @@ public static partial class Core
             if (recordEnding)
             {
                 x.Closed.Add(answer.Seq, answer);
+                s.Endings = s.Endings.Add(answer.Seq, answer);
                 if (s.Timers.TryGetValue(answer.Seq, out var timer))
                     s.Timers = s.Timers.SetItem(answer.Seq, timer with { KeyPending = false });
             }
