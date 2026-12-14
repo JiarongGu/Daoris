@@ -1,12 +1,12 @@
 namespace Daoris.Kernel;
 
 /// <summary>One handling (note 43). Each member returns its index in the results. By default it uses the handle that began the unit.</summary>
-public sealed class Unit
+public sealed class Unit : IDisposable
 {
     readonly Handle owner;
     readonly Microkernel kernel;
     readonly List<Member> members = [];
-    bool submitted;
+    bool closed;
 
     internal Unit(Handle owner) => (this.owner, kernel) = (owner, owner.Attached());
 
@@ -58,14 +58,26 @@ public sealed class Unit
         lock (members)
         {
             CheckOpen();
-            submitted = true;
+            closed = true;
             return kernel.Commit(owner, members);
+        }
+    }
+
+    /// <summary>Abandon an unsubmitted unit. Once submitted, the loop owns its calls.</summary>
+    public void Dispose()
+    {
+        lock (members)
+        {
+            if (closed) return;
+            closed = true;
+            foreach (var member in members)
+                member.Caller?.Finish(new Answer(0, null, Kinds.Refused, "the unit was abandoned", null));
         }
     }
 
     void CheckOpen()
     {
-        if (submitted) throw new InvalidOperationException("the unit was already submitted");
+        if (closed) throw new InvalidOperationException("the unit was already submitted or abandoned");
     }
 
     internal readonly record struct Member(Handle By, Command Command, int? Re, Waits.Caller? Caller)

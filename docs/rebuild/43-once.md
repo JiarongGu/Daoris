@@ -47,7 +47,7 @@ The call's waiter belongs to the session from the start. Commit arms it and its 
 any reader can answer. Cancellation sends the same judged withdrawal as `Handle.CallAsync`.
 
 ```csharp
-var unit = runtime.BeginUnit();
+using var unit = runtime.BeginUnit();
 var fact = unit.Send(kept.ToMessage(re));
 var ack = unit.Acknowledge(verb.Receipt, reply);
 var (publish, answer) = unit.Call(act with { Key = key }, by: session, re: fact, cancel: ct);
@@ -58,6 +58,8 @@ Check for `Denied` or `Unread` at the member indices before folding. A refusal a
 receipt or its answer. One at `publish` belongs to the act. On success fold the admitted fact with
 `results[fact].Seq` and hand the separate `answer` task to the session. The commit never waits for a
 reply. On refusal the unit's own calls end with `kernel.refused`. If commit fails, their tasks fault too.
+Disposing the unit before submission abandons it. Its calls end with `kernel.refused` and sequence zero,
+and nothing is sent. Disposing it after `CommitAsync()` starts leaves its calls with the loop.
 
 ## One key for the life of a request
 

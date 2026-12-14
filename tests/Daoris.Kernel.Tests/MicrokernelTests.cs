@@ -314,6 +314,7 @@ public sealed class MicrokernelTests
         var fact = unit.Send(Broadcast("fact@1"));
         var (index, answer) = unit.Call(Act(reader.Consumer), by: session, re: fact);
         var commit = unit.CommitAsync();
+        unit.Dispose();
         var act = await Next(reader);
         var reply = await reader.Acknowledge(act.Receipt, Answered());
         await Nothing(runtime, session);
@@ -351,13 +352,21 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task An_uncommitted_call_ends_with_its_units_refusal_or_write_failure_and_never_withdraws()
+    public async Task An_uncommitted_call_ends_on_disposal_refusal_or_write_failure_and_never_withdraws()
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var (tester, caller, reader) = await Callers(kernel);
         using var stop = new CancellationTokenSource();
+        var abandoned = tester.BeginUnit();
+        var unsent = abandoned.Call(Act(reader.Consumer), caller, cancel: stop.Token);
+        abandoned.Dispose();
+        Assert.True(unsent.Answer.IsCompletedSuccessfully);
+        var refused = await unsent.Answer.WaitAsync(Patience.Token);
+        Assert.Equal((0L, Kinds.Refused), (refused.Seq, refused.Word));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => abandoned.CommitAsync().WaitAsync(Patience.Token));
+
         var unit = tester.BeginUnit();
         var first = unit.Call(Act(reader.Consumer), caller, cancel: stop.Token);
         var denied = unit.Call(Act(reader.Consumer) with { Deadline = clock.Now }, caller);
