@@ -25,10 +25,10 @@ One tool that goes ahead on its own is enough to lose that claim for the class.
 | Class | What the card can say | Evidence to keep |
 |---|---|---|
 | `write` | Decided through inline `permissions.ask` | Each write tool waits, and a refusal leaves its target alone |
-| `run` | Seen until proved decided. Excluded outside capture | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
+| `run` | Seen even with Bash and PowerShell on the ask list | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
 | `door` | Decided | The SDK MCP server waits for Daoris's result |
 | `read` | Seen | A read and its result pass without a decision |
-| `fetch`, `helper`, `other` | Seen. Web tools excluded | Prove the hold separately for each class before changing its card |
+| `fetch`, `helper`, `other` | Seen | Prove the hold separately for each class before changing its card |
 
 For a completed probe, capture compares the tools in `system/init` with the classified set.
 An unknown tool fails the check.
@@ -50,11 +50,12 @@ A seen act goes by without waiting. The gate judges the session's publish in eac
 
 ## The launch
 The session's consumer asks Hal through `IMachine`. `Launch.For` builds a value with the program, arguments,
-folder, environment, session UUID and doors. Run `claude -p --verbose` in the place's folder with these givens.
+folder, environment, session UUID and doors. Capture uses the product launch so its evidence applies to
+ordinary runs. Run `claude -p --verbose` in the place's folder with these givens.
 
 - Stream-json in and out, partial messages included.
-- `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write tools
-  in `permissions.ask`. Capture adds the execution tools to that list.
+- `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write and
+  execution tools in `permissions.ask` on every launch.
   The installed Claude Code 2.1.346 lists `manual` among the modes in
   `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
 - `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Proving that no
@@ -111,7 +112,7 @@ from the related features and the limited work this run offers. The inventory pr
 |---|---|---|
 | [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Foreground Agent. Disable teams and disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) so a helper cannot start a teammate or create a separate checkout. |
 | AskUserQuestion | other | In-session question |
-| Bash, PowerShell | run | Disallow outside capture. Commands can change files elsewhere or contact services. D28 requires proof that both shells wait. Only capture asks for them and accepts just the specified local echo. |
+| Bash, PowerShell | run | Ask on every launch. Still seen until capture establishes that every execution tool waits (D28). |
 | [DesignSync](https://code.claude.com/docs/en/commands)\* | other | Disallow. Publishing a design system uploads project content. |
 | Edit, NotebookEdit, Write | write | The runtime decides the requested file change, including any outside path, because it changes persistent content. The holds still need capture. |
 | EnterPlanMode, ExitPlanMode | other | In-session planning |
@@ -128,11 +129,10 @@ from the related features and the limited work this run offers. The inventory pr
 | Skill | other | Run a skill in the conversation. Its tool calls have their own classes. |
 | TaskStop | other | Stop a session task. Teams and background tasks are disabled. |
 | ToolSearch | other | Discover tools in this session. |
-| WebFetch, WebSearch | fetch | Disallow. URLs and queries go to outside services and the runtime cannot hold this class. |
+| WebFetch, WebSearch | fetch | Available and seen until the class is settled. |
 | [mcp__daoris__hand_back](https://code.claude.com/docs/en/agent-sdk/custom-tools) | door | The runtime decides the registered MCP call because handing back a result ends the session. |
 
-An outside action in a seen class would be auto-allowed. Exclude it at launch and reject any
-permission ask for an excluded tool as a broken launch. Keep recognising the names in inventories
+Reject any permission ask for an excluded tool as a broken launch. Keep recognising the names in inventories
 so the original run can replay. A use of an excluded `other` tool or worktree helper breaks the launch.
 An unasked shell or web action still counts as seen if reported. The new exclusions still need a
 fresh capture. Replay checks that the current capture launch keeps every recorded denial.

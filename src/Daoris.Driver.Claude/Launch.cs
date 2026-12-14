@@ -9,9 +9,8 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
     string SessionId, ImmutableSortedDictionary<string, RunDoor> Doors)
 {
     const string Home = "CLAUDE_CONFIG_DIR";
-    internal ImmutableArray<string> Excluded { get; private init; }
 
-    public static Launch For(RunStart start, string accountHome, IReadOnlyDictionary<string, string> required, bool capture = false)
+    public static Launch For(RunStart start, string accountHome, IReadOnlyDictionary<string, string> required)
     {
         var env = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
         env.AddRange(required);
@@ -28,11 +27,10 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
         env["CLAUDE_CODE_RESUME_INTERRUPTED_TURN"] = "0";
 
         var session = start.Mark ?? Guid.NewGuid().ToString();
-        ImmutableArray<string> excluded = [.. Codec.TurnStarters, .. Codec.Outside, "Agent(isolation:worktree)",
-            .. Codec.Fetches, .. capture ? [] : Codec.Executions];
+        string[] excluded = [.. Codec.TurnStarters, .. Codec.Outside, "Agent(isolation:worktree)"];
         var settings = JsonSerializer.Serialize(new
         {
-            permissions = new { ask = capture ? Codec.Writes.AddRange(Codec.Executions) : Codec.Writes },
+            permissions = new { ask = Codec.Writes.AddRange(Codec.Executions) },
             disableAllHooks = true, crossSessionInbound = "refuse"
         });
         const string server = """{"mcpServers":{"daoris":{"type":"sdk","name":"daoris"}}}""";
@@ -42,8 +40,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
             "--settings", settings, "--disallowedTools", string.Join(',', excluded),
             "--model", start.Cast.Model ?? throw new ArgumentException("the cast needs a model"),
             .. start.Cast.Effort is { } effort ? new[] { "--effort", effort } : [],
-            start.Mark is null ? "--session-id" : "--resume", session], start.Folder, env.ToImmutable(), session, start.Doors)
-            { Excluded = excluded };
+            start.Mark is null ? "--session-id" : "--resume", session], start.Folder, env.ToImmutable(), session, start.Doors);
     }
 
     public string Transcript => $"{Environment[Home].TrimEnd('/')}/projects/{Project(Folder)}/{SessionId}.jsonl";

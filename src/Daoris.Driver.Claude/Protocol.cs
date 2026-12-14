@@ -27,7 +27,6 @@ public sealed record ToolUse(string Name, JsonElement Input, ActClass Class)
 public sealed record Protocol(int Run, string SessionId)
 {
     public TurnState? Turn { get; init; }
-    internal ImmutableArray<string> Excluded { get; init; } = [];
     public ImmutableSortedDictionary<string, RunDoor> Doors { get; init; } = ImmutableSortedDictionary<string, RunDoor>.Empty;
     public ImmutableDictionary<string, Control> Awaiting { get; init; } = ImmutableDictionary<string, Control>.Empty;
     public ImmutableDictionary<string, Request> Pending { get; init; } = ImmutableDictionary<string, Request>.Empty;

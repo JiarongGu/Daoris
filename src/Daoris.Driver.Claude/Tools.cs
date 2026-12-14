@@ -11,7 +11,6 @@ public sealed partial class Codec
 
     internal static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit"];
     internal static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
-    internal static readonly ImmutableArray<string> Fetches = ["WebFetch", "WebSearch"];
     internal static readonly ImmutableArray<string> TurnStarters = ["Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow"];
     internal static readonly ImmutableArray<string> Outside = ["DesignSync", "EnterWorktree", "ExitWorktree", "ListAgents",
         "McpTaskCheck", "PublishPlugin", "PushNotification", "SendMessage", "ShareOnboardingGuide"];
@@ -23,7 +22,7 @@ public sealed partial class Codec
         _ when Writes.Contains(name) => ActClass.Write,
         _ when Executions.Contains(name) => ActClass.Run,
         "Read" or "Glob" or "Grep" => ActClass.Read,
-        _ when Fetches.Contains(name) => ActClass.Fetch,
+        "WebFetch" or "WebSearch" => ActClass.Fetch,
         "Agent" or "Task" => ActClass.Helper,
         _ when Outside.Contains(name) => ActClass.Other,
         "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList"
@@ -66,7 +65,6 @@ public sealed partial class Codec
 
     void Permission(string id, string name, JsonElement input, string? agent)
     {
-        if (state.Excluded.Contains(name)) throw new BrokenLaunch();
         var use = Match(id, name, input);
         if (use.ChildPermission.HasValue || use.Proposed || use.ObservedInput != null && (use.Parent is null) != (agent is null))
             throw new JsonException();

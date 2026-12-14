@@ -34,6 +34,16 @@ sealed class Replay(Recording recording) : IMachine
     public List<string> Stops { get; } = [];
     public string Session { get; private set; } = "";
 
+    public static void CheckTools(string[] args)
+    {
+        string Option(string flag) => args[Array.IndexOf(args, flag) + 1];
+        string[] excluded = [.. Recordings.TurnStarters, "DesignSync", "EnterWorktree", "ExitWorktree", "ListAgents",
+            "McpTaskCheck", "PublishPlugin", "PushNotification", "SendMessage", "ShareOnboardingGuide", "Agent(isolation:worktree)"];
+        Assert.Equivalent(excluded, Option("--disallowedTools").Split(','), strict: true);
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit","Bash","PowerShell"]},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),
+            JsonElement.Parse(Option("--settings"))));
+    }
+
     static string SessionArgument(IReadOnlyList<string> args)
     {
         for (var i = 0; i + 1 < args.Count; i++)

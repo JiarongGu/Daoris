@@ -248,14 +248,9 @@ public sealed class RunTests : IRunSink
             "--setting-sources", "", "--strict-mcp-config", "--mcp-config", Option("--mcp-config"), "--allowedTools", "mcp__daoris__*",
             "--settings", Option("--settings"), "--disallowedTools", Option("--disallowedTools"),
             "--model", Start.Cast.Model!, "--effort", Start.Cast.Effort!, "--session-id", machine.Session], args);
-        var denied = Option("--disallowedTools").Split(',');
-        Assert.Equivalent(new[] { "Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow",
-            "DesignSync", "EnterWorktree", "ExitWorktree", "ListAgents", "McpTaskCheck", "PublishPlugin", "PushNotification",
-            "SendMessage", "ShareOnboardingGuide", "Agent(isolation:worktree)", "Bash", "PowerShell", "WebFetch", "WebSearch" }, denied, strict: true);
+        Replay.CheckTools(args);
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"mcpServers":{"daoris":{"type":"sdk","name":"daoris"}}}"""),
             JsonElement.Parse(Option("--mcp-config"))));
-        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit"]},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),
-            JsonElement.Parse(Option("--settings"))));
         Assert.Equal(new Dictionary<string, string>
         {
             ["PATH"] = "required", ["SHELL"] = "given", ["CLAUDE_CONFIG_DIR"] = "/account",
@@ -266,17 +261,22 @@ public sealed class RunTests : IRunSink
         }.OrderBy(p => p.Key), launch.Environment.OrderBy(p => p.Key));
     }
 
-    [Fact]
-    public async Task An_excluded_permission_ask_cannot_get_the_automatic_reply_for_seen_tools()
+    [Theory]
+    [InlineData("Bash", ActClass.Run)]
+    [InlineData("PowerShell", ActClass.Run)]
+    [InlineData("WebFetch", ActClass.Fetch)]
+    [InlineData("WebSearch", ActClass.Fetch)]
+    public async Task A_seen_tool_gets_its_input_back_without_a_runtime_decision(string tool, ActClass of)
     {
-        var ask = Ask("outside", "a", "Bash", "{}");
-        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, ask, Exit(1)));
-        await using var run = await Open(machine);
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Ask("q", "a", tool, "{}"),
+            Reply("q", """{"behavior":"allow","updatedInput":{}}"""), Recordings.Yield));
+        var run = await Open(machine);
         await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
         await Next<Report.Ran>();
-        Assert.Equal(ask.Wire, (await Next<Malformed>()).Raw);
-        Assert.Equal("broken launch", (await Next<RunEnded>()).Reason);
-        Finished(machine);
+        Assert.Equal(of, (await Next<ActProposed>()).Class);
+        Assert.Equal(Catch.Seen, Driver.Describe().Caught(of));
+        await Next<TurnEnded>();
+        await End(run, machine);
     }
 
     [Fact]
