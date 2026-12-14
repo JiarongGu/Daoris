@@ -50,8 +50,11 @@ public sealed partial class Codec
         var type = frame.Name("type");
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
-        if (frame.Optional("session_id") is { } session && state.SessionId is { } mark && mark != session)
-            throw new JsonException();
+        if (frame.Optional("session_id") is { } session)
+        {
+            if (state.SessionId is { } mark && mark != session) throw new JsonException();
+            if (state.Initialized && state.SessionId is null) state = state with { SessionId = session };
+        }
 
         if (Replay(type, frame, out var skip)) return new(before, []);
         if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new JsonException();
@@ -83,10 +86,18 @@ public sealed partial class Codec
                 frame.Name("new_conversation_id");
                 frame.Name("uuid");
                 frame.Name("session_id");
+                ReportOpenUses();
+                Reconcile(ending: true);
+                Release();
+                state = state with
+                {
+                    SessionId = null, ResumeMark = null, LastResult = null,
+                    Turn = state.Turn is { } turn ? new(turn.Number, turn.InputUuid) : null
+                };
                 break;
             default: throw new JsonException();
         }
-        return new(state, reports.ToImmutable(), reply, incoming, before.SessionId is null ? state.SessionId : null);
+        return new(state, reports.ToImmutable(), reply, incoming, before.Initialized ? null : state.SessionId);
     }
 
     bool Replay(string type, JsonElement frame, out int skip)
@@ -130,7 +141,7 @@ public sealed partial class Codec
                 var tools = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier()).ToArray();
                 if (state.ResumeMark != null && id != state.ResumeMark || tools.Any(name => Known(name) is null)
                     || state.Doors.Keys.Any(door => !tools.Contains(DoorPrefix + door))) throw new JsonException();
-                state = state with { SessionId = id };
+                state = state with { SessionId = id, Initialized = true };
                 break;
             case "compact_boundary":
                 if (parent is null) reports.Add(new ProviderCompacted());

@@ -136,7 +136,11 @@ Each lands alone.
      even if it names none (interruption, error or an older CLI). An unstamped result alone cannot
      confirm delivery. A foreign reply, a nonhuman user frame or turn output while idle is
      `Malformed` and fails capture. Rate limits belong to the run and never open a turn.
-   - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` sets `SessionId`.
+   - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` confirms the opening.
+     A conversation reset retires that mark, the old session id, replay frames, tool uses and offers.
+     Keep the connection and the runtime's turn number and input. Take the next `session_id` from the
+     following traffic without another opening. The reset's `new_conversation_id` is a separate key
+     (`types.py:2090–2108`).
      The first init and EOF are facts on the read. At EOF report any unasked acts in order before
      handing the run its EOF fact. Preserve the mark, offers and requests for close. In 6c and 6f the run combines these facts with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.

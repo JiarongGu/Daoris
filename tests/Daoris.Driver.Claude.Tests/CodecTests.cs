@@ -62,8 +62,7 @@ public class CodecTests
         yield return ("server use", Running, [new(Parser + "194-201", """{"type":"assistant","message":{"model":"m","content":[{"type":"server_tool_use","id":"a","name":"advisor","input":{}},{"type":"text","text":"ok"}]}}""", new Text("ok"))]);
         yield return ("advisor result", Running, [new(Parser + "202-208", """{"type":"assistant","message":{"model":"m","content":[{"type":"advisor_tool_result","tool_use_id":"a","content":{}}]}}""")]);
         yield return ("mirror", Running, [new(Parser + "292-299", """{"type":"system","subtype":"mirror_error","error":"failed"}""")]);
-        yield return ("reset", Running, [new(Parser + "384-390", """{"type":"conversation_reset","new_conversation_id":"c","session_id":"s","uuid":"r"}""")]);
-
+        const string reset = """{"type":"conversation_reset","new_conversation_id":"c","session_id":"s","uuid":"r"}""";
         const string delta = """{"type":"stream_event","uuid":"d","session_id":"s","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hel"}}}""";
         const string text = """{"type":"assistant","uuid":"t","message":{"id":"msg","model":"m","content":[{"type":"text","text":"hello"}]}}""";
         yield return ("stream", Turning, [
@@ -211,9 +210,17 @@ public class CodecTests
             new(Ts + "sdkcompactboundarymessage", """{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":310}}""", new ProviderCompacted())
         ]);
         const string finish = """{"type":"result","user_message_uuid":"start","uuid":"end","subtype":"success","is_error":false,"terminal_reason":"completed","result":"hello","usage":{"input_tokens":5,"output_tokens":2,"cache_read_input_tokens":100},"modelUsage":{"m":{"inputTokens":99,"contextWindow":1000}}}""";
+        yield return ("reset", offered with { ResumeMark = "s" }, [
+            new(Stream, text, new Text("hello")), new(Ask, ask, write),
+            new(Types + "2090-2108", reset, new SayNotTaken(12), new SayNotTaken(14))
+                { Check = read => Assert.True(read.State is { SessionId: null, ResumeMark: null, Pending.Count: 0 }) },
+            new(Types + "2102-2108", delta.Replace("\"s\"", "\"fresh\""), new Ran("claude", null, null, null), new Partial("hel"))
+                { Check = read => Assert.True(read.Initialized == null && read.State.SessionId == "fresh") },
+            new(Stream, text, Model, new Text("hello")), Bad(Stream, delta)
+        ]);
         yield return ("totals", Running, [
             new(Result, finish, new Usage(5, 2), new TurnEnded("yielded")) { Check = read => Assert.Null(read.State.Turn) },
-            new(Inferred + Result, finish)
+            new(Inferred + Result, finish), new(Parser + "384-390", reset), Bad(Result, finish)
         ]);
         yield return ("rejected", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning"}}"""),
