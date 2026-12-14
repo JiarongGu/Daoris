@@ -92,20 +92,34 @@ public sealed class TurnTests
     }
 
     [Fact]
-    public async Task A_start_withdrawn_before_the_runtime_answers_it_is_neither_prepared_nor_run()
+    public async Task A_denied_turn_start_leaves_its_opening_out_of_the_record_and_the_live_window()
+    {
+        var driver = new Scripted(Rig.Provider);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = TurnStarted }, Rig.Machine(), null, [driver]);
+        var (id, _) = await rig.Start("build");
+        await driver.Disposed.Task.WaitAsync(Patience.Token);
+        Assert.Empty(Rig.Body((await rig.Call(Context, id)).Reply!)["runs"]!.AsArray());
+        Assert.DoesNotContain(rig.Record(), Rig.Written(RunOpened, id).Invoke);
+        Assert.Empty(driver.Turns);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_late_or_stale_start_leaves_no_session(bool withdraw)
     {
         await using var rig = await Rig.Open();
-
         rig.Store.Taken = take =>
         {
-            // Queue the withdrawal before the kernel hands the runtime its take.
-            if (take.Taker == rig.Runtime) _ = rig.Window.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = $$"""{"seq":{{take.Seq}}}""" });
+            if (take.Taker != rig.Runtime || !take.Request) return;
+            rig.Store.Taken = null;
+            _ = withdraw ? rig.Window.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = $$"""{"seq":{{take.Seq}}}""" }) : rig.Return(take);
         };
-        Assert.Equal(Kinds.Ended, (await rig.Window.CallAsync(rig.Starting("build it")).WaitAsync(Patience.Token)).Word);
-        rig.Store.Taken = null;
-
+        var lost = await rig.Window.SendAdmittedAsync(rig.Starting("build it"));
         var (id, _) = await rig.Start("build it after all");
         await rig.Until(Rig.Written(Opened, id));
+        Assert.Equal(Refused, (await rig.Call(Context, lost.Seq.ToString())).Reply?.Message.Kind);
+        Assert.Equal(id, Assert.Single(rig.Record(), m => m.Message.Kind == Requested).Message.Subject);
         Assert.Equal([Value.Of(id)], rig.Record().Where(m => m.Message.Kind == ConfigurationService.Prepare).Select(m => m.Message.Attrs["session"]));
     }
 

@@ -37,7 +37,8 @@ sealed class Rig : IAsyncDisposable
     readonly IDriver[] drivers;
     public Recorded Store { get; }
     readonly Microkernel kernel;
-    readonly Handle hal, config, runtime;
+    readonly Handle hal, config;
+    Handle runtime;
 
     Rig(Recorded store, FakeClock clock, MemoryFiles files, Policy? policy, IDriver[] drivers)
     {
@@ -47,7 +48,8 @@ sealed class Rig : IAsyncDisposable
         Store = store;
         Files = files;
         Processes = new(Files);
-        kernel = Microkernel.Open(Store, clock, Charter, FakeClock.Retry, DirectLease);
+        var charter = store.Deny is { } kind ? Charter with { Rules = Charter.Rules.Add(new(0, Effect.Deny, new(kind, []))) } : Charter;
+        kernel = Microkernel.Open(Store, clock, charter, FakeClock.Retry, DirectLease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
             kernel.Attach(kernel.Members[3]));
     }
@@ -59,6 +61,7 @@ sealed class Rig : IAsyncDisposable
     public Action<long>? Attached { get; set; }
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
+    public Task<Sent> Return(Take take) => runtime.GiveBack(take.Receipt, clock.Now + FakeClock.Lease);
     public ValueTask DropConfiguration() => config.DisposeAsync();
 
     public FakeClock Clock => clock;
@@ -105,6 +108,21 @@ sealed class Rig : IAsyncDisposable
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
         opening?.Invoke(this);
+        await RunRuntime(runtimeLease);
+        await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
+        await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
+        return this;
+    }
+
+    public async Task RestartRuntime()
+    {
+        await running.WaitAsync(Patience.Token);
+        runtime = kernel.Attach(Runtime);
+        await RunRuntime();
+    }
+
+    async Task RunRuntime(TimeSpan? runtimeLease = null)
+    {
         Handle Attach(long consumer)
         {
             var agent = kernel.Attach(consumer);
@@ -113,9 +131,6 @@ sealed class Rig : IAsyncDisposable
         }
         running = (await RuntimeService.OpenAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock,
             place => $"/work/{place.Workspace}")).RunAsync(stopping.Token);
-        await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
-        await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
-        return this;
     }
 
     /// <summary>The machine's settings: the scripted provider cast, and each of its classes declared own on its kind, its cell as
@@ -217,12 +232,15 @@ sealed class Rig : IAsyncDisposable
 
     public class Recorded : CommitStore
     {
+        public string? Deny { get; init; }
+        public Action<Changes>? Writing { get; set; }
         public Action<Take>? Taken { get; set; }
         public Action<Stored>? Wrote { get; set; }
         public ConcurrentQueue<DecisionRow> Decisions { get; } = new();
 
         public override void Commit(Changes changes)
         {
+            Writing?.Invoke(changes);
             base.Commit(changes);
             foreach (var decision in changes.Decisions) Decisions.Enqueue(decision);
             foreach (var take in changes.Taken) Taken?.Invoke(take);

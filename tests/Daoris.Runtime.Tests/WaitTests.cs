@@ -221,8 +221,10 @@ public sealed class WaitTests
         Assert.Single(await rig.Until(m => m.Seq == ran.Seq), Rig.Written(Opened, id).Invoke);
     }
 
-    [Fact]
-    public async Task A_serving_taker_recovers_with_the_reissued_question_instead_of_a_continue()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restart_reuses_a_recorded_reply_and_reissues_only_unfinished_work(bool replied)
     {
         var (first, second) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, first, second);
@@ -232,11 +234,60 @@ public sealed class WaitTests
         var (id, _) = await rig.Start("build");
         var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease);
         await Ran(rig, target, 2);
+        if (replied)
+        {
+            var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            rig.Store.Wrote = m => { if (m.Message.Kind == WorkAnswer) { _ = rig.DropRuntime(); sent.SetResult(); } };
+            second.Current.Report(new Report.Text("checked"));
+            second.Current.Report(new Report.TurnEnded("yielded"));
+            await sent.Task.WaitAsync(Patience.Token);
+            Assert.DoesNotContain(rig.Record(), Rig.Written(Answered, id).Invoke);
+        }
         await using var again = await rig.Restart();
-        await Ran(again, target, 3);
-        Assert.Equal("what changed?", second.Turns.Last().Input.Text);
-        second.Current.Report(new Report.TurnEnded("yielded"));
+        if (!replied)
+        {
+            await Ran(again, target, 3);
+            Assert.Equal("what changed?", second.Turns.Last().Input.Text);
+            second.Current.Report(new Report.Text("checked"));
+            second.Current.Report(new Report.TurnEnded("yielded"));
+        }
+        else Assert.Equal(Answered, (await again.Until(m => m.Message.Kind is Role or Answered))[^1].Message.Kind);
         Assert.Equal(q, (await again.Until(Rig.Written(Answered, id)))[^1].Message.Re);
+        await Ran(again, id, 2);
+        Assert.Equal($"Answer to {q}\nchecked", first.Turns.Last().Input.Text);
+        Assert.Equal(replied ? 1 : 2, again.Record().Count(m => m.Message.Kind == Role));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Losing_the_runtime_at_take_or_during_the_turn_write_returns_the_same_work_once(bool cut)
+    {
+        var driver = new Scripted("second", handsBack: false);
+        await using var rig = await Rig.Open(Settings, drivers: driver);
+        var (id, _) = await rig.Start("review", role: "reviewer");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Crash()
+        {
+            rig.Store.Taken = null;
+            rig.Store.Writing = null;
+            _ = rig.DropRuntime();
+            lost.SetResult();
+        }
+        if (cut) rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(Rig.Written(TurnStarted, id))) return;
+            Crash();
+            throw new IOException("turn cut");
+        };
+        else rig.Store.Taken = t => { if (t.Group == "queue/reviews") Crash(); };
+        var answer = rig.Call(Role, "reviewer", "check");
+        await lost.Task.WaitAsync(Patience.Token);
+        await rig.RestartRuntime();
+        Assert.Equal(WorkAnswer, (await answer).Reply?.Message.Kind);
+        Assert.Equal(["review", "check"], driver.Turns.Select(t => t.Input.Text));
+        Assert.Single(rig.Record(), m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Question);
     }
 
     [Fact]
