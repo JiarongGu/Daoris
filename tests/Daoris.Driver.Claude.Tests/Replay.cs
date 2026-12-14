@@ -23,6 +23,7 @@ sealed class Replay(Recording recording) : IMachine
     public string[] Offered { get; private set; } = [];
     public string? Refusal { get; private set; }
     public string? Transcript { get; init; }
+    public bool InputClosed { get; init; }
     public bool Stubborn { get; init; }
     public List<string> Stops { get; } = [];
     public string Session => ids["$session"];
@@ -54,6 +55,7 @@ sealed class Replay(Recording recording) : IMachine
         var index = Array.FindIndex(args.ToArray(), a => a is "--session-id" or "--resume");
         ids.Add("$session", Guid.ParseExact(args[index + 1], "D").ToString());
         tree = Assert.IsType<StartResult.Started>(processes.Start(start)).Tree;
+        if (InputClosed) tree.Input.Dispose();
         var streams = new ProgramStreams(tree.Input, tree.Output, tree.Error, () =>
         {
             released = true;

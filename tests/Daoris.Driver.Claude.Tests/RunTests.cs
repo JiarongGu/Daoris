@@ -125,6 +125,17 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public async Task A_warm_launch_that_loses_stdin_before_stdout_closes_also_refuses_the_mark()
+    {
+        var machine = new Replay(Tape(Error("lost input")))
+        {
+            Transcript = $"/account/projects/-work/{Mark}.jsonl", InputClosed = true, Stubborn = true
+        };
+        await Assert.ThrowsAsync<MarkRefusedException>(() => Driver.Open(Start with { Mark = Mark }, this, machine, ct).WaitAsync(ct));
+        Finished(machine);
+    }
+
+    [Fact]
     public async Task A_broken_launch_stops_routing_then_ends_once_with_the_tree_exit_and_last_lines()
     {
         const string broken = """{"type":"result","subtype":"success","is_error":false,"queued_turn_count":1}""";

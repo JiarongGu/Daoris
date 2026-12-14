@@ -78,7 +78,7 @@ sealed partial class ClaudeRun
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
         {
-            lock (gate) Close(e.Message);
+            lock (gate) Lost(e.Message);
         }
     }
 
@@ -102,11 +102,15 @@ sealed partial class ClaudeRun
                 if (line == null) break;
             }
         }
-        catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException or DecoderFallbackException)
+        catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
+        {
+            lock (gate) Lost(e.Message);
+        }
+        catch (DecoderFallbackException e)
         {
             lock (gate)
             {
-                if (!Closing && ready && e is DecoderFallbackException) sink.Report(new Report.Malformed(e.Message));
+                if (!Closing && ready) sink.Report(new Report.Malformed(e.Message));
                 Close(e.Message);
             }
         }

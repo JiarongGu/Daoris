@@ -129,11 +129,14 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
             else if (ready) sink.Report(report);
             else early.Add(report);
         }
-        if (read.EndOfStream || !ready && read.Reply?.Error != null)
-        {
-            refused = !ready && warm;
-            Close(read.Reply?.Error ?? "end of stream");
-        }
+        if (read.EndOfStream || !ready && read.Reply?.Error != null) Lost(read.Reply?.Error ?? "end of stream");
+    }
+
+    void Lost(string reason)
+    {
+        if (Closing) return;
+        refused = !ready && warm;
+        Close(reason);
     }
 
     public ValueTask DisposeAsync()
