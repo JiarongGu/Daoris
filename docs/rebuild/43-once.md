@@ -107,13 +107,17 @@ A taking group declares when a take counts as started, alongside its limit and l
 the group's `startAtCommit` flag under its name and the start of each take by receipt.
 
 - **At take** (`startAtCommit` false or omitted). Hal keeps D26's rule. Losing the taker interrupts the
-  take. A file operation might already have reached the machine.
+  take. A file operation might already have reached the machine. The taker can still give the message back.
 - **At a committed start** (`startAtCommit` true). A record-only reader can finish in one unit without
   a separate start. Until it commits a start or finishes, a lease lapse, handle detach, consumer end
   or kernel open returns the work to that group as an immediate give-back. The next take gets a fresh
   receipt. Only the current receipt can commit, so even a slow reader that finishes later loses its
-  whole unit. Taking a request stops its deadline in either mode. The deadline holds again as soon as
-  the last take goes back.
+  whole unit. Losing an unstarted take fires the request's token. For a non-request the reader gets
+  no signal until it tries to commit with the stale receipt. A give-back after `Start` is refused,
+  even in the same unit. The taker ends a started take by acknowledging it, with an answer for an
+  open request.
+
+Taking a request stops its deadline in either mode. The deadline holds again as soon as the last take goes back.
 
 For outside work, commit `unit.Start(read.Receipt, by: taker)` before dispatch, alone or with other
 members. `Start` returns a member index. On commit its result names the taken message's sequence and

@@ -165,6 +165,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   Only the consumer holding the current take can do so. A stale receipt refuses the operation and any unit it belongs to.
 - **Acknowledge** ends the take. **Give back** `(receipt, time)` ends it and lets a member take the message again once
   the time comes; attempts are counted for the next reader, and how many are too many is the reader's or a rule's.
+  A group with `startAtCommit` accepts a give-back only before `Start`.
 - **A unit** ([note 43](43-once.md)) begins with `Handle.BeginUnit()`. Collect `Send`, `Call`, `Start`,
   `Acknowledge` with an optional answer and `GiveBack`. Each takes an optional `by` handle of this kernel and returns
   its index. A send or call can use an earlier index as `re` to follow that member's sequence. Each handle supplies its

@@ -108,6 +108,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   `Unit.Start(receipt)` before outside dispatch. The taker ends a take with `Acknowledge(receipt, answer?)`
   or `GiveBack(receipt, at)`. Acknowledging an open request requires an answer, which ends the request
   and is about its maker. A give-back lets the group read the message again at or after the time given.
+  A group with `startAtCommit` refuses a give-back after `Start`, even in the same unit.
   Either can share a unit with the writes that handle the message. A receipt the consumer
   no longer holds refuses that whole unit, so a late acknowledgement never ends a later take or publishes its results.
   A take holds a lease, its group's length (`kernel.group.create`), or for what is about the consumer the

@@ -756,6 +756,28 @@ public sealed class MicrokernelTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task A_give_back_cannot_follow_a_start_in_the_same_unit_or_later(bool together)
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var reader = kernel.Attach(kernel.Members[0]);
+        await reader.DeclareAndJoinAsync("team", ["act@1"], 1, FakeClock.Lease, startAtCommit: true).WaitAsync(Patience.Token);
+        await reader.SendAdmittedAsync(Broadcast("act@1") with { Request = true, Deadline = clock.Now.AddHours(1) }).WaitAsync(Patience.Token);
+        var receipt = (await Next(reader)).Receipt;
+        using var unit = reader.BeginUnit();
+        unit.Start(receipt);
+        if (together) unit.GiveBack(receipt, clock.Now);
+        var results = await unit.CommitAsync().WaitAsync(Patience.Token);
+        var back = together ? results[1] : await reader.GiveBack(receipt, clock.Now).WaitAsync(Patience.Token);
+        Assert.Equal(Verdict.Denied, back.Verdict);
+        Assert.Equal(together ? Verdict.Undone : Verdict.Admitted, results[0].Verdict);
+        Assert.Equal(!together, Assert.Single(store.Load().Takes).Started);
+        Assert.Equal(Verdict.Admitted, (await reader.Acknowledge(receipt, Done()).WaitAsync(Patience.Token)).Verdict);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task After_a_restart_on_disk_a_started_take_is_interrupted_and_only_untaken_work_is_read_under_a_new_receipt(bool startAtCommit)
     {
         var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");

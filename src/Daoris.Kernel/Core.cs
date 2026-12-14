@@ -743,7 +743,7 @@ public static partial class Core
         var open = s.Requests.GetValueOrDefault(take.Seq);
         if (answer is null)
         {
-            if (open is not null) return new Sent(take.Seq, Verdict.Denied, "a request taken is acknowledged with its answer, or given back");
+            if (open is not null) return new Sent(take.Seq, Verdict.Denied, "acknowledging an open request requires its answer");
             Untake(s, x, take);
             return new Sent(take.Seq, Verdict.Admitted);
         }
@@ -769,6 +769,8 @@ public static partial class Core
     static Sent GiveBack(State s, Changes x, long consumer, long receipt, DateTimeOffset at, DateTimeOffset now)
     {
         if (Current(s, consumer, receipt) is not { } take) return Stale;
+        if (take.Started && take.Group is { } group && s.Groups[group].StartAtCommit)
+            return new Sent(take.Seq, Verdict.Denied, "the take has already started");
         ReturnTake(s, x, take, at, now);
         return new Sent(take.Seq, Verdict.Admitted);
     }

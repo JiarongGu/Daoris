@@ -503,8 +503,8 @@ public sealed class Handle : IAsyncDisposable
     public async Task<Sent> Acknowledge(long receipt, Message? answer = null, IDisposable? attachment = null) =>
         await Attached(attachment).Run(this, new Command.Ack(Consumer, receipt, answer), attachment).ConfigureAwait(false);
 
-    /// <summary>Ends a take, its message read again no sooner than the time given; a request taken is untaken, its deadline holding again. What came beside
-    /// it goes back to the kernel's keeping once the give-back is in the record, for the next take: the reader no longer holds it.</summary>
+    /// <summary>Returns a take for another read no sooner than the time given. A group that starts at commit allows this only before start.
+    /// The last give-back restores a request's deadline. Any attachment returns to the kernel at commit.</summary>
     public async Task<Sent> GiveBack(long receipt, DateTimeOffset at) => await Attached().Run(this, new Command.GiveBack(Consumer, receipt, at)).ConfigureAwait(false);
 
     /// <summary>Renews a take's lease from now: its group's lease length, or the open's for what is about the consumer.</summary>
