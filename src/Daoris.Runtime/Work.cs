@@ -72,8 +72,13 @@ public static partial class Machine
         return decided with { Then = [finish, .. decided.Then] };
     }
 
-    static Step AfterWithdrawal(Session s, Step step) => step.After(s).NextInput is null
-        ? step : step with { Then = step.Then.Add(new Do.Notify()) };
+    static Step AfterWithdrawal(Session s, Step step)
+    {
+        var after = step.After(s);
+        if (after.NextInput is not null) return step with { Then = step.Then.Add(new Do.Notify()) };
+        return s.Wait is not null && after.CanRelease
+            ? step with { Then = step.Then.Add(new Do.Release()) } : step;
+    }
 
     static Step Wake(Session s, Entry input, WindowBudget? budget, WorkItem? work = null)
     {

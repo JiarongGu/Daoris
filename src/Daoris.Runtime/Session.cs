@@ -81,6 +81,7 @@ public sealed record Session(string Id)
     internal bool Parkable => Idle && Resident && NextInput is null;
     internal bool Listening => State == SessionState.WaitingOnPerson && NextInput is null;
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Wait is not null;
+    internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     internal Report.Ran? Ran { get; init; }
     internal Report.Fill? Live { get; init; }
     internal ImmutableList<string> Fragments { get; init; } = [];

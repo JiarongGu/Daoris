@@ -109,6 +109,8 @@ without queues and re-arms the wait in the new consumer's opening unit at the re
 Once a reset or message is waiting for admission, recovery already has its input and sends
 no replacement timer. Withdrawal clears the question's take. If the limited turn was answering
 that question, withdrawal ends an unspent wait. A wake already accepted for admission still runs.
+The limited run must still close before the next turn. Once parked, a session with no more
+work, wait or queues releases the consumer the wait kept.
 
 ## Moving and measuring (10c)
 

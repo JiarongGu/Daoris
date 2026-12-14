@@ -251,7 +251,7 @@ public static partial class Machine
         if (HandingBack(s) || s.Wait is not null && s.NextInput is null)
             return Write(s, facts, WaitingOnPerson, admitted ? [.. then, new Do.Leave()] : then);
         // A run can be on its way out before it reports its exit. Only the replacement opens in Starting.
-        if (s.Wait is not null && s.Resident && s.State == WaitingOnPerson)
+        if (s.Limit is not null && s.Resident && s.State == WaitingOnPerson)
             return new([.. facts], [.. then, new Do.Close(DropReports: false)]);
         if (!s.Resident && !admitted) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
         if (!s.OpeningWork && Compact(s, facts, then, budget) is { } step) return step;
@@ -286,13 +286,13 @@ public static partial class Machine
     /// <summary>A death cuts the turn, including its unfinished text and own acts. A retry keeps the attempt for its doors, giving up the run's place.</summary>
     static Step Died(Session s, Verb? held, Input.Died death)
     {
-        if (death.Closing && s.State == WaitingOnPerson)
+        if (s.State == WaitingOnPerson && (death.Closing || s.Limit is not null))
         {
-            var pending = Session.Fold(s, death.Closed).NextInput is not null;
-            return new([death.Closed with { Reason = "parked" }], [new Do.Leave(), .. pending ? [new Do.Notify()] : Array.Empty<Do>()]);
+            var after = Session.Fold(s, death.Closed);
+            Do leave = s.Limit is not null && after.CanRelease ? new Do.Release() : new Do.Leave();
+            return new([death.Closing ? death.Closed with { Reason = "parked" } : death.Closed],
+                [.. death.Closing ? [] : new Do[] { new Do.Close() }, leave, .. after.NextInput is null ? [] : new Do[] { new Do.Notify() }]);
         }
-        if (s.Wait is not null && s.State == WaitingOnPerson)
-            return new([death.Closed], [new Do.Close(), new Do.Leave(), .. s.Offered.IsEmpty ? [] : new Do[] { new Do.Notify() }]);
         if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), death.Closed);
         if (s.Turning && s.TakenQuestion is not null && s.State != Stopped && s.Result is null)
             return InterruptEnded(s, held, s.EndTurn("cut") with { QuestionEnded = true }, death.Closed);
