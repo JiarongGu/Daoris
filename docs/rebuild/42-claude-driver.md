@@ -197,7 +197,8 @@ Each lands alone.
      a door, using `RunDoor.ReadInput`. Capture must check the call's `_meta["claudecode/toolUseId"]`.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.
    - For a repeated message UUID the envelope and earlier blocks must agree before any added blocks
-     count. Release the turn's frames at its result. Keep just that result to recognise a repeat.
+     count. Keep only the UUIDs of streamed text deltas to suppress repeated partials. Release
+     the turn's messages and delta IDs at its result. Keep just a result with a UUID to recognise a repeat.
    - Treat `blocking_limit` and `five_hour_line_reached` as limited turns.
      A result with an unknown `subtype` or `terminal_reason` still ends the turn. Report
      `Malformed` and end it with `providerFailed` naming the unknown value.

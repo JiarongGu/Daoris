@@ -58,7 +58,7 @@ public sealed partial class Codec
         ReportOpenUses();
         Release();
         reports.Add(end);
-        state = state with { Turn = null, LastResult = result };
+        state = state with { Turn = null, LastResult = result.Optional("uuid") is null ? null : result };
 
         TurnEnded Unknown(string value)
         {

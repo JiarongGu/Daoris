@@ -44,6 +44,7 @@ public sealed record TurnState
     public ImmutableDictionary<string, ToolUse> Open { get; init; } = ImmutableDictionary<string, ToolUse>.Empty;
     internal ImmutableDictionary<(string Type, string Uuid), JsonElement> Frames { get; init; }
         = ImmutableDictionary<(string, string), JsonElement>.Empty;
+    internal ImmutableHashSet<string> Partials { get; init; } = [];
     internal ImmutableHashSet<string> Completed { get; init; } = [];
     internal bool Limited { get; init; }
 }

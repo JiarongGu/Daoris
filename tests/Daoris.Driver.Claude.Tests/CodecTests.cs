@@ -85,6 +85,7 @@ public class CodecTests
         yield return ("stream", Turning, [
             new(Stream, """{"type":"stream_event","session_id":"s","uuid":"s1","event":{"type":"message_start","message":{"model":"m"}}}""", Model),
             new(Stream, delta, new Partial("hel")),
+            new(Stream, delta.Replace("\"d\"", "\"next\""), new Partial("hel")),
             new(Inferred + Stream, delta),
             new(Stream, text, new Text("hello")),
             new(Inferred + Stream, text),
@@ -94,13 +95,15 @@ public class CodecTests
                 new Thought("why"), new Text("ok")),
             new(Stream, """{"type":"stream_event","session_id":"s","uuid":"s2","event":{"type":"message_stop"}}""")
         ]);
-        yield return ("refinement", Turning, [
-            new(Inferred + Stream, delta, new Ran("claude", null, null, null), new Partial("hel")),
-            new(Parser + "210", text, Model, new Text("hello")),
-            new(Parser + "210", """{"type":"assistant","message":{"model":"next","content":[]}}""", Model with { Model = "next" })
-        ]);
+        foreach (var first in new[] { delta, delta.Replace("\"uuid\"", "\"user_message_uuid\":\"start\",\"uuid\"") })
+            yield return (first == delta ? "refinement" : "stamped refinement", Turning, [
+                new(Inferred + Types + "2028-2038", first, new Ran("claude", null, null, null), new Partial("hel")),
+                new(Parser + "210", text, Model, new Text("hello")),
+                new(Parser + "210", """{"type":"assistant","message":{"model":"next","content":[]}}""", Model with { Model = "next" })
+            ]);
         yield return ("incomplete tool", Running, [
-            new(Stream, """{"type":"stream_event","uuid":"1","session_id":"s","event":{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"a","name":"Bash","input":{}}}}"""),
+            new(Stream, """{"type":"stream_event","uuid":"1","session_id":"s","event":{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"a","name":"Bash","input":{}}}}""")
+                { Check = read => Assert.Equal(Running, read.State) },
             new(Stream, """{"type":"stream_event","uuid":"2","session_id":"s","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{"}}}"""),
             new(Ts + "sdkassistantmessage", """{"type":"assistant","aborted":true,"message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"Bash","input":{}}]}}"""),
             new(Types + "1982", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":false,"terminal_reason":"aborted_streaming"}""", new TurnEnded("interrupted"))

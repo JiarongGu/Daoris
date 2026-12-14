@@ -92,7 +92,7 @@ public sealed partial class Codec
     bool Replay(string type, JsonElement frame, out int skip)
     {
         skip = 0;
-        if (type is not ("assistant" or "stream_event" or "user" or "result") || frame.Optional("uuid") is not { } uuid) return false;
+        if (type is not ("assistant" or "user" or "result") || frame.Optional("uuid") is not { } uuid) return false;
 
         if (type == "result")
         {
@@ -102,7 +102,7 @@ public sealed partial class Codec
         if (Turn.Frames.TryGetValue((type, uuid), out var prior))
         {
             if (JsonElement.DeepEquals(prior, frame)) return true;
-            if (type is not ("assistant" or "user") || !SameExcept(prior, frame, "message")) throw new JsonException();
+            if (!SameExcept(prior, frame, "message")) throw new JsonException();
             var before = prior.GetProperty("message");
             var after = frame.GetProperty("message");
             if (!SameExcept(before, after, "content")) throw new JsonException();
@@ -146,32 +146,33 @@ public sealed partial class Codec
     void Stream(JsonElement frame, string? parent)
     {
         var part = frame.GetProperty("event");
-        var kind = part.Name("type");
-        if (stamped && kind != "message_start") Evidence();
-        switch (kind)
+        string? model = null, text = null;
+        switch (part.Name("type"))
         {
             case "message_start":
-                if (parent is null) Evidence(part.GetProperty("message").Name("model"));
+                if (parent is null) model = part.GetProperty("message").Name("model");
                 break;
             case "content_block_delta":
                 var delta = part.GetProperty("delta");
-                switch (delta.Name("type"))
+                text = delta.Name("type") switch
                 {
-                    case "text_delta":
-                        var text = delta.Text("text");
-                        if (parent is null)
-                        {
-                            Evidence();
-                            reports.Add(new Partial(text));
-                        }
-                        break;
-                    case "thinking_delta" or "signature_delta" or "input_json_delta" or "citations_delta": break;
-                    default: throw new JsonException();
-                }
+                    "text_delta" => delta.Text("text"),
+                    "thinking_delta" or "signature_delta" or "input_json_delta" or "citations_delta" => null,
+                    _ => throw new JsonException()
+                };
                 break;
             case "ping" or "content_block_start" or "content_block_stop" or "message_delta" or "message_stop": break;
             default: throw new JsonException();
         }
+        if (parent != null) return;
+        if (stamped || model != null || text != null) Evidence(model);
+        if (text is null) return;
+        if (frame.Optional("uuid") is { } uuid)
+        {
+            if (Turn.Partials.Contains(uuid)) return;
+            Turn = Turn with { Partials = Turn.Partials.Add(uuid) };
+        }
+        reports.Add(new Partial(text));
     }
 
     void Assistant(JsonElement frame, string? parent, int skip)
