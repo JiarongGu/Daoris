@@ -60,9 +60,13 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
     {
         if (node is JsonObject obj)
         {
+            var tool = obj["type"]?.ToString() is "tool_use" or "server_tool_use";
             foreach (var (name, child) in obj.ToArray())
             {
-                if (!Fields.Contains(name)) obj.Remove(name);
+                if (!Fields.Contains(name)
+                    || name == "name" && !tool && key != "params"
+                    || name == "id" && !tool && key != "message" && !obj.ContainsKey("jsonrpc"))
+                    obj.Remove(name);
                 else if (child != null) Filter(child, field + "." + name, name);
             }
         }
@@ -77,7 +81,8 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
                 "cwd" or "config_dir" or "file_path" => Place(text),
                 "method" when text is "tools/list" or "tools/call" or "notifications/initialized" or "notifications/cancelled" => text,
                 "command" when text is "echo amber > ran.txt" or "echo amber > blocked.txt" => text,
-                "command" or "description" or "message" or "text" or "result" or "content" or "thinking" or "partial_json"
+                "error" when text == "rate_limit" => text,
+                "error" or "command" or "description" or "message" or "text" or "result" or "content" or "thinking" or "partial_json"
                     or "errors" or "setting_sources" or "settingSources" or "settings_sources" or "settingsSources" or "memory_files"
                     => Evidence(text),
                 _ => Identifier(text, field)
@@ -108,7 +113,7 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
 
     public string Identifier(string text, string field)
     {
-        if (!Regex.IsMatch(text, @"\A[a-zA-Z0-9_<>:.+-]*\z") || Regex.IsMatch(text, @"^(sk-|gh[pous]_|github_pat_|glpat-|eyJ)", RegexOptions.IgnoreCase))
+        if (!Regex.IsMatch(text, @"\A[a-zA-Z0-9_<>:.\[\]+-]*\z") || Regex.IsMatch(text, @"^(sk-|gh[pous]_|github_pat_|glpat-|eyJ)", RegexOptions.IgnoreCase))
             throw new InvalidDataException($"Unsafe identifier in {field}.");
         Check(text, field);
         return text;

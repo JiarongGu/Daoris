@@ -47,7 +47,7 @@ public sealed class CaptureTests : IDisposable
         Assert.True(result.Passed, string.Join('\n', result.Report));
         var json = File.ReadAllText(Assert.Single(Directory.GetFiles(Output)));
         foreach (var secret in new[] { Path.GetFileName(root), Login, "planted-home", "planted-name", "planted-id",
-            "planted-user", "example.invalid", Token, "planted-path", "opaque-key" })
+            "planted-user", "example.invalid", Token, "planted-path", "opaque-key", "profile-alias", "profile-identifier" })
             Assert.DoesNotContain(secret, json);
         Assert.Contains("$work", json);
         Assert.Contains("$home", json);
@@ -158,7 +158,11 @@ public sealed class CaptureTests : IDisposable
             await files.WriteWholeAsync(folder / (session + ".jsonl"), "history"u8.ToArray(), token);
         }
         await io.Error.WriteAsync(Encoding.UTF8.GetBytes($"planted-user {Token} {account}\n"), token);
-        await Reply((await Next()).GetProperty("request_id").GetString()!);
+        var initialize = await Next();
+        await Send(new { type = "control_request", request_id = "list", request = new { subtype = "mcp_message", server_name = "daoris",
+            message = new { jsonrpc = "2.0", method = "tools/list", id = "list-rpc" } } });
+        await Next();
+        await Reply(initialize.GetProperty("request_id").GetString()!);
         while (await input.ReadLineAsync(token) is { } user)
         {
             turn++;
@@ -167,6 +171,7 @@ public sealed class CaptureTests : IDisposable
             await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
                 cwd = work.Text.Replace('/', '\\'), config_dir = account, user_name = Login, account_id = "planted-id",
                 account = new { displayName = "planted-name", email = "x@example.invalid" }, accessToken = "opaque-key",
+                name = "profile-alias", id = "profile-identifier",
                 setting_sources = defect == "settings" ? new[] { "settings.json" } : Array.Empty<string>() });
             await Send(new { type = "assistant", user_message_uuid = uuid, message = new { model = "actual", content = Array.Empty<object>() } });
             if (turn == 7)
