@@ -65,7 +65,7 @@ public abstract record SessionFact(string Session)
     }
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);
-    public sealed record RunClosed(string Session, int Run, string Reason, string? Failed = null) : SessionFact(Session)
+    public sealed record RunClosed(string Session, int Run, string Reason) : SessionFact(Session)
     {
         public bool Summary { get; init; }
         public int? Exit { get; init; }

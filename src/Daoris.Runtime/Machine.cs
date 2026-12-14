@@ -83,6 +83,10 @@ public static partial class Machine
     public sealed record Step(ImmutableArray<SessionFact> Written, ImmutableArray<Do> Then)
     {
         internal string? Terminal => Written.FirstOrDefault(f => f is SessionFact.Closed or SessionFact.Became { State: Stopped })?.Session;
+        internal bool StartsWork => Then.Any(a => a is Do.Turn { Input.Kind: Entry.Question });
+        internal Do? VerbAnswer => Then.FirstOrDefault(a => a is Do.Answer or Do.Refuse);
+        internal bool StartsVerb(object? input) => input is Verb && VerbAnswer is null;
+        internal Session? Parking(Session s) => !s.Parkable && After(s) is { Parkable: true } idle ? idle : null;
 
         internal Session After(Session s) => Written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
 
@@ -364,7 +368,7 @@ public static partial class Machine
 
     static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
 
-    static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null, string? failed = null)
+    static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null)
     {
         if (s.Turning)
         {
@@ -376,7 +380,7 @@ public static partial class Machine
             yield return s.EndTurn("cut");
         }
         if (s.Resident || report?.Run > s.Run)
-            yield return (report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime")) with { Failed = failed, Summary = s.Summarising };
+            yield return (report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime")) with { Summary = s.Summarising };
         foreach (var cut in Cuts(s)) yield return cut;
     }
 
@@ -401,7 +405,7 @@ public static partial class Machine
         .. Answered(held is Verb.Stop && !s.HasChildren)];
 
     static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null, SessionFact[]? before = null) => s.Ended ? Nothing : new(
-        [.. before ?? [], .. Closed(s, report, why), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
+        [.. before ?? [], .. Closed(s, report), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
         [new Do.Close(), .. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>

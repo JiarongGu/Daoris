@@ -262,7 +262,8 @@ public sealed partial class RuntimeService
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
         {
-            if (await WriteAsync(step, u => u.Acknowledge(read.Receipt, reply) >= 0).ConfigureAwait(false) < 0) StartLife(id, step.Then);
+            if (await WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask)).ConfigureAwait(false))
+                StartLife(id, step.Then);
         }
         catch (FactRefused e) { await handle.Acknowledge(read.Receipt, Refusal(m, e.Message)).ConfigureAwait(false); }
     }
@@ -329,7 +330,6 @@ public sealed partial class RuntimeService
     /// failed and holds nothing. The runtime's stop refuses outstanding verbs, closes the run and releases the attempt, leaving the state for recovery.</summary>
     async Task LiveAsync(string id, Life life)
     {
-        string? failure = null;
         try
         {
             do
@@ -349,7 +349,6 @@ public sealed partial class RuntimeService
         }
         catch (Exception e)
         {
-            failure = e.Message;
             var shutdown = Machine.On(Table()[id], null, new Input.Shutdown());
             if (e is ObjectDisposedException or OperationCanceledException)
             {
@@ -359,14 +358,11 @@ public sealed partial class RuntimeService
             foreach (var action in shutdown.Then)
                 try { await CarryAsync(id, life, action).ConfigureAwait(false); }
                 catch (Exception) { }
-        }
-        finally
-        {
             var sessions = Table();
             var s = sessions[id];
             EndChildren(s);
-            if (s.Parent is { } parent && sessions[parent.Session].Open.ContainsKey(parent.Act))
-                living.GetValueOrDefault(parent.Session)?.Post(Returned(s) ?? new(parent.Act, new(id, Failed: failure), null));
+            if (s is { Close: null, Parent: { } parent } && sessions[parent.Session].Open.ContainsKey(parent.Act))
+                living.GetValueOrDefault(parent.Session)?.Post(new Input.Returned(parent.Act, new(id, Failed: e.Message), null));
         }
         foreach (var left in life.Left())
             try { await Refuse(left, life.Token.IsCancellationRequested ? "the runtime is stopping" : null).ConfigureAwait(false); }

@@ -264,7 +264,8 @@ public sealed class VerbTests
         else Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
         var read = await rig.Until(Rig.Became(next, SessionState.Done));
         Assert.Contains(read, Rig.Became(id, SessionState.Failed).Invoke);
-        Assert.Contains(Scripted.Fell, Rig.Body(read.Single(Rig.Written(RunClosed, id)))["failed"]?.GetValue<string>());
+        Assert.Single(read, Rig.Written(RunClosed, id).Invoke);
+        Assert.Contains(Scripted.Fell, Rig.Body(read.Single(Rig.Written(Closed, id)))["failed"]?.GetValue<string>());
     }
 
     [Fact]
