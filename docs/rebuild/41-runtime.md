@@ -106,7 +106,8 @@ time for a long seed after a minute of handshake without holding a place indefin
   model and effort. `turn.ended` keeps the best evidence and the reason. Yield, interruption,
   overflow or `providerFailed` with detail can leave the run ready for further input.
   A limited turn applies the session's override or the attempt's `onLimit` after
-  hand-back and stop. A policy stop is resumable and schedules no wake.
+  hand-back and stop. A policy stop schedules no wake. It leaves a top-level session resumable
+  and returns a helper's failure to its parent.
 - **Hand-back.** The runtime serves `hand_back(result)` for consumers it holds. The originating
   turn receives the door result. When that turn ends the runtime writes `session.closed` with the
   handed-back input, closes the run and releases the attempt. Success after the turn ends closes

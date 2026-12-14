@@ -53,8 +53,8 @@ effective cast and `turn.ran` still records the driver's evidence of what ran.
 
 Configuration resolves helper and summary casts too. On the attempt's provider they start on
 its account and home even when the model or effort changes. Naming that account pins it for the
-helper. Configuration refuses a different account on that provider at start. A helper's own
-limit policy can later move it without changing its parent's account.
+helper. Configuration refuses a different account on that provider at start. A helper inherits
+its parent's `onLimit` at start. It can later move without changing its parent's account.
 On a different provider a cast may pin one of that provider's accounts. Configuration walks
 that provider's list, honours the pin if present and
 applies the selected account's environment over ordinary settings.
@@ -73,7 +73,7 @@ in order and take the first that can act. If none can, stop for the person to re
 | `account` | Choose a ready account of this provider, respecting a pin. |
 | `agent` | Walk `cast.next` in order, skipping entries without a suitable driver or usable model window. Each entry is a whole cast with its own provider. Only listing a cast permits an automatic change of agent or model. |
 | `wait` | Hold the session and wake it at the earliest available reset, or probe when unknown. |
-| `stop` | Stop the session for the person to resume. |
+| `stop` | Stop a top-level session for the person to resume. A helper returns `limited` as a failure. |
 
 `session.start` can replace the list with its own `onLimit` attribute, a nonempty list of step
 names. `session.requested` records the override for replay. While waiting a person can send

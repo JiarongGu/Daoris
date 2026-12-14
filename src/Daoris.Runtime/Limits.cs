@@ -45,6 +45,7 @@ public static partial class Machine
         if (report.Move is { } move) return Move(s, move, facts, then);
         if (!Waits(s.OnLimit ?? report.OnLimit))
         {
+            if (s.Parent is not null) return LimitedHelper(s, facts, then);
             Do[] close = s.Resident ? [new Do.Close(DropReports: false)] : [new Do.Close(), .. Release(s)];
             return Write(s, facts, Stopped, [.. then, .. close]);
         }
@@ -59,8 +60,15 @@ public static partial class Machine
         if (s.Wait is null || s.State != WaitingOnPerson) return Refused("it is not waiting at a limit");
         var step = change.Move is { } move ? Move(s, move, [], [new Do.Answer()])
             : Waits(change.Steps) ? new Step([change.Earlier ?? s.Limit!.Wait(s.LimitedAt).Waiting(s.Id)], [new Do.Answer()])
+            : s.Parent is not null ? LimitedHelper(s, [], [new Do.Answer()])
             : Asked(s, new Verb.Stop(), false, true);
         return step.VerbAnswer is Do.Refuse ? step : step with { Written = step.Written.Insert(0, new SessionFact.LimitChanged(s.Id, change.Steps)) };
+    }
+
+    static Step LimitedHelper(Session s, SessionFact[] facts, Do[] then)
+    {
+        var failure = Fail(s, null, "limited", before: facts);
+        return failure with { Then = [.. then, .. failure.Then] };
     }
 
     static Step Move(Session s, SessionFact.Moved move, SessionFact[] facts, Do[] then, bool reset = false)
