@@ -10,6 +10,31 @@ public sealed class SessionTests
 {
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
 
+    [Fact]
+    public async Task Only_the_runtime_can_reuse_a_consumer_and_only_the_new_attempt_can_release_it()
+    {
+        await using var rig = await Rig.Open();
+        await rig.Served(Prepare, Builder);
+        var first = Assert.Single(rig.Opened());
+        var move = new Message(Prepare, "s")
+        {
+            Request = true, Deadline = rig.Clock.Now.AddHours(1),
+            Attrs = Attrs.None.With("session", "s").With("role", "builder").With("workspace", "w").With("repository", "r")
+                .With("attempt", 2).With("reuse", first.Id).With("provider", "next"),
+        };
+        await using var agent = rig.Kernel.Attach(first.Id);
+        Assert.Equal(Verdict.Denied, (await agent.SendAsync(move).WaitAsync(Patience.Token)).Verdict);
+        foreach (var provider in new[] { "next", "ignored" })
+        {
+            var prepared = await rig.Runtime.CallAsync(move with { Attrs = move.Attrs.With("provider", provider) }).WaitAsync(Patience.Token);
+            var given = Given.FromBody(prepared.Reply!.Message.Body);
+            Assert.Equal((first.Id, "next"), (given.Consumer, given.Cast.Provider));
+        }
+        Assert.Equal(Refused, (await rig.Served(Release, Builder)).Kind);
+        Assert.Equal(Value.Of("next"), Assert.Single(rig.Opened()).Attrs["provider"]);
+        Assert.Equal(Released, (await rig.Served(Release, "session=s attempt=2")).Kind);
+    }
+
     [Theory]
     [InlineData(null, "", "z")]
     [InlineData(null, "z", "a")]
