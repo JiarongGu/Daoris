@@ -116,6 +116,15 @@ public class CodecTests
             new(Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a"}]}}""", new ActDone(A, ""))
                 { Check = read => Assert.Equal("b", read.State.Pending["q"].ToolUseId) }
         ]);
+        const string denial = """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":"denied"}]}}""";
+        var asked = Running with { Open = Running.Open.Add("a", new("Write", System.Text.Json.JsonElement.Parse("{}")) { Asked = true }) };
+        var refused = asked with { Open = asked.Open.SetItem("a", asked.Open["a"] with { Refused = true }) };
+        yield return ("denied", refused, [
+            new(Inferred + Types + "1462-1467", denial) { Check = read => Assert.Empty(read.State.Open) }
+        ]);
+        var unexpected = denial.Replace("true", "false");
+        yield return ("success after deny", refused, [new(Types + "1467", unexpected, new Malformed(unexpected))]);
+        yield return ("tool error", asked, [new(Parser + "129", denial, new ActDone(A, "denied"))]);
         yield return ("child", Running, [
             new(Docs + "headless#follow-subagent-messages", """{"type":"assistant","parent_tool_use_id":"a","message":{"model":"child","content":[{"type":"text","text":"hidden"},{"type":"tool_use","id":"b","name":"Glob","input":{}}]}}"""),
             new(Types + "1462", """{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":[{"type":"text","text":"x"}]}]}}""",

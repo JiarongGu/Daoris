@@ -60,12 +60,15 @@ public sealed partial class Codec
     void Complete(JsonElement block, string? parent)
     {
         var id = block.Name("tool_use_id");
+        bool? error = block.TryGetProperty("is_error", out var flag) && flag.ValueKind != JsonValueKind.Null
+            ? flag.GetBoolean() : null;
         if (state.Completed.Contains(id)) return;
         var use = state.Open[id];
         if (use.ObservedInput != null && parent != use.Parent || use.Asked && (use.AgentId is null) != (parent is null))
             throw new JsonException();
         var of = Classify(use.Name);
-        if (of != ActClass.Door)
+        if (use.Refused && error == false) throw new JsonException();
+        if (of != ActClass.Door && !use.Refused)
         {
             var act = Act(id);
             if (!use.Asked) reports.Add(new ActProposed(act, of, null, use.Input.GetRawText()));

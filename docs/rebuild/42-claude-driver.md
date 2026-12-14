@@ -34,7 +34,9 @@ There is no `Catch.Mixed`. A class is held as a whole or seen. The card also say
 reason reaches the agent natively. Try a distinctive sentence and look for it on the agent's side.
 
 Each act id is used once in a turn. An ask on the provider's own tool becomes an `ActProposed` and waits for
-`Decide`. On allow, the result becomes `ActDone`. On refusal the runtime already has the outcome.
+`Decide`. On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already
+has the outcome. In 6c `Decide` marks the use refused so the reader consumes the denial without a
+second outcome. An explicit success after refusal is malformed.
 A seen act goes by without waiting. The gate judges the session's publish in each decided case (note 41).
 
 ## The launch

@@ -15,6 +15,7 @@ public sealed record ToolUse(string Name, JsonElement Input)
     public string? Parent { get; init; }
     public string? AgentId { get; init; }
     public bool Asked { get; init; }
+    public bool Refused { get; init; }
     public string? PermissionId { get; init; }
     public string? CallId { get; init; }
     public bool Held => PermissionId is not null || CallId is not null;
