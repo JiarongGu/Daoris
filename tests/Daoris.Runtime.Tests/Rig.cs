@@ -31,13 +31,14 @@ sealed class Rig : IAsyncDisposable
     Task running = Task.CompletedTask;
     bool dropped;
     readonly List<Read> watched = [];
-    readonly FakeClock clock = new();
+    readonly FakeClock clock;
     public Recorded Store { get; }
     readonly Microkernel kernel;
     readonly Handle hal, config, runtime;
 
-    Rig(Recorded store)
+    Rig(Recorded store, FakeClock clock)
     {
+        this.clock = clock;
         Store = store;
         Processes = new(Files);
         kernel = Microkernel.Open(Store, clock, Charter, FakeClock.Retry, FakeClock.Lease);
@@ -81,9 +82,9 @@ sealed class Rig : IAsyncDisposable
         return await Open(Store, Machine(), policy, [driver]).WaitAsync(Patience.Token);
     }
 
-    internal static async Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null)
+    internal static async Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null)
     {
-        var rig = new Rig(store);
+        var rig = new Rig(store, clock ?? new());
         var settings = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
         await rig.Files.CreateFolderAsync(settings.Parent!.Value);
         await rig.Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));

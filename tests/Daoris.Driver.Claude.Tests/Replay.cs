@@ -84,9 +84,6 @@ sealed class Replay(Recording recording) : IMachine
         await files.CreateFolderAsync(start.WorkingFolder);
         var processes = new FakeProcesses(files);
         processes.Register("claude", Play);
-        Session = SessionArgument(args);
-        Assert.True(Guid.TryParseExact(Session, "D", out _));
-        ids.Add(SessionArgument(recording.Arguments), Session);
         tree = Assert.IsType<StartResult.Started>(processes.Start(start)).Tree;
         if (InputClosed) tree.Input.Dispose();
         var streams = new ProgramStreams(tree.Input, tree.Output, tree.Error, () =>
@@ -118,12 +115,15 @@ sealed class Replay(Recording recording) : IMachine
         return Task.FromResult(new CallResult(null));
     }
 
-    async Task<int> Play(ProgramIo io, CancellationToken killed)
+    public async Task<int> Play(ProgramIo io, CancellationToken killed)
     {
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(killed, Patience.Token);
         var ct = guard.Token;
         try
         {
+            Session = SessionArgument(io.Arguments);
+            Assert.True(Guid.TryParseExact(Session, "D", out _));
+            ids.Add(SessionArgument(recording.Arguments), Session);
             io.TakeStopSignal(() => { });
             using var input = new StreamReader(io.Input, new UTF8Encoding(false, true), false, leaveOpen: true);
             var effects = recording.Effects.ToLookup(e => e.After, e => e.Act);
