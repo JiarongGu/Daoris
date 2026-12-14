@@ -89,6 +89,23 @@ public sealed class RunTests : IRunSink
         await End(run, machine);
     }
 
+    sealed class BadError : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            throw new IOException("lost diagnostics");
+    }
+
+    [Fact]
+    public async Task A_warm_launch_can_lose_stderr_alone()
+    {
+        var machine = new Replay(Tape(Initialize, Recordings.Ready))
+        {
+            Transcript = $"/account/projects/-work/{Mark}.jsonl",
+            Attach = s => new(s.Input, s.Output, new BadError(), s.Dispose)
+        };
+        await End(await Open(machine, Start with { Mark = Mark }), machine);
+    }
+
     [Fact]
     public async Task A_throwing_sink_closes_the_run_with_the_reader_error()
     {

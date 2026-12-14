@@ -128,7 +128,7 @@ sealed partial class ClaudeRun
         }
         catch (Exception e)
         {
-            lock (gate) Lost(e.Message);
+            if (stdout) lock (gate) Lost(e.Message);
         }
     }
 }

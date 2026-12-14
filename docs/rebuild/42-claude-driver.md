@@ -98,7 +98,8 @@ pid and carries a `ProgramStreams` attachment. If the run cannot be built, the d
 to kill the tree, waits for its exit under a bound and releases any attachment before failing.
 The run splits Output and Error on LF before decoding each line as UTF-8. A bad stdout line
 becomes one `Malformed` with the line's bytes in hexadecimal (`0x…`). Reading continues so
-the runtime can decide what to do. Calls and reads change the protocol under one lock. One writer sends their queued lines
+the runtime can decide what to do. Losing stderr only ends diagnostics on that stream.
+Calls and reads change the protocol under one lock. One writer sends their queued lines
 to Input in order, with LF and no BOM. A minute bounds the initialize handshake.
 
 An accepted interrupt ends a turn and keeps the run. On disposal interrupt work still going on. Disposal, EOF,
