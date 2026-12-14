@@ -1,0 +1,184 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Daoris.Configuration;
+using Daoris.Kernel;
+using Xunit;
+using static Daoris.Runtime.RuntimeService;
+
+namespace Daoris.Runtime.Tests;
+
+public sealed class CompactionTests
+{
+    static readonly Policy Budget = new(1, Rig.Ending) { Reserve = 32_000 - 500 };
+    static Scripted Held(bool plain = false) => new(Rig.Provider, new TaskCompletionSource().Task, resumes: true, plain: plain);
+
+    static async Task<List<Stored>> Next(Rig rig, string id, long after = 0) =>
+        await rig.Until(m => m.Seq > after && (Rig.Written(TurnRan, id)(m) || Rig.Written(Closed, id)(m)));
+
+    static async Task<string> Begin(Rig rig)
+    {
+        var (id, _) = await rig.Start("build", new Cast(Rig.Provider, "asked"));
+        var first = (await Next(rig, id))[^1];
+        Assert.True(first.Message.Kind == TurnRan, first.Message.Body);
+        return id;
+    }
+
+    static async Task<List<Stored>> Queue(Rig rig, string id, Scripted driver, string input)
+    {
+        var say = await rig.Call(Say, id, input);
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        return await Next(rig, id, say.Reply!.Seq);
+    }
+
+    static async Task<JsonNode> View(Rig rig, string id) => Rig.Body((await rig.Call(Context, id)).Reply!);
+
+    [Fact]
+    public async Task An_old_result_pays_for_the_next_turn_without_losing_the_call_or_the_thought_and_only_the_new_mark_resumes()
+    {
+        var driver = Held();
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        var act = new ActId(1, 1, "read");
+        var output = new string('x', 1600);
+        driver.Current.Report(new Report.ActProposed(act, ActClass.Other, null, "inspect"));
+        driver.Current.Report(new Report.ActDone(act, output));
+        driver.Current.Report(new Report.Thought("idea"));
+        await Queue(rig, id, driver, "second");
+        await Queue(rig, id, driver, "third");
+        Assert.Single(driver.Starts);
+        var read = await Queue(rig, id, driver, "fourth");
+
+        var fresh = Assert.Single(driver.Starts.Skip(1));
+        Assert.Null(fresh.Mark);
+        var original = Rig.Body(read.Single(Rig.Written(ActOutcome, id)))["result"]!;
+        Assert.Equal(output, original["text"]!.GetValue<string>());
+        var head = fresh.Window.Single(e => e.Act == act);
+        Assert.Equal("inspect", head.Call!.Input);
+        Assert.InRange(head.Text.Length, 1, output.Length - 1);
+        Assert.StartsWith(head.Text, output);
+        Assert.Contains(fresh.Window, e => e.Text == "idea");
+        var view = await View(rig, id);
+        var drop = Assert.Single(view["compactions"]!.AsArray())!["dropped"]![0]!;
+        Assert.Equal(original["n"]!.GetValue<int>(), drop["first"]!.GetValue<int>());
+        Assert.Equal(head.N, drop["replacement"]!.GetValue<int>());
+        await rig.Call(Stop, id);
+        await using var again = await rig.Restart();
+        await again.Call(Resume, id);
+        await again.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        Assert.NotNull(driver.Starts.Last().Mark);
+        Assert.Empty(driver.Starts.Last().Window);
+        Assert.True(JsonNode.DeepEquals(view["compactions"], (await View(again, id))["compactions"]));
+    }
+
+    [Fact]
+    public async Task A_reopen_counts_the_next_input_and_drops_only_old_thoughts_before_rejecting_a_full_window()
+    {
+        var driver = Held();
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Thought("old", 370));
+        await Queue(rig, id, driver, "second");
+        driver.Current.Report(new Report.Thought("recent"));
+        await Queue(rig, id, driver, "third");
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await using var again = await rig.Restart();
+
+        await again.Call(Say, id, new string('y', 600));
+        var next = (await Next(again, id))[^1];
+        Assert.True(next.Message.Kind == TurnRan, next.Message.Body);
+        Assert.Equal(["", "build", "second", "recent", "third"], driver.Starts.Last().Window.Select(e => e.Text));
+    }
+
+    [Fact]
+    public async Task A_plain_summary_has_one_turn_and_its_own_cast_and_never_consumes_the_queued_message_or_a_cutoff()
+    {
+        var driver = Held(plain: true);
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        var old = new string('a', 1250);
+        driver.Current.Report(new Report.Text(old));
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "lost"), ActClass.Other, null, "inspect"));
+        await Queue(rig, id, driver, "second");
+        await Queue(rig, id, driver, "third");
+        var queued = new string('z', 800);
+        var summary = (await Queue(rig, id, driver, queued))[^1];
+
+        var start = Assert.Single(driver.Starts.Skip(1));
+        Assert.Equal(driver.Starts.First().Cast, start.Cast);
+        Assert.Empty(start.Doors);
+        Assert.Equal($"[text]\n{old}", start.Plain);
+        driver.Current.Report(driver.Ran with { Model = "actual" });
+        driver.Current.Report(new Report.Text("recap"));
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        var resumed = await Next(rig, id, (await rig.Until(m => m.Seq > summary.Seq && Rig.Written(TurnEnded, id)(m)))[^1].Seq);
+
+        var next = driver.Starts.Last();
+        Assert.Null(next.Mark);
+        Assert.Contains("[summary]\nrecap", next.Plain);
+        Assert.DoesNotContain(old, next.Plain);
+        Assert.Contains(Machine.CutOffNote, next.Plain);
+        Assert.Equal(queued, driver.Turns.Last().Input.Text);
+        var end = Assert.Single(resumed, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == start.Run);
+        Assert.Equal("actual", Rig.Body(end)["ran"]!["model"]!.GetValue<string>());
+        Assert.Equal("actual", (await View(rig, id))["compactions"]![0]!["ran"]!["model"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_live_fill_at_yield_leaves_an_open_helper_and_question_out_of_the_summary()
+    {
+        var settings = """
+            { "version": 1, "doors": {
+                "helper.start": { "kind": "act.helper.start@1", "is": "tool" },
+                "open": { "kind": "kernel.consumer.open", "is": "own" },
+                "ask": { "kind": "act.ask@1", "is": "tool" } },
+              "queues": { "reviews": "work.ask.reviewer@1" } }
+            """;
+        var driver = Held();
+        await using var rig = await Rig.Open(settings, Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "h"), ActClass.Door, Session.HelperStart, """{"brief":"review"}"""));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var say = await rig.Call(Say, id, "ask");
+        await Next(rig, id, say.Reply!.Seq);
+        var ask = JsonSerializer.Serialize(new { text = "ready?", role = "reviewer", deadline = rig.Clock.Now.AddHours(1) });
+        driver.Current.Report(new Report.ActProposed(new(1, 2, "q"), ActClass.Door, Session.Ask, ask));
+        var outcome = (await rig.Until(Rig.Written(ActOutcome, id)))[^1];
+        await rig.Until(m => m.Seq > outcome.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        say = await rig.Call(Say, id, "third");
+        await Next(rig, id, say.Reply!.Seq);
+        var fourth = (await Queue(rig, id, driver, "fourth"))[^1];
+        driver.Current.Report(new Report.Fill(450, 32_000));
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+
+        var next = (await rig.Until(m => m.Seq > fourth.Seq && (Rig.Written(TurnRan, id)(m) || Rig.Became(id, SessionState.WaitingOnPerson)(m))))[^1];
+        Assert.Equal(TurnRan, next.Message.Kind);
+        Assert.Equal("ask", Assert.Single(driver.Starts.Last().Window).Text);
+    }
+
+    [Theory]
+    [InlineData(300)]
+    [InlineData(1200)]
+    public async Task A_failed_summary_keeps_the_span_and_continues_only_if_it_fits(int length)
+    {
+        var driver = Held();
+        var summary = new Scripted("recap", breaks: Scripted.Throws);
+        var settings = """
+            { "version": 1, "defaults": { "cast": { "provider": "scripted" }, "compaction": { "threshold": 60, "retain": 1 } },
+              "roles": { "builder": { "compaction": { "cast": { "provider": "recap" } } } } }
+            """;
+        await using var rig = await Rig.Open(settings, Budget, driver, summary);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old", 240));
+        await Queue(rig, id, driver, "second");
+        var input = new string('y', length);
+        var ran = (await Queue(rig, id, driver, input))[^1];
+        Assert.Equal("recap", Rig.Body(ran)["ran"]!["provider"]!.GetValue<string>());
+        var end = (await Next(rig, id, ran.Seq))[^1];
+        var view = await View(rig, id);
+        Assert.Contains(Scripted.Fell, Assert.Single(view["compactions"]!.AsArray())!["failed"]!.GetValue<string>());
+        Assert.Contains(view["entries"]!.AsArray(), e => e!["text"]!.GetValue<string>() == "old");
+        if (length == 300) Assert.Equal(input, driver.Turns.Last().Input.Text);
+        else Assert.Contains("limit", Rig.Body(end)["failed"]!.GetValue<string>());
+    }
+}

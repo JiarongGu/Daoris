@@ -135,6 +135,7 @@ public sealed class SettingsTests
 
     [Theory]
     [InlineData("\"m1\"", "\"m2\"", false, true)]
+    [InlineData("\"cast\":", "\"compaction\": { \"retain\": 3 }, \"cast\":", false, true)]
     [InlineData("\"A\": \"1\"", "\"A\": \"3\"", false, true)]
     [InlineData("\"d\": \"ask\"", "\"d\": \"allow\"", true, false)]
     [InlineData("\"full\"", "\"restricted\"", true, false)]
@@ -155,7 +156,7 @@ public sealed class SettingsTests
     [InlineData("""{ "version": 1, "defaults": { "harness": "full", "harness": "restricted" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
-        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env, cast or queues is expected")]
+        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env, cast, compaction or queues is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "doors": { "d": true } } } }""", false,
         "settings/workspaces/w.json is refused: roles.builder.doors.d is true, where false, \"ask\" or \"allow\" is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "harness": "restricted" } } }""", true,

@@ -36,7 +36,7 @@ public sealed class RunTests : IRunSink
     static readonly RunStart Start = new("s", 4, new("claude", "requested", "high"), Harness.Full,
         ImmutableSortedDictionary<string, RunDoor>.Empty, [], "", null, "/work",
         ImmutableSortedDictionary<string, string>.Empty.Add("SHELL", "given").Add("CLAUDE_CODE_DISABLE_CRON", "0")
-            .Add("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", "1"));
+            .Add("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", "1").Add("DISABLE_AUTO_COMPACT", "0"));
     readonly Channel<object> reports = Channel.CreateUnbounded<object>();
     readonly CancellationToken ct = Patience.Token;
     Action<Report>? receiving;
@@ -254,7 +254,7 @@ public sealed class RunTests : IRunSink
         {
             ["PATH"] = "required", ["SHELL"] = "given", ["CLAUDE_CONFIG_DIR"] = "/account",
             ["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1", ["CLAUDE_CODE_DISABLE_AGENT_VIEW"] = "1",
-            ["CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"] = "0",
+            ["CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"] = "0", ["DISABLE_AUTO_COMPACT"] = "1",
             ["CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS"] = "0", ["CLAUDE_CODE_DISABLE_CRON"] = "1",
             ["CLAUDE_CODE_DISABLE_WORKFLOWS"] = "1", ["CLAUDE_CODE_RESUME_INTERRUPTED_TURN"] = "0"
         }.OrderBy(p => p.Key), launch.Environment.OrderBy(p => p.Key));
