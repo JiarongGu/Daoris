@@ -153,7 +153,8 @@ by their attributes.
 - **Queues.** A queue is a taking group `queue/<name>` on its kind (note 40), in a namespace of its own, so that no
   queue named as a service's group (`hal.ends`, `config.asks`) takes its work. Configuration declares every queue the
   settings declare as it reads them: at its start, and at each reload for a queue new since the last read, before it
-  resolves the live sessions again. Made again with its kind, a group keeps its cursor and takes configuration's limit
+  resolves the live sessions again. The group starts work at commit so an agent can start its take
+  with its work turn (D29). Made again with its kind, a group keeps its cursor and takes configuration's limit
   and lease. So what is put there before any session serves it, or while it has no member, waits for the next session
   configuration joins to it, which reads what waited (the kernel's, note 40's Consumers and groups). A prepare only
   joins. A queue is one name across the settings: one the machine declares is shared by the sessions of every

@@ -27,7 +27,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public Handle? Agent => Machine?.Agent;
     public Task<Read?>? Reading { get; private set; }
     RetryRead? paused;
-    Read? Work { get; set; }
+    public Read? Work { get; private set; }
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
         : Work.Message.Message.About is null ? WorkTake.Role : WorkTake.Direct;
     ITimer? renewal;
@@ -90,14 +90,12 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         return new(read.Message.Message.Body);
     }
 
-    public Read? EndWork()
+    public void EndWork()
     {
-        var work = Work;
         withdrawn.Dispose();
         renewal?.Dispose();
         renewal = null;
         Work = null;
-        return work;
     }
 
     public void Pull()
@@ -112,12 +110,12 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
     public void ResumePull() => paused = null;
 
-    public async Task AwaitAsync<T>(Handle agent, Task<T> pending)
+    public async Task AwaitAsync<T>(Handle agent, Task<T> pending, Func<T, object>? read = null)
     {
         try
         {
             if (await pending.ConfigureAwait(false) is { } item)
-                inbox.Writer.TryWrite(new FromAttempt(agent, item));
+                inbox.Writer.TryWrite(new FromAttempt(agent, read?.Invoke(item) ?? item));
         }
         catch (Exception e) { inbox.Writer.TryWrite(new FromAttempt(agent, new Input.Failed(e.Message))); }
     }
@@ -223,6 +221,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
         public SessionFact.RunOpened Opened => opening.Opened;
         public Card Card { get; }
+        public CancellationToken Token => closed.Token;
         public bool Closing => closing is not null;
 
         public void Detach() => opening.Detach();
@@ -230,24 +229,13 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         void Send(object what) => life.inbox.Writer.TryWrite(new FromRun(this, what));
 
         /// <summary>A call of the run's, which no one waits on: if it fails, as it is called or later, its failure is read as the run's.</summary>
-        public void Call(Func<IRun, CancellationToken, Task> call) => Await(async ct =>
-        {
-            if (opening.Run is { } run) await call(run, ct).ConfigureAwait(false);
-            return null;
-        });
+        public void Call(Func<IRun, CancellationToken, Task> call) => _ = CallAsync(call);
 
-        /// <summary>A call for the run, which no one waits on: what it comes to, where it is something, is read as the run's next, and so is its failure, as
-        /// it is called or later.</summary>
-        public void Await(Func<CancellationToken, Task<object?>> call)
+        async Task CallAsync(Func<IRun, CancellationToken, Task> call)
         {
-            Task<object?> made;
-            try { made = call(closed.Token); }
-            catch (Exception e) { made = Task.FromException<object?>(e); }
-            made.ContinueWith(c =>
-            {
-                if (c.IsFaulted) Send(c.Exception!.InnerException!);
-                else if (c.IsCompletedSuccessfully && c.Result is { } came) life.inbox.Writer.TryWrite(came);
-            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            try { if (opening.Run is { } run) await call(run, Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (closed.IsCancellationRequested) { }
+            catch (Exception e) { Send(e); }
         }
 
         public void Bound(object expiry, TimeSpan span, TimeProvider clock) =>

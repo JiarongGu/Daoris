@@ -17,7 +17,7 @@ public abstract record Verb
 
 /// <summary>Besides the person's verbs the machine reads how configuration answered a prepare, whether the attempt
 /// got a place for a run, a call or action's failure, runtime shutdown, the turn end the runtime writes when an interrupt's wait runs out, what a run made
-/// by its number, the end of a dead run's back-off, and the answer to a published act. The fold ends with the session's last fact itself.</summary>
+/// by its number, the end of a dead run's back-off, and the answer to a published act.</summary>
 public abstract record Input
 {
     public sealed record Prepared(SessionFact.Opened Opened) : Input;
@@ -78,7 +78,16 @@ public abstract record Do
 /// On refusal the machine writes the outcome with the reason first.</summary>
 public static partial class Machine
 {
-    public sealed record Step(ImmutableArray<SessionFact> Written, ImmutableArray<Do> Then);
+    public sealed record Step(ImmutableArray<SessionFact> Written, ImmutableArray<Do> Then)
+    {
+        internal Session After(Session s) => Written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
+
+        internal Step Resolved(Session s, Do call, Input answer)
+        {
+            var next = On(After(s), null, answer, attached: true);
+            return new([.. Written, .. next.Written], [.. Then.Remove(call), .. next.Then]);
+        }
+    }
 
     static readonly Step Nothing = new([], []);
 
@@ -94,7 +103,7 @@ public static partial class Machine
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached),
-        ({ } at, SessionFact last) => Recover(at, last),
+        ({ } at, SessionFact) => Recover(at),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
         ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
@@ -243,7 +252,7 @@ public static partial class Machine
     static IEnumerable<SessionFact.Entered> FirstEntries(Session s)
     {
         if (s.PendingBrief is not { } brief) yield break;
-        if (s.Entries.IsEmpty) yield return new(s.Id, Next(null, Entry.Instructions, ""));
+        yield return new(s.Id, Next(null, Entry.Instructions, ""));
         yield return new(s.Id, Next(null, Entry.Brief, brief, 1));
     }
 
@@ -307,7 +316,7 @@ public static partial class Machine
             if (HandingBack(s)) then = [.. then, new Do.Notify()];
         }
         if (!after.Resident && after.Open.IsEmpty && (after.State is Stopped or Done or Failed || after.Listening && !after.NeedsConsumer))
-            then = Release(after, held);
+            then = [.. then, .. Release(after, held)];
         return Write(s, [fact], Acted(after), then);
     }
 
@@ -338,7 +347,7 @@ public static partial class Machine
     static Entry Next(Session? s, string kind, string text, int offset = 0) =>
         new((s?.Entries.Count ?? 0) + 1 + offset, kind, text);
 
-    static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, Next(s, Entry.CutOff, CutOffNote, offset));
+    internal static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, Next(s, Entry.CutOff, CutOffNote, offset));
 
     static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
 
@@ -351,7 +360,7 @@ public static partial class Machine
                 yield return partial;
                 s = Session.Fold(s, partial);
             }
-            yield return s.EndTurn("cut", failed: failed);
+            yield return s.EndTurn("cut");
         }
         if (s.Resident || report?.Run > s.Run)
             yield return (report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime")) with { Failed = failed, Summary = s.Summarising };
@@ -364,7 +373,8 @@ public static partial class Machine
         foreach (var open in s.Open.Values.OrderBy(i => i.Seq))
         {
             var act = open.Intent.Act;
-            if (open.Child is null && (doors || open.Intent.Door is null) && (turn is null || (act.Run, act.Turn) == (turn.Run, turn.Turn)))
+            if (open.Child is null && (doors ? !open.External || s.Ended || s.State == Stopped : open.Intent.Door is null)
+                && (turn is null || (act.Run, act.Turn) == (turn.Run, turn.Turn)))
                 yield return Cut(s, act, offset++);
         }
     }

@@ -25,8 +25,10 @@ each starting from one input. Within a turn the agent can propose acts.
 | Waits | Park a session and wake it through kernel requests and timers | Unix `wait` |
 
 `Machine.On` is the pure state machine. Given the folded session, its window budget, the verb in hand and one input,
-it returns ordered facts and actions. The runtime writes the facts first, folding each with its
-sequence number through `Session.Fold`, then carries out the actions. Only `session.state` changes
+it returns ordered facts and actions. The runtime commits the facts, receipts, replies, wakes and
+keyed calls together across the runtime and session handles ([note 43](43-once.md), D29). The machine
+can project the step on an immutable session. Only a successful commit updates the live table, through
+`Session.Fold` with each fact's returned sequence. Driver calls follow that commit. Only `session.state` changes
 the folded state. A session can be queued, starting, working, acting, waiting on the person, stopped,
 done or failed. `Resident` records separately whether it holds a run. A parked session stays
 `WaitingOnPerson` with `Resident` false. Its attempt can still read work.
@@ -71,9 +73,9 @@ time for a long seed after a minute of handshake without holding a place indefin
 ## The life of a session
 - **Start.** `session.start@1` takes the role and place as configuration names them, an optional
   cast (`provider`, `model`, `effort`) and the brief as its body. The runtime writes
-  `session.requested` before answering `session.started@1`. Its `session` is the start request's
-  sequence number. If the answer is refused because the take lapsed or the request was withdrawn,
-  the runtime closes the session failed before preparing it.
+  `session.requested` and answers `session.started@1` in one unit. Its `session` is the start request's
+  sequence number. A denied fact refuses the start. A lapsed take or withdrawn request leaves
+  no session to prepare.
 - **Prepare.** For a session without a parent the runtime asks configuration for the next attempt,
   beginning at 1, with its role and place. It reads the reply with `Given.FromBody`. A helper opens
   under its parent's current attempt as described below. The kinds and givens still live in
@@ -95,7 +97,7 @@ time for a long seed after a minute of handshake without holding a place indefin
   A summary run takes its own prompt and leaves that queue alone. The runtime writes
   `turn.started` with the input entry number before calling `Turn`. It keeps streamed fragments
   until completed text or turn end. Before a cut or forced interruption it writes unfinished text
-  as one `partial` entry, which clears the fragments even if a crash precedes `turn.ended`.
+  as one `partial` entry alongside `turn.ended`, clearing the fragments.
   Each `turn.ran` refines what provider output establishes about the actual provider, account,
   model and effort. `turn.ended` keeps the best evidence and the reason. Yield, interruption,
   limit, overflow or `providerFailed` with detail can leave the run ready for further input.
@@ -118,11 +120,12 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
 - **Interrupt.** Requires a running turn. The deadline names the run and turn. A timely end
   lets a work run stay open. A summary run ends with its single turn.
   At `Policy.Ending` the runtime ends the turn `interrupted` and closes the run
-  because the provider could still be working. It answers after writing the turn end and any
+  because the provider could still be working. It answers with the turn end and any
   successful hand-back, before waiting for close. A session serving a queue or with questions or helpers
   outstanding keeps its consumer. A waiting or new input can open another run.
-- **Stop.** The life records the stop as it reads it. It interrupts a running turn, closes the run
-  and gives up its place before answering. Without a resident run it releases even a place
+- **Stop.** The life records the stop as it reads it. It interrupts a running turn and closes the run.
+  The answer commits with the last required facts. The life then gives up its place and releases the
+  attempt before processing the next verb. Without a resident run it releases even a place
   reserved during recovery, without waiting for a run report. The turn, close and outstanding queue read can
   each cost one `Policy.Ending`. The answer also waits for the recorded outcomes of its
   started helpers. Their cleanup can still be in progress.
@@ -143,7 +146,8 @@ facts. Each `act.intent` names the class, door where applicable, input and how t
 A working session with an open act is acting until the last one settles or returns a helper id.
 The fold keeps each intent with its sequence number until outcome or cut-off.
 
-- **Decided.** Only a running turn publishes through its consumer, with `re` naming the intent.
+- **Decided.** Only a running turn publishes through its consumer. The call commits with the intent,
+  with `re` naming the intent and a key made from the session and `ActId`.
   A door's service takes `act.<door>@1`. The provider's own `act.own.<class>@1` has no taker.
   Permission to publish it lets the driver proceed. Configuration can hold a class through
   an `"is": "own"` declaration on its kind and a door cell (note 39). Explain shows the cell.
@@ -165,7 +169,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   keeps a longer result under its own Hal write lease at `results/<session>/<intent-seq>.txt`
   in Daoris's home, even for restricted sessions. The entry holds its head and either the path
   in `kept` or the write failure in `notKept`. A live door call still receives the whole result.
-  A shortened helper answer includes the same `[kept]` path or `[not kept]` reason in the
+  If the gate denied the publish in the intent's unit, the refusal uses the denied message's
+  sequence for the file. A shortened helper answer includes the same `[kept]` path or `[not kept]` reason in the
   parent's turn text as in a plain seed. The estimate includes that line.
 - **Cut-off.** At turn end the runtime settles outstanding own acts in intent order before the
   next turn. Each `act.cutoff` adds `Machine.CutOffNote`, warning that the effect is unknown
@@ -182,8 +187,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   The door refuses malformed arguments before acknowledging success. On success it returns
   its request's sequence number as text. The successful `act.outcome`
   records that question id before the driver receives it. The fold keeps the id with the
-  question from the intent. The agent can keep working while the attempt's consumer calls
-  the bus with the question text as body, the target as subject and the id as `re`.
+  question from the intent. The attempt's consumer calls the bus in that same unit with the
+  question text as body, the target as subject and the id as `re`. The key names the asking
+  session, question and attempt. The agent can keep working while the answer is out.
 - **A role.** The runtime asks `config.explain` for the target role at the asker's place.
   When its queues name one distinct concrete kind, the runtime broadcasts that kind.
   With no unique kind or a glob, the settings leave the choice open and the runtime
@@ -209,7 +215,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **One read between turns.** An idle session with a consumer and no pending message offer
   or act other than a started helper keeps one `ReadAsync` outstanding except during the pause
   after returning work. It covers both the role's taking groups (note 39) and messages about that
-  consumer (D26). After recording a person's message, an answer or a helper's outcome, the runtime sends
+  consumer (D26). Alongside a person's message, an answer or a helper's outcome, the runtime sends
   `work.ready` to the idle consumer. This puts the wake on the same read as incoming work.
   Without a consumer, a message first starts preparation. A request racing an already
   waiting input goes back immediately. No read remains to take another question during the turn.
@@ -228,7 +234,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   The wiring supplies `TakeLeases` at open.
   Each renewal runs at half the lease of its take, configuration's queue lease for a role,
   the kernel's direct lease for a session and the runtime group's lease for verbs.
-  A yielding work turn answers with `work.answer` carrying the last completed text, empty if it wrote none.
+  A role queue starts work at commit. The unit with `turn.started` for the question starts the
+  receipt before dispatch. A summary leaves it unstarted. Losing the reader first returns the
+  work to the group with a fresh receipt while its request remains open. Direct work already
+  started at take. A yielding work turn answers in the turn-end unit with `work.answer`
+  carrying the last completed text, empty if it wrote none.
   Any other end of that work turn while the take still holds answers `work.interrupted`.
   The life watches the receipt's end
   through admission, opening and the turn. Losing it drops only that question's queued
@@ -316,10 +326,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     with its own instructions and brief. No one writes a summary.
 
 ### Failures
-- **A step fails.** The life feeds the error back to the machine once unless the session is already
-  done or failed. If the session has ended or that step also fails, the life closes the run,
-  gives up its place and attempts release even if the record is unavailable.
-  It closes its inbox and refuses outstanding and later verbs. Recovery sees the last committed fact.
+- **A step fails.** The refusing member's index identifies the action. A failed or denied fact
+  leaves the fold at the last committed step. The life closes the run, gives up its place, attempts
+  release and refuses outstanding and later verbs. A stale or late answer drops the receipt.
+  An independent driver report can still settle without it. A denied call leaves the kernel's
+  decision. The machine records the refusal and its facts together before telling the driver.
 - **The session fails.** For work, a missing provider or driver, a refused initial prepare, an invalid first
   report or a failed call closes the session with `failed` and the reason. A refused prepare leaves
   nothing to release. Reports and call failures belong to their run until `run.closed`. A settled
@@ -348,20 +359,18 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     [drains its table](38-hal-service.md#6-groups-and-programs) and disposes every tree. On a crash
     Windows closes the last handle on the [kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172).
     The new Hal starts with an empty table.
-  - `Machine.On` receives each session's last fact after folding it. Facts commit separately.
-    Recovery finishes a missing state change after a turn or session ends, adds any missing initial entries
-    from the recorded brief and completes a pending failure. A failing `run.closed` carries
-    `failed` until session close. On exhaustion `turn.ended` already carries the failure, so a
-    crash before run close cannot grant another retry. Only the current record shape is read (D2).
-  - Recovery cuts off open intents in intent order, including doors and acts left between
-    run close and cut-off, except for a helper with a recorded child. It never republishes
-    the intents. These repairs finish before any run reopens.
-    A recorded start with no opening or close prepares attempt 1 even if its answer was lost.
+  - Recovery starts from the committed session. Opening and initial entries, a turn end and
+    its state change, and failure and close each commit together. There is no per-fact write,
+    partial failure to finish or unanswered start to close. Only the current record shape is read (D2).
+  - Recovery cuts off unsettled provider acts. For a service door the next consumer first calls
+    with the original key. A recorded reply supplies the outcome before the next run opens.
+    Without a reply the act gets a cut-off. Neither path dispatches the effect again.
+    The runtime's own doors without a recorded outcome or child get a cut-off.
+    A recorded start with no opening or close prepares attempt 1.
     Working and acting sessions normally prepare attempt n+1 with `continue`. A second crash before
     `turn.started` leaves that input waiting once. Starting and queued sessions keep their input.
     A lost summary leaves the work queue intact and adds no `continue`. The next admission
-    checks the window again. Even after the summary's `turn.ended`, a crash before
-    `context.trimmed` can repeat the summary because the source entries remain in the window.
+    checks the window again. The summary's end and `context.trimmed` commit together.
     A lost take leaves neither a pending question
     input nor a `continue` for the taker. Stopping before admission also drops that input.
     Stopped, done and failed sessions stay so. The fold recovers every opening and the last mark's coverage.
@@ -376,15 +385,14 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     follows ordinary cut-off, since no session can supply its outcome.
   - **Questions survive by id.** A waiting session that served queues or has open questions or helpers
     prepares a new consumer without reserving a place or launching a driver. Other idle
-    sessions prepare on the next message or direct question. Each prepare reissues the
-    session's open questions with their original ids and absolute deadlines. An elapsed
-    deadline gives a timeout immediately. The gate judges each new publish. Once the runtime
-    records `session.answered`, only the answer entry remains to deliver.
-    If Daoris crashes after the kernel commits the taker's reply (`work.answer` or
-    `work.interrupted`) but before the runtime records `session.answered`, the runtime asks
-    the question again on restart. It can be answered twice. A future kernel verb could
-    close this gap by letting a consumer read, through the gate, the reply to an ended
-    request its session made. Older builds over a purged store are unsupported (D2).
+    sessions prepare on the next message or direct question. The new consumer calls with the
+    previous key before resolving a target or checking the deadline. The gate judges the
+    recorded message for this consumer. A committed reply, even just before a crash, supplies
+    `session.answered` in the opening unit. Only the answer entry remains to deliver.
+    A request still open at restart ends with its maker or is interrupted. Until slice 6 of
+    note 43, only these kernel endings cause a fresh call at prepare with the new attempt's
+    key, the same question id and the original absolute deadline. An elapsed deadline times
+    out immediately. Older builds over a purged store are unsupported (D2).
   - The runtime reserves places for active sessions first, then for queued sessions in order of
     their original `session.state` sequence. Another opening or a crash during preparation keeps
     that position. Recovery actions precede verbs in each life's inbox. The request loop can
@@ -580,7 +588,7 @@ provider's tools stay as they are, and tighter settings apply where the card say
 window will show the card and mark each act in the feed as decided or seen.
 
 ## On the bus
-The runtime is a charter member like Hal and configuration. It joins the taking group `runtime`
+The runtime is a charter member like Hal and configuration. It joins the start-at-commit group `runtime`
 before replay so requests can wait. A group's kinds are fixed. It declares the exact request
 kinds below, including the planned ones. A wildcard would take its own facts. The group accepts
 concurrent requests so a held verb cannot block a hand-back. From receipt to reply the runtime
@@ -634,7 +642,8 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   from an open helper and restart on either side of the child's close. They also exercise nested
   closure, a held consumer open, direct work for a helper alongside role work, both question routes with different leases,
   withdrawal in the admission queue and during work, a role request racing a parked reader's stop,
-  reissue to a serving taker after restart, parking after each unsuccessful turn end and failed parking closes.
+  stale starts, a denied fact, a cut at turn start, redelivery to a fresh reader, recovery
+  of a committed answer and reissue of unfinished work, parking and failed parking closes.
   Compaction runs cover both seed formats, a smaller cast, the original and replacement
   marks, lost and stalled summaries, stop, interruption and expiry during the summary
   turn, and the failure still visible in context after a failed summary leaves work over the limit.

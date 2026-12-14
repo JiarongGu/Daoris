@@ -6,7 +6,10 @@ namespace Daoris.Runtime;
 /// <summary>A session waiting on input may still hold a run or be parked (note 41).</summary>
 public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, Done, Failed, Stopped }
 
-public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent, string? Child = null);
+public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent, string? Child = null)
+{
+    internal bool External => Intent.Caught == Catch.Decided && Intent.Door is not (null or Session.Ask or Session.HelperStart or Session.HandBack);
+}
 
 /// <summary>A session as the fold of the facts written about it: its attempt and consumer, its role, its place and the cast
 /// its start asked, its state and why, whether a run of it is resident, each opening, its entries and those waiting as a turn's input,
@@ -65,7 +68,6 @@ public sealed record Session(string Id)
     public string? Result { get; init; }
     public string? Why { get; init; }
     internal string? PendingBrief { get; init; }
-    internal string? PendingFailure { get; init; }
     internal long QueuedAt { get; init; }
     internal int Cuts { get; init; }
 
@@ -109,12 +111,12 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
         ({ } s, SessionFact.Closed c) => s with
         {
-            Result = c.Result, PendingBrief = null, PendingFailure = null, Questions = s.Questions.Clear(),
+            Result = c.Result, PendingBrief = null, Questions = s.Questions.Clear(),
             Close = (c, seq),
         },
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
         {
-            Resident = false, Run = c.Run, PendingFailure = c.Failed ?? s.PendingFailure, Live = null,
+            Resident = false, Run = c.Run, Live = null,
             Cuts = !c.Summary && c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
         },
         ({ } s, SessionFact.Became b) => s.Move(b, seq),
@@ -203,7 +205,6 @@ public sealed record Session(string Id)
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
             TakenQuestion = cut ? TakenQuestion : null,
             Cuts = cut ? Cuts + 1 : 0,
-            PendingFailure = end.Failed,
         };
     }
 
@@ -264,8 +265,8 @@ public sealed record Session(string Id)
 
     public Window Assemble(Seeding seeding = Seeding.Native) => Window.Assemble(Entries, Delivered, seeding);
 
-    internal SessionFact.TurnEnded EndTurn(string reason, string? detail = null, string? failed = null) =>
-        new(Id, Run, Turn, Ran, reason, failed) { Detail = detail };
+    internal SessionFact.TurnEnded EndTurn(string reason, string? detail = null) =>
+        new(Id, Run, Turn, Ran, reason) { Detail = detail };
 
     internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
 }

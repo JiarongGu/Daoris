@@ -1,10 +1,9 @@
 # 43. Once per consumer group (D29)
 
 Design 64 extends the bus of [note 40](40-bus.md). When a parent asks a question, a restart must neither
-make a second agent work on it nor leave the parent waiting for an answer already given. Today the runtime
-writes and folds facts one by one, then acknowledges, replies and sends separately. A refusal between
-writes can split a step just as a crash can. Even a reply already in the record can be lost to the parent
-if it has yet to write `session.answered` ([note 41](41-runtime.md)).
+make a second agent work on it nor leave the parent waiting for an answer already given. The runtime
+commits each step in one unit. The question's key recovers a reply already in the record even if the
+parent has yet to write `session.answered` ([note 41](41-runtime.md)). Slice 6 covers requests still open.
 
 Once means **one committed handling per group**. Members of one taking group compete for one message.
 Every group subscribed to a broadcast gets its own reading. A watch takes nothing from any of them.

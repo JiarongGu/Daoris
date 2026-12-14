@@ -15,7 +15,7 @@ public enum InterruptSource { Person, Withdrawal }
 /// window watches and the runtime folds into its table.</summary>
 public abstract record SessionFact(string Session)
 {
-    /// <summary>What the start asked, written before its answer so the first prepare can be made after a restart.</summary>
+    /// <summary>What the start asked, committed with its answer so the first prepare can be made after a restart.</summary>
     public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked, Parent? Parent = null) : SessionFact(Session);
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session);
@@ -53,8 +53,7 @@ public abstract record SessionFact(string Session)
     public sealed record Answered(string Session, long Question, string End, Entry Input) : SessionFact(Session);
     /// <summary>An act settled without an outcome, with the note it leaves as an entry.</summary>
     public sealed record CutOff(string Session, ActId Act, Entry Note) : SessionFact(Session);
-    /// <summary>Detail belongs to the turn. Failed is a session failure recovery still has to finish.</summary>
-    public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason, string? Failed = null) : SessionFact(Session)
+    public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason) : SessionFact(Session)
     {
         public string? Detail { get; init; }
         public InterruptSource? InterruptedBy { get; init; }
