@@ -391,9 +391,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     the new consumer probes its last key before resolving a target or checking the deadline. The gate judges the
     recorded message for this consumer. A committed reply, even just before a crash, supplies
     `session.answered` through the inbox. Only the answer entry remains to deliver.
-    A request still open at restart ends with its maker or is interrupted. Until slice 6 of
-    note 43, only these kernel endings cause a fresh call at prepare with the new attempt's
-    key, the same question id and the original absolute deadline. An elapsed deadline times
+    A request still open at restart ends with its maker or is interrupted. A probe refused
+    with sequence zero tells only that this consumer cannot recover the old answer. In all
+    three cases, until slice 6 of note 43, route again with the new attempt's key,
+    the same question id and the original absolute deadline. An elapsed deadline times
     out immediately. Older builds over a purged store are unsupported (D2).
   - The runtime reserves places for active sessions first, then for queued sessions in order of
     their original `session.state` sequence. Another opening or a crash during preparation keeps

@@ -144,6 +144,20 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_refused_probe_still_sends_the_question_for_the_new_consumer_to_be_judged()
+    {
+        await using var rig = await Rig.Open(Settings, drivers: builder);
+        var (id, q) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
+        await rig.Until(m => m.Message.Kind == Role);
+        await using var again = await rig.Restart(machine: Settings.Replace("\"defaults\": {", "\"defaults\": { \"doors\": { \"review\": false },"));
+        await Ran(again, id, 2);
+        var consumer = Consumer(again, id);
+        var resent = Assert.Single(again.Record(), m => m.Message.Kind == Role && m.From == consumer);
+        Assert.Equal(q, resent.Message.Re);
+        Assert.Contains(Kinds.Refused, builder.Turns.Last().Input.Text);
+    }
+
+    [Fact]
     public async Task A_parked_target_takes_its_own_question_and_stopping_the_taker_interrupts_the_asker()
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);

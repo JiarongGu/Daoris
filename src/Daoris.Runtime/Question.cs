@@ -45,7 +45,7 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
         if (Attempt is { } priorAttempt)
         {
             var previous = await agent.CallAsync(request with { Key = Key(priorAttempt) }, cancel: ct).ConfigureAwait(false);
-            if (previous.Word is not (Kinds.Ended or Kinds.Interrupted)) return Answered(id, previous);
+            if (previous is not ({ Word: Kinds.Ended or Kinds.Interrupted } or { Word: Kinds.Refused, Seq: 0 })) return Answered(id, previous);
         }
         long? about = null;
         var kind = request.Kind;
