@@ -4,16 +4,27 @@ namespace Daoris.Kernel;
 public sealed class Unit
 {
     readonly Handle owner;
+    readonly Microkernel kernel;
     readonly List<Member> members = [];
     bool submitted;
 
-    internal Unit(Handle owner) => this.owner = owner;
+    internal Unit(Handle owner) => (this.owner, kernel) = (owner, owner.Attached());
 
     /// <summary>Send a message, including a request. To follow an earlier member of this unit, pass its index as re.</summary>
     public int Send(Message message, Handle? by = null, int? re = null)
     {
         by ??= owner;
         return Add(by, new Command.Send(by.Consumer, message), re);
+    }
+
+    /// <summary>Send with a waiter. Commit arms cancellation as for Handle.CallAsync. A refused unit ends every call
+    /// with kernel.refused. If the commit throws, its answer tasks fail with it.</summary>
+    public (int Index, Task<Answer> Answer) Call(Message message, Handle? by = null, int? re = null, CancellationToken cancel = default)
+    {
+        by ??= owner;
+        var caller = new Waits.Caller(by, cancel);
+        var index = Add(by, new Command.Send(by.Consumer, message, Call: true), re, caller);
+        return (index, caller.Done.Task);
     }
 
     public int Acknowledge(long receipt, Message? answer = null, Handle? by = null)
@@ -28,14 +39,14 @@ public sealed class Unit
         return Add(by, new Command.GiveBack(by.Consumer, receipt, at));
     }
 
-    int Add(Handle by, Command command, int? re = null)
+    int Add(Handle by, Command command, int? re = null, Waits.Caller? caller = null)
     {
         if (by.Attached() != owner.Attached()) throw new ArgumentException("a unit belongs to one kernel", nameof(by));
         lock (members)
         {
             CheckOpen();
             if (re < 0 || re >= members.Count) throw new ArgumentOutOfRangeException(nameof(re));
-            members.Add(new Member(by, command, re));
+            members.Add(new Member(by, command, re, caller));
             return members.Count - 1;
         }
     }
@@ -48,7 +59,7 @@ public sealed class Unit
         {
             CheckOpen();
             submitted = true;
-            return owner.Attached().Commit(owner, members);
+            return kernel.Commit(owner, members);
         }
     }
 
@@ -57,7 +68,7 @@ public sealed class Unit
         if (submitted) throw new InvalidOperationException("the unit was already submitted");
     }
 
-    internal readonly record struct Member(Handle By, Command Command, int? Re)
+    internal readonly record struct Member(Handle By, Command Command, int? Re, Waits.Caller? Caller)
     {
         public Command Resolve(Sent[] results) => Re is { } i && Command is Command.Send send
             ? send with { Message = send.Message with { Re = results[i].Seq } } : Command;

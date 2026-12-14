@@ -127,12 +127,13 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   possible reader, the consumer it is about or the one taking group that reads its kind, else it is refused; one held or
   scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads its kind.
   An act caught in place is a broadcast no group reads, its verdict its permit.
-- **A call** (`Handle.CallAsync`) sends a message and awaits its answer or the kernel's word on it (refused, timed out,
-  ended, interrupted; released or refused for a held message that is no request). The core registers it at the send's
+- **A call** (`Handle.CallAsync` or `Unit.Call`) sends a message and awaits its answer or the kernel's word on it
+  (refused, timed out, ended, interrupted, released or refused for a held message that is no request). The core registers it at the send's
   step (`State.Calls`) and, as the request's answer or the kernel's word on it is written about the caller, gives it to
   the call and to no read, so a caller needs no loop; the loop completes the call (`Waits.cs`) once that batch is in the
-  record. A call on a message that asks nothing (a verb asks nothing, whatever its flag) and is scheduled for later (a
-  timer) answers at once, and a later refusal of it is the caller's to read. A call on a verb ends with what it made (a
+  record. A unit returns the answer task alongside the member index. Commit arms the wait and its cancellation,
+  even if the sender has yet to await the commit. A timer that asks nothing answers at once, and a later refusal
+  of it is the caller's to read. A verb asks nothing whatever its flag. A call on a verb ends with what it made (a
   new consumer's id, say), carried out at once or released by its ask. A request's take hands its reader a token
   that the end of its request without that reader's answer fires (its maker's withdrawal or end, or another taker's
   answer), and the notice of it is the take's, no read's and no call's: a caller that took its own broadcast in one
@@ -156,10 +157,10 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   returns its refusal. The others return `Undone`.
   Only a failed write makes the loop reload the record and restore the readings' rows, replay cursors, group
   memberships, takes, calls, last receipt and the waiting messages a live object goes beside. A failed write
-  throws to the senders and a read in that batch waits on. After a write failure the kernel spaces its own ticks by at least the retry span
-  its opener gives until a batch is written. It still tries a handle's send at once. A batch with nothing to write
-  leaves the wait in force. While the record refuses writes, the tick retries a refused take or a message given
-  back no sooner than that span.
+  throws to the senders and a read in that batch waits on. After a write failure the kernel spaces its own ticks
+  by at least the retry span its opener gives until a batch is written. It still tries a handle's send at once.
+  A batch with nothing to write leaves the wait in force. While the record refuses writes, the tick retries a
+  refused take or a message given back no sooner than that span.
 
 ## Tests
 The tests use the test stub's fake clock and one lease. They run in memory except for file tests of exclusive

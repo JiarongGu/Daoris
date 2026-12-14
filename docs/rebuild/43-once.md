@@ -19,12 +19,12 @@ its own handle. The gate judges each send as usual. The taker's receipt suffices
 with or without an answer, or a give-back. There is no permission to judge on the unit itself.
 
 The loop steps the members in order into one change set. As with commands sent in order, later members
-see a rule registered, a consumer ended or a key used earlier in the unit. A send with `re:` set to an
+see a rule registered, a consumer ended or a key used earlier in the unit. A send or call with `re:` set to an
 acknowledgement's index follows the answer if there is one, otherwise the taken message.
 
 The record's one writer commits the change set in one SQLite transaction. A denied or unread member or
-a stale receipt restores the unit's starting state without reading the record. No answer wakes a caller
-and no fact reaches a fold on that path. Only the refusing index returns the refusal and its reason.
+a stale receipt restores the unit's starting state without reading the record. No proposed answer reaches
+its caller and no fact reaches a fold on that path. Only the refusing index returns the refusal and its reason.
 Every other member returns `Undone` with sequence zero, including those after the refusal.
 The loop keeps a denial or late answer with its original decision, without judging it again after undo.
 Its result names the recorded sequence. An earlier member it followed by index leaves no `re` if its
@@ -37,13 +37,34 @@ the runtime can fold the facts in order after commit and only then act on them. 
 calls and results at commit, before replaying a watch. A failed replay stops reads and leaves the
 committed answers and results intact.
 
+### A runtime step in slice 5
+
+The runtime writes a fact and answers a verb. The session publishes a keyed act following that fact.
+The call's waiter belongs to the session from the start. Commit arms it and its cancellation before
+any reader can answer. Cancellation sends the same judged withdrawal as `Handle.CallAsync`.
+
+```csharp
+var unit = runtime.BeginUnit();
+var fact = unit.Send(kept.ToMessage(re));
+var ack = unit.Acknowledge(verb.Receipt, reply);
+var (publish, answer) = unit.Call(act with { Key = key }, by: session, re: fact, cancel: ct);
+var results = await unit.CommitAsync();
+```
+
+Check for `Denied` or `Unread` at the member indices before folding. A refusal at `ack` belongs to the
+receipt or its answer. One at `publish` belongs to the act. On success fold the admitted fact with
+`results[fact].Seq` and hand the separate `answer` task to the session. The commit never waits for a
+reply. On refusal the unit's own calls end with `kernel.refused`. If commit fails, their tasks fault too.
+
 ## One key for the life of a request
 
 A key is unique across the record, even after the sender's run ends. The writer looks it up by index
 as needed. Opening the record need not load its keys. Sending the key again finds the first send's
-sequence. If the request has ended, the caller gets the recorded answer whose `re` names it, or the
-kernel's word on it. Otherwise the caller waits on that same request. This works even if the kernel
-committed the answer just before the caller lost its connection.
+sequence. In slice 2 the request's ending links to its answer's sequence. An ordinary message may share
+the answer's `About` and `Re`, so searching by those fields could return the wrong message. The caller
+gets the linked answer or the kernel's recorded word on the request. If it is still open, the caller
+waits on that same request. This works even if the kernel committed the answer just before the caller
+lost its connection.
 
 A keyed request survives its maker at an open. The fact naming the question and the send enter the
 record together, so the session knows which key to send from its new consumer. The previous consumer
@@ -61,7 +82,8 @@ A taking group declares when a take counts as started, alongside its limit and l
   so even a slow reader that finishes later loses its whole unit.
 
 For long work, commit the start before dispatch. At an open a started take in the second kind of group
-is held for one lease. The session's next consumer asks `kernel.take.resume {seq}` through the gate.
+is held for one lease. In slice 6 the session's next consumer asks `kernel.take.resume {group, seq}`
+through the gate. Two taking groups may each hold the same broadcast. The group identifies which take to resume.
 It can then answer the original request. If nobody resumes the take in time, the kernel interrupts it
 as today. A started take of a message about one consumer also needs a row in the record for this to work.
 
@@ -92,7 +114,7 @@ on the strength of a missing outcome.
 
 1. **The unit.** Cut the record or refuse a member between writes. Either the entire step is there
    or none of its effects are. Only the refusing member can leave a decision. Two handles retain their
-   own permissions and stamps. A held member stays held.
+   own permissions and stamps. A held member stays held. Even a fast answer reaches only its call.
 2. **Record-wide keys and returned endings.** Send the key from a new consumer after a restart.
    The same sequence and recorded answer or kernel word return without a second append.
 3. **Start at commit and redelivery.** Lose a taker before start. The next receipt can commit and

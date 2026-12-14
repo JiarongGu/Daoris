@@ -12,7 +12,7 @@ sealed class Waits
     /// <summary>A call's send in the record: answered at once, or waiting by its seq.</summary>
     public void Called(Caller caller, Outcome outcome)
     {
-        if (outcome.Answered is { } now) caller.Done.TrySetResult(now);
+        if (outcome.Answered is { } now) caller.Finish(now);
         else calls[outcome.Sent!.Seq] = caller;
     }
 
@@ -34,7 +34,7 @@ sealed class Waits
         foreach (var answer in changes.Answers)
         {
             var item = answer.Reply is { } reply && theirs.Remove(reply.Seq, out var given) ? given : null;
-            if (calls.Remove(answer.Seq, out var call)) call.Done.TrySetResult(answer with { Attachment = item });
+            if (calls.Remove(answer.Seq, out var call)) call.Finish(answer with { Attachment = item });
             else Attachments.Drop(item);
         }
     }
@@ -74,7 +74,7 @@ sealed class Waits
         foreach (var (seq, call) in calls.Where(p => whose(p.Value.Handle)).ToList())
         {
             calls.Remove(seq);
-            call.Done.TrySetResult(new Answer(seq, null, Kinds.Interrupted, reason, null));
+            call.Finish(new Answer(seq, null, Kinds.Interrupted, reason, null));
         }
         foreach (var (receipt, take) in takes.Where(p => whose(p.Value.Handle)).ToList())
         {
@@ -86,9 +86,22 @@ sealed class Waits
     }
 
     /// <summary>A handle awaiting a send's answer.</summary>
-    public sealed record Caller(Handle Handle)
+    public sealed class Caller(Handle handle, CancellationToken cancel = default)
     {
+        CancellationTokenRegistration withdrawal;
+        public Handle Handle => handle;
         public TaskCompletionSource<Answer> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Arm(Action<Handle, long, string> withdraw, long seq, string subject)
+        {
+            if (cancel.CanBeCanceled && !Done.Task.IsCompleted) withdrawal = cancel.Register(() => withdraw(handle, seq, subject));
+        }
+
+        public void Finish(Answer answer)
+        {
+            withdrawal.Unregister();
+            Done.TrySetResult(answer);
+        }
     }
 
     /// <summary>A request a handle took, and its token.</summary>

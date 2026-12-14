@@ -271,6 +271,80 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_unit_routes_a_fast_answer_to_the_session_call_even_before_the_runtime_awaits_commit()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (runtime, session, reader) = await Callers(kernel);
+        var unit = runtime.BeginUnit();
+        var fact = unit.Send(Broadcast("fact@1"));
+        var (index, answer) = unit.Call(Act(reader.Consumer), by: session, re: fact);
+        var commit = unit.CommitAsync();
+        var act = await Next(reader);
+        var reply = await reader.Acknowledge(act.Receipt, Answered());
+        await Nothing(runtime, session);
+        var results = await commit.WaitAsync(Patience.Token);
+        Assert.Equal((session.Consumer, results[fact].Seq), (act.Message.From, act.Message.Message.Re));
+        Assert.Equal(results[index].Seq, act.Message.Seq);
+        Assert.Equal(reply.Seq, (await answer.WaitAsync(Patience.Token)).Reply!.Seq);
+    }
+
+    [Fact]
+    public async Task A_unit_arms_withdrawal_at_commit_and_can_end_a_call_in_that_same_commit()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, caller, reader) = await Callers(kernel);
+        using var stop = new CancellationTokenSource();
+        var unit = tester.BeginUnit();
+        var (index, answer) = unit.Call(Act(reader.Consumer), caller, cancel: stop.Token);
+        var before = store.Load().LastSeq;
+        stop.Cancel();
+        Assert.False(answer.IsCompleted);
+        var sent = await unit.CommitAsync().WaitAsync(Patience.Token);
+        Assert.Equal(before + 1, sent[index].Seq);
+        Assert.Equal(Kinds.Ended, (await answer.WaitAsync(Patience.Token)).Word);
+        await Nothing(tester, reader);
+
+        var ending = tester.BeginUnit();
+        var act = ending.Call(Act(reader.Consumer), caller);
+        var verb = ending.Call(Verb(Kinds.ConsumerEnd, new { consumer = reader.Consumer }));
+        var results = await ending.CommitAsync().WaitAsync(Patience.Token);
+        var ended = await act.Answer.WaitAsync(Patience.Token);
+        Assert.Equal((results[act.Index].Seq, Kinds.Ended), (ended.Seq, ended.Word));
+        Assert.Equal(reader.Consumer, (await verb.Answer.WaitAsync(Patience.Token)).Made);
+        await Nothing(tester, caller);
+    }
+
+    [Fact]
+    public async Task An_uncommitted_call_ends_with_its_units_refusal_or_write_failure_and_never_withdraws()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, caller, reader) = await Callers(kernel);
+        using var stop = new CancellationTokenSource();
+        var unit = tester.BeginUnit();
+        var first = unit.Call(Act(reader.Consumer), caller, cancel: stop.Token);
+        var denied = unit.Call(Act(reader.Consumer) with { Deadline = clock.Now }, caller);
+        var last = unit.Call(Act(reader.Consumer), caller);
+        var sent = await unit.CommitAsync().WaitAsync(Patience.Token);
+        var answers = await Task.WhenAll(first.Answer, denied.Answer, last.Answer).WaitAsync(Patience.Token);
+        Assert.All(answers, a => Assert.Equal(Kinds.Refused, a.Word));
+        Assert.Equal([0L, sent[denied.Index].Seq, 0L], answers.Select(a => a.Seq));
+
+        var failed = tester.BeginUnit();
+        var pending = failed.Call(Act(reader.Consumer), caller, cancel: stop.Token);
+        store.Refuse = true;
+        await Assert.ThrowsAsync<IOException>(() => failed.CommitAsync().WaitAsync(Patience.Token));
+        await Assert.ThrowsAsync<IOException>(() => pending.Answer.WaitAsync(Patience.Token));
+        store.Refuse = false;
+        stop.Cancel();
+        Assert.Equal(sent[denied.Index].Seq + 1, (await tester.SendAsync(Note(reader.Consumer))).Seq);
+        Assert.Equal("note@1", (await Next(reader)).Message.Message.Kind);
+    }
+
+    [Fact]
     public async Task A_unit_cannot_use_a_handle_from_another_kernel_or_a_replacement_for_a_detached_handle()
     {
         using var one = new SqliteStore(":memory:");
@@ -283,10 +357,11 @@ public sealed class MicrokernelTests
         var member = kernel.Attach(await Start(tester));
         var before = one.Load().LastSeq;
         unit.Send(Broadcast("fact@1"));
-        unit.Send(Broadcast("note@1"), member);
+        var call = unit.Call(Broadcast("note@1"), member);
         await member.DisposeAsync();
         kernel.Attach(member.Consumer);
         await Assert.ThrowsAsync<ObjectDisposedException>(() => unit.CommitAsync().WaitAsync(Patience.Token));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => call.Answer.WaitAsync(Patience.Token));
         Assert.Equal(before, one.Load().LastSeq);
     }
 

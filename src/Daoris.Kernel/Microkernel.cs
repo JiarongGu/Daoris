@@ -106,7 +106,7 @@ public sealed class Microkernel : IAsyncDisposable
     internal Task<Sent[]> Commit(Handle by, IReadOnlyList<Unit.Member> members)
     {
         var unit = new Work.Commit(by, members);
-        if (!queue.Writer.TryWrite(unit)) unit.Done.TrySetException(Stopped());
+        if (!queue.Writer.TryWrite(unit)) unit.Fail(Stopped());
         return unit.Done.Task;
     }
 
@@ -119,10 +119,9 @@ public sealed class Microkernel : IAsyncDisposable
 
     internal async Task<Answer> Call(Handle handle, Message message, IDisposable? attachment, CancellationToken cancel)
     {
-        var call = new Waits.Caller(handle);
-        var sent = await Run(handle, new Command.Send(handle.Consumer, message, Call: true, Attached: attachment is not null), attachment, call).ConfigureAwait(false);
-        using (call.Done.Task.IsCompleted ? default : cancel.Register(() => Withdraw(handle, sent.Seq, message.Subject)))
-            return await call.Done.Task.ConfigureAwait(false);
+        var call = new Waits.Caller(handle, cancel);
+        await Run(handle, new Command.Send(handle.Consumer, message, Call: true, Attached: attachment is not null), attachment, call).ConfigureAwait(false);
+        return await call.Done.Task.ConfigureAwait(false);
     }
 
     /// <summary>A caller's cancel: its consumer's own `kernel.withdraw`, judged like any message. It goes as a call, so nothing of it is the caller's to read,
@@ -153,7 +152,7 @@ public sealed class Microkernel : IAsyncDisposable
                 Attachments.Drop(d.Attachment);
                 d.Done?.TrySetException(e);
             }
-            else if (w is Work.Commit unit) unit.Done.TrySetException(e);
+            else if (w is Work.Commit unit) unit.Fail(e);
             else if (w is Work.Reading r)
             {
                 if (park) waits.Park(r.Handle, r.Reader);   // stepped again no sooner than the retry span
@@ -186,18 +185,21 @@ public sealed class Microkernel : IAsyncDisposable
             for (var i = 0; i < unit.Members.Count; i++)
             {
                 var member = unit.Members[i];
-                var outcome = Step(member.Resolve(unit.Results));
+                var command = member.Resolve(unit.Results);
+                var outcome = Step(command);
                 var sent = outcome.Sent!;
                 if (sent.Verdict is Verdict.Denied or Verdict.Unread)
                 {
                     state = before;
                     attachments.Forget();
+                    stepped.Clear();
                     changes = new Changes();
                     Array.Fill(unit.Results, new Sent(0, Verdict.Undone));
                     unit.Results[i] = Core.KeepRefusal(state, changes, outcome, member.Re is not null);
                     return false;
                 }
                 unit.Results[i] = sent;
+                if (member.Caller is { } caller) stepped.Add((new Work.Do(command, null, member.By, Caller: caller), outcome));
             }
             return true;
         }
@@ -305,8 +307,14 @@ public sealed class Microkernel : IAsyncDisposable
                     else waits.Park(r.Handle, r.Reader);
                 }
             waits.Woke(changes, theirs);   // before any sender hears: an end it asked for has ended its consumer's waits
-            if (batch is [Work.Commit unit]) unit.Done.TrySetResult(unit.Results);
-            foreach (var (w, o) in stepped) if (w is Work.Do d) d.Done?.TrySetResult(o.Sent);
+            foreach (var (w, o) in stepped)
+                if (w is Work.Do d)
+                {
+                    if (d is { Caller: { } caller, Command: Command.Send send })
+                        caller.Arm(Withdraw, o.Sent!.Seq, send.Message.Subject);
+                    d.Done?.TrySetResult(o.Sent);
+                }
+            if (batch is [Work.Commit unit]) unit.Finish();
             try
             {
                 if (state.Replaying.Count > 0) Replay(state, store);
@@ -369,6 +377,20 @@ public sealed class Microkernel : IAsyncDisposable
         {
             public Sent[] Results { get; } = new Sent[Members.Count];
             public TaskCompletionSource<Sent[]> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public void Fail(Exception error)
+            {
+                foreach (var member in Members) member.Caller?.Done.TrySetException(error);
+                Done.TrySetException(error);
+            }
+
+            public void Finish()
+            {
+                for (var i = 0; i < Members.Count; i++)
+                    if (Members[i].Caller is { } caller && Results[i] is { Verdict: Verdict.Denied or Verdict.Unread or Verdict.Undone } sent)
+                        caller.Finish(new Answer(sent.Seq, null, Kinds.Refused, sent.Reason ?? "another member refused the unit", null));
+                Done.TrySetResult(Results);
+            }
         }
         /// <summary>A handle's read, waiting for a message unless it ends at a replay boundary.</summary>
         public sealed record Reading(Handle Handle, Waits.Reader Reader) : Work;
@@ -395,12 +417,8 @@ public sealed class Handle : IAsyncDisposable
 
     public long Consumer { get; }
 
-    /// <summary>Collect sends, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
-    public Unit BeginUnit()
-    {
-        Attached();
-        return new Unit(this);
-    }
+    /// <summary>Collect sends, calls, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
+    public Unit BeginUnit() => new(this);
 
     /// <summary>Sends as the consumer; an attachment travels beside the message, never in the record.</summary>
     public async Task<Sent> SendAsync(Message message, IDisposable? attachment = null) =>

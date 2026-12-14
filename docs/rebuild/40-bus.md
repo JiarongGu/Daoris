@@ -164,13 +164,16 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   Only the consumer holding the current take can do so. A stale receipt refuses the operation and any unit it belongs to.
 - **Acknowledge** ends the take. **Give back** `(receipt, time)` ends it and lets a member take the message again once
   the time comes; attempts are counted for the next reader, and how many are too many is the reader's or a rule's.
-- **A unit** ([note 43](43-once.md), slice 1) begins with `Handle.BeginUnit()`. Collect `Send` (requests included),
+- **A unit** ([note 43](43-once.md), slice 1) begins with `Handle.BeginUnit()`. Collect `Send`, `Call`,
   `Acknowledge` with an optional answer and `GiveBack`. Each takes an optional `by` handle of this kernel and returns
-  its index. A send can use an earlier index as `re` to follow that member's sequence. Each handle supplies its
+  its index. A send or call can use an earlier index as `re` to follow that member's sequence. Each handle supplies its
   own consumer. The same gate and receipt checks apply. `CommitAsync()` returns one `Sent` per member in order.
   Only the refusing member returns `Denied` or `Unread` and its reason. Every other index returns `Undone` with
   sequence zero, including members the loop never reached. Held and scheduled sends
   commit in those states. The take itself still precedes the unit, and a watch still advances at read.
+- **A call in a unit** returns its index and a separate `Task<Answer>`. The wait and its cancellation take effect at
+  commit, before a reader can answer. A refusal ends the unit's calls with `kernel.refused`. A failure to commit
+  faults their tasks. A plain `Send` of a request leaves the answer for ordinary reads.
 - **The lease.** A take from a group holds its lease until a time its group's lease length sets; the taker renews it
   while it works ("in progress"). A lease that lapses unrenewed means its taker is gone or stuck: the take ends
   interrupted, as when its taker ends, and is never handed to another consumer, where SQS and JetStream would hand it
