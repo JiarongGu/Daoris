@@ -26,9 +26,9 @@ The record's one writer commits the change set in one SQLite transaction. A deni
 a stale receipt restores the unit's starting state without reading the record. No proposed answer reaches
 its caller and no fact reaches a fold on that path. Only the refusing index returns the refusal and its reason.
 Every other member returns `Undone` with sequence zero, including those after the refusal.
-The loop keeps a denial or late answer with its original decision, without judging it again after undo.
+The loop keeps a denied or unread message or a late answer with its original decision, without judging it again after undo.
 Its result names the recorded sequence. An earlier member it followed by index leaves no `re` if its
-message was undone. A stale receipt or unread member adds nothing to the record. A failed write of
+message was undone. A stale receipt adds nothing to the record. A failed write of
 the decision throws like any other record failure.
 
 A held send commits with its ask and a scheduled one with its due time. Their later

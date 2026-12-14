@@ -135,7 +135,7 @@ public sealed class MicrokernelTests
         var act = await Next(reader);
         await tester.SendAsync(Note(reader.Consumer));
         var note = await Next(reader);
-        var denialSeq = store.Load().LastSeq + 1;
+        var last = store.Load().LastSeq;
         var fact = Broadcast("fact@1") with { Key = "one" };
         Task<Sent[]> Step(Action<Unit>? refuse = null)
         {
@@ -149,7 +149,7 @@ public sealed class MicrokernelTests
         async Task<Sent> Refused(Action<Unit> refuse, Verdict expected, long seq = 0)
         {
             var results = await Step(refuse);
-            Assert.Equal(denialSeq, store.Load().LastSeq);
+            Assert.Equal(last, store.Load().LastSeq);
             Assert.False(call.IsCompleted);
             Assert.Equal(4, results.Length);
             var why = results[at];
@@ -158,11 +158,14 @@ public sealed class MicrokernelTests
             Assert.NotNull(why.Reason);
             return why;
         }
-        var denied = await Refused(u => u.Send(fact, reader, re: at > 0 ? 0 : null), Verdict.Denied, denialSeq);
+        var denied = await Refused(u => u.Send(fact, reader, re: at > 0 ? 0 : null), Verdict.Denied, ++last);
         Assert.Equal(fact, store.Get(denied.Seq)!.Message);
         Assert.Equal(denied, store.Load().Keys[(reader.Consumer, fact.Key!)]);
         Assert.Equal(denied, await Refused(u => u.Send(fact, reader), Verdict.Denied, denied.Seq));
-        await Refused(u => u.Send(Broadcast("unread@1") with { Request = true, Deadline = clock.Now.AddHours(1) }), Verdict.Unread);
+        var request = Broadcast("unread@1") with { Request = true, Deadline = clock.Now.AddHours(1), Key = "unread" };
+        var unread = await Refused(u => u.Send(request), Verdict.Unread, ++last);
+        Assert.Equal(request, store.Get(unread.Seq)!.Message);
+        Assert.Equal(unread, store.Load().Keys[(tester.Consumer, request.Key!)]);
         await Refused(u => u.Acknowledge(note.Receipt), Verdict.Denied);
         var sent = await Step();
         Assert.Equal(fact, store.Get(sent[0].Seq)!.Message);

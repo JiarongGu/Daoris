@@ -101,8 +101,7 @@ acknowledgement to the right consumer, and nothing else is needed. The person: "
 An append is judged once, before a read position exists. In one step the kernel stamps `from`, writes the message,
 judges it, and then:
 - **allowed**: it gets the next read position (a timer when it comes due, judged again then, as now);
-- **refused** messages receive no read position. A call hears `kernel.refused`. Inside a unit a denial keeps the
-  denied message and its decision alone. An unread unit member or a stale receipt leaves no new record.
+- **refused** messages receive no read position. A call hears `kernel.refused`.
 - **asked** (a rule asks, or a level of the chain no rule allows): it is held. The kernel appends `gate.ask` with no id,
   a request whose `re` is the held message, listing in its body each rule asked with the level it stood at and the levels
   no rule allowed, its take-by time the ask's wait. Configuration's taking group reads that kind; the taker answers by

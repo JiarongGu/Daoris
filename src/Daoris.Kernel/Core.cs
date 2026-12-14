@@ -224,7 +224,6 @@ public static partial class Core
     {
         var sent = outcome.Sent!;
         if (sent.Seq <= s.LastSeq) return sent;
-        if (sent.Verdict == Verdict.Unread) return sent with { Seq = 0 };
         var message = outcome.Changes.Messages.Single(m => m.Seq == sent.Seq);
         var decision = outcome.Changes.Decisions.Single(d => d.Seq == sent.Seq);
         var m = message.Message;
