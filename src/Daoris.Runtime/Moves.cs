@@ -18,7 +18,6 @@ public sealed partial class RuntimeService
     {
         var answer = await Configured(ConfigurationService.Explain, s.Id, s.Attempt, s.Role, s.Place, ct, cast, except).ConfigureAwait(false);
         if (answer.Reply?.Message is { Kind: ConfigurationService.Explained } reply) return (Given.FromBody(reply.Body), null);
-        ct.ThrowIfCancellationRequested();
         return (null, answer.Reply?.Message.Text ?? Machine.Why(answer));
     }
 
@@ -60,6 +59,7 @@ public sealed partial class RuntimeService
                 var blocked = spent.Where(a => a.Reset.Next > time).Select(a => a.Account).ToArray();
                 ImmutableArray<string> except = [.. blocked.OfType<string>()];
                 var (choice, _) = await ExplainAsync(s, target, except, life.Token).ConfigureAwait(false);
+                life.Token.ThrowIfCancellationRequested();
                 if (choice is null) break;
                 if (Unavailable(choice, card) is not null || blocked.Contains(choice.Cast.Account)) continue;
                 var to = choice.Cast;

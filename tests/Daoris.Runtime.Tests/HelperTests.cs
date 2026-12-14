@@ -406,6 +406,30 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task Stopping_a_recovering_helper_during_explain_keeps_it_resumable()
+    {
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (_, helper) = await StartHelper(rig);
+        await rig.Ran(helper, 1);
+        using var resume = new ManualResetEventSlim();
+        var attached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var again = await rig.Restart(attached: _ => { attached.TrySetResult(); resume.Wait(Patience.Token); });
+        try
+        {
+            await attached.Task.WaitAsync(Patience.Token);
+            await again.DropConfiguration();
+            await again.Window.DeclareAndJoinAsync("held", [ConfigurationService.Explain], 1, Rig.QueueLease);
+        }
+        finally { resume.Set(); }
+        var explain = await again.Asked(kind: ConfigurationService.Explain);
+        var stop = await again.Call(Stop, helper);
+        await again.DropRuntime();
+        Assert.True(explain.Ended.IsCancellationRequested);
+        Assert.Equal(CarriedOut, stop.Reply?.Message.Kind);
+        Assert.True(Rig.Became(helper, SessionState.Stopped)(again.Record().Last(Rig.Written(Became, helper))));
+    }
+
+    [Fact]
     public async Task Stopping_the_helper_during_its_open_leaves_the_brief_for_resume_under_the_same_parent()
     {
         await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
