@@ -19,7 +19,8 @@ public sealed record Session(string Id)
     public const string HelperStart = "helper.start";
 
     public Parent? Parent { get; init; }
-    internal Input.Returned? Returned { get; init; }
+    internal long RequestedAt { get; init; }
+    internal (SessionFact.Closed Fact, long Seq)? Close { get; init; }
     public int Attempt { get; init; }
     public long Consumer { get; init; }
     internal bool Serves { get; init; }
@@ -69,7 +70,7 @@ public sealed record Session(string Id)
     {
         (null, SessionFact.Requested r) => new Session(r.Session)
         {
-            Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief, Parent = r.Parent,
+            Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief, Parent = r.Parent, RequestedAt = seq,
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.Entries.Count + 1, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
@@ -97,7 +98,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Closed c) => s with
         {
             Result = c.Result, PendingBrief = null, PendingFailure = null, Questions = s.Questions.Clear(),
-            Returned = s.Parent is { } parent ? new(parent.Act, c, seq) : null,
+            Close = (c, seq),
         },
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
         {

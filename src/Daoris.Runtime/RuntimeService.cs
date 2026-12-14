@@ -143,10 +143,10 @@ public sealed class RuntimeService
             last[fact.Session] = fact;
         }
         var recovered = new List<(string Id, ImmutableArray<Do> Actions)>();
-        // First requests put parents before children. Finish the tree before reserving places in queue order.
-        foreach (var (id, fact) in last)
+        var parentsFirst = last.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
+        foreach (var id in parentsFirst)
         {
-            var step = Machine.On(table[id], null, fact);
+            var step = Machine.On(table[id], null, last[id]);
             await WriteAsync(step, null).ConfigureAwait(false);
             var s = table[id];
             if (s.State is SessionState.Done or SessionState.Failed) continue;
@@ -154,15 +154,12 @@ public sealed class RuntimeService
                 await WriteAsync(Machine.On(s, null, new Input.ParentEnded()), null).ConfigureAwait(false);
             else recovered.Add((id, step.Then));
         }
-        var returns = from session in table.Values
-                      from act in session.Open.Values
-                      where act.Child is not null
-                      let result = table[act.Child!].Returned
-                      where result is not null
-                      orderby result.Seq
-                      select (session.Id, Result: result);
-        foreach (var (id, result) in returns)
-            await WriteAsync(Machine.On(table[id], null, result), result.Seq).ConfigureAwait(false);
+        foreach (var id in parentsFirst.Reverse())
+        {
+            var returns = table[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(table[a.Child!]));
+            foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
+                await WriteAsync(Machine.On(table[id], null, result), result.Seq).ConfigureAwait(false);
+        }
         foreach (var (id, actions) in recovered.OrderBy(pair => table[pair.Id].QueuedAt))
         {
             var life = living[id] = new Life(stop.Token, actions);
@@ -397,7 +394,7 @@ public sealed class RuntimeService
             }
         }
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
-        if (s.Parent is { } parent && (s.Returned is null || s.HasChildren) && after is { Returned: { } result, HasChildren: false })
+        if (s.Parent is { } parent && (s.Close is null || s.HasChildren) && Returned(after) is { } result)
             living.GetValueOrDefault(parent.Session)?.Post(result);
         if (!s.Parkable && Table()[id] is { Parkable: true } idle)
             await handle.SendAsync(new Message(Park, id)
@@ -405,6 +402,9 @@ public sealed class RuntimeService
                 About = idle.Consumer, Due = clock.GetUtcNow() + policy.Park, Body = JsonSerializer.Serialize(new Input.Park(idle.Run, idle.Turn)),
             }).ConfigureAwait(false);
     }
+
+    static Input.Returned? Returned(Session s) => s is { Parent: { } parent, Close: { } close, HasChildren: false }
+        ? new(parent.Act, close.Fact, close.Seq) : null;
 
     async Task ReadWorkAsync(string id, Life life, Read read)
     {

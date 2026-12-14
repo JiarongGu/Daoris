@@ -333,9 +333,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     Stopped, done and failed sessions stay so. The fold recovers every opening and the last mark's coverage.
   - **Helpers survive by parent and act.** Replay folds each child request into both sessions.
     A parent with an open helper keeps a consumer even when idle. Each child needing an attempt
-    opens under its parent's new consumer. Recovery finishes closing descendants of a stopped
-    or ended parent before admitting runs. If the child closed before the parent recorded
-    the outcome, replay supplies that close to the still-open act. Once the outcome is on
+    opens under its parent's new consumer. Recovery visits sessions in first request sequence
+    so a stopped or ended parent closes its descendants before any runs are admitted.
+    The fold keeps each close and its sequence. Replay supplies missing outcomes to still-open
+    acts from descendants up to parents, in close order among siblings. Once the outcome is on
     record, only the queued input remains to deliver. A start intent with no recorded child
     follows ordinary cut-off, since no session can supply its outcome.
   - **Questions survive by id.** A waiting session that served queues or has open questions or helpers

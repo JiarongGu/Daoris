@@ -152,6 +152,28 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task Recovery_closes_a_stopped_tree_parent_first_and_returns_each_close_descendants_first()
+    {
+        var (parent, child, leaf) = (Held(), Held("second"), Held("third"));
+        await using var rig = await Rig.Open(Settings, null, parent, child, leaf);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        var nested = await Spawn(rig, helper, child, "third");
+        await Ran(rig, nested, 1);
+        await rig.Stop();
+        await rig.Window.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
+
+        await using var again = await rig.Restart();
+        const string watch = "tree.replay";
+        var through = await again.Window.DeclareAndJoinAsync(watch, [Closed, ActOutcome], fromStart: true);
+        var facts = new List<Stored>();
+        while (await again.Window.ReadThroughAsync(watch, through).WaitAsync(Patience.Token) is { } read) facts.Add(read.Message);
+        Assert.Equal([helper, nested, helper, id], facts.Select(m => m.Message.Subject));
+        Assert.Equal(facts[1].Seq, facts[2].Message.Re);
+        Assert.Equal(facts[0].Seq, facts[3].Message.Re);
+    }
+
+    [Fact]
     public async Task A_shortened_answer_names_the_whole_result_in_the_parents_turn()
     {
         var (parent, child) = (Held(), Held("second"));
