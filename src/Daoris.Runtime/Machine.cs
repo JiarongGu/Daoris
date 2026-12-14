@@ -54,7 +54,7 @@ public abstract record Do
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close(bool DropReports = true) : Do;
     public sealed record Leave : Do;
-    public sealed record Notify(int Entry) : Do;
+    public sealed record Notify : Do;
     public sealed record Backoff(int Attempt, int Run) : Do;
     public sealed record Release : Do;
     public sealed record Answer : Do;
@@ -192,7 +192,7 @@ public static class Machine
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
             (Stopped, _) => new([fact], []),
             (WaitingOnPerson, SessionFact.Entered or SessionFact.Answered) when pulling =>
-                new([fact], [new Do.Notify(after.Waiting[0]), .. Answered(held is Verb.Say)]),
+                new([fact], [new Do.Notify(), .. Answered(held is Verb.Say)]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new([fact], [new Do.Answer()]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident => DoorOpen(s)
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])

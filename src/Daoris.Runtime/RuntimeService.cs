@@ -439,8 +439,8 @@ public sealed class RuntimeService
             case Do.Turn t:
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
-            case Do.Notify n:
-                await handle.SendAdmittedAsync(new Message(WorkReady, id) { About = life.Agent!.Consumer, Attrs = Attrs.None.With("entry", n.Entry) }).ConfigureAwait(false);
+            case Do.Notify:
+                await handle.SendAdmittedAsync(new Message(WorkReady, id) { About = life.Agent!.Consumer }).ConfigureAwait(false);
                 break;
             case Do.Say say:
                 life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));

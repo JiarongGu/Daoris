@@ -131,6 +131,8 @@ public sealed class WaitTests
         await rig.Until(Rig.Became(target, SessionState.WaitingOnPerson));
         await rig.Call(Say, target, "other work");
         await Ran(rig, target, 2);
+        var ready = rig.Record().Single(Rig.Written(WorkReady, target)).Message;
+        Assert.Equal((Consumer(rig, target), Attrs.None), (ready.About, ready.Attrs));
         var (id, _) = await rig.Start("build");
         var deadline = rig.Clock.Now + Rig.Ending;
         var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
