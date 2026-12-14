@@ -166,8 +166,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   throws to the senders and a read in that batch waits on. After a write failure the kernel spaces its own ticks
   by at least the retry span its opener gives until a batch is written. It still tries a handle's send at once.
   A batch with nothing to write leaves the wait in force. A take whose write failed waits for a tick
-  at or after the retry deadline, even if a send succeeds in the meantime. Empty reads and watches take
-  nothing. The next successful write can wake them, including those in the failed batch.
+  at or after the retry deadline, even if a send succeeds in the meantime. The handle's other reads wait
+  with it in order. The next successful write can wake empty reads and watches on handles without a
+  failed take, including those in the failed batch.
 
 ## Tests
 The tests use the test stub's fake clock and one lease. They run in memory except for file tests of exclusive

@@ -218,7 +218,8 @@ public sealed class Microkernel : IAsyncDisposable
                     stepped.Add((d, Step(d.Command, d.Attachment)));
                     break;
                 case Work.Reading r:
-                    stepped.Add((r, Step(r.Reader.Command)));
+                    if (retries.Exists(w => w is Work.Reading parked && parked.Handle == r.Handle)) retries.Add(r);
+                    else stepped.Add((r, Step(r.Reader.Command)));
                     break;
                 case Work.Commit unit:
                     applied = StepUnit(unit, before!);
@@ -240,10 +241,11 @@ public sealed class Microkernel : IAsyncDisposable
             catch (Exception e)
             {
                 if (batch is [Work.Cancel cancel]) retries.Add(cancel);
-                foreach (var (work, outcome) in stepped)
+                var takers = changes.Taken.Select(t => t.Taker).ToHashSet();
+                foreach (var (work, _) in stepped)
                     if (work is Work.Reading r)
                     {
-                        if (outcome.Took is { Receipt: not 0 }) retries.Add(r);
+                        if (takers.Contains(r.Handle.Consumer)) retries.Add(r);
                         else waits.Park(r.Handle, r.Reader);
                     }
                 Fail(batch.Where(w => w is not Work.Reading), e);
