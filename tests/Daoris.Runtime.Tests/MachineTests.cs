@@ -20,6 +20,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson closing waiting", "wake", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson closing", "reset", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson", "reset", "WaitingOnPerson", "/")]
+    [InlineData("WaitingOnPerson limited", "wrong reset text", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson limited waiting", "wake", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson limited waiting", "say missed", "WaitingOnPerson", "context.deferred / close listen")]
     [InlineData("WaitingOnPerson limited waiting", "park", "WaitingOnPerson", "/ close listen")]
@@ -259,7 +260,7 @@ public sealed class MachineTests
         {
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "wake" => new Input.Wake(),
-            "reset" => new Input.Reset(1, 1, "ready"),
+            "reset" or "wrong reset text" => new Input.Reset(1, 1, happened == "reset" ? "continue" : "Continue"),
             "routed" => new Input.Routed(1, new Message(RuntimeService.WorkAsk, "builder") { Request = true }),
             "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
             "parent ended" => new Input.ParentEnded(),

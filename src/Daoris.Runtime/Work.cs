@@ -35,7 +35,7 @@ public static partial class Machine
         }
         if (closing && input is Input.Park or Input.Wake or Input.Reset) return Nothing;
         if (input is Input.Wake) return s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
-        if (input is Input.Reset reset) return s.Idle && s.Listening && s.Wait is not null && reset.Text is not null
+        if (input is Input.Reset reset) return s.Idle && s.Listening && s.Wait is not null && reset.Text == "continue"
             && (reset.Run, reset.Turn) == (s.Run, s.Turn) ? Wake(s, Next(s, Entry.Reset, reset.Text), budget) : Nothing;
         if (s.TakenQuestion is not null && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
             input = new Input.Withdrawn();
