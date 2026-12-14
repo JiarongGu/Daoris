@@ -48,33 +48,6 @@ public sealed class HelperTests
         driver.Current.Report(new Report.ActProposed(new(1, turn, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
 
     [Fact]
-    public async Task Two_helpers_yielding_together_return_their_last_text_once_each_in_outcome_order()
-    {
-        var (parent, first, second) = (Held(), Held("second"), Held("third"));
-        await using var rig = await Rig.Open(Settings, null, parent, first, second);
-        var (id, _) = await rig.Start("build");
-        var a = await Spawn(rig, id, parent);
-        await rig.Call(Say, id, "another");
-        var b = await Spawn(rig, id, parent, "third", 2);
-        await Ran(rig, a, 1);
-        await Ran(rig, b, 1);
-        first.Current.Report(new Report.Text("draft"));
-        first.Current.Report(new Report.Text("reviewed"));
-        first.Current.Report(new Report.Thought("after"));
-        first.Current.Report(new Report.TurnEnded("yielded"));
-        second.Current.Report(new Report.TurnEnded("yielded"));
-        foreach (var helper in new[] { a, b })
-            Assert.Equal(Closed, (await rig.Until(m => Rig.Written(Closed, helper)(m) || Rig.Became(helper, SessionState.WaitingOnPerson)(m)))[^1].Message.Kind);
-        await Ran(rig, id, 3);
-        parent.Current.Report(new Report.TurnEnded("yielded"));
-        var facts = await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 4);
-        var outcomes = facts.Where(Rig.Written(ActOutcome, id)).ToArray();
-        var inputs = parent.Turns.Skip(2).Select(t => t.Input.Text).ToArray();
-        Assert.Equal(new[] { $"Helper {a}\nreviewed", $"Helper {b}\n" }.Order(), inputs.Order());
-        Assert.Equal(outcomes.Select(o => Rig.Body(o)["result"]!["text"]!.GetValue<string>()), inputs);
-    }
-
-    [Fact]
     public void The_door_takes_a_brief_and_a_whole_cast_with_no_role_or_place_override()
     {
         var door = RunDoor.Of(Door, new(HelperStart, DoorIs.Tool, Cell.Allow));
@@ -194,22 +167,6 @@ public sealed class HelperTests
         Assert.Equal(helper, close?.Message.Message.Subject);
     }
 
-    [Fact]
-    public async Task A_shortened_answer_names_the_whole_result_in_the_parents_turn()
-    {
-        var (parent, child) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, new Policy(2, Rig.Ending, Whole: 12), parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
-        await Ran(rig, helper, 1);
-        Finish(child);
-        await Ran(rig, id, 2);
-        var result = Rig.Body((await rig.Until(Rig.Written(ActOutcome, id)))[^1])["result"]!;
-        var path = result["kept"]!.GetValue<string>();
-        Assert.Contains(path, parent.Turns.Last().Input.Text);
-        Assert.Equal($"Helper {helper}\nreviewed", System.Text.Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / path))!));
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -245,20 +202,6 @@ public sealed class HelperTests
         var facts = await rig.Until(m => m.Seq == marker.Seq);
         Assert.Contains(facts, m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(late));
         Assert.DoesNotContain(facts, Rig.Written(Opened, helper).Invoke);
-    }
-
-    [Fact]
-    public async Task A_stopped_helper_ends_its_own_consumer_as_released()
-    {
-        var (parent, child) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
-        await Ran(rig, helper, 1);
-        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, helper)))[^1])["consumer"]!.GetValue<long>();
-        Assert.Equal(CarriedOut, (await rig.Call(Stop, helper)).Reply?.Message.Kind);
-        var ended = (await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer)))[^1];
-        Assert.Equal(Value.Of("released"), ended.Message.Attrs["reason"]);
     }
 
     [Fact]
@@ -305,7 +248,7 @@ public sealed class HelperTests
     public async Task A_queued_helper_gets_the_parked_parents_place_and_its_close_wakes_the_parent_with_one_late_outcome()
     {
         var parent = Held();
-        var policy = new Policy(1, Rig.Ending);
+        var policy = new Policy(1, Rig.Ending, Whole: 12);
         await using var rig = await Rig.Open(Settings, policy, parent, new Scripted("second"));
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
@@ -319,7 +262,9 @@ public sealed class HelperTests
         Assert.Equal(closed.Seq, outcome.Message.Re);
         Assert.Equal("start", Rig.Body(outcome)["act"]!["id"]!.GetValue<string>());
         Assert.Equal(helper, parent.Starts.Last().Window.Single(e => e.Call?.Door == Door).Text);
-        Assert.Equal($"Helper {helper}\n{Scripted.Result}", parent.Turns.Last().Input.Text);
+        var path = Rig.Body(outcome)["result"]!["kept"]!.GetValue<string>();
+        Assert.Contains(path, parent.Turns.Last().Input.Text);
+        Assert.Equal($"Helper {helper}\n{Scripted.Result}", System.Text.Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / path))!));
     }
 
     [Theory]
@@ -348,7 +293,9 @@ public sealed class HelperTests
         {
             var consumer = Rig.Body(facts.Single(Rig.Written(Opened, descendant)))["consumer"]!.GetValue<long>();
             var outcome = facts.Single(m => Returned(m, owner));
-            Assert.Contains(facts, m => m.Seq < outcome.Seq && m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
+            var ended = facts.Single(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
+            Assert.True(ended.Seq < outcome.Seq);
+            Assert.Equal(Value.Of("released"), ended.Message.Attrs["reason"]);
         }
         Assert.True(leaf.Disposed.Task.IsCompleted);
         Assert.Equal(stop ? 1 : 2, parent.Turns.Count);

@@ -133,6 +133,7 @@ public sealed class MachineTests
     [InlineData("Working", "providerFailed", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working helper", "turn ended", "Done", "turn.ended session.closed session.state / close listen")]
+    [InlineData("Working helper said", "turn ended", "Done", "turn.ended session.closed session.state / close listen")]
     [InlineData("Working helper", "limited", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Working helper", "overflow", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Acting helper o-open", "providerFailed", "Failed", "turn.ended act.cutoff run.closed session.closed session.state / close release")]
@@ -214,6 +215,9 @@ public sealed class MachineTests
             if (session.Turning) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
         }
         if (words.Contains("serves")) session = Session.Fold(session, new SessionFact.Opened("s", 1, "builder", new(), null, 7, true));
+        if (words.Contains("said"))
+            foreach (var text in new[] { "draft", "reviewed", "after" })
+                session = Session.Fold(session, new SessionFact.Entered("s", new(session!.Entries.Count + 1, text == "after" ? Entry.Thought : Entry.Said, text)));
         if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
@@ -281,10 +285,25 @@ public sealed class MachineTests
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
             Assert.Equal(words.Contains("waiting") ? [2] : Array.Empty<int>(), after!.Waiting);
         if (take == WorkTake.Direct && happened == "turn ended") Assert.Empty(Assert.Single(step.Then.OfType<Do.Reply>()).Body);
+        if (words.Contains("helper") && happened == "turn ended" && next == "Done") Assert.Equal(words.Contains("said") ? "reviewed" : "", after!.Result);
         if (next == "Failed" && happened is "limited" or "providerFailed" or "overflow")
             Assert.Equal(happened, Assert.Single(step.Written.OfType<SessionFact.Closed>()).Failed);
         Assert.Equal((next, written), (after?.State.ToString() ?? "none", $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim()));
         if (after is not null) Assert.Equal(Enumerable.Range(1, after.Entries.Count), after.Entries.Select(e => e.N));
+    }
+
+    [Fact]
+    public void Helpers_return_once_each_in_outcome_order()
+    {
+        var children = new[] { "first", "second" }.Select(id => new Input.Returned(new(1, 1, id), new(id, id), 1)).ToArray();
+        var parent = new Session("s")
+        {
+            State = Working, Turning = true, Open = children.ToImmutableDictionary(c => c.Act,
+                c => new OpenAct(6, Intent with { Act = c.Act, Door = Session.HelperStart }, c.Close.Session)),
+        };
+        foreach (var result in new[] { children[1], children[0], children[1] })
+            foreach (var fact in Machine.On(parent, null, result).Written) parent = Session.Fold(parent, fact);
+        Assert.Equal(["second", "first"], parent.Waiting.Select(n => parent.Entries[n - 1].Act!.Id));
     }
 
     /// <summary>A fact's kind, with the turn a message went to mid-turn, the input a turn started from and how an act ended.</summary>
