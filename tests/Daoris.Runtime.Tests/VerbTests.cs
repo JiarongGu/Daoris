@@ -8,29 +8,34 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
-    sealed class RefuseTurnEnd : Rig.Recorded
+    sealed class RefuseWrite(string kind, int refusals) : Rig.Recorded
     {
-        int refusals = 2;
-
         public override void Commit(Changes changes)
         {
-            if (changes.Messages.Any(m => m.Message.Kind == TurnEnded) && refusals-- > 0) throw new IOException("cannot record turn end");
+            if (changes.Messages.Any(m => m.Message.Kind == kind) && refusals-- > 0) throw new IOException($"cannot record {kind}");
             base.Commit(changes);
         }
     }
 
-    [Fact]
-    public async Task Failure_to_record_the_failure_refuses_verbs_and_releases_the_run_and_place()
+    [Theory]
+    [InlineData(TurnEnded, 2)]
+    [InlineData(RunClosed, 1)]
+    public async Task A_life_unable_to_record_failure_or_close_after_hand_back_releases_the_attempt_and_place(string kind, int refusals)
     {
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
-        await using var rig = await Rig.Open(new RefuseTurnEnd(), Rig.Machine(), new Policy(1, Rig.Ending), [driver]);
+        var hold = new TaskCompletionSource();
+        var driver = new Scripted(Rig.Provider, hold.Task);
+        await using var rig = await Rig.Open(new RefuseWrite(kind, refusals), Rig.Machine(), new Policy(1, Rig.Ending), [driver]);
         var (id, _) = await rig.Start("first");
         await rig.Until(Rig.Written(TurnRan, id));
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
 
-        Assert.Equal(Refused, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
+        if (kind == RunClosed) hold.SetResult();
+        else Assert.Equal(Refused, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
         await rig.Until(Rig.Written(TurnStarted, next));
+        var consumer = Rig.Body(rig.Record().Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
+        await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
+        if (kind == RunClosed) Assert.Contains(rig.Record(), Rig.Became(id, SessionState.Done).Invoke);
         Assert.True(driver.Disposed.Task.IsCompleted);
         Assert.Equal(Refused, (await rig.Call(Say, id, "again")).Reply?.Message.Kind);
     }

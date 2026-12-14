@@ -265,7 +265,8 @@ public sealed class RuntimeService
             {
                 var item = await life.Next().ConfigureAwait(false);
                 try { await StepAsync(id, life, item).ConfigureAwait(false); }
-                catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException))
+                catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)
+                    && Table()[id].State is not (SessionState.Done or SessionState.Failed))
                 {
                     await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
                 }

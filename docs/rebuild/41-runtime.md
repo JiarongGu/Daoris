@@ -165,8 +165,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     with its own instructions and brief. No one writes a summary.
 
 ### Failures
-- **A step fails.** The life feeds the error back to the machine once. If that step also fails,
-  the life closes the run, gives up its place and attempts release even if the record is unavailable.
+- **A step fails.** The life feeds the error back to the machine once unless the session is already
+  done or failed. If the session has ended or that step also fails, the life closes the run,
+  gives up its place and attempts release even if the record is unavailable.
   It closes its inbox and refuses outstanding and later verbs. Recovery sees the last committed fact.
 - **The session fails.** A missing provider or driver, a refused initial prepare, an invalid first
   report or a failed call closes the session with `failed` and the reason. A refused prepare leaves
