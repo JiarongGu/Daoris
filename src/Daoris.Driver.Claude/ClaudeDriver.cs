@@ -18,7 +18,7 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
 
     readonly Card card = new("claude")
     {
-        Models = models, Seeding = Seeding.Plain, Resumes = true, MidTurn = false,
+        Models = models, Seeding = Seeding.Plain, Resumes = true, MidTurn = false, DisablesAutoCompaction = true,
         Catches = Enum.GetValues<ActClass>().ToImmutableDictionary(c => c,
             c => c is ActClass.Write or ActClass.Door ? Catch.Decided : Catch.Seen)
     };

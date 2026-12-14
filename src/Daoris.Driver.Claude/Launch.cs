@@ -18,6 +18,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
         foreach (var pair in start.Env) env[pair.Key] = pair.Value;
         ArgumentException.ThrowIfNullOrWhiteSpace(env[Home]);
         env.Remove("CLAUDE_AUTO_BACKGROUND_TASKS");
+        env["DISABLE_AUTO_COMPACT"] = "1";
         env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1";
         env["CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"] = "0";
         env["CLAUDE_CODE_DISABLE_AGENT_VIEW"] = "1";

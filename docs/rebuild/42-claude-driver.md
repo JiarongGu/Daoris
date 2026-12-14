@@ -91,9 +91,13 @@ Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flag
 - The runtime gives the agent its place. Remove `EnterWorktree`, `ExitWorktree` and
   `Agent(isolation:worktree)`. Keep the helper in that place.
 
-### Keep the runtime the only source of turns
+### Keep the runtime in charge of turns and compaction
 The launch sets these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
 
+- Apply `DISABLE_AUTO_COMPACT=1`
+  after the givens on every launch, including resume. It overrides `autoCompactEnabled` and disables
+  both automatic and idle compaction. The card declares `DisablesAutoCompaction`. The manual
+  `/compact` command remains available to the CLI. Daoris sends no commands.
 - Set `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for Bash, PowerShell, subagents and forked skills.
   Leave `CLAUDE_AUTO_BACKGROUND_TASKS` unset and set `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` for
   background sessions. Set [`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`](https://code.claude.com/docs/en/agent-teams)
@@ -248,7 +252,8 @@ reports `Malformed` and ends the run once, with no further routing.
 The shared protocol lists clear, plan exit, fresh session and onboarding resets
 (`sdk.d.ts:6058–6069`). [Only clear and its aliases reset a query](https://code.claude.com/docs/en/agent-sdk/typescript#sdkconversationresetmessage).
 Daoris sends no commands. A `conversation_reset` breaks the launch and ends coverage on
-the old mark. Automatic compaction keeps the conversation.
+the old mark. The codec still reports a top-level `compact_boundary` as `ProviderCompacted`
+if one arrives, including in replay.
 
 ### Delivery and results
 For a repeated message UUID the envelope and earlier blocks must agree before added blocks

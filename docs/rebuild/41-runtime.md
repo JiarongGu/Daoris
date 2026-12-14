@@ -393,8 +393,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   3. Summarise the oldest unpinned span in a one-turn run that reports its cast.
 
   Pinned entries, open questions, open acts, cut-off notes and the last turns are never touched. Nothing leaves the
-  record, since compaction changes only spans. A driver turns the provider's own compaction off, or says on its card
-  that it cannot.
+  record, since compaction changes only spans.
 - **Passing to a provider.** `RunStart.Doors` carries the offered doors beside either seed.
   A native driver translates `RunStart.Window` to the provider's own turns. A result or cut-off
   names its `ActId`. The fold joins the intent's class, door and input to either entry.
@@ -485,7 +484,8 @@ A driver translates and decides nothing. It holds no session state. There is one
 **The card.** It holds the provider, its models with their windows in tokens, how to seed a run, whether it
 takes a resume mark, whether a message can be taken mid-turn and whether the provider is restrictable.
 The contract checks the refusal reason sent to the provider for every decided class.
-Efforts and control of the provider's own compaction join as their slices need them. For each act class
+Every card declares `DisablesAutoCompaction`. A driver turns automatic compaction off at launch
+or sets this to false when it cannot. Efforts are planned. For each act class
 (`read`, `write`, `run`, `fetch`, `door`, `helper`, `other`), the card says how far it is caught.
 - `Decided` waits for Daoris to decide.
 - `Seen` is reported and cannot be held.
