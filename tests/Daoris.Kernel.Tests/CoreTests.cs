@@ -85,7 +85,7 @@ public sealed class CoreTests
         b.Policy(Rule(Effect.Allow, Kinds.Withdraw), Rule(Effect.Ask, note.Kind));
         b.Pass(TimeSpan.FromHours(1));
         Assert.Contains(timer.Seq, b.S.Held.Keys);
-        Assert.NotNull(b.Step(new Command.Send(sender, note, Call: true)).Answered);
+        Assert.Equal(timer.Seq, b.Step(new Command.Send(b.Tester, note, Call: true)).Answered?.Seq);
         Assert.Equal(Verdict.Admitted, b.Send(sender, Verb(Kinds.Withdraw, new { seq = timer.Seq })).Verdict);
         b.WithRecord(store => Assert.Equal(Kinds.Released, store.Ending(timer.Seq)?.Word));
     }

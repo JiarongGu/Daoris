@@ -67,9 +67,11 @@ and nothing is sent. Disposing it after `CommitAsync()` starts leaves its calls 
 A key is unique across the record, even after the sender's run ends. The writer looks it up by index
 as needed. At open, a waiting message needs only a flag saying whether its key still awaits an ending.
 The writer also sees keys used earlier in the batch. Undo releases those keys except the key of a
-refusal the record keeps. The gate judges each resend as a send by the consumer sending it now.
-A denial returns its reason and sequence zero. Otherwise the first send's sequence and verdict stand.
-Neither path appends. The record has one current shape (D2). A change of shape requires a fresh
+refusal the record keeps. On a resend the gate judges the first message's stored kind, subject, `About`
+and attributes as sent by the consumer sending it now. Only an allow returns the first send's sequence
+and verdict. A resend appends nothing, so it cannot wait on an ask. A denial or an ask returns a refusal
+with its reason and sequence zero. The consumer can send a new message under a new key.
+The record has one current shape (D2). A change of shape requires a fresh
 record. Running an older build over it is unsupported.
 
 Closing a request records one ending in `endings`, keyed by the request's sequence. Its decisions can

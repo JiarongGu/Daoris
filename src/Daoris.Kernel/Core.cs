@@ -61,7 +61,7 @@ public sealed class State
     /// <summary>The waiting messages a live object goes beside, so each is checked again for its one possible reader when it is admitted: in memory only, as the
     /// objects are, and kept by the loop as it was before a batch the record refuses.</summary>
     public ImmutableHashSet<long> Beside { get; set; } = [];
-    internal ImmutableDictionary<string, Sent> Keys { get; set; } = ImmutableDictionary<string, Sent>.Empty;
+    internal ImmutableDictionary<string, (Stored First, Sent Result)> Keys { get; set; } = ImmutableDictionary<string, (Stored, Sent)>.Empty;
 
     internal State Snapshot() => (State)MemberwiseClone();   // every collection, including the sets of approvals, is immutable
 
@@ -213,8 +213,13 @@ public static partial class Core
         if (m.Key is { } key && s.Keys.TryGetValue(key, out var earlier))
         {
             if (Shape(m, now, resend: true) is { } error) return new Sent(0, Verdict.Denied, error);
-            var decision = Judge(s, new Stored(earlier.Seq, from, now, m), now);
-            return decision.Judged == Judged.Denied ? new Sent(0, Verdict.Denied, Why(decision)) : earlier;
+            var decision = Judge(s, earlier.First with { From = from }, now);
+            return decision.Judged switch
+            {
+                Judged.Allowed => earlier.Result,
+                Judged.Asked => new Sent(0, Verdict.Denied, "A resend cannot wait for approval. Send a new message with a new key."),
+                _ => new Sent(0, Verdict.Denied, Why(decision)),
+            };
         }
         var wrong = Shape(m, now);
         // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record
@@ -225,7 +230,7 @@ public static partial class Core
 
     static Sent Remember(State s, Stored st, Sent sent)
     {
-        if (st.Message.Key is { } key) s.Keys = s.Keys.Add(key, sent);
+        if (st.Message.Key is { } key) s.Keys = s.Keys.Add(key, (st, sent));
         return sent;
     }
 

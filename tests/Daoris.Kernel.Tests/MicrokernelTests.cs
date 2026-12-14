@@ -212,7 +212,12 @@ public sealed class MicrokernelTests
         var first = await call.WaitAsync(Patience.Token);
         Assert.Equal(word, first.Word);
         if (word == Kinds.Released) Assert.NotNull(first.Made);
-        Assert.Equal(first, await sender.CallAsync(message).WaitAsync(Patience.Token));
+        var last = store.Load().LastSeq;
+        var asked = await sender.CallAsync(message).WaitAsync(Patience.Token);
+        Assert.Equal((0L, Kinds.Refused), (asked.Seq, asked.Word));
+        Assert.Contains("new key", asked.Reason);
+        Assert.Equal(first, await tester.CallAsync(message).WaitAsync(Patience.Token));
+        Assert.Equal(last, store.Load().LastSeq);
     }
 
     [Fact]
@@ -262,19 +267,22 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_denied_resend_gets_the_gate_reason_instead_of_the_keyed_answer()
+    public async Task A_resend_under_an_allowed_kind_is_judged_on_the_recorded_message_for_this_sender()
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var (tester, maker, other) = await Callers(kernel);
-        var request = Act(other.Consumer) with { Key = "question" };
+        var request = Act(other.Consumer) with { Key = "question", Attrs = Attrs.None.With("target", "live") };
         var call = maker.CallAsync(request);
         await other.Acknowledge((await Next(other)).Receipt, Answered()).WaitAsync(Patience.Token);
         var first = await call.WaitAsync(Patience.Token);
-        await Register(tester, Rule(Effect.Deny, request.Kind, new Test("msg.sender", Op.Eq, Value.Of(other.Consumer))));
+        await Register(tester, Rule(Effect.Deny, request.Kind, new Test("msg.sender", Op.Eq, Value.Of(other.Consumer)),
+            new Test("msg.subject", Op.Eq, Value.Of(request.Subject)), new Test("msg.about", Op.Eq, Value.Of(other.Consumer)),
+            new Test("msg.target", Op.Eq, Value.Of("live"))));
         var denied = await other.SendAsync(request with { Key = null }).WaitAsync(Patience.Token);
-        var answer = await other.CallAsync(request).WaitAsync(Patience.Token);
-        Assert.Equal((Kinds.Refused, denied.Reason, null), (answer.Word, answer.Reason, answer.Reply));
+        var disguise = Broadcast("done@1", "other") with { Key = request.Key };
+        var answer = await other.CallAsync(disguise).WaitAsync(Patience.Token);
+        Assert.Equal(new Answer(0, null, Kinds.Refused, denied.Reason, null), answer);
         Assert.Equal(first.Reply!.Seq, (await maker.CallAsync(request).WaitAsync(Patience.Token)).Reply?.Seq);
         Assert.Equal(denied.Seq, store.Load().LastSeq);
     }
@@ -289,7 +297,7 @@ public sealed class MicrokernelTests
         var fact = Broadcast("fact@1") with { Key = "fact" };
         using var unit = tester.BeginUnit();
         unit.Send(fact);
-        unit.Send(fact, other);
+        unit.Send(Broadcast("done@1") with { Key = fact.Key }, other);
         var results = await unit.CommitAsync().WaitAsync(Patience.Token);
         Assert.Equal([Verdict.Undone, Verdict.Denied], results.Select(r => r.Verdict));
         Assert.Null(store.Find(fact.Key!));

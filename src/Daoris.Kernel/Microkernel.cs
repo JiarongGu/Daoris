@@ -171,7 +171,10 @@ public sealed class Microkernel : IAsyncDisposable
         Outcome Step(Command command, IDisposable? attachment = null)
         {
             if (command is Command.Send { Message.Key: { } key } && !state.Keys.ContainsKey(key) && store.Find(key) is { } first)
-                state.Keys = state.Keys.Add(key, first);
+            {
+                var original = store.Get(first.Seq) ?? throw new InvalidOperationException($"missing keyed message {first.Seq}");
+                state.Keys = state.Keys.Add(key, (original, first));
+            }
             var last = state.LastSeq;
             var outcome = Core.Step(state, command, now);
             changes.Add(outcome.Changes);
