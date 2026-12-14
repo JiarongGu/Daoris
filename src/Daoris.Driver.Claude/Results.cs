@@ -58,11 +58,16 @@ public sealed partial class Codec
         if (result.TryGetProperty("usage", out var usage))
             reports.Add(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
         if (end.Reason == "limited" && !state.Limited) reports.Add(new LimitHit());
+        foreach (var (id, use) in state.Open.OrderBy(pair => pair.Value.Order))
+        {
+            ReportUnasked(id, use);
+            Release(use.PermissionId, id);
+            Release(use.CallId, id);
+        }
         reports.Add(end);
         state = state with
         {
-            Turn = null, Evidence = null, Limited = false, Open = state.Open.Clear(), Completed = [],
-            Pending = state.Pending.RemoveRange(state.Pending.Where(p => p.Value.ToolUseId != null).Select(p => p.Key))
+            Turn = null, Evidence = null, Limited = false, Open = state.Open.Clear(), Completed = []
         };
     }
 

@@ -94,6 +94,11 @@ public class CodecTests
         const string ask = """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_use_id":"a","tool_name":"Write","input":{"file_path":"note"}}}""";
         const string results = """{"type":"user","uuid":"done","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"found"},{"type":"tool_result","tool_use_id":"a","content":"written"}]}}""";
         var write = new ActProposed(A, ActClass.Write, null, """{"file_path":"note"}""");
+        yield return ("unasked before interrupt", Running, [
+            new(Tool, uses),
+            new(Types + "1982-1986", """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"aborted_tools"}""",
+                write, new ActProposed(B, ActClass.Read, null, "{}"), new TurnEnded("interrupted"))
+        ]);
         yield return ("held and seen", Running, [
             new(Tool, uses) { Check = read => Assert.False(read.State.Open["b"].Held) },
             new(Ask, ask, write) { Check = read => Assert.True(read.State.Open["a"].Held) },
@@ -105,7 +110,8 @@ public class CodecTests
             new(Inferred + Ask, ask, write),
             new(Inferred + Tool, uses),
             new(Query + "714", """{"type":"control_cancel_request","request_id":"q"}""") { Check = read => Assert.Empty(read.State.Pending) },
-            new(Types + "1982", """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"aborted_tools"}""", new TurnEnded("interrupted"))
+            new(Types + "1982", """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"aborted_tools"}""",
+                new ActProposed(B, ActClass.Read, null, "{}"), new TurnEnded("interrupted"))
                 { Check = read => Assert.Empty(read.State.Open) }
         ]);
         yield return ("cancel and reuse", Running, [

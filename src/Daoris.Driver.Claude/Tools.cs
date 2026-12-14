@@ -34,7 +34,7 @@ public sealed partial class Codec
     ToolUse Match(string id, string name, JsonElement input)
     {
         if (input.ValueKind != JsonValueKind.Object || state.Completed.Contains(id)) throw new JsonException();
-        if (!state.Open.TryGetValue(id, out var use)) return new(name, input);
+        if (!state.Open.TryGetValue(id, out var use)) return new(name, input) { Order = state.Open.Count + state.Completed.Count };
         if (use.Name != name) throw new JsonException();
         return use;
     }
@@ -57,6 +57,13 @@ public sealed partial class Codec
         reports.Add(new ActProposed(Act(id), ActClass.Door, door, state.Doors[door].ReadInput(input)));
     }
 
+    void ReportUnasked(string id, ToolUse use)
+    {
+        var of = Classify(use.Name);
+        if (use.Asked || of == ActClass.Door) return;
+        reports.Add(new ActProposed(Act(id), of, null, use.Input.GetRawText()));
+    }
+
     void Complete(JsonElement block, string? parent)
     {
         var id = block.Name("tool_use_id");
@@ -70,8 +77,7 @@ public sealed partial class Codec
         if (use.Refused && error == false) throw new JsonException();
         if (of != ActClass.Door && !use.Refused)
         {
-            var act = Act(id);
-            if (!use.Asked) reports.Add(new ActProposed(act, of, null, use.Input.GetRawText()));
+            ReportUnasked(id, use);
             var result = block.TryGetProperty("content", out var content) ? content.ValueKind switch
             {
                 JsonValueKind.String => content.GetString()!,
@@ -79,7 +85,7 @@ public sealed partial class Codec
                 JsonValueKind.Null => "",
                 _ => throw new JsonException()
             } : "";
-            reports.Add(new ActDone(act, result));
+            reports.Add(new ActDone(Act(id), result));
         }
         Release(use.PermissionId, id);
         Release(use.CallId, id);

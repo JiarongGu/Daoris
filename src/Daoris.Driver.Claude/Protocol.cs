@@ -11,6 +11,7 @@ public sealed record Request(string Id, RequestKind Kind = RequestKind.Unsupport
 public sealed record Reply(string RequestId, JsonElement Body, string? Error);
 public sealed record ToolUse(string Name, JsonElement Input)
 {
+    internal int Order { get; init; }
     public JsonElement? ObservedInput { get; init; }
     public string? Parent { get; init; }
     public string? AgentId { get; init; }
