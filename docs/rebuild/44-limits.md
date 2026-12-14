@@ -29,7 +29,7 @@ The runtime holds no credentials.
 }
 ```
 
-The runtime sends the requested cast and `except`, a list of spent account names, to
+The runtime sends the requested cast and an optional `except` list of account names to
 `config.session.prepare@1` and `config.explain@1`. A requested cast replaces the role's whole choice of provider, model,
 effort and account. [Configuration](39-configuration.md) resolves that choice before opening the
 attempt's consumer. It walks the provider's list in the person's order, skipping disabled accounts
@@ -49,11 +49,12 @@ name, ignoring case as the launch environment does. For [Claude](42-claude-drive
 the launch and transcript lookup use the same `CLAUDE_CONFIG_DIR`. The run records its
 effective cast and `turn.ran` still records the driver's evidence of what ran.
 
-Configuration resolves helper and summary casts too. On the attempt's provider they keep its
-account and home even when the model or effort changes. Naming that account pins it for the
-helper. Configuration refuses a cast that names another account on that same provider.
+Configuration resolves helper and summary casts too. On the attempt's provider they start on
+its account and home even when the model or effort changes. Naming that account pins it for the
+helper. Configuration refuses a different account on that provider at start. A helper's own
+limit policy can later move it without changing its parent's account.
 On a different provider a cast may pin one of that provider's accounts. Configuration walks
-that provider's list with the runtime's exclusions, honours the pin if present and
+that provider's list, honours the pin if present and
 applies the selected account's environment over ordinary settings.
 
 ## What to do at a limit
@@ -115,8 +116,9 @@ work, wait or queues releases the consumer the wait kept.
 
 ## Moving and measuring (10c)
 
-The runtime checks each candidate with explain, excluding spent accounts for its provider
-and model. Configuration keeps no usage state. With no eligible account the policy goes on.
+Only the `account` and `agent` steps of `onLimit` exclude spent accounts when checking a
+candidate's provider and model with explain. Ordinary starts, retries and recovery send no
+exclusions. Configuration keeps no usage state. With no eligible account the policy goes on.
 When all are spent, a wait uses the earliest reset among the choices the policy tried.
 If another cast resets first, the wait keeps it in `onReset` and accepting the timer commits
 the move with the reset entry.

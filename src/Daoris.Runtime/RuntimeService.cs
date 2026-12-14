@@ -475,7 +475,7 @@ public sealed partial class RuntimeService
         var given = attempt.Given;
         if (session.Selected is { } selected)
         {
-            var choice = await ExplainAsync(session, selected.Cast, session.Moving?.Except ?? [], opening).ConfigureAwait(false);
+            var choice = await ExplainAsync(session, selected.Cast, session.Moving?.Except, opening).ConfigureAwait(false);
             given = given with { Cast = choice.Cast, Env = choice.Env, Pinned = selected.Pinned, Refusal = choice.Refusal };
         }
         else given = await given.ForRunAsync(asked, ExplainCast(session, opening)).ConfigureAwait(false);
@@ -515,10 +515,9 @@ public sealed partial class RuntimeService
         }
         else
         {
-            var except = session.Moving?.Except ?? await ExclusionsAsync(session, life.Token).ConfigureAwait(false);
             var selected = session.Selected;
             var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
-                except, reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
+                session.Moving?.Except, reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
             {
                 if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
@@ -594,7 +593,7 @@ public sealed partial class RuntimeService
     }
 
     Func<Cast, Task<Answer>> ExplainCast(Session session, CancellationToken stopped) =>
-        cast => Configured(ConfigurationService.Explain, session.Id, session.Attempt, session.Role, session.Place, stopped, cast, SpentNames(cast, clock.GetUtcNow()));
+        cast => Configured(ConfigurationService.Explain, session.Id, session.Attempt, session.Role, session.Place, stopped, cast);
 
     /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>
     Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default, Cast? cast = null,

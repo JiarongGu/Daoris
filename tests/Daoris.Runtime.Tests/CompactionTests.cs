@@ -36,7 +36,7 @@ public sealed class CompactionTests
     [Theory]
     [InlineData(Rig.Provider, "day", "/day", null)]
     [InlineData("second", "night", null, "/night")]
-    [InlineData("second", "night", null, "/night", true)]
+    [InlineData("second", "off", null, null, true)]
     [InlineData(null, "spare", null, null)]
     public async Task A_summary_uses_its_providers_home_and_records_the_account_or_refuses_a_different_pin(
         string? provider, string account, string? work, string? other, bool spent = false)

@@ -16,22 +16,12 @@ public sealed partial class RuntimeService
                 yield return new(account, reset);
     }
 
-    IEnumerable<string> SpentNames(Cast cast, DateTimeOffset now) => Excluded(Effective(cast), now).Select(a => a.Account).OfType<string>();
-
-    async Task<Given> ExplainAsync(Session s, Cast? cast, IEnumerable<string> except, CancellationToken ct)
+    async Task<Given> ExplainAsync(Session s, Cast cast, IEnumerable<string>? except, CancellationToken ct)
     {
         var answer = await Configured(ConfigurationService.Explain, s.Id, s.Attempt, s.Role, s.Place, ct, cast, except).ConfigureAwait(false);
         if (answer.Reply?.Message is { Kind: ConfigurationService.Explained } reply) return Given.FromBody(reply.Body);
         ct.ThrowIfCancellationRequested();
         throw new InvalidOperationException(answer.Reply?.Message.Text ?? Machine.Why(answer));
-    }
-
-    async Task<ImmutableArray<string>> ExclusionsAsync(Session s, CancellationToken ct)
-    {
-        var now = clock.GetUtcNow();
-        if (s.Wait is not null || !Accounts.Values.Any(a => a.Limit?.Next > now || a.Families.Values.Any(f => f.Next > now))) return [];
-        var cast = s.Asked ?? (await ExplainAsync(s, null, [], ct).ConfigureAwait(false)).Cast;
-        return [.. SpentNames(cast, now)];
     }
 
     static IEnumerable<(Cast Cast, LimitStep Why)> Candidates(Given given, Cast current, ImmutableArray<LimitStep> steps)

@@ -100,7 +100,7 @@ public sealed class WaitTests
     [InlineData(true, false)]
     [InlineData(false, false)]
     [InlineData(true, true)]
-    public async Task A_spent_account_is_skipped_across_sessions_until_its_reset_and_the_earliest_reset_wakes_the_right_account(bool firstResetsFirst, bool waitOnly)
+    public async Task A_new_session_can_start_on_a_spent_account_and_the_earliest_reset_wakes_the_right_account(bool firstResetsFirst, bool waitOnly)
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var (id, _) = await rig.Start("build");
@@ -109,16 +109,14 @@ public sealed class WaitTests
         Limit(builder, firstResetsFirst ? early : early.AddHours(1));
         await Decision(rig, id, Moved);
         await rig.Ran(id, 2);
-        var spare = builder.Current;
-        var (other, _) = await rig.Start("other");
-        await rig.Ran(other, 1);
-        Assert.Equal("spare", builder.Starts.Last().Cast.Account);
-        builder.Current.Report(new Report.TurnEnded("yielded"));
-        await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
-        spare.Report(new Report.LimitHit(Resets: firstResetsFirst ? early.AddHours(1) : early));
-        spare.Report(new Report.TurnEnded("limited"));
+        Limit(builder, firstResetsFirst ? early.AddHours(1) : early);
         var wait = Rig.Body(await Decision(rig, id, Waiting, rig.Record().Single(Rig.Written(Moved, id)).Seq));
         Assert.Equal(early, wait["until"]!.GetValue<DateTimeOffset>());
+        var (other, _) = await rig.Start("other");
+        await rig.Ran(other, 1);
+        Assert.Equal("day", builder.Starts.Last().Cast.Account);
+        builder.Current.Report(new Report.TurnEnded("yielded"));
+        await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
         await using var again = firstResetsFirst ? null : await rig.Restart();
         var active = again ?? rig;
         if (again is not null) await again.Until(Rig.Written(Opened, id));

@@ -78,7 +78,7 @@ time for a long seed after a minute of handshake without holding a place indefin
   sequence number. A denied fact refuses the start. A lapsed take or withdrawn request leaves
   no session to prepare.
 - **Prepare.** For a session without a parent the runtime asks configuration for the next attempt,
-  beginning at 1, with its role, place, requested cast and `except` naming spent accounts.
+  beginning at 1, with its role, place, requested cast and any exclusions recorded by a [move](44-limits.md#moving-and-measuring-10c).
   It reads the reply with `Given.FromBody`. A helper opens
   under its parent's current attempt as described below. The kinds and givens still live in
   configuration pending the protocol split in note 39. `session.opened` records the attempt,
