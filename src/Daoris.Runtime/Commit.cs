@@ -86,10 +86,9 @@ public sealed partial class RuntimeService
                         unit.Send(new Message(WorkReady, s.Id) { About = agent!.Consumer });
                         break;
                     case Do.Publish p:
-                        var index = Array.FindIndex(facts, f => f is SessionFact.ActIntended i && i.Act == p.Act);
-                        var act = Publication((SessionFact.ActIntended)facts[index]);
-                        var call = unit.Call(act, agent, index, act.Request ? life.Token : life.Current!.Token);
-                        calls.Add(call.Index, (p, call.Answer, a => new Input.Published(p.Act, a)));
+                        var act = Publication(p.Intent);
+                        var call = unit.Call(act, agent, p.Index, act.Request ? life.Token : life.Current!.Token);
+                        calls.Add(call.Index, (p, call.Answer, a => new Input.Published(p.Intent.Act, a, p.Index is null)));
                         break;
                     case Do.Send q:
                         var request = unit.Call(q.Route.Request, agent, cancel: life.Token);
@@ -110,7 +109,7 @@ public sealed partial class RuntimeService
             {
                 var answer = await failed.Answer.ConfigureAwait(false);
                 step = step.Resolved(s, failed.Action, failed.Read(answer));
-                if (failed.Action is Do.Publish) re = answer.Seq;
+                if (failed.Action is Do.Publish { Index: not null }) re = answer.Seq;
                 continue;
             }
             if (refused < 0 ? answering : refused == verb) life.Answered()!.Renewal.Dispose();

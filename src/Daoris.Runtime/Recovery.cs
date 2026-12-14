@@ -25,7 +25,7 @@ public static partial class Machine
 
         if (s.State is Working or Acting && (s.Summarising || !s.Turning && s.Cuts == 0 && HandBack(s) is null))
             Add(new SessionFact.Became(s.Id, s.Close is { } end ? end.Fact.Failed is null ? Done : Failed : s.Waiting.IsEmpty ? WaitingOnPerson : Starting));
-        foreach (var fact in Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"), doors: true)) Add(fact);
+        foreach (var fact in Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"))) Add(fact);
         if (HandBack(s) is { } close)
         {
             Add(close);
@@ -34,9 +34,8 @@ public static partial class Machine
         else if (s.TakenQuestion.HasValue && s.State is not (Stopped or Done or Failed))
             Add(new SessionFact.Became(s.Id, WaitingOnPerson));
 
-        if (s.State is Stopped or Done or Failed || s.Listening && !s.NeedsConsumer && !s.Busy)
-            return new(written.ToImmutable(), []);
-        if ((s.State is Working or Acting || s.Cuts > 0) && !s.Continuing) Add(Continue(s));
+        if (!s.Busy && (s.Inactive || s.Listening && !s.NeedsConsumer)) return new(written.ToImmutable(), []);
+        if (!s.Inactive && (s.State is Working or Acting || s.Cuts > 0) && !s.Continuing) Add(Continue(s));
         return new(written.ToImmutable(), [Prepare(s)]);
     }
 }

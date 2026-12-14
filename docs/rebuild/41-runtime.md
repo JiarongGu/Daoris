@@ -147,7 +147,7 @@ facts. Each `act.intent` names the class, door where applicable, input and how t
 A working session with an open act is acting until the last one settles or returns a helper id.
 The fold keeps each intent with its sequence number until outcome or cut-off.
 
-- **Decided.** Only a running turn publishes through its consumer. The call commits with the intent,
+- **Decided.** Only a running turn proposes a new act. The consumer's call commits with the intent,
   with `re` naming the intent and a key made from the session and `ActId`.
   A door's service takes `act.<door>@1`. The provider's own `act.own.<class>@1` has no taker.
   Permission to publish it lets the driver proceed. Configuration can hold a class through
@@ -365,10 +365,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   - Recovery starts from the committed session. Opening and initial entries, a turn end and
     its state change, and failure and close each commit together. There is no per-fact write,
     partial failure to finish or unanswered start to close. Only the current record shape is read (D2).
-  - Recovery cuts off unsettled provider acts. For a service door the next consumer first calls
-    with the original key. A recorded reply supplies the outcome before the next run opens.
-    Without a reply the act gets a cut-off. Neither path dispatches the effect again.
-    The runtime's own doors without a recorded outcome or child get a cut-off.
+  - Recovery cuts off unsettled provider acts. At prepare the new consumer publishes each
+    open door without a child by its original key, even for a stopped or ended session.
+    A recorded reply goes through ordinary settlement before admission. A call that ends
+    without a reply leaves a cut-off. Cancelling recovery leaves the act open for restart.
+    The last settlement can close a helper or release the consumer without opening a run.
     A recorded start with no opening or close prepares attempt 1.
     Working and acting sessions normally prepare attempt n+1 with `continue`. A second crash before
     `turn.started` leaves that input waiting once. Starting and queued sessions keep their input.
@@ -384,8 +385,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     The fold keeps each close and its sequence. Replay supplies missing outcomes to still-open
     acts from descendants up to parents, in close order among siblings. Once the outcome is on
     record, only the queued input remains to deliver. If the parent act already ended,
-    recovery closes any child left without a recorded close. A start intent with no recorded child
-    follows ordinary cut-off, since no session can supply its outcome.
+    recovery closes any child left without a recorded close.
   - **Questions survive by id.** A waiting session that served queues or has open questions or helpers
     prepares a new consumer without reserving a place or launching a driver. Other idle
     sessions prepare on the next message or direct question. When there is a `session.asked`,

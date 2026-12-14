@@ -190,6 +190,31 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task The_last_recovered_door_closes_and_releases_a_yielded_helper()
+    {
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        var door = await rig.Build(child, helper);
+        child.Current.Report(new Report.TurnEnded("yielded"));
+        await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
+        rig.Store.Wrote = m => { if (m.Message.Kind == Done) _ = rig.DropRuntime(); };
+        await rig.Window.Acknowledge(door.Receipt, new Message(Done, helper) { Text = "built" });
+        await rig.RuntimeEnded;
+
+        await using var again = await rig.Restart();
+        await Ran(again, id, 2);
+        var record = again.Record();
+        var opened = record.Last(Rig.Written(Opened, helper));
+        Assert.True(opened.Seq < record.Single(Rig.Written(Closed, helper)).Seq);
+        var consumer = Value.Of(Rig.Body(opened)["consumer"]!.GetValue<long>());
+        bool Released(Stored m) => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == consumer;
+        if (!record.Any(Released)) await again.Until(Released);
+        Assert.Single(child.Starts);
+    }
+
+    [Fact]
     public async Task A_life_lost_before_it_can_record_a_close_still_returns_the_failure_to_its_parent()
     {
         var parent = Held();

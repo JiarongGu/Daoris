@@ -6,10 +6,7 @@ namespace Daoris.Runtime;
 /// <summary>A session waiting on input may still hold a run or be parked (note 41).</summary>
 public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, Done, Failed, Stopped }
 
-public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent, string? Child = null)
-{
-    internal bool External => Intent.Caught == Catch.Decided && Intent.Door is not (null or Session.Ask or Session.HelperStart or Session.HandBack);
-}
+public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent, string? Child = null);
 
 /// <summary>A session as the fold of the facts written about it: its attempt and consumer, its role, its place and the cast
 /// its start asked, its state and why, whether a run of it is resident, each opening, its entries and those waiting as a turn's input,
@@ -25,6 +22,7 @@ public sealed record Session(string Id)
     internal long RequestedAt { get; init; }
     internal (SessionFact.Closed Fact, long Seq)? Close { get; init; }
     internal bool Ended => Close is not null || State is SessionState.Done or SessionState.Failed;
+    internal bool Inactive => Ended || State == SessionState.Stopped;
     public int Attempt { get; init; }
     public long Consumer { get; init; }
     internal bool Serves { get; init; }
@@ -84,7 +82,7 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.Entries.Count + 1, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
-        ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = null, Cuts = 0 },
+        ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = s.Close?.Fact.Result, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),

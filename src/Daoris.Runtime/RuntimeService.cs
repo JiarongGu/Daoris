@@ -156,8 +156,8 @@ public sealed partial class RuntimeService
             var step = Machine.Recover(table[id]);
             await WriteAsync(step, null).ConfigureAwait(false);
             var s = table[id];
-            if (s.State is SessionState.Done or SessionState.Failed) continue;
-            if (Machine.RecoverParent(s, table) is { } end)
+            if (s.Ended && !s.Busy) continue;
+            if (!s.Ended && Machine.RecoverParent(s, table) is { } end)
                 await WriteAsync(Machine.On(s, null, end), null).ConfigureAwait(false);
             else recovered.Add((id, step.Then));
         }
@@ -170,7 +170,7 @@ public sealed partial class RuntimeService
         foreach (var (id, actions) in recovered.OrderBy(pair => table[pair.Id].QueuedAt))
         {
             var life = living[id] = new Life(stop.Token, actions);
-            if (!table[id].Listening && actions.Any(action => action is Do.Prepare)) admission.Reserve(life);
+            if (!table[id].Inactive && !table[id].Listening && actions.Any(action => action is Do.Prepare)) admission.Reserve(life);
         }
     }
 
@@ -309,9 +309,10 @@ public sealed partial class RuntimeService
         string? failure = null;
         try
         {
-            while (Table()[id] is not { Ended: true, HasChildren: false } || life.Agent is not null)
+            do
             {
                 var item = await life.Next().ConfigureAwait(false);
+                life.Token.ThrowIfCancellationRequested();
                 try
                 {
                     await StepAsync(id, life, item).ConfigureAwait(false);
@@ -321,7 +322,7 @@ public sealed partial class RuntimeService
                 {
                     await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
                 }
-            }
+            } while (Table()[id] is not { Ended: true, HasChildren: false } || life.Agent is not null);
         }
         catch (Exception e)
         {
@@ -564,15 +565,6 @@ public sealed partial class RuntimeService
         life.Given = given with { Cast = p.Asked ?? given.Cast };
         life.Provider = Provider(life.Given.Cast);
         life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, life.Given, policy) : null;
-        foreach (var open in Table()[id].Open.Values.Where(o => o.External).OrderBy(o => o.Seq))
-        {
-            var answer = await agent.CallAsync(Publication(open.Intent), cancel: life.Token).ConfigureAwait(false);
-            var act = open.Intent.Act;
-            var session = Table()[id];
-            var outcome = answer.Reply is null ? new Machine.Step([Machine.Cut(session, act)], [])
-                : Machine.On(session, null, new Input.Published(act, answer));
-            await WriteAsync(outcome, answer.Seq).ConfigureAwait(false);
-        }
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }

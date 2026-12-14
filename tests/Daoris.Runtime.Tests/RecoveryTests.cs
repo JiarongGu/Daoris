@@ -11,6 +11,33 @@ public sealed class RecoveryTests
     static readonly Policy Policy = new(4, Rig.Ending, Retries: 2);
 
     [Theory]
+    [InlineData(SessionState.Stopped)]
+    [InlineData(SessionState.Failed)]
+    public async Task Recovery_settles_a_recorded_door_reply_even_when_no_run_will_resume(SessionState state)
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var first = await Rig.Open(Policy with { Retries = 0 }, driver);
+        var (id, _) = await first.Start("build");
+        var door = await first.Build(driver, id);
+        if (state == SessionState.Stopped) await first.Call(Stop, id);
+        else driver.Current.Report(new Report.RunEnded("failed"));
+        await first.Until(Rig.Became(id, state));
+        first.Store.Wrote = m => { if (m.Message.Kind == Done) _ = first.DropRuntime(); };
+        await first.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
+        await first.RuntimeEnded;
+
+        var settled = new TaskCompletionSource<Stored>(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.Store.Wrote = m => { if (m.Message.Kind is ActOutcome or ActCutOff) settled.TrySetResult(m); };
+        await using var again = await first.Restart();
+        var outcome = await settled.Task.WaitAsync(Patience.Token);
+        Assert.Equal((ActOutcome, door.Message.Seq), (outcome.Message.Kind, outcome.Message.Re));
+        Assert.Equal("built", Rig.Body(outcome)["result"]!["text"]!.GetValue<string>());
+        await again.Stop();
+        Assert.Single(driver.Starts);
+        Assert.True(Rig.Became(id, state)(again.Record().Last(Rig.Written(Became, id))));
+    }
+
+    [Theory]
     [InlineData(Done)]
     [InlineData(ActOutcome)]
     public async Task A_warm_restart_on_either_side_of_the_outcome_write_includes_the_door_result_once(string crash)

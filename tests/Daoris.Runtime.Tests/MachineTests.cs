@@ -169,7 +169,7 @@ public sealed class MachineTests
     [InlineData("Stopped holding-stop", "run closed", "Stopped", "run.closed / release answer")]
     [InlineData("Done", "run closed", "Done", "run.closed / release")]
     [InlineData("WaitingOnPerson", "run closed", "Failed", "run.closed session.closed session.state / close release")]
-    [InlineData("Acting o-open a-open", "lost", "Acting", "turn.ended run.closed act.cutoff act.cutoff context.entry / prepare:2")]
+    [InlineData("Acting o-open a-open", "lost", "Acting", "turn.ended run.closed act.cutoff context.entry / prepare:2")]
     [InlineData("Stopped turning holding-stop", "died", "Stopped", "turn.ended run.closed / close release answer")]
     [InlineData("Working between", "fold ends at yield", "WaitingOnPerson", "session.state run.closed /")]
     [InlineData("Acting o-open a-open", "died", "Starting", "turn.ended run.closed act.cutoff session.state / close leave backoff:1,1")]
