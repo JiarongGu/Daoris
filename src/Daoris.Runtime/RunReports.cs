@@ -12,7 +12,7 @@ static class RunReports
             Exception error => new Input.Failed(error.Message),
             Life.Due due => new Input.Overdue(session.EndTurn("interrupted") with { Turn = due.Turn }),
             Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
-            Report.RunEnded end => new Input.Died(Closed(opening, end), retries),
+            Report.RunEnded end => new Input.Died(Closed(opening, end), retries, sent.From.Closing),
             Report.Text or Report.Thought or Report.ActDone => sent.What,
             Report report => Fact(session, card, opening.Run, report),
             _ => throw new InvalidOperationException($"{sent.What} is no input from a run"),

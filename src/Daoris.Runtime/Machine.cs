@@ -28,7 +28,7 @@ public abstract record Input
     public sealed record Shutdown : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
     public sealed record FromRun(int Run, object What) : Input;
-    public sealed record Died(SessionFact.RunClosed Closed, int Retries) : Input;
+    public sealed record Died(SessionFact.RunClosed Closed, int Retries, bool Closing = false) : Input;
     public sealed record Retry(int Attempt, int Run) : Input;
     public sealed record Park(int Run, int Turn) : Input;
     public sealed record Wake(string? Kind = null, string Text = "") : Input;
@@ -90,7 +90,7 @@ public static class Machine
         ({ } at, SessionFact last) => Recover(at, last),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
         ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
-            ? new([new SessionFact.RunClosed(at.Id, at.Run, "parked")], [new Do.Close(), new Do.Leave()]) : Nothing,
+            ? new([], [new Do.Close(DropReports: false)]) : Nothing,
         ({ } at, Input.Wake w) => at.Idle ? Wake(at, w) : Nothing,
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
         ({ } at, Input.Reply r) => Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
@@ -282,6 +282,8 @@ public static class Machine
     /// <summary>A death cuts the turn, including its unfinished text and own acts. A retry keeps the attempt for its doors, giving up the run's place.</summary>
     static Step Died(Session s, Verb? held, Input.Died death)
     {
+        if (death.Closing && s.State == WaitingOnPerson)
+            return new([death.Closed with { Reason = "parked" }], [new Do.Leave()]);
         if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), death.Closed);
         if (s.Turning && s.TakenQuestion.HasValue && s.State != Stopped && s.Result is null)
             return InterruptEnded(s, held, s.EndTurn("cut"), death.Closed);

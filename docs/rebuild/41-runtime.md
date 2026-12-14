@@ -189,8 +189,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Parking.** Whenever a resident run becomes idle with no input waiting, the runtime
   schedules `runtime.park` about the consumer, including after a limit, overflow,
   provider failure or interruption. The timer fires after `Policy.Park`.
-  Only the same idle run and turn can act on it. The runtime writes
-  `run.closed` with reason `parked`, disposes the run and gives up the place. The consumer
+  Only the same idle run and turn can act on it. The runtime closes the run with the
+  stop bound, records its end as `run.closed` with reason `parked` and gives up the place. The consumer
   stays with the attempt. Its asynchronous read needs no process or thread.
 - **Waking.** A message, a taken question, a question's completion or a `work.reset` timer
   about the consumer starts a turn. The reset's body is the input. A parked session seeks admission again and
@@ -218,7 +218,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   report or a failed call closes the session with `failed` and the reason. A refused prepare leaves
   nothing to release. Reports and call failures belong to their run until `run.closed`. A settled
   run drops later reports. A close failure detaches the run. When its end was still expected, this
-  fails a stop or finishes closing the run of a completed session. Either way the place is released.
+  fails a stop or park, or finishes closing the run of a completed session. The place is then released.
 - **The provider exits.** Death during the first launch or unexpectedly between turns fails the session.
   Mid-turn death normally ends the turn `cut` with what ran. The runtime records the run's reason,
   exit and last lines when available, settles its own acts and leaves doors running. Hand-back and

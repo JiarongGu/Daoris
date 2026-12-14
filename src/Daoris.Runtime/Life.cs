@@ -178,6 +178,7 @@ sealed class Life : IDisposable
         }
 
         public SessionFact.RunOpened Opened => opening.Opened;
+        public bool Closing => closing is not null;
 
         public void Detach() => opening.Detach();
 

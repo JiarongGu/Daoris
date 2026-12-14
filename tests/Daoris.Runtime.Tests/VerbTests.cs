@@ -246,8 +246,10 @@ public sealed class VerbTests
         Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
     }
 
-    [Fact]
-    public async Task A_throwing_close_fails_the_stop_and_releases_the_place()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_throwing_close_fails_the_stop_or_park_and_releases_the_place(bool park)
     {
         var driver = new Scripted("held", breaks: Scripted.CloseThrows, handsBack: false);
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
@@ -256,9 +258,37 @@ public sealed class VerbTests
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
 
-        Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        if (park)
+        {
+            await rig.Call(Interrupt, id);
+            rig.Clock.Now = rig.Record().Single(Rig.Written(Park, id)).Message.Due!.Value;
+        }
+        else Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
         var read = await rig.Until(Rig.Became(next, SessionState.Done));
         Assert.Contains(read, Rig.Became(id, SessionState.Failed).Invoke);
+        Assert.Contains(Scripted.Fell, Rig.Body(read.Single(Rig.Written(RunClosed, id)))["failed"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_stalled_park_holds_the_run_open_until_the_close_bound_then_fails()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false, probe: true);
+        await using var rig = await Rig.Open(drivers: driver);
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
+        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Processes.Register("probe", (_, ct) => exit.Task.WaitAsync(ct).WaitAsync(Patience.Token));
+        var (id, _) = await rig.Start("build");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Call(Interrupt, id);
+        rig.Clock.Now = rig.Record().Single(Rig.Written(Park, id)).Message.Due!.Value;
+        try
+        {
+            await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Ending, Patience.Token);
+            Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+            rig.Clock.Now += Rig.Ending;
+            await rig.Until(Rig.Became(id, SessionState.Failed));
+        }
+        finally { exit.TrySetResult(0); }
     }
 
     [Fact]
