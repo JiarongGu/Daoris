@@ -211,15 +211,25 @@ public sealed class VerbTests
         Assert.Equal("go on", deaf.Turns.Last().Input.Text);
     }
 
-    [Fact]
-    public async Task A_stop_behind_an_unanswered_interrupt_runs_after_the_interrupt_is_answered()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stop_waits_behind_the_interrupt_and_both_keep_their_takes(bool pastLease)
     {
-        await using var rig = await Rig.Open(drivers: deaf);
+        await using var rig = await Rig.Open(new Policy(1, pastLease ? FakeClock.Lease * 2 : Rig.Ending), deaf);
         var (id, interrupt) = await Holding(rig, Interrupt);
         var stop = rig.Call(Stop, id);
-        await rig.Until(Rig.Written(Stop, id));
-
-        await rig.Advance(Rig.Ending);
+        await rig.Call(Context, id);
+        if (pastLease)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                rig.Clock.Now += FakeClock.Lease / 2;
+                await rig.Call(Context, id);
+            }
+            deaf.Current.Report(new Report.TurnEnded("interrupted"));
+        }
+        else await rig.Advance(Rig.Ending);
 
         var (first, second) = (await interrupt, await stop);
         Assert.Equal((CarriedOut, CarriedOut), (first.Reply?.Message.Kind, second.Reply?.Message.Kind));
@@ -237,7 +247,7 @@ public sealed class VerbTests
         await rig.Call(Say, id, "go on");
         var answer = await rig.Call(Interrupt, id);
         Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
-        await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
+        await rig.Ran(id, 2);
 
         Assert.Equal(CarriedOut, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
         Assert.Single(driver.Starts);
@@ -288,25 +298,6 @@ public sealed class VerbTests
             await rig.Until(Rig.Became(id, SessionState.Failed));
         }
         finally { exit.TrySetResult(0); }
-    }
-
-    [Fact]
-    public async Task Both_the_held_interrupt_and_the_stop_behind_it_keep_their_takes_past_a_lease()
-    {
-        await using var rig = await Rig.Open(new Policy(1, FakeClock.Lease * 2), deaf);
-        var (id, interrupt) = await Holding(rig, Interrupt);
-        var stop = rig.Call(Stop, id);
-        await rig.Call(Context, id);   // the runtime has read the stop
-
-        for (var i = 0; i < 3; i++)   // a lease and a half, half at a time, what fell due decided by the kernel before the next
-        {
-            rig.Clock.Now += FakeClock.Lease / 2;
-            await rig.Window.SendAdmittedAsync(new Message("window.tick@1", "work"));
-        }
-
-        deaf.Current.Report(new Report.TurnEnded("interrupted"));
-        foreach (var answer in await Task.WhenAll(interrupt, stop))
-            Assert.Equal(CarriedOut, answer.Reply?.Message.Kind ?? answer.Word);
     }
 
     [Fact]

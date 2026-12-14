@@ -37,7 +37,7 @@ public sealed class TurnTests
         Assert.Equal(("agent", "thought", 6), (thought["author"]!.GetValue<string>(), thought["source"]!.GetValue<string>(), thought["size"]!.GetValue<int>()));
 
         await rig.Call(Say, id, "again");
-        await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
+        await rig.Ran(id, 2);
         Assert.Single(driver.Starts);
     }
 

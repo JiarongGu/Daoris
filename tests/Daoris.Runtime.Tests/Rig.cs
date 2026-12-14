@@ -180,6 +180,12 @@ sealed class Rig : IAsyncDisposable
     public async Task<List<Stored>> Until(Func<Stored, bool> waited) =>
         [.. watched.Take(1 + await ReadUntil(r => waited(r.Message))).Select(r => r.Message)];
 
+    public async Task<Stored> Ran(string id, int turn)
+    {
+        var next = (await Until(m => Written(RuntimeService.Closed, id)(m) || Written(RuntimeService.TurnRan, id)(m) && Body(m)["turn"]!.GetValue<int>() == turn))[^1];
+        return next.Message.Kind == RuntimeService.TurnRan ? next : throw new XunitException(next.Message.Body);
+    }
+
     async Task<int> ReadUntil(Predicate<Read> waited)
     {
         int at;

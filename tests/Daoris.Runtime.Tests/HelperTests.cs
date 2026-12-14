@@ -27,16 +27,9 @@ public sealed class HelperTests
 
     static Scripted Held(string provider = Rig.Provider) => new(provider, new TaskCompletionSource().Task);
 
-    static async Task<Stored> Ran(Rig rig, string id, int turn)
-    {
-        var next = (await rig.Until(m => Rig.Written(Closed, id)(m) || Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == turn))[^1];
-        Assert.True(next.Message.Kind == TurnRan, next.Message.Body);
-        return next;
-    }
-
     static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second", int turn = 1)
     {
-        var ran = await Ran(rig, id, turn);
+        var ran = await rig.Ran(id, turn);
         var input = JsonSerializer.Serialize(new { brief = "review", provider, effort = "high" });
         driver.Current.Report(new Report.ActProposed(new(1, turn, "start"), ActClass.Door, Door, input));
         var start = (await rig.Until(m => m.Seq > ran.Seq && (m.Message.Kind == Requested || Rig.Written(ActOutcome, id)(m))))[^1];
@@ -66,7 +59,7 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
         await rig.Window.DeclareAndJoinAsync("gate.watch", [Kinds.Ask], fromStart: false);
         var (id, _) = await rig.Start("build");
-        await Ran(rig, id, 1);
+        await rig.Ran(id, 1);
         parent.Current.Report(new Report.Text("only in the parent"));
         var helper = await Spawn(rig, id, parent);
         var ask = await rig.Asked();
@@ -76,7 +69,7 @@ public sealed class HelperTests
         Assert.Equal(Rig.Body(opened)["consumer"]!.GetValue<long>(), held["from"]!.GetValue<long>());
         Assert.Equal("helper", JsonDocument.Parse(held["body"]!.GetValue<string>()).RootElement.GetProperty("attrs").GetProperty("kind").GetString());
         await rig.Answer(ask, "once");
-        await Ran(rig, helper, 1);
+        await rig.Ran(helper, 1);
         var start = Assert.Single(child.Starts);
         var original = Assert.Single(parent.Starts);
         Assert.Equal(new Cast("second", child.Ran.Model, "high"), start.Cast);
@@ -100,8 +93,8 @@ public sealed class HelperTests
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
         await rig.Call(Say, id, "more");
-        await Ran(rig, id, 2);
-        await Ran(rig, helper, 1);
+        await rig.Ran(id, 2);
+        await rig.Ran(helper, 1);
         var opened = Rig.Body((await rig.Until(Rig.Written(Opened, helper)))[^1]);
         var role = rig.Call("work.review@1", body: "role");
         await rig.Until(m => m.Message.Kind == "work.review@1");
@@ -111,17 +104,17 @@ public sealed class HelperTests
         {
             Request = true, Deadline = rig.Clock.Now + Rig.DirectLease, About = opened["consumer"]!.GetValue<long>(), Body = "question",
         }).WaitAsync(Patience.Token);
-        await Ran(rig, helper, 2);
+        await rig.Ran(helper, 2);
         Assert.Equal("question", child.Turns.Last().Input.Text);
         Assert.False(opened["serves"]!.GetValue<bool>());
         Finish(child, 2);
         Assert.Equal(WorkAnswer, (await work).Reply?.Message.Kind);
         await rig.Until(Rig.Written(ActOutcome, id));
         parent.Current.Report(new Report.TurnEnded("yielded"));
-        await Ran(rig, id, 3);
+        await rig.Ran(id, 3);
         Assert.Equal(["build", "more", $"Helper {helper}\nreviewed"], parent.Turns.Select(t => t.Input.Text));
         parent.Current.Report(new Report.TurnEnded("yielded"));
-        await Ran(rig, id, 4);
+        await rig.Ran(id, 4);
         Assert.Equal("role", parent.Turns.Last().Input.Text);
         parent.Current.Report(new Report.TurnEnded("yielded"));
         Assert.Equal(WorkAnswer, (await role).Reply?.Message.Kind);
@@ -137,16 +130,16 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
-        await Ran(rig, helper, 1);
+        await rig.Ran(helper, 1);
         await rig.Call(Say, helper, "finish");
         await rig.Call(Interrupt, helper);
-        var ran = await Ran(rig, helper, 2);
+        var ran = await rig.Ran(helper, 2);
         Assert.Equal("finish", child.Turns.Last().Input.Text);
         child.Current.Report(new Report.Text("reviewed"));
         child.Current.Report(new Report.TurnEnded("yielded"));
         var next = (await rig.Until(m => m.Seq > ran.Seq && (Rig.Written(Closed, helper)(m) || Rig.Became(helper, SessionState.WaitingOnPerson)(m))))[^1];
         Assert.Equal(Closed, next.Message.Kind);
-        await Ran(rig, id, 2);
+        await rig.Ran(id, 2);
         Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
     }
 
@@ -161,7 +154,7 @@ public sealed class HelperTests
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
         var nested = await Spawn(rig, helper, child, "third");
-        await Ran(rig, nested, 1);
+        await rig.Ran(nested, 1);
         var body = JsonSerializer.Serialize(new { text = "check?", role = "reviewer", deadline = rig.Clock.Now.AddHours(1) });
         leaf.Current.Report(new Report.ActProposed(new(1, 1, "q"), ActClass.Door, Session.Ask, body));
         var work = (await rig.Until(m => m.Message.Kind == "work.ask.reviewer@1"))[^1];
@@ -170,11 +163,7 @@ public sealed class HelperTests
         await using var again = await rig.Restart();
         var close = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Written(Closed, nested)));
         Assert.Equal(Kinds.Ended, close.Closed.GetValueOrDefault(work.Seq)?.Word);
-        const string watch = "tree.replay";
-        var through = await again.Window.DeclareAndJoinAsync(watch, [Closed, ActOutcome], fromStart: true);
-        var facts = new List<Stored>();
-        while (await again.Window.ReadThroughAsync(watch, through).WaitAsync(Patience.Token) is { } read)
-            if (read.Message.Seq > work.Seq) facts.Add(read.Message);
+        var facts = again.Record().Where(m => m.Seq > work.Seq && m.Message.Kind is Closed or ActOutcome).ToArray();
         Assert.Equal([helper, nested, helper, id], facts.Select(m => m.Message.Subject));
         Assert.Equal(facts[1].Seq, facts[2].Message.Re);
         Assert.Equal(facts[0].Seq, facts[3].Message.Re);
@@ -192,7 +181,7 @@ public sealed class HelperTests
         var close = (await rig.Until(Rig.Written(Closed, helper)))[^1];
         await rig.Call(Interrupt, helper);
         await rig.Call(Say, id, "next");
-        await Ran(rig, id, 2);
+        await rig.Ran(id, 2);
         Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
         Assert.Equal(close.Seq, (await rig.Until(Rig.Written(ActOutcome, id)))[^1].Message.Re);
         await rig.Window.Acknowledge(door.Receipt, new Message(Done, helper));
@@ -211,7 +200,7 @@ public sealed class HelperTests
         await rig.FinishBuildAndDrop(door);
 
         await using var again = await rig.Restart();
-        await Ran(again, id, 2);
+        await again.Ran(id, 2);
         var record = again.Record();
         var opened = record.Last(Rig.Written(Opened, helper));
         Assert.True(opened.Seq < record.Single(Rig.Written(Closed, helper)).Seq);
@@ -227,17 +216,15 @@ public sealed class HelperTests
         var parent = Held();
         await using var rig = await Rig.Open(Settings, null, parent, Held("second"));
         var (id, _) = await rig.Start("build");
-        await Ran(rig, id, 1);
+        await rig.Ran(id, 1);
         rig.Attached = _ => throw new OperationCanceledException("attachment lost");
         var helper = await Spawn(rig, id, parent);
         await rig.Call(Interrupt, helper);
         await rig.Call(Say, id, "next");
-        await Ran(rig, id, 2);
+        await rig.Ran(id, 2);
         Assert.Equal($"Helper {helper}\nattachment lost", parent.Turns.Last().Input.Text);
         await using var again = await rig.Restart();
-        var through = await again.Window.DeclareAndJoinAsync("helper.replay", [Closed], fromStart: true);
-        var close = await again.Window.ReadThroughAsync("helper.replay", through).WaitAsync(Patience.Token);
-        Assert.Equal(helper, close?.Message.Message.Subject);
+        Assert.Single(again.Record(), Rig.Written(Closed, helper).Invoke);
     }
 
     [Theory]
@@ -248,7 +235,7 @@ public sealed class HelperTests
         var parent = Held();
         await using var rig = await Rig.Open(Settings, drivers: parent);
         var (id, _) = await rig.Start("build");
-        await Ran(rig, id, 1);
+        await rig.Ran(id, 1);
         var attached = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var resume = new ManualResetEventSlim();
         rig.Attached = consumer =>
@@ -284,7 +271,7 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.Delete }, Settings, new(2, Rig.Ending, Whole: 1), [parent, Held("second")]);
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
-        await Ran(rig, helper, 1);
+        await rig.Ran(helper, 1);
         rig.Clock.Now += rig.Park;
         await rig.Until(Rig.Written(RunClosed, id));
 
@@ -332,10 +319,10 @@ public sealed class HelperTests
         var resume = rig.Call(Resume, helper);
         await rig.Answer(await rig.Asked(first.Message.Seq), "once");
         Assert.Equal(CarriedOut, (await resume).Reply?.Message.Kind);
-        await Ran(rig, helper, 1);
+        await rig.Ran(helper, 1);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
         Finish(child);
-        await Ran(rig, id, 2);
+        await rig.Ran(id, 2);
         Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
     }
 
@@ -346,17 +333,15 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
-        await Ran(rig, helper, 1);
+        await rig.Ran(helper, 1);
         Assert.Equal(CarriedOut, (await rig.Call(Stop, helper)).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await rig.Call(Resume, helper)).Reply?.Message.Kind);
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
 
         await using var again = await rig.Restart();
-        var through = await again.Window.DeclareAndJoinAsync("helper.replay", [Closed], fromStart: true);
-        var close = await again.Window.ReadThroughAsync("helper.replay", through).WaitAsync(Patience.Token);
-        Assert.Null(close);
+        Assert.DoesNotContain(again.Record(), m => m.Message.Kind == Closed);
         Assert.Equal(CarriedOut, (await again.Call(Say, helper, "finish")).Reply?.Message.Kind);
-        await Ran(again, helper, 2);
+        await again.Ran(helper, 2);
         Assert.Equal("finish", child.Turns.Last().Input.Text);
     }
 
@@ -371,7 +356,7 @@ public sealed class HelperTests
         await rig.Until(Rig.Became(helper, SessionState.Queued));
         await rig.Call(Interrupt, id);
         rig.Clock.Now += policy.Park;
-        var ran = await Ran(rig, id, 2);
+        var ran = await rig.Ran(id, 2);
         var facts = await rig.Until(m => m.Seq == ran.Seq);
         var closed = facts.Single(Rig.Written(Closed, helper));
         var outcome = facts.Single(Rig.Written(ActOutcome, id));
@@ -393,12 +378,12 @@ public sealed class HelperTests
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
         var nested = await Spawn(rig, helper, child, "third");
-        await Ran(rig, nested, 1);
+        await rig.Ran(nested, 1);
         if (stop) Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
         else
         {
             await rig.Call(Say, id, "finish");
-            await Ran(rig, id, 2);
+            await rig.Ran(id, 2);
             Finish(parent, 2);
             await rig.Until(Rig.Became(id, SessionState.Done));
         }
@@ -416,7 +401,7 @@ public sealed class HelperTests
         Assert.Equal(Refused, (await rig.Call(Resume, nested)).Reply?.Message.Kind);
         if (!stop) return;
         Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
-        await Ran(rig, id, 2);
+        await rig.Ran(id, 2);
         Assert.Equal($"Helper {helper}\nparent session {id} ended or stopped", parent.Turns.Last().Input.Text);
     }
 
@@ -427,20 +412,20 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
-        await Ran(rig, helper, 1);
+        await rig.Ran(helper, 1);
         await rig.Call(Interrupt, helper);
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
         await rig.Call(Say, id, "ask");
-        await Ran(rig, id, 2);
+        await rig.Ran(id, 2);
         var ask = JsonSerializer.Serialize(new { text = "checked?", session = helper, deadline = rig.Clock.Now.AddHours(1) });
         parent.Current.Report(new Report.ActProposed(new(1, 2, "q"), ActClass.Door, Session.Ask, ask));
-        await Ran(rig, helper, 2);
+        await rig.Ran(helper, 2);
 
         await using var again = await rig.Restart();
         Assert.Equal(Entry.Continue, Rig.Body(again.Record().Last(Rig.Written(Entered, helper)))["entry"]!["kind"]!.GetValue<string>());
-        await Ran(again, helper, 3);
+        await again.Ran(helper, 3);
         child.Current.Report(new Report.TurnEnded("yielded"));
-        await Ran(again, id, 3);
+        await again.Ran(id, 3);
         Assert.Single(again.Record(), Rig.Written(WorkAsk, helper).Invoke);
         Assert.Equal(Entry.Answer, parent.Turns.Last().Input.Kind);
     }
@@ -455,7 +440,7 @@ public sealed class HelperTests
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
         var nested = await Spawn(rig, helper, child, "third");
-        await Ran(rig, nested, 1);
+        await rig.Ran(nested, 1);
 
         await using var again = await rig.Restart(machine: Settings.Replace("\"allow\"", "\"ask\""), runtimeLease: Rig.Ending);
         var held = await again.Asked();
@@ -466,13 +451,13 @@ public sealed class HelperTests
         await again.Answer(await again.Asked(held.Message.Seq), answer);
         if (answer == "once")
         {
-            await Ran(again, nested, 2);
+            await again.Ran(nested, 2);
             Assert.Equal(Entry.Continue, leaf.Turns.Last().Input.Kind);
             return;
         }
         var failed = Rig.Body((await again.Until(Rig.Written(Closed, nested)))[^1])["failed"]!.GetValue<string>();
         Assert.Contains(Kinds.Refused, failed);
-        await Ran(again, helper, 2);
+        await again.Ran(helper, 2);
         Assert.Equal($"Helper {nested}\n{failed}", child.Turns.Last().Input.Text);
     }
 
@@ -485,7 +470,7 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
-        await Ran(rig, helper, 1);
+        await rig.Ran(helper, 1);
         if (closed)
         {
             rig.Store.Wrote = m => { if (Rig.Written(Closed, helper)(m)) _ = rig.DropRuntime(); };
@@ -495,11 +480,11 @@ public sealed class HelperTests
         await using var again = await rig.Restart();
         if (!closed)
         {
-            await Ran(again, helper, 2);
+            await again.Ran(helper, 2);
             Assert.Equal(Entry.Continue, child.Turns.Last().Input.Kind);
             child.Current.Report(new Report.ActProposed(new(2, 2, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
         }
-        var ran = await Ran(again, id, 2);
+        var ran = await again.Ran(id, 2);
         var facts = await again.Until(m => m.Seq == ran.Seq);
         Assert.DoesNotContain(facts, Rig.Written(ActCutOff, id).Invoke);
         Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
