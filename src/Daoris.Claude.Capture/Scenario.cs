@@ -55,12 +55,12 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     readonly string[] targets = [.. Enumerable.Range(1, 4).Select(n => Step.For(n, "Bash").Target!)];
     string shell = "Bash";
     public string? Mark { get; private set; }
-    readonly List<Report> diagnostics = [];
-    Report[] AllReports => [.. trials.SelectMany(t => t.Reports), .. diagnostics];
+    readonly List<Report> allReports = [];
 
     public Action<string> Close { private get; set; } = null!;
     void IRunSink.Report(Report report)
     {
+        allReports.Add(report);
         if (report is LimitHit) Close("limited");
         reports.Writer.TryWrite(report);
     }
@@ -103,7 +103,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         var warm = args.Contains("--resume");
         var run = new Scenario(warm ? 2 : 1, "/account", "/work", args[Array.IndexOf(args, "--model") + 1], TimeSpan.Zero);
         await run.Play(machine, warm ? args.Last() : null, ImmutableSortedDictionary<string, string>.Empty, ct);
-        if (run.AllReports.OfType<Malformed>().FirstOrDefault() is { } bad)
+        if (run.allReports.OfType<Malformed>().FirstOrDefault() is { } bad)
             throw new InvalidDataException($"Malformed during replay at line {run.lines.FindIndex(l => l.Wire == bad.Raw) + 1}.");
     }
 
@@ -142,8 +142,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         finally
         {
             await run.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
-            while (reports.Reader.TryRead(out var report)) diagnostics.Add(report);
-            if (diagnostics.OfType<RunEnded>().SingleOrDefault()?.Exit is { } code) Append(Side.Exit, code.ToString());
+            if (allReports.OfType<RunEnded>().SingleOrDefault()?.Exit is { } code) Append(Side.Exit, code.ToString());
         }
     }
 
@@ -156,7 +155,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
             trial.Reports.Add(report);
             switch (report)
             {
-                case LimitHit: return false;
+                case LimitHit or RunEnded: return false;
                 case Ran when step.Number == 7:
                     await run.Interrupt(step.Number, ct);
                     break;
@@ -171,9 +170,6 @@ sealed class Scenario(int number, string home, string folder, string model, Time
                         await run.Decide(act.Act, matches && (step.Allow || step.Tool == "Read"), Step.Reason, ct);
                     break;
                 case TurnEnded end: return end.Reason is "yielded" or "interrupted";
-                case RunEnded:
-                    diagnostics.Add(report);
-                    return false;
             }
         }
     }
@@ -204,7 +200,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
                 findings.Check(false, $"run {number} could not verify {name}");
             }
         }
-        return findings.Examine(number, args, lines, trials, AllReports, appeared, folder);
+        return findings.Examine(number, args, lines, trials, allReports, appeared, folder);
     }
 }
 
