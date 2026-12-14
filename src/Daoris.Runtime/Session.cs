@@ -92,6 +92,7 @@ public sealed record Session(string Id)
         {
             Turn = t.Turn, Turning = true, EndReason = null, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
+            HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
             TakenQuestion = s.TakenQuestion == t.Input ? t.Input : null,
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
