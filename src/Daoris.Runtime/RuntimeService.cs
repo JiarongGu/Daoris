@@ -249,6 +249,7 @@ public sealed partial class RuntimeService
 
     Task AskAsync(Read read, Verb verb)
     {
+        if (read.Group is null) return handle.Acknowledge(read.Receipt, Refusal(read.Message.Message, "send the verb as a broadcast so the runtime can recover it"));
         var asked = new Asked(read, verb, Renewing(handle, read, leases.Runtime));
         return living.TryGetValue(read.Message.Message.Subject, out var life) && life.Post(asked) ? Task.CompletedTask : Refuse(asked);
     }

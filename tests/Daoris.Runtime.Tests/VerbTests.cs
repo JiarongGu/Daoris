@@ -91,6 +91,20 @@ public sealed class VerbTests
         Assert.Single(rig.Record(), Rig.Written(ActOutcome, id).Invoke);
     }
 
+    [Fact]
+    public async Task A_direct_keyed_stop_is_refused_before_it_can_change_the_session()
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
+        var (id, _) = await rig.Start("build");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var stop = new Message(Stop, id) { About = rig.Runtime, Key = "stop", Request = true, Deadline = rig.Clock.Now + Rig.Ending };
+
+        var answer = await rig.Window.CallAsync(stop).WaitAsync(Patience.Token);
+
+        Assert.Equal(Refused, answer.Reply?.Message.Kind);
+        Assert.DoesNotContain(rig.Record(), Rig.Became(id, SessionState.Stopped).Invoke);
+    }
+
     [Theory]
     [InlineData(Stop, CarriedOut)]
     [InlineData(Interrupt, Refused)]
