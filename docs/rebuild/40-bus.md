@@ -65,7 +65,8 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   a taking group under its limit and its lease length. By default the cursor starts at the record's end and a
   later declaration changes only the limit and lease length. The kinds, `watches`, `fromStart` and `startAtCommit` are fixed under
   the name. A new subscription needs a new group.
-  - Taking groups start at take by default, as Hal's do. Only a taking group may set `startAtCommit` to true
+  - Taking groups start at take by default, as Hal's do. `DeclareAndJoinAsync` omits `startAtCommit` in
+    that case so the gate sees the same fields. Only a taking group may set `startAtCommit` to true
     ([note 43](43-once.md#when-work-starts), D29). The group then returns lost takes until their start commits.
   - Only a watching group may set `fromStart`. It has one member. Each declaration by that member resets the
     in-memory cursor to the start. The watch reads the admitted broadcasts of its kinds in read-position order,

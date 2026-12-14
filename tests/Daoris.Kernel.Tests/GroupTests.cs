@@ -61,6 +61,17 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public async Task A_default_taking_group_omits_the_start_flag_from_its_declaration()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, new FakeClock(), Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var reader = kernel.Attach(kernel.Members[0]);
+        await reader.DeclareAndJoinAsync("team", ["work.*"], 1, FakeClock.Lease).WaitAsync(Patience.Token);
+        var declaration = Enumerable.Range(1, (int)store.Load().LastSeq).Select(i => store.Get(i)!.Message).Single(m => m.Kind == Kinds.GroupCreate);
+        Assert.DoesNotContain("startAtCommit", declaration.Body);
+    }
+
+    [Fact]
     public void Groups_start_at_the_end_and_keep_their_watch_and_take_rules_across_declarations()
     {
         var b = new Bench();
