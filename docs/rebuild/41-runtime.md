@@ -422,7 +422,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     start of planning. This keeps a late door result whole until a run confirms its seed.
     A summary never ages a work turn. Protect pins, open acts (including the immediate id of a running helper),
     open questions by id, the question in hand and every cut-off note. Waiting inputs stay queued.
-  - **Heads.** Where it saves space, replace each older result by a new numbered head.
+  - **Heads.** Replace an eligible result by a new numbered head only when that saves tokens.
+    Count the native entry or the entire plain rendering, including earlier replacements.
     Keep the call and act id, the original entry number in `reference` and any `kept` or
     `notKept`. The plain rendering adds `[entry] <number>`. The original result keeps its number.
   - **Thoughts.** Remove the old thoughts from the delivered spans.

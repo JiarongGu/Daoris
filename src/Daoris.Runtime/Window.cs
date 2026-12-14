@@ -24,6 +24,7 @@ public readonly record struct EntrySpan(int First, int Last, int? Replacement = 
 public sealed class Window
 {
     const string Separator = "\n\n";
+    readonly long plainBytes;
 
     internal readonly record struct Item(Entry Entry, long Size, string? Block = null)
     {
@@ -34,7 +35,6 @@ public sealed class Window
     Window(IEnumerable<Entry> entries, Seeding seeding)
     {
         var items = ImmutableArray.CreateBuilder<Item>();
-        long bytes = 0;
         foreach (var entry in entries)
         {
             if (seeding == Seeding.Native)
@@ -46,9 +46,9 @@ public sealed class Window
             }
 
             var block = Render(entry);
-            if (items.Count > 0) bytes += Separator.Length;
-            bytes += Encoding.UTF8.GetByteCount(block);
-            var total = Tokens(bytes);
+            if (items.Count > 0) plainBytes += Separator.Length;
+            plainBytes += Encoding.UTF8.GetByteCount(block);
+            var total = Tokens(plainBytes);
             items.Add(new(entry, total - Fill, block));
             Fill = total;
         }
@@ -84,6 +84,25 @@ public sealed class Window
     static long Estimate(string? text) => text is null ? 0 : Tokens(Encoding.UTF8.GetByteCount(text));
 
     static long Tokens(long bytes) => (bytes + 3) / 4;
+
+    internal IEnumerable<int> ShorterHeads(IEnumerable<Item> candidates, int length)
+    {
+        var bytes = plainBytes;
+        foreach (var item in candidates)
+        {
+            var e = item.Entry;
+            if (e.Kind != Entry.ActResult || e.Reference.HasValue || e.Text.Length <= length) continue;
+            var head = e.Head(length) with { Reference = e.N };
+            if (item.Block is { } block)
+            {
+                var after = bytes - Encoding.UTF8.GetByteCount(block) + Encoding.UTF8.GetByteCount(Render(head));
+                if (Tokens(after) >= Tokens(bytes)) continue;
+                bytes = after;
+            }
+            else if (Native(head).Size >= item.Size) continue;
+            yield return e.N;
+        }
+    }
 
     internal int? PrefixLength(IEnumerable<int> covered)
     {

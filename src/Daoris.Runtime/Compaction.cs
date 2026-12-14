@@ -46,16 +46,9 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
 
         if (pressure is not null)
         {
-            var heads = ImmutableArray.CreateBuilder<EntrySpan>();
-            foreach (var item in Older())
-            {
-                var e = item.Entry;
-                if (e.Kind != Entry.ActResult || !Eligible(e) || e.Reference.HasValue || e.Text.Length <= Head) continue;
-                var head = e.Head(Head) with { Reference = e.N };
-                if (Seeding == Seeding.Native ? Window.Native(head).Size >= item.Size : Window.Text(head).Length >= Window.Text(e).Length) continue;
-                heads.Add(new(e.N, e.N, session.Entries.Count + heads.Count + 1));
-            }
-            if (heads.Count > 0) Apply(new(session.Id, session.Run, session.Turn, "heads", pressure, heads.ToImmutable(), Head));
+            var heads = window.ShorterHeads(Older().Where(i => Eligible(i.Entry)), Head)
+                .Select((n, i) => new EntrySpan(n, n, session.Entries.Count + i + 1)).ToImmutableArray();
+            if (!heads.IsEmpty) Apply(new(session.Id, session.Run, session.Turn, "heads", pressure, heads, Head));
         }
         if (pressure is not null)
         {

@@ -52,6 +52,18 @@ public sealed class CompactionTests
             new SessionFact.TurnStarted("s", 1, 2, 4));
     }
 
+    [Theory]
+    [InlineData(Seeding.Plain, "道衍道衍道", true)]
+    [InlineData(Seeding.Plain, "12345678901", false)]
+    [InlineData(Seeding.Native, "12345678901", true)]
+    public void A_head_and_its_reference_must_save_tokens_in_the_seed(Seeding seeding, string tail, bool shorter)
+    {
+        var budget = WindowLimit with { Seeding = seeding, Head = 2 };
+        var session = Session.Fold(WithOldResult("ab" + tail), new SessionFact.Filled("s", 1, new(450, 32_000)));
+        var end = Machine.On(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: budget);
+        Assert.Equal(shorter, end.Written.OfType<SessionFact.Trimmed>().Any(t => t.Step == "heads"));
+    }
+
     [Fact]
     public void A_close_returns_an_offer_that_needs_both_heads_and_thoughts_to_fit()
     {
