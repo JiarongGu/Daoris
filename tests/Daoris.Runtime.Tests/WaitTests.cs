@@ -278,6 +278,37 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_crash_after_the_work_answer_commits_recovers_it_without_a_second_request()
+    {
+        var (first, second) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, null, first, second);
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await Ran(rig, target, 1);
+        second.Current.Report(new Report.TurnEnded("yielded"));
+        var (id, _) = await rig.Start("build");
+        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease);
+        await Ran(rig, target, 2);
+        var committed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Wrote = m =>
+        {
+            if (m.Message.Kind != WorkAnswer) return;
+            _ = rig.DropRuntime();
+            committed.TrySetResult();
+        };
+        second.Current.Report(new Report.Text("reviewed"));
+        second.Current.Report(new Report.TurnEnded("yielded"));
+        await committed.Task.WaitAsync(Patience.Token);
+        var next = new TaskCompletionSource<Stored>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Wrote = m => { if (m.Message.Kind is Role or Answered) next.TrySetResult(m); };
+        await using var again = await rig.Restart();
+        var completion = await next.Task.WaitAsync(Patience.Token);
+        Assert.Equal((Answered, q), (completion.Message.Kind, completion.Message.Re));
+        await Ran(again, id, 2);
+        Assert.Equal($"Answer to {q}\nreviewed", first.Turns.Last().Input.Text);
+        Assert.Single(again.Record(), m => m.Message.Kind == Role);
+    }
+
+    [Fact]
     public async Task A_lost_take_is_replaced_by_the_reissued_question_without_a_second_turn_to_continue_it()
     {
         var (first, second) = (Held(), Held("second"));

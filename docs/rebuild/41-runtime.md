@@ -262,8 +262,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     Stopped, done and failed sessions stay so. The fold recovers every opening and the last mark's coverage.
   - **Questions survive by id.** A waiting session that served queues or has open questions
     prepares a new consumer without reserving a place or launching a driver. Other idle
-    sessions prepare on the next message or direct question. Each prepare republishes the
-    session's open questions with their original ids and absolute deadlines. An elapsed
+    sessions prepare on the next message or direct question. Before opening the next attempt,
+    preparation checks the record from the oldest open question to the prepare request.
+    A committed `work.answer` or `work.interrupted` about the old consumer names the work
+    request by `re`. That request's `re` names the question. The runtime writes the missing
+    `session.answered` and republishes only unanswered questions with their original ids and absolute deadlines. An elapsed
     deadline gives a timeout immediately. The gate judges each new publish. A recorded
     completion leaves only its entry to deliver. Older builds over a purged store are unsupported (D2).
   - The runtime reserves places for active sessions first, then for queued sessions in order of
@@ -446,7 +449,8 @@ The kernel gate alone judges publication. The updater is a future caller.
   attempt when it needs to run, listen to a queue or publish work.
 - **E3. The fold needs the record from its start.** The watching group starts at the first read position, as with
   Kafka's `earliest`. Each declaration resets the cursor (note 40) because the fold is lost whenever the runtime
-  stops. The replay carries only broadcasts, which cover all the kinds the runtime folds.
+  stops. The replay carries the broadcast facts. Work replies are private to the old
+  consumer, so the wiring supplies the record's read-only `IStore.Get` lookup for recovery.
   `DeclareAndJoinAsync` returns the record's last read position at the reset. The runtime folds
   `ReadThroughAsync("runtime.facts", end)` through that position until it returns null. Only then
   does it serve requests with `ReadAsync`. It passes over watch copies of facts already folded live.
