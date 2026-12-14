@@ -51,7 +51,7 @@ public sealed class State
     public ImmutableDictionary<Reading, ImmutableSortedDictionary<long, Row>> Readings { get; set; } = ImmutableDictionary<Reading, ImmutableSortedDictionary<long, Row>>.Empty;
     public ImmutableDictionary<long, ImmutableHashSet<string>> Joined { get; set; } = ImmutableDictionary<long, ImmutableHashSet<string>>.Empty;
     public ImmutableDictionary<long, Take> Takes { get; set; } = ImmutableDictionary<long, Take>.Empty;
-    public ImmutableDictionary<long, ImmutableList<long>> Calls { get; set; } = ImmutableDictionary<long, ImmutableList<long>>.Empty;
+    public ImmutableDictionary<long, ImmutableHashSet<long>> Calls { get; set; } = ImmutableDictionary<long, ImmutableHashSet<long>>.Empty;
     public long LastTake { get; set; }
     public ImmutableDictionary<long, Stored> Held { get; internal set; } = ImmutableDictionary<long, Stored>.Empty;
     public ImmutableDictionary<long, Stored> Timers { get; internal set; } = ImmutableDictionary<long, Stored>.Empty;
@@ -260,8 +260,7 @@ public static partial class Core
     {
         if (sent.Verdict is Verdict.Denied or Verdict.Unread) return new(sent.Seq, null, Kinds.Refused, sent.Reason, null);
         if (!Waiting(s, sent.Seq) && !s.Held.ContainsKey(sent.Seq)) return new(sent.Seq, null, null, null, null, sent.Made);
-        var callers = s.Calls.GetValueOrDefault(sent.Seq) ?? [];
-        if (!callers.Contains(from)) s.Calls = s.Calls.SetItem(sent.Seq, callers.Add(from));
+        s.Calls = s.Calls.SetItem(sent.Seq, (s.Calls.GetValueOrDefault(sent.Seq) ?? []).Add(from));
         return null;
     }
 
@@ -447,7 +446,7 @@ public static partial class Core
         }
         if (maker is not { } id || !s.Live(id)) return;
         var st = answer.Reply ?? Record(s, x, null, new Message(answer.Word!, subject) { About = id, Re = answer.Seq, Text = answer.Reason }, now);
-        if (callers is not null) Fact(x, st.Seq, now, "allowed", Verdict.Admitted);
+        if (callers?.Contains(id) == true) Fact(x, st.Seq, now, "allowed", Verdict.Admitted);
         else Route(s, x, st, [], now, "allowed");
     }
 

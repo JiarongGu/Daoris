@@ -12,6 +12,9 @@ sealed class Attachments
     readonly List<(long Seq, long? Receipt)> taken = [];
     readonly List<long> back = [];
 
+    internal static long? ForCaller(long consumer, Answer answer) =>
+        answer.Reply is { } reply && reply.Message.About == consumer ? reply.Seq : null;
+
     /// <summary>A step of the batch: what a send or an answer carried, kept only beside a message it wrote (a resend with a key already used writes none)
     /// and the kernel accepted; a take, and a call's answer, each the reader's; a give-back accepted.</summary>
     public void Stepped(Command command, IDisposable? item, Outcome outcome, long last)
@@ -19,7 +22,8 @@ sealed class Attachments
         if (item is not null)
             given.Add((item, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.Unread) } sent && sent.Seq > last ? sent.Seq : null));
         if (outcome.Took is { Receipt: not 0 } took) taken.Add((took.Seq, took.Receipt));
-        taken.AddRange(outcome.Changes.Answers.Where(a => a.Answer.Reply is not null).Select(a => (a.Answer.Reply!.Seq, (long?)null)));
+        foreach (var (consumer, answer) in outcome.Changes.Answers)
+            if (ForCaller(consumer, answer) is { } seq) taken.Add((seq, null));
         if (command is Command.GiveBack giving && outcome.Sent is { Verdict: Verdict.Admitted }) back.Add(giving.Receipt);
     }
 

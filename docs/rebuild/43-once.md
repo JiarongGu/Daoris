@@ -76,8 +76,8 @@ when the maker has gone and there is nobody to notify. An ordinary message may s
 `About` and `Re`, so searching by those fields could return the wrong message.
 
 `Handle.CallAsync` and `Unit.Call` return the linked answer or recorded word on a resend. While the
-request is open each caller waits on that same request. All receive the result once. The first waiting
-call alone gets any live attachment. A caller can recover an ending committed just before it lost its
+request is open each caller waits on that same request. All receive the result once. The maker's first
+waiting call or ordinary read gets any live attachment. A caller can recover an ending committed just before it lost its
 connection. At an open a taken request is interrupted and an untaken request ends with its maker.
 
 In slice 6 a keyed request survives its maker at an open. The fact naming the question and the send enter the

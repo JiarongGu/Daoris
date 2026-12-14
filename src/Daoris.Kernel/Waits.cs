@@ -33,7 +33,7 @@ sealed class Waits
         foreach (var take in changes.Untaken) takes.Remove(take.Receipt);
         foreach (var (consumer, answer) in changes.Answers)
         {
-            var item = answer.Reply is { } reply && theirs.Remove(reply.Seq, out var given) ? given : null;
+            var item = Attachments.ForCaller(consumer, answer) is { } seq && theirs.Remove(seq, out var given) ? given : null;
             if (calls.Remove((answer.Seq, consumer), out var waiting))
                 foreach (var call in waiting)
                 {

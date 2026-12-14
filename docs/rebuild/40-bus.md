@@ -212,8 +212,8 @@ message passing.
 A message, an answer or a notice may carry a live object beside it (a stream, Hal's open lease on a folder). It never
 enters the record: the kernel keeps it in memory by its message's `seq`. The object moves to its reader and is never
 shared, as a descriptor passed over a Unix socket.
-- It goes to the taker of its message or, for an answer to a call, to the first waiting caller alone.
-  A watch and a replay of a recorded ending never bring it.
+- It goes to the taker of its message or, when the maker calls, to the maker's first waiting call.
+  Another consumer calling by key, a watch and a replay of a recorded ending never bring it.
 - It needs exactly one possible reader: its message is about one consumer, or its kind is read by exactly one taking
   group at the append; a watching group is never counted. Otherwise the append is refused and the object disposed. One
   held or scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads

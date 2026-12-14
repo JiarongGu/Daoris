@@ -134,7 +134,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   (refused, timed out, ended, interrupted, released or refused for a held message that is no request).
   The core registers callers by the original send's sequence (`State.Calls`). Calling again with the same key
   joins that wait. Once the batch commits, the loop (`Waits.cs`) gives every caller the same answer or word.
-  Only the first waiting call gets a live object attached to the answer. A unit returns the answer task
+  The maker's first waiting call gets any live object attached to the answer. If the maker sent without
+  calling, its ordinary read still brings the answer and the object. A unit returns the answer task
   alongside the member index. Commit arms the wait and its cancellation,
   even if the sender has yet to await the commit. A timer that asks nothing answers at once, and a later refusal
   of it is the caller's to read. A verb asks nothing whatever its flag. A call on a verb ends with what it made (a
