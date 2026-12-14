@@ -8,19 +8,13 @@ namespace Daoris.Runtime;
 /// <summary>A session's life while the runtime holds it, from its start to its end, its stops and resumes within: what comes to it, read in order (its verbs,
 /// its turn for a run, and what its runs report), the verb in hand, what its attempt holds, and the token its runs' calls take, which the runtime's stop
 /// cancels. It seeds the runs the machine asks it to open. One verb is in hand at a time, the others waiting behind it in order.</summary>
-sealed class Life : IDisposable
+sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDisposable
 {
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
     readonly Queue<Asked> behind = [];
-    readonly Queue<object> deferred = [];
+    readonly Queue<object> deferred = new(first);
 
-    public Life(CancellationToken stopping, ImmutableArray<Do> first)
-    {
-        Token = stopping;
-        foreach (var action in first) inbox.Writer.TryWrite(action);
-    }
-
-    public CancellationToken Token { get; }
+    public CancellationToken Token { get; } = stopping;
 
     /// <summary>The life itself, once it is under way.</summary>
     public Task Ended { get; set; } = Task.CompletedTask;
@@ -33,7 +27,7 @@ sealed class Life : IDisposable
     public Handle? Agent => Machine?.Agent;
     public Task<Read?>? Reading { get; private set; }
     RetryRead? paused;
-    public Read? Work { get; set; }
+    public Read? Work { get; private set; }
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
         : Work.Message.Message.About is null ? WorkTake.Role : WorkTake.Direct;
     ITimer? renewal;
@@ -155,7 +149,8 @@ sealed class Life : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    public void Hold(Asked asked) => InHand = asked;
+    public Verb Hold(Asked asked) => (InHand = asked).Verb;
+    public Input.Offer Offer(Read read) => new((Work = read).Message.Message.Body);
 
     /// <summary>The verb in hand, let go to be answered.</summary>
     public Asked? Answered()

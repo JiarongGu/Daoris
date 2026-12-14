@@ -18,7 +18,7 @@ public static partial class Machine
                 return wake with { Then = [new Do.GiveBack(), .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
             }
             if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
-                return new([], [offer.Reserved is null ? new Do.Reserve() : new Do.GiveBack(Pause: true)]);
+                return new([], [offer.Reserved is null ? new Do.Reserve(offer) : new Do.GiveBack(Pause: true)]);
             var start = Wake(s, new(Entry.Question, offer.Text), budget);
             return start with { Then = [new Do.Take(), .. start.Then] };
         }

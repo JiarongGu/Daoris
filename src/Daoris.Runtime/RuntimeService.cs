@@ -374,28 +374,6 @@ public sealed class RuntimeService
     /// carried out as it is. An act the card does not call decided is written seen.</summary>
     async Task StepAsync(string id, Life life, object item)
     {
-        if (item is Read pulled)
-        {
-            if (pulled.Request)
-            {
-                life.Work = pulled;
-                item = new Input.Offer(pulled.Message.Message.Body);
-            }
-            else
-            {
-                await life.Agent!.Acknowledge(pulled.Receipt).ConfigureAwait(false);
-                var m = pulled.Message.Message;
-                Input? notice = m.Kind switch
-                {
-                    Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
-                    WorkReady => new Input.Wake(),
-                    Reset => new Input.Wake(Entry.Reset, m.Body),
-                    _ => null,
-                };
-                if (notice is null) return;
-                item = notice;
-            }
-        }
         if (item is Do first)
         {
             await CarryAsync(id, life, first).ConfigureAwait(false);
@@ -411,13 +389,22 @@ public sealed class RuntimeService
             finally { ready.TrySetResult(life.Agent is { } agent ? new(agent, life.Given!) : null); }
             return;
         }
-        if (item is Asked asked) life.Hold(asked);
+        if (item is Read { Request: false } notice) await life.Agent!.Acknowledge(notice.Receipt).ConfigureAwait(false);
         var input = item switch
         {
-            Asked a => a.Verb,
+            Asked asked => life.Hold(asked),
+            Read { Request: true } read => life.Offer(read),
+            Read { Message.Message: var m } => m.Kind switch
+            {
+                Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
+                WorkReady => new Input.Wake(),
+                Reset => new Input.Wake(Entry.Reset, m.Body),
+                _ => null,
+            },
             Life.FromRun sent => RunReports.Read(s, sent, policy.Retries),
             _ => item,
         };
+        if (input is null) return;
         var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
         await WriteAsync(step, item switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null }).ConfigureAwait(false);
         if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
@@ -479,8 +466,8 @@ public sealed class RuntimeService
             case Do.Open opening:
                 await OpenRunAsync(id, life, opening).ConfigureAwait(false);
                 break;
-            case Do.Reserve:
-                await StepAsync(id, life, new Input.Offer(life.Work!.Message.Message.Body, admission.Reserve(life, wait: false))).ConfigureAwait(false);
+            case Do.Reserve reserve:
+                await StepAsync(id, life, reserve.Offer with { Reserved = admission.Reserve(life, wait: false) }).ConfigureAwait(false);
                 break;
             case Do.Take:
                 var work = life.Work!;
