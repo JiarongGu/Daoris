@@ -34,7 +34,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
         return new("claude", ["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
             "--include-partial-messages", "--permission-mode", "manual", "--permission-prompt-tool", "stdio",
             "--setting-sources", "", "--strict-mcp-config", "--mcp-config", server, "--allowedTools", "mcp__daoris__*",
-            "--settings", settings, "--disallowedTools", string.Join(',', Codec.TurnStarters),
+            "--settings", settings, "--disallowedTools", string.Join(',', Codec.TurnStarters.Concat(Codec.Outside).Append("Agent(isolation:worktree)")),
             "--model", start.Cast.Model ?? throw new ArgumentException("the cast needs a model"),
             .. start.Cast.Effort is { } effort ? new[] { "--effort", effort } : [],
             start.Mark is null ? "--session-id" : "--resume", session], start.Folder, env.ToImmutable(), session, start.Doors);

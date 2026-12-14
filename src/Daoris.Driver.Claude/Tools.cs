@@ -12,6 +12,8 @@ public sealed partial class Codec
     internal static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit"];
     internal static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
     internal static readonly ImmutableArray<string> TurnStarters = ["Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow"];
+    internal static readonly ImmutableArray<string> Outside = ["DesignSync", "EnterWorktree", "ExitWorktree", "ListAgents",
+        "McpTaskCheck", "PublishPlugin", "PushNotification", "SendMessage", "ShareOnboardingGuide"];
 
     static bool StartsTurn(string name) => name == "ProposeGoal" || TurnStarters.Contains(name);
 
@@ -22,12 +24,13 @@ public sealed partial class Codec
         "Read" or "Glob" or "Grep" => ActClass.Read,
         "WebFetch" or "WebSearch" => ActClass.Fetch,
         "Agent" or "Task" => ActClass.Helper,
-        "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList" or "DesignSync"
-            or "EndConversation" or "EnterPlanMode" or "EnterWorktree" or "ExitPlanMode" or "ExitWorktree"
-            or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "McpTaskCheck" or "OfferChromeSetup" or "Projects"
-            or "propose_skills" or "PublishPlugin" or "PushNotification" or "ReadMcpResourceDirTool" or "ReadMcpResourceTool"
+        _ when Outside.Contains(name) => ActClass.Other,
+        "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList"
+            or "EndConversation" or "EnterPlanMode" or "ExitPlanMode"
+            or "ListMcpResourcesTool" or "LSP" or "OfferChromeSetup" or "Projects"
+            or "propose_skills" or "ReadMcpResourceDirTool" or "ReadMcpResourceTool"
             or "ReadNotifications" or "ReportFindings" or "SendFeedback"
-            or "SendMessage" or "SendUserFile" or "SendUserMessage" or "ShareOnboardingGuide"
+            or "SendUserFile" or "SendUserMessage"
             or "ShowOnboardingRolePicker" or "Skill" or "SubagentHandback" or "TaskCreate" or "TaskGet"
             or "TaskList" or "TaskStop" or "TaskUpdate" or "TodoWrite" or "ToolSearch" or "WaitForMcpServers"
             or "KillShell" or "KillBash" or "ListPeers" or "Brief" or "ListMcpResources"
@@ -49,8 +52,9 @@ public sealed partial class Codec
 
     ToolUse Match(string id, string name, JsonElement input)
     {
-        if (StartsTurn(name)) throw new BrokenLaunch();
+        if (StartsTurn(name) || Outside.Contains(name) || name == "ListPeers") throw new BrokenLaunch();
         if (input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
+        if (name is "Task" or "Agent" && input.Optional("isolation") == "worktree") throw new BrokenLaunch();
         if (!Turn.Open.TryGetValue(id, out var use))
             return new(name, input, Known(name) ?? ActClass.Other) { Order = Turn.Open.Count + Turn.Completed.Count };
         if (use.Name != name) throw new JsonException();

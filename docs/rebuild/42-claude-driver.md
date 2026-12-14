@@ -18,7 +18,8 @@ so the driver needs no SDK spawner or process supervisor. The shapes below follo
 SDK and the TypeScript declarations. The capture command checks them against the CLI a person supplies.
 
 ## The card in full mode
-The provider's own tools stay on except where they can start turns. The settings can hold a class where its every tool asks before acting.
+The provider's own tools stay on except where they can start turns or act outside the run as listed below.
+The settings can hold a class where its every tool asks before acting.
 One tool that goes ahead on its own is enough to lose that claim for the class.
 
 | Class | What the card can say | Evidence to keep |
@@ -66,7 +67,7 @@ folder, environment, session UUID and doors. Run `claude -p --verbose` in the pl
 
 ### Keep the runtime the only source of turns
 The launch sets these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
-Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger` and `Workflow` with
+Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger`, `Workflow` and the exclusions below with
 [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags).
 
 - Set `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for Bash, PowerShell, subagents and forked skills.
@@ -82,7 +83,8 @@ Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger` and
   [`RemoteTrigger`](https://code.claude.com/docs/en/tools-reference) can start a separate cloud task.
   Set [`CLAUDE_CODE_DISABLE_WORKFLOWS=1`](https://code.claude.com/docs/en/workflows#turn-workflows-off).
 - Set [`crossSessionInbound: "refuse"`](https://code.claude.com/docs/en/cross-session-messaging#non-interactive-sessions).
-  Even `-p` can receive messages from another session. Use no [channels](https://code.claude.com/docs/en/channels).
+  Even `-p` can receive messages from another session. Refuse outbound messaging too (below).
+  Use no [channels](https://code.claude.com/docs/en/channels).
 - Empty setting sources alone leave managed and plugin hooks possible. Supply no plugins or SDK
   hooks. Set [`disableAllHooks: true`](https://code.claude.com/docs/en/hooks#disable-or-remove-hooks)
   to keep out `SessionStart.initialUserMessage`, `asyncRewake` and the
@@ -95,6 +97,39 @@ Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger` and
   own transcripts. A true `resumes_deferred_tool` on the initialize reply precludes `Ready`.
   It or a `resume_reason` on a reply proves a broken launch (`sdk.d.ts:5331–5333,4169–4171,6500–6502,6753–6755`).
 
+### The 28 tools at the first init
+Line 12 gives the spellings. Classes belong to the card. The [tools reference](https://code.claude.com/docs/en/tools-reference)
+describes the built-ins. The three names marked with an asterisk are absent from its table. Their treatment is inferred
+from the related features and the limited work this run offers. The inventory proves presence alone.
+
+| Tool on the wire | Class | Current launch and reason |
+|---|---|---|
+| [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Foreground Agent. Disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) because a helper could otherwise create a separate checkout. |
+| AskUserQuestion | other | In-session question |
+| Bash, PowerShell | run | Ask for command execution. The class stays seen pending proof of holds. |
+| [DesignSync](https://code.claude.com/docs/en/commands)\* | other | Disallow. Uploading designs to another project has no role here. |
+| Edit, NotebookEdit, Write | write | Ask for local changes so the runtime decides. |
+| EnterPlanMode, ExitPlanMode | other | In-session planning |
+| [EnterWorktree](https://code.claude.com/docs/en/tools-reference#enterworktree-tool-behavior) | other | Disallow. Daoris picks the working copy. Claude cannot create or switch to another. |
+| ExitWorktree | other | Disallow. Leaving or removing a copy belongs to Daoris. |
+| Glob, Grep, Read | read | File discovery and reads |
+| ListAgents | other | Disallow. Enumerating other sessions serves no purpose without messaging. |
+| [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Disallow. The one SDK server offers no asynchronous tasks to check. |
+| [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | other | Disallow. Distributing a plugin is outside the run. |
+| PushNotification | other | Disallow. Daoris decides when to notify the owner. Claude could reach another device. |
+| ReportFindings | other | Structured review output in the session |
+| [SendMessage](https://code.claude.com/docs/en/cross-session-messaging) | other | Disallow. A message can start a recipient's turn and an idle notice can wake the sender. |
+| ShareOnboardingGuide | other | Disallow. It uploads a guide and creates a share link outside the session. |
+| Skill, TaskStop, ToolSearch | other | In-session skills, stopping a task and tool discovery |
+| WebFetch, WebSearch | fetch | Web reads and queries |
+| [mcp__daoris__hand_back](https://code.claude.com/docs/en/agent-sdk/custom-tools) | door | Only the registered MCP call asks Daoris for its result. |
+
+An ask in `other` would be auto-allowed. Exclude these tools at launch instead. Keep recognising
+their names in inventories so the original run can replay. An ask or use of an excluded tool breaks
+the launch. The new exclusions still need a fresh capture. Replay checks that the current launch keeps
+every recorded denial and matches the other arguments apart from the session UUID.
+
+### The process
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
 pid and carries a `ProgramStreams` attachment. If the run cannot be built, the driver asks Hal
 to kill the tree, waits for its exit under a bound and releases any attachment before failing.

@@ -82,7 +82,11 @@ public sealed class CaptureTests : IDisposable
         try { await Scenario.Replay(tape, machine, ct).WaitAsync(ct); }
         finally { machine.Verify(); }
         Assert.False(machine.Live());
-        Assert.Equal(tape.Arguments.SkipLast(1), Assert.Single(machine.Starts).Arguments.SkipLast(1));
+        var actual = Assert.Single(machine.Starts).Arguments.SkipLast(1).ToArray();
+        var denied = Array.IndexOf(tape.Arguments, "--disallowedTools") + 1;
+        Assert.Subset(actual[denied].Split(',').ToHashSet(), tape.Arguments[denied].Split(',').ToHashSet());
+        actual[denied] = tape.Arguments[denied];
+        Assert.Equal(tape.Arguments.SkipLast(1), actual);
         Assert.Equal(tape.Effects.Select(e => e.Act), machine.Effects);
     }
 
@@ -90,8 +94,7 @@ public sealed class CaptureTests : IDisposable
     public async Task Committed_captures_still_play_through_the_driver()
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "Captures");
-        if (Directory.Exists(folder))
-            foreach (var tape in Recordings.Captured(folder)) await Play(tape, ct);
+        foreach (var tape in Recordings.Captured(folder)) await Play(tape, ct);
     }
 
     [Theory]

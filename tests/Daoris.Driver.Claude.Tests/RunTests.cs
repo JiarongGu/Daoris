@@ -245,8 +245,12 @@ public sealed class RunTests : IRunSink
         Assert.Equal(["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
             "--include-partial-messages", "--permission-mode", "manual", "--permission-prompt-tool", "stdio",
             "--setting-sources", "", "--strict-mcp-config", "--mcp-config", Option("--mcp-config"), "--allowedTools", "mcp__daoris__*",
-            "--settings", Option("--settings"), "--disallowedTools", "Monitor,CronCreate,ScheduleWakeup,SetGoal,RemoteTrigger,Workflow",
+            "--settings", Option("--settings"), "--disallowedTools", Option("--disallowedTools"),
             "--model", Start.Cast.Model!, "--effort", Start.Cast.Effort!, "--session-id", machine.Session], args);
+        var denied = Option("--disallowedTools").Split(',');
+        Assert.Equivalent(new[] { "Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow",
+            "DesignSync", "EnterWorktree", "ExitWorktree", "ListAgents", "McpTaskCheck", "PublishPlugin", "PushNotification",
+            "SendMessage", "ShareOnboardingGuide", "Agent(isolation:worktree)" }, denied, strict: true);
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"mcpServers":{"daoris":{"type":"sdk","name":"daoris"}}}"""),
             JsonElement.Parse(Option("--mcp-config"))));
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit","Bash","PowerShell"]},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),

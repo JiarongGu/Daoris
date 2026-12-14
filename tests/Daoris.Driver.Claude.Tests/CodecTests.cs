@@ -136,6 +136,9 @@ public class CodecTests
         const string uses = """{"type":"assistant","uuid":"tools","message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"Write","input":{"file_path":"note"}},{"type":"tool_use","id":"b","name":"Read","input":{}}]}}""";
         const string ask = """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_use_id":"a","tool_name":"Write","input":{"file_path":"note"}}}""";
         yield return ("turn starter ask", Running, [Broken(Ask, ask.Replace("Write", "Monitor"))]);
+        yield return ("cross-session ask", Running, [Broken(Ask, ask.Replace("Write", "SendMessage"))]);
+        yield return ("unasked worktree", Running, [Broken(Tool, uses.Replace("Write", "EnterWorktree"))]);
+        yield return ("isolated helper", Running, [Broken(Ask, ask.Replace("Write", "Task").Replace("\"file_path\":\"note\"", "\"isolation\":\"worktree\""))]);
         const string results = """{"type":"user","uuid":"done","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"found"},{"type":"tool_result","tool_use_id":"a","content":"written"}]}}""";
         var write = new ActProposed(A, ActClass.Write, null, """{"file_path":"note"}""");
         const string unstamped = """{"type":"result","subtype":"success","is_error":false}""";
