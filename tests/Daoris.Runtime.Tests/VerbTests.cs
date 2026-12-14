@@ -83,6 +83,74 @@ public sealed class VerbTests
     }
 
     [Fact]
+    public async Task An_overdue_interrupt_closes_only_the_run_and_the_next_message_opens_another()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        await rig.Until(Rig.Written(TurnRan, id));
+        var interrupt = rig.Call(Interrupt, id);
+        await driver.Interrupted.WaitAsync(Patience.Token);
+
+        await rig.Advance(Rig.Ending);
+
+        var answer = await interrupt;
+        Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
+        await driver.Disposed.Task.WaitAsync(Patience.Token);
+        var record = rig.Record();
+        var ended = record.Single(Rig.Written(TurnEnded, id));
+        Assert.Equal("interrupted", Rig.Body(ended)["reason"]!.GetValue<string>());
+        Assert.True(ended.Seq < answer.Reply!.Seq);
+        Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        Assert.Contains(record, Rig.Became(id, SessionState.WaitingOnPerson).Invoke);
+        Assert.DoesNotContain(record, Rig.Became(id, SessionState.Stopped).Invoke);
+
+        Assert.Equal(CarriedOut, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
+        await rig.Until(m => Rig.Written(TurnRan, id)(m) && m.Seq > answer.Reply.Seq);
+        Assert.Equal(2, driver.Starts.Count);
+        Assert.Equal("go on", driver.Turns.Last().Input.Text);
+    }
+
+    [Fact]
+    public async Task A_stop_behind_an_unanswered_interrupt_runs_after_the_interrupt_is_answered()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        await rig.Until(Rig.Written(TurnStarted, id));
+        var interrupt = rig.Call(Interrupt, id);
+        await driver.Interrupted.WaitAsync(Patience.Token);
+        var stop = rig.Call(Stop, id);
+        await rig.Until(Rig.Written(Stop, id));
+
+        await rig.Advance(Rig.Ending);
+
+        var (first, second) = (await interrupt, await stop);
+        Assert.Equal((CarriedOut, CarriedOut), (first.Reply?.Message.Kind, second.Reply?.Message.Kind));
+        var stopped = rig.Record().Single(Rig.Became(id, SessionState.Stopped));
+        Assert.True(first.Reply!.Seq < stopped.Seq && stopped.Seq < second.Reply!.Seq);
+    }
+
+    [Fact]
+    public async Task An_interrupt_answered_in_time_keeps_the_run_and_its_deadline_cannot_end_the_next_turn()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        await rig.Until(Rig.Written(TurnRan, id));
+        await rig.Call(Say, id, "go on");
+        var answer = await rig.Call(Interrupt, id);
+        Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
+        await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
+
+        rig.Clock.Now += Rig.Ending;
+
+        Assert.Equal(CarriedOut, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
+        Assert.Single(driver.Starts);
+        Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+    }
+
+    [Fact]
     public async Task A_throwing_close_fails_the_stop_and_releases_the_place()
     {
         var driver = new Scripted("held", breaks: Scripted.CloseThrows, handsBack: false);
@@ -101,7 +169,7 @@ public sealed class VerbTests
     public async Task A_verb_held_past_its_lease_keeps_its_take_renewed()
     {
         var deaf = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
-        await using var rig = await Rig.Open(drivers: deaf);
+        await using var rig = await Rig.Open(new Policy(1, FakeClock.Lease * 2), deaf);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
         _ = rig.Call(Interrupt, id);

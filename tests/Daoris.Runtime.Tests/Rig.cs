@@ -18,7 +18,7 @@ sealed class Rig : IAsyncDisposable
 {
     public const string Provider = "scripted";
 
-    /// <summary>How long a stop waits for its interrupted turn to end: the retry span, so no test holds a number of its own.</summary>
+    /// <summary>How long an interrupt waits for its turn to end: the retry span, so no test holds a number of its own.</summary>
     public static readonly TimeSpan Ending = FakeClock.Retry;
     public const string Home = "/daoris";
     const string Watching = "window.watch", Asks = "window.asks";

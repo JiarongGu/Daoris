@@ -23,7 +23,7 @@ public sealed class MachineTests
     [InlineData("Working", "second miss", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Working", "interrupt", "Working", "/ interrupt:1")]
     [InlineData("WaitingOnPerson", "interrupt", "WaitingOnPerson", "/ refuse: no turn of it is running")]
-    [InlineData("Working", "stop", "Stopped", "session.state / interrupt:1 bounded")]
+    [InlineData("Working", "stop", "Stopped", "session.state / interrupt:1")]
     [InlineData("WaitingOnPerson", "stop", "Stopped", "session.state / close listen")]
     [InlineData("Queued", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Starting", "stop", "Stopped", "session.state / close release answer")]
@@ -87,7 +87,12 @@ public sealed class MachineTests
     [InlineData("Starting after-cut", "backoff ended", "Starting", "context.entry / admit")]
     [InlineData("Starting continuing", "run opened", "Working", "run.opened turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson cold", "say", "WaitingOnPerson", "context.entry / answer prepare:2")]
+    [InlineData("WaitingOnPerson cold a-open", "say", "Starting", "context.entry session.state / answer admit")]
+    [InlineData("WaitingOnPerson cold a-open", "door refused", "WaitingOnPerson", "act.outcome:refused / release")]
+    [InlineData("Working cold between", "fold ends at run close", "WaitingOnPerson", "session.state /")]
     [InlineData("Working second-run", "fault", "Working", "/")]
+    [InlineData("Working waiting holding-interrupt", "overdue", "Starting", "turn.ended run.closed session.state / answer close leave admit")]
+    [InlineData("Working holding-interrupt", "previous turn overdue", "Working", "/")]
     [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended / close listen")]
     [InlineData("Stopped holding-stop", "overdue", "Stopped", "/")]
     public void Each_input_takes_a_session_from_its_state_to_the_next_writing_and_carrying_out_what_its_row_says(string state, string happened, string next,
@@ -99,7 +104,7 @@ public sealed class MachineTests
         var session = at is not { } now ? null : new Session("s")
         {
             State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident,
-            Run = words.Contains("second-run") ? 2 : resident || words.Contains("after-cut") ? 1 : 0,
+            Run = words.Contains("second-run") ? 2 : resident || words.Contains("after-cut") || words.Contains("cold") ? 1 : 0,
             Turn = 1, Turning = now is Working or Acting && !words.Contains("between") || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, ""), new Entry(2, Entry.Brief, "build it")],
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
@@ -123,6 +128,7 @@ public sealed class MachineTests
             "unprepared" => new Input.Unprepared("busy"),
             "lost" => new SessionFact.Became("s", session!.State),
             "fold ends at yield" => new SessionFact.TurnEnded("s", 1, 1, null, "yielded"),
+            "fold ends at run close" => new SessionFact.RunClosed("s", 1, "closed by the runtime"),
             "fold ends at reopening" => new SessionFact.Opened("s", 1, "builder", new Place("w"), null, 7),
             "backoff ended" => new Input.Retry(1, 1),
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
@@ -131,6 +137,7 @@ public sealed class MachineTests
             "allowed" => new Input.Published(Own.Act, new(7, null, null, null, null)),
             "withdrawn" => new Input.Published(Own.Act, new(7, null, Kinds.Ended, null, null)),
             "refused" => new Input.Published(Own.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
+            "door refused" => new Input.Published(Intent.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
             "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null)),
             _ => new Input.FromRun(1, happened switch
             {
@@ -143,6 +150,7 @@ public sealed class MachineTests
                 "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
+                "previous turn overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 0, null, "interrupted")),
                 _ => (object)new Input.Died(new SessionFact.RunClosed("s", 1, "fell"), happened == "died exhausted" ? 0 : 1),
             }),
         };
@@ -171,7 +179,7 @@ public sealed class MachineTests
         Do.Backoff b => $"backoff:{b.Attempt},{b.Run}",
         Do.Turn t => $"turn:{t.Input.N}",
         Do.Say s => $"say:{s.Running}",
-        Do.Interrupt i => $"interrupt:{i.Running}" + (i.Bounded ? " bounded" : ""),
+        Do.Interrupt i => $"interrupt:{i.Running}",
         Do.Decide d => $"decide:{(d.Allow ? "allow" : "refuse")}",
         Do.Refuse r => $"refuse: {r.Why}",
         _ => action.GetType().Name.ToLowerInvariant(),
