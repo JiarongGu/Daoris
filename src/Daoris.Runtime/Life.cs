@@ -43,6 +43,7 @@ sealed class Life : IDisposable
         set { field = value; Card = value?.Describe(); }
     }
     public Card? Card { get; private set; }
+    public WindowBudget? Budget { get; set; }
 
     /// <summary>The session's run, while one is open or opening.</summary>
     public Running? Current { get; private set; }
@@ -133,7 +134,7 @@ sealed class Life : IDisposable
         EndWork();
         Reading = null;
         paused = null;
-        (Machine, Given, Driver) = (null, null, null);
+        (Machine, Given, Driver, Budget) = (null, null, null, null);
     }
 
     /// <summary>The attempt's turn for a run has come.</summary>
@@ -161,10 +162,10 @@ sealed class Life : IDisposable
         return asked;
     }
 
-    public void Open(RunPlan.Seed seed)
+    public void Open(RunPlan.Seed seed, IDriver driver, Card card)
     {
         Token.ThrowIfCancellationRequested();
-        Current = new Running(this, seed, Machine!);
+        Current = new Running(this, seed, Machine!, driver, card);
     }
 
     /// <summary>What comes next: a verb, unless one is in hand, an admission, or what a run made.</summary>
@@ -228,16 +229,17 @@ sealed class Life : IDisposable
         readonly Task launched;
         Task? closing;
 
-        public Running(Life life, RunPlan.Seed seed, IMachine machine)
+        public Running(Life life, RunPlan.Seed seed, IMachine machine, IDriver driver, Card card)
         {
             this.life = life;
             closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
             opening = new RunOpening(seed.Opened, Send);
-            var driver = life.Driver!;
+            Card = card;
             launched = Task.Run(() => opening.StartAsync(seed, driver, machine, closed.Token));
         }
 
         public SessionFact.RunOpened Opened => opening.Opened;
+        public Card Card { get; }
         public bool Closing => closing is not null;
 
         public void Detach() => opening.Detach();
@@ -265,8 +267,8 @@ sealed class Life : IDisposable
             }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
-        /// <summary>The deadline names the interrupted turn because the run can outlive it.</summary>
-        public void Bound(int turn, TimeSpan span, TimeProvider clock) => _ = life.AfterAsync(new FromRun(this, new Due(turn)), Task.Delay(span, clock, closed.Token));
+        public void Bound(object expiry, TimeSpan span, TimeProvider clock) =>
+            _ = life.AfterAsync(new FromRun(this, expiry), Task.Delay(span, clock, closed.Token));
 
         public async Task CloseAsync(TimeSpan span, TimeProvider clock)
         {

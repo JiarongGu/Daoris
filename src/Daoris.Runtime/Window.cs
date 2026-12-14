@@ -4,7 +4,7 @@ using System.Text;
 namespace Daoris.Runtime;
 
 /// <summary>Consecutive entry numbers, inclusive. Spans follow delivery order, so a later span can have earlier numbers.</summary>
-public readonly record struct EntrySpan(int First, int Last)
+public readonly record struct EntrySpan(int First, int Last, int? Replacement = null)
 {
     public IEnumerable<int> Numbers() => Enumerable.Range(First, Last - First + 1);
 
@@ -61,6 +61,20 @@ public sealed class Window
     public ImmutableArray<EntrySpan> Spans { get; }
     public long Fill { get; }
 
+    internal long With(Entry? input) => Fill + (input is null ? 0 : Native(input).Size);
+
+    internal Window Fitting(long available, Seeding seeding)
+    {
+        if (Fill <= available) return this;
+        var count = 0;
+        foreach (var item in Items)
+        {
+            if ((available -= item.Size) < 0) break;
+            count++;
+        }
+        return count == 0 ? this : new(Entries.Take(count), seeding);
+    }
+
     public static Window Assemble(IReadOnlyList<Entry> entries, IEnumerable<int> delivered, Seeding seeding = Seeding.Native) =>
         new(delivered.Select(n => entries[n - 1]).OrderBy(e => e.Kind switch { Entry.Instructions => 0, Entry.Brief => 1, _ => 2 }), seeding);
 
@@ -88,6 +102,7 @@ public sealed class Window
     internal static string Text(Entry entry)
     {
         var text = entry.Text;
+        if (entry.Reference is { } number) text += $"\n[entry] {number}";
         if (entry.Kept is { } path) text += $"\n[kept] {path}";
         if (entry.NotKept is { } why) text += $"\n[not kept] {why}";
         return text;

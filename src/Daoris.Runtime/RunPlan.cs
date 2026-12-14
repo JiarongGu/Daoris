@@ -12,21 +12,37 @@ public abstract record RunPlan
         internal Seed Refused() => Send(Window, Opened with { How = Opening.Refused }, Start);
     }
 
-    public static RunPlan Decide(Session session, Card card, Given given, int reserve, string folder)
-    {
-        if (card.Resolve(given.Cast.Model) is not { } model)
-            return new Failure($"no window for model {given.Cast.Model} on {given.Cast.Provider}");
-        var cast = given.Cast with { Model = model.Name };
-        var limit = model.Window - reserve;
-        var window = session.Assemble(card.Seeding);
-        if (window.Fill > limit)
-            return new Failure($"the window needs {window.Fill} tokens, past the limit of {limit}");
-        if (!session.Waiting.IsEmpty && window.Fill + Window.Native(session.Entries[session.Waiting[0] - 1]).Size > limit)
-            return new Failure($"the window with its next input is past the limit of {limit} tokens");
+    internal static string? Excess(Window window, Entry? next, int limit) =>
+        window.Fill > limit ? $"the window needs {window.Fill} tokens, past the limit of {limit}"
+        : window.With(next) > limit ? $"the window with its next input is past the limit of {limit} tokens" : null;
 
-        var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill);
+    internal static Entry Prompt(int number) => new(number, Entry.Summarise,
+        "Summarise this part of the session briefly for the next turn. Keep goals, decisions, evidence, references and unfinished work. Return only the summary.");
+
+    internal static (Cast Cast, int Limit)? Resolve(Card card, Cast cast, int reserve) =>
+        card.Resolve(cast.Model) is { } model ? (cast with { Model = model.Name }, model.Window - reserve) : null;
+
+    public static RunPlan Decide(Session session, Card card, Given given, int reserve, string folder, Do.Open? request = null)
+    {
+        if (Resolve(card, given.Cast, reserve) is not { } resolved)
+            return new Failure($"no window for model {given.Cast.Model} on {given.Cast.Provider}");
+        var (cast, limit) = resolved;
+        var summary = request?.Summary;
+        var input = session.NextInput;
+        Window window;
+        if (summary is null) window = session.Assemble(card.Seeding);
+        else
+        {
+            input = Prompt(session.Entries.Count + 1);
+            window = Window.Assemble(session.Entries, request!.Source.SelectMany(s => s.Numbers()), card.Seeding)
+                .Fitting(limit - Window.Native(input).Size, card.Seeding);
+        }
+        if (Excess(window, input, limit) is { } why) return new Failure(why);
+
+        var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill)
+            { Summary = summary, Next = summary is null ? input?.N : null };
         var start = new RunStart(session.Id, opened.Run, cast, given.Harness, RunDoor.Offered(given), [], null, null, folder, given.Env);
-        if (card.Resumes && session.Runs.LastOrDefault() is { Mark: { } mark } last && last.Cast == cast
+        if (summary is null && card.Resumes && session.Resume is { Mark: { } mark } last && last.Cast == cast
             && window.PrefixLength(session.Covered) is { } skip)
             return Send(window, opened with { How = Opening.Warm }, start, skip, mark);
         return Send(window, opened, start);

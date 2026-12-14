@@ -4,17 +4,23 @@ namespace Daoris.Runtime;
 /// The machine settles acts and gives entries their next numbers.</summary>
 static class RunReports
 {
-    public static Input.FromRun Read(Session session, Card card, Life.FromRun sent, int retries)
+    public static Input Read(Session session, Life.FromRun sent, int retries)
     {
         var opening = sent.From.Opened;
-        return new(opening.Run, sent.What switch
+        if (!session.Resident && opening.Summary is { } pressure && sent.What is not Report.Ready)
+        {
+            var closed = sent.What is Report.RunEnded died ? Closed(opening, died)
+                : new SessionFact.RunClosed(session.Id, opening.Run, (sent.What as Exception)?.Message ?? "its run's first report was not Ready");
+            return new Input.NoSummary(pressure, opening.Cast, closed.Reason, closed);
+        }
+        return new Input.FromRun(opening.Run, sent.What switch
         {
             Exception error => new Input.Failed(error.Message),
             Life.Due due => new Input.Overdue(session.EndTurn("interrupted") with { Turn = due.Turn }),
             Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
             Report.RunEnded end => new Input.Died(Closed(opening, end), retries, sent.From.Closing),
             Report.Text or Report.Thought or Report.ActDone => sent.What,
-            Report report => Fact(session, card, opening.Run, report),
+            Report report => Fact(session, sent.From.Card, opening.Run, report),
             _ => throw new InvalidOperationException($"{sent.What} is no input from a run"),
         });
     }

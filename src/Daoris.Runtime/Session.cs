@@ -31,13 +31,19 @@ public sealed record Session(string Id)
     public SessionState State { get; init; }
     public bool Resident { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
+    public ImmutableList<SessionFact.Trimmed> Compactions { get; init; } = [];
+    internal SessionFact.RunOpened? Resume { get; init; }
+    internal bool Summarising => Resident && Runs.LastOrDefault()?.Summary is not null;
+    internal Entry? Summary { get; init; }
     public ImmutableList<Entry> Entries { get; init; } = [];
     public ImmutableList<int> Delivered { get; init; } = [];
+    internal ImmutableList<int> Inputs { get; init; } = [];
     internal ImmutableList<int> Covered { get; init; } = [];
     ImmutableList<int>? BeforeGap { get; init; }
     ImmutableList<int>? BeforeDoor { get; init; }
     internal ImmutableList<int> Offered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
+    internal Entry? NextInput => Waiting.IsEmpty ? null : Entries[Waiting[0] - 1];
     public int Run { get; init; }
     public int Turn { get; init; }
     public bool Turning { get; init; }
@@ -79,14 +85,17 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
+        ({ Summarising: true } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Summary = null },
         ({ } s, SessionFact.TurnStarted t) => s with
         {
             Turn = t.Turn, Turning = true, Yielded = false, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
+            Inputs = s.Inputs.Add(t.Input),
             TakenQuestion = s.TakenQuestion == t.Input ? t.Input : null,
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
-        ({ } s, SessionFact.Filled f) => s with { Live = f.Live },
-        ({ } s, SessionFact.Compacted) => s with { Live = null },
+        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live },
+        ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
+        ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Used or SessionFact.Limited or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
@@ -94,6 +103,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End, o.Question),
         ({ } s, SessionFact.Answered a) => s.Enter(a.Input) with { Questions = s.Questions.Remove(a.Question) },
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
+        ({ Summarising: true } s, SessionFact.TurnEnded) => s with { Turning = false, Ran = null, Fragments = [] },
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
         ({ } s, SessionFact.Closed c) => s with
         {
@@ -103,7 +113,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
         {
             Resident = false, Run = c.Run, PendingFailure = c.Failed ?? s.PendingFailure, Live = null,
-            Cuts = c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
+            Cuts = !c.Summary && c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
         },
         ({ } s, SessionFact.Became b) => s.Move(b, seq),
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),
@@ -124,8 +134,29 @@ public sealed record Session(string Id)
         return this with
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null,
-            Covered = opening.Seeded ? seed : opening.How == Opening.Warm ? Covered : [],
+            Resume = opening.Summary is null ? opening : null,
+            Covered = opening.Seeded && opening.Summary is null ? seed : opening.How == Opening.Warm ? Covered : [],
             BeforeGap = seed.Count < Delivered.Count ? seed : null,
+        };
+    }
+
+    Session Trim(SessionFact.Trimmed change)
+    {
+        var next = this with { Compactions = Compactions.Add(change) };
+        if (change.Dropped.IsEmpty) return next;
+        var entries = Entries.ToBuilder();
+        var replace = new Dictionary<int, int?>();
+        foreach (var span in change.Dropped)
+        {
+            if (change.Head is { } length)
+                entries.Add(Entries[span.First - 1].Head(length) with { N = span.Replacement!.Value, Reference = span.First });
+            foreach (var n in span.Numbers()) replace[n] = span.Replacement;
+        }
+        var delivered = Delivered.Select(n => replace.GetValueOrDefault(n, n)).OfType<int>().Distinct();
+        return next with
+        {
+            Entries = entries.ToImmutable(), Delivered = [.. delivered], Resume = null, Covered = [], Live = null,
+            Inputs = change.Step == "summary" ? [.. Inputs.Select(n => replace.GetValueOrDefault(n) ?? n)] : Inputs,
         };
     }
 
@@ -180,6 +211,11 @@ public sealed record Session(string Id)
         var next = this with { Entries = Entries.Add(entry) };
         return (entry.Kind, turn) switch
         {
+            (Entry.Summarise, _) => next,
+            (Entry.Summary, _) => next with { Summary = entry, Fragments = [] },
+            (Entry.Partial, _) when Summarising => next with { Fragments = [] },
+            (Entry.Thought, _) when Summarising => next,
+            (Entry.ActResult, _) when Summarising && entry.Act?.Run == Run => next,
             (Entry.Message, not null) => next with { Offered = Offered.Add(entry.N) },
             (Entry.Brief or Entry.Message or Entry.Reset or Entry.Question or Entry.Answer, null) => next with
             {
@@ -202,7 +238,7 @@ public sealed record Session(string Id)
         var intent = Open[act].Intent;
         var call = new Call(intent.Class, intent.Door, intent.Input, end);
         var offered = intent.Door is not null && Receives(act);
-        return Enter(entry with { Act = act, Call = call }) with
+        return Enter(entry with { Act = act, Call = call, QuestionId = question }) with
         {
             Open = child is null ? Open.Remove(act) : Open.SetItem(act, Open[act] with { Child = child }),
             Questions = question is { } id ? Questions.Add(id, Question.Read(intent.Input)) : Questions,

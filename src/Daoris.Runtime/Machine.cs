@@ -24,6 +24,7 @@ public abstract record Input
     public sealed record Unprepared(string Why) : Input;
     public sealed record Admission(int Attempt, bool Given) : Input;
     public sealed record Failed(string Why) : Input;
+    public sealed record NoSummary(Pressure Pressure, Cast Cast, string Why, SessionFact.RunClosed? Closed = null) : Input;
     public sealed record CloseFailed(string Why) : Input;
     public sealed record Shutdown : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
@@ -47,7 +48,7 @@ public abstract record Do
 {
     public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked) : Do;
     public sealed record Admit : Do;
-    public sealed record Open : Do;
+    public sealed record Open(Pressure? Summary = null, ImmutableArray<EntrySpan> Source = default) : Do;
     public sealed record Turn(int Number, Entry Input) : Do;
     public sealed record Say(int Running, Entry Message) : Do;
     public sealed record Interrupt(int Running) : Do;
@@ -82,7 +83,7 @@ public static class Machine
 
     /// <summary>The step an input comes to, the verb in hand <paramref name="held"/> (a verb is taken into hand as it comes); a message said goes to the
     /// running turn where <paramref name="midTurn"/>, its run's card, says it takes one.</summary>
-    public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false) => (s, input) switch
+    public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false, WindowBudget? budget = null) => (s, input) switch
     {
         (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
         ({ } at, Input.Prepared p) => Write(at, [p.Opened, .. FirstEntries(at)], PreparedState(at),
@@ -95,10 +96,11 @@ public static class Machine
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
         ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
-        ({ } at, Input.Wake w) => at.Idle ? Wake(at, w) : Nothing,
+        ({ } at, Input.Wake w) => at.Idle ? Wake(at, w, budget) : Nothing,
+        ({ Summarising: true, State: not Stopped } at, Input.Withdrawn) =>
+            EndSummary(at, held, budget!, at.EndTurn("interrupted", "question withdrawn"), withdrawn: true),
         ({ Turning: true } at, Input.Withdrawn) => held is Verb.Stop or Verb.Interrupt ? Nothing : new([], [new Do.Interrupt(at.Turn)]),
-        ({ } at, Input.Withdrawn) => Moved(at, WaitingOnPerson, [new Do.Close(), new Do.Leave(),
-            .. at.Waiting.Count > 1 ? [new Do.Notify()] : Array.Empty<Do>()]),
+        ({ } at, Input.Withdrawn) => Moved(at, WaitingOnPerson, [new Do.Close(), .. Withdraw(at)]),
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
         ({ } at, Input.Reply r) => Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
             Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))), attached),
@@ -116,14 +118,28 @@ public static class Machine
             ? new(at.Continuing ? [] : [Continue(at)], [new Do.Admit()]) : Nothing,
         ({ } at, Input.Admission a) when a.Attempt != at.Attempt || at.State is not (Starting or Queued) => Nothing,
         ({ } at, Input.Admission { Given: false }) => Moved(at, Queued),
-        ({ } at, Input.Admission) => Moved(at, Starting, new Do.Open()),
+        ({ } at, Input.Admission) => Between(at, [], [], budget, admitted: true),
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
+        ({ } at, Input.NoSummary missing) => new(
+            [.. missing.Closed is { } closed ? new SessionFact[] { closed with { Summary = true } } : [],
+                new SessionFact.Trimmed(at.Id, missing.Closed?.Run, at.Turn, "summary", missing.Pressure, [],
+                    Cast: missing.Cast, Failed: missing.Why)], [new Do.Close(), new Do.Open()]),
+        ({ } at, Input.FromRun { What: SessionFact.RunOpened { Summary: not null } summary }) => StartSummary(at, summary),
+        ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: Input.Died death }) =>
+            EndSummary(at, held, budget!, at.EndTurn("cut", death.Closed.Reason), death.Closed),
+        ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: Input.Failed error }) =>
+            EndSummary(at, held, budget!, at.EndTurn("providerFailed", error.Why)),
+        ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: SessionFact.TurnEnded end }) =>
+            EndSummary(at, held, budget!, end),
+        ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: Input.Overdue due }) when due.Ended.Turn == at.Turn =>
+            EndSummary(at, held, budget!, due.Ended),
         ({ } at, Input.FromRun { What: Input.Died d }) => Died(at, held, d),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ Turning: false }, Input.FromRun { What: SessionFact.TurnEnded }) => Nothing,
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => InterruptEnded(at, held, o.Ended),
-        ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said) with { Tokens = t.Tokens })),
+        ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held,
+            new SessionFact.Entered(at.Id, Next(at, at.Summarising ? Entry.Summary : Entry.Said, t.Said) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.Thought t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Thought, t.Content) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
             ? Outcome(at, held, d.Act, ActEnd.Done, d.Result, d.Tokens)
@@ -132,7 +148,7 @@ public static class Machine
             Fail(at, held, $"the driver broke its card by reporting SayNotTaken for entry {d.Entry} with no offer pending"),
         ({ } at, Input.FromRun { What: SessionFact.Taken t }) when !at.Offered.Contains(t.Entry) =>
             Fail(at, held, $"the driver broke its card by reporting SayTaken for entry {t.Entry} with no offer pending"),
-        ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact),
+        ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact, budget: budget),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };
 
@@ -149,7 +165,7 @@ public static class Machine
         (Stopped, Verb.Resume) => new([], [Prepare(s)]),
         (_, Verb.Resume) => Refused("it is not stopped"),
         (Stopped, _) => Refused("it is stopped"),
-        (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null), attached),
+        (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
         (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => Refused("it is handing back"),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
@@ -186,10 +202,10 @@ public static class Machine
     /// A run's close cuts off any remaining own acts, gives up its place and answers a stop. The last door to answer releases an ended attempt.
     /// Only a running turn publishes an act the card calls decided. A session working
     /// while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
-    static Step Then(Session s, Verb? held, SessionFact fact, bool attached = false)
+    static Step Then(Session s, Verb? held, SessionFact fact, bool attached = false, WindowBudget? budget = null)
     {
         var after = Session.Fold(s, fact);
-        var cuts = fact is SessionFact.TurnEnded ended ? Cuts(s, ended) : [];
+        var cuts = fact is SessionFact.TurnEnded ended ? Cuts(s, ended).ToArray() : [];
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
@@ -210,26 +226,61 @@ public static class Machine
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
                 : new([fact], [new Do.Answer(), Prepare(s)]),
             (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Deferred) =>
-                Between(after, [fact, .. cuts], answering),
+                Between(cuts.Aggregate(after, (at, cut) => Session.Fold(at, cut)), [fact, .. cuts], answering, budget),
             (_, SessionFact.Entered { Turn: { } turn } e) => new([fact], [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
             _ => new([fact], [.. Answered(held is Verb.Say)]),
         };
     }
 
-    static Step Wake(Session s, Input.Wake wake)
+    static Step Wake(Session s, Input.Wake wake, WindowBudget? budget)
     {
-        if (wake.Kind is null) return s.Waiting.IsEmpty ? Nothing : Between(s, [], []);
+        if (wake.Kind is null) return s.Waiting.IsEmpty ? Nothing : Between(s, [], [], budget);
         var fact = new SessionFact.Entered(s.Id, Next(s, wake.Kind, wake.Text));
-        return Between(Session.Fold(s, fact), [fact], []);
+        return Between(Session.Fold(s, fact), [fact], [], budget);
     }
 
-    static Step Between(Session s, SessionFact[] facts, Do[] then)
+    static Step Between(Session s, SessionFact[] facts, Do[] then, WindowBudget? budget, bool admitted = false)
     {
+        if (!s.Resident && !admitted) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
+        if (budget is not null && (facts.FirstOrDefault() is not SessionFact.RunOpened opened
+            || opened.Next != s.NextInput?.N || opened.Window.Sum(span => span.Last - span.First + 1) != s.Delivered.Count))
+        {
+            var window = s.Assemble(budget.Seeding);
+            var (changes, summary) = budget.Plan(s, window);
+            if (summary is not null || !changes.IsEmpty)
+                return Write(s, [.. facts, .. Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "compaction")), .. changes], Starting,
+                    [.. then, .. s.Resident ? [new Do.Close()] : Array.Empty<Do>(), summary ?? new Do.Open()]);
+            if (RunPlan.Excess(window, s.NextInput, budget.Limit) is { } why)
+            {
+                var failure = Fail(s, null, why);
+                return new([.. facts, .. failure.Written], [.. then, .. failure.Then]);
+            }
+        }
+        if (admitted) return Moved(s, Starting, new Do.Open());
         if (s.Waiting.IsEmpty) return Write(s, facts, WaitingOnPerson, then);
-        if (!s.Resident) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
         var input = s.Entries[s.Waiting[0] - 1];
         return Write(s, [.. facts, new SessionFact.TurnStarted(s.Id, s.Run, s.Turn + 1, input.N)], Working,
             [new Do.Turn(s.Turn + 1, input with { Text = Window.Text(input) }), .. then]);
+    }
+
+    static Step StartSummary(Session s, SessionFact.RunOpened opening)
+    {
+        var prompt = RunPlan.Prompt(s.Entries.Count + 1);
+        return Write(s, [opening, new SessionFact.Entered(s.Id, prompt), new SessionFact.TurnStarted(s.Id, opening.Run, s.Turn + 1, prompt.N)],
+            Working, [new Do.Turn(s.Turn + 1, prompt)]);
+    }
+
+    static Do[] Withdraw(Session s) => s.Waiting.Count > 1 ? [new Do.Leave(), new Do.Notify()] : [new Do.Leave()];
+
+    static Step EndSummary(Session s, Verb? held, WindowBudget budget, SessionFact.TurnEnded end, SessionFact.RunClosed? closed = null,
+        bool withdrawn = false)
+    {
+        var change = budget.Finish(s, s.Runs[^1], end);
+        var partial = Partial(s);
+        if (partial is not null) s = Session.Fold(s, partial);
+        return Write(s, [.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(s, end), change,
+            (closed ?? new SessionFact.RunClosed(s.Id, s.Run, "summary")) with { Summary = true }], withdrawn ? WaitingOnPerson : Starting,
+            [.. Answered(held is Verb.Interrupt), new Do.Close(), .. withdrawn ? Withdraw(s) : [new Do.Open()]]);
     }
 
     internal static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);
@@ -260,11 +311,12 @@ public static class Machine
         var state = last switch
         {
             SessionFact.Closed c => c.Failed is null ? Done : Failed,
+            _ when s.Summarising && s.State is not (Stopped or Done or Failed) => s.Waiting.IsEmpty ? WaitingOnPerson : Starting,
             SessionFact.Opened => PreparedState(s),
             SessionFact.Entered { Entry.Kind: Entry.Instructions or Entry.Brief } => Starting,
             SessionFact.TurnStarted => Working,
             SessionFact.ActIntended or SessionFact.ActEnded => Acted(s),
-            SessionFact.RunOpened or SessionFact.TurnEnded or SessionFact.CutOff or SessionFact.RunClosed
+            SessionFact.RunOpened or SessionFact.TurnEnded or SessionFact.CutOff or SessionFact.RunClosed or SessionFact.Trimmed
                 when !s.Turning && s.Cuts == 0 && s.PendingFailure is null && HandBack(s) is null && s.State is not (Stopped or Done or Failed)
                     && (s.Resident || s.State is Working or Acting)
                 => s.Waiting.IsEmpty ? WaitingOnPerson : Starting,
@@ -387,7 +439,7 @@ public static class Machine
             yield return s.EndTurn("cut", failed: failed);
         }
         if (s.Resident || report?.Run > s.Run)
-            yield return report is null ? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime", failed) : report with { Failed = failed };
+            yield return (report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime")) with { Failed = failed, Summary = s.Summarising };
         foreach (var cut in Cuts(s, doors: doors)) yield return cut;
     }
 

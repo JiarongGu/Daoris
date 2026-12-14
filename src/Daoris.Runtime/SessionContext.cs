@@ -2,12 +2,12 @@ using System.Text.Json;
 
 namespace Daoris.Runtime;
 
-/// <summary>The session.window reply, including runs that have closed. Compactions join the history in slice 9.</summary>
+/// <summary>The session.window reply, including runs that have closed and changes to the window.</summary>
 internal static class SessionContext
 {
     public static string Of(Session session)
     {
-        var last = session.Runs.LastOrDefault();
+        var last = session.Runs.LastOrDefault(r => r.Summary is null);
         var window = session.Assemble(last?.Seeding ?? Seeding.Native);
         return JsonSerializer.Serialize(new
         {
@@ -17,6 +17,7 @@ internal static class SessionContext
             session.Live,
             Waiting = session.Waiting.Select(n => Describe(Window.Native(session.Entries[n - 1]))),
             session.Runs,
+            session.Compactions,
         }, SessionFact.Wire);
     }
 
@@ -27,7 +28,7 @@ internal static class SessionContext
         {
             Entry.Instructions => "configuration",
             Entry.Brief or Entry.Message => "person",
-            Entry.Said or Entry.Partial or Entry.Thought => "agent",
+            Entry.Said or Entry.Partial or Entry.Thought or Entry.Summary => "agent",
             Entry.ActResult => item.Entry.Call?.Door ?? "provider",
             _ => "runtime",
         },
@@ -39,6 +40,7 @@ internal static class SessionContext
         item.Entry.Act,
         item.Entry.Call,
         item.Entry.Kept,
+        item.Entry.Reference,
         item.Entry.NotKept,
     };
 }

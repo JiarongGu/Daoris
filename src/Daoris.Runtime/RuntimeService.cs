@@ -12,11 +12,16 @@ namespace Daoris.Runtime;
 public sealed record TakeLeases(TimeSpan Runtime, TimeSpan Queue, TimeSpan Direct);
 
 /// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27), how long to wait for
-/// any interrupted turn and for close, whole results, retries, tokens reserved at open and how long an idle run stays resident.</summary>
+/// any interrupted turn and for close, whole results, retries, the window reserve, compaction and parking.</summary>
 public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
 {
     public const int WholeResult = 16384;
     public int Reserve { get; init; } = 4096;
+    public int Threshold { get; init; } = 80;
+    public int Retain { get; init; } = 2;
+    public int Head { get; init; } = 256;
+    public Cast? CompactionCast { get; init; }
+    public TimeSpan SummaryTimeout { get; init; } = TimeSpan.FromMinutes(5);
     public TimeSpan Backoff { get; init; } = TimeSpan.FromSeconds(2);
     public TimeSpan Park { get; init; } = TimeSpan.FromMinutes(5);
 }
@@ -45,6 +50,7 @@ public sealed class RuntimeService
         Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
     public const string Taken = "context.taken@1", Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
         Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
+    public const string Trimmed = "context.trimmed@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
     public const string Park = "runtime.park@1", WorkReady = "work.ready@1", Reset = "work.reset@1";
@@ -109,6 +115,11 @@ public sealed class RuntimeService
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
+        ArgumentOutOfRangeException.ThrowIfLessThan(policy.Threshold, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(policy.Threshold, 100);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(policy.Retain);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(policy.Head);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.SummaryTimeout, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Ending, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Park, TimeSpan.Zero);
@@ -369,20 +380,20 @@ public sealed class RuntimeService
         var input = item switch
         {
             Asked a => a.Verb,
-            Life.FromRun sent => RunReports.Read(s, life.Card!, sent, policy.Retries),
+            Life.FromRun sent => RunReports.Read(s, sent, policy.Retries),
             _ => item,
         };
         if (input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened } && life.Work is { Ended.IsCancellationRequested: true })
             input = new Input.Withdrawn();
-        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null);
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null, life.Budget);
         await WriteAsync(step, item switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null }).ConfigureAwait(false);
         if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed }))
             foreach (var act in s.Open.Values)
                 if (act.Child is { } child && living.TryGetValue(child, out var helper)) helper.Post(new Input.ParentEnded());
         var after = Table()[id];
-        var ended = step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
+        var ended = s.Summarising ? null : step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (life.Work is { } work && (ended is not null || input is Input.Withdrawn
-            || input is Verb.Stop && !s.Turning && work.Message.Message.About is null))
+            || input is Verb.Stop && (!s.Turning || s.Summarising) && work.Message.Message.About is null))
         {
             life.EndWork();
             if (ended is null || work.Ended.IsCancellationRequested) await life.Agent!.GiveBack(work.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
@@ -456,8 +467,7 @@ public sealed class RuntimeService
     {
         if (fact is not SessionFact.ActEnded { Result: var result } ended || result.Text.Length <= policy.Whole) return fact;
         var path = $"{ended.Session}/{Table()[ended.Session].Open[ended.Act].Seq}.txt";
-        var length = char.IsHighSurrogate(result.Text[policy.Whole - 1]) ? policy.Whole - 1 : policy.Whole;
-        var head = result with { Text = result.Text[..length], Tokens = null };
+        var head = result.Head(policy.Whole);
         try
         {
             await results.CreateFolderAsync(ended.Session).ConfigureAwait(false);
@@ -484,11 +494,8 @@ public sealed class RuntimeService
             case Do.Admit:
                 await AdmitAsync(id, life).ConfigureAwait(false);
                 break;
-            case Do.Open:
-                var session = Table()[id];
-                var plan = RunPlan.Decide(session, life.Card!, life.Given!, policy.Reserve, folderOf(session.Place));
-                if (plan is RunPlan.Failure failure) await StepAsync(id, life, new Input.Failed(failure.Why)).ConfigureAwait(false);
-                else life.Open((RunPlan.Seed)plan);
+            case Do.Open opening:
+                await OpenRunAsync(id, life, opening).ConfigureAwait(false);
                 break;
             case Do.Turn t:
                 if (life.Work is { Ended.IsCancellationRequested: true })
@@ -507,7 +514,7 @@ public sealed class RuntimeService
                 break;
             case Do.Interrupt i:
                 life.Current!.Call((run, ct) => run.Interrupt(i.Running, ct));
-                life.Current.Bound(i.Running, policy.Ending, clock);
+                life.Current.Bound(new Life.Due(i.Running), policy.Ending, clock);
                 break;
             case Do.Publish p:
                 var (publishing, agent, act) = (life.Current!, life.Agent!, Publication(Table()[id].Open[p.Act]));
@@ -622,17 +629,48 @@ public sealed class RuntimeService
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };
+        life.Budget = life.Card is { } card ? WindowBudget.For(card, life.Given, policy) : null;
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }
 
+    async Task OpenRunAsync(string id, Life life, Do.Open opening)
+    {
+        var given = life.Given!;
+        var driver = life.Driver;
+        var card = life.Card;
+        if (opening.Summary is not null)
+        {
+            given = given with { Cast = life.Budget!.SummaryCast, Doors = given.Doors.Clear() };
+            driver = given.Cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
+            card = driver?.Describe();
+        }
+        var session = Table()[id];
+        var plan = Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
+            : RunPlan.Decide(session, card!, given, policy.Reserve, folderOf(session.Place), opening);
+        if (plan is RunPlan.Seed seed)
+        {
+            life.Open(seed, driver!, card!);
+            if (opening.Summary is not null)
+                life.Current!.Bound(new TimeoutException("the summary timed out"), policy.SummaryTimeout, clock);
+        }
+        else
+        {
+            var why = ((RunPlan.Failure)plan).Why;
+            await StepAsync(id, life, opening.Summary is { } pressure
+                ? new Input.NoSummary(pressure, given.Cast, why) : new Input.Failed(why)).ConfigureAwait(false);
+        }
+    }
+
+    static string? Unavailable(Given given, Card? card) => given.Cast.Provider is not { } provider ? "no provider is cast for it"
+        : card is null ? $"no driver serves the provider {provider}"
+        : given.Harness == Harness.Restricted && !card.Restrictable
+            ? $"it is restricted, and the driver of {provider} cannot switch its provider's own tools off" : null;
+
     async Task AdmitAsync(string id, Life life)
     {
         life.Token.ThrowIfCancellationRequested();
-        var provider = life.Given!.Cast.Provider ?? throw new InvalidOperationException("no provider is cast for it");
-        if (life.Card is null) throw new InvalidOperationException($"no driver serves the provider {provider}");
-        if (life.Given.Harness == Harness.Restricted && !life.Card.Restrictable)
-            throw new InvalidOperationException($"it is restricted, and the driver of {provider} cannot switch its provider's own tools off");
+        if (Unavailable(life.Given!, life.Card) is { } error) throw new InvalidOperationException(error);
 
         var attempt = Table()[id].Attempt;
         var given = admission.Admit(life, attempt);

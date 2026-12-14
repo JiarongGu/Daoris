@@ -94,8 +94,8 @@ Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flag
 ### Keep the runtime in charge of turns and compaction
 The launch sets these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
 
-- Apply `DISABLE_AUTO_COMPACT=1`
-  after the givens on every launch, including resume. It overrides `autoCompactEnabled` and disables
+- Apply `DISABLE_AUTO_COMPACT=1` after the givens on every launch, including resume.
+  It overrides `autoCompactEnabled` and disables
   both automatic and idle compaction. The card declares `DisablesAutoCompaction`. The manual
   `/compact` command remains available to the CLI. Daoris sends no commands.
 - Set `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for Bash, PowerShell, subagents and forked skills.
@@ -279,7 +279,10 @@ A cold run gets the plain rendering of note 41. Put the rendering and a blank li
 input in one user frame. A separate `shouldQuery:false` seed has no confirmed receipt yet and risks
 starting a turn. Leave `Ready.Seeded` false. Only provider output can confirm that frame.
 
-The session UUID is the resume mark. The runtime checks the cast and the exact prefix. Before launch the
+The session UUID is the resume mark. The runtime checks the cast and the exact prefix.
+After Daoris changes spans it sends the compacted rendering cold on a fresh UUID. A summary
+itself gets a separate cold launch with only its selected span and prompt, without Daoris doors.
+Neither that UUID nor one from a provider-reported compaction can resume work. Before a warm launch the
 driver checks for `projects/<project>/<uuid>.jsonl` under this account's home. Use the given folder
 with each non-ASCII-alphanumeric character replaced by a hyphen and the
 [SDK project suffix](https://github.com/anthropics/claude-agent-sdk-python/blob/fbab8c5abe4a/src/claude_agent_sdk/_internal/sessions.py)
@@ -510,7 +513,7 @@ the first recording's reports through exit.
 
 ## Left out, and to whom
 Codex settles the late proposal of a seen act at its completion. Restricted mode comes with the other
-drivers. The runtime decides trimming and compaction in slice 9, and what to do at a limit in slice 10.
+drivers. The runtime owns trimming and compaction (note 41). Slice 10 decides what to do at a limit.
 Account setup and sign-in stay with the account work. The first recording stopped on turn one.
 Class-wide holds, door calls, seed recall, resume, interruption, compaction and malformed input
 still need recordings.
