@@ -240,7 +240,7 @@ public static partial class Machine
     {
         if (HandingBack(s)) return Write(s, facts, WaitingOnPerson, admitted ? [.. then, new Do.Leave()] : then);
         if (!s.Resident && !admitted) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
-        if (Compact(s, facts, then, budget) is { } step) return step;
+        if (!s.OpeningWork && Compact(s, facts, then, budget) is { } step) return step;
         if (admitted) return Moved(s, Starting, new Do.Open());
         if (s.Waiting.IsEmpty) return Write(s, facts, WaitingOnPerson, then);
         var input = s.Entries[s.Waiting[0] - 1];

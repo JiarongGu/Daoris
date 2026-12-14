@@ -40,6 +40,7 @@ public sealed record Session(string Id)
     public ImmutableList<SessionFact.Trimmed> Compactions { get; init; } = [];
     internal SessionFact.RunOpened? Resume { get; init; }
     internal bool Summarising => Resident && Runs.LastOrDefault()?.Summary is not null;
+    internal bool OpeningWork { get; private init; }
     internal Entry? Summary { get; init; }
     public ImmutableList<Entry> Entries { get; init; } = [];
     public ImmutableList<int> Delivered { get; init; } = [];
@@ -133,7 +134,11 @@ public sealed record Session(string Id)
 
     Session Move(SessionFact.Became change, long seq)
     {
-        var next = this with { State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0 };
+        var next = this with
+        {
+            State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0,
+            OpeningWork = OpeningWork && change.State is SessionState.Starting or SessionState.Queued,
+        };
         if (change.State == SessionState.Stopped) next = next with { RefusedKeys = [] };
         if (change.State is SessionState.WaitingOnPerson or SessionState.Stopped && TakenQuestion is { } question)
             return next with { Waiting = Continuing ? Waiting.RemoveAt(0) : Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0 };
@@ -146,7 +151,7 @@ public sealed record Session(string Id)
         var seed = opening.Window.SelectMany(span => span.Numbers()).ToImmutableList();
         return this with
         {
-            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null,
+            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false,
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
             {
@@ -161,7 +166,7 @@ public sealed record Session(string Id)
 
     Session Trim(SessionFact.Trimmed change)
     {
-        var next = this with { Compactions = Compactions.Add(change) };
+        var next = this with { Compactions = Compactions.Add(change), OpeningWork = change.Step == "summary" };
         if (change.Dropped.IsEmpty) return next;
         var entries = Entries.ToBuilder();
         var replace = new Dictionary<int, int?>();

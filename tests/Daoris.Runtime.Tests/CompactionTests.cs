@@ -308,6 +308,9 @@ public sealed class CompactionTests
         else Assert.Contains(failure, trim.Failed);
         Assert.Equal(failure is null ? [new EntrySpan(2, 2, 6)] : Array.Empty<EntrySpan>(), trim.Dropped);
         Assert.Null(Assert.Single(step.Then.OfType<Do.Open>()).Summary);
+        var replay = step.After(session);
+        var admitted = Machine.On(replay, null, new Input.Admission(replay.Attempt, true), budget: WindowLimit with { Threshold = 1 });
+        Assert.Null(Assert.Single(admitted.Then.OfType<Do.Open>()).Summary);
     }
 
     [Theory]

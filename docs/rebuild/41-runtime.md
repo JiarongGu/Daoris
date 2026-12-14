@@ -389,7 +389,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     Working and acting sessions normally prepare attempt n+1 with `continue`. A second crash before
     `turn.started` leaves that input waiting once. Starting and queued sessions keep their input.
     A lost summary leaves the work queue intact and adds no `continue`. The next admission
-    checks the window again. The summary's end and `context.trimmed` commit together.
+    checks the window again. Once a summary's `context.trimmed` commits, even on failure,
+    admission goes straight to the pending work opening. That opening still checks the
+    hard limit. Opening the run or abandoning that start clears the pending opening.
     Unstarted role work returns to the group and its old reader drops the queued question.
     Stopping before admission also drops that input.
     Stopped, done and failed sessions stay so. The fold recovers every opening and the last mark's coverage.
