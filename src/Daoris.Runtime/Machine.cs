@@ -137,7 +137,7 @@ public static partial class Machine
             new SessionFact.Entered(at.Id, Next(at, at.Summarising ? Entry.Summary : Entry.Said, t.Said) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.Thought t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Thought, t.Content) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
-            ? Outcome(at, held, d.Act, ActEnd.Done, d.Result, d.Tokens)
+            ? Settled(at, held, Outcome(at, d.Act, ActEnd.Done, d.Result, d.Tokens), [])
             : Fail(at, held, $"the driver broke its card by reporting ActDone for {d.Act.Id} in run {d.Act.Run}, turn {d.Act.Turn}, with no such act of its own open"),
         ({ } at, Input.FromRun { What: SessionFact.Deferred d }) when !at.Offered.Contains(d.Entry) =>
             Fail(at, held, $"the driver broke its card by reporting SayNotTaken for entry {d.Entry} with no offer pending"),
@@ -291,37 +291,35 @@ public static partial class Machine
             if (s.State == Stopped || answer.Word == Kinds.Ended) return Nothing;
             if (answer.Word is null or Kinds.Released) return new([], [new Do.Decide(act, true, null)]);
             var why = Why(answer);
-            return Outcome(s, held, act, ActEnd.Refused, why, null, [new Do.Decide(act, false, why)]);
+            return Settled(s, held, Outcome(s, act, ActEnd.Refused, why), [new Do.Decide(act, false, why)]);
         }
         var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
-        Do[] then = s.Receives(act) ? [new Do.Result(act, end, text)]
-            : recovery && s.State is Starting or Queued && s.PendingActs.Count() == 1 ? [new Do.Admit()] : [];
-        if (recovery && answer.Reply is null) return Settled(s, held, Cut(s, act), then);
+        Do[] then = s.Receives(act) ? [new Do.Result(act, end, text)] : [];
+        if (recovery && answer.Reply is null) return Settled(s, held, Cut(s, act), then, recovery);
         if (end == ActEnd.Done && open.Intent.Door == Session.HelperStart)
         {
-            if (s.State is Stopped or Done or Failed) return Outcome(s, held, act, ActEnd.Refused, "the parent has stopped or ended", null);
+            if (s.Inactive) return Settled(s, held, Outcome(s, act, ActEnd.Refused, "the parent has stopped or ended"), [], recovery);
             var helper = Helper.Read(open.Intent.Input);
             var start = new SessionFact.Requested(text, s.Role, s.Place, helper.Brief, helper.Cast, new(s.Id, act));
-            return Settled(s, held, start, [new Do.Start(text), .. then]);
+            return Settled(s, held, start, [new Do.Start(text), .. then], recovery);
         }
-        return Outcome(s, held, act, end, text, null, then,
-            end == ActEnd.Done && open.Intent.Door == Session.Ask ? answer.Seq : null);
+        long? question = end == ActEnd.Done && open.Intent.Door == Session.Ask ? answer.Seq : null;
+        return Settled(s, held, Outcome(s, act, end, text, question: question), then, recovery);
     }
 
     internal static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
 
-    static Step Outcome(Session s, Verb? held, ActId act, ActEnd end, string text, int? tokens, Do[]? actions = null, long? question = null)
-    {
-        var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text) with { Act = act, Tokens = tokens }, question);
-        return Settled(s, held, fact, question is { } id && !s.Inactive ? [.. actions ?? [], new Do.Ask(id)] : actions ?? []);
-    }
+    static SessionFact.ActEnded Outcome(Session s, ActId act, ActEnd end, string text, int? tokens = null, long? question = null) =>
+        new(s.Id, act, end, Next(s, Entry.ActResult, text) with { Act = act, Tokens = tokens }, question);
 
-    static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then)
+    static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then, bool recovery = false)
     {
         var after = Session.Fold(s, fact);
         if (!after.Turning && s.Result is null && HandBack(after) is { } close)
             return HandedBack(after, held, [fact], close);
+        if (recovery && after.State is Starting or Queued && !after.Busy) then = [.. then, new Do.Admit()];
+        if (fact is SessionFact.ActEnded { Question: { } id } && !after.Inactive) then = [.. then, new Do.Ask(id)];
         if (after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
         {
             if (!after.Resident) return Write(s, [fact], Starting, [.. then, new Do.Admit()]);
