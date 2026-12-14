@@ -27,13 +27,14 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
     {
         if (session.Inputs.Count <= Retain) return ([], null);
         var recent = session.Inputs[^Retain];
+        var uncovered = session.Delivered.ElementAtOrDefault(session.Covered.Count);
         bool Eligible(Entry e) => !e.Pinned && e.Kind != Entry.CutOff && e.N != session.TakenQuestion
             && !(e.Act is { } act && session.Open.ContainsKey(act))
             && !(e.QuestionId is { } id && session.Questions.ContainsKey(id));
 
         var changes = ImmutableArray.CreateBuilder<SessionFact.Trimmed>();
         var pressure = Measure(session, window);
-        IEnumerable<Window.Item> Older() => window.Items.TakeWhile(i => i.Entry.N != recent);
+        IEnumerable<Window.Item> Older() => window.Items.TakeWhile(i => i.Entry.N != recent && i.Entry.N != uncovered);
 
         void Apply(SessionFact.Trimmed change)
         {

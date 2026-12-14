@@ -32,6 +32,43 @@ public sealed class CompactionTests
 
     static async Task<JsonNode> View(Rig rig, string id) => Rig.Body((await rig.Call(Context, id)).Reply!);
 
+    static readonly WindowBudget WindowLimit = new(500, Seeding.Native, 80, 1, Budget.Head, new(Rig.Provider));
+    static readonly Report.Ran Ran = new(Rig.Provider, null, "asked", null);
+
+    static Session Fold(Session session, params SessionFact[] facts) =>
+        facts.Aggregate(session, (s, f) => Session.Fold(s, f));
+
+    [Theory]
+    [InlineData("heads")]
+    [InlineData("thoughts")]
+    [InlineData("summary")]
+    public void Compaction_stops_at_the_gap_left_by_a_door_that_missed_its_run(string step)
+    {
+        var act = new ActId(1, 1, "late");
+        var result = step == "heads" ? new string('x', 600) : "late result";
+        var session = Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
+            new SessionFact.Entered("s", new(1, Entry.Brief, "build")),
+            new SessionFact.TurnStarted("s", 1, 1, 1),
+            new SessionFact.ActIntended("s", act, ActClass.Door, "inspect", "read", Catch.Decided),
+            new SessionFact.TurnEnded("s", 1, 1, Ran, "cut"),
+            new SessionFact.RunClosed("s", 1, "lost"),
+            new SessionFact.RunOpened("s", 2, new(Rig.Provider), null, Opening.Cold, Seeding.Native, [new(1, 1)], 500, 2),
+            new SessionFact.Entered("s", new(2, Entry.Continue, "continue")),
+            new SessionFact.TurnStarted("s", 2, 2, 2),
+            new SessionFact.ActEnded("s", act, ActEnd.Done, new(3, Entry.ActResult, result)),
+            new SessionFact.Entered("s", new(4, step == "thoughts" ? Entry.Thought : Entry.Said, "later")),
+            new SessionFact.TurnEnded("s", 2, 2, Ran, "yielded"),
+            new SessionFact.Entered("s", new(5, Entry.Message, "more")),
+            new SessionFact.TurnStarted("s", 2, 3, 5),
+            new SessionFact.Filled("s", 2, new(450, 32_000)));
+
+        var end = Machine.On(session, null, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "yielded")), budget: WindowLimit);
+
+        Assert.Empty(end.Written.OfType<SessionFact.Trimmed>());
+        var summary = Assert.Single(end.Then.OfType<Do.Open>());
+        Assert.Equal(new EntrySpan(2, 2), Assert.Single(summary.Source));
+    }
+
     [Fact]
     public async Task An_old_result_pays_for_the_next_turn_without_losing_the_call_or_the_thought_and_only_the_new_mark_resumes()
     {

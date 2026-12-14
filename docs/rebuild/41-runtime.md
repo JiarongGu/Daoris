@@ -412,8 +412,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   Above the threshold, take the steps below in order. After a change, count the new window
   afresh and stop as soon as it is at or below the threshold.
   - The fold keeps the input numbers that began work turns. Protect everything from the first
-    retained input onward in delivery order, including messages confirmed mid-turn. A summary
-    never ages a work turn. Protect pins, open acts (including the immediate id of a running helper),
+    retained input onward in delivery order, including messages confirmed mid-turn. All three
+    steps also stop before the first entry outside the work run's confirmed prefix at the
+    start of planning. This keeps a late door result whole until a run confirms its seed.
+    A summary never ages a work turn. Protect pins, open acts (including the immediate id of a running helper),
     open questions by id, the question in hand and every cut-off note. Waiting inputs stay queued.
   - **Heads.** Where it saves space, replace each older result by a new numbered head.
     Keep the call and act id, the original entry number in `reference` and any `kept` or
