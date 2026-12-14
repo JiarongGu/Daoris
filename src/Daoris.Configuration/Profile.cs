@@ -25,17 +25,16 @@ public sealed record Origin(string File, string Path);
 public sealed record Door(string Kind, DoorIs Is, Cell Cell);
 
 /// <summary>What a session of a role at a place is given and allowed. Each key a file set keeps its origin under its name here (`harness`,
-/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`, `queues.&lt;queue&gt;`), a key with none being Daoris's default, and each declaration
+/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`, `compaction.&lt;field&gt;`, `queues.&lt;queue&gt;`), a key with none being Daoris's default, and each declaration
 /// of a door or a queue here under `declared.doors.&lt;door&gt;` or `declared.queues.&lt;queue&gt;`, whether the role serves the queue or not. The queues are
 /// those the role serves, each with the kind it reads.</summary>
 public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env, Cast Cast,
-    ImmutableSortedDictionary<string, string> Queues, ImmutableSortedDictionary<string, Origin> Origins)
+    ImmutableSortedDictionary<string, string> Queues, ImmutableSortedDictionary<string, Origin> Origins, CompactionSettings? Compaction = null)
 {
     /// <summary>Over what the gate reads: the harness and the doors.</summary>
     public string ProfileHash => Hashes.Over(new { Harness, Doors });
 
-    /// <summary>Over what a harness is handed: the cast, the environment and the queues.</summary>
-    public string GivenHash => Hashes.Over(new { Cast, Env, Queues });
+    public string GivenHash => Hashes.Over(new { Cast, Env, Queues, Compaction });
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
@@ -49,6 +48,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var (harness, cast, declared, cells, env, origins) = (Harness.Full, new Cast(), new Dictionary<string, Declaration>(), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
         var (queued, served) = (new Dictionary<string, string>(), new HashSet<string>());
+        var compact = new CompactionSettings();
         foreach (var file in chain)
         {
             foreach (var (name, declaration) in file.Doors) (declared[name], origins[$"declared.doors.{name}"]) = (declaration, new(file.Name, $"doors.{name}"));
@@ -67,6 +67,9 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.Cast.Provider is { } provider) { cast = cast with { Provider = provider }; Set("cast.provider"); }
             if (block.Cast.Model is { } model) { cast = cast with { Model = model }; Set("cast.model"); }
             if (block.Cast.Effort is { } effort) { cast = cast with { Effort = effort }; Set("cast.effort"); }
+            if (block.Compaction.Threshold is { } threshold) { compact = compact with { Threshold = threshold }; Set("compaction.threshold"); }
+            if (block.Compaction.Retain is { } retain) { compact = compact with { Retain = retain }; Set("compaction.retain"); }
+            if (block.Compaction.Cast is { } summary) { compact = compact with { Cast = summary }; Set("compaction.cast"); }
             foreach (var (queue, serves) in block.Queues)
             {
                 if (serves) { served.Add(queue); Set($"queues.{queue}"); }
@@ -79,7 +82,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         static bool Holds(string key, string prefix, Func<string, bool> holds) => !key.StartsWith(prefix, StringComparison.Ordinal) || holds(key[prefix.Length..]);
         return new(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
             origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
-                .ToImmutableSortedDictionary(StringComparer.Ordinal));
+                .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact);
     }
 
     /// <summary>The scopes of the place, widest first, where the doors granted to the role in the scope's grants would each resolve to `allow`: a cell set

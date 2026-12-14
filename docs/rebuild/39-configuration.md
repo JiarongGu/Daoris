@@ -54,6 +54,9 @@ by their attributes.
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast`: `provider`, `model`, `effort`: who plays the role;
+  - `compaction` overrides the runtime policy (note 41). Its optional keys are `threshold` (integer percent from 1 to 100),
+    `retain` (positive whole turns) and `cast` (provider, optional model and effort). Each wins separately.
+    A narrower summary cast replaces a wider one whole so a change of provider leaves no model from another.
   - `queues`: per queue, `true` (the role serves it) or `false` (it does not).
   Each declaration under `"doors"` at a scope's top names a bus entry by `kind` and says what it `is` (`"tool"`,
   `"mcp"`, `"plugin"` or `"own"`). The kind may be a glob (`mcp.*`). An empty kind is refused when the file is read.
@@ -121,7 +124,7 @@ by their attributes.
   per attempt; it lives one run), with `kind=agent`, `role`, `place` (its scopes by name, widest first, the machine's
   left out: `workspaces/w`, `repositories/r`), `session`, `provider` (from the cast, where it names one) and `profile`
   (the profile hash), then joins it to each queue the role serves (Queues, below), and replies
-  `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast, queues),
+  `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast, compaction, queues),
   the two hashes and the revision. A step that fails (a scope's name refused, a queue whose declaration the kernel
   refused, a verb the kernel refuses) is answered `config.refused@1` with its sentence. One before the open leaves no
   consumer, and a set the attempt registered stays: it tests a profile no live consumer carries, so it judges no one,
@@ -175,7 +178,7 @@ by their attributes.
   switches only the session's, so its helpers would keep a retired hash; and a child taking its parent's attributes,
   by which a session would take `service=config`.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
-  is handed (cast, env) and the queues the role serves. A given change registers no rule.
+  is handed (cast, env), the compaction overrides and the queues the role serves. A given change registers no rule.
 
 ## Rules and the charter
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at the

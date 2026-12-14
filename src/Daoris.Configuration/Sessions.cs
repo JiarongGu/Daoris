@@ -7,11 +7,11 @@ using Key = (string Session, double Attempt);
 
 namespace Daoris.Configuration;
 
-/// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment, cast and
+/// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment, cast, compaction and
 /// queues, the profile's two hashes, and the revision of the settings it was resolved from. Explain opens no consumer and includes the provider's own
 /// classes, each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it replaces.</summary>
 public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env,
-    Cast Cast, ImmutableSortedDictionary<string, string> Queues, string ProfileHash, string GivenHash, string Revision)
+    Cast Cast, ImmutableSortedDictionary<string, string> Queues, string ProfileHash, string GivenHash, string Revision, CompactionSettings? Compaction = null)
 {
     internal static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
     {
@@ -27,7 +27,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
 
     internal static Given Of(long? consumer, Profile profile, string revision) =>
-        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision);
+        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision, profile.Compaction);
 }
 
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that

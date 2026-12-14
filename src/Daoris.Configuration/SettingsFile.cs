@@ -19,10 +19,12 @@ public sealed record Declaration(string Kind, DoorIs Is);
 /// <summary>Who plays the role.</summary>
 public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null);
 
+public sealed record CompactionSettings(int? Threshold = null, int? Retain = null, Cast? Cast = null);
+
 /// <summary>The defaults or a role's block, holding only the keys it sets; a variable of `env` set `false` is null, and a queue is served `true` or not
 /// `false`.</summary>
 public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, Cell> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast,
-    ImmutableSortedDictionary<string, bool> Queues);
+    ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction);
 
 /// <summary>Where a settings file applies: the machine, or a workspace, a repository or a room by name.</summary>
 public sealed record Scope
@@ -148,14 +150,34 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
         Block Block(JsonElement e, string at)
         {
-            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "env", "cast", "queues"]);
-            var cast = Fields(keys.GetValueOrDefault("cast"), Join(at, "cast"), ["provider", "model", "effort"]);
-            string? Field(string key) => cast.TryGetValue(key, out var v) ? Text(v, Join(at, "cast." + key), "a text") : null;
+            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "env", "cast", "compaction", "queues"]);
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => One(grants ? Granted : Cells, v, path)),
                 Map(keys.GetValueOrDefault("env"), Join(at, "env"), (v, path) => v.ValueKind == JsonValueKind.False ? null : Text(v, path, "a text or false")),
-                new(Field("provider"), Field("model"), Field("effort")),
-                Map(keys.GetValueOrDefault("queues"), Join(at, "queues"), (v, path) => One(Serves, v, path)));
+                ReadCast(keys.GetValueOrDefault("cast"), Join(at, "cast")),
+                Map(keys.GetValueOrDefault("queues"), Join(at, "queues"), (v, path) => One(Serves, v, path)),
+                Compaction(keys.GetValueOrDefault("compaction"), Join(at, "compaction")));
+        }
+
+        Cast ReadCast(JsonElement e, string at)
+        {
+            var cast = Fields(e, at, ["provider", "model", "effort"]);
+            string? Field(string key) => cast.TryGetValue(key, out var v) ? Text(v, Join(at, key), "a text") : null;
+            return new(Field("provider"), Field("model"), Field("effort"));
+        }
+
+        CompactionSettings Compaction(JsonElement e, string at)
+        {
+            var keys = Fields(e, at, ["threshold", "retain", "cast"]);
+            int? Positive(string key, int max = int.MaxValue)
+            {
+                if (!keys.TryGetValue(key, out var v)) return null;
+                if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n > 0 && n <= max) return n;
+                throw Refused($"{Join(at, key)} is {Shown(v)}", $"an integer from 1 to {max}");
+            }
+            var cast = keys.TryGetValue("cast", out var c) ? ReadCast(c, Join(at, "cast")) : null;
+            if (cast is { Provider: null }) throw Refused($"{at}.cast.provider is missing", "a text");
+            return new(Positive("threshold", 100), Positive("retain"), cast);
         }
 
         /// <summary>A door's declaration: its kind and what it is.</summary>
