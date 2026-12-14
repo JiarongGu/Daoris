@@ -245,9 +245,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   Each renewal runs at half the lease of its take, configuration's queue lease for a role,
   the kernel's direct lease for a session and the runtime group's lease for verbs.
   A role queue starts work at commit. The unit with `turn.started` for the question starts the
-  receipt before dispatch. A summary leaves it unstarted. Losing the reader first returns the
-  work to the group with a fresh receipt while its request remains open. Direct work already
-  started at take. A yielding work turn answers in the turn-end unit with `work.answer`
+  receipt before dispatch. A summary leaves it unstarted. After start the role worker must
+  answer, even on a stop. Direct work starts at take. A yielding work turn answers in the turn-end unit with `work.answer`
   carrying the last completed text, empty if it wrote none.
   Any other end of that work turn while the take still holds answers `work.interrupted`.
   The life watches the receipt's end
@@ -322,9 +321,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   its own children in turn. A child closed this way records a failure with the parent id.
   The runtime sends the outcome to the parent as soon as it records the close, even if
   a door still holds the child's consumer. Each driver close has its own `Policy.Ending` bound.
-  At exit the life sends the outcome again if the parent act is still open. If no close
-  could be recorded, it sends the failure without a close sequence. Replay supplies any
-  recorded close the parent missed.
+  Only a failure the child could not record needs a return at exit, without a close sequence,
+  while the parent act is open. Replay supplies any recorded close the parent missed.
   A stopped parent keeps the outcome until resume. A done or failed parent never runs again.
   When the runtime stops, its lives read nothing further and leave the tree for recovery.
   A consumer that opens as the runtime stops is ended even if its attempt never reached `session.opened`.
@@ -368,7 +366,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   The same input stays pending. Exhaustion fails the session with the last reason. An ordinary
   turn end or a new attempt resets the count. A stop drops an undelivered `continue`.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
-  - Every consumer lived one kernel run (D26). Keyed requests can outlive their makers (note 43).
+  - The [bus](40-bus.md#requests-answers-and-notices) keeps admitted keyed requests across
+    replacement of their makers (D26).
   - Replay also sees open keyed stops, interrupts and resumes. After recovering the sessions
     and their helper outcomes, the runtime claims its own held takes on those verbs. It answers
     a recorded stop as done. An interrupt or resume without a committed outcome is refused
@@ -418,8 +417,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     withdraws the session's outstanding keys, including keys refused on resend and
     questions left under a previous maker. This includes closing helpers during recovery.
     A prior ending stands. Resume observes the recorded ending.
-  - **The answerer resumes a take.** The kernel holds a started role or direct take for one
-    lease at open. During prepare the new consumer calls `kernel.take.resume` with the
+  - **The answerer resumes a take.** During the [hold at open](36-microkernel.md#the-kernel),
+    the new consumer calls `kernel.take.resume` while preparing, with the
     group and sequence from the question entry. Success supplies the receipt to renew and
     the token to watch. A queued direct input stays queued. A cut work turn continues
     from its recorded entries with `continue` and answers the original request in its

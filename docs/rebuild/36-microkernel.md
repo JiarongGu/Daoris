@@ -42,10 +42,10 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   it waited when it would get its read position. The sender is stamped from the handle. The kernel's own kinds start
   with `kernel.` (its ask is `gate.ask`), and a sender sends only its verbs among them; each open first writes its own
   broadcast, `kernel.opened`, so the record says where each run began. The kernel's own messages are judged by no rule.
-  A message may carry a `Key` unique across the record. A permitted resend from any consumer returns the first send's
-  sequence and verdict without another append. The writer loads the original send and its ending
-  by index into the same batch as new keys and endings. The core can therefore resolve a call
-  within the answering unit or after a restart. Undo frees the key of an undone send.
+  For a keyed send the writer loads the first send, verdict and any ending by index. The core
+  sees these and those made earlier in this batch in the same maps. Undo frees the keys of undone
+  sends. At open a request row needs only a flag for whether it is keyed. On a permitted transfer
+  the core sets `Maker` on the open request. The stored sender and the gate's rules stay as they were.
 - **The gate** (`Gate.cs`) judges each level of the chain by its rules:
   - a deny anywhere wins;
   - a level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
@@ -106,26 +106,18 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   A taking group's limit counts both outstanding takes and given-back messages. A take still counts if
   its request ends first. At a limit of one a message given back holds the group until its time. The
   record keeps whether a request is taken separately from whether each take has started.
-  `Read.Started` says whether work started at take, the default. A watch takes nothing and reports false.
-  With `startAtCommit` the taker can finish in one unit or commit
-  `Unit.Start(receipt)` before outside dispatch. The taker ends a take with `Acknowledge(receipt, answer?)`
-  or `GiveBack(receipt, at)`. Acknowledging an open request requires an answer, which ends the request
-  and is about its maker. A give-back lets the group read the message again at or after the time given.
-  A group with `startAtCommit` refuses a give-back after `Start`, even in the same unit.
-  Either can share a unit with the writes that handle the message. A receipt the consumer
-  no longer holds refuses that whole unit, so a late acknowledgement never ends a later take or publishes its results.
-  A take holds a lease, its group's length (`kernel.group.create`), or for what is about the consumer the
-  length the opener gives (`Microkernel.Open`), which its taker renews (`Handle.Renew`) while it works.
-  The taker goes when its lease lapses, its handle detaches, its consumer ends or the kernel opens with
-  the take in the record. An unstarted take goes back at once to its own group at the same read position.
-  Its old receipt expires and its request token fires. The next take gets a new receipt and counts another
-  attempt. A started take ends interrupted except at open, which holds committed starts and direct
-  requests for one lease while their work is still open ([note 43](43-once.md#when-work-starts)).
-  A permitted `kernel.take.resume` call gets a fresh receipt and token for that work. Its group never reads
-  it again. On expiry a request ends interrupted and anything else has a decision saying `interrupted` that names the
-  group in its reason. The kernel gathers takes lost together before ending a request.
-  A request that ended first stays closed. A lapse comes first in a step, so a late start, renewal,
-  acknowledgement or give-back finds a stale receipt. A sender may attach a live object such as a stream
+  [Note 40](40-bus.md#reading) defines the start and give-back rules. `Takes.cs` keeps the group's
+  start mode and each receipt's start bit. A lapse comes first in a step, so a late start, renewal,
+  acknowledgement or give-back finds a stale receipt. The kernel gathers takes lost together before
+  ending a request. It returns unstarted work at its original position and fires any request token.
+  At open it retains committed starts in groups that start at commit, and recorded direct takes
+  (requests only, with a null group). A request must still be open and keyed. Each retained row
+  counts against its group until resumed or removed. The first open sets its expiry from the group
+  lease or the opener's direct lease. A further open sees a dead taker and leaves the expiry alone.
+  Resume replaces the receipt and moves a direct request's reader to the new consumer. Removing
+  a hold also ends any pending approval to resume it. On expiry an open request ends interrupted.
+  Other work gets an interruption decision naming its group.
+  A sender may attach a live object such as a stream
   to a message and a taker to an answer (`Attachments.cs`). The object lives in memory only. It goes to
   the taker or the call the answer ends. A give-back returns it to the kernel. With `startAtCommit` the
   reader borrows it until the start or acknowledgement commits. On loss before start the next reader
@@ -147,7 +139,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   that the end of its request without that reader's answer fires (its maker's withdrawal or end, or another taker's
   answer), and the notice of it is the take's, no read's and no call's: a caller that took its own broadcast in one
   group, answered by another group, has its call end with that answer. An answer already written wins over
-  [a caller's cancellation](43-once.md#one-key-for-the-life-of-a-request).
+  [a caller's cancellation](40-bus.md#requests-answers-and-notices). A failed withdrawal write
+  retries at the next retry tick and checks again for the maker's last waiting call.
   The live waits belong to the run. A handle detaching, its consumer ending or the kernel stopping ends its calls
   interrupted and fires its takes' tokens. A new consumer can call with the key after a restart to take over
   as maker through the gate or recover the recorded ending. A handle detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it
@@ -158,13 +151,20 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   complete immediate answers, including a `Unit.Call` that withdrew a request.
 - **The record** (`Store.cs`) uses SQLite with WAL, full sync, one exclusive writer and group commit. Messages and decisions
   are append-only, and the kernel's state sits beside them. Closing a request replaces its open row with one
-  ending keyed by its sequence. It holds the answer's sequence or the kernel's word and any refusal text.
+  ending keyed by its sequence. The `endings` row names the answer by sequence or records the
+  kernel word and any refusal text. Ordinary messages can share the answer's `About` and `Re`.
+  A keyed non-request held for approval also records its ending, including a released verb's
+  `Made` value. Release to a timer settles that wait once.
   A unit ([note 43](43-once.md), slice 1) gets a batch of
   its own. The loop steps its members in order into one change set and writes it in one transaction. At commit
   it fires tokens, settles calls and returns results for the fold. Readers wait for watch replay to succeed.
   A fault while stepping, settling or replaying stops the loop and ends outstanding waits. Results already
   delivered stand. On refusal the loop restores the unit's starting state from its immutable collections and
-  applies [note 43's refusal rule](43-once.md#one-step-one-unit).
+  retains the original judgement without judging again. A denied or unread new send keeps its
+  message and decision. A late answer keeps both and ends the take if the request had ended before
+  the unit. A stale receipt adds no decision. A reference to an undone member loses its `Re`.
+  The refusal reason identifies any rule registered inside the undone unit. The writer persists
+  the last rule id issued even when that is its only write, so a restart cannot reuse the id.
   Only a failed write makes the loop reload the record and restore the readings' rows, replay cursors, group
   memberships, takes, calls, last receipt and the waiting messages a live object goes beside. A failed write
   throws to the senders and a read in that batch waits on. After a write failure the kernel spaces its own ticks

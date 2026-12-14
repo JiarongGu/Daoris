@@ -76,13 +76,13 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
     only that watch, up to and including `end`. The last position may belong to another kind, so even an empty
     replay finishes without waiting for a new broadcast. An interrupted replay throws. Later broadcasts and
     the consumer's other readings wait for `ReadAsync`.
-  - The runtime declares its watch at every start because its fold lives only in memory (note 41, E3). A reset
-    only at kernel open would miss facts when the service alone restarts. A second member declaring the same
-    watch would repeat history for the first. The service keeps the single-member rule.
+  - [The runtime](41-runtime.md#settled-with-evidence-asked-of-fable-once) uses a single member
+    for replay. A second declaration would repeat history for the first member.
 - `kernel.group.join {group, consumer}` and `kernel.group.leave {group, consumer}`: the one acting and the one joined
   may differ. Leaving stops new takes from the group; takes already held stay the taker's to acknowledge.
 - `kernel.take.resume {group, seq}` claims a take held at open. Omit the group for direct work.
-  The new receipt is in `Made`. A call also gets the original reading in `Answer.Resumed` with its new token.
+  The new receipt is in `Made`. A call also gets the original reading in `Answer.Resumed` with
+  the same position and attempt, a fresh lease and a new token on the calling handle.
 
 A consumer reads what is about it without joining anything: that is its default. The rest is the public area, read
 through the groups it joins; it may be in several. Members compete for a taking group's next message, with no
@@ -138,10 +138,27 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   deadline no longer applies; its take's lease is the taker's liveness, never the request's deadline (Reading). Given
   back, it is untaken again once no take holds it. The deadline holds again, including after a loss before start.
   If the last take lapses at or past the deadline, the request times out before timers due at that instant fire.
-- **Withdrawal.** The maker withdraws its own request (`kernel.withdraw {seq}`). It ends, and the maker is told
-  `kernel.ended`. [Note 43](43-once.md#one-key-for-the-life-of-a-request) says when cancelling a call withdraws it.
-- **The maker's end** closes its requests except at kernel open, where a keyed request survives.
-  The permitted resend then changes the maker in the same step. An explicit end still closes the request.
+- **Withdrawal.** The maker withdraws its own wait with `kernel.withdraw {seq}`.
+  `Unit.Withdraw(key, by)` does so by key and succeeds harmlessly if nothing waits.
+  For a request still under another maker, pass `forSubject` even if no former handle remains.
+  The gate must allow `kernel.withdraw.for` for the unit owner with that subject, sequence and
+  maker's attributes under `msg.previous.*`. The kernel judges and records the withdrawal as
+  the current maker. A denial or need for approval refuses the unit. This grants no right to rejoin.
+- **Cancellation.** Cancelling a call drops its own wait with `kernel.ended`. Only cancellation
+  of the maker's last waiting call also attempts withdrawal. It waits for that commit. An answer
+  committed first wins. An allowed withdrawal ends the request for everyone.
+- **At open** only admitted keyed requests survive the loss of their maker. Untaken direct work
+  ends with its reader. An explicit maker end closes even keyed requests. A send awaiting approval
+  ends with its sender (`kernel.ended`) unless the taken approval itself was interrupted, which
+  refuses the held send (`kernel.refused`).
+- **Resend.** The gate judges the stored kind, subject, `About` and attributes under the sending
+  consumer. An allow returns the original sequence and verdict. A denial returns sequence zero
+  with its reason. A judgement to ask can return the original result only to the maker or a
+  permitted successor. Otherwise it refuses the resend. No resend raises a new ask.
+  A live maker stays in place. To take over an open request from a lost maker or recover a result
+  that would require approval, the sender also needs `kernel.request.rehome` on the original subject
+  and sequence with the previous maker's attributes. This check appends no verb. Success transfers
+  the open request, including the right to withdraw and receive the answer.
 - **The taker learns it by its token.** When a taken request ends without its taker's answer (withdrawn, its maker
   ended, or another taker's ending came first), its take's token fires, so an act nobody waits for can stop. The kernel
   records `kernel.ended` about the live taker. No read takes that notice and no call ends with it.
@@ -174,28 +191,34 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   the time comes; attempts are counted for the next reader, and how many are too many is the reader's or a rule's.
   A group with `startAtCommit` accepts a give-back only before `Start`.
 - **A unit** ([note 43](43-once.md)) begins with `Handle.BeginUnit()`. Collect `Send`, `Call`, `Start`,
-  `Acknowledge` with an optional answer and `GiveBack`. Each takes an optional `by` handle of this kernel and returns
-  its index. A send or call can use an earlier index as `re` to follow that member's sequence. Each handle supplies its
+  `Withdraw`, `Acknowledge` with an optional answer and `GiveBack`. Each takes an optional `by` handle of this kernel
+  and returns its index. A send or call can refer to an earlier index with `re`. An acknowledgement
+  refers to its answer if present, otherwise the taken message. Each handle supplies its
   own consumer. The same gate and receipt checks apply. `CommitAsync()` returns one `Sent` per member in order.
   Only the refusing member returns `Denied` or `Unread` and its reason. Every other index returns `Undone` with
   sequence zero, including members the loop never reached. Held and scheduled sends
   commit in those states. The take itself still precedes the unit, and a watch still advances at read.
 - **A call in a unit** returns its index and a separate `Task<Answer>`. The wait and its cancellation take effect at
   commit, before a reader can answer. A refusal ends the unit's calls with `kernel.refused`. A failure to commit
-  faults their tasks. A plain `Send` of a request leaves the answer for ordinary reads.
+  faults their tasks. Disposing before submission refuses the calls with sequence zero and sends
+  nothing. After submission disposal leaves the calls with the loop. A plain `Send` of a request
+  leaves the answer for ordinary reads.
 - **The lease.** The taker renews its group's lease while it works. The kernel treats the taker as gone
   when the lease lapses, the handle detaches, the consumer ends or the kernel opens with the take in the
   record. The group's start rule decides what happens next.
-- **Before start.** The message goes back immediately at its original read position in that group alone.
-  The next take counts another attempt and gets a fresh receipt. A reader that finishes in one unit
-  needs no separate start. For outside work it commits `Start(receipt)` before dispatch.
-- **At open** a group that starts at commit holds started work for one lease, counting it towards its limit.
-  The next consumer can resume the same attempt. Unclaimed work interrupts when the lease expires.
+- **Start.** `Read.Started` is true for work that starts at take and false for watches and
+  unstarted work. A reader finishing in one unit needs no separate start. For outside work
+  commit `Start(receipt)` before dispatch if the reading is unstarted. Its result names the taken
+  message's sequence. It keeps its lease. A repeated start or a start on an ended request refuses the unit.
+- **Loss before start.** The message goes back immediately at its original read position in that
+  group alone. The next take counts another attempt and gets a fresh receipt.
+- **At open** a group starting at commit can resume a started attempt with `kernel.take.resume`
+  within the [hold](36-microkernel.md#the-kernel). For a request this requires an open, keyed request.
 - **Other losses after start** interrupt the take. Its group never takes the message again. Each other group
   keeps its own reading of a broadcast. A request still ends once, its maker told `kernel.interrupted`
   if it lives.
 - **What is about one consumer** starts at take. Unread messages go with that consumer.
-  The open holds a taken direct request with a key for the opener's lease.
+  A taken direct request with a key can resume at open.
 - **Borrowed.** Consumer robustness is a solved problem, and each move is a known one:
   - acknowledge is NATS JetStream's `Ack` and RabbitMQ's `basic.ack`;
   - give back with a time is JetStream's `Nak` with a delay and RabbitMQ's `basic.nack` with requeue;
@@ -205,6 +228,18 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
     keepalive. Only a take lost before start can be redelivered on a lapse.
   - the table of takes not yet acknowledged is Redis Streams' pending entries list (`XPENDING`);
   - `attempts` is JetStream's delivery count; a cap and a dead letter are policy above the kernel.
+
+For example, the runtime can answer a verb while the session publishes a request following an intent.
+The three indices identify the member to handle on refusal. On success the fold uses `results[fact].Seq`.
+The call's `answer` can arrive later.
+
+```csharp
+using var unit = runtime.BeginUnit();
+var fact = unit.Send(intent.ToMessage());
+var ack = unit.Acknowledge(verb.Receipt, reply);
+var (publish, answer) = unit.Call(act with { Key = key }, by: session, re: fact, cancel: ct);
+var results = await unit.CommitAsync();
+```
 
 ## The one clock
 One small clock: the earliest time across the tables, of the take-by times of untaken requests (asks and held requests
