@@ -164,7 +164,7 @@ public sealed class CompactionTests
     }
 
     [Fact]
-    public async Task A_reopen_counts_the_next_input_and_drops_only_old_thoughts_before_rejecting_a_full_window()
+    public async Task A_reopen_drops_only_old_thoughts_to_fit_the_next_input()
     {
         var driver = Held();
         await using var rig = await Rig.Open(Budget, driver);
