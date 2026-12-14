@@ -113,7 +113,7 @@ sealed class Life : IDisposable
         stop.Dispose();
     }
 
-    /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it or for its acts and a stop's wait for its
+    /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it or for its acts and an interrupt's wait for its
     /// turn's end, each read as its own, so a report, a call's answer or failure, a wait run out or a cancel of a run gone never reaches another; what ran in
     /// its turn goes through the same inbox. Its calls and wait take a token cancelled once it is closed.</summary>
     public sealed class Running
@@ -160,8 +160,8 @@ sealed class Life : IDisposable
             }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
-        /// <summary>A stop's wait for the turn's end, bounded: once the span has passed on the clock, the run not closed first, it is read as run out.</summary>
-        public void Bound(TimeSpan span, TimeProvider clock) => _ = life.AfterAsync(new FromRun(this, new Due()), Task.Delay(span, clock, closed.Token));
+        /// <summary>The deadline names the interrupted turn because the run can outlive it.</summary>
+        public void Bound(int turn, TimeSpan span, TimeProvider clock) => _ = life.AfterAsync(new FromRun(this, new Due(turn)), Task.Delay(span, clock, closed.Token));
 
         public async Task CloseAsync(TimeSpan span, TimeProvider clock)
         {
@@ -191,7 +191,7 @@ sealed class Life : IDisposable
     }
 
     public sealed record FromRun(Running From, object What);
-    public sealed record Due;
+    public sealed record Due(int Turn);
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>

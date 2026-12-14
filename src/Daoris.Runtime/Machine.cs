@@ -16,7 +16,7 @@ public abstract record Verb
 }
 
 /// <summary>Besides the person's verbs the machine reads how configuration answered a prepare, whether the attempt
-/// got a place for a run, a call or action's failure, runtime shutdown, the turn end the runtime writes when a stop's wait runs out, what a run made
+/// got a place for a run, a call or action's failure, runtime shutdown, the turn end the runtime writes when an interrupt's wait runs out, what a run made
 /// by its number, the end of a dead run's back-off, and the answer to a published act. The fold ends with the session's last fact itself.</summary>
 public abstract record Input
 {
@@ -34,7 +34,7 @@ public abstract record Input
 }
 
 /// <summary>What a step has the runtime carry out, in its order: prepare an attempt as the fold names it, ask for its place for a run, open the run, start a
-/// turn, give a running turn a message, interrupt it (a stop's wait for its end bounded by the policy), publish an act for the gate to judge (a door's
+/// turn, give a running turn a message, interrupt it with a deadline, publish an act for the gate to judge (a door's
 /// request, or the message of the provider's own act's class), give a running turn a decision or door result, close the run, leave its place while
 /// keeping the consumer, wait before a retry, release the attempt, and answer or refuse the verb in hand.</summary>
 public abstract record Do
@@ -44,7 +44,7 @@ public abstract record Do
     public sealed record Open : Do;
     public sealed record Turn(int Number, Entry Input) : Do;
     public sealed record Say(int Running, Entry Message) : Do;
-    public sealed record Interrupt(int Running, bool Bounded = false) : Do;
+    public sealed record Interrupt(int Running) : Do;
     public sealed record Publish(ActId Act) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
@@ -59,8 +59,8 @@ public abstract record Do
 /// <summary>The sessions' state machine (note 41), the one place a session's transitions are decided: from a session as folded, the verb in hand and an
 /// input (a verb, the fact the runtime makes of a run's report, or another <see cref="Input"/>), the step: the facts written, in their order, the session's
 /// next state among them where it changes, as `session.state`, the one fact the fold reads the state from; then the actions the runtime carries out, which
-/// decide nothing. A verb its session's state does not allow is refused with its sentence. A run's reports are read until `run.closed`. When a stop's
-/// wait runs out the runtime ends the running turn as `interrupted`. The gate's decision on an act of the provider's own reaches only its running turn.
+/// decide nothing. A verb its session's state does not allow is refused with its sentence. A run's reports are read until `run.closed`. An overdue
+/// interrupt ends its turn as `interrupted` and closes the run. The gate's decision on an act of the provider's own reaches only its running turn.
 /// On refusal the machine writes the outcome with the reason first.</summary>
 public static class Machine
 {
@@ -98,7 +98,7 @@ public static class Machine
         ({ } at, Input.FromRun { What: Input.Died d }) => Died(at, held, d),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
-        ({ } at, Input.FromRun { What: Input.Overdue o }) => at.Turning ? Then(at, held, o.Ended) : Nothing,
+        ({ } at, Input.FromRun { What: Input.Overdue o }) => Overdue(at, held, o.Ended),
         ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.Thought t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Thought, t.Content) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
@@ -132,11 +132,22 @@ public static class Machine
         (_, Verb.Stop) when !s.Resident && (s.State is Queued or WaitingOnPerson || InBackoff(s)) =>
             Moved(s, Stopped, [.. s.Continuing ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, verb)]),
         (Starting, Verb.Stop) when !s.Resident => Moved(s, Stopped, [new Do.Close(), .. Release(s, verb)]),
-        (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn, Bounded: true) : new Do.Close(DropReports: false)),
+        (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn) : new Do.Close(DropReports: false)),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
     };
 
     static bool InBackoff(Session s) => s.State == Starting && !s.Resident && s.Cuts > 0;
+
+    static Step Overdue(Session s, Verb? held, SessionFact.TurnEnded end)
+    {
+        if (!s.Turning || end.Turn != s.Turn) return Nothing;
+        if (s.State == Stopped || s.Result is not null) return Then(s, held, end);
+
+        SessionFact[] facts = [end, .. Closed(Session.Fold(s, end))];
+        return s.Waiting.IsEmpty && s.Offered.IsEmpty
+            ? Write(s, facts, WaitingOnPerson, [new Do.Answer(), new Do.Close(), .. Release(s)])
+            : Write(s, facts, Starting, [new Do.Answer(), new Do.Close(), new Do.Leave(), new Do.Admit()]);
+    }
 
     /// <summary>A fact, then what follows from it. A turn that ends with a result handed back closes the session, a stop in hand refused since the hand-back
     /// won; one that ends while the session is stopped closes its run. A session between turns, its run opened, its turn ended or a message said while it
@@ -160,7 +171,9 @@ public static class Machine
             (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
             (Stopped, _) => new([fact], []),
-            (WaitingOnPerson, SessionFact.Entered) when !s.Resident => new([fact], [new Do.Answer(), Prepare(s)]),
+            (WaitingOnPerson, SessionFact.Entered) when !s.Resident => DoorOpen(s)
+                ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
+                : new([fact], [new Do.Answer(), Prepare(s)]),
             (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered or SessionFact.Deferred) => after.Waiting.IsEmpty
                 ? Write(s, [fact, .. cuts], WaitingOnPerson, [.. Answered(held is Verb.Say), .. answering])
                 : Write(s, [fact, .. cuts, new SessionFact.TurnStarted(s.Id, after.Run, after.Turn + 1, after.Waiting[0])], Working,
@@ -202,8 +215,9 @@ public static class Machine
             SessionFact.Entered { Entry.Kind: Entry.Instructions or Entry.Brief } => Starting,
             SessionFact.TurnStarted => Working,
             SessionFact.ActIntended or SessionFact.ActEnded => Acted(s),
-            SessionFact.RunOpened or SessionFact.TurnEnded or SessionFact.CutOff
-                when s.Resident && !s.Turning && s.Cuts == 0 && s.State is not (Stopped or Done or Failed)
+            SessionFact.RunOpened or SessionFact.TurnEnded or SessionFact.CutOff or SessionFact.RunClosed
+                when !s.Turning && s.Cuts == 0 && s.PendingFailure is null && s.State is not (Stopped or Done or Failed)
+                    && (s.Resident || s.State is Working or Acting)
                 => s.Waiting.IsEmpty ? WaitingOnPerson : Starting,
             _ => s.State,
         };
@@ -260,7 +274,7 @@ public static class Machine
         var after = Session.Fold(s, fact);
         if (!after.Turning && s.Result is null && after.Result is not null && s.State is not (Done or Failed))
             return HandedBack(after, held, [fact]);
-        if (!after.Resident && after.Open.IsEmpty && after.State is Stopped or Done or Failed) then = Release(after, held);
+        if (!after.Resident && after.Open.IsEmpty && after.State is WaitingOnPerson or Stopped or Done or Failed) then = Release(after, held);
         return Write(s, [fact], Acted(after), then);
     }
 

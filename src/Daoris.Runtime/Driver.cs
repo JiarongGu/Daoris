@@ -13,10 +13,11 @@ public interface IDriver
 }
 
 /// <summary>One life of a provider's conversation. A turn, by its number, starts from its input and its reports follow, <see cref="Report.Ran"/> first and
-/// <see cref="Report.TurnEnded"/> last unless the run dies first. An act it proposes on one of Daoris's doors waits for its result, and one of the provider's own that its card calls
-/// decided waits for its decision: allowed, the provider does it and its done is reported; refused, it does not, and the agent is told the reason. A message
+/// <see cref="Report.TurnEnded"/> last unless the run dies or an interrupt expires first. An act it proposes on one of Daoris's doors waits for its result.
+/// An act of the provider's own that its card calls decided waits for its decision. On allow the provider does it and reports it done.
+/// On refusal the act does not happen and the agent is told the reason. A message
 /// is reported as <see cref="Report.SayTaken"/> on provider confirmation or <see cref="Report.SayNotTaken"/> on a miss, even if the turn just ended.
-/// An interrupt ends its turn as `interrupted` and keeps the run. A late interrupt or decision does nothing. Disposed, it closes and reports
+/// An interrupt honoured in time ends its turn as `interrupted` and keeps the run. A late interrupt or decision does nothing. Disposed, it closes and reports
 /// <see cref="Report.RunEnded"/> unless it already reported its death.</summary>
 public interface IRun : IAsyncDisposable
 {

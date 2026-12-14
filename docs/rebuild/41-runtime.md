@@ -39,8 +39,8 @@ costing nothing" is a waiting state with no run. A failure or a wait carries its
 The runtime keeps no number of its own. Its numbers form one `Policy` record, given when the runtime opens, as the
 kernel's retry span is: how long before a waiting run is parked, the compaction thresholds, the turns kept, retries
 and their back-off, the malformed reports allowed per turn, how many runs may be resident (admission's stand-in), how
-long a stop waits for its interrupted turn and for close, the most of an act's result an entry holds whole (slice 3 chose
-16,384 characters), and how many tokens to reserve when opening a run (slice 5).
+long to wait for any interrupted turn to end and for a run to close, the most of an act's result an entry holds
+whole (slice 3 chose 16,384 characters), and how many tokens to reserve when opening a run (slice 5).
 `OnLimit` and the compaction cast are a person's choices, and move into the settings with the limits and compaction
 slices.
 
@@ -80,7 +80,8 @@ slices.
 - **The person's verbs.**
   - `session.say` goes to the run at once if the driver can take a message mid-turn. Otherwise, or if that
     turn misses it, it is the next turn's input. Either way there is one entry.
-  - `session.interrupt` ends the turn and keeps the run.
+  - `session.interrupt` ends the turn. The session keeps the run if the provider ends the turn in time.
+    Otherwise the runtime closes the run and the next input opens another.
   - `session.stop` closes the run and its helpers.
   - `session.resume` opens a run again.
 - **A question to another agent.** The door `ask` takes a text, a role or one session, and a deadline. Its durable
@@ -224,7 +225,8 @@ A driver translates and decides nothing. It holds no session state. There is one
   the cancelled driver returns a run after that deadline.
 - **The calls.** `Turn(number, input)`, `Say(number, message)` and `Interrupt(number)` name the turn.
   `Decide(act, allow, reason)` and `Result(act, end, text)` name the act. Each takes the run's token.
-  An interrupt ends the running turn and keeps the run. A late interrupt or decision does nothing.
+  A driver that honours an interrupt reports the turn's end and keeps the run ready for another turn.
+  The runtime bounds every interrupt by `Policy.Ending`. A late interrupt or decision does nothing.
 - **The reports**, in order through `IRunSink`:
 
   | Report | Where it goes |
@@ -246,8 +248,8 @@ A driver translates and decides nothing. It holds no session state. There is one
 **Its rules.**
 - Ready comes first unless the run dies opening. `Ran` comes from the first evidence in the provider's
   output and can be refined. A turn cut before that evidence has no `Ran`.
-  There is one `RunEnded` per run. A turn ends with one `TurnEnded` unless the run
-  dies first, in which case the runtime supplies the cut.
+  There is one `RunEnded` per run. The driver reports one `TurnEnded` per turn unless the runtime
+  supplies the end first, `cut` on a run's death or `interrupted` on an overdue interrupt.
 - A decided act waits for its decision or its result. A seen act never waits.
 - A refused mark starts no run.
 - It shows the provider the given doors and nothing else of Daoris.
@@ -415,10 +417,14 @@ dies, stalls, hits a limit or speaks out of form).
      carries `turn` for a message offered to a running turn. After a yield or interrupt the oldest waiting input starts
      the next turn unless the session is stopped or has handed back. With none, the session waits on the person.
      The window excludes the inputs still waiting.
+   - **Every interrupt waits at most `Policy.Ending` for its turn to end**, including the interrupt a stop sends.
+     The deadline names the run and turn so it cannot end a later turn. Past the bound the runtime writes
+     `turn.ended` with reason `interrupted` and closes the run because the provider may still be running that turn.
+     A person's interrupt is then answered. The session stays open and takes the next verb in order, even a
+     stop. The next input, including one already waiting, opens a new run.
    - The machine decides a stop as the life reads it, even with an act in flight (slice 3). It interrupts a running turn,
-     closes the run and releases its place. A queued session leaves the queue. The stop waits for the interrupted
-     turn's end at most the policy's `Ending`. Past that the runtime writes the turn's end, `interrupted`, and
-     closes the run itself. If the provider exits first, the turn ends cut and the session stays stopped. The hand-back wins.
+     closes the run and releases its place. A queued session leaves the queue. If the provider exits first,
+     the turn ends cut and the session stays stopped. The hand-back wins.
      A stop or interrupt while `hand_back` is open is refused with "it is handing back". After it lands, a stop is
      refused with "it has already handed back". A hand-back that lands while a stop waits for the turn to end still
      closes the session with its result, the stop refused the same way. A result left pending never crosses attempts.
@@ -486,9 +492,10 @@ dies, stalls, hits a limit or speaks out of form).
      the act for the cut-off. Waiting for the gate first would hold the stop on a person. A session failure and
      the runtime's own shutdown take the same close step. Shutdown leaves the session's state for recovery.
    - **A door's request takes the session's cancellation token** (`life.Token`) so it survives the run's close and can
-     still be cancelled at runtime shutdown. When the run closes, it gives up its place and the stop is answered.
+     still be cancelled at runtime shutdown. When the run closes, it gives up its place and a stop in hand is answered.
      A door still at work keeps the attempt's consumer until the last outcome lands, even after a failure, since
-     release would interrupt the call. Until then a resume is refused with "a door of its last attempt is still open".
+     release would interrupt the call. After an overdue interrupt, input that arrives while the door is open uses
+     that same attempt for the next run. Until the door closes a resume is refused with "a door of its last attempt is still open".
    - **The card** holds the provider, `MidTurn`, `Restrictable` and `Catches` per class, with `Models`,
      `Seeding` and `Resumes` added in slice 5. The scripted driver
      fills it. A run opens with the attempt's harness, as configuration gives it. A restricted session on a driver that
