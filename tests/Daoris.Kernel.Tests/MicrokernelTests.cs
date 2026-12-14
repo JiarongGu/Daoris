@@ -745,6 +745,40 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_missing_refusal_message_stops_the_loop_instead_of_retrying_the_record()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var empty = inner.Load();
+        var keys = new Dictionary<(long, string), Sent> { [(empty.LastConsumer + 1, "missing")] = new(long.MaxValue, Verdict.Denied) };
+        var store = new Refusing(inner) { Initial = empty with { Keys = keys } };
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = kernel.Attach(kernel.Members[0]);
+        var unit = tester.BeginUnit();
+        unit.Send(Broadcast("fact@1") with { Key = "missing" });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => unit.CommitAsync().WaitAsync(Patience.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start(tester).WaitAsync(Patience.Token));
+    }
+
+    [Fact]
+    public async Task A_fault_waking_callers_stops_the_loop_and_ends_the_unit_its_call_and_a_parked_read()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = kernel.Attach(kernel.Members[0]);
+        var reading = tester.ReadAsync();
+        var unit = tester.BeginUnit();
+        var call = unit.Call(Act(tester.Consumer));
+        store.BreakWake = true;
+        var commit = unit.CommitAsync();
+        await kernel.DisposeAsync().AsTask().WaitAsync(Patience.Token);
+        Assert.Null(await reading.WaitAsync(Patience.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => commit.WaitAsync(Patience.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => call.Answer.WaitAsync(Patience.Token));
+        Assert.Single(inner.Load().Requests);
+    }
+
+    [Fact]
     public async Task A_kernel_that_cannot_read_back_its_record_or_what_a_read_took_stops_and_every_send_and_read_learns_it()
     {
         foreach (var taken in new[] { false, true })
@@ -977,11 +1011,12 @@ public sealed class MicrokernelTests
     sealed class Refusing(IStore inner) : IStore
     {
         int refused;
-        public bool Refuse, RefuseLoad, RefuseGet, RefuseReplay, CloseOnFailure;
+        public bool Refuse, RefuseLoad, RefuseGet, RefuseReplay, CloseOnFailure, BreakWake;
+        public Loaded? Initial { get; init; }
         public int Refused => Volatile.Read(ref refused);
         public int Written { get; private set; }
         public Changes? Last { get; private set; }
-        public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
+        public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : Written == 0 && Initial is { } first ? first : inner.Load();
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) =>
             RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(watches);
         public void Commit(Changes changes)
@@ -999,6 +1034,7 @@ public sealed class MicrokernelTests
             }
             Last = changes;
             Written++;
+            if (BreakWake) changes.Answers.Add(null!);
         }
         public Stored? Get(long seq) => RefuseGet ? throw new IOException("the disk is gone") : inner.Get(seq);
         public void Dispose() { }

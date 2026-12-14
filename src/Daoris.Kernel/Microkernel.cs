@@ -132,27 +132,31 @@ public sealed class Microkernel : IAsyncDisposable
 
     Exception Stopped() => fault is { } f ? new InvalidOperationException($"the kernel stopped: {f.Message}", f) : new ObjectDisposedException(nameof(Microkernel));
 
-    /// <summary>The record can no longer be read back: the kernel stops, and every send waiting or still to come learns it at once, and every read ends.</summary>
-    void Stop(Exception e, IEnumerable<Work> taken)
+    /// <summary>A fault outside the record write stops the loop and ends all outstanding work.</summary>
+    void Stop(Exception e, List<Work> batch, Dictionary<long, IDisposable>? theirs)
     {
         fault = e;
         queue.Writer.TryComplete();
-        var left = taken.ToList();
-        while (queue.Reader.TryRead(out var w)) left.Add(w);
-        Fail(left, Stopped());
+        var error = Stopped();
+        if (theirs is not null)
+            foreach (var item in theirs.Values) Attachments.Drop(item);
+        Fail(batch, error, committed: theirs is not null);
+        batch.Clear();
+        while (queue.Reader.TryRead(out var w)) batch.Add(w);
+        Fail(batch, error);
         Close();
     }
 
-    /// <summary>Work not carried out: a command's attachment dropped and its sender told why. A read waits on if the batch was refused, else ends.</summary>
-    void Fail(IEnumerable<Work> works, Exception e, bool park = false)
+    /// <summary>End unsettled work. At commit the attachments have already changed hands. A read waits on only after a failed write.</summary>
+    void Fail(IEnumerable<Work> works, Exception e, bool park = false, bool committed = false)
     {
         foreach (var w in works)
             if (w is Work.Do d)
             {
-                Attachments.Drop(d.Attachment);
+                if (!committed) Attachments.Drop(d.Attachment);
                 d.Done?.TrySetException(e);
             }
-            else if (w is Work.Commit unit) unit.Fail(e);
+            else if (w is Work.Commit unit && !unit.Done.Task.IsCompleted) unit.Fail(e);
             else if (w is Work.Reading r)
             {
                 if (park) waits.Park(r.Handle, r.Reader);   // stepped again no sooner than the retry span
@@ -204,38 +208,35 @@ public sealed class Microkernel : IAsyncDisposable
             return true;
         }
 
-        try
-        {
-            var before = batch is [Work.Commit] ? state.Snapshot() : null;
-            var applied = true;
-            foreach (var cut in cuts) changes.Add(Core.Step(state, cut, now).Changes);
-            foreach (var work in batch)
-                switch (work)
-                {
-                    case Work.Do d:
-                        stepped.Add((d, Step(d.Command, d.Attachment)));
-                        break;
-                    case Work.Reading r:
-                        stepped.Add((r, Step(r.Reader.Command)));
-                        break;
-                    case Work.Commit unit:
-                        applied = StepUnit(unit, before!);
-                        break;
-                }
-            if (!changes.Empty)
+        var before = batch is [Work.Commit] ? state.Snapshot() : null;
+        var applied = true;
+        foreach (var cut in cuts) changes.Add(Core.Step(state, cut, now).Changes);
+        foreach (var work in batch)
+            switch (work)
             {
-                store.Commit(changes);
-                refused = false;
+                case Work.Do d:
+                    stepped.Add((d, Step(d.Command, d.Attachment)));
+                    break;
+                case Work.Reading r:
+                    stepped.Add((r, Step(r.Reader.Command)));
+                    break;
+                case Work.Commit unit:
+                    applied = StepUnit(unit, before!);
+                    break;
             }
-            if (applied) cuts.Clear();
-            return (changes, applied);
-        }
-        catch (Exception e)
+        if (!changes.Empty)
         {
-            refused = true;
-            Fail(batch, e, park: true);
-            return null;
+            try { store.Commit(changes); }
+            catch (Exception e)
+            {
+                refused = true;
+                Fail(batch, e, park: true);
+                return null;
+            }
+            refused = false;
         }
+        if (applied) cuts.Clear();
+        return (changes, applied);
     }
 
     async Task RunAsync()
@@ -276,65 +277,59 @@ public sealed class Microkernel : IAsyncDisposable
             };
             Fail(batch.Where(Detached), new ObjectDisposedException(nameof(Handle)));
             batch.RemoveAll(Detached);
-            var kept = (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
-            var stepped = new List<(Work Work, Outcome Outcome)>();
-            if (WriteBatch(batch, now, stepped) is not (var changes, var applied))
+            Dictionary<long, IDisposable>? theirs = null;
+            try
             {
-                attachments.Forget();
-                try
+                var kept = (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
+                var stepped = new List<(Work Work, Outcome Outcome)>();
+                if (WriteBatch(batch, now, stepped) is not (var changes, var applied))
                 {
+                    batch.Clear();   // already failed or parked
+                    attachments.Forget();
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter, and what memory alone kept
                     Core.Apply(state, charter, lease);
                     (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside) = kept;
+                    Arm(now);
+                    continue;
                 }
-                catch (Exception lost)
-                {
-                    Stop(lost, []);
-                    return;
-                }
-                Arm(now);
-                continue;
-            }
-            var theirs = attachments.Committed(state, changes);
-            foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);
-            var reads = new List<(Waits.Reader Reader, Take? Take, CancellationToken Ended)>();
-            foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
-                if (w is Work.Do { Caller: { } caller } && o.Answered is null) waits.Called(caller, o.Sent!.Seq);
-                else if (w is Work.Reading r)
-                {
-                    if (o.Took is { } t) reads.Add((r.Reader, t, waits.Took(r.Handle, t)));
-                    else if (o.CaughtUp) reads.Add((r.Reader, null, default));
-                    else waits.Park(r.Handle, r.Reader);
-                }
-            waits.Woke(changes, theirs);   // before any sender hears: an end it asked for has ended its consumer's waits
-            foreach (var (w, o) in stepped)
-                if (w is Work.Do d)
-                {
-                    if (d is { Caller: { } caller, Command: Command.Send send })
+                theirs = [];
+                attachments.Committed(state, changes, theirs);
+                foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);
+                var reads = new List<(Waits.Reader Reader, Take? Take, CancellationToken Ended)>();
+                foreach (var (w, o) in stepped)
+                    if (w is Work.Do { Caller: { } caller } && o.Answered is null) waits.Called(caller, o.Sent!.Seq);
+                    else if (w is Work.Reading r)
                     {
-                        if (o.Answered is { } answer) caller.Finish(answer);
-                        else caller.Arm(Withdraw, o.Sent!.Seq, send.Message.Subject);
+                        if (o.Took is { } t) reads.Add((r.Reader, t, waits.Took(r.Handle, t)));
+                        else if (o.CaughtUp) reads.Add((r.Reader, null, default));
+                        else waits.Park(r.Handle, r.Reader);
                     }
-                    d.Done?.TrySetResult(o.Sent);
-                }
-            if (batch is [Work.Commit unit]) unit.Finish();
-            if (!applied && refused) continue;   // nothing written: leave parked reads and their retry timer alone
-            try
-            {
+                waits.Woke(changes, theirs);
+                foreach (var (w, o) in stepped)
+                    if (w is Work.Do d)
+                    {
+                        if (d is { Caller: { } caller, Command: Command.Send send })
+                        {
+                            if (o.Answered is { } answer) caller.Finish(answer);
+                            else caller.Arm(Withdraw, o.Sent!.Seq, send.Message.Subject);
+                        }
+                        d.Done?.TrySetResult(o.Sent);
+                    }
+                if (batch is [Work.Commit unit]) unit.Finish();
+                if (!applied && refused) continue;   // nothing written: leave parked reads and their retry timer alone
                 if (state.Replaying.Count > 0) Replay(state, store);
                 foreach (var (r, take, ended) in reads)
                     r.Done.TrySetResult(take is { } t ? new Read(store.Get(t.Seq)!, t.Pos, t.Receipt, t.Attempt,
                         t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null, t.Request, ended) : null);
                 now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time
                 Serve(now);
+                Arm(now);
             }
             catch (Exception lost)
             {
-                foreach (var item in theirs.Values) Attachments.Drop(item);
-                Stop(lost, batch.OfType<Work.Reading>());
+                Stop(lost, batch, theirs);
                 return;
             }
-            Arm(now);
         }
     }
 

@@ -24,15 +24,14 @@ sealed class Attachments
     }
 
     /// <summary>The batch is in the record, and its senders not yet answered: so one its message did not carry is gone by the time its sender hears.
-    /// Returns what the batch's takes and answers made their readers', by the seq of what they took.</summary>
-    public Dictionary<long, IDisposable> Committed(State state, Changes changes)
+    /// Fills theirs with what the batch's takes and answers made their readers', by the seq of what they took.</summary>
+    public void Committed(State state, Changes changes, Dictionary<long, IDisposable> theirs)
     {
         foreach (var (item, seq) in given)
             if (seq is { } written) kept[written] = item;
             else Drop(item);
         foreach (var receipt in back)
             if (lent.Remove(receipt, out var l)) kept[l.Seq] = l.Item;   // given back: the kernel's again, before a take of the batch hands it on
-        var theirs = new Dictionary<long, IDisposable>();
         foreach (var (seq, receipt) in taken)
             if (kept.Remove(seq, out var item))
             {
@@ -46,7 +45,6 @@ sealed class Attachments
             Drop(item);
         }
         Forget();
-        return theirs;
     }
 
     /// <summary>What the batch stepped, forgotten once it is applied, or when the batch was not written (its attachments are then the loop's to drop with its commands).</summary>
