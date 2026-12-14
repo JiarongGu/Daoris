@@ -377,9 +377,9 @@
         "tests/Daoris.Doctrine.Tests/"
       ],
       "ceiling": {
-        "production": 1500,
-        "tests": 800,
-        "ratio": 0.65
+        "production": 591,
+        "tests": 374,
+        "ratio": 0.64
       }
     },
     {
