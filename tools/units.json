@@ -163,6 +163,25 @@
       }
     },
     {
+      "id": "claude-capture",
+      "references": [
+        "driver-claude",
+        "hal-windows",
+        "doctrine"
+      ],
+      "paths": [
+        "src/Daoris.Claude.Capture/"
+      ],
+      "tests": [
+        "tests/Daoris.Claude.Capture.Tests/"
+      ],
+      "ceiling": {
+        "production": 757,
+        "tests": 245,
+        "ratio": 0.33
+      }
+    },
+    {
       "id": "drivers",
       "references": [
         "kernel",
