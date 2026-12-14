@@ -182,17 +182,23 @@ public class CodecTests
                 { Check = read => Assert.True(read.State.Pending["list"] is { Kind: RequestKind.ListTools, RpcId: { } rpc, MustRefuse: false, ToolUseId: null } && rpc.GetInt32() == 1) }
         ]);
 
-        var offers = Turning.Offers.Add("one", 12).Add("two", 14);
-        yield return ("delivery", Turning with { Offers = offers, Awaiting = Turning.Awaiting.Add("stop", Control.Interrupt) }, [
+        var offers = Turning.Turn!.Offers.Add("one", 12).Add("two", 14);
+        var offering = Turning with { Turn = Turning.Turn with { Offers = offers } };
+        var offered = Running with { Turn = Running.Turn! with { Offers = offers } };
+        yield return ("partial receipt", offered, [
+            new(Types + "2028-2038", """{"type":"stream_event","user_message_uuids":["start","one"],"event":{"type":"content_block_stop"}}""", new SayTaken(12)),
+            new(Types + "2011", unstamped, new SayNotTaken(14), new TurnEnded("yielded"))
+        ]);
+        yield return ("delivery", offering with { Awaiting = Turning.Awaiting.Add("stop", Control.Interrupt) }, [
             new(Ts + "sdkusermessagereplay", """{"type":"user","uuid":"one","isReplay":true,"message":{"content":"queued"}}"""),
             new(Types + "1644", """{"type":"assistant","user_message_uuids":["start","one"],"message":{"model":"m","content":[]}}""", Model, new SayTaken(12)),
             new(Ts + "sdkcontrolinterruptresponse", """{"type":"control_response","response":{"subtype":"success","request_id":"stop","response":{"cancelled":["two","foreign"],"still_queued":[]}}}""",
-                new SayNotTaken(14)) { Check = read => Assert.Empty(read.State.Offers) }
+                new SayNotTaken(14)) { Check = read => Assert.Empty(read.State.Turn!.Offers) }
         ]);
-        yield return ("queued", Running with { Offers = offers, Awaiting = Running.Awaiting.Add("q", Control.Interrupt) }, [
+        yield return ("queued", offered with { Awaiting = Running.Awaiting.Add("q", Control.Interrupt) }, [
             new(Ts + "sdkcontrolinterruptresponse", """{"type":"control_response","response":{"subtype":"success","request_id":"q","response":{"still_queued":["two"]}}}"""),
-            new(Types + "2011", """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["start","one"]}""", new SayTaken(12), new TurnEnded("yielded"))
-                { Check = read => Assert.Equal(14, read.State.Offers["two"]) }
+            new(Types + "2011", """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["start","one"]}""",
+                new SayTaken(12), new SayNotTaken(14), new TurnEnded("yielded"))
         ]);
         yield return ("control replies", Running with { Awaiting = Running.Awaiting.Add("ctx", Control.ContextUsage).Add("stop", Control.Interrupt) }, [
             new(Types + "1084", """{"type":"control_response","response":{"subtype":"success","request_id":"ctx","response":{"totalTokens":310,"maxTokens":1000,"rawMaxTokens":2000}}}""",
@@ -226,9 +232,9 @@ public class CodecTests
         yield return ("API failure", Running, [
             new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"result":"unavailable","api_error_status":529}""", TurnEnded.ProviderFailure("unavailable"))
         ]);
-        yield return ("result confirmation", Turning with { Offers = offers }, [
+        yield return ("result confirmation", offering, [
             new(Types + "1998", """{"type":"result","subtype":"success","is_error":false,"user_message_uuid":"start","user_message_uuids":["start","one"]}""",
-                new Ran("claude", null, null, null), new SayTaken(12), new TurnEnded("yielded"))
+                new Ran("claude", null, null, null), new SayTaken(12), new SayNotTaken(14), new TurnEnded("yielded"))
         ]);
         const string extended = """{"type":"assistant","uuid":"t","message":{"id":"msg","model":"m","content":[{"type":"text","text":"hello"},{"type":"text","text":"again"}]}}""";
         foreach (var field in new[] { "hello", "msg", "assistant" })
@@ -269,31 +275,23 @@ public class CodecTests
         yield return ("session", Turning, [Bad(Ts + "sdksystemmessage", """{"type":"result","session_id":"another","subtype":"success","is_error":false}""")]);
         const string dropped = """{"type":"command_lifecycle","command_uuid":"two","state":"discarded"}""";
         const string idle = """{"type":"system","subtype":"session_state_changed","state":"idle"}""";
-        var offered = Running with { Offers = offers };
-        yield return ("discarded", offered, [
-            new(Query + "553-568", dropped),
-            new(Types + "2011", """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["start","one"]}""",
-                new SayTaken(12), new SayNotTaken(14), new TurnEnded("yielded"))
-        ]);
         yield return ("discard followed by receipt", offered, [
             new(Query + "553-568", dropped),
             new(Types + "1998-2018", """{"type":"result","subtype":"success","is_error":true,"terminal_reason":"aborted_tools","user_message_uuid":"start","user_message_uuids":["start","two"]}""",
-                new SayTaken(14), new TurnEnded("interrupted"))
+                new SayTaken(14), new SayNotTaken(12), new TurnEnded("interrupted"))
         ]);
         yield return ("failed delivery receipt", offered, [
             new(Types + "1998-2018", """{"type":"result","subtype":"error_during_execution","is_error":true,"user_message_uuids":["start","one"]}""",
-                new SayTaken(12), TurnEnded.ProviderFailure("error_during_execution"))
+                new SayTaken(12), new SayNotTaken(14), TurnEnded.ProviderFailure("error_during_execution"))
         ]);
-        foreach (var status in new[] { "completed", "cancelled" })
+        foreach (var status in new[] { "completed", "cancelled", "discarded" })
             yield return (status + " then idle", offered, [
                 new(Query + "564", dropped.Replace("discarded", status)),
-                new(Query + "1513-1517", idle, new SayNotTaken(14)) { Check = read => Assert.Equal("one", Assert.Single(read.State.Offers).Key) }
+                new(Query + "1513-1517", idle, new SayNotTaken(14)) { Check = read => Assert.Equal("one", Assert.Single(read.State.Turn!.Offers).Key) }
             ]);
-        const string started = """{"type":"command_lifecycle","command_uuid":"two","state":"started"}""";
-        yield return ("started then cancelled", offered, [
-            new(Inferred + Query + "564", started, new Malformed(started)),
-            new(Query + "564", dropped.Replace("discarded", "cancelled")),
-            new(Query + "1516", idle, new SayNotTaken(14))
+        yield return ("unknown lifecycle", offered, [
+            new(Query + "562-566", dropped.Replace("discarded", "started")), new(Query + "1516", idle),
+            new(Types + "2011", unstamped, new SayNotTaken(12), new SayNotTaken(14), new TurnEnded("yielded"))
         ]);
         yield return ("optional status", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new LimitHit()),

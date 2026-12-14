@@ -73,9 +73,28 @@ driver checks for the transcript under this account's home. A missing transcript
 launch that exits before `init` also refuses it, without reporting a death or spending a retry. The runtime
 opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage only on confirmed
 delivery. **Inferred until captured.** Set `Ready.Seeded` only on confirmation at open. Report `Ran`
-only from provider output confirming the turn input and any seed sent with it. Report `SayTaken` for
-each confirmed mid-turn delivery and `SayNotTaken` for a miss. Capture must settle which outputs
-confirm each. A message the turn missed goes to the next turn.
+only from provider output confirming the turn input and any seed sent with it.
+
+### Who queues a message
+In 6c set `MidTurn = false`. The runtime keeps messages for the next `Turn`. If called with a late
+`Say`, return `SayNotTaken` without writing a user frame. [Claude Code can fold queued text into
+the turn between tool rounds or send it automatically after the turn](https://code.claude.com/docs/en/interactive-mode#queue-messages-while-claude-works).
+The [0.3.346 declarations](https://unpkg.com/@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts)
+say `cancel_async_message` can miss a message already dequeued (4447–4451). By the result,
+`queued_turn_count` can already promise another turn (6709–6711). A read cannot prevent that turn.
+Enable mid-turn writes only with a proven way to bind a send to the open turn or decline it.
+
+For replay, give each offer its own UUID. A stamped assistant, stream event or result confirms the
+offers it names once, including on interruption or failure. The list can stop at 64 inputs
+(`types.py:2011–2018`), so never rely on it for more. The SDK marks `completed`, `cancelled` and
+`discarded` on `command_lifecycle` and ignores other states. At idle return marked offers still
+unconfirmed. At the turn's result count receipts first, then return **all** remaining offers in entry
+order before `TurnEnded`. No offer crosses a turn here. See `query.py:521–574,1513–1533`.
+
+An [interrupt receipt](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
+is stronger. `still_queued` survives the interrupt. With `interrupt_cancel_queued_v1`, 6c can send
+`cancel_queued:true` to withdraw queued prompts on interrupt. Its explicit `cancelled` list confirms
+withdrawal even mid-fold (`sdk.d.ts:5400–5432`), so report `SayNotTaken` at once for those offers.
 
 ## Doors
 Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with
@@ -134,9 +153,7 @@ Each lands alone.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.
    - For a repeated message UUID the envelope and earlier blocks must agree before any added blocks
      count. Release the turn's frames at its result. Keep just that result to recognise a repeat.
-   - A result confirms the messages it names even on failure or interruption. As in the SDK, keep a
-     completed, cancelled or discarded offer until the next result or idle. Return it only if it
-     remains unconfirmed then. The reader uses typed limit evidence and leaves wording, retries and clocks
+   - Settle offers as above. The reader uses typed limit evidence and leaves wording, retries and clocks
      outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
 3. **6c. Writing.** The other half, the launch description and a replay machine.
 4. **6d. Capture.** Build the tool. With the person's go-ahead a person runs it on a real account. Keep the

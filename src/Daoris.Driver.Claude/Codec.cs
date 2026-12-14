@@ -71,7 +71,11 @@ public sealed partial class Codec
             case "control_request": break;
             case "control_cancel_request": state = state with { Pending = state.Pending.Remove(frame.Name("request_id")) }; break;
             case "control_response": Response(frame.GetProperty("response")); break;
-            case "command_lifecycle": Lifecycle(frame.Name("command_uuid"), frame.Name("state")); break;
+            case "command_lifecycle":
+                if (state.Turn != null && frame.Name("state") is "completed" or "cancelled" or "discarded"
+                    && frame.Optional("command_uuid") is { } id && Turn.Offers.ContainsKey(id))
+                    Turn = Turn with { FinishedOffers = Turn.FinishedOffers.Add(id) };
+                break;
             case "conversation_reset":
                 frame.Name("new_conversation_id");
                 frame.Name("uuid");
@@ -140,7 +144,9 @@ public sealed partial class Codec
     void Stream(JsonElement frame, string? parent)
     {
         var part = frame.GetProperty("event");
-        switch (part.Name("type"))
+        var kind = part.Name("type");
+        if (!inputs.IsEmpty && kind != "message_start") Evidence();
+        switch (kind)
         {
             case "message_start":
                 if (parent is null) Evidence(part.GetProperty("message").Name("model"));
@@ -237,22 +243,18 @@ public sealed partial class Codec
         foreach (var id in inputs) Delivery(id, true);
     }
 
-    void Lifecycle(string uuid, string status)
+    void Reconcile(bool ending = false)
     {
-        if (status is not ("completed" or "cancelled" or "discarded")) throw new JsonException();
-        if (state.Offers.ContainsKey(uuid)) state = state with { FinishedOffers = state.FinishedOffers.Add(uuid) };
-    }
-
-    void Reconcile()
-    {
-        foreach (var id in state.FinishedOffers.OrderBy(id => state.Offers[id])) Delivery(id, false);
+        if (state.Turn is not { } turn) return;
+        var pending = ending ? turn.Offers.Keys : turn.FinishedOffers;
+        foreach (var id in pending.OrderBy(id => turn.Offers[id])) Delivery(id, false);
     }
 
     void Delivery(string uuid, bool taken)
     {
-        if (!state.Offers.TryGetValue(uuid, out var entry)) return;
+        if (state.Turn is not { } turn || !turn.Offers.TryGetValue(uuid, out var entry)) return;
         reports.Add(taken ? new SayTaken(entry) : new SayNotTaken(entry));
-        state = state with { Offers = state.Offers.Remove(uuid), FinishedOffers = state.FinishedOffers.Remove(uuid) };
+        Turn = turn with { Offers = turn.Offers.Remove(uuid), FinishedOffers = turn.FinishedOffers.Remove(uuid) };
     }
 
     void FillWindow(JsonElement context, string used, string capacity)

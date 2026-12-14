@@ -53,7 +53,7 @@ public sealed partial class Codec
         };
 
         if (!inputs.IsEmpty) Evidence();
-        Reconcile();
+        Reconcile(ending: true);
         if (result.TryGetProperty("usage", out var usage))
             reports.Add(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
         if (end.Reason == "limited" && !Turn.Limited) reports.Add(new LimitHit());

@@ -26,8 +26,6 @@ public sealed record Protocol(int Run, string? ResumeMark = null)
     public ImmutableSortedDictionary<string, RunDoor> Doors { get; init; } = ImmutableSortedDictionary<string, RunDoor>.Empty;
     public ImmutableDictionary<string, Control> Awaiting { get; init; } = ImmutableDictionary<string, Control>.Empty;
     public ImmutableDictionary<string, Request> Pending { get; init; } = ImmutableDictionary<string, Request>.Empty;
-    public ImmutableDictionary<string, int> Offers { get; init; } = ImmutableDictionary<string, int>.Empty;
-    internal ImmutableHashSet<string> FinishedOffers { get; init; } = [];
     internal JsonElement? LastResult { get; init; }
     internal bool Ended { get; init; }
 }
@@ -43,6 +41,8 @@ public sealed record TurnState
 
     public int Number { get; }
     public string InputUuid { get; }
+    public ImmutableDictionary<string, int> Offers { get; init; } = ImmutableDictionary<string, int>.Empty;
+    internal ImmutableHashSet<string> FinishedOffers { get; init; } = [];
     public Report.Ran? Evidence { get; init; }
     public ImmutableDictionary<string, ToolUse> Open { get; init; } = ImmutableDictionary<string, ToolUse>.Empty;
     internal ImmutableDictionary<(string Type, string Uuid), JsonElement> Frames { get; init; }
