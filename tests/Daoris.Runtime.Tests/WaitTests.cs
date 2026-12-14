@@ -408,6 +408,7 @@ public sealed class WaitTests
         await again.Until(m => m.Message.Kind == Role);
         var work = again.Record().Where(m => m.Message.Kind == Role).ToList();
         Assert.Equal(2, work.Select(m => m.From).Distinct().Count());
+        Assert.Equal([Value.Of(1), Value.Of(2)], again.Record().Where(Rig.Written(ConfigurationService.Explain, id)).Select(m => m.Message.Attrs["attempt"]));
         Assert.All(work, m => Assert.Equal((q, deadline), (m.Message.Re, m.Message.Deadline)));
         again.Clock.Now = deadline;
         await Ran(again, id, 2);
