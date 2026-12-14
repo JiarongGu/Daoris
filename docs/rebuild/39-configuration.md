@@ -108,8 +108,8 @@ by their attributes.
   one in force and is told `config.rejected@1`.
 - **What applies, and why.** `config.explain@1` names a role and a place as a prepare does (`role`, `workspace`, and
   `repository` or `room`; one naming no role, or both a repository and a room, is refused as a prepare is), and the
-  gate judges it as it judges a write. It takes the same optional whole cast as prepare, so a helper or
-  summary can get another provider's cast and environment without opening a consumer.
+  gate judges it as it judges a write. It takes the same optional whole cast and `except` list as prepare.
+  This lets the runtime check a move or resolve a helper or summary cast without opening a consumer.
   The reply `config.explained@1` gives the settings in force for that role and
   place, including the provider's own classes. If prepare would refuse the account choice, explain keeps
   the cast and gives the reason in `refusal`. Explain opens no consumer. It includes each key's origin

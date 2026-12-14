@@ -121,13 +121,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         try
         {
             key = Attempt(m) ?? throw new ArgumentException("it lacks its session or its attempt");
-            var plan = Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision, ConfigurationService.RequestedCast(m),
-                m.Attrs["except"] switch
-                {
-                    null => null,
-                    Value.Texts names => names.V,
-                    _ => throw new ArgumentException("except must be a list of account names"),
-                });
+            var plan = Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision, ConfigurationService.RequestedCast(m), Except(m));
             session = (await CarryAsync(key, plan).ConfigureAwait(false))!;
         }
         catch (Exception e)
@@ -261,6 +255,13 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     static string Group(string queue) => $"queue/{queue}";
 
     static Key? Attempt(Message m) => (Text(m, "session"), m.Attrs["attempt"]) is ({ } session, Value.Number attempt) ? (session, attempt.V) : null;
+
+    internal static IReadOnlyCollection<string>? Except(Message m) => m.Attrs["except"] switch
+    {
+        null => null,
+        Value.Texts names => names.V,
+        _ => throw new ArgumentException("except must be a list of account names"),
+    };
 
     /// <summary>The role and the place a request names (`role`, `workspace`, and `repository` or `room`), as a prepare and an explain take them; one naming
     /// no role, or both a repository and a room, is refused with its sentence.</summary>

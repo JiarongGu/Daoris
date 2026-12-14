@@ -25,7 +25,7 @@ public sealed class ConfigurationService
     /// <summary>The window's and the assistant's requests, which the gate alone judges, and their answers: a write carries the file it writes by its scope's
     /// name (`scope`, with `.grants` after it for the grants), the hash of the file's bytes it replaces (`replaces`, empty or absent for no file) and the
     /// file's whole text as its body, answered written, its body the revision then in force (`revision`) and whether the write is in force (`inForce`); an
-    /// explain carries a role, place and optional requested cast as a prepare does, answered explained, its body <see cref="Given"/>.</summary>
+    /// explain carries the role, place, requested cast and exclusions of a prepare, answered explained, its body <see cref="Given"/>.</summary>
     public const string Write = "config.write@1", Explain = "config.explain@1", Written = "config.written@1", Explained = "config.explained@1";
 
     /// <summary>Configuration's request to whoever is at the window, read by the window's group (note 39), `re` the kernel's ask and its deadline the ask's:
@@ -200,7 +200,7 @@ public sealed class ConfigurationService
         try
         {
             var (role, place) = Sessions.Where(m);
-            var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m));
+            var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m));
             answer = new(Explained, m.Subject) { Body = (Given.Of(null, profile, settings.Revision) with { Origins = profile.Origins, Files = settings.Hashed }).ToBody() };
         }
         catch (Exception e)
