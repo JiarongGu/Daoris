@@ -5,8 +5,16 @@ using Daoris.Runtime;
 
 namespace Daoris.Driver.Claude;
 
+internal interface ICapture
+{
+    void Sending(string line);
+    void Received(string line, bool stdout);
+}
+
 public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> models, TimeProvider clock) : IDriver
 {
+    internal ICapture? Capture { get; init; }
+
     readonly Card card = new("claude")
     {
         Models = models, Seeding = Seeding.Plain, Resumes = true, MidTurn = false,
@@ -32,7 +40,7 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
         var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
         var program = Value(await machine.StartAsync(launch.Program, launch.Arguments, launch.Folder, launch.Environment, ct).ConfigureAwait(false));
         ClaudeRun run;
-        try { run = new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock); }
+        try { run = new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock, Capture); }
         catch
         {
             try

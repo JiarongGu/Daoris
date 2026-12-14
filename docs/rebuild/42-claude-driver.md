@@ -37,7 +37,9 @@ and the runtime's `TimeProvider` for the handshake and shutdown bounds.
 
 Each act id is used once in a turn. An ask on the provider's own tool becomes an `ActProposed`.
 Only a decided class waits for `Decide`. In full mode an ask on a seen class gets its input back
-as allowed at once, since the runtime never sends it a decision. On allow, the result becomes
+as allowed at once, since the runtime never sends it a decision. Only the recording command holds
+those asks for a decision too. Otherwise it could never test a refused execution. The public card
+and the runtime's answers stay as they were. On allow, the result becomes
 `ActDone`, even on tool error. On refusal the runtime already
 has the outcome. `Decide` marks the use refused so the reader consumes the denial without a
 second outcome. An explicit success after refusal is malformed.

@@ -73,6 +73,7 @@ sealed partial class ClaudeRun
         {
             await foreach (var line in input.Reader.ReadAllAsync(ct).ConfigureAwait(false))
             {
+                if (capture != null) lock (gate) capture.Sending(line);
                 await streams.Input.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct).ConfigureAwait(false);
                 await streams.Input.FlushAsync(ct).ConfigureAwait(false);
             }
@@ -107,6 +108,7 @@ sealed partial class ClaudeRun
         catch (DecoderFallbackException) { line = "0x" + Convert.ToHexString(bytes); }
         lock (gate)
         {
+            capture?.Received(line, stdout);
             if (tail.Count == 16) tail.Dequeue();
             tail.Enqueue(line);
             if (stdout) Route(line);

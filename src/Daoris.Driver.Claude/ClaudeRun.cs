@@ -5,7 +5,7 @@ using static Daoris.Runtime.Report;
 namespace Daoris.Driver.Claude;
 
 sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
-    ProgramStarted program, TimeProvider clock) : IRun
+    ProgramStarted program, TimeProvider clock, ICapture? capture) : IRun
 {
     readonly Lock gate = new();
     readonly TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -104,7 +104,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         if (!request.MustRefuse && request.Kind == RequestKind.Permission)
         {
             var use = state.Turn!.Open[request.ToolUseId!];
-            if (use.Class == ActClass.Door || card.Caught(use.Class) == Catch.Seen)
+            if (use.Class == ActClass.Door || capture is null && card.Caught(use.Class) == Catch.Seen)
                 Answer(request, Codec.Permission(request, use, true, null));
             return;
         }
