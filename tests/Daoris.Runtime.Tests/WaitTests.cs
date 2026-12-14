@@ -41,6 +41,26 @@ public sealed class WaitTests
     static long Consumer(Rig rig, string id) => Rig.Body(rig.Record().Last(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
 
     [Fact]
+    public async Task A_question_already_on_the_role_queue_is_taken_after_the_brief_and_an_empty_reply_never_repeats_the_briefs_text()
+    {
+        var driver = Held("second");
+        await using var rig = await Rig.Open(Settings, drivers: driver);
+        var request = rig.Call(Role, "reviewer", "check");
+        await rig.Until(m => m.Message.Kind == Role);
+        var (id, _) = await rig.Start("review", role: "reviewer");
+        await Ran(rig, id, 1);
+        driver.Current.Report(new Report.Text("from the brief"));
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        var next = Ran(rig, id, 2);
+        Assert.Same(next, await Task.WhenAny(next, request));
+        Assert.Equal(["review", "check"], driver.Turns.Select(t => t.Input.Text));
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        var answer = (await request).Reply!;
+        Assert.Equal((Consumer(rig, id), "work.answer@1", ""), (answer.From, answer.Message.Kind, answer.Message.Body));
+        Assert.True(rig.Record().First(Rig.Written(TurnEnded, id)).Seq < (await next).Seq);
+    }
+
+    [Fact]
     public async Task The_ask_door_carries_the_target_text_and_deadline_together()
     {
         var driver = Held();

@@ -35,6 +35,8 @@ public sealed record Session(string Id)
     public int Run { get; init; }
     public int Turn { get; init; }
     public bool Turning { get; init; }
+    internal string LastText { get; init; } = "";
+    internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && Open.IsEmpty && Offered.IsEmpty;
     internal Report.Ran? Ran { get; init; }
     internal Report.Fill? Live { get; init; }
     internal ImmutableList<string> Fragments { get; init; } = [];
@@ -64,7 +66,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
         ({ } s, SessionFact.TurnStarted t) => s with
         {
-            Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
+            Turn = t.Turn, Turning = true, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
         ({ } s, SessionFact.Filled f) => s with { Live = f.Live },
@@ -150,7 +152,7 @@ public sealed record Session(string Id)
         return (entry.Kind, turn) switch
         {
             (Entry.Message, not null) => next with { Offered = Offered.Add(entry.N) },
-            (Entry.Brief or Entry.Message, null) => next with
+            (Entry.Brief or Entry.Message or Entry.Reset or Entry.Question, null) => next with
             {
                 Waiting = Waiting.Add(entry.N), PendingBrief = entry.Kind == Entry.Brief ? null : PendingBrief,
             },
@@ -158,6 +160,7 @@ public sealed record Session(string Id)
             _ => next with
             {
                 Delivered = Delivered.Add(entry.N), Fragments = entry.Kind is Entry.Said or Entry.Partial ? [] : Fragments,
+                LastText = entry.Kind == Entry.Said ? entry.Text : LastText,
             },
         };
     }

@@ -30,6 +30,8 @@ public abstract record Input
     public sealed record FromRun(int Run, object What) : Input;
     public sealed record Died(SessionFact.RunClosed Closed, int Retries) : Input;
     public sealed record Retry(int Attempt, int Run) : Input;
+    public sealed record Park(int Run, int Turn) : Input;
+    public sealed record Wake(string? Kind = null, string Text = "") : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
 }
 
@@ -50,6 +52,7 @@ public abstract record Do
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close(bool DropReports = true) : Do;
     public sealed record Leave : Do;
+    public sealed record Notify(int Entry) : Do;
     public sealed record Backoff(int Attempt, int Run) : Do;
     public sealed record Release : Do;
     public sealed record Answer : Do;
@@ -73,16 +76,19 @@ public static class Machine
 
     /// <summary>The step an input comes to, the verb in hand <paramref name="held"/> (a verb is taken into hand as it comes); a message said goes to the
     /// running turn where <paramref name="midTurn"/>, its run's card, says it takes one.</summary>
-    public static Step On(Session? s, Verb? held, object input, bool midTurn = false) => (s, input) switch
+    public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool pulling = false) => (s, input) switch
     {
         (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
         ({ } at, Input.Prepared p) => Write(at, [p.Opened, .. FirstEntries(at)], PreparedState(at),
             [.. Answered(held is Verb.Resume), new Do.Admit()]),
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
-        ({ } at, Verb verb) => Asked(at, verb, midTurn),
+        ({ } at, Verb verb) => Asked(at, verb, midTurn, pulling),
         ({ } at, SessionFact last) => Recover(at, last),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
+        ({ } at, Input.Park p) => at.Idle && at.Resident && at.Waiting.IsEmpty && (p.Run, p.Turn) == (at.Run, at.Turn)
+            ? new([new SessionFact.RunClosed(at.Id, at.Run, "parked")], [new Do.Close(), new Do.Leave()]) : Nothing,
+        ({ } at, Input.Wake w) => at.Idle ? Wake(at, w) : Nothing,
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
         ({ State: Done } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
         ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),
@@ -118,7 +124,7 @@ public static class Machine
     /// answered at its end. A hand-back in progress wins over a stop or interrupt. Otherwise a stop before hand-back is decided as it is read. A running turn is
     /// interrupted, its end waited for no longer than the policy says, a resident run closed, a queued attempt released. A resume prepares the next attempt
     /// from what the fold keeps.</summary>
-    static Step Asked(Session s, Verb verb, bool midTurn) => (s.State, verb) switch
+    static Step Asked(Session s, Verb verb, bool midTurn, bool pulling) => (s.State, verb) switch
     {
         (Done, _) => Refused("it is done"),
         (Failed, _) => Refused("it failed"),
@@ -126,7 +132,7 @@ public static class Machine
         (Stopped, Verb.Resume) => new([], [Prepare(s)]),
         (_, Verb.Resume) => Refused("it is not stopped"),
         (Stopped, _) => Refused("it is stopped"),
-        (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null)),
+        (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null), pulling),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
         (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => Refused("it is handing back"),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
@@ -163,7 +169,7 @@ public static class Machine
     /// A run's close cuts off any remaining own acts, gives up its place and answers a stop. The last door to answer releases an ended attempt.
     /// Only a running turn publishes an act the card calls decided. A session working
     /// while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
-    static Step Then(Session s, Verb? held, SessionFact fact)
+    static Step Then(Session s, Verb? held, SessionFact fact, bool pulling = false)
     {
         var after = Session.Fold(s, fact);
         var cuts = fact is SessionFact.TurnEnded ended ? Cuts(s, ended) : [];
@@ -179,17 +185,32 @@ public static class Machine
             (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
             (Stopped, _) => new([fact], []),
+            (WaitingOnPerson, SessionFact.Entered) when pulling => new([fact], [new Do.Notify(after.Waiting[0]), .. Answered(held is Verb.Say)]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new([fact], [new Do.Answer()]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident => DoorOpen(s)
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
                 : new([fact], [new Do.Answer(), Prepare(s)]),
-            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered or SessionFact.Deferred) => after.Waiting.IsEmpty
-                ? Write(s, [fact, .. cuts], WaitingOnPerson, [.. Answered(held is Verb.Say), .. answering])
-                : Write(s, [fact, .. cuts, new SessionFact.TurnStarted(s.Id, after.Run, after.Turn + 1, after.Waiting[0])], Working,
-                    [new Do.Turn(after.Turn + 1, after.Entries[after.Waiting[0] - 1]), .. Answered(held is Verb.Say), .. answering]),
+            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered or SessionFact.Deferred) =>
+                Between(after, [fact, .. cuts], [.. Answered(held is Verb.Say), .. answering]),
             (_, SessionFact.Entered { Turn: { } turn } e) => new([fact], [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
             _ => new([fact], [.. Answered(held is Verb.Say)]),
         };
+    }
+
+    static Step Wake(Session s, Input.Wake wake)
+    {
+        if (wake.Kind is null) return s.Waiting.IsEmpty ? Nothing : Between(s, [], []);
+        var fact = new SessionFact.Entered(s.Id, Next(s, wake.Kind, wake.Text));
+        return Between(Session.Fold(s, fact), [fact], []);
+    }
+
+    static Step Between(Session s, SessionFact[] facts, Do[] then)
+    {
+        if (s.Waiting.IsEmpty) return Write(s, facts, WaitingOnPerson, then);
+        if (!s.Resident) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
+        var input = s.Entries[s.Waiting[0] - 1];
+        return Write(s, [.. facts, new SessionFact.TurnStarted(s.Id, s.Run, s.Turn + 1, input.N)], Working,
+            [new Do.Turn(s.Turn + 1, input), .. then]);
     }
 
     static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);

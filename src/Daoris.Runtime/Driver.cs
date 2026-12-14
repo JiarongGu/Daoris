@@ -90,7 +90,8 @@ public sealed record Entry(int N, string Kind, string Text, string? Kept = null,
     public Call? Call { get; init; }
 
     public const string Instructions = "instructions", Brief = "brief", Said = "text", Message = "message", ActResult = "result", CutOff = "cutoff";
-    public const string Partial = "partial", Continue = "continue", Thought = "thought";
+    public const string Partial = "partial", Continue = "continue", Thought = "thought", Reset = "reset";
+    public const string Question = "question";
 }
 
 /// <summary>How an act ended: carried out, or refused, by the gate or by the door's service.</summary>

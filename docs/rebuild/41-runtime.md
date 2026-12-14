@@ -22,13 +22,14 @@ each starting from one input. Within a turn the agent can propose acts.
 | Context | Keep entries, assemble the window for a run and measure its fill | A write-ahead log with a materialised view |
 | Acts | Record intent, decision, outcome and cut-off | Durable execution and Temporal activities |
 | Driver interface | Translate the provider's protocol and declare its capabilities | Device drivers and language-server capability declarations |
-| Waits (planned) | Park a session and wake it through kernel requests and timers | Unix `wait` |
+| Waits | Park a session and wake it through kernel requests and timers | Unix `wait` |
 
 `Machine.On` is the pure state machine. Given the folded session, the verb in hand and one input,
 it returns ordered facts and actions. The runtime writes the facts first, folding each with its
 sequence number through `Session.Fold`, then carries out the actions. Only `session.state` changes
 the folded state. A session can be queued, starting, working, acting, waiting on the person, stopped,
-done or failed. `Resident` records separately whether it holds a run.
+done or failed. `Resident` records separately whether it holds a run. A parked session stays
+`WaitingOnPerson` with `Resident` false. Its attempt can still read work.
 
 `Life` owns one inbox per session across stops and resumes. It processes verbs, admissions, timers,
 driver reports and call failures in order. The session takes a verb into hand before acting on it
@@ -46,7 +47,9 @@ releases its lease and handle after the lives stop.
 
 ### Policy
 The wiring supplies one `Policy` at open. It sets resident capacity, the interrupt and close bound,
-the result size, retry allowance and back-off, and the token reserve. `Policy.Ending` must be
+the result size, retry allowance and back-off, the token reserve and the park time.
+`Policy.Park` is positive and defaults to five minutes to keep the run warm across short pauses.
+`Policy.Ending` must be
 positive and exceed the longest close of any configured driver. Claude can spend six two-second
 waits finishing stdin, requesting stop, waiting for exit, requesting a kill, waiting again and
 draining output. Allow more than 12 seconds. A shorter bound can turn an orderly stop of a stubborn
@@ -73,7 +76,7 @@ tree into `CloseFailed`.
   any other act. At Ready the runtime writes `run.opened` with the run's number, cast, window, how it opened,
   the new mark and Hal's tree name where there is one.
 - **A turn.** The first run opens with the instructions and takes the brief as input. Thereafter
-  the oldest waiting message goes first, except for recovery's `continue`. The runtime writes
+  the oldest waiting input goes first, except for recovery's `continue`. The runtime writes
   `turn.started` with the input entry number before calling `Turn`. It keeps streamed fragments
   until completed text or turn end. Before a cut or forced interruption it writes unfinished text
   as one `partial` entry, which clears the fragments even if a crash precedes `turn.ended`.
@@ -145,25 +148,38 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   consumer remains until the last answer, while the run's place goes at once. A replacement
   can use that consumer. Resume is refused while any doors remain. Runtime shutdown cancels the calls.
 
-### Planned questions, helpers, parking and moves
+### Pulling work, parking and waking
+- **One read between turns.** When the session is idle, with no open act or message offer,
+  its attempt has one outstanding `ReadAsync`. It covers both the taking groups configuration
+  joined (note 39) and messages about that consumer (D26). A person's message is recorded
+  first. If the session is reading, a `work.ready` notice about it names the waiting entry.
+  This puts the wake on the same read as incoming work. A request racing an already waiting
+  input goes back immediately. No read remains to take another question during the turn.
+- **A take.** The request body becomes a `question` entry. Its receipt stays with this life,
+  renewed every half lease through admission and the turn. At yield the session acknowledges
+  with `work.answer` carrying the turn's last completed text, empty if it wrote none. A cut
+  or interrupted turn answers `work.interrupted`. Losing the take interrupts it in the kernel.
+- **Parking.** A yield with no input waiting schedules `runtime.park` about the consumer
+  for `Policy.Park` later. Only the same idle run and turn can act on it. The runtime writes
+  `run.closed` with reason `parked`, disposes the run and gives up the place. The consumer
+  stays with the attempt. Its asynchronous read needs no process or thread.
+- **Waking.** A waiting message, a taken question or a `work.reset` timer about the consumer
+  starts a turn. The reset's body is the input. A parked session seeks admission again and
+  opens from its entries and mark. Slice 10 decides when a limit calls for a reset.
+
+### Planned questions, helpers and moves
 - **A question to another agent.** The door `ask` takes a text, a role or one session, and a deadline. Its durable
   identity is the question's id in the record. The session's consumer sends it as `work.ask`.
   - The door returns at once with the id, and the agent may keep working.
   - The answer, the timeout or the interruption is a fact read by that id, and it becomes the asker's next turn
     input.
   - After a restart, the runtime makes the request again for each question still open, with the deadline left.
-  - On the other side, the runtime takes from a session's queues only while that session is between turns, so pulling
-    is the backpressure. The taken message is the turn's input, its lease is renewed while the turn runs, and the
-    turn's last text is the answer.
 - **A helper.** The door `helper.start` opens a consumer with `kind=helper` under the session's, and a child session
   whose givens are the parent's, with only the cast replaced. A helper is its session (`32-helpers.md`).
   - The child's window is its instructions and brief alone.
   - Its hand-back, the fact `session.closed` about it, is the late outcome of the parent's open `helper.start` act.
     That act is exempt from the cut-off rule, since the child supplies its outcome.
   - The parent's stop or end closes the child and the child's children. The tree is the sessions' parents.
-- **A long wait and the wake.** When a session has yielded and only waits, and the policy's park time passes, the run
-  closes, leaving no process or thread. An answer, timeout, message or reset timer opens a run that
-  starts a turn with it as input.
 - **A move.** `session.move` takes a cast, or "as the settings say". The runtime closes the run, releases the attempt,
   prepares attempt n+1, opens a run on the new driver from the same window, and writes a note entry saying what
   changed.
@@ -377,6 +393,8 @@ version `@1`. The runtime currently refuses `session.move`, `runtime.drain`, `ac
 | `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `act.intent`, `outcome`, `cutoff`, `account.limited` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | `work.ask` (a request) | the session's consumer | a role's queue, or one session |
+| `work.answer`, `work.interrupted` | the taker | the request's maker |
+| `work.ready`, `runtime.park`, `work.reset` | the runtime or a reset timer's maker | the session's consumer |
 
 The runtime asks configuration to prepare and release attempts and takes the results lease at open.
 Configuration opens each attempt's consumer. The driver and agent use it for acts and Hal calls.
@@ -412,7 +430,7 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   returns promptly with no run, reports or program left behind.
 
 ## Planned policy and work
-- Queues, parking and wakes come in slice 7, followed by helpers in slice 8. A future
+- Question publication completes slice 7, followed by helpers in slice 8. A future
   `runtime.drain` will park sessions at turn boundaries before an update.
 - Slice 9 adds the compaction steps described under Context. Spans will name replacements.
   The thresholds, number of retained turns and compaction cast still need policy or settings.
@@ -420,8 +438,8 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   folds and `OnLimit`. Prepare will take the requested cast so the consumer's provider matches
   the driver's even on an override. Today configuration stamps the settings' provider.
 - Other drivers, starting with Codex over app-server, and restricted execution follow.
-  Planned policy also covers park time and a malformed-report allowance per turn. The proposed
-  response to exceeding it is one reopen, then failure on repetition. Neither rule runs today.
+  A malformed-report allowance per turn is planned. The proposed response to exceeding it
+  is one reopen, then failure on repetition.
 
 
 ## Left out, and to whom

@@ -108,13 +108,15 @@ public sealed class ContextTests
     [Fact]
     public async Task Waiting_for_a_program_exit_leaves_the_sessions_requests_untaken()
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false, probe: true);
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false, probe: true);
         await using var rig = await Rig.Open(drivers: driver);
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         rig.Processes.Register("probe", (_, ct) => exit.Task.WaitAsync(ct).WaitAsync(Patience.Token));
         var (id, _) = await rig.Start("build it");
-        var ready = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Until(Rig.Written(TurnRan, id));
+        var stopping = rig.Call(Stop, id);
+        var ready = await rig.Until(Rig.Written(TurnEnded, id));
         var consumer = Rig.Body(ready.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
         var taken = new System.Collections.Concurrent.ConcurrentQueue<Take>();
         rig.Store.Taken = taken.Enqueue;
@@ -122,7 +124,7 @@ public sealed class ContextTests
             { About = consumer, Request = true, Deadline = rig.Clock.Now.AddHours(1) });
 
         exit.SetResult(17);
-        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
         Assert.DoesNotContain(taken, t => t.Seq == request.Seq);
     }
 

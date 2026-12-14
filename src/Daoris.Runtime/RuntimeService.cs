@@ -9,12 +9,13 @@ using Daoris.Kernel;
 namespace Daoris.Runtime;
 
 /// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27), how long to wait for
-/// any interrupted turn and for close, the most characters of an act's result its entry holds whole, retries and their wait, and tokens reserved at open.</summary>
+/// any interrupted turn and for close, whole results, retries, tokens reserved at open and how long a yielded run stays resident.</summary>
 public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
 {
     public const int WholeResult = 16384;
     public int Reserve { get; init; } = 4096;
     public TimeSpan Backoff { get; init; } = TimeSpan.FromSeconds(2);
+    public TimeSpan Park { get; init; } = TimeSpan.FromMinutes(5);
 }
 
 /// <summary>The runtime on the bus (note 41), a charter member. At its start it joins its taking group, then folds the record before taking requests.
@@ -43,6 +44,8 @@ public sealed class RuntimeService
         Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
+    public const string Park = "runtime.park@1", Ready = "work.ready@1", Reset = "work.reset@1";
+    public const string WorkAnswer = "work.answer@1", WorkInterrupted = "work.interrupted@1";
 
     /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
     public static string Act(string door) => $"act.{door}@1";
@@ -104,6 +107,7 @@ public sealed class RuntimeService
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Ending, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Park, TimeSpan.Zero);
         var folder = $"{home.TrimEnd('/')}/{Results}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
@@ -242,7 +246,7 @@ public sealed class RuntimeService
     /// <summary>A verb, handed to its session's life; one about a session no life holds, ended or never started, is refused as its state gives.</summary>
     Task AskAsync(Read read, Verb verb)
     {
-        var asked = new Asked(read, verb, clock.CreateTimer(_ => _ = Renew(read.Receipt), null, lease / 2, lease / 2));
+        var asked = new Asked(read, verb, Renewing(handle, read));
         return living.TryGetValue(read.Message.Message.Subject, out var life) && life.Ask(asked) ? Task.CompletedTask : Refuse(asked);
     }
 
@@ -269,7 +273,11 @@ public sealed class RuntimeService
             while (Table()[id].State is not (SessionState.Done or SessionState.Failed) || life.Agent is not null)
             {
                 var item = await life.Next().ConfigureAwait(false);
-                try { await StepAsync(id, life, item).ConfigureAwait(false); }
+                try
+                {
+                    await StepAsync(id, life, item).ConfigureAwait(false);
+                    if (Table()[id].Idle) life.Pull();
+                }
                 catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)
                     && Table()[id].State is not (SessionState.Done or SessionState.Failed))
                 {
@@ -299,6 +307,11 @@ public sealed class RuntimeService
     /// carried out as it is. An act the card does not call decided is written seen.</summary>
     async Task StepAsync(string id, Life life, object item)
     {
+        if (item is Life.Pulled pulled)
+        {
+            if (life.Received(pulled)) await ReadWorkAsync(id, life, pulled.Read).ConfigureAwait(false);
+            return;
+        }
         if (item is Do first)
         {
             await CarryAsync(id, life, first).ConfigureAwait(false);
@@ -312,9 +325,50 @@ public sealed class RuntimeService
             Life.FromRun sent => RunReports.Read(s, life.Card!, sent, policy.Retries),
             _ => item,
         };
-        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false);
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Pulling);
         await WriteAsync(step, item is Input.Published published ? published.Answer.Seq : null).ConfigureAwait(false);
+        var ended = step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
+        if (ended is not null && life.Work is { } work)
+        {
+            life.Work = null;
+            using var renewal = work.Renewal;
+            var reply = ended.Reason == "yielded" ? new Message(WorkAnswer, work.Read.Message.Message.Subject) { Body = s.LastText }
+                : new Message(WorkInterrupted, work.Read.Message.Message.Subject);
+            await life.Agent!.Acknowledge(work.Read.Receipt, reply).ConfigureAwait(false);
+        }
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
+        if (ended?.Reason == "yielded"
+            && Table()[id] is { State: SessionState.WaitingOnPerson, Resident: true } idle)
+            await handle.SendAsync(new Message(Park, id)
+            {
+                About = idle.Consumer, Due = clock.GetUtcNow() + policy.Park, Body = JsonSerializer.Serialize(new Input.Park(idle.Run, idle.Turn)),
+            }).ConfigureAwait(false);
+    }
+
+    async Task ReadWorkAsync(string id, Life life, Read read)
+    {
+        var agent = life.Agent!;
+        var m = read.Message.Message;
+        if (read.Request)
+        {
+            if (Table()[id] is not { Idle: true, Waiting.IsEmpty: true } || read.Ended.IsCancellationRequested)
+            {
+                await agent.GiveBack(read.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
+                return;
+            }
+            life.Work = (read, Renewing(agent, read));
+            await StepAsync(id, life, new Input.Wake(Entry.Question, m.Body)).ConfigureAwait(false);
+            return;
+        }
+        await agent.Acknowledge(read.Receipt).ConfigureAwait(false);
+        Input? input = m.Kind switch
+        {
+            Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
+            Ready => new Input.Wake(),
+            Reset => new Input.Wake(Entry.Reset, m.Body),
+            _ => null,
+        };
+        if (input is not null) await StepAsync(id, life, input).ConfigureAwait(false);
     }
 
     async Task WriteAsync(Machine.Step step, long? re)
@@ -368,6 +422,9 @@ public sealed class RuntimeService
             case Do.Turn t:
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
+            case Do.Notify n:
+                await handle.SendAdmittedAsync(new Message(Ready, id) { About = life.Agent!.Consumer, Attrs = Attrs.None.With("entry", n.Entry) }).ConfigureAwait(false);
+                break;
             case Do.Say say:
                 life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));
                 break;
@@ -401,6 +458,9 @@ public sealed class RuntimeService
                 life.Detach();
                 admission.Leave(life);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
+                life.Work?.Renewal.Dispose();
+                life.Work = null;
+                life.Pulling = false;
                 (life.Machine, life.Given, life.Driver) = (null, null, null);
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
@@ -459,10 +519,12 @@ public sealed class RuntimeService
         lock (gate) return table;
     }
 
-    /// <summary>Each verb's take renewed every half lease from receipt until its answer, including its wait behind another verb.</summary>
-    async Task Renew(long receipt)
+    ITimer Renewing(Handle reader, Read read) =>
+        clock.CreateTimer(_ => _ = Renew(reader, read.Receipt), null, lease / 2, lease / 2);
+
+    static async Task Renew(Handle reader, long receipt)
     {
-        try { await handle.Renew(receipt).ConfigureAwait(false); }
+        try { await reader.Renew(receipt).ConfigureAwait(false); }
         catch (ObjectDisposedException) { }
     }
 

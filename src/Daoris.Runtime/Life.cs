@@ -31,6 +31,8 @@ sealed class Life : IDisposable
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
     public RunMachine? Machine { get; set; }
     public Handle? Agent => Machine?.Agent;
+    public bool Pulling { get; set; }
+    public (Read Read, ITimer Renewal)? Work { get; set; }
     public Given? Given { get; set; }
     public IDriver? Driver
     {
@@ -50,6 +52,32 @@ sealed class Life : IDisposable
 
     /// <summary>A verb for the session; false once its life has ended.</summary>
     public bool Ask(Asked asked) => inbox.Writer.TryWrite(asked);
+
+    public sealed record Pulled(Handle From, Read Read);
+
+    public void Pull()
+    {
+        if (Pulling || Agent is not { } agent) return;
+        Pulling = true;
+        _ = PullAsync(agent);
+    }
+
+    async Task PullAsync(Handle agent)
+    {
+        try
+        {
+            if (await agent.ReadAsync().ConfigureAwait(false) is { } read)
+                inbox.Writer.TryWrite(new Pulled(agent, read));
+        }
+        catch (Exception e) { inbox.Writer.TryWrite(new Input.Failed(e.Message)); }
+    }
+
+    public bool Received(Pulled pulled)
+    {
+        if (pulled.From != Agent) return false;
+        Pulling = false;
+        return true;
+    }
 
     /// <summary>The attempt's turn for a run has come.</summary>
     public void Admit(int attempt) => inbox.Writer.TryWrite(new Input.Admission(attempt, Given: true));
@@ -107,6 +135,7 @@ sealed class Life : IDisposable
 
     public void Dispose()
     {
+        Work?.Renewal.Dispose();
         foreach (var left in Left()) left.Renewal.Dispose();
         stop.Dispose();
     }
