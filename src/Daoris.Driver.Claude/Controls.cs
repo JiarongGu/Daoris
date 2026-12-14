@@ -14,7 +14,7 @@ public sealed partial class Codec
             case "can_use_tool":
                 incoming = new(id, RequestKind.Permission);
                 var tool = request.Name("tool_use_id");
-                Permission(id, tool, request.Name("tool_name"), request.GetProperty("input"));
+                Permission(id, tool, request.Name("tool_name"), request.GetProperty("input"), request.Optional("agent_id"));
                 incoming = incoming with { ToolUseId = tool };
                 break;
             case "mcp_message":

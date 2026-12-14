@@ -24,32 +24,35 @@ public sealed partial class Codec
     void Observe(JsonElement block, string? parent)
     {
         var id = block.Name("id");
-        var use = Match(id, block.Name("name"), block.GetProperty("input"));
-        if (use.Observed && use.Parent != parent) throw new JsonException();
-        state = state with { Open = state.Open.SetItem(id, use with { Observed = true, Parent = parent }) };
+        var input = block.GetProperty("input");
+        var use = Match(id, block.Name("name"), input);
+        if (use.ObservedInput is { } prior && (use.Parent != parent || !JsonElement.DeepEquals(prior, input))) throw new JsonException();
+        if (use.Asked && (use.AgentId is null) != (parent is null)) throw new JsonException();
+        state = state with { Open = state.Open.SetItem(id, use with { ObservedInput = input, Parent = parent }) };
     }
 
     ToolUse Match(string id, string name, JsonElement input)
     {
         if (input.ValueKind != JsonValueKind.Object || state.Completed.Contains(id)) throw new JsonException();
         if (!state.Open.TryGetValue(id, out var use)) return new(name, input);
-        if (use.Name != name || !JsonElement.DeepEquals(use.Input, input)) throw new JsonException();
+        if (use.Name != name) throw new JsonException();
         return use;
     }
 
-    void Permission(string request, string id, string name, JsonElement input)
+    void Permission(string request, string id, string name, JsonElement input, string? agent)
     {
         var use = Match(id, name, input);
-        if (use.Held) throw new JsonException();
+        if (use.Held || use.Asked || use.ObservedInput != null && (use.Parent is null) != (agent is null)) throw new JsonException();
         var of = Classify(name);
-        state = state with { Open = state.Open.SetItem(id, use with { PermissionId = request }) };
+        use = use with { PermissionId = request, AgentId = agent, Asked = true, Input = input };
+        state = state with { Open = state.Open.SetItem(id, use) };
         if (of != ActClass.Door) reports.Add(new ActProposed(Act(id), of, null, input.GetRawText()));
     }
 
     void Door(string request, string id, string door, JsonElement input)
     {
         var use = Match(id, DoorPrefix + door, input);
-        if (use.CallId is not null) throw new JsonException();
+        if (use.CallId is not null || !JsonElement.DeepEquals(use.Input, input)) throw new JsonException();
         state = state with { Open = state.Open.SetItem(id, use with { CallId = request }) };
         reports.Add(new ActProposed(Act(id), ActClass.Door, door, state.Doors[door].ReadInput(input)));
     }
@@ -59,7 +62,8 @@ public sealed partial class Codec
         var id = block.Name("tool_use_id");
         if (state.Completed.Contains(id)) return;
         var use = state.Open[id];
-        if (parent != use.Parent) throw new JsonException();
+        if (use.ObservedInput != null && parent != use.Parent || use.Asked && (use.AgentId is null) != (parent is null))
+            throw new JsonException();
         var of = Classify(use.Name);
         if (of != ActClass.Door)
         {

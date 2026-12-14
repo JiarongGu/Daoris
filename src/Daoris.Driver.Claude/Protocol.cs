@@ -11,8 +11,10 @@ public sealed record Request(string Id, RequestKind Kind = RequestKind.Unsupport
 public sealed record Reply(string RequestId, JsonElement Body, string? Error);
 public sealed record ToolUse(string Name, JsonElement Input)
 {
-    public bool Observed { get; init; }
+    public JsonElement? ObservedInput { get; init; }
     public string? Parent { get; init; }
+    public string? AgentId { get; init; }
+    public bool Asked { get; init; }
     public string? PermissionId { get; init; }
     public string? CallId { get; init; }
     public bool Held => PermissionId is not null || CallId is not null;

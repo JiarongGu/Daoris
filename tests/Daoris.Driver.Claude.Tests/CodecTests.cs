@@ -186,7 +186,7 @@ public class CodecTests
         ]);
 
         yield return ("broken", Turning, [Bad(Docs + "headless", "{?")]);
-        yield return ("type", Turning, [Bad(Parser + "397", """{"type":"future"}""")]);
+        yield return ("type", Turning, [Bad("note 42, The recordings and the contract", """{"type":"future"}""")]);
         yield return ("request", Turning, [Refuse(Query + "982", """{"type":"control_request","request_id":"x","request":{"subtype":"future"}}""", "x")]);
         yield return ("unsupported hook", Running, [Refuse(Query + "1000-1010", """{"type":"control_request","request_id":"q","request":{"subtype":"hook_callback"}}""")]);
         yield return ("repeat ask", Running, [new(Ask, ask, write), Refuse(Query + "1000", ask.Replace("\"q\"", "\"r\""), "r")]);
@@ -217,7 +217,7 @@ public class CodecTests
         ]);
         yield return ("unrecognised replay", Running, [
             new(Stream, text, new Text("hello")),
-            new(Inferred + Parser + "397", """{"type":"future","uuid":"t"}""", new Malformed("""{"type":"future","uuid":"t"}"""))
+            new("note 42, The recordings and the contract", """{"type":"future","uuid":"t"}""", new Malformed("""{"type":"future","uuid":"t"}"""))
         ]);
         yield return ("replayed tool output", Running, [
             new(Tool, uses),
@@ -236,11 +236,19 @@ public class CodecTests
         ]);
         const string collision = """{"type":"assistant","parent_tool_use_id":"c","message":{"model":"child","content":[{"type":"tool_use","id":"b","name":"Read","input":{}}]}}""";
         const string moved = """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"a","input":{"file_path":"elsewhere"}}}""";
+        var childAsk = ask.Replace("\"tool_name\"", "\"agent_id\":\"child\",\"tool_name\"");
+        yield return ("child ask on root", Running, [new(Tool, uses), Refuse(Types + "267-275", childAsk)]);
+        yield return ("root observation after child ask", Running, [
+            new(Types + "3202", childAsk, write), new(Tool, uses, new Malformed(uses))
+        ]);
+        yield return ("normalised ask first", Running, [
+            new(Inferred + Ask, ask, write), new(Tool, uses.Replace("note", "./note"))
+        ]);
         yield return ("conflicting uses", Running, [
             new(Tool, uses),
-            Refuse(Inferred + Ask, moved.Replace("\"q\"", "\"r\""), "r"),
             new(Inferred + Tool, collision, new Malformed(collision)),
-            new(Ask, ask, write),
+            new(Inferred + Ask, moved, write with { Input = """{"file_path":"elsewhere"}""" })
+                { Check = read => Assert.Equal("elsewhere", read.State.Open["a"].Input.GetProperty("file_path").GetString()) },
             new(Done, results, new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), new ActDone(A, "written"))
         ]);
         yield return ("door permission", Running with { Doors = doors }, [
