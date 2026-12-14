@@ -33,6 +33,7 @@ public abstract record Input
     public sealed record Park(int Run, int Turn) : Input;
     public sealed record Wake(string? Kind = null, string Text = "") : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
+    public sealed record Reply(long Question, string End, string Text) : Input;
 }
 
 /// <summary>What a step has the runtime carry out, in its order: prepare an attempt as the fold names it, ask for its place for a run, open the run, start a
@@ -48,6 +49,7 @@ public abstract record Do
     public sealed record Say(int Running, Entry Message) : Do;
     public sealed record Interrupt(int Running) : Do;
     public sealed record Publish(ActId Act) : Do;
+    public sealed record Ask(long Question) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close(bool DropReports = true) : Do;
@@ -80,7 +82,8 @@ public static class Machine
     {
         (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
         ({ } at, Input.Prepared p) => Write(at, [p.Opened, .. FirstEntries(at)], PreparedState(at),
-            [.. Answered(held is Verb.Resume), new Do.Admit()]),
+            [.. Answered(held is Verb.Resume), .. at.Questions.Keys.Select(q => new Do.Ask(q)),
+                .. at.Listening ? [] : new Do[] { new Do.Admit() }]),
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, pulling),
@@ -90,6 +93,7 @@ public static class Machine
             ? new([new SessionFact.RunClosed(at.Id, at.Run, "parked")], [new Do.Close(), new Do.Leave()]) : Nothing,
         ({ } at, Input.Wake w) => at.Idle ? Wake(at, w) : Nothing,
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
+        ({ } at, Input.Reply r) => Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End, Next(at, Entry.Answer, r.Text)), pulling),
         ({ State: Done } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
         ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),
         ({ State: Failed }, _) => Nothing,
@@ -152,13 +156,14 @@ public static class Machine
         if (partial is not null) s = Session.Fold(s, partial);
         var after = Session.Fold(s, end);
         SessionFact[] facts = [end, .. Closed(after, closed)];
+        Do[] closing = [.. Answered(held is Verb.Interrupt), new Do.Close()];
         var step = closed switch
         {
             null when s.State == Stopped || s.Result is not null => Then(s, held, end),
             { } death when s.Result is not null => HandedBack(Session.Fold(after, death), held, facts),
             _ when HandingBack(s) || s.Waiting.IsEmpty && s.Offered.IsEmpty =>
-                Write(s, facts, WaitingOnPerson, [new Do.Answer(), new Do.Close(), .. Release(s)]),
-            _ => Write(s, facts, Starting, [new Do.Answer(), new Do.Close(), new Do.Leave(), new Do.Admit()]),
+                Write(s, facts, WaitingOnPerson, [.. closing, .. s.NeedsConsumer ? [new Do.Leave()] : Release(s)]),
+            _ => Write(s, facts, Starting, [.. closing, new Do.Leave(), new Do.Admit()]),
         };
         return partial is null ? step : step with { Written = step.Written.Insert(0, partial) };
     }
@@ -185,12 +190,13 @@ public static class Machine
             (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
             (Stopped, _) => new([fact], []),
-            (WaitingOnPerson, SessionFact.Entered) when pulling => new([fact], [new Do.Notify(after.Waiting[0]), .. Answered(held is Verb.Say)]),
+            (WaitingOnPerson, SessionFact.Entered or SessionFact.Answered) when pulling =>
+                new([fact], [new Do.Notify(after.Waiting[0]), .. Answered(held is Verb.Say)]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new([fact], [new Do.Answer()]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident => DoorOpen(s)
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
                 : new([fact], [new Do.Answer(), Prepare(s)]),
-            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered or SessionFact.Deferred) =>
+            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Entered or SessionFact.Deferred or SessionFact.Answered) =>
                 Between(after, [fact, .. cuts], [.. Answered(held is Verb.Say), .. answering]),
             (_, SessionFact.Entered { Turn: { } turn } e) => new([fact], [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
             _ => new([fact], [.. Answered(held is Verb.Say)]),
@@ -213,9 +219,9 @@ public static class Machine
             [new Do.Turn(s.Turn + 1, input), .. then]);
     }
 
-    static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);
+    internal static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);
 
-    static SessionState PreparedState(Session s) => s.QueuedAt == 0 ? Starting : Queued;
+    static SessionState PreparedState(Session s) => s.Listening ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
 
     static SessionFact.Entered Continue(Session s) => new(s.Id, Next(s, Entry.Continue, "continue"));
 
@@ -263,8 +269,10 @@ public static class Machine
             Add(new SessionFact.Closed(s.Id, result));
             Add(new SessionFact.Became(s.Id, Done));
         }
+        else if (s.TakenQuestion.HasValue && s.State is not (Stopped or Done or Failed))
+            Add(new SessionFact.Became(s.Id, WaitingOnPerson));
 
-        if (s.State is Stopped or Done or Failed || s.State == WaitingOnPerson && s.Waiting.IsEmpty)
+        if (s.State is Stopped or Done or Failed || s.Listening && !s.NeedsConsumer)
             return new(written.ToImmutable(), []);
         if ((s.State is Working or Acting || s.Cuts > 0) && !s.Continuing) Add(Continue(s));
         return new(written.ToImmutable(), [Prepare(s)]);
@@ -274,6 +282,8 @@ public static class Machine
     static Step Died(Session s, Verb? held, Input.Died death)
     {
         if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), death.Closed);
+        if (s.Turning && s.TakenQuestion.HasValue && s.State != Stopped && s.Result is null)
+            return InterruptEnded(s, held, s.EndTurn("cut"), death.Closed);
         var launchingRetry = !s.Resident && s.State == Starting && s.Continuing;
         if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
             return Then(s, held, death.Closed);
@@ -293,20 +303,24 @@ public static class Machine
         }
         var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
-        return Outcome(s, held, act, end, text, null, s.Receives(act) ? [new Do.Result(act, end, text)] : []);
+        return Outcome(s, held, act, end, text, null, s.Receives(act) ? new Do.Result(act, end, text) : null,
+            end == ActEnd.Done && open.Intent.Door == Session.Ask ? answer.Seq : null);
     }
 
     internal static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
 
-    static Step Outcome(Session s, Verb? held, ActId act, ActEnd end, string text, int? tokens, params Do[] then)
+    static Step Outcome(Session s, Verb? held, ActId act, ActEnd end, string text, int? tokens, Do? action = null, long? question = null)
     {
-        var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text) with { Act = act, Tokens = tokens });
+        var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text) with { Act = act, Tokens = tokens }, question);
         var after = Session.Fold(s, fact);
+        Do[] then = action is null ? [] : [action];
+        if (question is { } id) then = [.. then, new Do.Ask(id)];
         if (!after.Turning && s.Result is null && after.Result is not null && s.State is not (Done or Failed))
             return HandedBack(after, held, [fact]);
         if (!after.Resident && after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
-            return Write(s, [fact], Starting, [new Do.Admit()]);
-        if (!after.Resident && after.Open.IsEmpty && after.State is WaitingOnPerson or Stopped or Done or Failed) then = Release(after, held);
+            return Write(s, [fact], Starting, [.. then, new Do.Admit()]);
+        if (!after.Resident && after.Open.IsEmpty && (after.State is Stopped or Done or Failed || after.Listening && !after.NeedsConsumer))
+            then = Release(after, held);
         return Write(s, [fact], Acted(after), then);
     }
 

@@ -82,7 +82,7 @@ public sealed record ActId(int Run, int Turn, string Id);
 public sealed record Call(ActClass Class, string? Door, string Input, ActEnd? End);
 
 /// <summary>One entry of a session's context, numbered when written: its kind (`instructions` or `brief`, each pinned, the agent's `text` or `thought`, the person's
-/// `message`, unfinished `partial` text, the runtime's `continue`, an act's `result`, or the note an act `cutoff` leaves) and its text. A large result holds its
+/// `message`, a `question`, `answer` or `reset`, unfinished `partial` text, the runtime's `continue`, an act's `result`, or the note an act `cutoff` leaves) and its text. A large result holds its
 /// head and where the whole is kept under Daoris's home or why it could not be kept.</summary>
 public sealed record Entry(int N, string Kind, string Text, string? Kept = null, string? NotKept = null, int? Tokens = null, ActId? Act = null)
 {
@@ -91,7 +91,7 @@ public sealed record Entry(int N, string Kind, string Text, string? Kept = null,
 
     public const string Instructions = "instructions", Brief = "brief", Said = "text", Message = "message", ActResult = "result", CutOff = "cutoff";
     public const string Partial = "partial", Continue = "continue", Thought = "thought", Reset = "reset";
-    public const string Question = "question";
+    public const string Question = "question", Answer = "answer";
 }
 
 /// <summary>How an act ended: carried out, or refused, by the gate or by the door's service.</summary>

@@ -16,7 +16,7 @@ public abstract record SessionFact(string Session)
     /// <summary>What the start asked, written before its answer so the first prepare can be made after a restart.</summary>
     public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked) : SessionFact(Session);
     /// <summary>The session opened at an attempt, with the consumer configuration opened for it.</summary>
-    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer) : SessionFact(Session);
+    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session);
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);
     public sealed record Taken(string Session, int Entry) : SessionFact(Session);
@@ -43,7 +43,8 @@ public abstract record SessionFact(string Session)
     public sealed record ActIntended(string Session, ActId Act, ActClass Class, string? Door, string Input, Catch Caught)
         : SessionFact(Session);
     /// <summary>An act's outcome: how it ended, and its result, the entry it becomes.</summary>
-    public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result) : SessionFact(Session);
+    public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result, long? Question = null) : SessionFact(Session);
+    public sealed record Answered(string Session, long Question, string End, Entry Input) : SessionFact(Session);
     /// <summary>An act settled without an outcome, with the note it leaves as an entry.</summary>
     public sealed record CutOff(string Session, ActId Act, Entry Note) : SessionFact(Session);
     /// <summary>Detail belongs to the turn. Failed is a session failure recovery still has to finish.</summary>
@@ -86,6 +87,7 @@ public abstract record SessionFact(string Session)
         [typeof(Malformed)] = RuntimeService.Malformed,
         [typeof(ActIntended)] = RuntimeService.ActIntent,
         [typeof(ActEnded)] = RuntimeService.ActOutcome,
+        [typeof(Answered)] = RuntimeService.Answered,
         [typeof(CutOff)] = RuntimeService.ActCutOff,
         [typeof(TurnEnded)] = RuntimeService.TurnEnded,
         [typeof(Closed)] = RuntimeService.Closed,
@@ -104,5 +106,8 @@ public abstract record SessionFact(string Session)
     public string Kind => Kinds[GetType()];
 
     /// <summary>The fact as the runtime sends it, following from the message given where there is one.</summary>
-    public Message ToMessage(long? re = null) => new(Kind, Session) { Re = re, Body = JsonSerializer.Serialize(this, GetType(), Wire) };
+    public Message ToMessage(long? re = null) => new(Kind, Session)
+    {
+        Re = this is Answered a ? a.Question : re, Body = JsonSerializer.Serialize(this, GetType(), Wire),
+    };
 }

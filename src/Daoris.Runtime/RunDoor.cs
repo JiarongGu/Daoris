@@ -4,14 +4,20 @@ using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
-/// <summary>Configuration declares the kind and rule. The runtime writes the description and names the text field.</summary>
-public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Description, string InputField)
+/// <summary>Configuration declares the kind and rule. The runtime supplies the description and argument shape.</summary>
+public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Description, string? InputField)
 {
-    public JsonElement InputSchema => Text(InputField);
+    public JsonElement InputSchema => InputField is null ? Question.Schema : Text(InputField);
 
     /// <summary>The driver puts this text in ActProposed.Input. The same text is the request body.</summary>
     public string ReadInput(JsonElement arguments)
     {
+        if (InputField is null)
+        {
+            var body = arguments.GetRawText();
+            Question.Read(body);
+            return body;
+        }
         if (arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(InputField, out var field)
             && field.ValueKind == JsonValueKind.String)
             return field.GetString()!;
@@ -33,6 +39,8 @@ public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Descripti
     {
         if (name == Session.HandBack)
             return new(door.Kind, door.Is, door.Cell, "End the session and hand back the result.", "result");
+        if (name == Session.Ask)
+            return new(door.Kind, door.Is, door.Cell, "Ask a role or one session by a take-by deadline. Returns the question id immediately.", null);
 
         return new(door.Kind, door.Is, door.Cell, $"Send a text request to {name}.", "input");
     }

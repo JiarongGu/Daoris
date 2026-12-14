@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
@@ -20,7 +21,7 @@ public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.Wh
 
 /// <summary>The runtime on the bus (note 41), a charter member. At its start it joins its taking group, then folds the record before taking requests.
 /// Then it serves `session.start`, each session living beside its loop, hands each of the person's verbs to its session's life, and
-/// carries out the door `hand_back` as its service. A session's life reads what comes to it in order, gives each to the machine, writes the facts the machine
+/// serves `hand_back` and `ask`. A session's life reads what comes to it in order, gives each to the machine, writes the facts the machine
 /// names, folding each into the table as it writes, and carries out its actions: preparing each attempt with configuration, the run of its cast's
 /// provider's driver, and acts published through the consumer configuration opened for the attempt, whose answers it reads as they come, beside the verbs.
 /// </summary>
@@ -45,7 +46,7 @@ public sealed class RuntimeService
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
     public const string Park = "runtime.park@1", Ready = "work.ready@1", Reset = "work.reset@1";
-    public const string WorkAnswer = "work.answer@1", WorkInterrupted = "work.interrupted@1";
+    public const string WorkAsk = "work.ask@1", WorkAnswer = "work.answer@1", WorkInterrupted = "work.interrupted@1", Answered = "session.answered@1";
 
     /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
     public static string Act(string door) => $"act.{door}@1";
@@ -59,10 +60,11 @@ public sealed class RuntimeService
 
     /// <summary>The door `hand_back`'s request, its body the result.</summary>
     public static readonly string HandBack = Act(Session.HandBack);
+    public static readonly string Ask = Act(Session.Ask);
 
     /// <summary>Every request note 41 has the runtime take, named now, since a group's kinds never change under its name; never `session.*`, which would take
     /// the runtime's own facts.</summary>
-    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", Context, "runtime.drain@1", HandBack, Act("ask"),
+    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", Context, "runtime.drain@1", HandBack, Ask,
         Act("helper.start")];
 
     readonly Handle handle;
@@ -75,7 +77,7 @@ public sealed class RuntimeService
     readonly TimeProvider clock;
     readonly Lock gate = new();
     readonly Admission admission;
-    readonly Dictionary<string, Life> living = [];
+    readonly ConcurrentDictionary<string, Life> living = new();
     readonly CancellationTokenSource stop = new();
     readonly CancellationTokenSource detached = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
@@ -146,7 +148,7 @@ public sealed class RuntimeService
         foreach (var (id, actions) in recovered)
         {
             var life = living[id] = new Life(stop.Token, actions);
-            if (actions.Any(action => action is Do.Prepare)) admission.Reserve(life);
+            if (!table[id].Listening && actions.Any(action => action is Do.Prepare)) admission.Reserve(life);
         }
     }
 
@@ -182,7 +184,7 @@ public sealed class RuntimeService
                         : ending is not null ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
                         : m.Kind == Start ? StartAsync(read)
                         : m.Kind == Context ? handle.Acknowledge(read.Receipt, ContextOf(m))
-                        : m.Kind == HandBack ? HandBackAsync(read)
+                        : m.Kind == HandBack || m.Kind == Ask ? DoorAsync(read)
                         : VerbOf(m) is { } verb ? AskAsync(read, verb)
                         : handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet"))).ConfigureAwait(false);
                 }
@@ -230,7 +232,7 @@ public sealed class RuntimeService
         }
         foreach (var (ended, gone) in living.Where(l => l.Value.Ended.IsCompleted).ToList())
         {
-            living.Remove(ended);
+            living.TryRemove(ended, out _);
             gone.Dispose();
         }
         var life = living[id] = new Life(stop.Token, step.Then);
@@ -255,13 +257,13 @@ public sealed class RuntimeService
         Reply(asked, Machine.On(Table().GetValueOrDefault(asked.Read.Message.Message.Subject), asked.Verb, asked.Verb)
             .Then.OfType<Do.Refuse>().FirstOrDefault()?.Why ?? "its session could not record its failure");
 
-    /// <summary>The door `hand_back`, carried out as its service: done for a session the runtime holds, which closes with its result at its turn's end;
-    /// refused for any other maker.</summary>
-    Task HandBackAsync(Read read)
+    Task DoorAsync(Read read)
     {
         var m = read.Message.Message;
         var known = read.Message.From is { } from && Table().Values.Any(s => s.Consumer == from);
-        return handle.Acknowledge(read.Receipt, known ? new Message(Done, m.Subject) { Text = "handed back" } : Refusal(m, "only a session the runtime holds hands back"));
+        var result = m.Kind == Ask ? read.Message.Seq.ToString(CultureInfo.InvariantCulture) : "handed back";
+        var why = m.Kind == Ask ? "the question has no session" : "only a session the runtime holds hands back";
+        return handle.Acknowledge(read.Receipt, known ? new Message(Done, m.Subject) { Text = result } : Refusal(m, why));
     }
 
     /// <summary>A session's life: the actions of its start or recovery, then what comes to it fed to the machine in order, until it is done or
@@ -307,9 +309,9 @@ public sealed class RuntimeService
     /// carried out as it is. An act the card does not call decided is written seen.</summary>
     async Task StepAsync(string id, Life life, object item)
     {
-        if (item is Life.Pulled pulled)
+        if (item is Read pulled)
         {
-            if (life.Received(pulled)) await ReadWorkAsync(id, life, pulled.Read).ConfigureAwait(false);
+            await ReadWorkAsync(id, life, pulled).ConfigureAwait(false);
             return;
         }
         if (item is Do first)
@@ -318,6 +320,15 @@ public sealed class RuntimeService
             return;
         }
         var s = Table()[id];
+        if (item is Life.Lookup ready)
+        {
+            try
+            {
+                if (life.Agent is null && s.Listening) await PrepareAsync(id, life, Machine.Prepare(s)).ConfigureAwait(false);
+            }
+            finally { ready.TrySetResult(life.Agent?.Consumer); }
+            return;
+        }
         if (item is Asked asked) life.Hold(asked);
         var input = item switch
         {
@@ -354,6 +365,7 @@ public sealed class RuntimeService
             if (Table()[id] is not { Idle: true, Waiting.IsEmpty: true } || read.Ended.IsCancellationRequested)
             {
                 await agent.GiveBack(read.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
+                await StepAsync(id, life, new Input.Wake()).ConfigureAwait(false);
                 return;
             }
             life.Work = (read, Renewing(agent, read));
@@ -436,6 +448,12 @@ public sealed class RuntimeService
                 var (publishing, agent, act) = (life.Current!, life.Agent!, Publication(Table()[id].Open[p.Act]));
                 publishing.Await(async ct => new Input.Published(p.Act, await agent.CallAsync(act, cancel: act.Request ? life.Token : ct).ConfigureAwait(false)));
                 break;
+            case Do.Ask q:
+                var asker = life.Agent!;
+                var question = Table()[id].Questions[q.Question];
+                var target = question.Session is { } sessionId ? living.GetValueOrDefault(sessionId) : null;
+                _ = life.AwaitAsync(asker, question.AskAsync(q.Question, asker, target, clock, life.Token));
+                break;
             case Do.Decide d:
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
                 break;
@@ -458,10 +476,7 @@ public sealed class RuntimeService
                 life.Detach();
                 admission.Leave(life);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
-                life.Work?.Renewal.Dispose();
-                life.Work = null;
-                life.Pulling = false;
-                (life.Machine, life.Given, life.Driver) = (null, null, null);
+                life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
                 break;
@@ -487,7 +502,7 @@ public sealed class RuntimeService
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };
-        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Machine.Agent.Consumer)))
+        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Machine.Agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }
 

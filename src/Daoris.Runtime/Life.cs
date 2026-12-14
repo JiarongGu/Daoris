@@ -31,7 +31,7 @@ sealed class Life : IDisposable
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
     public RunMachine? Machine { get; set; }
     public Handle? Agent => Machine?.Agent;
-    public bool Pulling { get; set; }
+    public bool Pulling { get; private set; }
     public (Read Read, ITimer Renewal)? Work { get; set; }
     public Given? Given { get; set; }
     public IDriver? Driver
@@ -53,30 +53,40 @@ sealed class Life : IDisposable
     /// <summary>A verb for the session; false once its life has ended.</summary>
     public bool Ask(Asked asked) => inbox.Writer.TryWrite(asked);
 
-    public sealed record Pulled(Handle From, Read Read);
+    public sealed class Lookup() : TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task<long?> ConsumerAsync()
+    {
+        var ready = new Lookup();
+        if (!inbox.Writer.TryWrite(ready)) ready.SetResult(null);
+        return ready.Task;
+    }
+
+    sealed record FromAttempt(Handle From, object What);
 
     public void Pull()
     {
         if (Pulling || Agent is not { } agent) return;
         Pulling = true;
-        _ = PullAsync(agent);
+        _ = AwaitAsync(agent, agent.ReadAsync());
     }
 
-    async Task PullAsync(Handle agent)
+    public async Task AwaitAsync<T>(Handle agent, Task<T> pending)
     {
         try
         {
-            if (await agent.ReadAsync().ConfigureAwait(false) is { } read)
-                inbox.Writer.TryWrite(new Pulled(agent, read));
+            if (await pending.ConfigureAwait(false) is { } item)
+                inbox.Writer.TryWrite(new FromAttempt(agent, item));
         }
-        catch (Exception e) { inbox.Writer.TryWrite(new Input.Failed(e.Message)); }
+        catch (Exception e) { inbox.Writer.TryWrite(new FromAttempt(agent, new Input.Failed(e.Message))); }
     }
 
-    public bool Received(Pulled pulled)
+    public void Release()
     {
-        if (pulled.From != Agent) return false;
+        Work?.Renewal.Dispose();
+        Work = null;
         Pulling = false;
-        return true;
+        (Machine, Given, Driver) = (null, null, null);
     }
 
     /// <summary>The attempt's turn for a run has come.</summary>
@@ -118,6 +128,12 @@ sealed class Life : IDisposable
             if (InHand is null && behind.TryDequeue(out var waited)) return waited;
             var next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
             if (next is FromRun sent && sent.From != Current) continue;
+            if (next is FromAttempt attempt)
+            {
+                if (attempt.From != Agent) continue;
+                next = attempt.What;
+                if (next is Read) Pulling = false;
+            }
             if (next is Asked asked && InHand is not null) behind.Enqueue(asked);
             else return next;
         }
@@ -131,6 +147,7 @@ sealed class Life : IDisposable
         while (behind.TryDequeue(out var waited)) yield return waited;
         while (inbox.Reader.TryRead(out var next))
             if (next is Asked asked) yield return asked;
+            else if (next is Lookup ready) ready.TrySetResult(null);
     }
 
     public void Dispose()
