@@ -127,8 +127,9 @@ public static class Machine
         ({ } at, Input.FromRun { What: SessionFact.RunOpened { Summary: not null } summary }) => StartSummary(at, summary),
         ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: Input.Died death }) =>
             EndSummary(at, held, budget!, at.EndTurn("cut", death.Closed.Reason), death.Closed),
-        ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: Input.Failed error }) =>
-            EndSummary(at, held, budget!, at.EndTurn("providerFailed", error.Why)),
+        ({ Summarising: true } at, Input.FromRun { What: Input.Failed error }) => at.State == Stopped
+            ? InterruptEnded(at, held, at.EndTurn("interrupted", error.Why))
+            : EndSummary(at, held, budget!, at.EndTurn("providerFailed", error.Why)),
         ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: SessionFact.TurnEnded end }) =>
             EndSummary(at, held, budget!, end),
         ({ Summarising: true, State: not Stopped } at, Input.FromRun { What: Input.Overdue due }) when due.Ended.Turn == at.Turn =>

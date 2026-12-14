@@ -127,6 +127,8 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
   reserved during recovery, without waiting for a run report. The turn, close and outstanding queue read can
   each cost one `Policy.Ending`. The answer also waits for the outcomes of its started helpers,
   including the bounded closes of their descendants.
+  If the summary deadline expires while a stop awaits interruption, the runtime ends that
+  turn as `interrupted` and answers the stop after the run closes. The session stays resumable.
   If the provider exits first the turn ends `cut` and the session stays stopped.
 - **Resume.** Prepare attempt n+1 from the fold. Answer at `session.opened`. A refused prepare
   leaves the session stopped with the reason in the reply. The oldest pending entry supplies

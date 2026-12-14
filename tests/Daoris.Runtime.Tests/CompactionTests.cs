@@ -219,6 +219,40 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task Stopping_just_before_the_summary_deadline_closes_the_run_and_preserves_resume()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
+        await using var rig = await Rig.Open(Budget, driver);
+        var (id, summary) = await StartSummary(rig, driver);
+        var remaining = Rig.Ending / 2;
+        rig.Clock.Now += Budget.SummaryTimeout - remaining;
+        var stop = rig.Call(Stop, id);
+        await driver.Interrupted.WaitAsync(Patience.Token);
+        await rig.Advance(remaining);
+
+        var reply = (await stop).Reply!;
+        Assert.Equal(CarriedOut, reply.Message.Kind);
+        var closed = (await rig.Until(m => m.Seq > summary && Rig.Written(RunClosed, id)(m)))[^1];
+        Assert.True(closed.Seq < reply.Seq);
+        Assert.True(Rig.Body(closed)["summary"]!.GetValue<bool>());
+        Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
+        await Next(rig, id, reply.Seq);
+        Assert.Equal("waiting", driver.Turns.Last().Input.Text);
+    }
+
+    static async Task<(string Id, long Ran)> StartSummary(Rig rig, Scripted driver)
+    {
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old"));
+        await Queue(rig, id, driver, "second");
+        await Queue(rig, id, driver, "third");
+        driver.Current.Report(new Report.Fill(450, 32_000));
+        var summary = (await Queue(rig, id, driver, "waiting"))[^1];
+        Assert.Equal(Entry.Summarise, driver.Turns.Last().Input.Kind);
+        return (id, summary.Seq);
+    }
+
+    [Fact]
     public async Task A_stalled_summary_open_releases_its_place_for_the_original_input()
     {
         var driver = Held();
