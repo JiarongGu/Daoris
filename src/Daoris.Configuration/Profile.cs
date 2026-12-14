@@ -51,7 +51,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         => Resolve(files, place, role, requested, except, null);
 
     internal static Profile Reload(IEnumerable<SettingsFile> files, Session live) =>
-        Resolve(files, live.Place, live.Role, live.Requested, null, live);
+        Resolve(files, live.Place, live.Role, live.Given.Cast, null, live);
 
     static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested, IReadOnlyCollection<string>? except, Session? live)
     {
@@ -102,11 +102,11 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         static bool Holds(string key, string prefix, Func<string, bool> holds) => !key.StartsWith(prefix, StringComparison.Ordinal) || holds(key[prefix.Length..]);
         var profile = new Profile(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
             origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
-                .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next, cast.Account is not null);
+                .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
+            live?.Given.Pinned ?? cast.Account is not null);
         if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except);
 
-        // Only the account layer survives a reload. Ordinary settings still resolve from the new files.
-        profile = profile with { Cast = cast with { Provider = live.Given.Cast.Provider, Account = live.Given.Cast.Account }, Pinned = live.Given.Pinned };
+        // Reapply the live cast's home over the new ordinary environment.
         return live.Selected is { } selected ? profile.WithAccount(selected) : profile;
     }
 

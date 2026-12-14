@@ -51,7 +51,7 @@ static class Plans
         if (profile.Cast.Account is { } account) attrs = attrs.With("account", account);
         var register = Registers(live, profile, rules);
         return new([.. register, new Step.Open(attrs, subject), .. profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused)),
-            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, ForRun(null, profile, revision), requested, profile.Selected))],
+            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, ForRun(null, profile, revision), profile.Selected))],
             register.OfType<Step.Register>().FirstOrDefault()?.Profile);
     }
 

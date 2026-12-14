@@ -37,9 +37,10 @@ and those in `except`. Enabled defaults to true. A cast naming an account pins i
 selection can use only that account. With no eligible choice prepare refuses with “no account ready”.
 With no accounts declared for the provider and no pin the driver keeps its usual home.
 
-A reload keeps the live attempt's provider, account, pin status and account environment, even if
-the account changes, moves down the list, becomes disabled or disappears. A resend returns that
-same choice. Only a new attempt walks the edited list.
+A reload keeps the live attempt's whole cast (provider, model, effort and account), pin status
+and account environment, even if the account changes, moves down the list, becomes disabled or
+disappears. A resend returns that same choice. Only a new attempt takes an edited cast and
+walks the edited list.
 
 Configuration stamps `provider` and, where selected, `account` on the same consumer. An account
 is an attribute. The kernel interprets neither field. The given carries the selected cast and

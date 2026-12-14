@@ -48,6 +48,26 @@ public sealed class ReloadTests
     }
 
     [Theory]
+    [InlineData("p")]
+    [InlineData("q")]
+    public async Task Only_the_next_attempt_takes_an_edited_role_cast(string provider)
+    {
+        static string MachineWith(string name, string model, string effort) => $$"""
+            { "version": 1, "roles": { "builder": { "cast": { "provider": "{{name}}", "model": "{{model}}", "effort": "{{effort}}" } } } }
+            """;
+        await using var rig = await Running(MachineWith("p", "small", "low"));
+        var first = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        await rig.Edit(Machine, MachineWith(provider, "large", "high"));
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+
+        var again = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        Assert.Equal(first.Cast, again.Cast);
+        Assert.Equal(first.GivenHash, again.GivenHash);
+        var next = Given.FromBody((await rig.Served(Prepare, Builder.Replace("attempt=1", "attempt=2"))).Body);
+        Assert.Equal(new Cast(provider, "large", "high"), next.Cast);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task A_reload_keeps_the_requested_cast_when_rebuilding_the_reply_and_switching_the_rules(bool disable)
