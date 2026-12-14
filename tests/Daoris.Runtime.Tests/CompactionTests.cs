@@ -416,6 +416,30 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task Stop_withdraws_a_pending_summary_explain_before_releasing_the_attempt()
+    {
+        var driver = Held();
+        await using var rig = await Rig.Open(Budget with { CompactionCast = new("second"), Retain = 1 }, driver);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old", 380));
+        await Queue(rig, id, driver, "second");
+        await rig.DropConfiguration();
+        await rig.Window.DeclareAndJoinAsync("held", [ConfigurationService.Explain, ConfigurationService.Release], 1, Rig.QueueLease);
+        driver.Current.Report(new Report.Fill(450, 32_000));
+        await rig.Call(Say, id, "waiting");
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        var explain = await rig.Asked(kind: ConfigurationService.Explain);
+
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        Assert.True(explain.Ended.IsCancellationRequested);
+        await rig.Window.Acknowledge(explain.Receipt);
+        var release = await rig.Asked(kind: ConfigurationService.Release);
+        await rig.Window.Acknowledge(release.Receipt, new Message(ConfigurationService.Released, id));
+        Assert.DoesNotContain(rig.Record(), Rig.Written(Trimmed, id).Invoke);
+        Assert.Single(driver.Starts);
+    }
+
+    [Fact]
     public async Task A_stalled_summary_open_releases_its_place_for_the_original_input()
     {
         var driver = Held();

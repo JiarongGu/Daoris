@@ -495,7 +495,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   - **One turn of its own.** Record the resident run's close before changing its window. Keep the place,
     attempt, consumer, harness and folder. Reuse the first [summary cast and
     environment](44-limits.md#which-account-runs) that configuration resolves for the attempt.
-    After a refusal, ask again when the next summary is needed. Open cold with
+    After a refusal, ask again when the next summary is needed. A stop withdraws a pending
+    explain and leaves the input for resume. Open cold with
     the selected entries and no Daoris doors. A provider's own acts take the usual intent,
     permission and outcome paths. The run has its own number and `run.opened.summary` gives
     the pressure that caused it. A recorded `summarise` prompt starts one numbered turn.
