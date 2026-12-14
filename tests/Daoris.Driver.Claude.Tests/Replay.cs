@@ -124,13 +124,7 @@ sealed class Replay(Recording recording) : IMachine
                         await stream.WriteAsync(line.Bytes ?? Encoding.UTF8.GetBytes(Expand(line.Wire) + "\n"), ct);
                         break;
                     case Side.Exit:
-                        using (var probe = CancellationTokenSource.CreateLinkedTokenSource(ct))
-                        {
-                            var extra = input.ReadLineAsync(probe.Token);
-                            if (!extra.IsCompleted) probe.Cancel();
-                            try { Assert.Null(await extra); }
-                            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
-                        }
+                        await CheckExit(input, line, ct);
                         return int.Parse(line.Wire);
                 }
                 Effects.AddRange(effects[index + 1]);
@@ -147,6 +141,26 @@ sealed class Replay(Recording recording) : IMachine
             launched.TrySetException(e);
             return 1;
         }
+    }
+
+    async Task CheckExit(StreamReader input, Line line, CancellationToken ct)
+    {
+        using var probe = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var extra = new StringBuilder();
+        var next = new char[1];
+        try
+        {
+            while (true)
+            {
+                var read = input.ReadAsync(next, probe.Token);
+                if (!read.IsCompleted) probe.Cancel();
+                if (await read == 0) break;
+                extra.Append(next[0]);
+                if (next[0] == '\n') break;
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        Assert.True(extra.Length == 0, $"{recording.Cli} {line.Source}\nexpected exit\nactual {extra}");
     }
 
     string Expand(string wire) => Regex.Replace(wire, @"\$[\w-]+|\b[\da-fA-F-]{36}\b", match => ids.GetValueOrDefault(match.Value, match.Value));
