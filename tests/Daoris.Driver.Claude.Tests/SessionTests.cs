@@ -48,9 +48,11 @@ public sealed class SessionTests
     public async Task The_recorded_rate_event_reaches_the_account_beside_the_limited_turn()
     {
         await using var rig = await Open(accounts: true);
-        var user = User(@"[instructions]\n\n\ngo");
-        var replay = new Replay(Tape([.. Handshake, user with { Wire = user.Wire.Replace("$input1", FirstInput.GetProperty("uuid").GetString()) }, .. Initialized, List, Doors,
-            Init("\"mcp__daoris__hand_back\""), Ran, Rejected, ApiError, LimitExit]));
+        var input = JsonNode.Parse(FirstInput.GetRawText())!;
+        input["message"]!["content"] = "[instructions]\n\n\ngo";
+        var lines = FirstLimit.Lines.ToArray();
+        lines[4] = lines[4] with { Wire = input.ToJsonString() };
+        var replay = new Replay(FirstLimit with { Lines = lines });
         rig.Processes.Register("claude", replay.Play);
         var (id, _) = await rig.Start("go");
         await rig.Until(m => m.Message.Kind is RunClosed or Closed);

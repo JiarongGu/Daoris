@@ -266,7 +266,9 @@ An unstamped result alone cannot confirm delivery. The turn totals come from `re
 Malformed optional usage produces `Malformed` and no totals. A valid result still ends the turn.
 Only live `context_usage` supplies `Fill` with both the used tokens and the window size.
 
-Rate limits belong to the run and never start a turn. A rejected limit with no allowed
+Rate limits belong to the run and never start a turn. Each `rate_limit_event` reports
+`Quota` with its status and any reset, overage status, utilization and window type.
+A rejected limit with no allowed
 overage reports `LimitHit`, with the reset where known. The codec uses typed evidence,
 including `blocking_limit`, `five_hour_line_reached` and a failed API result with status
 429 on a limited turn. It leaves wording, clocks and retries to the caller. An unknown
@@ -371,7 +373,7 @@ directions and exit. `Recordings.FirstLimit` replays the file through the driver
 | 8, 11, 17 | Three routine lifecycle frames, the last after the result. The first scrub lost `state` and `command_uuid`. Their values are unknown. |
 | 12 and launch arguments | All six turn starters in the recorded `--disallowedTools` are absent from init. Replay checks the exclusions against the recorded arguments and decodes the inventory. |
 | 12–13 | `system/init` and `system/status` (`requesting`) both name the input in `user_message_uuids`. Either stamp confirms delivery once. Init names the selected `claude-sonnet-5-5`. No model execution was established. |
-| 14–18 | `rate_limit_event` rejects the limit and overage with reset 1797660000. A synthetic assistant `rate_limit` error follows. The `result` says `subtype: success` with `is_error: true`, `terminal_reason: api_error` and `api_error_status: 429`. One `LimitHit`, zero usage, `limited`, then exit 1. |
+| 14–18 | `rate_limit_event` rejects the limit and overage with reset 1797660000. A synthetic assistant `rate_limit` error follows. The `result` says `subtype: success` with `is_error: true`, `terminal_reason: api_error` and `api_error_status: 429`. One `Quota`, one `LimitHit`, zero usage, `limited`, then exit 1. |
 
 The old reader rejected the lifecycle frames and missed `DesignSync`, `McpTaskCheck` and `PublishPlugin`
 in the inventory. It also missed the delivery stamps on init and requesting status.

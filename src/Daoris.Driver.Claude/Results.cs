@@ -8,19 +8,19 @@ public sealed partial class Codec
 {
     void Rate(JsonElement info)
     {
-        var rejected = info.Name("status") switch
-        {
-            "rejected" => true,
-            "allowed" or "allowed_warning" => false,
-            _ => throw new JsonException()
-        };
-        if (!rejected || info.Optional("overageStatus") is "allowed" or "allowed_warning")
+        var status = info.Name("status");
+        if (status is not ("rejected" or "allowed" or "allowed_warning")) throw new JsonException();
+        var quota = new Quota(status, info.TryGetProperty("resetsAt", out var time) && time.ValueKind != JsonValueKind.Null
+            ? DateTimeOffset.FromUnixTimeSeconds(time.GetInt64()) : null, info.Optional("overageStatus"),
+            info.TryGetProperty("utilization", out var used) && used.ValueKind != JsonValueKind.Null ? used.GetDouble() : null,
+            info.Optional("rateLimitType"));
+        reports.Add(quota);
+        if (status != "rejected" || quota.Overage is "allowed" or "allowed_warning")
         {
             if (state.Turn != null) Turn = Turn with { Limited = false };
             return;
         }
-        Limit(info.TryGetProperty("resetsAt", out var time) && time.ValueKind != JsonValueKind.Null
-            ? DateTimeOffset.FromUnixTimeSeconds(time.GetInt64()) : null);
+        Limit(quota.Resets);
     }
 
     void Limit(DateTimeOffset? resets)
