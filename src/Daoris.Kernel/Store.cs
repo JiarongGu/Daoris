@@ -53,7 +53,7 @@ public sealed class Changes
 }
 
 /// <summary>Everything the kernel holds in memory, read at its open: the groups' takes and what they gave back, the admitted broadcasts after the lowest
-/// cursor (none a request that ended), which each group whose kinds they match reads after its cursor, and what waits, with what a timer's asks approved.</summary>
+/// cursor (none a request that ended), which each group whose kinds they match reads after its cursor, and what waits, with what its asks approved.</summary>
 public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition, long LastPos, long LastTake, IReadOnlyList<Consumer> Consumers,
     IReadOnlyList<Condition> Conditions, IReadOnlyList<Group> Groups, IReadOnlyList<OpenRequest> Requests, IReadOnlyList<Take> Takes,
     IReadOnlyList<(string Group, long Pos, Row Row)> Rows, IReadOnlyList<(long Pos, long Seq, string Kind)> Admitted,

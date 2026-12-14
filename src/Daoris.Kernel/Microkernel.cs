@@ -169,8 +169,9 @@ public sealed class Microkernel : IAsyncDisposable
         attachments.Close();
     }
 
-    bool WriteBatch(List<Work> batch, DateTimeOffset now, Changes changes, List<(Work Work, Outcome Outcome)> stepped)
+    Changes? WriteBatch(List<Work> batch, DateTimeOffset now, List<(Work Work, Outcome Outcome)> stepped)
     {
+        var changes = new Changes();
         Outcome Step(Command command, IDisposable? attachment = null)
         {
             var last = state.LastSeq;
@@ -188,7 +189,6 @@ public sealed class Microkernel : IAsyncDisposable
                 if (sent.Verdict is Verdict.Denied or Verdict.Unread)
                 {
                     Array.Fill(unit.Results, sent with { Seq = 0 });
-                    unit.Done.TrySetResult(unit.Results);
                     return false;
                 }
                 unit.Results[i] = sent;
@@ -198,6 +198,7 @@ public sealed class Microkernel : IAsyncDisposable
 
         try
         {
+            var before = batch is [Work.Commit] ? state.Snapshot() : null;
             foreach (var cut in cuts) changes.Add(Core.Step(state, cut, now).Changes);
             foreach (var work in batch)
                 switch (work)
@@ -209,7 +210,12 @@ public sealed class Microkernel : IAsyncDisposable
                         stepped.Add((r, Step(r.Reader.Command)));
                         break;
                     case Work.Commit unit:
-                        if (!StepUnit(unit)) return false;
+                        if (!StepUnit(unit))
+                        {
+                            state = before!;
+                            attachments.Forget();
+                            return new Changes();
+                        }
                         break;
                 }
             if (!changes.Empty)
@@ -218,13 +224,13 @@ public sealed class Microkernel : IAsyncDisposable
                 refused = false;
             }
             cuts.Clear();
-            return true;
+            return changes;
         }
         catch (Exception e)
         {
             refused = true;
             Fail(batch, e, park: true);
-            return false;
+            return null;
         }
     }
 
@@ -267,9 +273,8 @@ public sealed class Microkernel : IAsyncDisposable
             Fail(batch.Where(Detached), new ObjectDisposedException(nameof(Handle)));
             batch.RemoveAll(Detached);
             var kept = (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
-            var changes = new Changes();
             var stepped = new List<(Work Work, Outcome Outcome)>();
-            if (!WriteBatch(batch, now, changes, stepped))
+            if (WriteBatch(batch, now, stepped) is not { } changes)
             {
                 attachments.Forget();
                 try
@@ -322,7 +327,7 @@ public sealed class Microkernel : IAsyncDisposable
     {
         var watches = state.Replaying.Select(name => state.Groups[name]).ToArray();
         state.Restore(watches, store.Broadcasts(watches), []);
-        state.Replaying.Clear();
+        state.Replaying = state.Replaying.Clear();
     }
 
     /// <summary>Retry a bounded read even when its watch is empty, so the reader can learn it has caught up.</summary>

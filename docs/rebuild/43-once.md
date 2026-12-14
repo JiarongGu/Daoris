@@ -19,8 +19,8 @@ its own handle. The gate judges each send as usual. The taker's receipt suffices
 with or without an answer, or a give-back. There is no permission to judge on the unit itself.
 
 The loop steps the members in order into one change set. The record's one writer commits it in one
-SQLite transaction. A denied or unread member or a stale receipt undoes the whole unit by the undo for
-a refused write. No answer wakes a caller and no fact reaches a fold on that path. Each member returns
+SQLite transaction. A denied or unread member or a stale receipt restores the unit's starting state
+without reading the record. No answer wakes a caller and no fact reaches a fold on that path. Each member returns
 the refusal. A held send commits with its ask and a scheduled one with its due time. Their later
 decisions stand on their own. On success each member returns its result, including its sequence, so
 the runtime can fold the facts in order after commit and only then act on them.

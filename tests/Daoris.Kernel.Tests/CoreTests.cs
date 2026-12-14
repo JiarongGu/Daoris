@@ -421,6 +421,11 @@ public sealed class CoreTests
         Assert.Equal(["fired", "held", "held"], new[] { fires, held, asked }.Select(b.Outcome));   // a timer nothing new asks fires
         var rule = b.S.Conditions.All.Single().Id;
         Assert.Equal([$"{rule}@{a}", $"{rule}@{a}"], b.Asks.Skip(3).SelectMany(m => Asked(m)));   // the level approved before is not asked again
+        b.WithRecord(store =>
+        {
+            var restored = State.From(store.Load());
+            foreach (var seq in new[] { held, asked }) Assert.Equal(Asked(b.Asks.First(m => m.Message.Re == seq)), restored.Approved[seq]);
+        });
     }
 
     [Fact]

@@ -36,14 +36,14 @@ public sealed class State
     public long LastConsumer { get; set; }
     public long LastCondition { get; set; }
     public long LastPos { get; set; }
-    public Dictionary<long, Consumer> Consumers { get; } = [];
+    public ImmutableDictionary<long, Consumer> Consumers { get; internal set; } = ImmutableDictionary<long, Consumer>.Empty;
     public Conditions Conditions { get; set; } = Conditions.None;
     public Conditions Firm { get; set; } = Conditions.None;
     /// <summary>How long a take of what is about one consumer holds unrenewed: the opener's. A group's takes hold the group's own.</summary>
     public TimeSpan Lease { get; set; }
     public ImmutableDictionary<string, Group> Groups { get; internal set; } = ImmutableDictionary<string, Group>.Empty;
-    internal HashSet<string> Replaying { get; } = new(StringComparer.Ordinal);
-    public Dictionary<long, OpenRequest> Requests { get; } = [];
+    internal ImmutableHashSet<string> Replaying { get; set; } = [];
+    public ImmutableDictionary<long, OpenRequest> Requests { get; internal set; } = ImmutableDictionary<long, OpenRequest>.Empty;
     /// <summary>The rows each reading holds by read position, none taken (a group's rebuilt after its cursor, beside what it gave back; what is
     /// about a consumer kept only in memory, since a consumer lives one run), the groups each consumer joined, the takes by their receipts, each until its
     /// taker acknowledges it or gives it back (a group's in its table of takes), and the calls waiting, each its caller by its send's seq: immutable, so the
@@ -53,15 +53,17 @@ public sealed class State
     public ImmutableDictionary<long, Take> Takes { get; set; } = ImmutableDictionary<long, Take>.Empty;
     public ImmutableDictionary<long, long> Calls { get; set; } = ImmutableDictionary<long, long>.Empty;
     public long LastTake { get; set; }
-    public Dictionary<long, Stored> Held { get; } = [];
-    public Dictionary<long, Stored> Timers { get; } = [];
+    public ImmutableDictionary<long, Stored> Held { get; internal set; } = ImmutableDictionary<long, Stored>.Empty;
+    public ImmutableDictionary<long, Stored> Timers { get; internal set; } = ImmutableDictionary<long, Stored>.Empty;
     /// <summary>What each waiting message's asks already approved (`&lt;rule&gt;@&lt;level&gt;`, and `@&lt;level&gt;` for a level no rule allowed): judged again,
     /// it is asked only what is new.</summary>
-    public Dictionary<long, HashSet<string>> Approved { get; } = [];
+    public ImmutableDictionary<long, ImmutableHashSet<string>> Approved { get; internal set; } = ImmutableDictionary<long, ImmutableHashSet<string>>.Empty;
     /// <summary>The waiting messages a live object goes beside, so each is checked again for its one possible reader when it is admitted: in memory only, as the
     /// objects are, and kept by the loop as it was before a batch the record refuses.</summary>
     public ImmutableHashSet<long> Beside { get; set; } = [];
-    public Dictionary<(long From, string Key), Sent> Keys { get; } = [];
+    public ImmutableDictionary<(long From, string Key), Sent> Keys { get; internal set; } = ImmutableDictionary<(long, string), Sent>.Empty;
+
+    internal State Snapshot() => (State)MemberwiseClone();   // every collection, including the sets of approvals, is immutable
 
     public static State From(Loaded l)
     {
@@ -69,18 +71,18 @@ public sealed class State
         {
             LastSeq = l.LastSeq, LastConsumer = l.LastConsumer, LastCondition = l.LastCondition, LastPos = l.LastPos, LastTake = l.LastTake,
             Conditions = new(l.Conditions), Groups = l.Groups.ToImmutableDictionary(g => g.Name, StringComparer.Ordinal),
+            Consumers = l.Consumers.ToImmutableDictionary(a => a.Id), Requests = l.Requests.ToImmutableDictionary(r => r.Seq),
+            Keys = l.Keys.ToImmutableDictionary(),
         };
-        foreach (var a in l.Consumers) s.Consumers[a.Id] = a;
-        foreach (var r in l.Requests) s.Requests[r.Seq] = r;
         s.Restore([.. l.Groups.Where(g => !g.FromStart)], l.Admitted, l.Rows);
         s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
         foreach (var (w, approved) in l.Waiting)
         {
-            (held.Contains(w.Seq) ? s.Held : s.Timers)[w.Seq] = w;
-            if (approved is not null) s.Approved[w.Seq] = [.. approved.Split(',')];
+            if (held.Contains(w.Seq)) s.Held = s.Held.Add(w.Seq, w);
+            else s.Timers = s.Timers.Add(w.Seq, w);
+            if (approved is not null) s.Approved = s.Approved.Add(w.Seq, [.. approved.Split(',')]);
         }
-        foreach (var (k, v) in l.Keys) s.Keys[k] = v;
         return s;
     }
 
@@ -208,7 +210,7 @@ public static partial class Core
         // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record
         var st = Record(s, x, from, wrong is not null ? new Message(m.Kind ?? "", m.Subject ?? "") { About = m.About, Key = m.Key } : m, now);
         var sent = wrong is null ? Admit(s, x, st, send.Attached, now) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
-        if (m.Key is { } k) s.Keys[(from, k)] = sent;
+        if (m.Key is { } k) s.Keys = s.Keys.Add((from, k), sent);
         return sent;
     }
 
@@ -344,9 +346,8 @@ public static partial class Core
     {
         if (st.Message.Due is { } at && at > now)
         {
-            s.Timers[st.Seq] = st;
-            return Fact(x, st.Seq, now, "scheduled", Verdict.Scheduled, by,
-                approved: s.Approved.TryGetValue(st.Seq, out var approved) ? string.Join(",", approved.Order(StringComparer.Ordinal)) : null);
+            s.Timers = s.Timers.SetItem(st.Seq, st);
+            return Fact(x, st.Seq, now, "scheduled", Verdict.Scheduled, by, approved: Approvals(s, st.Seq));
         }
         return Route(s, x, st, by, now, outcome);
     }
@@ -369,7 +370,7 @@ public static partial class Core
         if (m.Request)
         {
             var open = new OpenRequest(st.Seq, st.From, m.About, pos, m.Subject, m.Deadline!.Value, ask is null ? null : m.Re, ask?.Rules ?? [], ask?.Lacking ?? []);
-            s.Requests[st.Seq] = open;
+            s.Requests = s.Requests.Add(st.Seq, open);
             x.Opened.Add(open);
         }
         return Fact(x, st.Seq, now, outcome, Verdict.Admitted, by, pos: pos);
@@ -442,8 +443,8 @@ public static partial class Core
     static Sent Hold(State s, Changes x, Stored st, Decision d, DateTimeOffset now)
     {
         if (!s.Taking(Kinds.Ask).Any()) return Drop(s, x, st, "denied", now, $"it is asked and no taking group reads {Kinds.Ask}", d.By);
-        s.Held[st.Seq] = st;
-        var sent = Fact(x, st.Seq, now, "held", Verdict.Held, d.By);
+        s.Held = s.Held.SetItem(st.Seq, st);
+        var sent = Fact(x, st.Seq, now, "held", Verdict.Held, d.By, approved: Approvals(s, st.Seq));
         var m = st.Message;
         var shown = new JsonObject
         {
@@ -479,8 +480,8 @@ public static partial class Core
             Notify(s, x, Kinds.Refused, waiting, now, text: st.Message.Text);
             return sent;
         }
-        if (!s.Approved.TryGetValue(held, out var approved)) s.Approved[held] = approved = [];
-        approved.UnionWith([.. open.Asking.Select(p => Approval(p.Rule, p.Level)), .. open.Lacking.Select(l => Approval(null, l))]);
+        var approved = s.Approved.GetValueOrDefault(held) ?? [];
+        s.Approved = s.Approved.SetItem(held, approved.Union([.. open.Asking.Select(p => Approval(p.Rule, p.Level)), .. open.Lacking.Select(l => Approval(null, l))]));
         if (answer == "always") Always(s, x, st, open, waiting, carried);
         if (Again(s, x, waiting, now, "released") is { Verdict: Verdict.Admitted or Verdict.Scheduled } released)
             Notify(s, x, Kinds.Released, waiting, now, released.Made);
@@ -531,8 +532,8 @@ public static partial class Core
     /// where it is refused.</summary>
     static Sent Again(State s, Changes x, Stored st, DateTimeOffset now, string outcome)
     {
-        s.Held.Remove(st.Seq);
-        s.Timers.Remove(st.Seq);
+        s.Held = s.Held.Remove(st.Seq);
+        s.Timers = s.Timers.Remove(st.Seq);
         var d = Unapproved(s, st.Seq, Judge(s, st, now));
         var sent = d.Judged == Judged.Denied ? Drop(s, x, st, "denied", now, Why(d), d.By)
             : d.Ask is not null ? Hold(s, x, st, d, now) : Pass(s, x, st, d.By, now, outcome);
@@ -552,6 +553,9 @@ public static partial class Core
     /// <summary>What an answer approves, one at a time: a rule at the level it stood at, or a level no rule allowed.</summary>
     static string Approval(long? rule, long level) => $"{rule}@{level}";
 
+    static string? Approvals(State s, long seq) =>
+        s.Approved.TryGetValue(seq, out var approved) ? string.Join(",", approved.Order(StringComparer.Ordinal)) : null;
+
     /// <summary>A message held, or a timer, ended without its admission: its ask closed, what it waited with forgotten, and the decision recorded.</summary>
     static Sent Drop(State s, Changes x, Stored waiting, string outcome, DateTimeOffset now, string reason, ImmutableArray<long> by = default)
     {
@@ -564,9 +568,9 @@ public static partial class Core
     /// beside it) is forgotten. The one place a waiting message's state goes.</summary>
     static void Forget(State s, long seq)
     {
-        s.Held.Remove(seq);
-        s.Timers.Remove(seq);
-        s.Approved.Remove(seq);
+        s.Held = s.Held.Remove(seq);
+        s.Timers = s.Timers.Remove(seq);
+        s.Approved = s.Approved.Remove(seq);
         s.Beside = s.Beside.Remove(seq);
     }
 
@@ -576,7 +580,8 @@ public static partial class Core
     /// as maker. A take lasts, and holds its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
     static void Close(State s, Changes x, long seq, DateTimeOffset now, long answered = 0, IReadOnlyList<Take>? going = null)
     {
-        if (!s.Requests.Remove(seq, out var r)) return;
+        if (!s.Requests.TryGetValue(seq, out var r)) return;
+        s.Requests = s.Requests.Remove(seq);
         x.Closed.Add(seq);
         foreach (var at in r.About is { } about ? new[] { new Reading(null, about) } : [.. s.Groups.Keys.Select(g => new Reading(g))]) Clear(s, x, at, r.Pos);
         foreach (var take in s.Takes.Values.Where(t => t.Seq == seq && t.Receipt != answered).OrderBy(t => t.Receipt).ToList())
@@ -667,7 +672,7 @@ public static partial class Core
     /// <summary>A request taken or given back: written, and its take's start or end recorded.</summary>
     static void Mark(State s, Changes x, OpenRequest r, DateTimeOffset now, string outcome)
     {
-        s.Requests[r.Seq] = r;
+        s.Requests = s.Requests.SetItem(r.Seq, r);
         x.Opened.Add(r);
         Fact(x, r.Seq, now, outcome, Verdict.Admitted);
     }

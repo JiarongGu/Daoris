@@ -68,6 +68,28 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_refused_unit_needs_no_reload_and_keeps_the_earlier_approval_of_a_message_held_again()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = await Tester(kernel);
+        var sender = kernel.Attach(await Start(tester));
+        var held = await sender.SendAsync(Note(tester.Consumer));
+        await Register(tester, Rule(Effect.Ask, "note@1"));
+        await tester.Acknowledge((await Next(tester)).Receipt, Said("once"));
+        var pending = await Next(tester);
+        Assert.Equal(Kinds.Ask, pending.Message.Message.Kind);
+        store.RefuseLoad = true;
+        var unit = tester.BeginUnit();
+        unit.Send(Verb(Kinds.ConsumerEnd, new { consumer = sender.Consumer }));
+        unit.Acknowledge(0);
+        await unit.CommitAsync().WaitAsync(Patience.Token);
+        await tester.Acknowledge(pending.Receipt, Said("once")).WaitAsync(Patience.Token);
+        Assert.Equal(held.Seq, (await Next(tester)).Message.Seq);
+    }
+
+    [Fact]
     public async Task A_unit_keeps_each_senders_judgement_and_sequence_including_a_held_request_and_a_timer()
     {
         using var inner = new SqliteStore(":memory:");

@@ -73,8 +73,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   consumer it is about, shows the act in its body and lists there each rule asked with the level it stood at (`asked`)
   and the levels no rule allowed (`lacking`), so an "always" may name a rule it asked; it is refused at once where no
   taking group reads `gate.ask`. When the answer refuses the act, its text reaches the sender on `kernel.refused`
-  and a caller reads it as `Answer.Reason`. A held message remembers what its ask approved, each rule at its level and each level,
-  and is asked only what is new, such as a rule that now stands at another level too; a request held is asked no longer
+  and a caller reads it as `Answer.Reason`. Each held or scheduled decision records all earlier approvals for that message,
+  each rule at its level and each level. The next ask covers only what is new, such as a rule that now stands at
+  another level too. A request held is asked no longer
   than its own deadline, at which it ends timed out with its ask, taken or not. An ask is a request: taken by reading
   it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its held message's
   end, its taker is told. A timer is judged again when it fires; one refused then, or unread then (only a request no
@@ -149,7 +150,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   are append-only, and the kernel's state sits beside them. A unit ([note 43](43-once.md), slice 1) gets a batch of
   its own. The loop steps its members in order into one change set and writes it in one transaction. Only after
   commit does it wake callers, fire tokens, hand out reads or return the results for a fold.
-  A refused member undoes the unit just as a failed write undoes a batch. The loop reloads the record and restores
+  A refused member returns the loop to the unit's starting state, whose collections are immutable.
+  Only a failed write makes the loop reload the record and restore
   the readings' rows, replay cursors, group memberships, takes, calls, last receipt and the waiting messages a live
   object goes beside. A member's refusal goes back to the whole unit. A failed write throws to the senders and a
   read in that batch waits on. After a write failure the kernel spaces its own ticks by at least the retry span

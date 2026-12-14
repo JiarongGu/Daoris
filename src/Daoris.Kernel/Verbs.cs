@@ -168,7 +168,7 @@ public static partial class Core
         var group = new Group(name, reads, watches, fromStart, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value),
             fromStart ? 0 : was?.Cursor ?? s.LastPos);
         s.Put(x, group);
-        if (fromStart) s.Replaying.Add(name);
+        if (fromStart) s.Replaying = s.Replaying.Add(name);
         return (fromStart ? s.LastPos : null, null);
     }
 
@@ -204,7 +204,7 @@ public static partial class Core
 
     static void Put(State s, Changes x, Consumer a)
     {
-        s.Consumers[a.Id] = a;
+        s.Consumers = s.Consumers.SetItem(a.Id, a);
         x.Consumers.Add(a);
     }
 
