@@ -290,8 +290,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   lease the child waits again on the same lookup until it completes or a stop cancels it.
   A missing parent consumer fails preparation with a reason.
   Configuration resolves the helper's [cast and environment](44-limits.md#which-account-runs)
-  before the open. The parent's handle calls `kernel.consumer.open` with `kind=helper` and the child's own
-  `session` id in its attributes.
+  before the open. The parent's handle calls `kernel.consumer.open` with `kind=helper`, the child's
+  `session` id, the resolved `provider` and, when selected, its `account`.
   The call returns the consumer id even when a person first has to allow it. The runtime
   attaches that consumer and uses the parent's harness and doors with no queues.
   A helper has its own brief and may use a cast the role never declared. It can answer a

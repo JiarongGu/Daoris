@@ -45,13 +45,12 @@ static class Plans
         var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except);
         if (profile.Refusal is { } why) throw new InvalidOperationException(why);
         var rules = Compiler.Compile(profile);
-        var attrs = Attrs.None.With("kind", "agent").With("role", at.Role).With("place", Value.List(at.Place.Names)).With("session", key.Session)
+        var given = ForRun(null, profile, revision);
+        var attrs = given.ConsumerAttrs("agent", key.Session).With("role", at.Role).With("place", Value.List(at.Place.Names))
             .With("profile", profile.ProfileHash);
-        if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
-        if (profile.Cast.Account is { } account) attrs = attrs.With("account", account);
         var register = Registers(live, profile, rules);
         return new([.. register, new Step.Open(attrs, subject), .. profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused)),
-            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, ForRun(null, profile, revision), profile.Selected))],
+            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected))],
             register.OfType<Step.Register>().FirstOrDefault()?.Profile);
     }
 

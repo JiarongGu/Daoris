@@ -30,6 +30,14 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     /// <summary>What is given, read back from a reply's body as <see cref="ToBody"/> wrote it: how the runtime reads prepare's reply.</summary>
     public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
 
+    public Attrs ConsumerAttrs(string kind, string session)
+    {
+        var attrs = Attrs.None.With("kind", kind).With("session", session);
+        if (Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
+        if (Cast.Account is { } account) attrs = attrs.With("account", account);
+        return attrs;
+    }
+
     /// <summary>A helper or summary can ask for its own model and effort. Only a different provider needs another
     /// resolution at this role and place, from ordinary settings before either account's environment is applied.</summary>
     public async Task<Given> ForRunAsync(Cast? requested, Func<Cast, Task<Answer>> explain)
@@ -188,7 +196,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                         sets[r.Profile] = (await Register(Origin(r.Profile), r.Rules).ConfigureAwait(false), r.Doors);
                         break;
                     case Step.Open o:
-                        var open = new Message(Kinds.ConsumerOpen, o.Subject) { Body = $$"""{"attrs":{{o.Attrs.ToJson()}}}""" };
+                        var open = ConfigurationService.OpenConsumer(o.Subject, o.Attrs);
                         consumer = opened = (await handle.SendAdmittedAsync(open).ConfigureAwait(false)).Made;
                         break;
                     case Step.Switch s:

@@ -458,7 +458,7 @@ public sealed partial class RuntimeService
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
         var given = await attempt.Given.ForRunAsync(asked, ExplainCast(Table()[id], opening)).ConfigureAwait(false);
         if (given.Refusal is { } why) return (null, null, why);
-        var open = new Message(Kinds.ConsumerOpen, id) { Body = JsonSerializer.Serialize(new { attrs = new { kind = "helper", session = id } }) };
+        var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
         var answer = await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
         if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
         return (given with { Consumer = consumer, Queues = given.Queues.Clear() }, opening.IsCancellationRequested ? null : attach(consumer), null);

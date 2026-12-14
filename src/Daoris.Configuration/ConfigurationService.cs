@@ -40,6 +40,9 @@ public sealed class ConfigurationService
         return cast == new Cast() ? null : cast;
     }
 
+    public static Message OpenConsumer(string subject, Attrs attrs) =>
+        new(Kinds.ConsumerOpen, subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" };
+
     public static async Task EndConsumerAsync(Handle handle, long consumer, string session, string reason)
     {
         var sent = await handle.SendAsync(new Message(Kinds.ConsumerEnd, session) { Body = JsonSerializer.Serialize(new { consumer, reason }) }).ConfigureAwait(false);

@@ -73,6 +73,9 @@ public sealed class HelperTests
         var start = Assert.Single(parent.Starts.Concat(child.Starts).Concat(leaf.Starts), s => s.Session == helper);
         Assert.Equal((provider, account, "high"), (start.Cast.Provider, start.Cast.Account, start.Cast.Effort));
         Assert.Equal((work, other, "build"), (start.Env.GetValueOrDefault("WORK_HOME"), start.Env.GetValueOrDefault("OTHER_HOME"), start.Env["MODE"]));
+        var consumer = Assert.Single(rig.Store.Load().Consumers, c => c.Attrs["session"] == Value.Of(helper));
+        Assert.Equal(Value.Of(provider), consumer.Attrs["provider"]);
+        Assert.Equal(account is null ? null : Value.Of(account), consumer.Attrs["account"]);
         Assert.Equal(account, Rig.Body(rig.Record().Single(Rig.Written(RunOpened, helper)))["cast"]!["account"]?.GetValue<string>());
     }
 
