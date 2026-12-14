@@ -131,7 +131,7 @@ public sealed class HelperTests
         var opened = Rig.Body((await rig.Until(Rig.Written(Opened, helper)))[^1]);
         var role = rig.Call("work.review@1", body: "role");
         await rig.Until(m => m.Message.Kind == "work.review@1");
-        child.Current.Report(new Report.TurnEnded("interrupted"));
+        await rig.Call(Interrupt, helper);
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
         var work = rig.Window.CallAsync(new Message(WorkAsk, helper)
         {

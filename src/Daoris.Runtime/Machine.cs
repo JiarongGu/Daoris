@@ -207,10 +207,12 @@ public static class Machine
     {
         var after = Session.Fold(s, fact);
         var cuts = fact is SessionFact.TurnEnded ended ? Cuts(s, ended).ToArray() : [];
+        foreach (var cut in cuts) after = Session.Fold(after, cut);
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
-            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after) is not null => HandedBack(after, held, [fact, .. cuts]),
+            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after, held) is { } close =>
+                HandedBack(after, held, [fact, .. cuts], close),
             (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close(DropReports: false)]),
             (_, SessionFact.RunClosed c) when s.Turning && s.Result is not null => HandedBack(after, held, [.. Closed(s, c)]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
@@ -227,7 +229,7 @@ public static class Machine
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
                 : new([fact], [new Do.Answer(), Prepare(s)]),
             (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Deferred) =>
-                Between(cuts.Aggregate(after, (at, cut) => Session.Fold(at, cut)), [fact, .. cuts], answering, budget),
+                Between(after, [fact, .. cuts], answering, budget),
             (_, SessionFact.Entered { Turn: { } turn } e) => new([fact], [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
             _ => new([fact], [.. Answered(held is Verb.Say)]),
         };
@@ -331,10 +333,10 @@ public static class Machine
             Add(new SessionFact.Closed(s.Id, Failed: why));
             Add(new SessionFact.Became(s.Id, Failed, why));
         }
-        else if (HandBack(s) is { } result && s.State is not (Done or Failed))
+        else if (HandBack(s) is { } close && s.State is not (Done or Failed))
         {
-            Add(new SessionFact.Closed(s.Id, result));
-            Add(new SessionFact.Became(s.Id, Done));
+            Add(close);
+            Add(new SessionFact.Became(s.Id, close.Failed is null ? Done : Failed, close.Failed));
         }
         else if (s.TakenQuestion.HasValue && s.State is not (Stopped or Done or Failed))
             Add(new SessionFact.Became(s.Id, WaitingOnPerson));
@@ -397,8 +399,8 @@ public static class Machine
     static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then)
     {
         var after = Session.Fold(s, fact);
-        if (!after.Turning && s.Result is null && after.Result is not null && s.State is not (Done or Failed))
-            return HandedBack(after, held, [fact]);
+        if (!after.Turning && s.Result is null && s.State is not (Done or Failed) && HandBack(after, held) is { } close)
+            return HandedBack(after, held, [fact], close);
         if (after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
         {
             if (!after.Resident) return Write(s, [fact], Starting, [.. then, new Do.Admit()]);
@@ -409,11 +411,18 @@ public static class Machine
         return Write(s, [fact], Acted(after), then);
     }
 
-    static string? HandBack(Session s) => s.Result ?? (s.Parent is not null && s.Yielded && s.State is not (Stopped or Done or Failed)
-        && s.Questions.IsEmpty && !DoorOpen(s) && s.Waiting.IsEmpty && s.Offered.IsEmpty ? s.LastText : null);
+    static SessionFact.Closed? HandBack(Session s, Verb? held = null)
+    {
+        if (s.Result is not null) return new(s.Id, s.Result);
+        if (s.Parent is null || s.EndReason is null || s.State is Stopped or Done or Failed
+            || !s.Questions.IsEmpty || DoorOpen(s) || !s.Waiting.IsEmpty || !s.Offered.IsEmpty) return null;
+        if (s.EndReason == "yielded") return new(s.Id, s.LastText);
+        return held is Verb.Interrupt || s is { State: WaitingOnPerson, EndReason: "interrupted" } ? null : new(s.Id, Failed: s.EndReason);
+    }
 
-    static Step HandedBack(Session s, Verb? held, SessionFact[] facts) =>
-        Write(s, [.. facts, new SessionFact.Closed(s.Id, HandBack(s))], Done,
+    static Step HandedBack(Session s, Verb? held, SessionFact[] facts, SessionFact.Closed? close = null) =>
+        close?.Failed is { } why ? Fail(s, held, why, before: facts) :
+        Write(s, [.. facts, close ?? new SessionFact.Closed(s.Id, s.Result)], Done,
             [.. Answered(held is Verb.Interrupt), new Do.Close(DropReports: !s.Resident), .. s.Resident ? [] : Release(s),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Array.Empty<Do>()]);
 
@@ -466,8 +475,8 @@ public static class Machine
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
     static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(), .. Answered(held is Verb.Stop && !s.HasChildren)];
 
-    static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null) => new(
-        [.. Closed(s, report, why), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
+    static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null, SessionFact[]? before = null) => new(
+        [.. before ?? [], .. Closed(s, report, why), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
         [new Do.Close(), .. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>

@@ -105,7 +105,6 @@ time for a long seed after a minute of handshake without holding a place indefin
   the session immediately, even during retry back-off. A pending result never crosses attempts.
   The starter reads the result by session id. A helper's result goes to its parent as input.
   An idle session can wait for the person, a question, an answer, a helper or a timer.
-  A helper that yields with nothing pending hands back its last text.
 
 ### The person's verbs
 Each request names the session as subject. The runtime answers `runtime.done@1` when carried out,
@@ -277,12 +276,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   resumable under the same parent, even if the stop withdrew a pending consumer open.
   During preparation its life reads the same inbox for a stop or the end of its parent.
   Either cancels the open. Items read during the wait keep their order.
-- **Yield.** Without an explicit `hand_back`, a helper that yields with no open question or
-  helper of its own and no waiting input closes with the turn's last completed text, empty
-  if it wrote none, just as a question is answered. A pending message offer waits for
-  confirmation or a miss. A helper has no person to prompt it and its parent has no door
-  to message or stop it. Waiting for a person would leave the parent's act open forever.
-  A deadline on `helper.start` would make the caller guess how long the work needs.
+- **Settlement.** Without an explicit `hand_back`, a helper waits for open questions,
+  helpers, doors, message offers and queued input. Check again when a door settles,
+  even on a late refusal. With nothing pending, a yield hands back the same text as a
+  question would. Any other work turn end fails the helper with the turn's reason unless
+  the person is interrupting it. Otherwise the parent's act could wait forever.
 - **Return.** The child's `session.closed` supplies the outcome. Its parent's life writes one
   `act.outcome` for the matching open act, with `re` pointing to that close. It settles the act
   and queues one `answer` entry together. The entry begins with `Helper <id>` on its own line,

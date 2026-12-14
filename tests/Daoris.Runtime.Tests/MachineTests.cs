@@ -98,6 +98,14 @@ public sealed class MachineTests
     [InlineData("Working", "providerFailed", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working helper", "turn ended", "Done", "turn.ended session.closed session.state / close listen")]
+    [InlineData("Working helper", "limited", "Failed", "turn.ended run.closed session.closed session.state / close release")]
+    [InlineData("Working helper", "overflow", "Failed", "turn.ended run.closed session.closed session.state / close release")]
+    [InlineData("Acting helper o-open", "providerFailed", "Failed", "turn.ended act.cutoff run.closed session.closed session.state / close release")]
+    [InlineData("Working helper holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
+    [InlineData("WaitingOnPerson helper interrupted", "lost", "WaitingOnPerson", "run.closed /")]
+    [InlineData("Working helper waiting", "limited", "Working", "turn.ended turn.started:2 / turn:2")]
+    [InlineData("WaitingOnPerson helper yielded a-open", "door refused", "Done", "act.outcome:refused session.closed session.state / close listen")]
+    [InlineData("WaitingOnPerson helper yielded a-open other-door", "door refused", "Done", "act.outcome:refused session.closed session.state / close listen")]
     [InlineData("Working helper waiting", "turn ended", "Working", "turn.ended turn.started:2 / turn:2")]
     [InlineData("Working helper asking", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working helper between", "fold ends at yield", "Done", "run.closed session.closed session.state /")]
@@ -159,9 +167,10 @@ public sealed class MachineTests
         if (words.Contains("offered") || happened is "say missed" or "second miss")
             session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
         if (words.Contains("asking")) session = session! with { Questions = session.Questions.Add(1, new("ready?", default, "builder", null)) };
-        if (happened is "fold ends at yield" or "offer taken after yield")
+        if (words.Contains("yielded") || happened is "fold ends at yield" or "offer taken after yield")
             session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "yielded"));
         if (happened == "offer taken after yield") session = Session.Fold(session, new SessionFact.Became("s", WaitingOnPerson));
+        if (words.Contains("interrupted")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "interrupted"));
         if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
@@ -217,6 +226,8 @@ public sealed class MachineTests
         var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn");
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
+        if (next == "Failed" && happened is "limited" or "providerFailed" or "overflow")
+            Assert.Equal(happened, Assert.Single(step.Written.OfType<SessionFact.Closed>()).Failed);
         Assert.Equal((next, written), (after?.State.ToString() ?? "none", $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim()));
         if (after is not null) Assert.Equal(Enumerable.Range(1, after.Entries.Count), after.Entries.Select(e => e.N));
     }
