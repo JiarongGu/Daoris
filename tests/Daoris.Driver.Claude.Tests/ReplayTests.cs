@@ -28,4 +28,12 @@ public sealed class ReplayTests
         var machine = await Play(Tape(In(last), Exit(17)), last, "unexpected");
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => machine.Live());
     }
+
+    [Fact]
+    public async Task One_placeholder_can_be_a_prefix_of_another()
+    {
+        var machine = await Play(Tape(User(), User(turn: 10)),
+            Codec.User(Session, Guid.NewGuid().ToString(), "go"), Codec.User(Session, Guid.NewGuid().ToString(), "go"));
+        Assert.False(machine.Live());
+    }
 }

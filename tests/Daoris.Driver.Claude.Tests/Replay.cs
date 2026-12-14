@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime;
@@ -129,7 +130,7 @@ sealed class Replay(Recording recording) : IMachine
         }
     }
 
-    string Expand(string wire) => ids.Aggregate(wire, (text, id) => text.Replace(id.Key, id.Value));
+    string Expand(string wire) => Regex.Replace(wire, @"\$[\w-]+", match => ids.GetValueOrDefault(match.Value, match.Value));
 
     void Check(Line line, string? actual)
     {
