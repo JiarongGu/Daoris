@@ -21,6 +21,15 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson", "park", "WaitingOnPerson", "/ close listen")]
     [InlineData("WaitingOnPerson", "old park", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson waiting", "park", "WaitingOnPerson", "/")]
+    [InlineData("WaitingOnPerson asking", "reply", "WaitingOnPerson", "session.answered / notify")]
+    [InlineData("Working asking", "reply", "Working", "session.answered /")]
+    [InlineData("Done", "reply", "Done", "/")]
+    [InlineData("Working", "reply", "Working", "/")]
+    [InlineData("WaitingOnPerson child", "returned", "WaitingOnPerson", "act.outcome:done / notify")]
+    [InlineData("Working child", "child failed", "Working", "act.outcome:refused /")]
+    [InlineData("Stopped cold holding-stop child", "returned", "Stopped", "act.outcome:done / release answer")]
+    [InlineData("Done", "returned", "Done", "/")]
+    [InlineData("Working a-open", "returned", "Working", "/")]
     [InlineData("Working", "say", "Working", "context.entry / answer")]
     [InlineData("Working", "say mid-turn", "Working", "context.entry>1 / say:1 answer")]
     [InlineData("WaitingOnPerson", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
@@ -143,6 +152,8 @@ public sealed class MachineTests
                 .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
+        if (words.Contains("child"))
+            session = session! with { Open = session.Open.Add(Intent.Act, new(6, Intent with { Door = Session.HelperStart }, "child")) };
         if (happened == "helper started")
             session = Session.Fold(session, Intent with { Door = Session.HelperStart, Input = """{"brief":"review"}""" });
         if (words.Contains("offered") || happened is "say missed" or "second miss")
@@ -163,6 +174,8 @@ public sealed class MachineTests
         {
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "wake" => new Input.Wake(),
+            "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
+            "returned" or "child failed" => new Input.Returned(Intent.Act, happened == "returned" ? new("child", "built") : new("child", Failed: "limited"), 8),
             "park" or "old park" => new Input.Park(1, happened == "park" ? 1 : 0),
             "interrupt" => new Verb.Interrupt(),
             "stop" => new Verb.Stop(),

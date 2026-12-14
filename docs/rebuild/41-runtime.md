@@ -205,7 +205,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   the open question and queues the entry as turn input, even when a turn is still running.
   The driver's entry starts with `Answer to <id>` on its own line, followed by the answer
   text, `kernel.timed_out`, `kernel.interrupted` or a refusal with its
-  reason. A deadline is a take-by time. Once taken, the lease governs the work (D26).
+  reason. Only an open question accepts a reply. A deadline is a take-by time. Once taken, the lease governs the work (D26).
 - **One read between turns.** An idle session with a consumer and no pending message offer
   or act other than a started helper keeps one `ReadAsync` outstanding except during the pause
   after returning work. It covers both the role's taking groups (note 39) and messages about that
@@ -284,7 +284,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   to message or stop it. Waiting for a person would leave the parent's act open forever.
   A deadline on `helper.start` would make the caller guess how long the work needs.
 - **Return.** The child's `session.closed` supplies the outcome. Its parent's life writes one
-  `act.outcome` for the original act, with `re` pointing to that close. It settles the act
+  `act.outcome` for the matching open act, with `re` pointing to that close. It settles the act
   and queues one `answer` entry together. The entry begins with `Helper <id>` on its own line,
   followed by the hand-back on success or the reason on failure, including a failed prepare.
   It follows the same input path as a question's answer. A busy parent takes it between turns.
