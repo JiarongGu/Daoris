@@ -102,6 +102,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson cold a-open other-door", "say", "Starting", "context.entry session.state / answer admit")]
     [InlineData("WaitingOnPerson cold a-open", "say", "WaitingOnPerson", "context.entry / answer")]
     [InlineData("WaitingOnPerson cold a-open waiting", "door refused", "Starting", "act.outcome:refused session.state / admit")]
+    [InlineData("WaitingOnPerson cold waiting", "helper started", "Starting", "session.requested session.state / start admit")]
     [InlineData("WaitingOnPerson cold a-open", "door refused", "WaitingOnPerson", "act.outcome:refused / release")]
     [InlineData("Working cold between", "fold ends at run close", "WaitingOnPerson", "session.state /")]
     [InlineData("Working second-run", "fault", "Working", "/")]
@@ -131,6 +132,8 @@ public sealed class MachineTests
                 .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
+        if (happened == "helper started")
+            session = Session.Fold(session, Intent with { Door = Session.HelperStart, Input = """{"brief":"review"}""" });
         if (words.Contains("offered") || happened is "say missed" or "second miss")
             session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
         if (words.Contains("asking")) session = session! with { Questions = session.Questions.Add(1, new("ready?", default, "builder", null)) };
@@ -167,6 +170,7 @@ public sealed class MachineTests
             "refused" => new Input.Published(Own.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
             "door refused" => new Input.Published(Intent.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
             "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null)),
+            "helper started" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s") { Text = "7" }), null, null, null)),
             _ => new Input.FromRun(1, happened switch
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),

@@ -230,6 +230,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   child's `session.requested` with the parent's session id and full `ActId` in `parent`.
   The same fact starts the child's fold and pairs the call with its immediate answer in the
   parent's window. The act stays open. The turn can continue, yield or park while the child runs.
+  If permission came after a forced interruption, the start also seeks admission for any
+  input that arrived while the parent was waiting.
 - **Prepare.** Configuration's prepare opens a consumer under configuration (note 39).
   Preparing the child there independently would make it a sibling and bypass its parent's
   level at the gate. Instead the child asks the parent's life for its current attempt.

@@ -324,7 +324,7 @@ public static class Machine
             var helper = Helper.Read(open.Intent.Input);
             var start = new SessionFact.Requested(text, s.Role, s.Place, helper.Brief, helper.Cast, new(s.Id, act));
             Do[] actions = [new Do.Start(text), .. s.Receives(act) ? [new Do.Result(act, end, text)] : Array.Empty<Do>()];
-            return Write(s, [start], Acted(Session.Fold(s, start)), actions);
+            return Settled(s, held, start, actions);
         }
         return Outcome(s, held, act, end, text, null, s.Receives(act) ? new Do.Result(act, end, text) : null,
             end == ActEnd.Done && open.Intent.Door == Session.Ask ? answer.Seq : null);
@@ -335,9 +335,14 @@ public static class Machine
     static Step Outcome(Session s, Verb? held, ActId act, ActEnd end, string text, int? tokens, Do? action = null, long? question = null)
     {
         var fact = new SessionFact.ActEnded(s.Id, act, end, Next(s, Entry.ActResult, text) with { Act = act, Tokens = tokens }, question);
-        var after = Session.Fold(s, fact);
         Do[] then = action is null ? [] : [action];
         if (question is { } id) then = [.. then, new Do.Ask(id)];
+        return Settled(s, held, fact, then);
+    }
+
+    static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then)
+    {
+        var after = Session.Fold(s, fact);
         if (!after.Turning && s.Result is null && after.Result is not null && s.State is not (Done or Failed))
             return HandedBack(after, held, [fact]);
         if (!after.Resident && after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
