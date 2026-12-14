@@ -86,7 +86,7 @@ public sealed class HelperTests
     }
 
     [Fact]
-    public async Task The_helper_serves_the_inherited_queue_and_its_result_waits_behind_a_running_parent_turn()
+    public async Task Only_direct_work_reaches_the_helper_and_its_result_waits_behind_a_running_parent_turn()
     {
         var settings = Settings.Replace("\"defaults\": {", """
             "queues": { "reviews": "work.review@1" }, "defaults": { "queues": { "reviews": true },
@@ -98,16 +98,29 @@ public sealed class HelperTests
         await rig.Call(Say, id, "more");
         await Ran(rig, id, 2);
         await Ran(rig, helper, 1);
-        child.Current.Report(new Report.TurnEnded("yielded"));
-        var work = rig.Call("work.review@1", body: "question");
+        var opened = Rig.Body((await rig.Until(Rig.Written(Opened, helper)))[^1]);
+        var role = rig.Call("work.review@1", body: "role");
+        await rig.Until(m => m.Message.Kind == "work.review@1");
+        child.Current.Report(new Report.TurnEnded("interrupted"));
+        await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
+        var work = rig.Window.CallAsync(new Message(WorkAsk, helper)
+        {
+            Request = true, Deadline = rig.Clock.Now + Rig.DirectLease, About = opened["consumer"]!.GetValue<long>(), Body = "question",
+        }).WaitAsync(Patience.Token);
         await Ran(rig, helper, 2);
         Assert.Equal("question", child.Turns.Last().Input.Text);
+        Assert.False(opened["serves"]!.GetValue<bool>());
         Finish(child, 2);
         Assert.Equal(WorkAnswer, (await work).Reply?.Message.Kind);
         await rig.Until(Rig.Written(ActOutcome, id));
         parent.Current.Report(new Report.TurnEnded("yielded"));
         await Ran(rig, id, 3);
         Assert.Equal(["build", "more", $"Helper {helper}\nreviewed"], parent.Turns.Select(t => t.Input.Text));
+        parent.Current.Report(new Report.TurnEnded("yielded"));
+        await Ran(rig, id, 4);
+        Assert.Equal("role", parent.Turns.Last().Input.Text);
+        parent.Current.Report(new Report.TurnEnded("yielded"));
+        Assert.Equal(WorkAnswer, (await role).Reply?.Message.Kind);
     }
 
     [Fact]

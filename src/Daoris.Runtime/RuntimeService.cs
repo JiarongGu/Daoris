@@ -577,7 +577,7 @@ public sealed class RuntimeService
             if (life.InHand?.Verb is Verb.Resume) await StepAsync(id, life, new Input.Unprepared("the open was stopped")).ConfigureAwait(false);
             return null;
         }
-        if (answer?.Made is { } consumer) return attempt!.Given with { Consumer = consumer };
+        if (answer?.Made is { } consumer) return attempt!.Given with { Consumer = consumer, Queues = attempt.Given.Queues.Clear() };
         await StepAsync(id, life, new Input.Unprepared(answer is null ? "the parent has no consumer" : Machine.Why(answer))).ConfigureAwait(false);
         return null;
     }
@@ -606,13 +606,6 @@ public sealed class RuntimeService
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };
-        if (parent is not null)
-            foreach (var name in given.Queues.Keys)
-            {
-                var group = $"queue/{name}";
-                await handle.SendAdmittedAsync(new Message(Kinds.GroupJoin, group) { Body = JsonSerializer.Serialize(new { group, consumer = given.Consumer }) })
-                    .ConfigureAwait(false);
-            }
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Machine.Agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }

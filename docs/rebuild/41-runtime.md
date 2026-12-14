@@ -233,8 +233,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   level at the gate. Instead the child asks the parent's life for its current attempt.
   The parent's handle calls `kernel.consumer.open` with `{"attrs":{"kind":"helper"}}`.
   The call returns the consumer id even when a person first has to allow it. The runtime
-  attaches that consumer, joins it to the inherited `queue/<name>` groups and uses the
-  parent's givens with the new consumer and chosen cast. It ends that consumer on release.
+  attaches that consumer and uses the parent's givens with the chosen cast and no queues.
+  A helper has its own brief and may use a cast the role never declared. It can answer a
+  direct question, but only the role's configured members take its work. The runtime ends
+  the helper's consumer on release.
   Configuration's standing allow passes each helper level. The gate judges every publish
   through the chain, including the door and the open itself. A restricted parent needs both
   allowed. No profile is copied onto the child. A change to the parent's rules reaches the
@@ -522,7 +524,7 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
 - **Tables** cover the pure state machine, assembly and opening without the bus.
 - **Bus tests** cover permissions, outcomes and recovery. They distinguish an act cut off on restart
   from an open helper and restart on either side of the child's close. They also exercise nested
-  closure, a held consumer open, an inherited queue, both question routes with different leases,
+  closure, a held consumer open, direct work for a helper alongside role work, both question routes with different leases,
   withdrawals, returns to the queue, reissue of open questions after restart, stale timers and failed parking closes.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
   Each decided class of the provider's own exercises both decisions. A refused act stays undone and
