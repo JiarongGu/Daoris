@@ -133,8 +133,8 @@ by their attributes.
   Configuration resolves the profile from the files in force. It selects the first enabled account for
   the provider outside the `except` list of names. A pin needs a provider and admits only its named account. With no eligible
   account prepare refuses with “no account ready” before opening anything. With no declaration for this
-  provider and no pin, the driver supplies its usual home. The account's environment wins over ordinary
-  settings. Explain shows the origins of those variables in the machine file.
+  provider and no pin, the driver supplies its usual home. An account variable overrides every spelling
+  of the same name that differs only in case. Explain gives the winning spelling and its machine file origin.
   Configuration registers the rule set if no live session carries that profile yet. It opens the session's
   consumer as its own child, one per attempt, living one run. Its attributes are `kind=agent`, `role`,
   `place` (the named scopes widest first, omitting the machine), `session`, `profile` (the profile hash)

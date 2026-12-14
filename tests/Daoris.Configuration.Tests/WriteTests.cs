@@ -41,8 +41,10 @@ public sealed class WriteTests
         Assert.Empty(rig.Opened());
     }
 
-    [Fact]
-    public async Task Explain_and_prepare_resolve_a_roles_pin_and_replace_each_limit_list_at_its_own_scope()
+    [Theory]
+    [InlineData("HOME")]
+    [InlineData("home")]
+    public async Task Explain_and_prepare_resolve_a_roles_pin_and_replace_each_limit_list_at_its_own_scope(string ordinary)
     {
         const string workspace = "settings/workspaces/w.json";
         const string next = """[{"provider":"q","model":"small","effort":"high","account":"b"},{"provider":"r"}]""";
@@ -51,7 +53,7 @@ public sealed class WriteTests
               "defaults": { "cast": { "provider": "p", "next": [{"provider":"old"}] }, "onLimit": ["stop"] } }
             """), (workspace, $$"""
             { "version": 1, "defaults": { "cast": { "next": {{next}} }, "onLimit": ["account"] },
-              "roles": { "builder": { "cast": { "account": "mine" }, "onLimit": ["agent","wait"], "env": { "HOME": "/ordinary" } } } }
+              "roles": { "builder": { "cast": { "account": "mine" }, "onLimit": ["agent","wait"], "env": { "{{ordinary}}": "/ordinary" } } } }
             """));
         const string at = "role=builder workspace=w";
         var explained = Given.FromBody((await rig.Served(Explain, at)).Body);
@@ -59,7 +61,9 @@ public sealed class WriteTests
         Assert.Equal(new Origin(workspace, "roles.builder.onLimit"), explained.Origins!["onLimit"]);
         Assert.Equal(new Origin(workspace, "defaults.cast.next"), explained.Origins["cast.next"]);
         Assert.Equal(new Origin(workspace, "roles.builder.cast.account"), explained.Origins["cast.account"]);
-        Assert.Equal("/mine", explained.Env["HOME"]);
+        Assert.Equal(KeyValuePair.Create("HOME", "/mine"), Assert.Single(explained.Env));
+        var origin = Assert.Single(explained.Origins, o => o.Key.StartsWith("env.", StringComparison.Ordinal));
+        Assert.Equal(KeyValuePair.Create("env.HOME", new Origin(Machine, "accounts.p[1].env.HOME")), origin);
         Assert.Equal(explained.GivenHash, prepared["givenHash"]!.GetValue<string>());
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(next), prepared["next"]));
         Assert.Equal("""["agent","wait"]""", prepared["onLimit"]!.ToJsonString());

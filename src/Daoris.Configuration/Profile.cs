@@ -110,8 +110,17 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         return live.Selected is { } selected ? profile.WithAccount(selected) : profile;
     }
 
-    Profile WithAccount(Account account) =>
-        this with { Selected = account, Cast = Cast with { Account = account.Name }, Env = Env.SetItems(account.Env) };
+    Profile WithAccount(Account account)
+    {
+        var names = account.Env.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var shadowed = Env.Keys.Where(names.Contains).ToArray();
+        return this with
+        {
+            Selected = account, Cast = Cast with { Account = account.Name },
+            Env = Env.RemoveRange(shadowed).SetItems(account.Env),
+            Origins = Origins.RemoveRange(shadowed.Select(key => $"env.{key}")),
+        };
+    }
 
     Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except)
     {
@@ -124,10 +133,11 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             var account = accounts[i];
             if (!account.Enabled || (Pinned && account.Name != Cast.Account) || except?.Contains(account.Name) == true) continue;
             var path = $"accounts.{provider}[{i}]";
-            var origins = Origins.ToBuilder();
+            var selected = WithAccount(account);
+            var origins = selected.Origins.ToBuilder();
             if (!Pinned) origins["cast.account"] = new(machine.Name, $"{path}.name");
             foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");
-            return WithAccount(account) with { Origins = origins.ToImmutable() };
+            return selected with { Origins = origins.ToImmutable() };
         }
         return Unavailable();
     }

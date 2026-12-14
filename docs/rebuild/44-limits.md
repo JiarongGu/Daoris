@@ -43,8 +43,8 @@ same choice. Only a new attempt walks the edited list.
 
 Configuration stamps `provider` and, where selected, `account` on the same consumer. An account
 is an attribute. The kernel interprets neither field. The given carries the selected cast and
-distinguishes a pin from an automatic choice. Apply the account environment after all ordinary
-environment settings. For [Claude](42-claude-driver.md) this makes the launch and transcript lookup
+distinguishes a pin from an automatic choice. Account variables override ordinary settings by
+name, ignoring case as the launch environment does. For [Claude](42-claude-driver.md) this makes the launch and transcript lookup
 use the same `CLAUDE_CONFIG_DIR`. The runtime uses the given as prepared. The run records its
 effective cast and `turn.ran` still records the driver's evidence of what ran.
 
