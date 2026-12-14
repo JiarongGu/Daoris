@@ -911,17 +911,29 @@ public sealed class WaitTests
         Assert.NotNull(call.Message.Key);
     }
 
-    [Fact]
-    public async Task A_stop_withdraws_a_resume_waiting_for_approval()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stop_withdraws_a_resume_waiting_for_approval_and_shutdown_preserves_the_take(bool shutdown)
     {
         var settings = Settings.Replace("\"doors\": {", """ "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" },""")
             .Replace("\"defaults\": {", """ "defaults": { "doors": { "resume": "ask" },""");
         await using var rig = await Rig.Open(settings, null, builder, reviewer);
         var (_, _, target) = await Reviewing(rig);
+        if (shutdown)
+        {
+            Limit(reviewer, rig.Clock.Now.AddHours(1));
+            await rig.Until(Rig.Written(Waiting, target));
+        }
         await using var again = await rig.Restart();
         var approval = await again.Asked();
         Assert.Equal(Kinds.TakeResume, Rig.Body(approval.Message)["kind"]!.GetValue<string>());
-        Assert.Equal(CarriedOut, (await again.Call(Stop, target)).Reply?.Message.Kind);
+        if (shutdown)
+        {
+            await again.Stop();
+            Assert.Single(again.Record(), Rig.Written(Opened, target).Invoke);
+        }
+        else Assert.Equal(CarriedOut, (await again.Call(Stop, target)).Reply?.Message.Kind);
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = approval.Ended.Register(() => ended.TrySetResult());
         await ended.Task.WaitAsync(Patience.Token);

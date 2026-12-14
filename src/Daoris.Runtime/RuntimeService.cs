@@ -551,6 +551,7 @@ public sealed partial class RuntimeService
         life.Given = given;
         life.Provider = Provider(given.Cast);
         life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, given, policy) : null;
+        life.Token.ThrowIfCancellationRequested();
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }
