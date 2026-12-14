@@ -13,6 +13,9 @@ sealed class Life : IDisposable
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
     readonly Queue<Asked> behind = [];
     readonly CancellationTokenSource stop;
+    readonly Lock gate = new();
+    CancellationTokenSource? preparing;
+    int stops;
 
     public Life(CancellationToken stopping, ImmutableArray<Do> first)
     {
@@ -53,12 +56,37 @@ sealed class Life : IDisposable
         Current = null;
     }
 
-    /// <summary>A verb for the session; false once its life has ended.</summary>
-    public bool Ask(Asked asked) => inbox.Writer.TryWrite(asked);
+    public bool Post(object item)
+    {
+        lock (gate)
+        {
+            if (!inbox.Writer.TryWrite(item)) return false;
+            if (item is Asked { Verb: Verb.Stop } or Input.ParentEnded)
+            {
+                stops++;
+                preparing?.Cancel();
+            }
+            return true;
+        }
+    }
 
-    public sealed class Lookup() : TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
+    // A stop can be waiting in the inbox before the consumer open reaches the gate.
+    public CancellationToken Preparing
+    {
+        get
+        {
+            lock (gate)
+            {
+                if (stops > 0) return new CancellationToken(true);
+                return (preparing ??= CancellationTokenSource.CreateLinkedTokenSource(Token)).Token;
+            }
+        }
+    }
 
-    public Task<long?> ConsumerAsync()
+    public sealed record Attempt(Handle Agent, Given Given);
+    public sealed class Lookup() : TaskCompletionSource<Attempt?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task<Attempt?> AttemptAsync()
     {
         var ready = new Lookup();
         if (!inbox.Writer.TryWrite(ready)) ready.SetResult(null);
@@ -129,7 +157,17 @@ sealed class Life : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    public void Hold(Asked asked) => InHand = asked;
+    public void Hold(Asked asked)
+    {
+        InHand = asked;
+        if (asked.Verb is Verb.Stop)
+            lock (gate)
+            {
+                stops--;
+                preparing?.Dispose();
+                preparing = null;
+            }
+    }
 
     /// <summary>The verb in hand, let go to be answered.</summary>
     public Asked? Answered()
@@ -193,6 +231,7 @@ sealed class Life : IDisposable
     {
         EndWork();
         foreach (var left in Left()) left.Renewal.Dispose();
+        lock (gate) preparing?.Dispose();
         stop.Dispose();
     }
 

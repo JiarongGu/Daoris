@@ -6,9 +6,9 @@ namespace Daoris.Runtime;
 /// <summary>A session waiting on input may still hold a run or be parked (note 41).</summary>
 public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, Done, Failed, Stopped }
 
-public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent);
+public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent, string? Child = null);
 
-/// <summary>A session as the fold of the facts written about it: its attempt and the consumer configuration opened for it, its role, its place and the cast
+/// <summary>A session as the fold of the facts written about it: its attempt and consumer, its role, its place and the cast
 /// its start asked, its state and why, whether a run of it is resident, each opening, its entries and those waiting as a turn's input,
 /// oldest first, its run, its turn and whether that turn is running, the acts it proposed that have no outcome yet, and the result it handed back.</summary>
 public sealed record Session(string Id)
@@ -16,7 +16,10 @@ public sealed record Session(string Id)
     /// <summary>The door by which a session ends, handing back its result.</summary>
     public const string HandBack = "hand_back";
     public const string Ask = "ask";
+    public const string HelperStart = "helper.start";
 
+    public Parent? Parent { get; init; }
+    internal Input.Returned? Returned { get; init; }
     public int Attempt { get; init; }
     public long Consumer { get; init; }
     internal bool Serves { get; init; }
@@ -39,10 +42,12 @@ public sealed record Session(string Id)
     public bool Turning { get; init; }
     internal int? TakenQuestion { get; init; }
     internal string LastText { get; init; } = "";
-    internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && Open.IsEmpty && Offered.IsEmpty;
+    internal bool Busy => Open.Values.Any(a => a.Child is null);
+    internal bool HasChildren => Open.Values.Any(a => a.Child is not null);
+    internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && Offered.IsEmpty;
     internal bool Parkable => Idle && Resident && Waiting.IsEmpty;
     internal bool Listening => State == SessionState.WaitingOnPerson && Waiting.IsEmpty;
-    internal bool NeedsConsumer => Serves || !Questions.IsEmpty;
+    internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren;
     internal Report.Ran? Ran { get; init; }
     internal Report.Fill? Live { get; init; }
     internal ImmutableList<string> Fragments { get; init; } = [];
@@ -63,8 +68,10 @@ public sealed record Session(string Id)
     {
         (null, SessionFact.Requested r) => new Session(r.Session)
         {
-            Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief,
+            Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief, Parent = r.Parent,
         },
+        ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
+            s.Settled(parent.Act, new(s.Entries.Count + 1, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = null, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
@@ -81,11 +88,16 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Used or SessionFact.Limited or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
+        ({ } s, SessionFact.ActEnded { Result.Kind: Entry.Answer } o) => s.Enter(o.Result) with { Open = s.Open.Remove(o.Act) },
         ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End, o.Question),
         ({ } s, SessionFact.Answered a) => s.Enter(a.Input) with { Questions = s.Questions.Remove(a.Question) },
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
-        ({ } s, SessionFact.Closed c) => s with { Result = c.Result, PendingBrief = null, PendingFailure = null, Questions = s.Questions.Clear() },
+        ({ } s, SessionFact.Closed c) => s with
+        {
+            Result = c.Result, PendingBrief = null, PendingFailure = null, Questions = s.Questions.Clear(),
+            Returned = s.Parent is { } parent ? new(parent.Act, c, seq) : null,
+        },
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
         {
             Resident = false, Run = c.Run, PendingFailure = c.Failed ?? s.PendingFailure, Live = null,
@@ -182,14 +194,14 @@ public sealed record Session(string Id)
 
     internal bool Receives(ActId act) => State != SessionState.Stopped && Resident && Turning && act.Run == Run && act.Turn == Turn;
 
-    Session Settled(ActId act, Entry entry, ActEnd? end, long? question = null)
+    Session Settled(ActId act, Entry entry, ActEnd? end, long? question = null, string? child = null)
     {
         var intent = Open[act].Intent;
         var call = new Call(intent.Class, intent.Door, intent.Input, end);
         var offered = intent.Door is not null && Receives(act);
         return Enter(entry with { Act = act, Call = call }) with
         {
-            Open = Open.Remove(act),
+            Open = child is null ? Open.Remove(act) : Open.SetItem(act, Open[act] with { Child = child }),
             Questions = question is { } id ? Questions.Add(id, Question.Read(intent.Input)) : Questions,
             BeforeDoor = BeforeDoor ?? (offered ? BeforeGap ?? Delivered : null),
             BeforeGap = BeforeGap ?? (end is null || intent.Door is not null && !offered ? Delivered : null),

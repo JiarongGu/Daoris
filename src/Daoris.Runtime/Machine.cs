@@ -35,6 +35,8 @@ public abstract record Input
     public sealed record Withdrawn : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
     public sealed record Reply(long Question, string End, string Text) : Input;
+    public sealed record Returned(ActId Act, SessionFact.Closed Close, long Seq) : Input;
+    public sealed record ParentEnded : Input;
 }
 
 /// <summary>What a step has the runtime carry out, in its order: prepare an attempt as the fold names it, ask for its place for a run, open the run, start a
@@ -51,6 +53,7 @@ public abstract record Do
     public sealed record Interrupt(int Running) : Do;
     public sealed record Publish(ActId Act) : Do;
     public sealed record Ask(long Question) : Do;
+    public sealed record Start(string Child) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close(bool DropReports = true) : Do;
@@ -99,6 +102,11 @@ public static class Machine
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
         ({ } at, Input.Reply r) => Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
             Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))), attached),
+        ({ } at, Input.Returned r) => Then(at, held, new SessionFact.ActEnded(at.Id, r.Act,
+            r.Close.Failed is null ? ActEnd.Done : ActEnd.Refused,
+            Next(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act }), attached),
+        ({ State: Done or Failed }, Input.ParentEnded) => Nothing,
+        ({ } at, Input.ParentEnded) => Fail(at, held, $"parent session {at.Parent!.Session} ended or stopped"),
         ({ State: Done } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
         ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),
         ({ State: Failed }, _) => Nothing,
@@ -194,8 +202,9 @@ public static class Machine
             (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
             (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
+            (Stopped or Done or Failed, SessionFact.ActEnded) when !s.Resident => new([fact], [.. Release(after, held)]),
             (Stopped, _) => new([fact], []),
-            (WaitingOnPerson, SessionFact.Entered { Entry.Kind: Entry.Message } or SessionFact.Answered) when s.Resident || attached && s.Idle =>
+            (WaitingOnPerson, SessionFact.Entered { Entry.Kind: Entry.Message } or SessionFact.Answered or SessionFact.ActEnded) when s.Resident || attached && s.Idle =>
                 new([fact], [new Do.Notify(), .. Answered(held is Verb.Say)]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new([fact], [new Do.Answer()]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident => DoorOpen(s)
@@ -310,6 +319,14 @@ public static class Machine
         }
         var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
+        if (end == ActEnd.Done && open.Intent.Door == Session.HelperStart)
+        {
+            if (s.State is Stopped or Done or Failed) return Outcome(s, held, act, ActEnd.Refused, "the parent has stopped or ended", null);
+            var helper = Helper.Read(open.Intent.Input);
+            var start = new SessionFact.Requested(text, s.Role, s.Place, helper.Brief, helper.Cast, new(s.Id, act));
+            Do[] actions = [new Do.Start(text), .. s.Receives(act) ? [new Do.Result(act, end, text)] : Array.Empty<Do>()];
+            return Write(s, [start], Acted(Session.Fold(s, start)), actions);
+        }
         return Outcome(s, held, act, end, text, null, s.Receives(act) ? new Do.Result(act, end, text) : null,
             end == ActEnd.Done && open.Intent.Door == Session.Ask ? answer.Seq : null);
     }
@@ -339,8 +356,8 @@ public static class Machine
     /// <summary>The state an act's intent or outcome leaves: working, an act open, is acting, and acting, none open, working; any other state stays.</summary>
     static SessionState Acted(Session after) => after.State switch
     {
-        Working when !after.Open.IsEmpty => Acting,
-        Acting when after.Open.IsEmpty => Working,
+        Working when after.Busy => Acting,
+        Acting when !after.Busy => Working,
         var same => same,
     };
 
@@ -373,7 +390,7 @@ public static class Machine
         foreach (var open in s.Open.Values.OrderBy(i => i.Seq))
         {
             var act = open.Intent.Act;
-            if ((doors || open.Intent.Door is null) && (turn is null || (act.Run, act.Turn) == (turn.Run, turn.Turn)))
+            if (open.Child is null && (doors || open.Intent.Door is null) && (turn is null || (act.Run, act.Turn) == (turn.Run, turn.Turn)))
                 yield return Cut(s, act, offset++);
         }
     }
@@ -383,7 +400,7 @@ public static class Machine
     static bool HandingBack(Session s) => s.Open.Values.Any(i => i.Intent.Door == Session.HandBack);
 
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
-    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(), .. Answered(held is Verb.Stop)];
+    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(), .. Answered(held is Verb.Stop && !s.HasChildren)];
 
     static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null) => new(
         [.. Closed(s, report, why), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],

@@ -23,9 +23,9 @@ public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.Wh
 
 /// <summary>The runtime on the bus (note 41), a charter member. At its start it joins its taking group, then folds the record before taking requests.
 /// Then it serves `session.start`, each session living beside its loop, hands each of the person's verbs to its session's life, and
-/// serves `hand_back` and `ask`. A session's life reads what comes to it in order, gives each to the machine, writes the facts the machine
-/// names, folding each into the table as it writes, and carries out its actions: preparing each attempt with configuration, the run of its cast's
-/// provider's driver, and acts published through the consumer configuration opened for the attempt, whose answers it reads as they come, beside the verbs.
+/// serves `hand_back`, `ask` and `helper.start`. A session's life reads what comes to it in order, gives each to the machine, writes the facts the machine
+/// names, folding each into the table as it writes, and carries out its actions: preparing each attempt with configuration or its parent, the run of its cast's
+/// provider's driver, and acts published through the attempt's consumer, whose answers it reads as they come, beside the verbs.
 /// </summary>
 public sealed class RuntimeService
 {
@@ -63,11 +63,11 @@ public sealed class RuntimeService
     /// <summary>The door `hand_back`'s request, its body the result.</summary>
     public static readonly string HandBack = Act(Session.HandBack);
     public static readonly string Ask = Act(Session.Ask);
+    public static readonly string HelperStart = Act(Session.HelperStart);
 
     /// <summary>Every request note 41 has the runtime take, named now, since a group's kinds never change under its name; never `session.*`, which would take
     /// the runtime's own facts.</summary>
-    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", Context, "runtime.drain@1", HandBack, Ask,
-        Act("helper.start")];
+    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", Context, "runtime.drain@1", HandBack, Ask, HelperStart];
 
     readonly Handle handle;
     readonly ILease results;
@@ -142,14 +142,28 @@ public sealed class RuntimeService
             Fold(fact, read.Message.Seq);
             last[fact.Session] = fact;
         }
-        var recovered = new List<(string Id, ImmutableArray<Do> Then)>();
-        foreach (var s in table.Values.OrderBy(s => s.QueuedAt))
+        var recovered = new List<(string Id, ImmutableArray<Do> Actions)>();
+        // First requests put parents before children. Finish the tree before reserving places in queue order.
+        foreach (var (id, fact) in last)
         {
-            var step = Machine.On(s, null, last[s.Id]);
+            var step = Machine.On(table[id], null, fact);
             await WriteAsync(step, null).ConfigureAwait(false);
-            if (table[s.Id].State is not (SessionState.Done or SessionState.Failed)) recovered.Add((s.Id, step.Then));
+            var s = table[id];
+            if (s.State is SessionState.Done or SessionState.Failed) continue;
+            if (s.Parent is { } parent && table[parent.Session].State is SessionState.Stopped or SessionState.Done or SessionState.Failed)
+                await WriteAsync(Machine.On(s, null, new Input.ParentEnded()), null).ConfigureAwait(false);
+            else recovered.Add((id, step.Then));
         }
-        foreach (var (id, actions) in recovered)
+        var returns = from session in table.Values
+                      from act in session.Open.Values
+                      where act.Child is not null
+                      let result = table[act.Child!].Returned
+                      where result is not null
+                      orderby result.Seq
+                      select (session.Id, Result: result);
+        foreach (var (id, result) in returns)
+            await WriteAsync(Machine.On(table[id], null, result), result.Seq).ConfigureAwait(false);
+        foreach (var (id, actions) in recovered.OrderBy(pair => table[pair.Id].QueuedAt))
         {
             var life = living[id] = new Life(stop.Token, actions);
             if (!table[id].Listening && actions.Any(action => action is Do.Prepare)) admission.Reserve(life);
@@ -165,7 +179,8 @@ public sealed class RuntimeService
         Task? ending = null;
         try
         {
-            foreach (var (id, life) in living) Begin(id, life);
+            lock (gate)
+                foreach (var (id, life) in living) Begin(id, life);
             while (ending is not { IsCompleted: true })
             {
                 var next = handle.ReadAsync();
@@ -188,7 +203,7 @@ public sealed class RuntimeService
                         : ending is not null ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
                         : m.Kind == Start ? StartAsync(read)
                         : m.Kind == Context ? handle.Acknowledge(read.Receipt, ContextOf(m))
-                        : m.Kind == HandBack || m.Kind == Ask ? DoorAsync(read)
+                        : m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart ? DoorAsync(read)
                         : VerbOf(m) is { } verb ? AskAsync(read, verb)
                         : handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet"))).ConfigureAwait(false);
                 }
@@ -208,7 +223,9 @@ public sealed class RuntimeService
         try
         {
             await stop.CancelAsync().ConfigureAwait(false);
-            await Task.WhenAll(living.Values.Select(l => l.Ended)).ConfigureAwait(false);
+            Task[] tasks;
+            lock (gate) tasks = [.. living.Values.Select(l => l.Ended)];
+            await Task.WhenAll(tasks).ConfigureAwait(false);
         }
         finally
         {
@@ -234,13 +251,22 @@ public sealed class RuntimeService
             await WriteAsync(Machine.On(Table()[id], null, new Input.Failed($"its start was not answered: {answered.Reason}")), null).ConfigureAwait(false);
             return;
         }
-        foreach (var (ended, gone) in living.Where(l => l.Value.Ended.IsCompleted).ToList())
+        StartLife(id, step.Then);
+    }
+
+    void StartLife(string id, ImmutableArray<Do> actions)
+    {
+        lock (gate)
         {
-            living.TryRemove(ended, out _);
-            gone.Dispose();
+            if (stop.IsCancellationRequested) return;
+            foreach (var (ended, gone) in living.Where(l => l.Value.Ended.IsCompleted).ToList())
+            {
+                living.TryRemove(ended, out _);
+                gone.Dispose();
+            }
+            var life = living[id] = new Life(stop.Token, actions);
+            Begin(id, life);
         }
-        var life = living[id] = new Life(stop.Token, step.Then);
-        Begin(id, life);
     }
 
     void Begin(string id, Life life) => life.Ended = Task.Run(() => LiveAsync(id, life));
@@ -253,7 +279,7 @@ public sealed class RuntimeService
     Task AskAsync(Read read, Verb verb)
     {
         var asked = new Asked(read, verb, Renewing(handle, read, leases.Runtime));
-        return living.TryGetValue(read.Message.Message.Subject, out var life) && life.Ask(asked) ? Task.CompletedTask : Refuse(asked);
+        return living.TryGetValue(read.Message.Message.Subject, out var life) && life.Post(asked) ? Task.CompletedTask : Refuse(asked);
     }
 
     /// <summary>A verb no life will carry out, refused as the machine says its session's state gives.</summary>
@@ -265,13 +291,17 @@ public sealed class RuntimeService
     {
         var m = read.Message.Message;
         var known = read.Message.From is { } from && Table().Values.Any(s => s.Consumer == from);
-        if (known && m.Kind == Ask)
+        if (known)
         {
-            try { Question.Read(m.Body); }
+            try
+            {
+                if (m.Kind == Ask) Question.Read(m.Body);
+                if (m.Kind == HelperStart) Helper.Read(m.Body);
+            }
             catch (JsonException error) { return handle.Acknowledge(read.Receipt, Refusal(m, error.Message)); }
         }
-        var result = m.Kind == Ask ? read.Message.Seq.ToString(CultureInfo.InvariantCulture) : "handed back";
-        var why = m.Kind == Ask ? "the question has no session" : "only a session the runtime holds hands back";
+        var result = m.Kind == HandBack ? "handed back" : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
+        var why = m.Kind == HandBack ? "only a session the runtime holds hands back" : "the request has no session";
         return handle.Acknowledge(read.Receipt, known ? new Message(Done, m.Subject) { Text = result } : Refusal(m, why));
     }
 
@@ -281,7 +311,7 @@ public sealed class RuntimeService
     {
         try
         {
-            while (Table()[id].State is not (SessionState.Done or SessionState.Failed) || life.Agent is not null)
+            while (Table()[id] is not { State: SessionState.Done or SessionState.Failed, HasChildren: false } || life.Agent is not null)
             {
                 var item = await life.Next().ConfigureAwait(false);
                 try
@@ -335,7 +365,7 @@ public sealed class RuntimeService
             {
                 if (life.Agent is null && s.Listening) await PrepareAsync(id, life, Machine.Prepare(s)).ConfigureAwait(false);
             }
-            finally { ready.TrySetResult(life.Agent?.Consumer); }
+            finally { ready.TrySetResult(life.Agent is { } agent ? new(agent, life.Given!) : null); }
             return;
         }
         if (item is Asked asked) life.Hold(asked);
@@ -348,7 +378,12 @@ public sealed class RuntimeService
         if (input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened } && life.Work is { Ended.IsCancellationRequested: true })
             input = new Input.Withdrawn();
         var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null);
-        await WriteAsync(step, item is Input.Published published ? published.Answer.Seq : null).ConfigureAwait(false);
+        await WriteAsync(step, item switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null }).ConfigureAwait(false);
+        if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed }))
+            foreach (var act in s.Open.Values)
+                if (act.Child is { } child && living.TryGetValue(child, out var helper)) helper.Post(new Input.ParentEnded());
+        if (s.Parent is { } parent && (s.Returned is null || s.HasChildren) && Table()[id] is { Returned: { } result, HasChildren: false })
+            living[parent.Session].Post(result);
         var ended = step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (life.Work is { } work && (ended is not null || input is Input.Withdrawn
             || input is Verb.Stop && !s.Turning && work.Message.Message.About is null))
@@ -442,6 +477,9 @@ public sealed class RuntimeService
             case Do.Prepare p:
                 await PrepareAsync(id, life, p).ConfigureAwait(false);
                 break;
+            case Do.Start start:
+                StartLife(start.Child, [Machine.Prepare(Table()[start.Child])]);
+                break;
             case Do.Admit:
                 await AdmitAsync(id, life).ConfigureAwait(false);
                 break;
@@ -512,7 +550,8 @@ public sealed class RuntimeService
                 }
                 life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);
-                await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
+                if (Table()[id].Parent is null) await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
+                else await EndHelperAsync(id, releasing.Consumer).ConfigureAwait(false);
                 break;
             case Do.Answer or Do.Refuse:
                 if (life.Answered() is { } asked) await Reply(asked, (action as Do.Refuse)?.Why).ConfigureAwait(false);
@@ -520,22 +559,60 @@ public sealed class RuntimeService
         }
     }
 
-    /// <summary>An attempt prepared by configuration, as the action names its role, its place and the cast asked; prepared, its consumer is attached and the
-    /// cast in force kept, the start's where it asked one and the settings' otherwise; either way the machine is told.</summary>
+    Task<Sent> EndHelperAsync(string id, long consumer) =>
+        handle.SendAsync(new Message(Kinds.ConsumerEnd, id) { Body = JsonSerializer.Serialize(new { consumer }) });
+
+    async Task<Given?> PrepareHelperAsync(string id, Life life, Parent parent)
+    {
+        var opening = life.Preparing;
+        Life.Attempt? attempt = null;
+        try { attempt = await living[parent.Session].AttemptAsync().WaitAsync(leases.Runtime, clock, opening).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (opening.IsCancellationRequested) { }
+        var open = new Message(Kinds.ConsumerOpen, id) { Body = """{"attrs":{"kind":"helper"}}""" };
+        var answer = attempt is null || opening.IsCancellationRequested ? null : await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
+        life.Token.ThrowIfCancellationRequested();
+        if (opening.IsCancellationRequested)
+        {
+            if (answer?.Made is { } late) await EndHelperAsync(id, late).ConfigureAwait(false);
+            if (life.InHand?.Verb is Verb.Resume) await StepAsync(id, life, new Input.Unprepared("the open was stopped")).ConfigureAwait(false);
+            return null;
+        }
+        if (answer?.Made is { } consumer) return attempt!.Given with { Consumer = consumer };
+        await StepAsync(id, life, new Input.Unprepared(answer is null ? "the parent has no consumer" : Machine.Why(answer))).ConfigureAwait(false);
+        return null;
+    }
+
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
     {
-        var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token).ConfigureAwait(false);
-        if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
+        Given? given;
+        var parent = Table()[id].Parent;
+        if (parent is not null)
         {
-            if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
-            await StepAsync(id, life, new Input.Unprepared(prepared.Reply?.Message.Text ?? Machine.Why(prepared))).ConfigureAwait(false);
-            return;
+            given = await PrepareHelperAsync(id, life, parent).ConfigureAwait(false);
+            if (given is null) return;
         }
-        var given = Given.FromBody(reply.Body);
+        else
+        {
+            var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token).ConfigureAwait(false);
+            if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
+            {
+                if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
+                await StepAsync(id, life, new Input.Unprepared(prepared.Reply?.Message.Text ?? Machine.Why(prepared))).ConfigureAwait(false);
+                return;
+            }
+            given = Given.FromBody(reply.Body);
+        }
         life.Machine = new RunMachine(attach(given.Consumer!.Value), handle.Consumer, detached.Token, clock, leases.Runtime);
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };
+        if (parent is not null)
+            foreach (var name in given.Queues.Keys)
+            {
+                var group = $"queue/{name}";
+                await handle.SendAdmittedAsync(new Message(Kinds.GroupJoin, group) { Body = JsonSerializer.Serialize(new { group, consumer = given.Consumer }) })
+                    .ConfigureAwait(false);
+            }
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, life.Machine.Agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }
@@ -560,8 +637,12 @@ public sealed class RuntimeService
         ? new Message(Act(door), open.Intent.Session) { Request = true, Deadline = clock.GetUtcNow() + leases.Runtime, Re = open.Seq, Body = open.Intent.Input }
         : new Message(Own(open.Intent.Class), open.Intent.Session) { Re = open.Seq, Body = open.Intent.Input };
 
-    void Fold(SessionFact fact, long seq) =>
+    void Fold(SessionFact fact, long seq)
+    {
+        if (fact is SessionFact.Requested { Parent: { } parent })
+            table = table.SetItem(parent.Session, Session.Fold(table[parent.Session], fact, seq));
         table = table.SetItem(fact.Session, Session.Fold(table.GetValueOrDefault(fact.Session), fact, seq));
+    }
 
     ImmutableDictionary<string, Session> Table()
     {

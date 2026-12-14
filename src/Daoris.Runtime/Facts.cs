@@ -14,8 +14,8 @@ public enum Opening { Cold, Warm, Refused }
 public abstract record SessionFact(string Session)
 {
     /// <summary>What the start asked, written before its answer so the first prepare can be made after a restart.</summary>
-    public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked) : SessionFact(Session);
-    /// <summary>The session opened at an attempt, with the consumer configuration opened for it.</summary>
+    public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked, Parent? Parent = null) : SessionFact(Session);
+    /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session);
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null) : SessionFact(Session);

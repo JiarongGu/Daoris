@@ -50,7 +50,7 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
         else
         {
             if (target is null) return End(Kinds.Interrupted);
-            try { about = await target.ConsumerAsync().WaitAsync(left, clock, ct).ConfigureAwait(false); }
+            try { about = (await target.AttemptAsync().WaitAsync(left, clock, ct).ConfigureAwait(false))?.Agent.Consumer; }
             catch (TimeoutException) { return End(Kinds.TimedOut); }
             if (about is null) return End(Kinds.Interrupted);
         }

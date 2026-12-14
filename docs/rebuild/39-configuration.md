@@ -7,9 +7,10 @@ from a purpose brief by two designers of different families, the stronger asked 
 
 ## Actors
 An actor is whoever acts through Daoris. What enters through the window is root,
-judged once at that entry (the surface's), and holds every act. An agent has no window entry: it acts through its
-driver as a consumer configuration opens, with attributes (`kind`, `role`, `place`, `session`, `provider`,
-`profile`), and may do what the rules compiled from the settings allow. An agent a person lets operate the machine
+judged once at that entry (the surface's), and holds every act. An agent has no window entry. It acts through its
+driver as a consumer and may do what the rules compiled from the settings allow. Configuration opens a top-level
+session's consumer with attributes (`kind`, `role`, `place`, `session`, `provider`, `profile`).
+Each session opens its own helpers under that level. An agent a person lets operate the machine
 itself holds what root gave it: root granting another root, nothing for Daoris to judge. The kernel and Hal have no
 actors: a consumer there is an id and its attributes, and Daoris's own services are the charter's members, given
 by their attributes.
@@ -18,9 +19,10 @@ by their attributes.
 - **One service.** A charter member, configuration's consumer, reads the kinds it serves through a group of its own,
   `config` (note 40): `config.session.*`, `config.write@1` and `config.explain@1`, all declared at slice 4, since a
   group's kinds never change under its name (the sessions' served from slice 4, write and explain from slice 8); never
-  `config.*`, which would match what configuration itself sends (`config.loaded@1`, `config.ask@1`). It opens every session's consumer, sets its attributes, registers the
-  rules its settings compile to, and joins each session to the queues its role serves. The runtime asks it for a session;
-  nothing else reads the settings.
+  `config.*`, which would match what configuration itself sends (`config.loaded@1`, `config.ask@1`). For each
+  attempt it prepares, configuration opens the consumer, sets its attributes, registers the rules its settings
+  compile to and joins the consumer to the queues its role serves. The runtime prepares helpers from their
+  parent's givens (note 41). Only configuration reads the settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
   role, each key's origin), the compiler (a profile into one rule set), the charter (fixed) and the sessions' plans
   are functions with no bus, tested alone. A plan (`Plans`) says, from the sessions' state (the attempts live, the sets
