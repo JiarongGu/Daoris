@@ -79,7 +79,9 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   - [The runtime](41-runtime.md#settled-with-evidence-asked-of-fable-once) uses a single member
     for replay. A second declaration would repeat history for the first member.
 - `kernel.group.join {group, consumer}` and `kernel.group.leave {group, consumer}`: the one acting and the one joined
-  may differ. Leaving stops new takes from the group; takes already held stay the taker's to acknowledge.
+  may differ. Leaving stops new takes from the group. Takes already held stay the taker's to acknowledge.
+  When the last member leaves a watch or ends, the kernel drops its unread rows and keeps the cursor.
+  The next member can catch up from the record, so the kernel queues nothing for an empty watch.
 - `kernel.take.resume {group, seq}` claims a take held at open. Omit the group for direct work.
   The new receipt is in `Made`. A call also gets the original reading in `Answer.Resumed` with
   the same position and attempt, a fresh lease and a new token on the calling handle.
@@ -298,9 +300,9 @@ for the patrolling agents to come.
   the take, the answer). The last commit replaces the open request with its ending. A broadcast read by one group is two rows in one
   commit, and its take and its acknowledgement a commit each, which group commit shares under load.
 - **Memory** holds the groups and their members, each group's waiting read positions, each consumer's unread messages,
-  the rules, the open requests and the live objects. The clock keeps nothing of its own. The open rebuilds the
-  readings with stored cursors from the admitted broadcasts after the lowest such cursor. After a batch declares
-  watches from the start, the loop rebuilds just those readings from the admitted broadcasts of their kinds.
+  the rules, the open requests and the live objects. The clock keeps nothing of its own. The open rebuilds
+  taking groups from the admitted broadcasts after the lowest taking cursor. After a batch adds a watch's
+  first member or resets an active watch, the loop rebuilds its reading from matching broadcasts past its cursor.
 
 ## What stays from D20
 - The gate's rules and levels: every level of the appender's chain judged by the same rules; a deny anywhere wins; a

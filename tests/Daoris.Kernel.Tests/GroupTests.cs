@@ -46,6 +46,28 @@ public sealed class GroupTests
         Assert.Equal(next, b.Read(b.Tester)?.Seq);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_empty_watch_keeps_its_cursor_without_queuing_broadcasts(bool fromStart)
+    {
+        var b = new Bench(asks: false);
+        if (fromStart) b.Send(b.Tester, FromStart());
+        else b.Group("history", ["work.*"], watches: true);
+        var reader = b.Start();
+        b.Join("history", reader);
+        long Send() => b.Send(b.Tester, Broadcast("work.part@1")).Seq;
+        Assert.Equal(Send(), b.Read(reader)?.Seq);
+        var pending = Send();
+        if (fromStart) b.Send(b.Tester, Verb(Kinds.GroupLeave, new { group = "history", consumer = reader }));
+        else b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = reader }));
+        var missed = Send();
+        Assert.Empty(b.Waiting("history"));
+
+        b.Join("history", b.Tester);
+        Assert.Equal([pending, missed], b.Waiting("history"));
+    }
+
     [Fact]
     public async Task A_reader_restarting_in_the_same_kernel_reads_from_the_start_at_each_declaration()
     {

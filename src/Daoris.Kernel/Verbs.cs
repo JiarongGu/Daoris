@@ -78,7 +78,7 @@ public static partial class Core
                 || r.Maker == gone && (reason is not null || !r.Keyed)).OrderBy(r => r.Seq).ToList())
                 Close(s, x, r.Seq, now);
             s.Readings = s.Readings.Remove(new Reading(null, gone));
-            s.Joined = s.Joined.Remove(gone);
+            foreach (var group in s.Joined.GetValueOrDefault(gone) ?? []) Leave(s, gone, group);
             foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == gone).OrderBy(w => w.Seq))
                 EndWait(s, x, waiting, Kinds.Ended, now, "its sender ended");
             if (reason is not null)
@@ -174,7 +174,7 @@ public static partial class Core
         var group = new Group(name, reads, watches, fromStart, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value),
             startAtCommit, fromStart ? 0 : was?.Cursor ?? s.LastPos);
         s.Put(x, group);
-        if (fromStart) s.Replaying = s.Replaying.Add(name);
+        if (fromStart && s.HasMember(name)) s.Replaying = s.Replaying.Add(name);
         return (fromStart ? s.LastPos : null, null);
     }
 
@@ -184,9 +184,23 @@ public static partial class Core
     {
         if (Text(b, "group") is not { } name || !s.Groups.ContainsKey(name)) return (null, "a join or a leave names a group there is");
         if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, "only a live consumer joins or leaves a group");
-        var mine = s.Joined.GetValueOrDefault(id) ?? [];
-        s.Joined = s.Joined.SetItem(id, joins ? mine.Add(name) : mine.Remove(name));
+        if (joins)
+        {
+            if (s.Groups[name].Watches && !s.HasMember(name)) s.Replaying = s.Replaying.Add(name);
+            s.Joined = s.Joined.SetItem(id, (s.Joined.GetValueOrDefault(id) ?? []).Add(name));
+        }
+        else Leave(s, id, name);
         return (null, null);
+    }
+
+    static void Leave(State s, long id, string name)
+    {
+        if (!s.Joined.TryGetValue(id, out var mine)) return;
+        var left = mine.Remove(name);
+        s.Joined = left.IsEmpty ? s.Joined.Remove(id) : s.Joined.SetItem(id, left);
+        if (!s.Groups[name].Watches || s.HasMember(name)) return;
+        s.Readings = s.Readings.Remove(new(name));
+        s.Replaying = s.Replaying.Remove(name);
     }
 
     /// <summary>A sender withdraws what it left waiting (a request it asked, taken or not, a message held by its ask, a timer) and is told it ended, which ends

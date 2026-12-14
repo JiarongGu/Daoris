@@ -86,7 +86,7 @@ public sealed class State
             Conditions = new(l.Conditions), Groups = l.Groups.ToImmutableDictionary(g => g.Name, StringComparer.Ordinal),
             Consumers = l.Consumers.ToImmutableDictionary(a => a.Id), Requests = l.Requests.ToImmutableDictionary(r => r.Seq),
         };
-        s.Restore([.. l.Groups.Where(g => !g.FromStart)], l.Admitted, l.Rows);
+        s.Restore([.. l.Groups.Where(g => !g.Watches)], l.Admitted, l.Rows);
         s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
         foreach (var (w, approved) in l.Waiting)
@@ -103,7 +103,7 @@ public sealed class State
     {
         foreach (var group in groups)
         {
-            var matching = group.FromStart && groups.Count == 1
+            var matching = group.Watches && groups.Count == 1
                 ? admitted
                 : admitted.Where(a => a.Pos > group.Cursor && group.Reads(a.Kind));
             var fresh = matching.Select(a => (a.Pos, Row: new Row(a.Seq)));
@@ -123,6 +123,8 @@ public sealed class State
     }
 
     internal bool Live(long id) => Consumers.TryGetValue(id, out var a) && a.Ended is null;
+
+    internal bool HasMember(string group) => Joined.Values.Any(names => names.Contains(group));
 
     /// <summary>The taking groups that read a kind.</summary>
     internal IEnumerable<Group> Taking(string kind) => Groups.Values.Where(g => !g.Watches && g.Reads(kind));
@@ -462,7 +464,8 @@ public static partial class Core
         Forget(s, st.Seq);
         if (beside && Ambiguous(s, m)) return Fact(x, st.Seq, now, "ambiguous", Verdict.Denied, by, reason: OneReader);
         if (Kinds.Verbs.Contains(m.Kind)) return Verb(s, x, st, by, now, outcome);
-        Reading[] readers = m.About is { } about ? s.Live(about) ? [new(null, about)] : [] : [.. s.Groups.Values.Where(g => g.Reads(m.Kind)).Select(g => new Reading(g.Name))];
+        Reading[] readers = m.About is { } about ? s.Live(about) ? [new(null, about)] : []
+            : [.. s.Groups.Values.Where(g => g.Reads(m.Kind) && (!g.Watches || s.HasMember(g.Name))).Select(g => new Reading(g.Name))];
         if (m.About is not null && readers.Length == 0 || m.Request && m.About is null && !s.Taking(m.Kind).Any()) return Unread(x, st, by, now);
         var pos = ++s.LastPos;
         foreach (var at in readers) Put(s, x, at, pos, new Row(st.Seq));

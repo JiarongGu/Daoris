@@ -641,7 +641,8 @@ public sealed class MicrokernelTests : IDisposable
         var call = caller.CallAsync(Act(reader.Consumer));
         var act = await Next(reader);
         var kinds = new[] { "fact@1" };
-        await tester.DeclareAndJoinAsync("history", kinds, fromStart: true);
+        var through = await tester.DeclareAndJoinAsync("history", kinds, fromStart: true).WaitAsync(Patience.Token);
+        Assert.Null(await tester.ReadThroughAsync("history", through).WaitAsync(Patience.Token));
         var waiting = tester.ReadAsync();
         store.RefuseReplay = true;
         var unit = tester.BeginUnit();

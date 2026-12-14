@@ -92,12 +92,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   times out in that same step, before any group could take it. The kernel's notices (`kernel.refused`, `timed_out`,
   `ended`, `interrupted`, `released`) are about one consumer, the maker, and for `kernel.ended` the taker as well, and
   are written only while it lives.
-- **Reading** (`Core.cs`, `Microkernel.cs`) follows notes 40 and 43 (D26, D29), in read-position order across what is
+- **Reading** (`Takes.cs`, `Microkernel.cs`) follows notes 40 and 43 (D26, D29), in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
-  (`decisions.pos`). For groups with a stored cursor the open rebuilds the rows after it, beside the takes (`takes`)
-  and what the group gave back (`given_back`). A `fromStart` watch keeps its cursor in memory. At each declaration
-  its reader waits until the loop commits the batch and rebuilds the watch's rows from the start, so even a broadcast
-  in that batch follows the earlier ones. Unread rows about a consumer stay in memory.
+  (`decisions.pos`). At open the kernel rebuilds each taking group's rows past its cursor, beside its takes (`takes`)
+  and what it gave back (`given_back`). A watch holds rows only while it has members. The first join or a reset
+  of an active `fromStart` watch makes readers wait until the loop commits the batch and rebuilds the rows past
+  the cursor, so even a broadcast in that batch follows the earlier ones. Unread rows about a consumer stay in memory.
   A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
   once the batch commits. Direct takes of non-requests stay in memory. A read gives the message, its read position, group if any,
@@ -117,21 +117,14 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   Resume replaces the receipt and moves a direct request's reader to the new consumer. Removing
   a hold also ends any pending approval to resume it. On expiry an open request ends interrupted.
   Other work gets an interruption decision naming its group.
-  A sender may attach a live object such as a stream
-  to a message and a taker to an answer (`Attachments.cs`). The object lives in memory only. It goes to
-  the taker or the call the answer ends. A give-back returns it to the kernel. With `startAtCommit` the
-  reader borrows it until the start or acknowledgement commits. On loss before start the next reader
-  gets the object and the stale reader must never dispose it. The kernel disposes what it still holds
-  when the message ends or the kernel stops (`38-hal-service.md`). A message carrying one needs exactly one
-  possible reader, the consumer it is about or the one taking group that reads its kind, else it is refused; one held or
-  scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads its kind.
+  `Attachments.cs` handles live objects on messages and answers. [Note 40](40-bus.md#live-objects)
+  defines which reader gets each object, who owns it and who disposes it.
   An act caught in place is a broadcast no group reads, its verdict its permit.
 - **A call** (`Handle.CallAsync` or `Unit.Call`) sends a message and awaits its answer or the kernel's word on it
   (refused, timed out, ended, interrupted, released or refused for a held message that is no request).
   The core registers callers by the original send's sequence (`State.Calls`). A permitted call with the same key
   joins that wait. Once the batch commits, the loop (`Waits.cs`) gives every caller the same answer or word.
-  The maker's first waiting call gets any live object attached to the answer. If the maker sent without
-  calling, its ordinary read still brings the answer and the object. A unit returns the answer task
+  If the maker sent without calling, its ordinary read brings the answer. A unit returns the answer task
   alongside the member index. Commit arms the wait and its cancellation,
   even if the sender has yet to await the commit. A timer that asks nothing answers at once, and a later refusal
   of it is the caller's to read. A verb asks nothing whatever its flag. A call on a verb ends with what it made (a

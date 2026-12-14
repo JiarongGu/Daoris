@@ -67,7 +67,7 @@ public sealed class Changes
 }
 
 /// <summary>Everything the kernel holds in memory, read at its open: the groups' takes and what they gave back, the admitted broadcasts after the lowest
-/// cursor (none a request that ended), which each group whose kinds they match reads after its cursor, and what waits, with what its asks approved.</summary>
+/// taking cursor (none a request that ended), and what waits, with what its asks approved.</summary>
 public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition, long LastPos, long LastTake, IReadOnlyList<Consumer> Consumers,
     IReadOnlyList<Condition> Conditions, IReadOnlyList<Group> Groups, IReadOnlyList<OpenRequest> Requests, IReadOnlyList<Take> Takes,
     IReadOnlyList<(string Group, long Pos, Row Row)> Rows, IReadOnlyList<(long Pos, long Seq, string Kind)> Admitted,
@@ -78,7 +78,7 @@ public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition,
 public interface IStore : IDisposable
 {
     Loaded Load();
-    /// <summary>All admitted broadcasts of the watches' kinds in read order, excluding ended requests.</summary>
+    /// <summary>Admitted broadcasts of the watches' kinds past their lowest cursor in read order, excluding ended requests.</summary>
     IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches);
     /// <summary>Writes the whole batch, or throws and writes nothing.</summary>
     void Commit(Changes changes);
@@ -179,7 +179,7 @@ public sealed class SqliteStore : IStore
                 r => new Take(r.GetInt64(0), r.GetInt64(1), S(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetBoolean(5),
                     r.GetInt32(6), Time(r.GetInt64(7)), r.GetBoolean(8)));
             var rows = Rows("SELECT grp, pos, seq, attempts, retry FROM given_back", r => (r.GetString(0), r.GetInt64(1), new Row(r.GetInt64(2), (int)r.GetInt64(3), T(r, 4))));
-            var admitted = Scalar("SELECT MIN(cursor) FROM groups") is long lowest ? Admitted(lowest) : [];
+            var admitted = Scalar("SELECT MIN(cursor) FROM groups WHERE watches=0") is long lowest ? Admitted(lowest) : [];
             // what waits: a message an open ask holds, and a timer whose last decision scheduled it, with what that decision approved
             const string holds = "SELECT holds FROM requests WHERE holds IS NOT NULL";
             var waiting = Rows($"SELECT {Prefixed}, d.approved, m.key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM endings WHERE seq=m.seq) "
@@ -198,7 +198,7 @@ public sealed class SqliteStore : IStore
             var kinds = watches.SelectMany(g => g.Kinds).Distinct().ToArray();
             if (kinds.Any(Glob.Wild))
                 kinds = [.. Rows("SELECT DISTINCT kind FROM messages", r => r.GetString(0)).Where(kind => watches.Any(g => g.Reads(kind)))];
-            return kinds.Length == 0 ? [] : Admitted(0, JsonSerializer.Serialize(kinds));
+            return kinds.Length == 0 ? [] : Admitted(watches.Min(g => g.Cursor), JsonSerializer.Serialize(kinds));
         }
     }
 
