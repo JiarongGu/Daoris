@@ -91,11 +91,11 @@ public sealed partial class RuntimeService
                         var message = new Message(reply.Kind, taken.Message.Message.Subject) { Body = reply.Body };
                         on(unit.Acknowledge(taken.Receipt, message, agent), LostWork);
                         break;
-                    case Do.GiveBack back when read is { Request: true } && s.Wait is { } wait:
+                    case Do.ReturnOffer offer:
                         var now = clock.GetUtcNow();
-                        var next = s.Resident && life.ParkDue < wait.Next ? life.ParkDue : wait.Next;
-                        pause = back.Pause && next > now ? next : null;
-                        on(unit.GiveBack(read.Receipt, back.Pause && next <= now ? now + policy.Backoff : now, agent), () => Retry(false));
+                        var next = s.Resident && life.ParkDue < offer.Wake ? life.ParkDue : offer.Wake;
+                        pause = next > now ? next : null;
+                        on(unit.GiveBack(read!.Receipt, next <= now ? now + policy.Backoff : now, agent), () => Retry(false));
                         break;
                     case Do.GiveBack:
                         var receipt = life.Work!.Receipt;
@@ -123,12 +123,14 @@ public sealed partial class RuntimeService
                 else if (step.StartsVerb(input) && !verb.Started) on(unit.Start(verb.Receipt), LostVerb);
             }
             if (step.Parking(s) is { } idle)
+            {
+                park = clock.GetUtcNow() + policy.Park;
                 on(unit.Send(new Message(Park, s.Id)
                 {
-                    About = idle.Consumer, Due = park = clock.GetUtcNow() + policy.Park, Body = JsonSerializer.Serialize(new Input.Park(idle.Run, idle.Turn)),
+                    About = idle.Consumer, Due = park, Body = JsonSerializer.Serialize(new Input.Park(idle.Run, idle.Turn)),
                 }), NoWake);
-            if (step.Written.Any(f => f is SessionFact.Waiting || f is SessionFact.Opened && s.Listening)
-                && step.After(s) is { Wait: { } reset } waiting)
+            }
+            if (step.Resetting(s) is { Wait: { } reset } waiting)
                 on(unit.Send(new Message(Reset, s.Id)
                 {
                     About = waiting.Consumer, Due = reset.Next,
@@ -138,12 +140,14 @@ public sealed partial class RuntimeService
 
         if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
         if (park is { } due) life.ParkDue = due;
-        if (pause - clock.GetUtcNow() is { } delay && delay > TimeSpan.Zero) life.PausePull(delay, clock);
+        if (pause is { } at)
+        {
+            var delay = at - clock.GetUtcNow();
+            if (delay > TimeSpan.Zero) life.PausePull(delay, clock);
+        }
         if (step.VerbAnswer is not null) life.Answered()?.Renewal.Dispose();
         foreach (var answer in calls) _ = life.AwaitAsync(agent!, answer);
         if (step.Terminal is not null) EndChildren(s);
-        foreach (var action in step.Then)
-            if (action is not Do.GiveBack || read is not { Request: true } || s.Wait is null)
-                await CarryAsync(s.Id, life, action).ConfigureAwait(false);
+        foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
     }
 }

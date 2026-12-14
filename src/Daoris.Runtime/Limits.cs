@@ -25,15 +25,16 @@ public sealed record Limit(string? Account, string? Family, DateTimeOffset? Rese
 
 public static partial class Machine
 {
-    static SessionFact.Became LostQuestion(Session s) => new(s.Id, WaitingOnPerson, "question withdrawn");
-
     static bool Waits(ImmutableArray<LimitStep> steps) => steps.IsDefault ||
         steps.FirstOrDefault(step => step is LimitStep.Wait or LimitStep.Stop) == LimitStep.Wait;
 
     static Step AtLimit(Session s, SessionFact[] facts, Do[] then, Input.FromRun report)
     {
         if (!Waits(s.OnLimit ?? report.OnLimit))
-            return Write(s, facts, Stopped, s.Resident ? [.. then, new Do.Close(DropReports: false)] : [.. then, new Do.Close(), .. Release(s)]);
+        {
+            Do[] close = s.Resident ? [new Do.Close(DropReports: false)] : [new Do.Close(), .. Release(s)];
+            return Write(s, facts, Stopped, [.. then, .. close]);
+        }
         var wait = s.Limit!.Wait(s.Id, report.At);
         if (!s.Resident) then = [.. then, new Do.Close(), new Do.Leave()];
         if (Session.Fold(s, wait).NextInput is not null) then = [.. then, new Do.Notify()];

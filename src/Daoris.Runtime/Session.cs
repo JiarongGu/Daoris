@@ -55,7 +55,15 @@ public sealed record Session(string Id)
     ImmutableList<int>? BeforeDoor { get; init; }
     internal ImmutableList<int> Offered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
-    internal Entry? NextInput => Waiting.Select(n => Entries[n - 1]).FirstOrDefault(e => Wait is null || e.Kind is Entry.Message or Entry.Reset);
+    internal Entry? NextInput
+    {
+        get
+        {
+            if (Waiting.IsEmpty) return null;
+            if (Wait is null) return Entries[Waiting[0] - 1];
+            return Waiting.Select(n => Entries[n - 1]).FirstOrDefault(e => e.Kind is Entry.Message or Entry.Reset);
+        }
+    }
     public int Run { get; init; }
     public int Turn { get; init; }
     public bool Turning { get; init; }

@@ -23,7 +23,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson limited waiting", "wake", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson limited waiting", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson limited waiting", "park", "WaitingOnPerson", "/ close listen")]
-    [InlineData("WaitingOnPerson limited role", "work", "WaitingOnPerson", "/ giveback pause")]
+    [InlineData("WaitingOnPerson limited role", "work", "WaitingOnPerson", "/ returnoffer pause")]
     [InlineData("WaitingOnPerson limited child", "returned", "WaitingOnPerson", "act.outcome:done /")]
     [InlineData("WaitingOnPerson limited asking", "reply", "WaitingOnPerson", "session.answered /")]
     [InlineData("WaitingOnPerson limited", "died", "WaitingOnPerson", "run.closed / close leave")]
@@ -390,6 +390,7 @@ public sealed class MachineTests
     {
         Do.Prepare p => $"prepare:{p.Attempt}",
         Do.GiveBack { Pause: true } => "giveback pause",
+        Do.ReturnOffer { Wake: not null } => "returnoffer pause",
         Do.Release { Drain: true } => "drain release",
         Do.Reply r => $"reply:{r.Kind}",
         Do.Close { DropReports: false } => "close listen",

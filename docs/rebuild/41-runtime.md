@@ -148,7 +148,7 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
 - **Hand-back takes precedence.** While the door is open, stop and interrupt are refused. After
   success, a stop is refused even if already waiting for the turn to end. A hand-back still
   open between turns holds queued and new input and postpones all compaction. A refusal
-  frees the oldest waiting input.
+  frees the oldest eligible input.
 
 ### Acts
 The run, turn and provider's id form one `ActId` shared by proposals, decisions, results and
@@ -233,7 +233,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **One read between turns.** An idle session with a consumer and no pending message offer
   or act other than a started helper keeps one `ReadAsync` outstanding except during the pause
   after returning work. It covers both the role's taking groups (note 39) and messages about that
-  consumer (D26). Alongside a person's message, an eligible answer or a helper's outcome, the runtime sends
+  consumer (D26). When a person's message, an answer or a helper's outcome is eligible, the runtime sends
   `work.ready` to the idle consumer. This puts the wake on the same read as incoming work.
   Without a consumer, a message first starts preparation. A request racing an already
   waiting input goes back immediately. No read remains to take another question during the turn.
@@ -357,7 +357,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   also fails, the life still closes the run and attempts release. On a refused receipt the
   life lets go of what that member held. The machine retries the input except for a notice,
   an offer or a verb, including its prepare result. If a work reply loses to withdrawal,
-  the life drops that take and retries a stop still in hand. It releases an unused reservation or
+  the life drops that take and retries a stop still in hand, including a policy change
+  that stops the session. It releases an unused reservation or
   prepared attempt. A denied call leaves the kernel's
   decision. The machine records the refusal and its facts together before telling the driver.
 - **The session fails.** For work, a missing provider or driver, a refused initial prepare, an invalid first
@@ -366,7 +367,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   run drops later reports. A close failure detaches the run. When its end was still expected, this
   fails a stop or park, or finishes closing the run of a completed session. The place is then released.
 - **The provider exits.** An exit immediately after a limit closes the run and frees its place,
-  keeping the wait without spending a retry. Death during the first work launch or unexpectedly between work turns fails the session.
+  keeping the wait without spending a retry. A message returned on that close wakes the
+  session. Death during the first work launch or unexpectedly between work turns fails the session.
   Mid-turn death normally ends the turn `cut` with what ran. The runtime records the run's reason,
   exit and last lines when available, settles its own acts and leaves doors running. Hand-back and
   stop take precedence. With a person's interrupt in hand the turn ends `interrupted` and the session
@@ -410,7 +412,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     `turn.started` leaves that input waiting once. Starting and queued sessions keep their input.
     A lost summary leaves the work queue intact and adds no `continue`. The next admission
     checks the window again. Once a summary's `context.trimmed` commits, even on failure,
-    admission goes straight to the pending work opening. That opening still checks the
+    the next admission goes straight to the pending work opening, after any limit wait.
+    That opening still checks the
     hard limit. Opening the run or abandoning that start clears the pending opening.
     Unstarted role work returns to the group and its old reader drops the queued question.
     Stopping before admission also drops that input.

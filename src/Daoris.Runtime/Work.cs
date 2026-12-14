@@ -10,7 +10,7 @@ public static partial class Machine
 
     internal static object? Retry(object? input, bool lostWork) => input switch
     {
-        Verb.Stop when lostWork => input,
+        Verb.Stop or Verb.ChangeLimit when lostWork => input,
         Input.Prepared => new Do.Release(),
         Input.Offer { Reserved: true } => new Do.Leave(),
         Input.Offer or Input.Park or Input.Wake or Input.Reset or Verb or Input.Unprepared => null,
@@ -26,8 +26,8 @@ public static partial class Machine
             if (!s.Idle || closing || !s.Waiting.IsEmpty || s.Wait is not null || take == WorkTake.Lost)
             {
                 var wake = !closing && s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
-                return wake with { Then = [new Do.GiveBack(Pause: s.Wait is not null && s.Listening),
-                    .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
+                Do back = s.Wait is null ? new Do.GiveBack() : new Do.ReturnOffer(s.Listening ? s.Wait.Next : null);
+                return wake with { Then = [back, .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
             }
             if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
                 return new([], [offer.Reserved is null ? new Do.Reserve(offer) : new Do.GiveBack(Pause: true)]);
@@ -57,13 +57,16 @@ public static partial class Machine
         return FinishTake(s, take, decided);
     }
 
+    static SessionFact.Became LostQuestion(Session s) => new(s.Id, WaitingOnPerson, "question withdrawn");
+
     static Step FinishTake(Session s, WorkTake take, Step decided)
     {
         if (take == WorkTake.None) return decided;
         var end = s.Summarising ? null : decided.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (decided.Written.Any(f => f is SessionFact.Waiting) || s.QuestionQueued && decided.Terminal is null) return decided;
         if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped or Done or Failed })) return decided;
-        Do finish = take == WorkTake.Lost || take == WorkTake.Role && (s.QuestionQueued || end is null && s.Wait is null) ? new Do.GiveBack()
+        var unstarted = take == WorkTake.Role && (s.QuestionQueued || end is null && s.Wait is null);
+        Do finish = take == WorkTake.Lost || unstarted ? new Do.GiveBack()
             : end?.Reason == "yielded" ? new Do.Reply(RuntimeService.WorkAnswer, s.LastText) : new Do.Reply(RuntimeService.WorkInterrupted);
         return decided with { Then = [finish, .. decided.Then] };
     }

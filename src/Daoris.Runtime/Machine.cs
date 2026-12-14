@@ -64,6 +64,7 @@ public abstract record Do
     public sealed record Release(bool Drain = false) : Do;
     public sealed record Reserve(Input.Offer Offer) : Do;
     public sealed record GiveBack(bool Pause = false) : Do;
+    public sealed record ReturnOffer(DateTimeOffset? Wake) : Do;
     public sealed record Reply(string Kind, string Body = "") : Do;
     public sealed record Answer : Do;
     public sealed record Refuse(string Why) : Do;
@@ -79,6 +80,13 @@ public static partial class Machine
         internal Do? VerbAnswer => Then.FirstOrDefault(a => a is Do.Answer or Do.Refuse);
         internal bool StartsVerb(object? input) => input is Verb && VerbAnswer is null;
         internal Session? Parking(Session s) => !s.Parkable && After(s) is { Parkable: true } idle ? idle : null;
+
+        internal Session? Resetting(Session s)
+        {
+            if (Written.Any(f => f is SessionFact.Waiting)) return After(s);
+            if (s.Wait is not null && s.Listening && Written.Any(f => f is SessionFact.Opened)) return After(s);
+            return null;
+        }
 
         internal Session After(Session s) => Written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
 
@@ -267,7 +275,7 @@ public static partial class Machine
         if (death.Closing && s.State == WaitingOnPerson)
             return new([death.Closed with { Reason = "parked" }], [new Do.Leave()]);
         if (s.Wait is not null && s.State == WaitingOnPerson)
-            return new([death.Closed], [new Do.Close(), new Do.Leave()]);
+            return new([death.Closed], [new Do.Close(), new Do.Leave(), .. s.Offered.IsEmpty ? [] : new Do[] { new Do.Notify() }]);
         if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), death.Closed);
         if (s.Turning && s.TakenQuestion is not null && s.State != Stopped && s.Result is null)
             return InterruptEnded(s, held, s.EndTurn("cut") with { QuestionEnded = true }, death.Closed);
