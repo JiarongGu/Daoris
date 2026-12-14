@@ -35,7 +35,7 @@ public sealed record Protocol(int Run)
     public ImmutableDictionary<string, ToolUse> Open { get; init; } = ImmutableDictionary<string, ToolUse>.Empty;
     public ImmutableDictionary<string, int> Offers { get; init; } = ImmutableDictionary<string, int>.Empty;
     internal ImmutableDictionary<(string Type, string Uuid), int> Blocks { get; init; } = ImmutableDictionary<(string, string), int>.Empty;
-    internal ImmutableHashSet<string> Started { get; init; } = [];
+    internal ImmutableHashSet<string> FinishedOffers { get; init; } = [];
     internal ImmutableHashSet<string> Completed { get; init; } = [];
     internal bool Limited { get; init; }
     internal bool Ended { get; init; }

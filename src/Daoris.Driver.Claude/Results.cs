@@ -53,8 +53,8 @@ public sealed partial class Codec
             _ => throw new JsonException()
         };
 
-        if (end.Reason == "yielded" && (result.Optional("user_message_uuid") != null ||
-            result.TryGetProperty("user_message_uuids", out var ids) && ids.GetArrayLength() > 0)) Evidence(result);
+        if (!inputs.IsEmpty) Evidence();
+        Reconcile();
         if (result.TryGetProperty("usage", out var usage))
             reports.Add(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
         if (end.Reason == "limited" && !state.Limited) reports.Add(new LimitHit());

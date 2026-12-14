@@ -12,6 +12,7 @@ public sealed partial class Codec
     readonly ImmutableArray<Report>.Builder reports = ImmutableArray.CreateBuilder<Report>();
     Reply? reply;
     Request? incoming;
+    ImmutableArray<string> inputs = [];
 
     Codec(Protocol before) => state = before;
 
@@ -40,6 +41,7 @@ public sealed partial class Codec
         var type = frame.Name("type");
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
+        if (parent is null && type is "assistant" or "stream_event" or "result") inputs = Inputs(frame);
         if (frame.Optional("session_id") is { } session && state.SessionId is { } mark && mark != session)
             throw new JsonException();
 
@@ -90,6 +92,9 @@ public sealed partial class Codec
             case "compact_boundary":
                 if (parent is null) reports.Add(new ProviderCompacted());
                 break;
+            case "session_state_changed":
+                if (frame.Name("state") == "idle") Reconcile();
+                break;
             case "mirror_error" or "status" or "task_started" or "task_progress" or "task_notification" or "task_updated" or "api_retry":
                 break;
             default: throw new JsonException();
@@ -102,7 +107,7 @@ public sealed partial class Codec
         switch (part.Name("type"))
         {
             case "message_start":
-                if (parent is null) Evidence(frame, part.GetProperty("message").Name("model"));
+                if (parent is null) Evidence(part.GetProperty("message").Name("model"));
                 break;
             case "content_block_delta":
                 var delta = part.GetProperty("delta");
@@ -112,7 +117,7 @@ public sealed partial class Codec
                         var text = delta.Text("text");
                         if (parent is null)
                         {
-                            Evidence(frame);
+                            Evidence();
                             reports.Add(new Partial(text));
                         }
                         break;
@@ -137,7 +142,7 @@ public sealed partial class Codec
         }
         if (parent is null)
         {
-            Evidence(frame, model);
+            Evidence(model);
             if (frame.TryGetProperty("context_usage", out var context)) FillWindow(context, "total_tokens", "raw_max_tokens");
         }
         foreach (var block in message.GetProperty("content").EnumerateArray().Skip(skip))
@@ -176,7 +181,16 @@ public sealed partial class Codec
         }
     }
 
-    void Evidence(JsonElement frame, string? model = null)
+    static ImmutableArray<string> Inputs(JsonElement frame)
+    {
+        var ids = ImmutableArray.CreateBuilder<string>();
+        if (frame.TryGetProperty("user_message_uuids", out var list) && list.ValueKind != JsonValueKind.Null)
+            foreach (var id in list.EnumerateArray()) ids.Add(id.Identifier());
+        if (frame.Optional("user_message_uuid") is { } single && !ids.Contains(single)) ids.Add(single);
+        return ids.ToImmutable();
+    }
+
+    void Evidence(string? model = null)
     {
         if (state.Turn is null) throw new JsonException();
         var ran = new Ran("claude", null, model ?? state.Evidence?.Model, null);
@@ -185,31 +199,25 @@ public sealed partial class Codec
             reports.Add(ran);
             state = state with { Evidence = ran };
         }
-        if (frame.TryGetProperty("user_message_uuids", out var ids))
-            foreach (var id in ids.EnumerateArray()) Delivery(id.Identifier(), true);
-        else if (frame.Optional("user_message_uuid") is { } id) Delivery(id, true);
+        foreach (var id in inputs) Delivery(id, true);
     }
 
     void Lifecycle(string uuid, string status)
     {
-        switch (status)
-        {
-            case "queued" or "completed": break;
-            case "started":
-                if (state.Offers.ContainsKey(uuid)) state = state with { Started = state.Started.Add(uuid) };
-                break;
-            case "cancelled" or "discarded" or "refused":
-                if (!state.Started.Contains(uuid)) Delivery(uuid, false);
-                break;
-            default: throw new JsonException();
-        }
+        if (status is not ("completed" or "cancelled" or "discarded")) throw new JsonException();
+        if (state.Offers.ContainsKey(uuid)) state = state with { FinishedOffers = state.FinishedOffers.Add(uuid) };
+    }
+
+    void Reconcile()
+    {
+        foreach (var id in state.FinishedOffers.OrderBy(id => state.Offers[id])) Delivery(id, false);
     }
 
     void Delivery(string uuid, bool taken)
     {
         if (!state.Offers.TryGetValue(uuid, out var entry)) return;
         reports.Add(taken ? new SayTaken(entry) : new SayNotTaken(entry));
-        state = state with { Offers = state.Offers.Remove(uuid), Started = state.Started.Remove(uuid) };
+        state = state with { Offers = state.Offers.Remove(uuid), FinishedOffers = state.FinishedOffers.Remove(uuid) };
     }
 
     void FillWindow(JsonElement context, string used, string capacity)

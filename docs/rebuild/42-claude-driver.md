@@ -116,8 +116,9 @@ Each lands alone.
      the turn ends. Capture can then detect a decided class that ran without asking. Only the MCP call proposes
      a door, using `RunDoor.ReadInput`. Capture must check the call's `_meta["claudecode/toolUseId"]`.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.
-   - As in Orca, an unstarted, discarded message can be put back. A queued message or a completion alone
-     leaves delivery open. The reader uses typed limit evidence and leaves wording, retries and clocks
+   - A result confirms the messages it names even on failure or interruption. As in the SDK, keep a
+     completed, cancelled or discarded offer until the next result or idle. Return it only if it
+     remains unconfirmed then. The reader uses typed limit evidence and leaves wording, retries and clocks
      outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
 3. **6c. Writing.** The other half, the launch description and a replay machine.
 4. **6d. Capture.** Build the tool. With the person's go-ahead a person runs it on a real account. Keep the
