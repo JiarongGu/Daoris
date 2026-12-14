@@ -417,7 +417,7 @@ public sealed class WaitTests
         }).WaitAsync(Patience.Token);
         await rig.Until(Rig.Became(target, SessionState.Queued));
         await rig.Call(Stop, target);
-        Assert.Equal(Kinds.Interrupted, (await ask).Word);
+        Assert.Equal(WorkInterrupted, (await ask).Reply?.Message.Kind);
         await rig.Call(Stop, id);
         var resume = await rig.Call(Resume, target);
         var next = (await rig.Until(m => m.Seq > resume.Seq && (Rig.Written(TurnStarted, target)(m)

@@ -99,7 +99,8 @@ public static class Machine
         ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
         ({ } at, Input.Wake w) => at.Idle ? Wake(at, w, budget) : Nothing,
-        ({ Summarising: true, State: not Stopped } at, Input.Withdrawn) =>
+        ({ State: Stopped or Done or Failed }, Input.Withdrawn) => Nothing,
+        ({ Summarising: true } at, Input.Withdrawn) =>
             EndSummary(at, held, budget!, at.EndTurn("interrupted", "question withdrawn"), withdrawn: true),
         ({ Turning: true } at, Input.Withdrawn) => held is Verb.Stop or Verb.Interrupt ? Nothing : new([], [new Do.Interrupt(at.Turn)]),
         ({ } at, Input.Withdrawn) => Moved(at, WaitingOnPerson, [new Do.Close(), .. Withdraw(at)]),

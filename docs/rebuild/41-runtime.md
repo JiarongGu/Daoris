@@ -218,7 +218,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   request in a busy loop. The take-by deadline applies again. Stopping
   during opening also returns unstarted role work. Before detaching a stopped queue
   member the runtime wakes and settles any outstanding read so a racing take goes back too.
-  A direct question can wait for admission because only its target can answer.
+  A direct question can wait for admission because only its target can answer. A stop
+  before the work turn answers it with `work.interrupted` even while children close.
+  A withdrawal cannot reopen a stopped or ended session.
   An accepted request becomes a `question` entry. Its receipt stays with this life,
   renewed through admission, any summary and the work turn. The wiring supplies `TakeLeases` at open.
   Each renewal runs at half the lease of its take, configuration's queue lease for a role,

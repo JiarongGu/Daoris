@@ -31,6 +31,11 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson child", "returned", "WaitingOnPerson", "act.outcome:done / notify")]
     [InlineData("Working child", "child failed", "Working", "act.outcome:refused /")]
     [InlineData("Stopped cold holding-stop child", "returned", "Stopped", "act.outcome:done / release answer")]
+    [InlineData("Queued cold child taking", "stop", "Stopped", "session.state / leave")]
+    [InlineData("Stopped cold holding-stop child", "take withdrawn", "Stopped", "/")]
+    [InlineData("Failed", "take withdrawn", "Failed", "/")]
+    [InlineData("Done", "take withdrawn", "Done", "/")]
+    [InlineData("Stopped turning holding-stop", "take withdrawn", "Stopped", "/")]
     [InlineData("Done", "returned", "Done", "/")]
     [InlineData("Working a-open", "returned", "Working", "/")]
     [InlineData("Working helper", "parent ended", "Failed", "turn.ended run.closed session.closed session.state / close release")]
@@ -181,6 +186,7 @@ public sealed class MachineTests
         if (happened == "offer taken after yield") session = Session.Fold(session, new SessionFact.Became("s", WaitingOnPerson));
         if (words.Contains("interrupted")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "interrupted"));
         if (words.Contains("closed")) session = Session.Fold(session, new SessionFact.Closed("s", "built"), 8);
+        if (words.Contains("taking")) session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Question, "check")));
         if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
@@ -196,6 +202,7 @@ public sealed class MachineTests
             "reset" => new Input.Wake(Entry.Reset, "ready"),
             "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
             "parent ended" => new Input.ParentEnded(),
+            "take withdrawn" => new Input.Withdrawn(),
             "close failed" => new Input.CloseFailed("fell"),
             "returned" or "child failed" => new Input.Returned(Intent.Act, happened == "returned" ? new("child", "built") : new("child", Failed: "limited"), 8),
             "park" or "old park" => new Input.Park(1, happened == "park" ? 1 : 0),
@@ -239,6 +246,7 @@ public sealed class MachineTests
         var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn", closing: words.Contains("closing"));
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
+        if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson") Assert.DoesNotContain(3, after!.Waiting);
         if (next == "Failed" && happened is "limited" or "providerFailed" or "overflow")
             Assert.Equal(happened, Assert.Single(step.Written.OfType<SessionFact.Closed>()).Failed);
         Assert.Equal((next, written), (after?.State.ToString() ?? "none", $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim()));

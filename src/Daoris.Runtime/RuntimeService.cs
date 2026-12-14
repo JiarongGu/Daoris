@@ -408,13 +408,14 @@ public sealed class RuntimeService
         if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
         var ended = s.Summarising ? null : step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (life.Work is { } work && (ended is not null || input is Input.Withdrawn
-            || input is Verb.Stop && (!s.Turning || s.Summarising) && work.Message.Message.About is null))
+            || input is Verb.Stop && (!s.Turning || s.Summarising) && Table()[id].State == SessionState.Stopped))
         {
             life.EndWork();
-            if (ended is null || work.Ended.IsCancellationRequested) await life.Agent!.GiveBack(work.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
+            if (ended is null && work.Message.Message.About is null || work.Ended.IsCancellationRequested || input is Input.Withdrawn)
+                await life.Agent!.GiveBack(work.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
             else
             {
-                var reply = ended.Reason == "yielded" ? new Message(WorkAnswer, work.Message.Message.Subject) { Body = s.LastText }
+                var reply = ended?.Reason == "yielded" ? new Message(WorkAnswer, work.Message.Message.Subject) { Body = s.LastText }
                     : new Message(WorkInterrupted, work.Message.Message.Subject);
                 await life.Agent!.Acknowledge(work.Receipt, reply).ConfigureAwait(false);
             }
