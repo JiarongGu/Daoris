@@ -10,6 +10,7 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class WaitTests
 {
+    const string Waiting = "session.waiting@1";
     const string Role = "work.ask.reviewer@1", Direct = "work.ask@1", Answered = "session.answered@1";
     const string Settings = """
         {
@@ -240,11 +241,15 @@ public sealed class WaitTests
     [InlineData(true)]
     public async Task Parking_gives_the_place_to_the_next_session_and_a_message_or_reset_reopens_from_the_mark(bool reset)
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false, resumes: true);
         var policy = new Policy(1, Rig.Ending) { Park = Rig.Ending * 3 };
         await using var rig = await Rig.Open(policy, driver, new Scripted("short"));
         var (id, _) = await rig.Start("build");
-        var idle = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Ran(id, 1);
+        var until = rig.Clock.Now + policy.Park + Rig.Ending;
+        if (reset) driver.Current.Report(new Report.LimitHit(Resets: until));
+        driver.Current.Report(new Report.TurnEnded(reset ? "limited" : "yielded"));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var (other, _) = await rig.Start("short", new("short"));
         await rig.Until(Rig.Became(other, SessionState.Queued));
         await Park(rig, id, rig.Clock.Now + policy.Park);
@@ -252,15 +257,165 @@ public sealed class WaitTests
         Assert.True(driver.Disposed.Task.IsCompleted);
         if (reset)
         {
-            var consumer = Rig.Body(idle.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
-            await rig.Window.SendAsync(new Message(Reset, id) { About = consumer, Due = rig.Clock.Now + Rig.Ending, Body = "ready" });
-            await rig.Advance(Rig.Ending);
+            var unit = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Written(TurnEnded, id)));
+            var timer = Assert.Single(unit.Messages, Rig.Written(Reset, id).Invoke);
+            var wait = Rig.Body(Assert.Single(unit.Messages, Rig.Written(Waiting, id).Invoke));
+            Assert.Equal(("limit", until, false), (wait["reason"]!.ToString(), wait["until"]!.GetValue<DateTimeOffset>(), wait["probe"]!.GetValue<bool>()));
+            var due = until.AddSeconds(5);
+            Assert.Equal((Consumer(rig, id), due), (timer.Message.About, timer.Message.Due));
+            Assert.Equal(due, wait["next"]!.GetValue<DateTimeOffset>());
+            Assert.Equal((1, 1), (Rig.Body(timer)["run"]!.GetValue<int>(), Rig.Body(timer)["turn"]!.GetValue<int>()));
+            await rig.Window.SendAdmittedAsync(new Message(Reset, id) { About = timer.Message.About, Body = """{"run":1,"turn":0,"text":"old"}""" });
+            rig.Clock.Now = due;
         }
         else await rig.Call(Say, id, "ready");
         var ran = await rig.Ran(id, 2);
         Assert.Equal("mark", driver.Starts.Last().Mark);
-        Assert.Equal("ready", driver.Turns.Last().Input.Text);
+        Assert.Equal(reset ? (Entry.Reset, "continue") : (Entry.Message, "ready"), (driver.Turns.Last().Input.Kind, driver.Turns.Last().Input.Text));
+        Assert.Equal(rig.Clock.Now, ran.At);
         Assert.Single(await rig.Until(m => m.Seq == ran.Seq), Rig.Written(Opened, id).Invoke);
+    }
+
+    [Fact]
+    public async Task Cutting_the_limited_end_leaves_neither_wait_nor_wake()
+    {
+        await using var rig = await Rig.Open(drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        Changes? cut = null;
+        rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(Rig.Written(TurnEnded, id))) return;
+            cut = changes;
+            _ = rig.DropRuntime();
+            throw new IOException("cut");
+        };
+        builder.Current.Report(new Report.TurnEnded("limited"));
+        await rig.RuntimeEnded;
+        Assert.Single(cut!.Messages, Rig.Written(Reset, id).Invoke);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is TurnEnded or Waiting or Reset);
+    }
+
+    [Fact]
+    public async Task Each_unknown_limit_buys_one_probe_at_the_next_backoff_even_when_the_provider_exits()
+    {
+        await using var rig = await Rig.Open(drivers: builder);
+        var (id, _) = await rig.Start("build");
+        var start = await rig.Ran(id, 1);
+        foreach (var (i, minutes) in new[] { 15, 30, 60, 120, 240, 240 }.Index())
+        {
+            builder.Current.Report(new Report.LimitHit("day"));
+            builder.Current.Report(new Report.TurnEnded("limited"));
+            builder.Current.Report(new Report.RunEnded("exit", 1));
+            await rig.Until(m => m.Seq > start.Seq && Rig.Written(RunClosed, id)(m));
+            var record = rig.Record();
+            Assert.DoesNotContain(record, Rig.Written(Closed, id).Invoke);
+            var wait = Rig.Body(Assert.Single(record, m => m.Seq > start.Seq && m.Message.Kind == Waiting));
+            Assert.Equal((i + 1, true, "day"), (wait["attempt"]!.GetValue<int>(), wait["probe"]!.GetValue<bool>(), wait["account"]!.ToString()));
+            var due = start.At.AddMinutes(minutes);
+            Assert.Equal(due, Assert.Single(record, m => m.Seq > start.Seq && m.Message.Kind == Reset).Message.Due);
+            rig.Clock.Now = due.AddTicks(-1);
+            await rig.Call(Context, id);
+            Assert.Equal(i + 1, builder.Turns.Count);
+            rig.Clock.Now = due;
+            start = await rig.Ran(id, i + 2);
+            Assert.Equal((due, Entry.Reset), (start.At, builder.Turns.Last().Input.Kind));
+        }
+    }
+
+    [Fact]
+    public async Task Restart_rearms_only_the_unspent_wait_on_the_new_consumer_at_the_original_due_time()
+    {
+        var settings = $$$"""{"version":1,"accounts":{{{Rig.Accounts}}},"defaults":{"cast":{"provider":"scripted"},"onLimit":["stop"]}}""";
+        await using var rig = await Rig.Open(settings, drivers: builder);
+        var start = rig.Starting("build");
+        var id = (await rig.Window.CallAsync(start with { Attrs = start.Attrs.With("onLimit", Value.List("wait")) }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
+        await rig.Ran(id, 1);
+        builder.Current.Report(new Report.LimitHit());
+        builder.Current.Report(new Report.TurnEnded("limited"));
+        await rig.Until(Rig.Written(TurnEnded, id));
+        Assert.Equal("day", Rig.Body(Assert.Single(rig.Record(), Rig.Written(Waiting, id).Invoke))["account"]!.ToString());
+        var original = Assert.Single(rig.Record(), Rig.Written(Reset, id).Invoke).Message;
+        rig.Clock.Now += Rig.Ending;
+        await using var again = await rig.Restart();
+        await again.Until(Rig.Written(Opened, id));
+        var copy = Assert.Single(again.Record(), m => m.Message.Kind == Reset && m.Message.About != original.About);
+        Assert.Equal(original with { About = Consumer(again, id) }, copy.Message);
+        again.Clock.Now = original.Due!.Value;
+        Assert.Equal(original.Due, (await again.Ran(id, 2)).At);
+        builder.Current.Report(new Report.TurnEnded("limited"));
+        await again.Until(Rig.Written(TurnEnded, id));
+        Assert.Equal(2, again.Record().Count(Rig.Written(Waiting, id)));
+        var change = new Message("session.limit@1", id) { Request = true, Deadline = again.Clock.Now + Rig.Ending };
+        Assert.Equal(Refused, (await again.Window.CallAsync(change with { Attrs = Attrs.None.With("onLimit", Value.List()) }).WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await again.Window.CallAsync(change with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) }).WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        await again.Until(Rig.Became(id, SessionState.Stopped));
+        Assert.Equal(2, builder.Turns.Count);
+    }
+
+    [Fact]
+    public async Task A_limited_question_keeps_its_lease_across_park_and_answers_once_after_the_reset()
+    {
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var (id, q, target) = await Reviewing(rig);
+        reviewer.Current.Report(new Report.LimitHit(Resets: rig.Clock.Now.AddMinutes(30).AddSeconds(-5)));
+        reviewer.Current.Report(new Report.TurnEnded("limited"));
+        await rig.Until(m => Rig.Written(TurnEnded, target)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == WorkInterrupted);
+        rig.Clock.Now += rig.Park;
+        await rig.Until(Rig.Written(RunClosed, target));
+        await rig.PastLease(target, Rig.QueueLease);
+        rig.Clock.Now += TimeSpan.FromMinutes(30) - rig.Park - Rig.QueueLease * 1.5;
+        await rig.Ran(target, 3);
+        Assert.Equal(Entry.Reset, reviewer.Turns.Last().Input.Kind);
+        Checked();
+        await rig.Ran(id, 2);
+        Assert.Equal($"Answer to {q}\nchecked", builder.Turns.Last().Input.Text);
+        Assert.Single(rig.Record(), m => m.Message.Kind == WorkAnswer);
+    }
+
+    [Fact]
+    public async Task An_offer_waits_behind_the_person_and_the_old_reset_cannot_start_another_turn()
+    {
+        await using var rig = await Rig.Open(Settings, drivers: reviewer);
+        var (id, _) = await rig.Start("review", role: "reviewer");
+        await rig.Ran(id, 1);
+        reviewer.Current.Report(new Report.TurnEnded("limited"));
+        await rig.Until(Rig.Written(TurnEnded, id));
+        var timer = Assert.Single(rig.Record(), Rig.Written(Reset, id).Invoke);
+        var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Taken = t => { if (t.Group == "queue/reviews") taken.TrySetResult(); };
+        var offer = rig.Call(Role, "reviewer", "queued");
+        await taken.Task.WaitAsync(Patience.Token);
+        await rig.Call(Say, id, "now");
+        await rig.Ran(id, 2);
+        Assert.Equal("now", reviewer.Turns.Last().Input.Text);
+        reviewer.Current.Report(new Report.TurnEnded("yielded"));
+        await rig.Ran(id, 3);
+        Assert.Equal("queued", reviewer.Turns.Last().Input.Text);
+        Checked();
+        Assert.Equal("checked", (await offer).Reply?.Message.Body);
+        rig.Clock.Now = timer.Message.Due!.Value;
+        await rig.Call(Say, id, "last");
+        await rig.Ran(id, 4);
+        Assert.Equal("last", reviewer.Turns.Last().Input.Text);
+    }
+
+    [Fact]
+    public async Task Stop_at_a_limit_has_no_timer_and_resume_opens_a_fresh_attempt()
+    {
+        var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "onLimit": ["stop"],""");
+        await using var rig = await Rig.Open(settings, drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        builder.Current.Report(new Report.TurnEnded("limited"));
+        await rig.Until(Rig.Written(TurnEnded, id));
+        Assert.Contains(rig.Record(), Rig.Became(id, SessionState.Stopped).Invoke);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is Waiting or Reset or RuntimeService.Park);
+        Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
+        await rig.Call(Say, id, "go");
+        await rig.Ran(id, 2);
+        Assert.Equal(2, builder.Starts.Count);
     }
 
     [Theory]
