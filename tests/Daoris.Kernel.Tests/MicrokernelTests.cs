@@ -68,6 +68,149 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_unit_keeps_each_senders_judgement_and_sequence_including_a_held_request_and_a_timer()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = await Tester(kernel);
+        var other = kernel.Attach(await Start(tester));
+        await tester.SendAsync(Note(other.Consumer));
+        var note = await Next(other);
+        var before = store.Written;
+        var unit = tester.BeginUnit();
+        var fact = unit.Send(Broadcast("fact@1"));
+        var held = unit.Send(Act(tester.Consumer), by: other, re: fact);
+        var timer = unit.Send(Note(other.Consumer) with { Due = clock.Now.AddMinutes(1) });
+        var ack = unit.Acknowledge(note.Receipt, by: other);
+        var sent = await unit.CommitAsync().WaitAsync(Patience.Token);
+        Assert.Equal(before + 1, store.Written);
+        Assert.Equal([Verdict.Admitted, Verdict.Held, Verdict.Scheduled, Verdict.Admitted], sent.Select(s => s.Verdict));
+        Assert.Equal(tester.Consumer, store.Get(sent[fact].Seq)!.From);
+        Assert.Equal(note.Message.Seq, sent[ack].Seq);
+        var waiting = State.From(store.Load());
+        var request = waiting.Held[sent[held].Seq];
+        Assert.Equal((other.Consumer, sent[fact].Seq), (request.From, request.Message.Re));
+        Assert.Contains(sent[timer].Seq, waiting.Timers.Keys);
+        var ask = await Next(tester);
+        Assert.Equal(request.Seq, ask.Message.Message.Re);
+        await tester.Acknowledge(ask.Receipt, Said("once"));
+        Assert.Equal(request.Seq, (await Next(tester)).Message.Seq);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task A_refusal_anywhere_in_a_unit_leaves_no_fact_answer_or_give_back_and_the_same_takes_can_commit(int at)
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, caller, reader) = await Callers(kernel);
+        await Register(tester, Rule(Effect.Deny, "fact@1"));
+        var call = caller.CallAsync(Act(reader.Consumer));
+        var act = await Next(reader);
+        await tester.SendAsync(Note(reader.Consumer));
+        var note = await Next(reader);
+        var before = store.Load().LastSeq;
+        var fact = Broadcast("fact@1") with { Key = "one" };
+        Task<Sent[]> Step(Action<Unit>? refuse = null)
+        {
+            var unit = tester.BeginUnit();
+            List<Action> writes = [() => unit.Send(fact), () => unit.Acknowledge(act.Receipt, Answered(), reader),
+                () => unit.GiveBack(note.Receipt, clock.Now, reader)];
+            if (refuse is not null) writes.Insert(at, () => refuse(unit));
+            foreach (var write in writes) write();
+            return unit.CommitAsync().WaitAsync(Patience.Token);
+        }
+        async Task Refused(Action<Unit> refuse, Verdict expected)
+        {
+            var results = await Step(refuse);
+            Assert.Equal(before, store.Load().LastSeq);
+            Assert.False(call.IsCompleted);
+            Assert.Equal(4, results.Length);
+            var why = Assert.Single(results.Distinct());
+            Assert.Equal((0L, expected), (why.Seq, why.Verdict));
+            Assert.NotNull(why.Reason);
+        }
+        await Refused(u => u.Send(fact, reader), Verdict.Denied);
+        await Refused(u => u.Send(Broadcast("unread@1") with { Request = true, Deadline = clock.Now.AddHours(1) }), Verdict.Unread);
+        await Refused(u => u.Acknowledge(note.Receipt), Verdict.Denied);
+        var sent = await Step();
+        Assert.Equal(fact, store.Get(sent[0].Seq)!.Message);
+        Assert.Equal(sent[1].Seq, (await call.WaitAsync(Patience.Token)).Reply!.Seq);
+        Assert.Equal(note.Message.Seq, sent[2].Seq);
+        Assert.Equal(2, (await Next(reader)).Attempt);
+    }
+
+    [Theory]
+    [InlineData("first@1")]
+    [InlineData("answer@1")]
+    [InlineData("last@1")]
+    public async Task A_record_cut_during_a_unit_reopens_with_the_original_take_and_no_part_of_the_unit(string cut)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
+        try
+        {
+            using (new SqliteStore(path)) { }
+            using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                db.Open();
+                using var stop = db.CreateCommand();
+                stop.CommandText = $"CREATE TRIGGER cut AFTER INSERT ON messages WHEN NEW.kind = '{cut}' BEGIN SELECT RAISE(ROLLBACK, 'cut'); END";
+                stop.ExecuteNonQuery();
+            }
+            Loaded before;
+            using (var store = new SqliteStore(path))
+            {
+                var closing = new Refusing(store) { CloseOnFailure = true };
+                await using var kernel = Microkernel.Open(closing, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+                var tester = kernel.Attach(kernel.Members[0]);
+                await tester.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
+                await tester.SendAsync(Broadcast("work@1") with { Request = true, Deadline = clock.Now.AddHours(1) });
+                var take = await Next(tester);
+                before = store.Load();
+                var unit = tester.BeginUnit();
+                unit.Send(Broadcast("first@1"));
+                unit.Acknowledge(take.Receipt, Done("answer@1"));
+                unit.Send(Broadcast("last@1"));
+                await Assert.ThrowsAsync<SqliteException>(() => unit.CommitAsync().WaitAsync(Patience.Token));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => tester.SendAsync(Broadcast("later@1")).WaitAsync(Patience.Token));
+            }
+            using var reopened = new SqliteStore(path);
+            var after = reopened.Load();
+            Assert.Equal((before.LastSeq, before.LastPos), (after.LastSeq, after.LastPos));
+            Assert.Equal(Assert.Single(before.Takes), Assert.Single(after.Takes));
+            Assert.True(Assert.Single(after.Requests).Taken);
+        }
+        finally
+        {
+            foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
+        }
+    }
+
+    [Fact]
+    public async Task A_unit_cannot_use_a_handle_from_another_kernel_or_a_replacement_for_a_detached_handle()
+    {
+        using var one = new SqliteStore(":memory:");
+        using var two = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(one, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var other = Microkernel.Open(two, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = await Tester(kernel);
+        var unit = tester.BeginUnit();
+        Assert.Throws<ArgumentException>(() => unit.Send(Broadcast("note@1"), other.Attach(other.Members[0])));
+        var member = kernel.Attach(await Start(tester));
+        var before = one.Load().LastSeq;
+        unit.Send(Broadcast("fact@1"));
+        unit.Send(Broadcast("note@1"), member);
+        await member.DisposeAsync();
+        kernel.Attach(member.Consumer);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => unit.CommitAsync().WaitAsync(Patience.Token));
+        Assert.Equal(before, one.Load().LastSeq);
+    }
+
+    [Fact]
     public async Task A_reader_reads_in_read_position_order_across_its_groups_and_what_is_about_it_and_what_it_gives_back_is_read_again_when_it_said()
     {
         using var store = new SqliteStore(":memory:");
@@ -616,8 +759,9 @@ public sealed class MicrokernelTests
     sealed class Refusing(IStore inner) : IStore
     {
         int refused;
-        public bool Refuse, RefuseLoad, RefuseGet;
+        public bool Refuse, RefuseLoad, RefuseGet, CloseOnFailure;
         public int Refused => Volatile.Read(ref refused);
+        public int Written { get; private set; }
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) => inner.Broadcasts(watches);
         public void Commit(Changes changes)
@@ -627,7 +771,13 @@ public sealed class MicrokernelTests
                 Interlocked.Increment(ref refused);
                 throw new IOException("the disk is full");
             }
-            inner.Commit(changes);
+            try { inner.Commit(changes); }
+            catch when (CloseOnFailure)
+            {
+                inner.Dispose();
+                throw;
+            }
+            Written++;
         }
         public Stored? Get(long seq) => RefuseGet ? throw new IOException("the disk is gone") : inner.Get(seq);
         public void Dispose() { }
