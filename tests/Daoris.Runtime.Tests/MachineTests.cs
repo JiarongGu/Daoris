@@ -76,6 +76,11 @@ public sealed class MachineTests
     [InlineData("Working waiting holding-interrupt", "turn ended", "Working", "turn.ended turn.started:2 / turn:2 answer")]
     [InlineData("Working holding-interrupt", "turn ended", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("Working helper", "turn ended", "Done", "turn.ended session.closed session.state / close listen")]
+    [InlineData("Working helper waiting", "turn ended", "Working", "turn.ended turn.started:2 / turn:2")]
+    [InlineData("Working helper asking", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("Working helper between", "fold ends at yield", "Done", "run.closed session.closed session.state /")]
+    [InlineData("Working helper offered", "offer taken after yield", "Done", "context.taken session.closed session.state / close listen")]
     [InlineData("Stopped turning waiting holding-stop", "turn ended", "Stopped", "turn.ended / close listen")]
     [InlineData("Stopped holding-stop", "turn ended", "Stopped", "/")]
     [InlineData("Done handed-back", "turn ended", "Done", "/")]
@@ -115,6 +120,7 @@ public sealed class MachineTests
         var session = at is not { } now ? null : new Session("s")
         {
             State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident,
+            Parent = words.Contains("helper") ? new("parent", Intent.Act) : null,
             Run = words.Contains("second-run") ? 2 : resident || words.Contains("after-cut") || words.Contains("cold") ? 1 : 0,
             Turn = 1, Turning = now is Working or Acting && !words.Contains("between") || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, ""), new Entry(2, Entry.Brief, "build it")],
@@ -125,6 +131,10 @@ public sealed class MachineTests
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
         if (words.Contains("offered") || happened is "say missed" or "second miss")
             session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
+        if (words.Contains("asking")) session = session! with { Questions = session.Questions.Add(1, new("ready?", default, "builder", null)) };
+        if (happened is "fold ends at yield" or "offer taken after yield")
+            session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "yielded"));
+        if (happened == "offer taken after yield") session = Session.Fold(session, new SessionFact.Became("s", WaitingOnPerson));
         if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
@@ -159,6 +169,7 @@ public sealed class MachineTests
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
                 "text" => new Report.Text("it is built"),
+                "offer taken after yield" => new SessionFact.Taken("s", 3),
                 "say missed" or "unknown miss" or "second miss" => new SessionFact.Deferred("s", 3),
                 "intent" => Intent,
                 "seen intent" => Own with { Caught = Catch.Seen },

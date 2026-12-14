@@ -90,7 +90,8 @@ tree into `CloseFailed`.
   handed-back input, closes the run and releases the attempt. Success after the turn ends closes
   the session immediately, even during retry back-off. A pending result never crosses attempts.
   The starter reads the result by session id. A helper's result goes to its parent as input.
-  An idle session waits for the person, a question, an answer, a helper or a timer.
+  An idle session can wait for the person, a question, an answer, a helper or a timer.
+  A helper that yields with nothing pending hands back its last text.
 
 ### The person's verbs
 Each request names the session as subject. The runtime answers `runtime.done@1` when carried out,
@@ -244,6 +245,12 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Run.** The child starts with its own instructions and brief alone. It uses ordinary session
   admission, runs, questions, parking and verbs. A stop addressed to the child leaves it
   resumable under the same parent, even if the stop withdrew a pending consumer open.
+- **Yield.** Without an explicit `hand_back`, a helper that yields with no open question or
+  helper of its own and no waiting input closes with the turn's last completed text, empty
+  if it wrote none, just as a question is answered. A pending message offer waits for
+  confirmation or a miss. A helper has no person to prompt it and its parent has no door
+  to message or stop it. Waiting for a person would leave the parent's act open forever.
+  A deadline on `helper.start` would make the caller guess how long the work needs.
 - **Return.** The child's `session.closed` supplies the outcome. Its parent's life writes one
   `act.outcome` for the original act, with `re` pointing to that close. It settles the act
   and queues one `answer` entry together. The entry begins with `Helper <id>` on its own line,

@@ -194,7 +194,7 @@ public static class Machine
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
-            (_, SessionFact.TurnEnded) when after.Result is not null => HandedBack(after, held, [fact, .. cuts]),
+            (_, SessionFact.TurnEnded or SessionFact.Taken) when !after.Turning && HandBack(after) is not null => HandedBack(after, held, [fact, .. cuts]),
             (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close(DropReports: false)]),
             (_, SessionFact.RunClosed c) when s.Turning && s.Result is not null => HandedBack(after, held, [.. Closed(s, c)]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
@@ -266,7 +266,7 @@ public static class Machine
             SessionFact.TurnStarted => Working,
             SessionFact.ActIntended or SessionFact.ActEnded => Acted(s),
             SessionFact.RunOpened or SessionFact.TurnEnded or SessionFact.CutOff or SessionFact.RunClosed
-                when !s.Turning && s.Cuts == 0 && s.PendingFailure is null && s.State is not (Stopped or Done or Failed)
+                when !s.Turning && s.Cuts == 0 && s.PendingFailure is null && HandBack(s) is null && s.State is not (Stopped or Done or Failed)
                     && (s.Resident || s.State is Working or Acting)
                 => s.Waiting.IsEmpty ? WaitingOnPerson : Starting,
             _ => s.State,
@@ -278,7 +278,7 @@ public static class Machine
             Add(new SessionFact.Closed(s.Id, Failed: why));
             Add(new SessionFact.Became(s.Id, Failed, why));
         }
-        else if (s.Result is { } result && s.State is not (Done or Failed))
+        else if (HandBack(s) is { } result && s.State is not (Done or Failed))
         {
             Add(new SessionFact.Closed(s.Id, result));
             Add(new SessionFact.Became(s.Id, Done));
@@ -348,8 +348,11 @@ public static class Machine
         return Write(s, [fact], Acted(after), then);
     }
 
+    static string? HandBack(Session s) => s.Result ?? (s.Parent is not null && s.Yielded && s.State is not (Stopped or Done or Failed)
+        && s.Questions.IsEmpty && !DoorOpen(s) && s.Waiting.IsEmpty && s.Offered.IsEmpty ? s.LastText : null);
+
     static Step HandedBack(Session s, Verb? held, SessionFact[] facts) =>
-        Write(s, [.. facts, new SessionFact.Closed(s.Id, s.Result)], Done,
+        Write(s, [.. facts, new SessionFact.Closed(s.Id, HandBack(s))], Done,
             [.. Answered(held is Verb.Interrupt), new Do.Close(DropReports: !s.Resident), .. s.Resident ? [] : Release(s),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Array.Empty<Do>()]);
 

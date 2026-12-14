@@ -28,19 +28,46 @@ public sealed class HelperTests
     static async Task<Stored> Ran(Rig rig, string id, int turn) =>
         (await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == turn))[^1];
 
-    static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second")
+    static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second", int turn = 1)
     {
-        var ran = await Ran(rig, id, 1);
+        var ran = await Ran(rig, id, turn);
         var input = JsonSerializer.Serialize(new { brief = "review", provider, effort = "high" });
-        driver.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Door, input));
+        driver.Current.Report(new Report.ActProposed(new(1, turn, "start"), ActClass.Door, Door, input));
         var start = (await rig.Until(m => m.Seq > ran.Seq && (m.Message.Kind == Requested || Rig.Written(ActOutcome, id)(m))))[^1];
         Assert.Equal(Requested, start.Message.Kind);
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Until(m => m.Seq > start.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
         return start.Message.Subject;
     }
 
     static void Finish(Scripted driver, int turn = 1) =>
         driver.Current.Report(new Report.ActProposed(new(1, turn, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
+
+    [Fact]
+    public async Task Two_helpers_yielding_together_return_their_last_text_once_each_in_outcome_order()
+    {
+        var (parent, first, second) = (Held(), Held("second"), Held("third"));
+        await using var rig = await Rig.Open(Settings, null, parent, first, second);
+        var (id, _) = await rig.Start("build");
+        var a = await Spawn(rig, id, parent);
+        await rig.Call(Say, id, "another");
+        var b = await Spawn(rig, id, parent, "third", 2);
+        await Ran(rig, a, 1);
+        await Ran(rig, b, 1);
+        first.Current.Report(new Report.Text("draft"));
+        first.Current.Report(new Report.Text("reviewed"));
+        first.Current.Report(new Report.Thought("after"));
+        first.Current.Report(new Report.TurnEnded("yielded"));
+        second.Current.Report(new Report.TurnEnded("yielded"));
+        foreach (var helper in new[] { a, b })
+            Assert.Equal(Closed, (await rig.Until(m => Rig.Written(Closed, helper)(m) || Rig.Became(helper, SessionState.WaitingOnPerson)(m)))[^1].Message.Kind);
+        await Ran(rig, id, 3);
+        parent.Current.Report(new Report.TurnEnded("yielded"));
+        var facts = await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 4);
+        var outcomes = facts.Where(Rig.Written(ActOutcome, id)).ToArray();
+        var inputs = parent.Turns.Skip(2).Select(t => t.Input.Text).ToArray();
+        Assert.Equal(new[] { $"Helper {a}\nreviewed", $"Helper {b}\n" }.Order(), inputs.Order());
+        Assert.Equal(outcomes.Select(o => Rig.Body(o)["result"]!["text"]!.GetValue<string>()), inputs);
+    }
 
     [Theory]
     [InlineData("act.helper.start@1")]

@@ -42,6 +42,7 @@ public sealed record Session(string Id)
     public bool Turning { get; init; }
     internal int? TakenQuestion { get; init; }
     internal string LastText { get; init; } = "";
+    internal bool Yielded { get; init; }
     internal bool Busy => Open.Values.Any(a => a.Child is null);
     internal bool HasChildren => Open.Values.Any(a => a.Child is not null);
     internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && Offered.IsEmpty;
@@ -79,7 +80,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
         ({ } s, SessionFact.TurnStarted t) => s with
         {
-            Turn = t.Turn, Turning = true, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
+            Turn = t.Turn, Turning = true, Yielded = false, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             TakenQuestion = s.TakenQuestion == t.Input ? t.Input : null,
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
@@ -152,6 +153,7 @@ public sealed record Session(string Id)
         Covered = end.Ran is null ? Covered : (end.Reason == "cut" ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
         BeforeDoor = null,
         Turning = false,
+        Yielded = end.Reason == "yielded",
         TakenQuestion = end.Reason == "cut" ? TakenQuestion : null,
         Ran = null,
         Fragments = [],
