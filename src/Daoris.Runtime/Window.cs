@@ -64,8 +64,7 @@ public sealed class Window
     public static Window Assemble(IReadOnlyList<Entry> entries, IEnumerable<int> delivered, Seeding seeding = Seeding.Native) =>
         new(delivered.Select(n => entries[n - 1]).OrderBy(e => e.Kind switch { Entry.Instructions => 0, Entry.Brief => 1, _ => 2 }), seeding);
 
-    internal static Item Native(Entry entry) => new(entry, (entry.Tokens ?? Estimate(entry.Text)) + Estimate(entry.Call?.Input)
-        + Estimate(entry.Kept) + Estimate(entry.NotKept));
+    internal static Item Native(Entry entry) => new(entry, (entry.Tokens ?? Estimate(Text(entry))) + Estimate(entry.Call?.Input));
 
     static long Estimate(string? text) => text is null ? 0 : Tokens(Encoding.UTF8.GetByteCount(text));
 
@@ -86,11 +85,17 @@ public sealed class Window
 
     public string Plain(int skip = 0) => string.Join(Separator, Items.Skip(skip).Select(item => item.Block ?? Render(item.Entry)));
 
-    static string Render(Entry entry)
+    internal static string Text(Entry entry)
     {
         var text = entry.Text;
         if (entry.Kept is { } path) text += $"\n[kept] {path}";
         if (entry.NotKept is { } why) text += $"\n[not kept] {why}";
+        return text;
+    }
+
+    static string Render(Entry entry)
+    {
+        var text = Text(entry);
         if (entry.Act is not { } act || entry.Call is not { } call) return $"[{entry.Kind}]\n{text}";
         var id = $"{act.Run}/{act.Turn}/{act.Id}";
         var name = call.Door ?? call.Class.ToString().ToLowerInvariant();

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Configuration;
+using Daoris.Hal;
 using Daoris.Kernel;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
@@ -148,6 +149,22 @@ public sealed class HelperTests
         Assert.Equal("role", parent.Turns.Last().Input.Text);
         parent.Current.Report(new Report.TurnEnded("yielded"));
         Assert.Equal(WorkAnswer, (await role).Reply?.Message.Kind);
+    }
+
+    [Fact]
+    public async Task A_shortened_answer_names_the_whole_result_in_the_parents_turn()
+    {
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, new Policy(2, Rig.Ending, Whole: 12), parent, child);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        await Ran(rig, helper, 1);
+        Finish(child);
+        await Ran(rig, id, 2);
+        var result = Rig.Body((await rig.Until(Rig.Written(ActOutcome, id)))[^1])["result"]!;
+        var path = result["kept"]!.GetValue<string>();
+        Assert.Contains(path, parent.Turns.Last().Input.Text);
+        Assert.Equal($"Helper {helper}\nreviewed", System.Text.Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / path))!));
     }
 
     [Fact]

@@ -229,7 +229,7 @@ public static class Machine
         if (!s.Resident) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
         var input = s.Entries[s.Waiting[0] - 1];
         return Write(s, [.. facts, new SessionFact.TurnStarted(s.Id, s.Run, s.Turn + 1, input.N)], Working,
-            [new Do.Turn(s.Turn + 1, input), .. then]);
+            [new Do.Turn(s.Turn + 1, input with { Text = Window.Text(input) }), .. then]);
     }
 
     internal static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);

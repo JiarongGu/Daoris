@@ -146,6 +146,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   keeps a longer result under its own Hal write lease at `results/<session>/<intent-seq>.txt`
   in Daoris's home, even for restricted sessions. The entry holds its head and either the path
   in `kept` or the write failure in `notKept`. A live door call still receives the whole result.
+  A shortened helper answer includes the same `[kept]` path or `[not kept]` reason in the
+  parent's turn text as in a plain seed. The estimate includes that line.
 - **Cut-off.** At turn end the runtime settles outstanding own acts in intent order before the
   next turn. Each `act.cutoff` adds `Machine.CutOffNote`, warning that the effect is unknown
   and must be checked before repeating it. Late answers do nothing. An intent outside a turn is recorded and
