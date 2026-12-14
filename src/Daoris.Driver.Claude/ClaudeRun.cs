@@ -109,6 +109,8 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
     void Read(string? line)
     {
         var read = Codec.Read(state, line);
+        if (read.Reply is { Error: { } error } reply && state.Awaiting[reply.RequestId] is Control.Interrupt)
+            Close(error);
         state = read.State;
         if (read.Initialized is { } session)
         {

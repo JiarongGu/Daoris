@@ -97,7 +97,7 @@ pid and carries a `ProgramStreams` attachment. The run reads UTF-8 lines from Ou
 beside it. Calls and reads change the protocol under one lock. One writer sends their queued lines
 to Input in order, with LF and no BOM. A minute bounds the initialize handshake.
 
-An interrupt ends a turn and keeps the run. On disposal interrupt work still going on. Disposal, EOF,
+An accepted interrupt ends a turn and keeps the run. On disposal interrupt work still going on. Disposal, EOF,
 a broken launch and cancellation during opening share one close. Finish stdin, ask Hal to stop the tree,
 wait for `IMachine.EndedAsync` and ask for a kill if it still lives. Allow two seconds per shutdown
 step, including the final drain. Release the attachment once. Give Hal's tree name in `Ready` for
@@ -134,7 +134,8 @@ a way to bind a send to the open turn or decline it, a UUID per offer and a rece
 for every one, even on interruption. A result can name only 64 inputs (`types.py:2011–2018`).
 
 Send [interrupt](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#interrupt-claudes-response)
-without `cancel_queued` (`query.py:1098–1101`). Wait for the result. The
+without `cancel_queued` (`query.py:1098–1101`). A matching rejection ends the run with the
+provider's reason. Otherwise wait for the result. The
 [receipt](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
 can list the turn's own input in `still_queued` before the first turn starts. The CLI latches the
 interrupt and starts that turn aborted, with a result. A later queued send can still run. A crash

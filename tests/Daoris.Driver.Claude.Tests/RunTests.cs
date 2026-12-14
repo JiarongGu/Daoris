@@ -190,6 +190,20 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public async Task A_refused_interrupt_closes_the_run_without_a_result()
+    {
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Recordings.Interrupt(),
+            Out("""{"type":"control_response","response":{"subtype":"error","request_id":"$stop1","error":"cannot interrupt"}}"""), Exit(1)));
+        var run = await Open(machine);
+        await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        await run.Interrupt(1, ct).WaitAsync(ct);
+        Assert.Equal("cannot interrupt", (await Next<RunEnded>()).Reason);
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        Finished(machine);
+    }
+
+    [Fact]
     public async Task A_late_interrupt_receipt_still_names_the_interrupted_input()
     {
         var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init(), Recordings.Ran, Recordings.Interrupt(),
