@@ -89,8 +89,9 @@ A provider exiting just after the limit is an expected close. It spends no death
 is ready while the limited run is still resident, close that run and wait for its exit before
 starting the wake on a new run. While waiting, keep and renew the take of a question so the
 work turn can answer the same request.
-While the limit stands only the matching reset or a person's message can start a turn. Other
-inputs wait.
+While the limit stands only the matching reset or a person's message can start a turn. A person's
+message during the wait means “continue now”. Its turn may answer the held question. Other inputs
+wait.
 
 Commit the limited turn end, `session.waiting { reason, account, until?, probe, attempt, next }`
 and a due `work.reset` about the consumer in [one unit](43-once.md). The reason is `limit`.

@@ -412,13 +412,20 @@ public sealed class WaitTests
         Assert.Single(record, Rig.Written(Answered, id).Invoke);
     }
 
-    [Fact]
-    public async Task A_queued_message_waits_for_the_limited_run_to_close_and_can_answer_its_question()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_message_before_or_during_the_wait_can_answer_the_question_after_the_limited_run_closes(bool duringWait)
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
-        await rig.Call(Say, target, "continue now");
+        if (!duringWait) await rig.Call(Say, target, "continue now");
         reviewer.Current.Report(new Report.TurnEnded("limited"));
+        if (duringWait)
+        {
+            await rig.Until(Rig.Written(Waiting, target));
+            await rig.Call(Say, target, "continue now");
+        }
         var ran = await rig.Ran(target, 3);
         var before = rig.Record().Where(m => m.Seq < ran.Seq);
         var closed = Assert.Single(before, Rig.Written(RunClosed, target).Invoke);
