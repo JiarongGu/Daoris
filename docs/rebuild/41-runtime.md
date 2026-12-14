@@ -178,7 +178,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **One read between turns.** When the session is idle, with no open act or message offer,
   its attempt has one outstanding `ReadAsync`. It covers both the taking groups configuration
   joined (note 39) and messages about that consumer (D26). A person's message or an answer is recorded
-  first. If the session is reading, a `work.ready` notice tells it to check its waiting entries.
+  first. An idle session with a consumer always gets a `work.ready` notice to check its
+  waiting entries. Without a consumer, a message first starts preparation.
   This puts the wake on the same read as incoming work. A request racing an already waiting
   input goes back immediately. No read remains to take another question during the turn.
 - **A take.** The request body becomes a `question` entry. Its receipt stays with this life,

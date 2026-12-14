@@ -341,7 +341,7 @@ public sealed class RuntimeService
             Life.FromRun sent => RunReports.Read(s, life.Card!, sent, policy.Retries),
             _ => item,
         };
-        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Pulling);
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null);
         await WriteAsync(step, item is Input.Published published ? published.Answer.Seq : null).ConfigureAwait(false);
         var ended = step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (ended is not null && life.Work is { } work)

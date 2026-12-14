@@ -31,7 +31,7 @@ sealed class Life : IDisposable
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
     public RunMachine? Machine { get; set; }
     public Handle? Agent => Machine?.Agent;
-    public bool Pulling { get; private set; }
+    bool pulling;
     public (Read Read, ITimer Renewal)? Work { get; set; }
     public Given? Given { get; set; }
     public IDriver? Driver
@@ -66,8 +66,8 @@ sealed class Life : IDisposable
 
     public void Pull()
     {
-        if (Pulling || Agent is not { } agent) return;
-        Pulling = true;
+        if (pulling || Agent is not { } agent) return;
+        pulling = true;
         _ = AwaitAsync(agent, agent.ReadAsync());
     }
 
@@ -85,7 +85,7 @@ sealed class Life : IDisposable
     {
         Work?.Renewal.Dispose();
         Work = null;
-        Pulling = false;
+        pulling = false;
         (Machine, Given, Driver) = (null, null, null);
     }
 
@@ -132,7 +132,7 @@ sealed class Life : IDisposable
             {
                 if (attempt.From != Agent) continue;
                 next = attempt.What;
-                if (next is Read) Pulling = false;
+                if (next is Read) pulling = false;
             }
             if (next is Asked asked && InHand is not null) behind.Enqueue(asked);
             else return next;

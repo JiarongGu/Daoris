@@ -15,7 +15,8 @@ public sealed class MachineTests
     /// hand, the door's act `a` or the provider's own act `o` open), what happens, the state it comes to, and what is written, then, after the slash, what
     /// the runtime carries out.</summary>
     [Theory]
-    [InlineData("WaitingOnPerson", "say", "Working", "context.entry turn.started:3 session.state / turn:3 answer")]
+    [InlineData("WaitingOnPerson", "say", "WaitingOnPerson", "context.entry / notify answer")]
+    [InlineData("WaitingOnPerson waiting", "wake", "Working", "turn.started:2 session.state / turn:2")]
     [InlineData("Working", "say", "Working", "context.entry / answer")]
     [InlineData("Working", "say mid-turn", "Working", "context.entry>1 / say:1 answer")]
     [InlineData("WaitingOnPerson", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
@@ -135,6 +136,7 @@ public sealed class MachineTests
         object what = happened switch
         {
             "say" or "say mid-turn" => new Verb.Say("and test it"),
+            "wake" => new Input.Wake(),
             "interrupt" => new Verb.Interrupt(),
             "stop" => new Verb.Stop(),
             "resume" => new Verb.Resume(),
