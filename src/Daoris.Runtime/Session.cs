@@ -180,6 +180,7 @@ public sealed record Session(string Id)
         return this with
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false,
+            Reported = null, LastLimit = Wait is null ? null : LastLimit,
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
             {
