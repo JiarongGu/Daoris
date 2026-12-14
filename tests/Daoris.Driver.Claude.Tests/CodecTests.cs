@@ -227,9 +227,12 @@ public class CodecTests
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""", new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
             new(Inferred + Result, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded("limited"))
         ]);
-        yield return ("blocked", Turning, [
-            new(Result, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"blocking_limit"}""", new Ran("claude", null, null, null), new LimitHit(), new TurnEnded("limited"))
-        ]);
+        foreach (var reason in new[] { "blocking_limit", "five_hour_line_reached" })
+            yield return (reason, offering, [
+                new("@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts:11208",
+                    $$"""{"type":"result","user_message_uuids":["start","one","two"],"subtype":"success","is_error":true,"terminal_reason":"{{reason}}"}""",
+                    new Ran("claude", null, null, null), new SayTaken(12), new SayTaken(14), new LimitHit(), new TurnEnded("limited"))
+            ]);
         yield return ("overflow", Running, [
             new(Result, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"prompt_too_long"}""", new TurnEnded("overflow"))
         ]);

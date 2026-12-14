@@ -41,7 +41,7 @@ public sealed partial class Codec
         {
             "aborted_streaming" or "aborted_tools" => new TurnEnded("interrupted"),
             "prompt_too_long" => new TurnEnded("overflow"),
-            "blocking_limit" => new TurnEnded("limited"),
+            "blocking_limit" or "five_hour_line_reached" => new TurnEnded("limited"),
             "api_error" or null when Turn.Limited && failed && result.TryGetProperty("api_error_status", out var code)
                 && code.ValueKind != JsonValueKind.Null && code.GetInt32() == 429 => new TurnEnded("limited"),
             null or "completed" when !failed && subtype == "success" => new TurnEnded("yielded"),

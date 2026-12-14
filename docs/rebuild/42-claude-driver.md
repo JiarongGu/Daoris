@@ -160,7 +160,8 @@ Each lands alone.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.
    - For a repeated message UUID the envelope and earlier blocks must agree before any added blocks
      count. Release the turn's frames at its result. Keep just that result to recognise a repeat.
-   - Settle offers as above. The reader uses typed limit evidence and leaves wording, retries and clocks
+   - Settle offers as above. Treat `blocking_limit` and `five_hour_line_reached` as limited turns.
+     The reader uses typed limit evidence and leaves wording, retries and clocks
      outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
 3. **6c. Writing.** The other half, the launch description and a replay machine.
 4. **6d. Capture.** Build the tool. With the person's go-ahead a person runs it on a real account. Keep the
