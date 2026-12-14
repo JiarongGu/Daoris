@@ -30,14 +30,14 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
         if (start.Harness != Harness.Full) throw new NotSupportedException("Claude requires full mode");
         if (start.Mark != null && !Guid.TryParseExact(start.Mark, "D", out _)) throw new MarkRefusedException();
         var required = await machine.EnvironmentAsync(ct).ConfigureAwait(false);
-        var launch = Launch.For(start, accountHome, Value(required));
+        var launch = Launch.For(start, accountHome, Value(required), Capture != null);
         if (start.Mark != null)
         {
             var stat = await machine.StatAsync(launch.Transcript, ct).ConfigureAwait(false);
             if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
             if (stat.Value is not { Folder: false }) throw new MarkRefusedException();
         }
-        var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
+        var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors, Excluded = launch.Excluded };
         var program = Value(await machine.StartAsync(launch.Program, launch.Arguments, launch.Folder, launch.Environment, ct).ConfigureAwait(false));
         ClaudeRun run;
         try { run = new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock, Capture); }

@@ -66,6 +66,11 @@ public sealed class CaptureTests : IDisposable
         foreach (var tape in tapes)
         {
             Assert.Equal("2.9.17", tape.Cli);
+            var excluded = tape.Arguments[Array.IndexOf(tape.Arguments, "--disallowedTools") + 1].Split(',');
+            Assert.DoesNotContain("Bash", excluded);
+            Assert.DoesNotContain("PowerShell", excluded);
+            Assert.Contains("WebFetch", excluded);
+            Assert.Contains("WebSearch", excluded);
             Assert.All(tape.Lines, l => Assert.Contains("capture", l.Source));
             Assert.Equal(Side.Exit, tape.Lines.Last().Side);
             foreach (var e in tape.Effects.Where(e => e.Act.Turn is 1 or 3))

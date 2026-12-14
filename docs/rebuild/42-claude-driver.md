@@ -25,10 +25,10 @@ One tool that goes ahead on its own is enough to lose that claim for the class.
 | Class | What the card can say | Evidence to keep |
 |---|---|---|
 | `write` | Decided through inline `permissions.ask` | Each write tool waits, and a refusal leaves its target alone |
-| `run` | Seen until proved decided | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
+| `run` | Seen until proved decided. Excluded outside capture | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
 | `door` | Decided | The SDK MCP server waits for Daoris's result |
 | `read` | Seen | A read and its result pass without a decision |
-| `fetch`, `helper`, `other` | Seen | Prove the hold separately for each class before changing its card |
+| `fetch`, `helper`, `other` | Seen. Web tools excluded | Prove the hold separately for each class before changing its card |
 
 Capture compares the tools in `system/init` with the classified set. An unknown tool fails the capture.
 There is no `Catch.Mixed`. A class is held as a whole or seen. The card also says whether a refusal's
@@ -37,7 +37,8 @@ side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` i
 and the runtime's `TimeProvider` for the handshake and shutdown bounds.
 
 Each act id is used once in a turn. An ask on the provider's own tool becomes an `ActProposed`.
-Only a decided class waits for `Decide`. In full mode an ask on a seen class gets its input back
+Only a decided class waits for `Decide`. An ask for an excluded tool breaks the launch.
+In full mode an ask on an available seen class gets its input back
 as allowed at once, since the runtime never sends it a decision. Only the recording command holds
 those asks for a decision too. Otherwise it could never test a refused execution. The public card
 and the runtime's answers stay as they were. On allow, the result becomes
@@ -51,8 +52,8 @@ The session's consumer asks Hal through `IMachine`. `Launch.For` builds a value 
 folder, environment, session UUID and doors. Run `claude -p --verbose` in the place's folder with these givens.
 
 - Stream-json in and out, partial messages included.
-- `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write and execution
-  tools in `permissions.ask`. The installed Claude Code 2.1.346 lists `manual` among the modes in
+- `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write tools
+  in `permissions.ask`. Capture adds the execution tools to that list. The installed Claude Code 2.1.346 lists `manual` among the modes in
   `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
 - `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Proving that no
   `CLAUDE.md` or settings file was read requires a dedicated home during capture.
@@ -106,7 +107,7 @@ from the related features and the limited work this run offers. The inventory pr
 |---|---|---|
 | [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Foreground Agent. Disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) because a helper could otherwise create a separate checkout. |
 | AskUserQuestion | other | In-session question |
-| Bash, PowerShell | run | Ask for command execution. The class stays seen pending proof of holds. |
+| Bash, PowerShell | run | Disallow outside capture. Commands can change files elsewhere or contact services. D28 requires proof that both shells wait. Only capture asks for them and accepts just the specified local echo. |
 | [DesignSync](https://code.claude.com/docs/en/commands)\* | other | Disallow. Uploading designs to another project has no role here. |
 | Edit, NotebookEdit, Write | write | Ask for local changes so the runtime decides. |
 | EnterPlanMode, ExitPlanMode | other | In-session planning |
@@ -121,12 +122,14 @@ from the related features and the limited work this run offers. The inventory pr
 | [SendMessage](https://code.claude.com/docs/en/cross-session-messaging) | other | Disallow. A message can start a recipient's turn and an idle notice can wake the sender. |
 | ShareOnboardingGuide | other | Disallow. It uploads a guide and creates a share link outside the session. |
 | Skill, TaskStop, ToolSearch | other | In-session skills, stopping a task and tool discovery |
-| WebFetch, WebSearch | fetch | Web reads and queries |
-| [mcp__daoris__hand_back](https://code.claude.com/docs/en/agent-sdk/custom-tools) | door | Only the registered MCP call asks Daoris for its result. |
+| WebFetch, WebSearch | fetch | Disallow. URLs and queries go to outside services and the runtime cannot hold this class. |
+| [mcp__daoris__hand_back](https://code.claude.com/docs/en/agent-sdk/custom-tools) | door | The runtime decides the registered MCP call because handing back a result ends the session. |
 
-An ask in `other` would be auto-allowed. Exclude these tools at launch instead. Keep recognising
-their names in inventories so the original run can replay. An ask or use of an excluded tool breaks
-the launch. The new exclusions still need a fresh capture. Replay checks that the current launch keeps
+An outside action in a seen class would be auto-allowed. Exclude it at launch and reject any
+permission ask for an excluded tool as a broken launch. Keep recognising the names in inventories
+so the original run can replay. A use of an excluded `other` tool or worktree helper breaks the launch.
+An unasked shell or web action still counts as seen if reported. The new exclusions still need a
+fresh capture. Replay checks that the current capture launch keeps
 every recorded denial and matches the other arguments apart from the session UUID.
 
 ### The process
@@ -267,7 +270,8 @@ and both lines. Replay observes the tools and refusal text in replies. Beside th
 observed effect gives its run, turn and tool use id and the number of lines that preceded it.
 This checks ordering and translation. Only capture can prove a tool waited or a
 refusal left its target alone. `ClaudeContract` links the same suite as the scripted driver. It
-exercises all seven classes, malformed output then death, a refused mark, two interrupted turns
+exercises all seven classes (including synthetic observations of unasked shell and web actions),
+malformed output then death, a refused mark, two interrupted turns
 and cancellation before Ready. The suite omits restricted execution on a full-only card.
 
 ### How to take a recording

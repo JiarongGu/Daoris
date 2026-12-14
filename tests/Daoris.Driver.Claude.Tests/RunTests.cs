@@ -250,10 +250,10 @@ public sealed class RunTests : IRunSink
         var denied = Option("--disallowedTools").Split(',');
         Assert.Equivalent(new[] { "Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow",
             "DesignSync", "EnterWorktree", "ExitWorktree", "ListAgents", "McpTaskCheck", "PublishPlugin", "PushNotification",
-            "SendMessage", "ShareOnboardingGuide", "Agent(isolation:worktree)" }, denied, strict: true);
+            "SendMessage", "ShareOnboardingGuide", "Agent(isolation:worktree)", "Bash", "PowerShell", "WebFetch", "WebSearch" }, denied, strict: true);
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"mcpServers":{"daoris":{"type":"sdk","name":"daoris"}}}"""),
             JsonElement.Parse(Option("--mcp-config"))));
-        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit","Bash","PowerShell"]},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit"]},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),
             JsonElement.Parse(Option("--settings"))));
         Assert.Equal(new Dictionary<string, string>
         {
@@ -262,6 +262,19 @@ public sealed class RunTests : IRunSink
             ["CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS"] = "0", ["CLAUDE_CODE_DISABLE_CRON"] = "1",
             ["CLAUDE_CODE_DISABLE_WORKFLOWS"] = "1", ["CLAUDE_CODE_RESUME_INTERRUPTED_TURN"] = "0"
         }.OrderBy(p => p.Key), launch.Environment.OrderBy(p => p.Key));
+    }
+
+    [Fact]
+    public async Task An_excluded_permission_ask_cannot_get_the_automatic_reply_for_seen_tools()
+    {
+        var ask = Ask("outside", "a", "Bash", "{}");
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, ask, Exit(1)));
+        await using var run = await Open(machine);
+        await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        Assert.Equal(ask.Wire, (await Next<Malformed>()).Raw);
+        Assert.Equal("broken launch", (await Next<RunEnded>()).Reason);
+        Finished(machine);
     }
 
     [Fact]
@@ -455,13 +468,13 @@ public sealed class RunTests : IRunSink
     public async Task A_bad_request_gets_an_error_without_taking_a_live_ask_and_a_cancelled_ask_loses_its_answer()
     {
         const string duplicate = """{"type":"control_request","request_id":"q","request":{"subtype":"unknown"}}""";
-        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init("\"Write\",\"Bash\""), Recordings.Ran,
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init("\"Write\",\"Read\""), Recordings.Ran,
             Ask("q", "a", "Write", "{}"), Out(duplicate),
             In("""{"type":"control_response","response":{"subtype":"error","request_id":"q","error":"invalid control request"}}"""),
             Reply("q", """{"behavior":"allow","updatedInput":{}}"""),
             Ask("q", "b", "Write", "{}"), Out("""{"type":"control_cancel_request","request_id":"q"}"""),
-            Ask("q", "c", "Bash", """{"command":"echo ok"}"""),
-            Reply("q", """{"behavior":"allow","updatedInput":{"command":"echo ok"}}"""),
+            Ask("q", "c", "Read", """{"file_path":"note"}"""),
+            Reply("q", """{"behavior":"allow","updatedInput":{"file_path":"note"}}"""),
             Mcp("bad", """{"jsonrpc":"2.0","id":7,"method":"unknown"}"""),
             Answer("bad", """{"jsonrpc":"2.0","id":7,"error":{"code":-32601,"message":"unsupported method"}}"""),
             Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"c","content":"ok"}]}}"""), Recordings.Yield));
@@ -473,7 +486,7 @@ public sealed class RunTests : IRunSink
         await run.Decide(first with { Run = 3 }, false, "old", ct).WaitAsync(ct);
         await run.Decide(first, true, null, ct).WaitAsync(ct);
         var cancelled = (await Next<ActProposed>()).Act;
-        Assert.Equal(ActClass.Run, (await Next<ActProposed>()).Class);
+        Assert.Equal(ActClass.Read, (await Next<ActProposed>()).Class);
         await run.Decide(cancelled, true, null, ct).WaitAsync(ct);
         await Next<Malformed>();
         Assert.Equal("ok", (await Next<ActDone>()).Result);
