@@ -166,14 +166,16 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task A_verb_held_past_its_lease_keeps_its_take_renewed()
+    public async Task Both_the_held_interrupt_and_the_stop_behind_it_keep_their_takes_past_a_lease()
     {
         var deaf = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
         await using var rig = await Rig.Open(new Policy(1, FakeClock.Lease * 2), deaf);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
-        _ = rig.Call(Interrupt, id);
+        var interrupt = rig.Call(Interrupt, id);
         await deaf.Interrupted.WaitAsync(Patience.Token);
+        var stop = rig.Call(Stop, id);
+        await rig.Call(Context, id);   // the runtime has read the stop
 
         for (var i = 0; i < 3; i++)   // a lease and a half, half at a time, what fell due decided by the kernel before the next
         {
@@ -181,8 +183,9 @@ public sealed class VerbTests
             await rig.Window.SendAdmittedAsync(new Message("window.tick@1", "work"));
         }
 
-        var asked = rig.Record().Last(m => m.Message.Kind == Interrupt).Seq;
-        Assert.DoesNotContain(rig.Store.Decisions, d => d.Seq == asked && d.Outcome == "interrupted");
+        deaf.Current.Report(new Report.TurnEnded("interrupted"));
+        foreach (var answer in await Task.WhenAll(interrupt, stop))
+            Assert.Equal(CarriedOut, answer.Reply?.Message.Kind ?? answer.Word);
     }
 
     [Fact]

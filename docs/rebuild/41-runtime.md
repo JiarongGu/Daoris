@@ -385,8 +385,8 @@ dies, stalls, hits a limit or speaks out of form).
      and its place released, and a resume once the next attempt is prepared and opened. A refused prepare returns
      its sentence, and the session stays stopped.
    - The runtime's group takes as many requests at once as come, since a verb is held while it is carried out and a
-     session's hand-back must still be taken meanwhile. A held verb's take is renewed each half lease on the kernel's
-     clock until it is answered, as the Hal service and configuration renew theirs. A session's `Life` lasts from its
+     session's hand-back must still be taken meanwhile. The runtime renews each verb's take every half lease on
+     the kernel's clock from receipt until answer, including time in the queue. A session's `Life` lasts from its
      start until it is done or failed, its stops and resumes within, and carries out one verb at a time, in order: one
      that comes while another is in hand waits behind it. A verb is taken into hand before anything is carried out for
      it, so one whose driver call throws is still answered once. A verb about a session no life holds is refused as its

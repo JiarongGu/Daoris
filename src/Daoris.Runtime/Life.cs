@@ -13,7 +13,6 @@ sealed class Life : IDisposable
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
     readonly Queue<Asked> behind = [];
     readonly CancellationTokenSource stop;
-    ITimer? renewing;
 
     public Life(CancellationToken stopping, ImmutableArray<Do> first)
     {
@@ -26,7 +25,7 @@ sealed class Life : IDisposable
     /// <summary>The life itself, once it is under way.</summary>
     public Task Ended { get; set; } = Task.CompletedTask;
 
-    /// <summary>The verb in hand, taken as it comes, before anything is carried out for it, its take renewed until it is answered.</summary>
+    /// <summary>The verb in hand, taken before anything is carried out for it.</summary>
     public Asked? InHand { get; private set; }
 
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
@@ -67,14 +66,13 @@ sealed class Life : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    public void Hold(Asked asked, ITimer renewal) => (InHand, renewing) = (asked, renewal);
+    public void Hold(Asked asked) => InHand = asked;
 
-    /// <summary>The verb in hand, let go to be answered, its renewal ended.</summary>
+    /// <summary>The verb in hand, let go to be answered.</summary>
     public Asked? Answered()
     {
         var asked = InHand;
-        renewing?.Dispose();
-        (InHand, renewing) = (null, null);
+        InHand = null;
         return asked;
     }
 
@@ -102,14 +100,14 @@ sealed class Life : IDisposable
     {
         inbox.Writer.TryComplete();
         if (Answered() is { } held) yield return held;
-        foreach (var waited in behind) yield return waited;
+        while (behind.TryDequeue(out var waited)) yield return waited;
         while (inbox.Reader.TryRead(out var next))
             if (next is Asked asked) yield return asked;
     }
 
     public void Dispose()
     {
-        renewing?.Dispose();
+        foreach (var left in Left()) left.Renewal.Dispose();
         stop.Dispose();
     }
 
@@ -195,4 +193,4 @@ sealed class Life : IDisposable
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>
-sealed record Asked(Read Read, Verb Verb);
+sealed record Asked(Read Read, Verb Verb, ITimer Renewal);
