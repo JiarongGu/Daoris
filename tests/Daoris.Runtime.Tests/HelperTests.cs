@@ -1,0 +1,206 @@
+using System.Text.Json;
+using Daoris.Configuration;
+using Daoris.Kernel;
+using Xunit;
+using static Daoris.Runtime.RuntimeService;
+
+namespace Daoris.Runtime.Tests;
+
+public sealed class HelperTests
+{
+    const string Door = "helper.start";
+    const string Settings = """
+        {
+          "version": 1,
+          "doors": {
+            "helper.start": { "kind": "act.helper.start@1", "is": "tool" },
+            "hand_back": { "kind": "act.hand_back@1", "is": "tool" },
+            "open": { "kind": "kernel.consumer.open", "is": "own" },
+            "write": { "kind": "act.own.write@1", "is": "own" }
+          },
+          "defaults": { "cast": { "provider": "scripted", "model": "asked" }, "env": { "MODE": "build" },
+                        "doors": { "open": "allow", "write": false } }
+        }
+        """;
+
+    static Scripted Held(string provider = Rig.Provider) => new(provider, new TaskCompletionSource().Task);
+
+    static async Task<Stored> Ran(Rig rig, string id, int turn) =>
+        (await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == turn))[^1];
+
+    static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second")
+    {
+        var ran = await Ran(rig, id, 1);
+        var input = JsonSerializer.Serialize(new { brief = "review", provider, effort = "high" });
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Door, input));
+        var start = (await rig.Until(m => m.Seq > ran.Seq && (m.Message.Kind == Requested || Rig.Written(ActOutcome, id)(m))))[^1];
+        Assert.Equal(Requested, start.Message.Kind);
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        return start.Message.Subject;
+    }
+
+    static void Finish(Scripted driver, int turn = 1) =>
+        driver.Current.Report(new Report.ActProposed(new(1, turn, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
+
+    [Fact]
+    public void The_door_takes_a_brief_and_a_whole_cast_with_no_role_or_place_override()
+    {
+        var door = RunDoor.Of(Door, new(Act(Door), DoorIs.Tool, Cell.Allow));
+        var args = JsonSerializer.SerializeToElement(new { brief = "review", provider = "second", model = "asked", effort = "high" });
+        Assert.Equal(args.GetRawText(), door.ReadInput(args));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { brief = "review", role = "other" })));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { brief = "review", model = "asked" })));
+    }
+
+    [Fact]
+    public async Task The_parent_opens_the_consumer_and_its_rules_still_judge_the_child_on_another_driver()
+    {
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
+        await rig.Window.DeclareAndJoinAsync("gate.watch", [Kinds.Ask], fromStart: false);
+        var (id, _) = await rig.Start("build");
+        await Ran(rig, id, 1);
+        parent.Current.Report(new Report.Text("only in the parent"));
+        var helper = await Spawn(rig, id, parent);
+        var ask = await rig.Asked();
+        var opened = (await rig.Until(Rig.Written(Opened, id)))[^1];
+        Assert.Equal(Kinds.ConsumerOpen, Rig.Body(ask.Message)["kind"]!.GetValue<string>());
+        var held = Rig.Body((await rig.Until(m => m.Message.Kind == Kinds.Ask))[^1]);
+        Assert.Equal(Rig.Body(opened)["consumer"]!.GetValue<long>(), held["from"]!.GetValue<long>());
+        Assert.Equal("helper", JsonDocument.Parse(held["body"]!.GetValue<string>()).RootElement.GetProperty("attrs").GetProperty("kind").GetString());
+        await rig.Answer(ask, "once");
+        await Ran(rig, helper, 1);
+        var start = Assert.Single(child.Starts);
+        var original = Assert.Single(parent.Starts);
+        Assert.Equal(new Cast("second", child.Ran.Model, "high"), start.Cast);
+        Assert.Equal((original.Folder, original.Harness, original.Env), (start.Folder, start.Harness, start.Env));
+        Assert.Equal(original.Doors.Keys, start.Doors.Keys);
+        Assert.Equal(Entry.Instructions, Assert.Single(start.Window).Kind);
+        Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
+        child.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit"));
+        var denied = (await rig.Until(Rig.Written(ActOutcome, helper)))[^1];
+        Assert.Equal("refused", Rig.Body(denied)["end"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task The_helper_serves_the_inherited_queue_and_its_result_waits_behind_a_running_parent_turn()
+    {
+        var settings = Settings.Replace("\"defaults\": {", """
+            "queues": { "reviews": "work.review@1" }, "defaults": { "queues": { "reviews": true },
+            """);
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(settings, null, parent, child);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        await rig.Call(Say, id, "more");
+        await Ran(rig, id, 2);
+        await Ran(rig, helper, 1);
+        child.Current.Report(new Report.TurnEnded("yielded"));
+        var work = rig.Call("work.review@1", body: "question");
+        await Ran(rig, helper, 2);
+        Assert.Equal("question", child.Turns.Last().Input.Text);
+        Finish(child, 2);
+        Assert.Equal(WorkAnswer, (await work).Reply?.Message.Kind);
+        await rig.Until(Rig.Written(ActOutcome, id));
+        parent.Current.Report(new Report.TurnEnded("yielded"));
+        await Ran(rig, id, 3);
+        Assert.Equal(["build", "more", $"Helper {helper}\nreviewed"], parent.Turns.Select(t => t.Input.Text));
+    }
+
+    [Fact]
+    public async Task A_parent_stop_withdraws_a_held_consumer_open()
+    {
+        var parent = Held();
+        await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), drivers: parent);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        var held = await rig.Asked();
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        var facts = await rig.Until(Rig.Written(Closed, helper));
+        Assert.DoesNotContain(facts, Rig.Written(Opened, helper).Invoke);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = held.Ended.Register(() => ended.TrySetResult());
+        await ended.Task.WaitAsync(Patience.Token);
+    }
+
+    [Fact]
+    public async Task A_queued_helper_gets_the_parked_parents_place_and_its_close_wakes_the_parent_with_one_late_outcome()
+    {
+        var parent = Held();
+        var policy = new Policy(1, Rig.Ending);
+        await using var rig = await Rig.Open(Settings, policy, parent, new Scripted("second"));
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        await rig.Until(Rig.Became(helper, SessionState.Queued));
+        await rig.Call(Interrupt, id);
+        rig.Clock.Now += policy.Park;
+        var ran = await Ran(rig, id, 2);
+        var facts = await rig.Until(m => m.Seq == ran.Seq);
+        var closed = facts.Single(Rig.Written(Closed, helper));
+        var outcome = facts.Single(Rig.Written(ActOutcome, id));
+        Assert.Equal(closed.Seq, outcome.Message.Re);
+        Assert.Equal("start", Rig.Body(outcome)["act"]!["id"]!.GetValue<string>());
+        Assert.Equal(helper, parent.Starts.Last().Window.Single(e => e.Call?.Door == Door).Text);
+        Assert.Equal($"Helper {helper}\n{Scripted.Result}", parent.Turns.Last().Input.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_parent_stop_or_hand_back_closes_all_descendants_and_only_resume_delivers_a_stopped_parents_input(bool stop)
+    {
+        var (parent, child, leaf) = (Held(), Held("second"), Held("third"));
+        await using var rig = await Rig.Open(Settings, null, parent, child, leaf);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        var nested = await Spawn(rig, helper, child, "third");
+        await Ran(rig, nested, 1);
+        if (stop) Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        else
+        {
+            await rig.Call(Say, id, "finish");
+            await Ran(rig, id, 2);
+            Finish(parent, 2);
+            await rig.Until(Rig.Became(id, SessionState.Done));
+        }
+        foreach (var session in new[] { helper, nested }) await rig.Until(Rig.Written(Closed, session));
+        await rig.Until(Rig.Written(ActOutcome, helper));
+        await rig.Until(Rig.Written(ActOutcome, id));
+        Assert.Equal(stop ? 1 : 2, parent.Turns.Count);
+        Assert.Equal(Refused, (await rig.Call(Resume, nested)).Reply?.Message.Kind);
+        if (!stop) return;
+        Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
+        await Ran(rig, id, 2);
+        Assert.Contains(helper, parent.Turns.Last().Input.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restart_recovers_the_parent_act_on_either_side_of_the_childs_close(bool closed)
+    {
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        await Ran(rig, helper, 1);
+        if (closed)
+        {
+            rig.Store.Wrote = m => { if (Rig.Written(Closed, helper)(m)) _ = rig.DropRuntime(); };
+            Finish(child);
+            await rig.Until(Rig.Written(Closed, helper));
+        }
+        await using var again = await rig.Restart();
+        if (!closed)
+        {
+            await Ran(again, helper, 2);
+            Assert.Equal(Entry.Continue, child.Turns.Last().Input.Kind);
+            child.Current.Report(new Report.ActProposed(new(2, 2, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
+        }
+        var ran = await Ran(again, id, 2);
+        var facts = await again.Until(m => m.Seq == ran.Seq);
+        Assert.DoesNotContain(facts, Rig.Written(ActCutOff, id).Invoke);
+        Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
+        Assert.Equal(closed ? 1 : 2, child.Starts.Count);
+    }
+}
