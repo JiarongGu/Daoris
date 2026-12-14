@@ -40,6 +40,27 @@ public sealed class VerbTests
         Assert.Equal(Refused, (await rig.Call(Say, id, "again")).Reply?.Message.Kind);
     }
 
+    [Theory]
+    [InlineData(Stop)]
+    [InlineData(Interrupt)]
+    public async Task Shutdown_refuses_a_held_stop_or_a_say_behind_an_interrupt_because_the_runtime_is_stopping(string held)
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        await rig.Until(Rig.Written(TurnRan, id));
+        var first = rig.Call(held, id);
+        await driver.Interrupted.WaitAsync(Patience.Token);
+        var left = held == Stop ? first : rig.Call(Say, id, "again");
+        await rig.Call(Context, id);
+
+        await rig.Stop();
+
+        var reply = (await left).Reply!.Message;
+        Assert.Equal(Refused, reply.Kind);
+        Assert.Contains("the runtime is stopping", reply.Text);
+    }
+
     [Fact]
     public async Task The_runtime_refuses_a_zero_interrupt_wait_at_open()
     {

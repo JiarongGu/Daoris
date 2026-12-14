@@ -36,7 +36,8 @@ and queues other verbs behind it. Calls made on the life can block it until they
 An asynchronous stall after that leaves the life free to read reports and verbs. A thrown or faulted
 call reaches the inbox as a failure of that run. Once detached, a run cannot send reports into its
 replacement. The runtime stops the lives before releasing its handle and its lease. Each life closes
-its run and releases its attempt, leaving the session state for recovery.
+its run and releases its attempt, leaving the session state for recovery. It refuses any verb
+still in hand, including a stop, and those waiting behind it because the runtime is stopping.
 
 ### Policy
 The wiring supplies one `Policy` at open. It sets resident capacity, the interrupt and close bound,

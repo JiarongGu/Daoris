@@ -255,8 +255,7 @@ public sealed class RuntimeService
     }
 
     /// <summary>A session's life: the actions of its start or recovery, then what comes to it fed to the machine in order, until it is done or
-    /// failed and holds nothing; what is still asked of it then is refused as its state gives. The runtime's stop ends it as it stands, its run closed and its
-    /// attempt released, its state left for recovery.</summary>
+    /// failed and holds nothing. The runtime's stop refuses outstanding verbs, closes the run and releases the attempt, leaving the state for recovery.</summary>
     async Task LiveAsync(string id, Life life)
     {
         try
@@ -285,7 +284,7 @@ public sealed class RuntimeService
                 catch (Exception) { }
         }
         foreach (var left in life.Left())
-            try { await Refuse(left).ConfigureAwait(false); }
+            try { await (life.Token.IsCancellationRequested ? Reply(left, "the runtime is stopping") : Refuse(left)).ConfigureAwait(false); }
             catch (Exception) { }
     }
 
