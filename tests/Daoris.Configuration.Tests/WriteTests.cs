@@ -23,6 +23,32 @@ public sealed class WriteTests
     static async Task<string?> OnDisk(Rig rig, string name) =>
         await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
 
+    [Fact]
+    public async Task Explain_and_prepare_resolve_a_roles_pin_and_replace_each_limit_list_at_its_own_scope()
+    {
+        const string workspace = "settings/workspaces/w.json";
+        const string next = """[{"provider":"q","model":"small","effort":"high","account":"b"},{"provider":"r"}]""";
+        await using var rig = await Running((Machine, """
+            { "version": 1, "accounts": { "p": [{"name":"first","env":{}},{"name":"mine","env":{"HOME":"/mine"}}] },
+              "defaults": { "cast": { "provider": "p", "next": [{"provider":"old"}] }, "onLimit": ["stop"] } }
+            """), (workspace, $$"""
+            { "version": 1, "defaults": { "cast": { "next": {{next}} }, "onLimit": ["account"] },
+              "roles": { "builder": { "cast": { "account": "mine" }, "onLimit": ["agent","wait"], "env": { "HOME": "/ordinary" } } } }
+            """));
+        const string at = "role=builder workspace=w";
+        var explained = Given.FromBody((await rig.Served(Explain, at)).Body);
+        var prepared = JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 " + at)).Body)!;
+        Assert.Equal(new Origin(workspace, "roles.builder.onLimit"), explained.Origins!["onLimit"]);
+        Assert.Equal(new Origin(workspace, "defaults.cast.next"), explained.Origins["cast.next"]);
+        Assert.Equal(new Origin(workspace, "roles.builder.cast.account"), explained.Origins["cast.account"]);
+        Assert.Equal("/mine", explained.Env["HOME"]);
+        Assert.Equal(explained.GivenHash, prepared["givenHash"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(next), prepared["next"]));
+        Assert.Equal("""["agent","wait"]""", prepared["onLimit"]!.ToJsonString());
+        Assert.True(prepared["pinned"]!.GetValue<bool>());
+        Assert.Equal(Value.Of("mine"), Assert.Single(rig.Opened()).Attrs["account"]);
+    }
+
     [Theory]
     [InlineData("machine", After, false, Verdict.Admitted)]
     [InlineData("machine", After, true, Verdict.Admitted)]

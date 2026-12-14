@@ -21,6 +21,24 @@ public sealed class ReloadTests
 
     static Message Act => new("door.run@1", "work");
 
+    [Fact]
+    public async Task A_reload_keeps_the_requested_cast_when_rebuilding_the_reply_and_switching_the_rules()
+    {
+        const string settings = """
+            { "version": 1, "defaults": { "cast": { "provider": "p", "model": "large" }, "harness": "full" },
+              "accounts": { "q": [{"name":"mine","env":{"HOME":"/mine"}}] } }
+            """;
+        await using var rig = await Running(settings);
+        var first = Given.FromBody((await rig.Served(Prepare, Builder + " provider=q account=mine")).Body);
+        await rig.Edit(Machine, settings.Replace("full", "restricted"));
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        var again = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        Assert.NotEqual(first.ProfileHash, again.ProfileHash);
+        Assert.Equal(first.GivenHash, again.GivenHash);
+        Assert.Equal(("q", null, "/mine"), (again.Cast.Provider, again.Cast.Model, again.Env["HOME"]));
+        Assert.Equal(Value.Of("mine"), Assert.Single(rig.Opened()).Attrs["account"]);
+    }
+
     [Theory]
     [InlineData("machine.json workspaces/w.json", "machine.json", true)]
     [InlineData("machine.json", "workspaces/w.json", true)]

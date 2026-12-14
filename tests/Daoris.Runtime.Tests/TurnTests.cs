@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Xunit;
@@ -9,6 +10,36 @@ namespace Daoris.Runtime.Tests;
 public sealed class TurnTests
 {
     const string Restricted = "a restricted session on a driver that cannot restrict";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_start_override_gives_the_consumer_and_driver_the_same_provider_and_pinned_account(bool accounts)
+    {
+        var settings = JsonNode.Parse(Rig.Machine())!;
+        if (accounts) settings["accounts"] = JsonNode.Parse("""
+            { "other": [{"name":"first","env":{}},{"name":"mine","env":{"HOME":"/mine"}}] }
+            """);
+        var driver = new Scripted("other", handsBack: false);
+        await using var rig = await Rig.Open(settings.ToJsonString(), drivers: driver);
+        var start = rig.Starting("build", new Cast("other", "asked"));
+        var attrs = start.Attrs.With("effort", "low");
+        var answer = await rig.Window.CallAsync(start with { Attrs = accounts ? attrs.With("account", "mine") : attrs }).WaitAsync(Patience.Token);
+        var id = answer.Reply!.Message.Subject;
+        await rig.Ran(id, 1);
+
+        var consumer = Assert.Single(rig.Store.Load().Consumers, c => c.Attrs["session"] == Value.Of(id));
+        var run = Assert.Single(driver.Starts);
+        Assert.Equal(Value.Of("other"), consumer.Attrs["provider"]);
+        Assert.Equal(accounts ? Value.Of("mine") : null, consumer.Attrs["account"]);
+        Assert.Equal(("other", "asked", "low"), (run.Cast.Provider, run.Cast.Model, run.Cast.Effort));
+        Assert.Equal(accounts ? "/mine" : null, run.Env.GetValueOrDefault("HOME"));
+        var record = rig.Record();
+        var asked = Rig.Body(record.Single(Rig.Written(Requested, id)))["asked"]!;
+        Assert.Equal(accounts ? "mine" : null, asked["account"]?.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(asked, Rig.Body(record.Single(Rig.Written(RunOpened, id)))["cast"]));
+        Assert.Equal(Value.List(), record.Single(m => m.Message.Kind == ConfigurationService.Prepare).Message.Attrs["except"]);
+    }
 
     [Fact]
     public async Task A_provider_failure_keeps_the_run_and_ends_only_its_turn_with_the_latest_evidence()

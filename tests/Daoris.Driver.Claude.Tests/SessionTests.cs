@@ -16,11 +16,16 @@ public sealed class SessionTests
     static readonly Policy Policy = new(1, Rig.Ending);
     static readonly Line[] Handshake = [Initialize, .. McpInitialize, Ready];
 
-    static async Task<Rig> Open()
+    static async Task<Rig> Open(bool accounts = false)
     {
         var settings = JsonNode.Parse(Rig.Machine())!;
         settings["defaults"]!["cast"]!["provider"] = "claude";
         settings["defaults"]!["env"] = new JsonObject { ["PATH"] = "/tools" };
+        if (accounts)
+        {
+            settings["accounts"] = JsonNode.Parse("""{"claude":[{"name":"day","env":{"CLAUDE_CONFIG_DIR":"/homes/day"}}]}""");
+            settings["defaults"]!["env"]!["CLAUDE_CONFIG_DIR"] = "/ordinary";
+        }
         var clock = new FakeClock();
         var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), Policy,
             [new Scripted(Rig.Provider), RunTests.CreateDriver(clock)], clock: clock).WaitAsync(Patience.Token);
@@ -51,16 +56,20 @@ public sealed class SessionTests
         return id;
     }
 
-    [Fact]
-    public async Task A_configured_session_keeps_the_program_exit_and_diagnostic()
+    [Theory]
+    [InlineData(false, "/account")]
+    [InlineData(true, "/homes/day")]
+    public async Task A_configured_session_launches_in_its_account_home_and_keeps_the_program_exit_and_diagnostic(bool accounts, string home)
     {
-        await using var rig = await Open();
+        await using var rig = await Open(accounts);
         var id = await ThroughExit(rig);
 
         var record = rig.Record();
         var start = record.Single(m => m.Message.Kind == HalProtocol.Start);
         Assert.Equal(Rig.Body(record.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>(), start.From);
-        Assert.Contains("PATH=/tools", Assert.IsType<Value.Texts>(start.Message.Attrs[HalProtocol.AttrNames.Env]).V);
+        var env = Assert.IsType<Value.Texts>(start.Message.Attrs[HalProtocol.AttrNames.Env]).V;
+        Assert.Contains("PATH=/tools", env);
+        Assert.Contains($"CLAUDE_CONFIG_DIR={home}", env);
         var exit = record.Single(m => m.Message.Kind == HalProtocol.ProcEnded && m.Message.Re == start.Seq);
         Assert.Equal(exit.Message.Subject, Rig.Body(record.Single(Rig.Written(RunOpened, id)))["tree"]!.GetValue<string>());
         Assert.Equal(Value.Of(17), exit.Message.Attrs[HalProtocol.AttrNames.Code]);

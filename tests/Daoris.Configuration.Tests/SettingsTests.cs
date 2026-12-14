@@ -135,6 +135,8 @@ public sealed class SettingsTests
 
     [Theory]
     [InlineData("\"m1\"", "\"m2\"", false, true)]
+    [InlineData("\"cast\":", "\"onLimit\": [\"wait\", \"account\"], \"cast\":", false, true)]
+    [InlineData("\"model\":", "\"next\": [{\"provider\":\"q\"}], \"model\":", false, true)]
     [InlineData("\"cast\":", "\"compaction\": { \"retain\": 3 }, \"cast\":", false, true)]
     [InlineData("\"A\": \"1\"", "\"A\": \"3\"", false, true)]
     [InlineData("\"d\": \"ask\"", "\"d\": \"allow\"", true, false)]
@@ -152,11 +154,25 @@ public sealed class SettingsTests
     }
 
     [Theory]
+    [InlineData("""[{"name":"day"}]""", "accounts.p[0].env")]
+    [InlineData("""[{"env":{}}]""", "accounts.p[0].name")]
+    [InlineData("""[{"name":"day","env":{},"enabled":"no"}]""", "accounts.p[0].enabled")]
+    [InlineData("""[{"name":"day","env":{}},{"name":"day","env":{}}]""", "accounts.p[1].name")]
+    public void A_machine_account_needs_a_distinct_name_an_environment_and_a_boolean_when_enabled_is_set(string list, string key) =>
+        Assert.Contains(key, Assert.Throws<FormatException>(() => SettingsFile.Read(Text($$""" "accounts": { "p": {{list}} } """), Scope.Machine)).Message);
+
+    [Theory]
     [InlineData("""{ "shell": "bash", "version": 2 }""", false, "settings/workspaces/w.json is refused: version is 2, where 1 is expected")]
     [InlineData("""{ "version": 1, "defaults": { "harness": "full", "harness": "restricted" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
-        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env, cast, compaction or queues is expected")]
+        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env, cast, compaction, queues or onLimit is expected")]
+    [InlineData("""{ "version": 1, "accounts": { "p": [] } }""", false,
+        "settings/workspaces/w.json is refused: it holds accounts, where version, defaults, roles, doors or queues is expected")]
+    [InlineData("""{ "version": 1, "defaults": { "onLimit": ["wait", "retry"] } }""", false,
+        "settings/workspaces/w.json is refused: defaults.onLimit[1] is \"retry\", where \"account\", \"agent\", \"wait\" or \"stop\" is expected")]
+    [InlineData("""{ "version": 1, "defaults": { "cast": { "next": [{ "model": "small" }] } } }""", false,
+        "settings/workspaces/w.json is refused: defaults.cast.next[0].provider is missing, where a text is expected")]
     [InlineData("""{ "version": 1, "defaults": { "compaction": { "threshold": 101 } } }""", false,
         "settings/workspaces/w.json is refused: defaults.compaction.threshold is 101, where an integer from 1 to 100 is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "compaction": { "cast": { "model": "small" } } } } }""", false,

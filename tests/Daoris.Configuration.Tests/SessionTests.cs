@@ -11,6 +11,42 @@ public sealed class SessionTests
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
 
     [Theory]
+    [InlineData(null, "", "z")]
+    [InlineData(null, "z", "a")]
+    [InlineData(null, "z a", null)]
+    [InlineData("a", "a", null)]
+    [InlineData("off", "", null)]
+    public async Task Prepare_walks_enabled_accounts_in_order_and_never_substitutes_for_an_unavailable_pin(string? pin, string except, string? chosen)
+    {
+        const string machine = """
+            { "version": 1, "accounts": { "p": [
+              { "name": "off", "env": {}, "enabled": false },
+              { "name": "z", "env": { "HOME": "/z" } }, { "name": "a", "env": { "HOME": "/a" } }
+            ] } }
+            """;
+        await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
+        var attrs = Attrs.None.With("session", "s").With("attempt", 1).With("role", "builder").With("provider", "p")
+            .With("except", Value.List(except.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+        var answer = await rig.Runtime.CallAsync(new Message(Prepare, "s")
+        {
+            Request = true, Deadline = rig.Clock.Now.AddHours(1), Attrs = pin is null ? attrs : attrs.With("account", pin)
+        }).WaitAsync(Patience.Token);
+        var reply = answer.Reply!.Message;
+        if (chosen is null)
+        {
+            Assert.Equal(Refused, reply.Kind);
+            Assert.Contains("no account ready", reply.Text);
+            Assert.Empty(rig.Opened());
+            return;
+        }
+        var given = JsonNode.Parse(reply.Body)!;
+        Assert.Equal(chosen, given["cast"]!["account"]?.GetValue<string>());
+        Assert.False(given["pinned"]!.GetValue<bool>());
+        Assert.Equal("/" + chosen, given["env"]!["HOME"]!.GetValue<string>());
+        Assert.Equal(Value.Of(chosen), Assert.Single(rig.Opened()).Attrs["account"]);
+    }
+
+    [Theory]
     [InlineData(Kinds.TakeResume)]
     [InlineData(Kinds.RequestRehome)]
     public async Task A_full_session_and_its_helper_can_each_continue_only_their_own_work(string kind)
@@ -95,7 +131,8 @@ public sealed class SessionTests
         var expected = JsonNode.Parse($$"""
             { "harness": "{{harness}}", "doors": { "a": { "kind": "door.*", "is": "tool", "cell": "allow" }, "h": { "kind": "kernel.consumer.open", "is": "tool", "cell": "allow" },
               "k": { "kind": "door.ask@1", "is": "mcp", "cell": "ask" }, "n": { "kind": "door.refused@1", "is": "plugin", "cell": "refused" } },
-              "env": { "A": "1" }, "cast": { "provider": "p" }, "queues": { "q": "work.q@1" }, "consumer": {{consumer.Id}}, "profileHash": "{{profile.ProfileHash}}",
+              "env": { "A": "1" }, "cast": { "provider": "p" }, "pinned": false, "onLimit": ["account", "agent", "wait"], "next": [],
+              "queues": { "q": "work.q@1" }, "consumer": {{consumer.Id}}, "profileHash": "{{profile.ProfileHash}}",
               "givenHash": "{{profile.GivenHash}}", "revision": "{{JsonNode.Parse(rig.Record().Single(m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!["revision"]!.GetValue<string>()}}" }
             """);
         Assert.Equal(Prepared, reply.Kind);
