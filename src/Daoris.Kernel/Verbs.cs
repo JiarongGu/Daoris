@@ -55,7 +55,7 @@ public static partial class Core
     }
 
     /// <summary>A consumer ends, and with it its helpers, each before its parent: all of them first, then their calls (interrupted) and their takes, together
-    /// (interrupted and announced, since their acts may have started); then for each the rules it set, the requests about it (their makers told it ended) and
+    /// (returned before start, interrupted after it); then for each the rules it set, the requests about it (their makers told it ended) and
     /// the requests it made (their takers told), what is about it, the groups it joined and what it left waiting; then the kernel broadcasts the end
     /// (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason), which <see cref="Kinds.Opened"/> marks.</summary>
     static void End(State s, Changes x, long id, string? reason, DateTimeOffset now)
@@ -162,14 +162,17 @@ public static partial class Core
         var watches = Flag(b, "watches");
         var fromStart = Flag(b, "fromStart");
         if (fromStart && !watches) return (null, "only a watching group reads from the start");
+        var startAtCommit = Flag(b, "startAtCommit");
+        if (watches && startAtCommit) return (null, "only a taking group can start at commit");
         var (limit, lease) = (Number(b, "limit"), Number(b, "lease"));
         if (!watches && (limit is not (>= 1 and <= int.MaxValue) || lease is not (> 0 and <= Year)))
             return (null, "a taking group has a limit of one or more and a lease of more than nothing and at most a year");
         ImmutableArray<string> reads = [.. kinds.Distinct().Order(StringComparer.Ordinal)];
-        if (s.Groups.TryGetValue(name, out var was) && (was.Watches != watches || was.FromStart != fromStart || !was.Kinds.SequenceEqual(reads)))
+        if (s.Groups.TryGetValue(name, out var was) &&
+            (was.Watches != watches || was.FromStart != fromStart || was.StartAtCommit != startAtCommit || !was.Kinds.SequenceEqual(reads)))
             return (null, $"{name} reads other kinds or reads them another way: a new subscription is a new group");
         var group = new Group(name, reads, watches, fromStart, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value),
-            fromStart ? 0 : was?.Cursor ?? s.LastPos);
+            startAtCommit, fromStart ? 0 : was?.Cursor ?? s.LastPos);
         s.Put(x, group);
         if (fromStart) s.Replaying = s.Replaying.Add(name);
         return (fromStart ? s.LastPos : null, null);

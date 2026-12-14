@@ -16,7 +16,7 @@ deadline is a take-by time, one small clock, what nobody answers seen by reading
   parent, the consumer that opened it. It lives one run.
 - **Handle**: the in-process object a consumer reads and appends through. Holding it is being the consumer.
 - **Group**: a durable, named reading its members share: the kinds it reads, its cursor, its limit (how many of its
-  messages may be taken and not yet acknowledged at once), its lease length, and its members while they live. It
+  messages may be taken and not yet acknowledged at once), its lease length, when work starts, and its members while they live. It
   outlives them. A taking group's members take its messages. A watching group follows broadcasts from its stored
   cursor or replays them from the start at each declaration. It never takes, answers or interrupts, and is never
   counted as a possible reader of a live object. (Hal's process groups, its `group.*` kinds, are the platform's and
@@ -61,10 +61,12 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   ends with its setter). The kernel then appends `kernel.consumer.ended {consumer}` with no id; a service that holds
   programs, leases or watches for consumers reads that kind and lets them go. Each open ends every consumer of the last
   run at once, and every rule they set, which `kernel.opened` marks.
-- `kernel.group.create {name, kinds, watches, fromStart, limit, lease}` makes a watching group with `watches`, else
+- `kernel.group.create {name, kinds, watches, fromStart, limit, lease, startAtCommit}` makes a watching group with `watches`, else
   a taking group under its limit and its lease length. By default the cursor starts at the record's end and a
-  later declaration changes only the limit and lease length. The kinds, `watches` and `fromStart` are fixed under
+  later declaration changes only the limit and lease length. The kinds, `watches`, `fromStart` and `startAtCommit` are fixed under
   the name. A new subscription needs a new group.
+  - Taking groups start at take by default, as Hal's do. Only a taking group may set `startAtCommit` to true
+    ([note 43](43-once.md#when-work-starts), D29). The group then returns lost takes until their start commits.
   - Only a watching group may set `fromStart`. It has one member. Each declaration by that member resets the
     in-memory cursor to the start. The watch reads the admitted broadcasts of its kinds in read-position order,
     skips ended requests as usual and follows new broadcasts. Joining leaves the cursor alone.
@@ -115,8 +117,8 @@ judges it, and then:
 The gate reads the appender's chain (`consumer.id` and `consumer.<attr>` at each level), the appender itself
 (`msg.sender`, the same at every level, which an "always" grant tests), the kind, the subject, the attributes (a
 `kernel.` act's body fields among them), `msg.about` and the time. A rule matches a kind and its tests;
-`msg.to`, a rule's address and a principal's name are gone. Acknowledging, its answer, giving back and renewing a lease
-are not judged: only the taker holds the receipt, and they complete an act already judged. Until Daoris runs end to
+`msg.to`, a rule's address and a principal's name are gone. The taker's receipt suffices to start work,
+acknowledge it with or without an answer, give it back or renew the lease. Until Daoris runs end to
 end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris's own code from itself.
 
 ## Requests, answers and notices
@@ -128,7 +130,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   `kernel.timed_out` about its maker (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its
   deadline no longer applies; its take's lease is the taker's liveness, never the request's deadline (Reading). Given
-  back, it is untaken again, and its deadline holds again.
+  back, it is untaken again once no take holds it. The deadline holds again, including after a loss before start.
 - **Withdrawal.** The maker withdraws its own request (`kernel.withdraw {seq}`). It ends, and the maker is told
   `kernel.ended`. [Note 43](43-once.md#one-key-for-the-life-of-a-request) says when cancelling a call withdraws it.
 - **The maker's end** ends every open request it made. Work that must outlive the one who put it on the bus (a task for
@@ -159,11 +161,11 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   says. A wider limit lets members, or one member, work on several at once, and a given-back message is taken before
   newer ones. The limit is the group's one knob of order; there are no partition keys.
 - **The receipt** is a take id, unique to the take, which the kernel issues at the take; never the message and its
-  attempt, which two groups reading one message could share. Acknowledging, giving back or renewing names it.
+  attempt, which two groups reading one message could share. Starting, acknowledging, giving back or renewing names it.
   Only the consumer holding the current take can do so. A stale receipt refuses the operation and any unit it belongs to.
 - **Acknowledge** ends the take. **Give back** `(receipt, time)` ends it and lets a member take the message again once
   the time comes; attempts are counted for the next reader, and how many are too many is the reader's or a rule's.
-- **A unit** ([note 43](43-once.md), slice 1) begins with `Handle.BeginUnit()`. Collect `Send`, `Call`,
+- **A unit** ([note 43](43-once.md)) begins with `Handle.BeginUnit()`. Collect `Send`, `Call`, `Start`,
   `Acknowledge` with an optional answer and `GiveBack`. Each takes an optional `by` handle of this kernel and returns
   its index. A send or call can use an earlier index as `re` to follow that member's sequence. Each handle supplies its
   own consumer. The same gate and receipt checks apply. `CommitAsync()` returns one `Sent` per member in order.
@@ -173,27 +175,25 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **A call in a unit** returns its index and a separate `Task<Answer>`. The wait and its cancellation take effect at
   commit, before a reader can answer. A refusal ends the unit's calls with `kernel.refused`. A failure to commit
   faults their tasks. A plain `Send` of a request leaves the answer for ordinary reads.
-- **The lease.** A take from a group holds its lease until a time its group's lease length sets; the taker renews it
-  while it works ("in progress"). A lease that lapses unrenewed means its taker is gone or stuck: the take ends
-  interrupted, as when its taker ends, and is never handed to another consumer, where SQS and JetStream would hand it
-  out again. A lease is the taker's liveness, not the request's deadline, which applies only until the take.
-- **At least once, in order.** A message a taking group reads stays behind its cursor, or taken, until a member
-  acknowledges it. It is read again only after a give-back: a lapsed lease interrupts, and nothing is redelivered.
-- **Interruption.** When a taker ends holding takes, when its handle detaches holding them, when a take's lease lapses,
-  and at each open for every take left in the record, each take ends interrupted: its group never takes the message
-  again, while another group that reads it reads its own; a request ends interrupted, its maker told
-  `kernel.interrupted` if it lives; and the kernel appends `kernel.interrupted {re, group}` with no id for each take
-  that went. The work is never handed to another consumer: its act may have started, and a taken act never runs twice.
-  Whether it goes on the bus again is policy: whoever reads that kind appends a new message.
+- **The lease.** The taker renews its group's lease while it works. The kernel treats the taker as gone
+  when the lease lapses, the handle detaches, the consumer ends or the kernel opens with the take in the
+  record. The group's start rule decides what happens next.
+- **Before start.** The message goes back immediately at its original read position in that group alone.
+  The next take counts another attempt and gets a fresh receipt. A reader that finishes in one unit
+  needs no separate start. For outside work it commits `Start(receipt)` before dispatch.
+- **After start.** The take ends interrupted. Its group never takes the message again. Each other group
+  keeps its own reading of a broadcast. A request still ends once, its maker told `kernel.interrupted`
+  if it lives. The kernel appends `kernel.interrupted {re, group}` with no id for each interrupted take.
+  Whoever reads that kind decides whether to put new work on the bus.
 - **What is about one consumer** is taken and acknowledged in memory, and its take holds a lease like any other: a
   consumer does not outlive its run.
 - **Borrowed.** Consumer robustness is a solved problem, and each move is a known one:
   - acknowledge is NATS JetStream's `Ack` and RabbitMQ's `basic.ack`;
   - give back with a time is JetStream's `Nak` with a delay and RabbitMQ's `basic.nack` with requeue;
-  - interrupt, never redeliver, is JetStream's `Term` and its advisory (`kernel.interrupted`), taken over RabbitMQ's
-    requeue when a consumer's connection drops, since an act may already have had effects;
+  - interruption after start follows JetStream's `Term` and its advisory (`kernel.interrupted`), since an act may
+    already have had effects. Before start the work returns as on RabbitMQ's requeue when a connection drops.
   - the lease is JetStream's `AckWait` with `InProgress`, SQS's visibility timeout and etcd's lease TTL with
-    keepalive, except that a lapse interrupts where SQS and JetStream redeliver;
+    keepalive. Only a take lost before start can be redelivered on a lapse.
   - the table of takes not yet acknowledged is Redis Streams' pending entries list (`XPENDING`);
   - `attempts` is JetStream's delivery count; a cap and a dead letter are policy above the kernel.
 
@@ -218,7 +218,8 @@ shared, as a descriptor passed over a Unix socket.
   group at the append; a watching group is never counted. Otherwise the append is refused and the object disposed. One
   held or scheduled is checked again when it is admitted, and refused `ambiguous` where another taking group now reads
   its kind.
-- A give-back takes it back into the kernel's keeping; an interruption does not, since it went with its taker.
+- A give-back, including loss before start, takes it back into the kernel's keeping. If two takes of the
+  same message occur in one batch, only the final receipt brings the object. An interrupted take keeps it.
 - The kernel disposes it when its message is refused or `unread`, ends untaken, or is held and refused, and every one it
   keeps when it stops. A restart has none: a request that carried one ended with its maker, and a reader whose take of
   any other message brings none where its kind needs one refuses it, as now (note 38, section 2).
@@ -241,8 +242,9 @@ for the patrolling agents to come.
   Ordinary commands share a transaction by batch. A unit has one transaction for all its members. The gate
   runs over rules in memory, indexed by kind; the kind is matched once against each group's kinds, and each group that
   reads it is woken once. A message is one row, however many groups read it.
-- **A take** writes the take and the cursor, and a request's take the record's row that its act started. **An
-  acknowledgement** removes the take; with an answer it adds the answer, its decision and the request's end. What is
+- **A take** writes the take and the cursor, marking a request taken. A separate start updates that
+  receipt's row and records `started` for a request. **An acknowledgement** removes the take.
+  With an answer it adds the answer, its decision and the request's end. What is
   about one consumer keeps its take in memory. Settling that take alone without an answer writes nothing.
 - An act answered (a stat) is six message and decision rows, as note 38 measured, in three commits (the request,
   the take, the answer). The last commit replaces the open request with its ending. A broadcast read by one group is two rows in one
@@ -272,16 +274,16 @@ Configuration's doors become kinds alone (note 39).
 
 ## Slices
 Each leaves the solution building and green, and deletes what it replaces (`AGENTS.md`, rule 5).
-1. A deadline is a take-by time: a taken request outlives it; `kernel.cancel` becomes `kernel.withdraw`. No take hangs
-   (a give-back untakes; a taker's leaving or its end interrupts its takes), and expiry comes first.
+1. A deadline is a take-by time. A taken request outlives it until the last take goes back. Expiry comes
+   first. `kernel.cancel` becomes `kernel.withdraw`.
 2. Consumers: ids the kernel issues, and handles; names, principals that outlive a run and a second seat go.
 3. About: answers and notices about one consumer; the consumer's own box and the parent's end notice go.
 4. A read is a take, with a receipt (a take id), and the answer is its acknowledgement; `Handle.Take`, the push of
    deliveries and `ReplyTo` go. The lease comes with it: everything taken holds one, what is about one consumer
-   included, its taker renews it, and a lapse interrupts.
+   included. Its taker renews it. A lapse loses the take.
 5. Groups: kinds, cursors, limits, taking and watching, `gate.ask`, `unread`; `Message.To`, addresses, bind, sinks,
    observers, holders and the fallback go; the Hal service reads through its groups.
-6. Interruption of every take: a take whose taker goes (its handle detached, its lease lapsed, its consumer ended, or
-   left in the record at an open) ends interrupted and announced, `kernel.interrupted {re, group}`, for policy to put
-   on the bus again; the rereading of such a take, which slices 4 and 5 kept, goes.
+6. A started take whose taker goes ends interrupted and announced, `kernel.interrupted {re, group}`,
+   for policy to put on the bus again. [Note 43, slice 3](43-once.md#when-work-starts) adds the choice
+   to start at commit and return work lost before then.
 7. Later, when a patroller or the window's feed needs it: `kernel.look`.

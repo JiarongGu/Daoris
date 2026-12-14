@@ -59,17 +59,16 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - register and retire rules (a set belongs to its setter and ends with it, so each open retires every rule the last
     run's consumers set);
   - make a group (`kernel.group.create`), and join a consumer to it or let it leave (`join`, `leave`), each judged.
-    The gate reads the declaration's fields, including `kinds`, `watches` and `fromStart`, and a join's group, its
+    The gate reads the declaration's fields, including `kinds`, `watches`, `fromStart` and `startAtCommit`, and a join's group, its
     kinds and the consumer joined;
   - withdraw what a sender left waiting.
 - **Waiting** (`Core.cs`): a request ends once: by a taker's answer, by its maker's withdrawal (`kernel.withdraw`), with
-  its maker, with the consumer it is about, `unread` at once where no taking group reads it, at its deadline if no one
-  has taken it, or interrupted once taken: its taker ends, its taker's handle detaches, its take's lease lapses, or the
-  kernel stops (the next open interrupts it). An act interrupted is never handed to another, since it may have started;
-  its maker is told `kernel.interrupted`. A deadline is a take-by time (D26): once taken, a request outlives it; given
-  back, it is read again, and untaken once no take holds it (two taking groups may each hold one), its deadline holding
-  again. A request that ends is in no reading any more, taken or not: no read takes it again. A taken request that ends
-  without its taker's answer (its maker's withdrawal or end, or another taker's answer or going first, where two taking
+  its maker, with the consumer it is about, `unread` at once where no taking group reads it, at its deadline if untaken,
+  or interrupted when a started take loses its taker. An interruption tells the maker `kernel.interrupted`.
+  A deadline is a take-by time (D26). Any take stops it, even before work starts. A give-back restores it
+  once no take holds the request (two taking groups may each hold one). A request that ends is in no
+  reading any more, taken or not. A taken request that ends
+  without its taker's answer (its maker's withdrawal or end, or another taker's answer or interruption, where two taking
   groups read its kind) is told to that taker, `kernel.ended` about it, and its take's token fires, so an act no one
   waits for can stop (`38-hal-service.md`); its take lasts, holding its place in its group's limit, until the taker
   acknowledges it or gives it back, and an answer then is refused late. A held message's one ask, `gate.ask` with no
@@ -90,7 +89,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   times out in that same step, before any group could take it. The kernel's notices (`kernel.refused`, `timed_out`,
   `ended`, `interrupted`, `released`) are about one consumer, the maker, and for `kernel.ended` the taker as well, and
   are written only while it lives; `kernel.interrupted` is also broadcast for each take interrupted (Reading).
-- **Reading** (`Core.cs`, `Microkernel.cs`) is note 40's (D26): at least once, in read-position order across what is
+- **Reading** (`Core.cs`, `Microkernel.cs`) follows notes 40 and 43 (D26, D29), in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
   (`decisions.pos`). For groups with a stored cursor the open rebuilds the rows after it, beside the takes (`takes`)
   and what the group gave back (`given_back`). A `fromStart` watch keeps its cursor in memory. At each declaration
@@ -102,27 +101,26 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   across runs for a group's takes, which the record keeps; within the run for what is about one consumer, since its
   consumer lives one run), the how-many-th read it is, what its sender attached, whether it is the take of a request
   (`Read.Request`; a watching group's read, which takes nothing and has no receipt, is not), and for that take a token.
-  A taking group holds no more takes and given-back messages than its limit, counting each take until its taker
-  acknowledges it or gives it back, its request ended or not, so at a limit of one a message given back holds the group
-  until its time. A taken message is read again only once it is given back; the take of a request records that its act
-  started. The taker ends the take by its receipt: `Acknowledge(receipt, answer?)`, a request with its answer, which
-  ends it answered and is about its maker, and anything else with none; or `GiveBack(receipt, at)`, read again no sooner
-  than the time given. Either can share a unit with the writes that handle the message. A receipt the consumer
+  A taking group's limit counts both outstanding takes and given-back messages. A take still counts if
+  its request ends first. At a limit of one a message given back holds the group until its time. The
+  record keeps whether a request is taken separately from whether each take has started.
+  Work starts at take by default. With `startAtCommit` the taker can finish in one unit or commit
+  `Unit.Start(receipt)` before outside dispatch. The taker ends a take with `Acknowledge(receipt, answer?)`
+  or `GiveBack(receipt, at)`. Acknowledging an open request requires an answer, which ends the request
+  and is about its maker. A give-back lets the group read the message again at or after the time given.
+  Either can share a unit with the writes that handle the message. A receipt the consumer
   no longer holds refuses that whole unit, so a late acknowledgement never ends a later take or publishes its results.
   A take holds a lease, its group's length (`kernel.group.create`), or for what is about the consumer the
-  length the opener gives (`Microkernel.Open`), which its taker renews (`Handle.Renew`) while it works; a lapse is its
-  taker going. A take whose taker goes (its lease lapses, its handle detaches, its consumer ends, or the kernel stops,
-  when the next open interrupts every take left in the record) ends interrupted, since its act may have started, and
-  its group, or the consumer it was about, never reads it again; another group that reads a broadcast reads its own. A
-  request it took is interrupted, its maker told; anything else has a decision saying `interrupted` that names the
-  group in its reason. The kernel announces each take that went, `kernel.interrupted` about no consumer, `re` the
-  message and `group` the group it was taken from, for whoever puts the work on the bus again (JetStream's `Term` and
-  its advisory); takes that go together (every one at an open, every one a consumer and its helpers or a handle held as
-  they went, every one whose lease lapsed by any step) are gathered before any request ends, and each announced, so a
-  request whose takes in two groups go together is announced for each. A take of a request that
-  ended first ends with nothing more: its taker was told. A lapse comes first, in that same first part of a step: a
-  renewal, an acknowledgement or a give-back that reaches a take past its lease finds it interrupted, and neither
-  revives it, answers it nor puts it back. A sender may attach a live object to a message (`Attachments.cs`;
+  length the opener gives (`Microkernel.Open`), which its taker renews (`Handle.Renew`) while it works.
+  The taker goes when its lease lapses, its handle detaches, its consumer ends or the kernel opens with
+  the take in the record. An unstarted take goes back at once to its own group at the same read position.
+  Its old receipt expires and its request token fires. The next take gets a new receipt and counts another
+  attempt. A started take, including one about a single consumer, ends interrupted. Its group never reads
+  it again. A request ends interrupted and anything else has a decision saying `interrupted` that names the
+  group in its reason. The kernel gathers takes lost together before ending a request and announces each
+  interrupted take with a `kernel.interrupted` broadcast naming the message in `re` and the group in `group`.
+  A request that ended first stays closed. A lapse comes first in a step, so a late start, renewal,
+  acknowledgement or give-back finds a stale receipt. A sender may attach a live object to a message (`Attachments.cs`;
   a stream, say), and
   a taker to an answer: kept in memory only, it is given to the reader whose take of it the kernel accepts, never a
   watching group's, and taken back with a give-back for the next take, an answer's to the call it ends, and disposed

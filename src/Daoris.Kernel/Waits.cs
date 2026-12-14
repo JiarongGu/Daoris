@@ -42,13 +42,13 @@ sealed class Waits
 
     /// <summary>What a batch in the record ended: each take's token that fires, each take, whose token goes, and then, so a caller never hears its
     /// request's end before its taker's token fires, each call with its answer (an answer's attachment its caller's, disposed where the call is gone).</summary>
-    public void Woke(Changes changes, Dictionary<long, IDisposable> theirs)
+    public void Woke(Changes changes, Attachments attachments)
     {
         foreach (var receipt in changes.Fired) if (takes.TryGetValue(receipt, out var taker)) taker.Fire();
         foreach (var take in changes.Untaken) takes.Remove(take.Receipt);
         foreach (var (consumer, answer) in changes.Answers)
         {
-            var item = Attachments.ForCaller(consumer, answer) is { } seq && theirs.Remove(seq, out var given) ? given : null;
+            var item = attachments.ForCaller(consumer, answer.Seq);
             if (calls.Remove((answer.Seq, consumer), out var waiting))
                 foreach (var call in waiting)
                 {

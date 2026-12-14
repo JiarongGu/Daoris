@@ -27,6 +27,13 @@ public sealed class Unit : IDisposable
         return (index, caller.Done.Task);
     }
 
+    /// <summary>Commit this take's start before outside dispatch. The take stays open. Its message's sequence is the result.</summary>
+    public int Start(long receipt, Handle? by = null)
+    {
+        by ??= owner;
+        return Add(by, new Command.Start(by.Consumer, receipt));
+    }
+
     public int Acknowledge(long receipt, Message? answer = null, Handle? by = null)
     {
         by ??= owner;

@@ -10,7 +10,7 @@ namespace Daoris.Kernel;
 /// record again, and each of its senders is told; what memory alone keeps (the readings' rows, replay cursors, group memberships, the takes, the calls, the
 /// waiting messages a live object goes beside) is kept as it was before that batch, and a read in it waits on. A read takes (D26): it waits until its
 /// consumer may read something, the loop steps its take, and the reader has the message once the take is in the record, at least once and in read-position
-/// order; it acknowledges, gives back or renews the take by its receipt. One timer, set to what falls due next and never further than a minute, ticks the
+/// order; it starts, acknowledges, gives back or renews the take by its receipt. One timer, set to what falls due next and never further than a minute, ticks the
 /// core; after a batch the record refused, no sooner than the retry span its opener gave, until a batch is written (a handle's send is still tried at once).
 /// What a sender attaches to a message is the <see cref="Attachments"/>', and a handle's calls, its takes' tokens and its waiting reads are the
 /// <see cref="Waits"/>' (design 59).</summary>
@@ -130,14 +130,12 @@ public sealed class Microkernel : IAsyncDisposable
     Exception Stopped() => fault is { } f ? new InvalidOperationException($"the kernel stopped: {f.Message}", f) : new ObjectDisposedException(nameof(Microkernel));
 
     /// <summary>A fault outside the record write stops the loop and ends all outstanding work.</summary>
-    void Stop(Exception e, List<Work> batch, Dictionary<long, IDisposable>? theirs)
+    void Stop(Exception e, List<Work> batch, bool committed)
     {
         fault = e;
         queue.Writer.TryComplete();
         var error = Stopped();
-        if (theirs is not null)
-            foreach (var item in theirs.Values) Attachments.Drop(item);
-        Fail(batch, error, committed: theirs is not null);
+        Fail(batch, error, committed);
         batch.Clear();
         while (queue.Reader.TryRead(out var w)) batch.Add(w);
         Fail(batch, error);
@@ -180,7 +178,7 @@ public sealed class Microkernel : IAsyncDisposable
             changes.Add(outcome.Changes);
             if (outcome.Answered is { Word: null } done && done.Seq <= last)
                 outcome = outcome with { Answered = changes.Closed.GetValueOrDefault(done.Seq) ?? store.Ending(done.Seq) ?? done };
-            attachments.Stepped(command, attachment, outcome, last);
+            if (attachment is not null) attachments.Stepped(attachment, outcome.Sent, last);
             return outcome;
         }
 
@@ -302,7 +300,7 @@ public sealed class Microkernel : IAsyncDisposable
             }
             DropDetached(batch);
             if (retries.Count > 0 && batch.Any(w => w is Work.Leave)) DropDetached(retries);
-            Dictionary<long, IDisposable>? theirs = null;
+            var committed = false;
             try
             {
                 if (retryAt > now && batch.RemoveAll(w => w is Work.Do { Command: Command.Tick, Done: null }) > 0)
@@ -324,8 +322,8 @@ public sealed class Microkernel : IAsyncDisposable
                     Arm(now);
                     continue;
                 }
-                theirs = [];
-                attachments.Committed(state, changes, theirs);
+                committed = true;
+                attachments.Committed(state, changes);
                 foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);
                 var reads = new List<(Waits.Reader Reader, Take? Take, CancellationToken Ended)>();
                 foreach (var (w, o) in stepped)
@@ -336,7 +334,7 @@ public sealed class Microkernel : IAsyncDisposable
                         else if (o.CaughtUp) reads.Add((r.Reader, null, default));
                         else waits.Park(r.Handle, r.Reader);
                     }
-                waits.Woke(changes, theirs);
+                waits.Woke(changes, attachments);
                 if (batch is [Work.Cancel cancel]) waits.Cancel(state, cancel.Caller, cancel.Seq);
                 foreach (var (w, o) in stepped)
                     if (w is Work.Do d)
@@ -352,7 +350,7 @@ public sealed class Microkernel : IAsyncDisposable
                 if (state.Replaying.Count > 0) Replay(state, store);
                 foreach (var (r, take, ended) in reads)
                     r.Done.TrySetResult(take is { } t ? new Read(store.Get(t.Seq)!, t.Pos, t.Receipt, t.Attempt,
-                        t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null, t.Request, ended) : null);
+                        attachments.ForRead(t.Receipt), t.Request, ended) : null);
                 if (retryAt is not null && batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null }))
                 {
                     retryAt = null;
@@ -367,7 +365,7 @@ public sealed class Microkernel : IAsyncDisposable
             }
             catch (Exception lost)
             {
-                Stop(lost, batch, theirs);
+                Stop(lost, batch, committed);
                 return;
             }
         }
@@ -440,7 +438,7 @@ public sealed class Microkernel : IAsyncDisposable
 }
 
 /// <summary>The in-process object a consumer appends and reads through (D26): holding it is being the consumer. What it sends is stamped as the consumer's; a
-/// read takes what is about the consumer or what a group it joined reads, and its taker acknowledges it, gives it back or renews its lease by its receipt.
+/// read takes what is about the consumer or what a group it joined reads, and its taker starts it, acknowledges it, gives it back or renews its lease by its receipt.
 /// A call awaits its answer here, never in a read.
 /// Disposing it detaches it, and a handle detached does nothing: each of its sends, calls, acknowledgements, give-backs and renewals throws
 /// <see cref="ObjectDisposedException"/>. An ordinary read ends with nothing. An interrupted replay throws so the reader cannot mistake it for completion.</summary>
@@ -457,7 +455,7 @@ public sealed class Handle : IAsyncDisposable
 
     public long Consumer { get; }
 
-    /// <summary>Collect sends, calls, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
+    /// <summary>Collect sends, calls, starts, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
     public Unit BeginUnit() => new(this);
 
     /// <summary>Sends as the consumer; an attachment travels beside the message, never in the record.</summary>
@@ -471,9 +469,9 @@ public sealed class Handle : IAsyncDisposable
         return sent.Verdict == Verdict.Admitted ? sent : throw new InvalidOperationException($"consumer {Consumer}'s {message.Kind} was refused: {sent.Reason}");
     }
 
-    /// <summary>Declares a taking group and joins the consumer to it. Either refusal throws.</summary>
-    public Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease) =>
-        DeclareAndJoinAsync(group, new { name = group, kinds, limit, lease = (long)lease.TotalMilliseconds });
+    /// <summary>Declares and joins a taking group. Work starts at take unless the group returns lost takes until <see cref="Unit.Start"/> commits.</summary>
+    public Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease, bool startAtCommit = false) =>
+        DeclareAndJoinAsync(group, new { name = group, kinds, limit, lease = (long)lease.TotalMilliseconds, startAtCommit });
 
     /// <summary>Declares and joins a watch. Returns the record's last read position at the reset, or zero for an ordinary watch.</summary>
     public Task<long> DeclareAndJoinAsync(string group, IEnumerable<string> kinds, bool fromStart) =>

@@ -15,8 +15,8 @@ More than one attempt may be needed to commit a handling. A request still has on
 A handle collects everything the consumer writes in response to one message. The runtime can write its
 facts and answer a verb through its own handle, and reply to work, give it back or publish a request
 through the session's handle. Both handles belong to the same kernel. Each member keeps the consumer of
-its own handle. The gate judges each send as usual. The taker's receipt suffices for an acknowledgement
-with or without an answer, or a give-back. There is no permission to judge on the unit itself.
+its own handle. The gate judges each send as usual. The taker's receipt suffices for a start, an
+acknowledgement with or without an answer, or a give-back. There is no permission to judge on the unit itself.
 
 The loop steps the members in order into one change set. As with commands sent in order, later members
 see a rule registered, a consumer ended or a key used earlier in the unit. A send or call with `re:` set to an
@@ -91,8 +91,8 @@ waiting call sends the maker's `kernel.withdraw` through the gate. The last call
 to commit. If the write fails, the loop retries the cancellation at the retry tick and checks again
 whether the caller is still the maker's last. An answer committed first wins. A permitted withdrawal
 ends the request for everyone. The maker's first waiting call or ordinary read gets any live attachment.
-A caller can recover an ending committed just before it lost its connection. At an open a taken request
-is interrupted and an untaken request ends with its maker.
+A caller can recover an ending committed just before it lost its connection. At an open a started take
+interrupts its request. Unstarted takes go back. A request left untaken ends with its maker.
 
 A restarted session has a new consumer. In slice 6 a keyed request survives its maker at an open. The fact
 naming the question and the send enter the record together, so the restarted session knows which key to
@@ -103,22 +103,30 @@ attachment follow it. No second member of a role queue takes a new copy of the q
 
 ## When work starts
 
-A taking group declares when a take counts as started, alongside its limit and lease.
+A taking group declares when a take counts as started, alongside its limit and lease. The record keeps
+the group's `startAtCommit` flag under its name and the start of each take by receipt.
 
-- **At take.** Hal keeps D26's rule. Losing the taker interrupts the take. A file operation might
-  already have reached the machine.
-- **At a committed start.** A record-only reader such as the runtime can finish in one unit. Until it
-  commits a start or finishes, losing the lease, handle or taker, including at an open, puts the work
-  back as a give-back does. The next take gets a fresh receipt. Only the current receipt can commit,
-  so even a slow reader that finishes later loses its whole unit.
+- **At take** (`startAtCommit` false or omitted). Hal keeps D26's rule. Losing the taker interrupts the
+  take. A file operation might already have reached the machine.
+- **At a committed start** (`startAtCommit` true). A record-only reader can finish in one unit without
+  a separate start. Until it commits a start or finishes, a lease lapse, handle detach, consumer end
+  or kernel open returns the work to that group as an immediate give-back. The next take gets a fresh
+  receipt. Only the current receipt can commit, so even a slow reader that finishes later loses its
+  whole unit. Taking a request stops its deadline in either mode. The deadline holds again as soon as
+  the last take goes back.
 
-For long work, commit the start before dispatch. At an open a started take in the second kind of group
-is held for one lease. In slice 6 the session's next consumer asks `kernel.take.resume {group, seq}`
-through the gate. Two taking groups may each hold the same broadcast. The group identifies which take to resume.
+For outside work, commit `unit.Start(read.Receipt, by: taker)` before dispatch, alone or with other
+members. `Start` returns a member index. On commit its result names the taken message's sequence and
+the take keeps its lease. A second start or a start after the request ended refuses the unit. Losing a
+started take interrupts it, including at an open in slice 3.
+
+In slice 6 an open will hold a committed start for one lease. The session's next consumer will ask
+`kernel.take.resume {group, seq}` through the gate. Two taking groups may each hold the same broadcast.
+The group identifies which take to resume.
 It can then answer the original request. If nobody resumes the take in time, the kernel interrupts it
 as today. A started take of a message about one consumer also needs a row in the record for this to work.
 
-A watch with a stored cursor commits its advance in the unit that handles the broadcast. A refusal
+In slice 4 a watch with a stored cursor commits its advance in the unit that handles the broadcast. A refusal
 leaves it at the previous position. A watch from the start still replays into memory on each declaration.
 
 ## Where the guarantee ends
@@ -139,7 +147,7 @@ on the strength of a missing outcome.
 - Keeping interruption for every lost take would lose a group's work if its reader died before
   committing anything. A new key per attempt could send a long question to a second worker while
   the first worker's answer waited in the record. Anchors and bindings would give another name to
-  a request the record-wide key already identifies. See D29 and the dated note on D26's rejection 4.
+  a request the record-wide key already identifies. See D29 and the dated notes on D26's rejections 4 and 5.
 
 ## Slices and their proofs
 

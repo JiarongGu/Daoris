@@ -41,12 +41,12 @@ public enum Verdict { Admitted, Scheduled, Held, Denied, Unread, Undone }
 /// condition's id, or the read position at a watch's reset).</summary>
 public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null);
 
-/// <summary>A message a read took (D26): its read position in admission order, its receipt, a take id unique to the take, which acknowledging, giving back
+/// <summary>A message a read took (D26): its read position in admission order, its receipt, a take id unique to the take, which starting, acknowledging, giving back
 /// or renewing names (none, 0, for a watching group's read, which takes nothing); the how-many-th read of it this is; what its sender attached,
 /// the reader's from now on unless it gives the take back;
 /// whether it is the take of a request, the act itself, which only a taker's answer ends (a watching group's read, or anything else, is not); and for such a
 /// take, a token that fires when the take ends without this reader's answer (the request withdrawn, answered by another taker or its maker ended, the take
-/// interrupted, the handle detached or the kernel stopped).</summary>
+/// lost before or after start, the handle detached or the kernel stopped).</summary>
 public sealed record Read(Stored Message, long Pos, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended);
 
 /// <summary>What a call came to: its send's seq, and the answer with what its taker attached, or else the kernel's word (a notice's kind; none where a

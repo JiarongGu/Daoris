@@ -5,11 +5,12 @@ using System.Text.Json.Nodes;
 namespace Daoris.Kernel;
 
 /// <summary>What the loop hands the core: a send through a handle (a call's among them, and whether a live object goes beside it), a read waiting, a taker
-/// acknowledging, giving back or renewing a take by its receipt, the takes and calls of a handle that detached (the loop's own), and time passing.</summary>
+/// starting, acknowledging, giving back or renewing a take by its receipt, the takes and calls of a handle that detached (the loop's own), and time passing.</summary>
 public abstract record Command
 {
     public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false) : Command;
     public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null) : Command;
+    public sealed record Start(long Consumer, long Receipt) : Command;
     public sealed record Ack(long Consumer, long Receipt, Message? Answer = null) : Command;
     public sealed record GiveBack(long Consumer, long Receipt, DateTimeOffset At) : Command;
     public sealed record Renew(long Consumer, long Receipt) : Command;
@@ -17,14 +18,14 @@ public abstract record Command
     public sealed record Tick : Command;
 }
 
-/// <summary>What one command came to: what the batch writes; the answer of a send, an acknowledgement, a give-back or a renewal; the take a read made; and a
+/// <summary>What one command came to: what the batch writes; the result of a send or a receipt operation; the take a read made; and a
 /// call's answer where it ends at once. A bounded read with no message either waits for the reset batch or has caught up.</summary>
 public sealed record Outcome(Changes Changes, Sent? Sent, Take? Took = null, Answer? Answered = null, bool CaughtUp = false);
 
 /// <summary>A take (D26): its receipt, which names it alone (none, 0, for a watching group's read, which takes nothing); its taker; the group it took from (none
 /// where the message is about the taker) and the message's read position; whether it is a request's take, which only a taker's answer ends; the how-many-th
-/// read it is; and when its lease lapses unless renewed.</summary>
-public sealed record Take(long Receipt, long Taker, string? Group, long Pos, long Seq, bool Request, int Attempt, DateTimeOffset Until);
+/// read it is; when its lease lapses unless renewed; and whether losing it interrupts the work.</summary>
+public sealed record Take(long Receipt, long Taker, string? Group, long Pos, long Seq, bool Request, int Attempt, DateTimeOffset Until, bool Started);
 
 /// <summary>Everything the kernel holds in memory: the consumers, rules and groups, the open requests, the rows each reading holds, the groups each consumer
 /// joined, the takes and the calls waiting, what waits (a message held by its ask, a timer not yet due), the batch's keys, the last ids handed out, and
@@ -165,6 +166,7 @@ public static partial class Core
                 if (!s.Live(read.Consumer)) return new(x, null);
                 var took = Read(s, x, read, now);
                 return new(x, null, took, CaughtUp: took is null && read.Replay is { } range && !s.Replaying.Contains(range.Watch));
+            case Command.Start start: return new(x, StartTake(s, x, start.Consumer, start.Receipt, now));
             case Command.Ack ack: return new(x, Ack(s, x, ack.Consumer, ack.Receipt, ack.Answer, now));
             case Command.GiveBack back: return new(x, GiveBack(s, x, back.Consumer, back.Receipt, back.At, now));
             case Command.Renew renew: return new(x, Renew(s, x, renew.Consumer, renew.Receipt, now));
@@ -692,7 +694,7 @@ public static partial class Core
         return groups.Prepend(First(new(null, consumer), true)).Where(p => p.Row is not null).OrderBy(p => p.Pos).ThenBy(p => p.At.Group, StringComparer.Ordinal);
     }
 
-    /// <summary>A read takes the next message the consumer may read. A watch only advances its cursor. A request's take records that its act started.</summary>
+    /// <summary>A watch only advances its cursor. Any real take stops the request's deadline, even before work starts.</summary>
     static Take? Read(State s, Changes x, Command.Read read, DateTimeOffset now)
     {
         var consumer = read.Consumer;
@@ -700,16 +702,17 @@ public static partial class Core
         var group = at.Group is { } name ? s.Groups[name] : null;
         Clear(s, x, at, pos);
         if (group is not null && pos > group.Cursor) s.Put(x, group with { Cursor = pos });
-        if (group is { Watches: true }) return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now);
+        if (group is { Watches: true }) return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now, Started: false);
         var open = s.Requests.GetValueOrDefault(row.Seq);
-        if (open is { Taken: false }) Mark(s, x, open with { Taken = true }, now, "started");
-        var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1, now + (group?.Lease ?? s.Lease));
+        var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1,
+            now + (group?.Lease ?? s.Lease), Started: group?.StartAtCommit != true);
+        if (open is { Taken: false }) Mark(s, x, open with { Taken = true }, now, take.Started ? "started" : "taken");
         s.Takes = s.Takes.SetItem(take.Receipt, take);
         x.Taken.Add(take);
         return take;
     }
 
-    /// <summary>A request taken or given back: written, and its take's start or end recorded.</summary>
+    /// <summary>Record when a request first becomes taken or loses its last take.</summary>
     static void Mark(State s, Changes x, OpenRequest r, DateTimeOffset now, string outcome)
     {
         s.Requests = s.Requests.SetItem(r.Seq, r);
@@ -721,6 +724,16 @@ public static partial class Core
 
     /// <summary>The take a receipt names, where it is the consumer's: any other changes nothing.</summary>
     static Take? Current(State s, long consumer, long receipt) => s.Takes.TryGetValue(receipt, out var t) && t.Taker == consumer ? t : null;
+
+    static Sent StartTake(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
+    {
+        if (Current(s, consumer, receipt) is not { } take) return Stale;
+        if (take.Started) return new Sent(take.Seq, Verdict.Denied, "the take has already started");
+        if (take.Request && !s.Requests.ContainsKey(take.Seq)) return new Sent(take.Seq, Verdict.Denied, "the request is not open");
+        s.Takes = s.Takes.SetItem(receipt, take with { Started = true });
+        x.Started.Add(receipt);
+        return take.Request ? Fact(x, take.Seq, now, "started", Verdict.Admitted) : new Sent(take.Seq, Verdict.Admitted);
+    }
 
     /// <summary>A taker acknowledges its take, ending it. A request taken is acknowledged with its answer, which ends it answered and is about its maker, `re`
     /// the request (an ask's, refuse, once or always), refused late where the request already ended; anything else with none.</summary>
@@ -756,10 +769,21 @@ public static partial class Core
     static Sent GiveBack(State s, Changes x, long consumer, long receipt, DateTimeOffset at, DateTimeOffset now)
     {
         if (Current(s, consumer, receipt) is not { } take) return Stale;
-        Untake(s, x, take);
-        if (!take.Request || s.Requests.ContainsKey(take.Seq)) Put(s, x, new(take.Group, take.Group is null ? take.Taker : 0), take.Pos, new Row(take.Seq, take.Attempt, at));
-        if (s.Requests.TryGetValue(take.Seq, out var r) && !s.Takes.Values.Any(t => t.Seq == r.Seq)) Mark(s, x, r with { Taken = false }, now, "given_back");
+        ReturnTake(s, x, take, at, now);
         return new Sent(take.Seq, Verdict.Admitted);
+    }
+
+    static void ReturnTake(State s, Changes x, Take take, DateTimeOffset at, DateTimeOffset now)
+    {
+        Untake(s, x, take);
+        x.GivenBack.Add(take.Receipt);
+        var request = s.Requests.GetValueOrDefault(take.Seq);
+        if (take.Request && request is null) return;
+
+        var reading = take.Group is { } group ? new Reading(group) : new Reading(null, take.Taker);
+        Put(s, x, reading, take.Pos, new Row(take.Seq, take.Attempt, at));
+        if (request is not null && !s.Takes.Values.Any(t => t.Seq == request.Seq))
+            Mark(s, x, request with { Taken = false }, now, "given_back");
     }
 
     static Sent Renew(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
@@ -784,8 +808,8 @@ public static partial class Core
         foreach (var seq in cut.Calls) s.RemoveCaller(seq, cut.Consumer);
     }
 
-    /// <summary>The takes whose taker went, together: one whose lease lapsed, or every one its handle, its consumer or the kernel held as it went. Each ends
-    /// interrupted, never handed to another, since its act may have started. A request one took is interrupted. Anything else ends in its reading alone: the
+    /// <summary>The takes whose taker went, together: one whose lease lapsed, or every one its handle, its consumer or the kernel held as it went. An unstarted
+    /// take goes back. A started take interrupts its request. Anything else ends in its reading alone: the
     /// decision on its message says so, naming the group, which never reads it again (or the consumer it was about), while another group that reads it reads
     /// its own; and it is announced. A take of a request that ended already ends with nothing more: its taker was told the end, or it went with the take that
     /// ended it and was announced with it.</summary>
@@ -793,6 +817,12 @@ public static partial class Core
     {
         foreach (var take in going)
         {
+            if (!take.Started)
+            {
+                if (take.Request && s.Requests.ContainsKey(take.Seq)) x.Fired.Add(take.Receipt);
+                ReturnTake(s, x, take, now, now);
+                continue;
+            }
             if (s.Requests.TryGetValue(take.Seq, out var r)) Interrupt(s, x, r, now, reason, going);
             else if (!take.Request)
             {
@@ -804,13 +834,15 @@ public static partial class Core
     }
 
     /// <summary>An act whose taker went (the kernel stopped, or its taker went): closed, owed no more, recorded as interrupted, its maker told, and announced
-    /// for each group whose take of it went (once, with none, where it was about its taker); its other takers are told it ended; an ask's held message is
+    /// for each group whose started take of it went (once, with none, where it was about its taker); its other takers are told it ended; an ask's held message is
     /// refused, since no one allowed it.</summary>
     static void Interrupt(State s, Changes x, OpenRequest r, DateTimeOffset now, string reason, IReadOnlyList<Take> going)
     {
         Close(s, x, r.Seq, now, Kinds.Interrupted, going: going);
         Fact(x, r.Seq, now, "interrupted", Verdict.Denied, reason: reason);
-        foreach (var group in going.Where(t => t.Seq == r.Seq).Select(t => t.Group).DefaultIfEmpty()) Announce(s, x, r.Seq, group, now);
+        var interrupted = going.Where(t => t.Seq == r.Seq && t.Started);
+        foreach (var group in interrupted.Select(t => t.Group).DefaultIfEmpty())
+            Announce(s, x, r.Seq, group, now);
         if (r.Holds is not { } held || !s.Held.TryGetValue(held, out var waiting)) return;
         Drop(s, x, waiting, "refused", now, $"its ask {r.Seq} was interrupted");
         Notify(s, x, Kinds.Refused, waiting, now);
