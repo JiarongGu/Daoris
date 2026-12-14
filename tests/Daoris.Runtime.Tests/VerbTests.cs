@@ -78,6 +78,23 @@ public sealed class VerbTests
     }
 
     [Fact]
+    public async Task A_denied_stop_fact_fails_the_session_and_refuses_the_stop()
+    {
+        var clock = new FakeClock();
+        var at = clock.Now + Rig.Ending;
+        var store = new Rig.Recorded { Deny = Became, DenyWhen = [new("now", Op.Eq, Value.Of(at.ToUnixTimeMilliseconds()))] };
+        await using var rig = await Rig.Open(store, Rig.Machine(), null, [deaf], clock: clock);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        clock.Now = at;
+        store.Wrote = m => { if (Rig.Became(id, SessionState.Stopped)(m)) clock.Now += Rig.Ending; };
+
+        Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        var failed = Assert.Single(rig.Record(), Rig.Written(Closed, id).Invoke);
+        Assert.Contains(Became, Rig.Body(failed)["failed"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task A_seen_act_can_finish_while_a_stop_awaits_the_interrupt()
     {
         await using var rig = await Rig.Open(drivers: deaf);

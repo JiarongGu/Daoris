@@ -146,13 +146,16 @@ public sealed class HelperTests
         Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
     }
 
-    [Fact]
-    public async Task Recovery_closes_a_stopped_tree_parent_first_and_returns_each_close_descendants_first()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Recovery_closes_a_stopped_tree_parent_first_and_returns_each_close_descendants_first(bool denyWithdrawal)
     {
         var settings = Settings.Replace("\"defaults\": {", """
             "queues": { "reviews": "work.ask.reviewer@1" }, "defaults": {
             """);
-        await using var rig = await Rig.Open(settings, null, parent, child, leaf);
+        var store = new Rig.Recorded { Deny = denyWithdrawal ? Kinds.WithdrawFor : null };
+        await using var rig = await Rig.Open(store, settings, null, [parent, child, leaf]);
         var (id, helper) = await StartHelper(rig);
         var nested = await Spawn(rig, helper, child, "third");
         await rig.Ran(nested, 1);
@@ -163,7 +166,7 @@ public sealed class HelperTests
 
         await using var again = await rig.Restart();
         var close = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Written(Closed, nested)));
-        Assert.Equal(Kinds.Ended, close.Closed.GetValueOrDefault(work.Seq)?.Word);
+        Assert.Equal(denyWithdrawal ? null : Kinds.Ended, close.Closed.GetValueOrDefault(work.Seq)?.Word);
         var facts = again.Record().Where(m => m.Seq > work.Seq && m.Message.Kind is Closed or ActOutcome).ToArray();
         Assert.Equal([helper, nested, helper, id], facts.Select(m => m.Message.Subject));
         Assert.Equal(facts[1].Seq, facts[2].Message.Re);

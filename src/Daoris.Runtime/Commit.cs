@@ -19,24 +19,28 @@ public sealed partial class RuntimeService
 
     async Task<bool> WriteAsync(Machine.Step step, Append? append = null, Handle? agent = null)
     {
-        using var unit = handle.BeginUnit();
         var facts = step.Written.ToArray();
-        for (var i = 0; i < facts.Length; i++)
+        for (var i = 0; i < facts.Length; i++) facts[i] = await Kept(facts[i]).ConfigureAwait(false);
+        var terminal = step.Terminal;
+        Sent[] results;
+        while (true)
         {
-            facts[i] = await Kept(facts[i]).ConfigureAwait(false);
-            unit.Send(facts[i].ToMessage());
-        }
-        var refusals = new List<(int Index, Func<Task> Handle)>();
-        void On(int index, Func<Task> handler) => refusals.Add((index, handler));
-        static Task CannotWithdraw() => throw new FactRefused("the session could not withdraw its questions");
-        if (step.Terminal is { } id)
-            foreach (var key in Table()[id].Withdrawals) On(unit.Withdraw(key, agent, forSubject: id), CannotWithdraw);
-        append?.Invoke(unit, On);
-        if (facts.Length == 0 && refusals.Count == 0) return true;
-        var results = await unit.CommitAsync().ConfigureAwait(false);
-        var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
-        if (refused >= 0)
-        {
+            using var unit = handle.BeginUnit();
+            foreach (var fact in facts) unit.Send(fact.ToMessage());
+            var lastWithdrawal = -1;
+            if (terminal is { } id)
+                foreach (var key in Table()[id].Withdrawals) lastWithdrawal = unit.Withdraw(key, agent, forSubject: id);
+            var refusals = new List<(int Index, Func<Task> Handle)>();
+            append?.Invoke(unit, (index, handler) => refusals.Add((index, handler)));
+            if (facts.Length == 0 && refusals.Count == 0) return true;
+            results = await unit.CommitAsync().ConfigureAwait(false);
+            var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
+            if (refused < 0) break;
+            if (refused >= facts.Length && refused <= lastWithdrawal)
+            {
+                terminal = null; // Retry once with the same facts and receipts, omitting all withdrawals.
+                continue;
+            }
             await DiscardAsync(facts).ConfigureAwait(false);
             if (refused < facts.Length) throw new FactRefused($"{facts[refused].Kind} was refused: {results[refused].Reason}");
             await refusals.Single(r => r.Index == refused).Handle().ConfigureAwait(false);
@@ -61,6 +65,7 @@ public sealed partial class RuntimeService
 
         void Add(Unit unit, Action<int, Func<Task>> on)
         {
+            calls.Clear();
             void Call(Do action, Message message, Func<Answer, Input> map, int? re = null)
             {
                 var token = action is Do.Publish { Intent.Door: null } ? life.Current!.Token : life.Token;
@@ -117,15 +122,7 @@ public sealed partial class RuntimeService
                 }), NoWake);
         }
 
-        try
-        {
-            if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
-        }
-        catch (FactRefused e) when (input is Verb.Stop)
-        {
-            await Refuse(life.Answered()!, e.Message).ConfigureAwait(false);
-            return;
-        }
+        if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
         if (step.VerbAnswer is not null) life.Answered()?.Renewal.Dispose();
         foreach (var answer in calls) _ = life.AwaitAsync(agent!, answer);
         if (step.Terminal is not null) EndChildren(s);

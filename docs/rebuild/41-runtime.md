@@ -415,9 +415,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     may take it over (note 39). On joining, the new consumer becomes the maker and waits.
     A reply committed on either side of the open, a refusal or an interruption supplies
     `session.answered` through the inbox once. Only questions without a committed
-    `session.asked` still need a route. Every unit recording `stopped` or `session.closed`
-    withdraws the session's outstanding keys, including keys refused on resend and
+    `session.asked` still need a route. A unit recording `stopped` or `session.closed`
+    attempts to withdraw the session's outstanding keys, including keys refused on resend and
     questions left under a previous maker. This includes closing helpers during recovery.
+    If a withdrawal is refused, the runtime retries the terminal facts and receipts once
+    without withdrawals. A denied fact still follows the step failure rule.
     A prior ending stands. Resume observes the recorded ending.
   - **The answerer resumes a take.** During the [hold at open](36-microkernel.md#the-kernel),
     the new consumer calls `kernel.take.resume` while preparing, with the

@@ -409,6 +409,29 @@ public sealed class WaitTests
         await Withdraw(rig, id);
     }
 
+    [Theory]
+    [InlineData(SessionState.Stopped)]
+    [InlineData(SessionState.Done)]
+    [InlineData(SessionState.Failed)]
+    public async Task A_refused_withdrawal_still_commits_the_askers_terminal_step(SessionState end)
+    {
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = Kinds.Withdraw }, Settings, null, [builder]);
+        var (id, _) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
+        await rig.Until(m => m.Message.Kind == Role);
+        if (end == SessionState.Stopped) Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        else if (end == SessionState.Failed) builder.Current.Report(new Report.RunEnded(Scripted.Fell));
+        else
+        {
+            await rig.Call(Say, id, "finish");
+            await rig.Ran(id, 2);
+            builder.Current.Report(new Report.ActProposed(new(1, 2, "finish"), ActClass.Door, Session.HandBack, "built"));
+        }
+        await builder.Disposed.Task.WaitAsync(Patience.Token);
+        var terminal = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Became(id, end)));
+        Assert.DoesNotContain(terminal.Messages, m => m.Message.Kind == Kinds.Withdraw);
+        if (end != SessionState.Stopped) Assert.Single(terminal.Messages, Rig.Written(Closed, id).Invoke);
+    }
+
     [Fact]
     public async Task Stopping_the_asker_interrupts_the_turn_and_resume_observes_that_ending()
     {

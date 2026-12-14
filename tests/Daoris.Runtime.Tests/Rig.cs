@@ -48,7 +48,7 @@ sealed class Rig : IAsyncDisposable
         Store = store;
         Files = files;
         Processes = new(Files);
-        var charter = store.Deny is { } kind ? Charter with { Rules = Charter.Rules.Add(new(0, Effect.Deny, new(kind, []))) } : Charter;
+        var charter = store.Deny is { } kind ? Charter with { Rules = Charter.Rules.Add(new(0, Effect.Deny, new(kind, [.. store.DenyWhen]))) } : Charter;
         kernel = Microkernel.Open(Store, clock, charter, FakeClock.Retry, DirectLease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
             kernel.Attach(kernel.Members[3]));
@@ -268,6 +268,7 @@ sealed class Rig : IAsyncDisposable
     public sealed class Recorded : CommitStore
     {
         public string? Deny { get; init; }
+        public Test[] DenyWhen { get; init; } = [];
         public Action<Changes>? Writing { get; set; }
         public Action<Take>? Taken { get; set; }
         public Action<Stored>? Wrote { get; set; }
