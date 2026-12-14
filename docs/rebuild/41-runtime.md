@@ -152,7 +152,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 ### Questions, queues, parking and wakes (slice 7)
 - **Asking.** Offer `ask` as a tool on `act.ask@1`. Its arguments are `text`, an absolute
   `deadline` (ISO 8601 with offset) and exactly one string target, `role` or `session`.
-  The door returns its request's sequence number as text. The successful `act.outcome`
+  The door refuses malformed arguments before acknowledging success. On success it returns
+  its request's sequence number as text. The successful `act.outcome`
   records that question id before the driver receives it. The fold keeps the id with the
   question from the intent. The agent can keep working while the attempt's consumer calls
   the bus with the question text as body, the target as subject and the id as `re`.

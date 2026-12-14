@@ -75,6 +75,20 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_malformed_ask_is_refused_before_the_outcome_and_the_session_can_continue()
+    {
+        var driver = Held();
+        await using var rig = await Rig.Open(Settings, drivers: driver);
+        var (id, _) = await rig.Start("build");
+        await Ran(rig, id, 1);
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "q"), ActClass.Door, Session.Ask, "{}"));
+        var outcome = (await rig.Until(m => Rig.Written(ActOutcome, id)(m) || Rig.Written(Closed, id)(m)))[^1];
+        Assert.Equal("refused", Rig.Body(outcome)["end"]?.GetValue<string>());
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        Assert.Contains("deadline", driver.Refusal);
+    }
+
+    [Fact]
     public async Task A_roles_first_free_reader_renews_the_take_past_the_deadline_and_its_last_text_waits_for_the_askers_next_turn()
     {
         var (first, second) = (Held(), Held("second"));

@@ -261,6 +261,11 @@ public sealed class RuntimeService
     {
         var m = read.Message.Message;
         var known = read.Message.From is { } from && Table().Values.Any(s => s.Consumer == from);
+        if (known && m.Kind == Ask)
+        {
+            try { Question.Read(m.Body); }
+            catch (JsonException error) { return handle.Acknowledge(read.Receipt, Refusal(m, error.Message)); }
+        }
         var result = m.Kind == Ask ? read.Message.Seq.ToString(CultureInfo.InvariantCulture) : "handed back";
         var why = m.Kind == Ask ? "the question has no session" : "only a session the runtime holds hands back";
         return handle.Acknowledge(read.Receipt, known ? new Message(Done, m.Subject) { Text = result } : Refusal(m, why));
