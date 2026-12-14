@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
@@ -38,10 +37,7 @@ public sealed partial class RuntimeService
         var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
         if (refused >= 0)
         {
-            // Handle the unit's refusal even if Hal cannot delete a staged result.
-            foreach (var fact in facts)
-                if (fact is SessionFact.ActEnded { Result.Kept: { } path })
-                    await new HalClient(handle).DeleteAsync($"{home}/{path}", clock.GetUtcNow() + leases.Runtime).ConfigureAwait(false);
+            await DiscardAsync(facts).ConfigureAwait(false);
             if (refused < facts.Length) throw new FactRefused($"{facts[refused].Kind} was refused: {results[refused].Reason}");
             await refusals.Single(r => r.Index == refused).Handle().ConfigureAwait(false);
             return false;
