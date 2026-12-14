@@ -219,7 +219,7 @@ public static partial class Machine
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
                 [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held)]),
             (_, SessionFact.RunClosed c) => Fail(s, held, $"its run ended: {c.Reason}", c),
-            (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
+            (_, SessionFact.ActIntended i) when s.Inactive || !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i, 0)] : []),
             (Stopped or Done or Failed, SessionFact.ActEnded) when !s.Resident => new([fact], [.. Release(after, held)]),
             (Stopped, _) => new([fact], []),

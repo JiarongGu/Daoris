@@ -117,6 +117,7 @@ public sealed class MachineTests
     [InlineData("Working", "text", "Working", "context.entry /")]
     [InlineData("Working", "intent", "Acting", "act.intent session.state / publish")]
     [InlineData("Stopped holding-stop", "intent", "Stopped", "act.intent act.cutoff /")]
+    [InlineData("Stopped turning holding-stop", "intent", "Stopped", "act.intent act.cutoff /")]
     [InlineData("Acting a-open", "outcome", "Working", "act.outcome:done session.state / result")]
     [InlineData("Acting a-open o-open", "outcome", "Acting", "act.outcome:done / result")]
     [InlineData("Working", "seen intent", "Acting", "act.intent session.state /")]

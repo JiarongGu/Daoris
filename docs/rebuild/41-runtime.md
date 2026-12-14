@@ -178,8 +178,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   refusal even if Hal cannot delete the file.
 - **Cut-off.** At turn end the runtime settles outstanding own acts in intent order before the
   next turn. Each `act.cutoff` adds `Machine.CutOffNote`, warning that the effect is unknown
-  and must be checked before repeating it. Late answers do nothing. An intent outside a turn is recorded and
-  cut off immediately. Closing a run withdraws any pending own permission with the run's token.
+  and must be checked before repeating it. Late answers do nothing. The runtime records and
+  immediately cuts off an intent outside a turn or after a stop, even while interruption is
+  pending. Closing a run withdraws any pending own permission with the run's token.
   A withdrawn call returns `kernel.ended` and leaves the act for cut-off.
 - **Doors outlive runs.** A door call takes the life's token. Even on stop or failure its
   consumer remains until the last answer, while the run's place goes at once. A replacement
