@@ -44,6 +44,24 @@ public sealed class SessionTests
         return id;
     }
 
+    [Fact]
+    public async Task The_recorded_rate_event_reaches_the_account_beside_the_limited_turn()
+    {
+        await using var rig = await Open(accounts: true);
+        var replay = new Replay(Tape([.. Handshake, User(@"[instructions]\n\n\ngo"), .. Initialized, List, Doors,
+            Init("\"mcp__daoris__hand_back\""), Ran, Rejected, ApiError, LimitExit]));
+        rig.Processes.Register("claude", replay.Play);
+        var (id, _) = await rig.Start("go");
+        await rig.Until(m => m.Message.Kind is RunClosed or Closed);
+        replay.Verify();
+        var record = rig.Record();
+        var reading = Rig.Body(Assert.Single(record, Rig.Written("account.usage@1", id).Invoke));
+        Assert.Equal("day", reading["account"]!.ToString());
+        Assert.Equal("rejected", reading["quota"]!["status"]!.ToString());
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), reading["quota"]!["resets"]!.GetValue<DateTimeOffset>());
+        Assert.Single(record, Rig.Written(Waiting, id).Invoke);
+    }
+
     static async Task<string> ThroughRetry(Rig rig)
     {
         var id = await ThroughExit(rig);

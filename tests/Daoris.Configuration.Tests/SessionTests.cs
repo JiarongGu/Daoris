@@ -27,10 +27,14 @@ public sealed class SessionTests
         await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
         var attrs = Attrs.None.With("session", "s").With("attempt", 1).With("role", "builder").With("provider", "p")
             .With("except", Value.List(except.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
-        var answer = await rig.Runtime.CallAsync(new Message(Prepare, "s")
+        var request = new Message(Prepare, "s")
         {
             Request = true, Deadline = rig.Clock.Now.AddHours(1), Attrs = pin is null ? attrs : attrs.With("account", pin)
-        }).WaitAsync(Patience.Token);
+        };
+        var explain = await rig.Runtime.CallAsync(request with { Kind = Explain }).WaitAsync(Patience.Token);
+        var explained = Given.FromBody(explain.Reply!.Message.Body);
+        Assert.Equal(chosen, explained.Refusal is null ? explained.Cast.Account : null);
+        var answer = await rig.Runtime.CallAsync(request).WaitAsync(Patience.Token);
         var reply = answer.Reply!.Message;
         if (chosen is null)
         {
