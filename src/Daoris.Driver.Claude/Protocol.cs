@@ -15,11 +15,25 @@ public sealed record ToolUse(string Name, JsonElement Input)
     public JsonElement? ObservedInput { get; init; }
     public string? Parent { get; init; }
     public string? AgentId { get; init; }
-    public bool Asked { get; init; }
+    public bool Asked { get; private init; }
+    public bool Called { get; private init; }
     public bool Refused { get; init; }
     public string? PermissionId { get; init; }
     public string? CallId { get; init; }
     public bool Held => PermissionId is not null || CallId is not null;
+
+    internal ToolUse WithPermission(string request, string? agent, JsonElement input)
+    {
+        if (Asked || Called) throw new JsonException();
+        if (ObservedInput != null && (Parent is null) != (agent is null)) throw new JsonException();
+        return this with { PermissionId = request, AgentId = agent, Asked = true, Input = input };
+    }
+
+    internal ToolUse WithCall(string request, JsonElement input)
+    {
+        if (Called || !JsonElement.DeepEquals(Input, input)) throw new JsonException();
+        return this with { CallId = request, Called = true };
+    }
 }
 
 public sealed record Protocol(int Run, string? ResumeMark = null)

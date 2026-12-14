@@ -52,19 +52,16 @@ public sealed partial class Codec
 
     void Permission(string request, string id, string name, JsonElement input, string? agent)
     {
-        var use = Match(id, name, input);
-        if (use.Held || use.Asked || use.ObservedInput != null && (use.Parent is null) != (agent is null)) throw new JsonException();
+        var use = Match(id, name, input).WithPermission(request, agent, input);
         var of = Classify(name);
-        use = use with { PermissionId = request, AgentId = agent, Asked = true, Input = input };
         turn = turn with { Open = turn.Open.SetItem(id, use) };
         if (of != ActClass.Door) Act(turn, id, act => new ActProposed(act, of, null, input.GetRawText()));
     }
 
     void Door(string request, string id, string door, JsonElement input)
     {
-        var use = Match(id, DoorPrefix + door, input);
-        if (use.CallId is not null || !JsonElement.DeepEquals(use.Input, input)) throw new JsonException();
-        turn = turn with { Open = turn.Open.SetItem(id, use with { CallId = request }) };
+        var use = Match(id, DoorPrefix + door, input).WithCall(request, input);
+        turn = turn with { Open = turn.Open.SetItem(id, use) };
         var text = state.Doors[door].ReadInput(input);
         Act(turn, id, act => new ActProposed(act, ActClass.Door, door, text));
     }

@@ -205,6 +205,11 @@ public class CodecTests
                 new ActProposed(A, ActClass.Door, "hand_back", "ok")) { Check = read => Assert.Equal("a", read.State.Pending["q"].ToolUseId) },
             new(Inferred + Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"ok"}]}}""")
         ]);
+        yield return ("cancelled door replay", Running with { Doors = doors }, [
+            new(Inferred + Query + "962", call, new ActProposed(A, ActClass.Door, "hand_back", "ok")),
+            new(Query + "714", """{"type":"control_cancel_request","request_id":"q"}"""),
+            Refuse(Inferred + Query + "1083-1088", call)
+        ]);
         yield return ("MCP setup", Opening, [
             new(Inferred + Query + "1059", """{"type":"control_request","request_id":"list","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":1,"method":"tools/list"}}}""")
                 { Check = read => Assert.True(read.State.Pending["list"] is { Kind: RequestKind.ListTools, RpcId: { } rpc, MustRefuse: false, ToolUseId: null } && rpc.GetInt32() == 1) }

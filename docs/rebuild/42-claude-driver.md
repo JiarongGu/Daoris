@@ -101,7 +101,8 @@ Each lands alone.
    requests awaiting replies. A read gives back the next state, ordered reports and any control reply
    or incoming request. A malformed request with an id still needs an error answer. The reader keeps
    its kind and JSON-RPC id for 6c. A repeated live request id leaves its first owner in place and
-   returns the second refusal on the read.
+   returns the second refusal on the read. Cancellation frees the request id. The tool use keeps
+   whether it has already been asked or called, so a replay cannot propose the act again.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
    and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
    - Only a result naming the runtime input in `user_message_uuid` or `user_message_uuids` ends that
