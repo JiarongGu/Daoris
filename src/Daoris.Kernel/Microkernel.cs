@@ -239,6 +239,7 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 if (state.Replaying.Count > 0) Replay(state, store);
                 var theirs = attachments.Committed(state, changes);
+                foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);
                 var reads = new List<(Waits.Reader Reader, Read? Read)>();
                 foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
                     if (w is Work.Do { Caller: { } caller, Command: Command.Send }) waits.Called(caller, o);
@@ -250,7 +251,6 @@ public sealed class Microkernel : IAsyncDisposable
                         else waits.Park(r.Handle, r.Reader);
                     }
                 waits.Woke(changes, theirs);   // before any sender hears: an end it asked for has ended its consumer's waits
-                foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);   // and a consumer it opened attaches
                 foreach (var (w, o) in stepped) if (w is Work.Do d) d.Done?.TrySetResult(o.Sent);
                 foreach (var (r, read) in reads) r.Done.TrySetResult(read);
                 now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time

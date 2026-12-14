@@ -26,8 +26,12 @@ public sealed class HelperTests
 
     static Scripted Held(string provider = Rig.Provider) => new(provider, new TaskCompletionSource().Task);
 
-    static async Task<Stored> Ran(Rig rig, string id, int turn) =>
-        (await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == turn))[^1];
+    static async Task<Stored> Ran(Rig rig, string id, int turn)
+    {
+        var next = (await rig.Until(m => Rig.Written(Closed, id)(m) || Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == turn))[^1];
+        Assert.True(next.Message.Kind == TurnRan, next.Message.Body);
+        return next;
+    }
 
     static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second", int turn = 1)
     {
@@ -354,9 +358,8 @@ public sealed class HelperTests
         var held = await again.Asked();
         await again.Advance(Rig.Ending);
         await again.Answer(held, "once");
-        var next = (await again.Until(m => m.Seq > held.Message.Seq &&
-            (m.Message.Kind == ConfigurationService.Ask || Rig.Written(Closed, nested)(m))))[^1];
-        Assert.Equal(ConfigurationService.Ask, next.Message.Kind);
+        var next = (await again.Until(m => m.Seq > held.Message.Seq && m.Message.Kind is ConfigurationService.Ask or Closed))[^1];
+        Assert.True(next.Message.Kind == ConfigurationService.Ask, next.Message.Body);
         await again.Answer(await again.Asked(held.Message.Seq), answer);
         if (answer == "once")
         {

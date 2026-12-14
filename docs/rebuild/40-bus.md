@@ -52,7 +52,8 @@ text and body are as in note 36, and its key makes a resend the first append, as
 Each of these is an act: a message of a `kernel.` kind, judged by the gate as any other and carried out by the kernel.
 - `kernel.consumer.open {attrs}`: a new consumer, the opener's child, at most 32 deep. Its result carries the id, as does
   a call's answer where it went through an ask, by which Daoris's own wiring attaches its handle (`Microkernel.Attach`,
-  D25's note), one at a time. Configuration opens a top-level session's consumer. A parent opens its helper's
+  D25's note), one at a time. The kernel updates the live consumers before the caller receives
+  the id, including after permission is granted. Configuration opens a top-level session's consumer. A parent opens its helper's
   consumer on each attempt (note 41).
 - `kernel.consumer.attrs {consumer, attrs}`: its attributes, replaced whole (configuration's one switch of a profile).
 - `kernel.consumer.end {consumer}`: it ends, and the consumers it opened and the rules it set with it (a stored rule
