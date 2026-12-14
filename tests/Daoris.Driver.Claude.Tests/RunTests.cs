@@ -1,0 +1,231 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Threading.Channels;
+using Daoris.Configuration;
+using Daoris.Runtime;
+using Daoris.Runtime.Tests;
+using Xunit;
+using static Daoris.Driver.Claude.Tests.Recordings;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Claude.Tests;
+
+public sealed class ClaudeContract : DriverContract
+{
+    protected override Trial Arrange(Scene scene, ActClass? act)
+    {
+        var replay = new Replay(Contract(scene, act));
+        return new(RunTests.Driver, replay, () => replay.Offered, () => replay.Effects, () => replay.Refusal,
+            () => replay.Starts.Count, replay.Launched, replay.Live);
+    }
+}
+
+public sealed class RunTests : IRunSink
+{
+    internal static IDriver Driver => new ClaudeDriver("/account", [new("requested", 200_000)]);
+    const string Mark = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
+    static readonly RunStart Start = new("s", 4, new("claude", "requested", "high"), Harness.Full,
+        ImmutableSortedDictionary<string, RunDoor>.Empty, [], "", null, "/work",
+        ImmutableSortedDictionary<string, string>.Empty.Add("SHELL", "given").Add("CLAUDE_CODE_DISABLE_CRON", "0"));
+    readonly Channel<Report> reports = Channel.CreateUnbounded<Report>();
+    readonly CancellationToken ct = Patience.Token;
+    void IRunSink.Report(Report report) => reports.Writer.TryWrite(report);
+    async Task<T> Next<T>() where T : Report => Assert.IsType<T>(await reports.Reader.ReadAsync(ct));
+
+    async Task<IRun> Open(Replay machine, RunStart? start = null)
+    {
+        var run = await Driver.Open(start ?? Start, this, machine, ct).WaitAsync(ct);
+        Assert.Equal(new Report.Ready(machine.Session, "tree", false), await Next<Report.Ready>());
+        return run;
+    }
+
+    async Task End(IRun run, Replay machine, string reason = "closed", int exit = 0)
+    {
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        var end = await Next<RunEnded>();
+        Assert.Equal((reason, exit), (end.Reason, end.Exit));
+        Finished(machine);
+    }
+
+    void Finished(Replay machine)
+    {
+        Assert.False(machine.Live());
+        Assert.False(reports.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task The_launch_keeps_the_cast_place_and_account_and_excludes_other_sources_of_turns()
+    {
+        var card = Driver.Describe();
+        Assert.Equal(("claude", Seeding.Plain, false, false, true), (card.Provider, card.Seeding, card.MidTurn, card.Restrictable, card.Resumes));
+        foreach (var act in Enum.GetValues<ActClass>())
+            Assert.Equal(act is ActClass.Write or ActClass.Door ? Catch.Decided : Catch.Seen, card.Caught(act));
+        var machine = new Replay(Tape(Initialize, Recordings.Ready));
+        await End(await Open(machine), machine);
+        var launch = Assert.Single(machine.Starts);
+        Assert.Equal(("claude", Start.Folder), (launch.Program, launch.WorkingFolder.Text));
+        var args = launch.Arguments.ToArray();
+        string Option(string flag) => args[Array.IndexOf(args, flag) + 1];
+        Assert.Equal(["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
+            "--include-partial-messages", "--permission-mode", "manual", "--permission-prompt-tool", "stdio",
+            "--setting-sources", "", "--strict-mcp-config", "--mcp-config", Option("--mcp-config"), "--allowedTools", "mcp__daoris__*",
+            "--settings", Option("--settings"), "--disallowedTools", "Monitor,CronCreate,ScheduleWakeup,SetGoal,RemoteTrigger,Workflow",
+            "--model", Start.Cast.Model!, "--effort", Start.Cast.Effort!, "--session-id", machine.Session], args);
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"mcpServers":{"daoris":{"type":"sdk","name":"daoris"}}}"""),
+            JsonElement.Parse(Option("--mcp-config"))));
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse("""{"permissions":{"ask":["Write","Edit","NotebookEdit","Bash","PowerShell"]},"disableAllHooks":true,"crossSessionInbound":"refuse"}"""),
+            JsonElement.Parse(Option("--settings"))));
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["PATH"] = "required", ["SHELL"] = "given", ["CLAUDE_CONFIG_DIR"] = "/account",
+            ["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1", ["CLAUDE_CODE_DISABLE_AGENT_VIEW"] = "1",
+            ["CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS"] = "0", ["CLAUDE_CODE_DISABLE_CRON"] = "1",
+            ["CLAUDE_CODE_DISABLE_WORKFLOWS"] = "1", ["CLAUDE_CODE_RESUME_INTERRUPTED_TURN"] = "0"
+        }.OrderBy(p => p.Key), launch.Environment.OrderBy(p => p.Key));
+    }
+
+    [Fact]
+    public async Task A_warm_run_defers_the_suffix_once_declines_offers_and_interrupts_outstanding_work_on_close()
+    {
+        var machine = new Replay(Tape(Initialize, Out("{?"), Recordings.Ready,
+            User(@"[message]\nagain\n\ngo"), Init(), Recordings.Ran, Recordings.Yield,
+            User("/clear", 2), Init(), Recordings.Ran, Recordings.Interrupt(2)))
+        {
+            Transcript = $"/other/projects/-work/{Mark}.jsonl", Stubborn = true
+        };
+        var run = await Open(machine, Start with { Mark = Mark, Plain = "[message]\nagain", Env = Start.Env.Add("CLAUDE_CONFIG_DIR", "/other") });
+        Assert.Equal("{?", (await Next<Malformed>()).Raw);
+        await run.Turn(8, new(1, Entry.Message, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        await Next<TurnEnded>();
+        await run.Interrupt(8, ct).WaitAsync(ct);
+        await run.Say(8, new(2, Entry.Message, "late"), ct).WaitAsync(ct);
+        Assert.Equal(2, (await Next<SayNotTaken>()).Entry);
+        await run.Turn(9, new(2, Entry.Message, "/clear"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        await End(run, machine, exit: 9);
+        var launch = Assert.Single(machine.Starts);
+        Assert.Contains("--resume", launch.Arguments);
+        Assert.DoesNotContain("--session-id", launch.Arguments);
+        Assert.Equal(Mark, machine.Session);
+        Assert.Equal("/other", launch.Environment["CLAUDE_CONFIG_DIR"]);
+        Assert.Equal(["stop tree", "kill tree"], machine.Stops);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_missing_transcript_or_death_before_the_warm_handshake_refuses_without_reporting(bool exists)
+    {
+        var machine = new Replay(Tape(Initialize, Error("no history"), Exit(1)))
+            { Transcript = exists ? $"/account/projects/-work/{Mark}.jsonl" : null };
+        await Assert.ThrowsAsync<MarkRefusedException>(() => Driver.Open(Start with { Mark = Mark }, this, machine, ct).WaitAsync(ct));
+        Assert.Equal(exists ? 1 : 0, machine.Starts.Count);
+        Finished(machine);
+    }
+
+    [Fact]
+    public async Task A_broken_launch_stops_routing_then_ends_once_with_the_tree_exit_and_last_lines()
+    {
+        const string broken = """{"type":"result","subtype":"success","is_error":false,"queued_turn_count":1}""";
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init(), Recordings.Ran,
+            Error("last warning"), Out(broken), Out("""{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""")));
+        var run = await Open(machine);
+        await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        Assert.Equal("actual", (await Next<Report.Ran>()).Model);
+        Assert.Equal(broken, (await Next<Malformed>()).Raw);
+        var end = await Next<RunEnded>();
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        Assert.Equal("broken launch", end.Reason);
+        Assert.Equal(0, end.Exit);
+        Assert.Contains("last warning", end.LastLines!.Value);
+        Assert.Contains(broken, end.LastLines.Value);
+        Assert.Equal(["stop tree"], machine.Stops);
+        Finished(machine);
+    }
+
+    [Fact]
+    public async Task A_broken_opening_keeps_diagnostics_on_the_end_in_place_of_ready()
+    {
+        var machine = new Replay(Tape(Initialize, Out("{?"), Out("""{"type":"control_response","response":{"subtype":"success","request_id":"$open","response":{"resumes_deferred_tool":true}}}""")));
+        var run = await Driver.Open(Start, this, machine, ct).WaitAsync(ct);
+        var end = await Next<RunEnded>();
+        Assert.Equal("broken launch", end.Reason);
+        Assert.Contains("{?", end.LastLines!.Value);
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        Finished(machine);
+    }
+
+    [Fact]
+    public async Task A_late_interrupt_receipt_still_names_the_interrupted_input()
+    {
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init(), Recordings.Ran, Recordings.Interrupt(),
+            Out("""{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming"}"""),
+            User(turn: 2), Out("""{"type":"control_response","response":{"subtype":"success","request_id":"$stop1","response":{"still_queued":["$input1"]}}}"""),
+            Init(), Recordings.Ran, Recordings.Yield));
+        var run = await Open(machine);
+        await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        await run.Interrupt(1, ct).WaitAsync(ct);
+        Assert.Equal("interrupted", (await Next<TurnEnded>()).Reason);
+        await run.Turn(2, new(2, Entry.Message, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        Assert.Equal("yielded", (await Next<TurnEnded>()).Reason);
+        await End(run, machine);
+    }
+
+    [Fact]
+    public async Task The_server_answers_controls_while_opening_and_preserves_both_ids_for_a_door()
+    {
+        var machine = new Replay(Tape(Initialize,
+            Mcp("m", """{"jsonrpc":"2.0","method":"initialize","id":0,"params":{"protocolVersion":"2025-11-25"}}"""),
+            Answer("m", """{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"daoris","version":"1"}}}"""),
+            Mcp("n", """{"jsonrpc":"2.0","method":"notifications/initialized"}"""), Answer("n", """{"jsonrpc":"2.0","result":{}}"""),
+            Mcp("p", """{"jsonrpc":"2.0","method":"ping","id":"ping"}"""), Answer("p", """{"jsonrpc":"2.0","id":"ping","result":{}}"""),
+            List, Doors, Recordings.Ready, User(), Init("\"mcp__daoris__hand_back\""), Recordings.Ran, Recordings.Call,
+            Answer("call", """{"jsonrpc":"2.0","id":"rpc","result":{"content":[{"type":"text","text":"thank you\n好"}],"isError":false}}"""), Recordings.Yield));
+        var run = await Open(machine, Start with
+        {
+            Doors = Start.Doors.Add(Session.HandBack, RunDoor.Of(Session.HandBack, new(RuntimeService.HandBack, DoorIs.Tool, Cell.Allow)))
+        });
+        await run.Turn(2, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        var act = (await Next<ActProposed>()).Act;
+        await run.Decide(act, true, null, ct).WaitAsync(ct);
+        await run.Result(act with { Turn = 1 }, ActEnd.Refused, "old", ct).WaitAsync(ct);
+        await run.Result(act, ActEnd.Done, "thank you\n好", ct).WaitAsync(ct);
+        await run.Result(act, ActEnd.Done, "again", ct).WaitAsync(ct);
+        await Next<TurnEnded>();
+        await End(run, machine);
+    }
+
+    [Fact]
+    public async Task A_bad_request_gets_an_error_without_taking_a_live_ask_and_a_cancelled_ask_loses_its_answer()
+    {
+        const string duplicate = """{"type":"control_request","request_id":"q","request":{"subtype":"unknown"}}""";
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init("\"Write\",\"Bash\""), Recordings.Ran,
+            Ask("q", "a", "Write", "{}"), Out(duplicate),
+            In("""{"type":"control_response","response":{"subtype":"error","request_id":"q","error":"invalid control request"}}"""),
+            Reply("q", """{"behavior":"allow","updatedInput":{}}"""),
+            Ask("q", "b", "Write", "{}"), Out("""{"type":"control_cancel_request","request_id":"q"}"""),
+            Ask("q", "c", "Bash", """{"command":"echo ok"}"""),
+            Reply("q", """{"behavior":"allow","updatedInput":{"command":"echo ok"}}"""),
+            Mcp("bad", """{"jsonrpc":"2.0","id":7,"method":"unknown"}"""),
+            Answer("bad", """{"jsonrpc":"2.0","id":7,"error":{"code":-32601,"message":"unsupported method"}}"""),
+            Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"c","content":"ok"}]}}"""), Recordings.Yield));
+        var run = await Open(machine);
+        await run.Turn(3, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        var first = (await Next<ActProposed>()).Act;
+        Assert.Equal(duplicate, (await Next<Malformed>()).Raw);
+        await run.Decide(first with { Run = 3 }, false, "old", ct).WaitAsync(ct);
+        await run.Decide(first, true, null, ct).WaitAsync(ct);
+        var cancelled = (await Next<ActProposed>()).Act;
+        Assert.Equal(ActClass.Run, (await Next<ActProposed>()).Class);
+        await run.Decide(cancelled, true, null, ct).WaitAsync(ct);
+        await Next<Malformed>();
+        Assert.Equal("ok", (await Next<ActDone>()).Result);
+        await Next<TurnEnded>();
+        await End(run, machine);
+    }
+}
