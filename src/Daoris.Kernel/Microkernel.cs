@@ -172,7 +172,7 @@ public sealed class Microkernel : IAsyncDisposable
         attachments.Close();
     }
 
-    (Changes Changes, bool Applied)? WriteBatch(List<Work> batch, DateTimeOffset now, List<(Work Work, Outcome Outcome)> stepped)
+    Changes? WriteBatch(List<Work> batch, DateTimeOffset now, List<(Work Work, Outcome Outcome)> stepped)
     {
         var changes = new Changes();
         Outcome Step(Command command, IDisposable? attachment = null)
@@ -236,7 +236,7 @@ public sealed class Microkernel : IAsyncDisposable
             refused = false;
         }
         if (applied) cuts.Clear();
-        return (changes, applied);
+        return changes;
     }
 
     async Task RunAsync()
@@ -282,7 +282,7 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 var kept = (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
                 var stepped = new List<(Work Work, Outcome Outcome)>();
-                if (WriteBatch(batch, now, stepped) is not (var changes, var applied))
+                if (WriteBatch(batch, now, stepped) is not { } changes)
                 {
                     batch.Clear();   // already failed or parked
                     attachments.Forget();
@@ -316,11 +316,11 @@ public sealed class Microkernel : IAsyncDisposable
                         d.Done?.TrySetResult(o.Sent);
                     }
                 if (batch is [Work.Commit unit]) unit.Finish();
-                if (!applied && refused) continue;   // nothing written: leave parked reads and their retry timer alone
                 if (state.Replaying.Count > 0) Replay(state, store);
                 foreach (var (r, take, ended) in reads)
                     r.Done.TrySetResult(take is { } t ? new Read(store.Get(t.Seq)!, t.Pos, t.Receipt, t.Attempt,
                         t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null, t.Request, ended) : null);
+                if (refused && !batch.Any(w => w is Work.Do { Command: Command.Tick })) continue;
                 now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time
                 Serve(now);
                 Arm(now);
