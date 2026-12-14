@@ -243,6 +243,10 @@ public class CodecTests
         yield return ("reset", Running, [
             Broken(Ts + "sdkconversationresetmessage", reset), new(Stream, text)
         ]);
+        var badUsage = finish.Replace("input_tokens", "missing");
+        yield return ("bad usage", Running, [
+            new(Inferred + Result, badUsage, new Malformed(badUsage), new TurnEnded("yielded")) { Check = read => Assert.Null(read.State.Turn) }
+        ]);
         yield return ("totals", Running, [
             new(Stream, text, new Text("hello")),
             new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}"""),

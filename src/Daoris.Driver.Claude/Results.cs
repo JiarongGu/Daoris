@@ -53,7 +53,11 @@ public sealed partial class Codec
         };
 
         if (result.TryGetProperty("usage", out var usage))
-            reports.Add(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
+        {
+            if (usage.ReadCount("input_tokens") is { } input && usage.ReadCount("output_tokens") is { } output)
+                reports.Add(new Usage(input, output));
+            else if (reports is not [.., Malformed]) reports.Add(new Malformed(line));
+        }
         if (end.Reason == "limited" && !Turn.Limited) reports.Add(new LimitHit());
         ReportOpenUses();
         Release();

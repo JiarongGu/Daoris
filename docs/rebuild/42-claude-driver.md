@@ -300,6 +300,7 @@ Keep the CLI version with every recording. Capture both directions so replay can
 what it reported, what the agent heard and whether the act happened. An unknown line or control subtype
 becomes `Malformed` with its raw text. Never infer an act from it. The first evidence of what ran comes
 first in a turn. Later evidence can refine the model, account or effort. Usage is the turn's totals.
+Malformed optional `result.usage` produces `Malformed` and no totals. A valid result still ends the turn.
 Fill carries both tokens used and the live window. A provider failure can end just the turn.
 
 Every driver runs `DriverContract`. Its fixture supplies the driver, a machine and the provider's side of

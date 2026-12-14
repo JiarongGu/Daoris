@@ -260,6 +260,8 @@ static class Wire
     public static string Text(this JsonElement value, string key) => value.GetProperty(key).GetString() ?? throw new JsonException();
     public static string? Optional(this JsonElement value, string key) =>
         value.TryGetProperty(key, out var field) && field.ValueKind != JsonValueKind.Null ? field.Identifier() : null;
-    public static long Count(this JsonElement value, string key) =>
-        value.GetProperty(key).GetInt64() is >= 0 and var count ? count : throw new JsonException();
+    public static long? ReadCount(this JsonElement value, string key) =>
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.Number
+            && field.TryGetInt64(out var count) && count >= 0 ? count : null;
+    public static long Count(this JsonElement value, string key) => value.ReadCount(key) ?? throw new JsonException();
 }
