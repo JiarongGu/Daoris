@@ -77,6 +77,7 @@ public sealed partial class RuntimeService
     static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, "session.move@1", Context, "runtime.drain@1", HandBack, Ask, HelperStart];
 
     readonly Handle handle;
+    readonly string home;
     readonly ILease results;
     readonly Func<long, Handle> attach;
     readonly Func<Place, string> folderOf;
@@ -91,10 +92,11 @@ public sealed partial class RuntimeService
     readonly CancellationTokenSource detached = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
-    RuntimeService(Handle handle, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TakeLeases leases,
+    RuntimeService(Handle handle, string home, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TakeLeases leases,
         TimeProvider clock, Func<Place, string> folderOf)
     {
         this.handle = handle;
+        this.home = home;
         this.results = results;
         this.attach = attach;
         this.folderOf = folderOf;
@@ -126,12 +128,13 @@ public sealed partial class RuntimeService
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Park, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Queue, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Direct, TimeSpan.Zero);
-        var folder = $"{home.TrimEnd('/')}/{Results}";
+        home = home.TrimEnd('/');
+        var folder = $"{home}/{Results}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + leases.Runtime, write: true).ConfigureAwait(false);
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
-            var service = new RuntimeService(handle, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, leases, clock, folderOf);
+            var service = new RuntimeService(handle, home, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, leases, clock, folderOf);
             await service.ReplayAsync().ConfigureAwait(false);
             return service;
         }

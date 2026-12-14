@@ -84,6 +84,17 @@ public sealed class ActTests
     }
 
     [Fact]
+    public async Task A_refused_outcome_removes_the_whole_result_it_staged()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = ActOutcome }, Rig.Machine(), new(1, Rig.Ending, Whole: 1), [driver]);
+        var (id, _) = await rig.Start("build");
+        var record = await rig.Until(Rig.Became(id, SessionState.Failed));
+        var intent = record.Single(Rig.Written(ActIntent, id));
+        Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / Results / id / $"{intent.Seq}.txt"));
+    }
+
+    [Fact]
     public async Task A_result_longer_than_the_policy_holds_whole_is_kept_in_a_file_and_its_entry_holds_its_head_and_where_it_is_kept()
     {
         const string whole = "a result longer than its entry holds";

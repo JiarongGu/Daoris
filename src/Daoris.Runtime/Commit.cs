@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
@@ -25,8 +26,17 @@ public sealed partial class RuntimeService
         if (append?.Invoke(unit) != true && facts.Length == 0) return -1;
         var results = await unit.CommitAsync().ConfigureAwait(false);
         var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
-        if (refused >= facts.Length) return refused;
-        if (refused >= 0) throw new FactRefused($"{facts[refused].Kind} was refused: {results[refused].Reason}");
+        if (refused >= 0)
+        {
+            foreach (var fact in facts)
+                if (fact is SessionFact.ActEnded { Result.Kept: { } path })
+                {
+                    var deleted = await new HalClient(handle).DeleteAsync($"{home}/{path}", clock.GetUtcNow() + leases.Runtime).ConfigureAwait(false);
+                    if (!deleted.Done) throw new InvalidOperationException(deleted.Reason);
+                }
+            if (refused < facts.Length) throw new FactRefused($"{facts[refused].Kind} was refused: {results[refused].Reason}");
+            return refused;
+        }
         lock (gate)
             for (var i = 0; i < facts.Length; i++) Fold(facts[i], results[i].Seq);
         foreach (var close in facts.OfType<SessionFact.Closed>())
