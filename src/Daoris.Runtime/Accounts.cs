@@ -34,6 +34,7 @@ public sealed record AccountUsage
 
 public sealed partial class RuntimeService
 {
+    readonly SemaphoreSlim accountWrites = new(1, 1);
     ImmutableDictionary<(string Provider, string? Account), AccountUsage> accounts = ImmutableDictionary<(string, string?), AccountUsage>.Empty;
 
     public IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> Accounts
@@ -50,9 +51,11 @@ public sealed partial class RuntimeService
         return session with { LastLimit = reset?.Last };
     }
 
+    static bool Measures(SessionFact fact) => fact is SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded;
+
     void Measure(Session? before, Session session, SessionFact fact)
     {
-        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded)) return;
+        if (!Measures(fact)) return;
         if (session.Runs.LastOrDefault() is not { } run) return;
         var key = (run.Provider, fact is SessionFact.TurnEnded ? session.Limit?.Account ?? run.Cast.Account : run.Cast.Account);
         if (fact is SessionFact.TurnEnded { Reason: not "limited" })
