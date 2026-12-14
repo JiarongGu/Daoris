@@ -157,6 +157,10 @@ public sealed class SettingsTests
         "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env, cast, compaction or queues is expected")]
+    [InlineData("""{ "version": 1, "defaults": { "compaction": { "threshold": 101 } } }""", false,
+        "settings/workspaces/w.json is refused: defaults.compaction.threshold is 101, where an integer from 1 to 100 is expected")]
+    [InlineData("""{ "version": 1, "roles": { "builder": { "compaction": { "cast": { "model": "small" } } } } }""", false,
+        "settings/workspaces/w.json is refused: roles.builder.compaction.cast.provider is missing, where a text is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "doors": { "d": true } } } }""", false,
         "settings/workspaces/w.json is refused: roles.builder.doors.d is true, where false, \"ask\" or \"allow\" is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "harness": "restricted" } } }""", true,
