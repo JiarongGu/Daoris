@@ -200,8 +200,8 @@ public static partial class Machine
     /// won; one that ends while the session is stopped closes its run. A session takes the oldest waiting input at run open, turn end or wake.
     /// A turn's end cuts off its own acts and answers an interrupt in hand.
     /// A run's close cuts off any remaining own acts, gives up its place and answers a stop. The last door to answer releases an ended attempt.
-    /// Only a running turn publishes an act the card calls decided. A session working
-    /// while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
+    /// A running turn publishes acts the card calls decided. Recovery republishes pending door calls with their original keys.
+    /// A session working while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
     static Step Then(Session s, Verb? held, SessionFact fact, bool attached = false, WindowBudget? budget = null)
     {
         var after = Session.Fold(s, fact);
