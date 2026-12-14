@@ -45,7 +45,7 @@ public sealed class RuntimeService
         Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";
-    public const string Park = "runtime.park@1", Ready = "work.ready@1", Reset = "work.reset@1";
+    public const string Park = "runtime.park@1", WorkReady = "work.ready@1", Reset = "work.reset@1";
     public const string WorkAsk = "work.ask@1", WorkAnswer = "work.answer@1", WorkInterrupted = "work.interrupted@1", Answered = "session.answered@1";
 
     /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
@@ -376,7 +376,7 @@ public sealed class RuntimeService
         Input? input = m.Kind switch
         {
             Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
-            Ready => new Input.Wake(),
+            WorkReady => new Input.Wake(),
             Reset => new Input.Wake(Entry.Reset, m.Body),
             _ => null,
         };
@@ -435,7 +435,7 @@ public sealed class RuntimeService
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
             case Do.Notify n:
-                await handle.SendAdmittedAsync(new Message(Ready, id) { About = life.Agent!.Consumer, Attrs = Attrs.None.With("entry", n.Entry) }).ConfigureAwait(false);
+                await handle.SendAdmittedAsync(new Message(WorkReady, id) { About = life.Agent!.Consumer, Attrs = Attrs.None.With("entry", n.Entry) }).ConfigureAwait(false);
                 break;
             case Do.Say say:
                 life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));
