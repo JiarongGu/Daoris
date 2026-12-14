@@ -1258,6 +1258,36 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_refused_withdrawal_keeps_the_last_caller_and_take_until_the_retry_commits()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, maker, reader) = await Callers(kernel);
+        using var stop = new CancellationTokenSource();
+        using var unit = maker.BeginUnit();
+        var (_, answer) = unit.Call(Act(reader.Consumer), cancel: stop.Token);
+        await unit.CommitAsync().WaitAsync(Patience.Token);
+        var taken = await Next(reader);
+        store.Refuse = true;
+        stop.Cancel();
+        await reader.Acknowledge(0).WaitAsync(Patience.Token);
+        Assert.Equal(1, store.Refused);
+        Assert.False(answer.IsCompleted);
+        clock.Now += FakeClock.Retry;
+        await clock.UntilWaiting(clock.Now + FakeClock.Retry, Patience.Token);
+        store.Refuse = false;
+        await tester.SendAdmittedAsync(Broadcast("other@1")).WaitAsync(Patience.Token);
+        Assert.Equal(2, store.Refused);
+        Assert.False(answer.IsCompleted || taken.Ended.IsCancellationRequested);
+        Assert.Null(store.Ending(taken.Message.Seq));
+        clock.Now += FakeClock.Retry;
+        Assert.Equal(Kinds.Ended, (await answer.WaitAsync(Patience.Token)).Word);
+        Assert.True(taken.Ended.IsCancellationRequested);
+        Assert.Equal(Kinds.Ended, store.Ending(taken.Message.Seq)?.Word);
+    }
+
+    [Fact]
     public async Task A_take_ended_by_its_callers_withdrawal_fires_the_readers_token_and_an_answer_written_first_wins()
     {
         using var store = new SqliteStore(":memory:");

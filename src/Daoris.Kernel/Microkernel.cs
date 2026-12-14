@@ -27,7 +27,7 @@ public sealed class Microkernel : IAsyncDisposable
     readonly ConcurrentDictionary<long, Handle> attached = new();
     readonly List<Handle> handles = [];
     readonly List<Command.Cut> cuts = [];
-    readonly List<Work.Reading> retries = [];
+    readonly List<Work> retries = [];
     readonly Waits waits = new();
     readonly Attachments attachments = new();
     readonly ITimer timer;
@@ -239,6 +239,7 @@ public sealed class Microkernel : IAsyncDisposable
             try { store.Commit(changes); }
             catch (Exception e)
             {
+                if (batch is [Work.Cancel cancel]) retries.Add(cancel);
                 foreach (var (work, outcome) in stepped)
                     if (work is Work.Reading r)
                     {
@@ -277,8 +278,6 @@ public sealed class Microkernel : IAsyncDisposable
                         break;
                     case Work.Leave l:
                         handles.Remove(l.Handle);
-                        foreach (var r in retries.Where(r => r.Handle == l.Handle)) waits.Park(r.Handle, r.Reader);
-                        retries.RemoveAll(r => r.Handle == l.Handle);
                         waits.Interrupt(h => h == l.Handle, "its handle detached");
                         var consumer = l.Handle.Consumer;   // what it held as it detached is cut, in each batch until one with the cut is written
                         cuts.Add(new Command.Cut(consumer, [.. state.Takes.Values.Where(t => t.Taker == consumer).Select(t => t.Receipt)],
@@ -290,12 +289,17 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 Work.Do { By: { } by } => !handles.Contains(by),
                 Work.Reading r => !handles.Contains(r.Handle),
+                Work.Cancel c => !handles.Contains(c.Caller.Handle),
                 Work.Commit c => !handles.Contains(c.By) || c.Members.Any(m => !handles.Contains(m.By)),
                 _ => false,
             };
-            Fail(batch.Where(Detached), new ObjectDisposedException(nameof(Handle)));
-            batch.RemoveAll(Detached);
-            var cancel = batch is [Work.Cancel pending] ? pending : null;
+            void DropDetached(List<Work> work)
+            {
+                Fail(work.Where(Detached), new ObjectDisposedException(nameof(Handle)));
+                work.RemoveAll(Detached);
+            }
+            DropDetached(batch);
+            if (retries.Count > 0 && batch.Any(w => w is Work.Leave)) DropDetached(retries);
             Dictionary<long, IDisposable>? theirs = null;
             try
             {
@@ -331,6 +335,7 @@ public sealed class Microkernel : IAsyncDisposable
                         else waits.Park(r.Handle, r.Reader);
                     }
                 waits.Woke(changes, theirs);
+                if (batch is [Work.Cancel cancel]) waits.Cancel(state, cancel.Caller, cancel.Seq);
                 foreach (var (w, o) in stepped)
                     if (w is Work.Do d)
                     {
@@ -349,7 +354,8 @@ public sealed class Microkernel : IAsyncDisposable
                 if (retryAt is not null && batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null }))
                 {
                     retryAt = null;
-                    foreach (var r in retries) waits.Park(r.Handle, r.Reader);
+                    foreach (var work in retries)
+                        if (!queue.Writer.TryWrite(work)) Fail([work], Stopped());
                     retries.Clear();
                 }
                 else if (retryAt is not null && changes.Empty) continue;
@@ -361,10 +367,6 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 Stop(lost, batch, theirs);
                 return;
-            }
-            finally
-            {
-                if (cancel is not null) waits.Cancel(state, cancel.Caller, cancel.Seq);
             }
         }
     }

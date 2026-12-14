@@ -85,10 +85,12 @@ refusal text or the `Made` value of a released verb. Release to a timer ends tha
 `Handle.CallAsync` and `Unit.Call` return the linked answer or recorded word on a permitted resend. While the
 request is open each caller waits on that same request. Cancelling a call removes just that wait and
 returns `kernel.ended` to that caller. Only an explicit withdrawal or cancellation of the maker's last
-waiting call sends the maker's `kernel.withdraw` through the gate. If it passes, the request ends for
-everyone. The maker's first waiting call or ordinary read gets any live attachment. A caller can recover
-an ending committed just before it lost its connection. At an open a taken request is interrupted and
-an untaken request ends with its maker.
+waiting call sends the maker's `kernel.withdraw` through the gate. The last caller waits for that batch
+to commit. If the write fails, the loop retries the cancellation at the retry tick and checks again
+whether the caller is still the maker's last. An answer committed first wins. A permitted withdrawal
+ends the request for everyone. The maker's first waiting call or ordinary read gets any live attachment.
+A caller can recover an ending committed just before it lost its connection. At an open a taken request
+is interrupted and an untaken request ends with its maker.
 
 In slice 6 a keyed request survives its maker at an open. The fact naming the question and the send enter
 the record together, so the restarted session knows which key to send. The previous consumer still ends.
