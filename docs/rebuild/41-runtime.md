@@ -394,7 +394,7 @@ The kernel gate alone judges publication. The queue and updater rows describe fu
 ## Tests
 The tests run the real kernel on an in-memory record, a fake clock, the Hal service over the platform's
 stand-ins and configuration over in-memory settings. The **scripted driver** can die, stall, hit a limit
-or speak out of form. The same rig takes a real driver with a recorded program in `FakeProcesses` (note 42).
+or speak out of form. The same rig runs the [Claude Code driver](42-claude-driver.md) over stream-json in `FakeProcesses` (D28).
 - **Tables** cover the pure state machine, assembly and opening without the bus.
 - **Bus tests** cover permissions, outcomes and recovery. Restarting mid-act cuts off the act without repeating it.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
