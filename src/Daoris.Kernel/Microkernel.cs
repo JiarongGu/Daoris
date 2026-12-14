@@ -168,7 +168,7 @@ public sealed class Microkernel : IAsyncDisposable
         attachments.Close();
     }
 
-    Changes? WriteBatch(List<Work> batch, DateTimeOffset now, List<(Work Work, Outcome Outcome)> stepped)
+    (Changes Changes, bool Applied)? WriteBatch(List<Work> batch, DateTimeOffset now, List<(Work Work, Outcome Outcome)> stepped)
     {
         var changes = new Changes();
         Outcome Step(Command command, IDisposable? attachment = null)
@@ -228,7 +228,7 @@ public sealed class Microkernel : IAsyncDisposable
                 refused = false;
             }
             if (applied) cuts.Clear();
-            return changes;
+            return (changes, applied);
         }
         catch (Exception e)
         {
@@ -278,7 +278,7 @@ public sealed class Microkernel : IAsyncDisposable
             batch.RemoveAll(Detached);
             var kept = (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
             var stepped = new List<(Work Work, Outcome Outcome)>();
-            if (WriteBatch(batch, now, stepped) is not { } changes)
+            if (WriteBatch(batch, now, stepped) is not (var changes, var applied))
             {
                 attachments.Forget();
                 try
@@ -318,6 +318,7 @@ public sealed class Microkernel : IAsyncDisposable
                     d.Done?.TrySetResult(o.Sent);
                 }
             if (batch is [Work.Commit unit]) unit.Finish();
+            if (!applied && refused) continue;   // nothing written: leave parked reads and their retry timer alone
             try
             {
                 if (state.Replaying.Count > 0) Replay(state, store);

@@ -662,6 +662,31 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_stale_unit_does_not_retry_a_parked_take_before_the_retry_tick()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var reader = kernel.Attach(kernel.Members[0]);
+        await reader.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
+        var sent = await reader.SendAdmittedAsync(Broadcast("work@1"));
+        store.Refuse = true;
+        var read = reader.ReadAsync();
+        await clock.UntilWaiting(clock.Now + FakeClock.Retry, Patience.Token);
+        // A read queued after the first refusal must have run by the third batch.
+        for (var i = 0; i < 3; i++)
+        {
+            var unit = reader.BeginUnit();
+            unit.Acknowledge(0);
+            await unit.CommitAsync().WaitAsync(Patience.Token);
+        }
+        Assert.Equal(1, store.Refused);
+        store.Refuse = false;
+        clock.Now += FakeClock.Retry;
+        Assert.Equal(sent.Seq, (await read.WaitAsync(Patience.Token))!.Message.Seq);
+    }
+
+    [Fact]
     public async Task A_tick_the_record_refuses_is_tried_once_each_retry_span_while_a_send_is_tried_at_once()
     {
         using var inner = new SqliteStore(":memory:");
