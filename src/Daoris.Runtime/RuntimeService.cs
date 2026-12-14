@@ -552,16 +552,13 @@ public sealed class RuntimeService
                 life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 if (Table()[id].Parent is null) await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
-                else await EndHelperAsync(id, releasing.Consumer).ConfigureAwait(false);
+                else await ConfigurationService.EndConsumerAsync(handle, releasing.Consumer, id, "released").ConfigureAwait(false);
                 break;
             case Do.Answer or Do.Refuse:
                 if (life.Answered() is { } asked) await Reply(asked, (action as Do.Refuse)?.Why).ConfigureAwait(false);
                 break;
         }
     }
-
-    Task<Sent> EndHelperAsync(string id, long consumer) =>
-        handle.SendAsync(new Message(Kinds.ConsumerEnd, id) { Body = JsonSerializer.Serialize(new { consumer }) });
 
     async Task<Given?> PrepareHelperAsync(string id, Life life, Parent parent)
     {
@@ -584,7 +581,7 @@ public sealed class RuntimeService
         life.Token.ThrowIfCancellationRequested();
         if (opening.IsCancellationRequested)
         {
-            if (answer?.Made is { } late) await EndHelperAsync(id, late).ConfigureAwait(false);
+            if (answer?.Made is { } late) await ConfigurationService.EndConsumerAsync(handle, late, id, "the open was stopped").ConfigureAwait(false);
             if (life.InHand?.Verb is Verb.Resume) await StepAsync(id, life, new Input.Unprepared("the open was stopped")).ConfigureAwait(false);
             return null;
         }

@@ -34,6 +34,13 @@ public sealed class ConfigurationService
     /// names, and its text the person's sentence.</summary>
     public const string Ask = "config.ask@1";
 
+    public static async Task EndConsumerAsync(Handle handle, long consumer, string session, string reason)
+    {
+        var sent = await handle.SendAsync(new Message(Kinds.ConsumerEnd, session) { Body = JsonSerializer.Serialize(new { consumer, reason }) }).ConfigureAwait(false);
+        if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
+            throw new InvalidOperationException($"consumer {consumer} did not end: {sent.Reason}");
+    }
+
     readonly Handle handle;
     readonly ILease lease;
     readonly FolderWatch watch;

@@ -168,6 +168,20 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_stopped_helper_ends_its_own_consumer_as_released()
+    {
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        await Ran(rig, helper, 1);
+        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, helper)))[^1])["consumer"]!.GetValue<long>();
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, helper)).Reply?.Message.Kind);
+        var ended = (await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer)))[^1];
+        Assert.Equal(Value.Of("released"), ended.Message.Attrs["reason"]);
+    }
+
+    [Fact]
     public async Task A_parent_stop_withdraws_a_held_consumer_open()
     {
         var parent = Held();

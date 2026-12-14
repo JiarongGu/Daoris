@@ -169,9 +169,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                             .ConfigureAwait(false);
                         break;
                     case Step.End e:
-                        var sent = await Ending(consumer!.Value, key.Session, e.Reason).ConfigureAwait(false);
-                        if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
-                            throw new InvalidOperationException($"consumer {consumer} did not end: {sent.Reason}");
+                        await ConfigurationService.EndConsumerAsync(handle, consumer!.Value, key.Session, e.Reason).ConfigureAwait(false);
                         break;
                     case Step.Keep k:
                         kept = k.Session is null ? null : k.Session with { Given = k.Session.Given with { Consumer = consumer } };
@@ -188,15 +186,12 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         }
         catch (Exception) when (opened is { } id)
         {
-            await Ending(id, key.Session, "a queue its role serves was refused").ConfigureAwait(false);
+            await ConfigurationService.EndConsumerAsync(handle, id, key.Session, "a queue its role serves was refused").ConfigureAwait(false);
             if (plan.Undo is { } undo) await Retire(undo).ConfigureAwait(false);
             throw;
         }
         return kept;
     }
-
-    Task<Sent> Ending(long consumer, string session, string reason) =>
-        handle.SendAsync(new Message(Kinds.ConsumerEnd, session) { Body = JsonSerializer.Serialize(new { consumer, reason }) });
 
     /// <summary>A helper is its session (note 32): one standing allow of everything at any level whose consumer carries `kind=helper`, the mark a session
     /// opens its helpers with, so a helper's own level passes and its session's level judges what it does. Registered at configuration's start, it ends

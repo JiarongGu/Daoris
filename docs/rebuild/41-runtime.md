@@ -246,7 +246,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   attaches that consumer and uses the parent's givens with the chosen cast and no queues.
   A helper has its own brief and may use a cast the role never declared. It can answer a
   direct question, but only the role's configured members take its work. The runtime ends
-  the helper's consumer on release.
+  the helper's consumer on release with configuration's end operation. It accepts an
+  already ended consumer and reports any other refusal.
   Configuration's standing allow passes each helper level. The gate judges every publish
   through the chain, including the door and the open itself. A restricted parent needs both
   allowed. No profile is copied onto the child. A change to the parent's rules reaches the
