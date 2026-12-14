@@ -391,7 +391,7 @@ public sealed class RuntimeService
         var input = item switch
         {
             Asked asked => life.Hold(asked),
-            Read { Request: true } read => life.Offer(read),
+            Read { Request: true } read => life.Offer(read, Renewing(life.Agent!, read, read.Message.Message.About is null ? leases.Queue : leases.Direct)),
             Read { Message.Message: var m } => m.Kind switch
             {
                 Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
@@ -470,10 +470,6 @@ public sealed class RuntimeService
                 break;
             case Do.Reserve reserve:
                 await StepAsync(id, life, reserve.Offer with { Reserved = admission.Reserve(life, wait: false) }).ConfigureAwait(false);
-                break;
-            case Do.Take:
-                var work = life.Work!;
-                life.RenewWork(Renewing(life.Agent!, work, work.Message.Message.About is null ? leases.Queue : leases.Direct));
                 break;
             case Do.GiveBack back:
                 await life.Agent!.GiveBack(life.EndWork()!.Receipt, clock.GetUtcNow()).ConfigureAwait(false);

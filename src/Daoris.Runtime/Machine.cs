@@ -64,7 +64,6 @@ public abstract record Do
     public sealed record Backoff(int Attempt, int Run) : Do;
     public sealed record Release(bool Drain = false) : Do;
     public sealed record Reserve(Input.Offer Offer) : Do;
-    public sealed record Take : Do;
     public sealed record GiveBack(bool Pause = false) : Do;
     public sealed record Reply(string Kind, string Body = "") : Do;
     public sealed record Answer : Do;

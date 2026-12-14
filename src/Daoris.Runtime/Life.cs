@@ -27,7 +27,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public Handle? Agent => Machine?.Agent;
     public Task<Read?>? Reading { get; private set; }
     RetryRead? paused;
-    public Read? Work { get; private set; }
+    Read? Work { get; set; }
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
         : Work.Message.Message.About is null ? WorkTake.Role : WorkTake.Direct;
     ITimer? renewal;
@@ -82,11 +82,12 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     sealed record FromAttempt(Handle From, object What);
     sealed class RetryRead;
 
-    public void RenewWork(ITimer timer)
+    public Input.Offer Offer(Read read, ITimer timer)
     {
-        var read = Work!;
+        Work = read;
         renewal = timer;
         withdrawn = read.Ended.Register(() => Post(new Input.Withdrawn(read.Receipt)));
+        return new(read.Message.Message.Body);
     }
 
     public Read? EndWork()
@@ -142,7 +143,6 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     }
 
     public Verb Hold(Asked asked) => (InHand = asked).Verb;
-    public Input.Offer Offer(Read read) => new((Work = read).Message.Message.Body);
 
     /// <summary>The verb in hand, let go to be answered.</summary>
     public Asked? Answered()

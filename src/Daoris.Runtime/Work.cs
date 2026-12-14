@@ -21,8 +21,7 @@ public static partial class Machine
             }
             if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
                 return new([], [offer.Reserved is null ? new Do.Reserve(offer) : new Do.GiveBack(Pause: true)]);
-            var start = Wake(s, new(Entry.Question, offer.Text), budget);
-            return start with { Then = [new Do.Take(), .. start.Then] };
+            return Wake(s, new(Entry.Question, offer.Text), budget);
         }
         if (closing && input is Input.Park or Input.Wake) return Nothing;
         if (input is Input.Wake w) return s.Idle ? Wake(s, w, budget) : Nothing;
