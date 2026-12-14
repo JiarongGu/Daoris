@@ -70,7 +70,8 @@ public sealed partial class RuntimeService
             calls.Clear();
             void Call(Do action, Message message, Func<Answer, Input> map, int? re = null)
             {
-                var token = action is Do.Publish { Intent.Door: null } ? life.Current!.Token : life.Token;
+                // Keyed doors and questions survive shutdown. Only an own permission belongs to the run.
+                var token = action is Do.Publish { Intent.Door: null } ? life.Current!.Token : CancellationToken.None;
                 var (index, pending) = unit.Call(message, agent, re, token);
                 async Task<Input> Answered() => map(await pending.ConfigureAwait(false));
                 var answer = Answered();

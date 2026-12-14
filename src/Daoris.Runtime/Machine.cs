@@ -130,7 +130,9 @@ public static partial class Machine
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached),
-        ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
+        // Detaching abandons started takes. Ending a consumer also ends its calls and its children.
+        ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(),
+            at.TakenQuestion is not null || DoorOpen(at) || at.Withdrawals.Any() ? new Do.Leave() : new Do.Release()]),
         ({ } at, Input.Park p) => p.Matches(at)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,

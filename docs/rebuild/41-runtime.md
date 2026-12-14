@@ -43,8 +43,9 @@ replacement.
 
 On shutdown the runtime leaves its request group and gives back any request taken as it left.
 These requests, including starts, wait for the next runtime while their makers and deadlines
-allow. The reader keeps routing Hal exits while the lives stop. Each life closes its run and
-releases its attempt, leaving the session state for recovery. It refuses any verb still in hand,
+allow. The reader keeps routing Hal exits while the lives stop. Each life closes its run.
+It leaves consumers with outstanding calls, helpers or held work attached until the kernel stops
+so recovery can resume them, and releases the other attempts. It refuses any verb still in hand,
 including a stop, and those waiting behind it because the runtime is stopping. The runtime
 releases its lease and handle after the lives stop.
 
@@ -192,9 +193,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   new decided acts and door calls. A seen act can still report `ActDone` until the turn ends.
   Closing a run withdraws any pending own permission with the run's token.
   A withdrawn call returns `kernel.ended` and leaves the act for cut-off.
-- **Doors outlive runs.** A door call takes the life's token. Even on stop or failure its
+- **Doors outlive runs.** A door call survives runtime shutdown. Even on stop or failure its
   consumer remains until the last answer, while the run's place goes at once. A replacement
-  can use that consumer. Resume is refused while any doors remain. Runtime shutdown cancels the calls.
+  can use that consumer. Resume is refused while any doors remain.
 
 ### Questions, queues, parking and wakes (slice 7)
 - **Asking.** Offer `ask` as a tool on `act.ask@1`. Its arguments are `text`, an absolute
