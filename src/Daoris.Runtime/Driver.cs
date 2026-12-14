@@ -45,7 +45,6 @@ public sealed record Card(string Provider)
     public required Seeding Seeding { get; init; }
     public bool Resumes { get; init; }
     public bool MidTurn { get; init; }
-    public bool NativeRefusalReason { get; init; }
     public bool Restrictable { get; init; }
     public ImmutableDictionary<ActClass, Catch> Catches { get; init; } = ImmutableDictionary<ActClass, Catch>.Empty;
 

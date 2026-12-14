@@ -39,9 +39,9 @@ For a completed probe, capture compares the tools in `system/init` with the clas
 An unknown tool fails the check. A report of `write held` covers only that inventory. A claim
 for the whole class needs evidence that every write tool waits on both allow and refusal.
 The seven prompts exercise only `Write` in that class. Slice 6e tests the card class by class.
-There is no `Catch.Mixed`. A class is held as a whole or seen. The card also says whether a refusal's
-reason reaches the agent natively. Leave this false until a distinctive sentence turns up on the agent's
-side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` its models, windows
+There is no `Catch.Mixed`. A class is held as a whole or seen. The contract checks the denial's
+reason at stdin. Capture checks separately whether the agent can quote it.
+The wiring gives `ClaudeDriver` its models, windows
 and the runtime's `TimeProvider` for the handshake and shutdown bounds.
 
 Each act id is used once in a turn. An ask on an available tool of the provider's own becomes

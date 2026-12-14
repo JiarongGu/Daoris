@@ -31,7 +31,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     {
         Models = [new(Ran.Model!, 200_000), new("asked", 32_000), new("model-asked", 16_000), new("small", 12)],
         Resumes = resumes, Seeding = plain ? Seeding.Plain : Seeding.Native,
-        MidTurn = midTurn, Restrictable = restrictable, NativeRefusalReason = true,
+        MidTurn = midTurn, Restrictable = restrictable,
         Catches = ImmutableDictionary.CreateRange(new Dictionary<ActClass, Catch>
         {
             [ActClass.Read] = Catch.Decided, [ActClass.Write] = Catch.Decided, [ActClass.Run] = Catch.Decided, [ActClass.Fetch] = Catch.Decided,
