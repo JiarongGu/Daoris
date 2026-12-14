@@ -6,6 +6,8 @@ public enum WorkTake { None, Direct, Role, Lost }
 
 public static partial class Machine
 {
+    public static Input.Withdrawn? BeforeTurn(WorkTake take) => take == WorkTake.Lost ? new(BeforeTurn: true) : null;
+
     public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false, WindowBudget? budget = null,
         bool closing = false, WorkTake take = WorkTake.None)
     {

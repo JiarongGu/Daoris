@@ -5,6 +5,14 @@ namespace Daoris.Runtime;
 
 public static partial class Machine
 {
+    internal static Input? RecoverParent(Session s, IReadOnlyDictionary<string, Session> sessions)
+    {
+        if (s.Parent is not { } parent) return null;
+        var owner = sessions[parent.Session];
+        if (owner.State is Stopped or Done or Failed) return new Input.ParentEnded();
+        return owner.Open.ContainsKey(parent.Act) ? null : new Input.Failed("the parent act already ended");
+    }
+
     /// <summary>The last fact is already folded. Finish only what it left unwritten. A lost run has no driver to call and no consumer to release.</summary>
     static Step Recover(Session s, SessionFact last)
     {

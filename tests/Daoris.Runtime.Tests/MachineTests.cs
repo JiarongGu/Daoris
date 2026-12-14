@@ -41,6 +41,7 @@ public sealed class MachineTests
     [InlineData("Queued cold taking waiting", "take withdrawn", "WaitingOnPerson", "session.state / giveback close leave notify")]
     [InlineData("Queued cold taking lost", "admitted", "WaitingOnPerson", "session.state / giveback close leave")]
     [InlineData("Working taking", "take withdrawn", "Working", "/ giveback interrupt:1")]
+    [InlineData("Working helper taking lost", "before turn", "WaitingOnPerson", "turn.ended session.state / giveback")]
     [InlineData("Working taking summary waiting", "take withdrawn", "WaitingOnPerson", "turn.ended context.trimmed run.closed session.state / giveback close leave notify")]
     [InlineData("Working taking summary", "stop", "Stopped", "session.state / reply:work.interrupted@1 interrupt:1")]
     [InlineData("Working taking", "lost", "WaitingOnPerson", "turn.ended run.closed session.state /")]
@@ -249,6 +250,7 @@ public sealed class MachineTests
             "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
             "parent ended" => new Input.ParentEnded(),
             "take withdrawn" => new Input.Withdrawn(),
+            "before turn" => Machine.BeforeTurn(WorkTake.Lost)!,
             "work" or "full" or "reserved" => new Input.Offer("check", happened == "work" ? null : happened == "reserved"),
             "close failed" => new Input.CloseFailed("fell"),
             "returned" or "child failed" => new Input.Returned(Intent.Act, happened == "returned" ? new("child", "built") : new("child", Failed: "limited"), 8),

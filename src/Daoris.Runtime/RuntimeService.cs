@@ -161,10 +161,8 @@ public sealed class RuntimeService
             await WriteAsync(step, null).ConfigureAwait(false);
             var s = table[id];
             if (s.State is SessionState.Done or SessionState.Failed) continue;
-            if (s.Parent is { } parent && table[parent.Session].State is SessionState.Stopped or SessionState.Done or SessionState.Failed)
-                await WriteAsync(Machine.On(s, null, new Input.ParentEnded()), null).ConfigureAwait(false);
-            else if (s.Parent is { } owner && !table[owner.Session].Open.ContainsKey(owner.Act))
-                await WriteAsync(Machine.On(s, null, new Input.Failed("the parent act already ended")), null).ConfigureAwait(false);
+            if (Machine.RecoverParent(s, table) is { } end)
+                await WriteAsync(Machine.On(s, null, end), null).ConfigureAwait(false);
             else recovered.Add((id, step.Then));
         }
         foreach (var id in parentsFirst.Reverse())
@@ -485,8 +483,8 @@ public sealed class RuntimeService
                 var read = life.EndWork()!;
                 await life.Agent!.Acknowledge(read.Receipt, new Message(reply.Kind, read.Message.Message.Subject) { Body = reply.Body }).ConfigureAwait(false);
                 break;
-            case Do.Turn when life.Take == WorkTake.Lost:
-                await StepAsync(id, life, new Input.Withdrawn(BeforeTurn: true)).ConfigureAwait(false);
+            case Do.Turn when Machine.BeforeTurn(life.Take) is { } lost:
+                await StepAsync(id, life, lost).ConfigureAwait(false);
                 break;
             case Do.Turn t:
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
