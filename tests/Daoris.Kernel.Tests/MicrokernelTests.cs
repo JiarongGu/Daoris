@@ -70,6 +70,41 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_plain_key_returns_the_first_send_after_a_restart_without_an_append()
+    {
+        using var store = new SqliteStore(":memory:");
+        var note = Broadcast("note@1") with { Key = "note" };
+        Sent first;
+        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+            first = await kernel.Attach(kernel.Members[0]).SendAdmittedAsync(note).WaitAsync(Patience.Token);
+        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var before = store.Load().LastSeq;
+        Assert.Equal(first, await next.Attach(next.Members[0]).SendAsync(note).WaitAsync(Patience.Token));
+        Assert.Equal(before, store.Load().LastSeq);
+    }
+
+    [Fact]
+    public async Task An_undone_key_is_free_until_a_unit_commits_it_once_across_handles()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, caller, _) = await Callers(kernel);
+        var note = Broadcast("done@1") with { Key = "step" };
+        using var undone = caller.BeginUnit();
+        undone.Send(note);
+        undone.Acknowledge(0);
+        Assert.Equal(Verdict.Undone, (await undone.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
+        using var unit = tester.BeginUnit();
+        var first = unit.Send(note with { Body = "kept" });
+        var again = unit.Send(note, caller);
+        var sent = await unit.CommitAsync().WaitAsync(Patience.Token);
+        Assert.Equal("kept", store.Get(sent[first].Seq)!.Message.Body);
+        Assert.Equal(sent[first], sent[again]);
+        Assert.Equal(sent[first], await caller.SendAsync(note).WaitAsync(Patience.Token));
+        Assert.Equal(sent[first].Seq, store.Load().LastSeq);
+    }
+
+    [Fact]
     public async Task A_refused_unit_needs_no_reload_and_keeps_the_earlier_approval_of_a_message_held_again()
     {
         using var inner = new SqliteStore(":memory:");

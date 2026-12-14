@@ -59,6 +59,28 @@ public sealed class StoreTests
     }
 
     [Fact]
+    public void Opening_many_keys_does_not_allocate_even_one_sequence_per_send()
+    {
+        using var store = new SqliteStore(":memory:");
+        long OpenBytes()
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            State.From(store.Load());
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        var b = new Bench(asks: false);
+        store.Commit(b.All);
+        OpenBytes();
+        var baseline = OpenBytes();
+        var batch = new Changes();
+        const int count = 2048;
+        for (var i = 0; i < count; i++)
+            batch.Add(Core.Step(b.S, new Command.Send(b.Tester, Broadcast("note@1") with { Key = $"key-{i}" }), b.Now).Changes);
+        store.Commit(batch);
+        Assert.InRange(OpenBytes() - baseline, long.MinValue, count * sizeof(long) - 1);
+    }
+
+    [Fact]
     public void A_batch_that_cannot_be_written_writes_nothing()
     {
         var b = new Bench();
