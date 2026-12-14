@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
@@ -93,6 +94,21 @@ public sealed class RunTests : IRunSink
         Assert.Equal("0x7BFF7D", (await Next<Malformed>()).Raw);
         await Next<TurnEnded>();
         await End(run, machine);
+    }
+
+    [Theory]
+    [InlineData("go", "", null)]
+    [InlineData("wrong", "", "wrong")]
+    [InlineData("go", "extra", "extra")]
+    public async Task Replay_matches_whole_placeholders_and_rejects_wrong_or_extra_input(string text, string extra, string? error)
+    {
+        var replay = new Replay(Tape(User(), User(turn: 10), Exit(0)));
+        string Frame(string content) => Codec.User(Mark, Guid.NewGuid().ToString(), content) + "\n";
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(Frame("go") + Frame(text) + extra));
+        await replay.Play(new(["--resume", Mark], Start.Env, Hal.FilePath.Parse(Start.Folder), input, Stream.Null, Stream.Null,
+            _ => { }, _ => { }, _ => { }), ct).WaitAsync(ct);
+        if (error == null) replay.Verify();
+        else Assert.Contains(error, Assert.ThrowsAny<Xunit.Sdk.XunitException>(replay.Verify).Message);
     }
 
     sealed class BadError : MemoryStream
