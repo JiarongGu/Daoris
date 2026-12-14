@@ -163,10 +163,11 @@ public sealed class WaitTests
         Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", first.Turns.Last().Input.Text);
     }
 
-    static async Task Park(Rig rig, string id)
+    static async Task Park(Rig rig, string id, DateTimeOffset? expected = null)
     {
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await rig.Call(Interrupt, id);
+        if (expected is { } due) Assert.Equal(due, rig.Clock.NextDue);
         rig.Clock.Now += rig.Park;
         await rig.Until(Rig.Written(RunClosed, id));
     }
@@ -179,15 +180,14 @@ public sealed class WaitTests
     public async Task Every_unsuccessful_turn_end_parks_the_idle_run_before_a_later_reset(string reason)
     {
         var driver = Held();
-        await using var rig = await Rig.Open(drivers: driver);
+        var policy = new Policy(1, Rig.Ending) { Park = Rig.Ending / 2 };
+        await using var rig = await Rig.Open(policy, driver);
         var (id, _) = await rig.Start("build");
         await Ran(rig, id, 1);
         var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
         if (reason == "interrupted") await rig.Call(Interrupt, id);
         else driver.Current.Report(new Report.TurnEnded(reason));
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        await rig.Call(Interrupt, id);
-        rig.Clock.Now += rig.Park;
+        await Park(rig, id, rig.Clock.Now + policy.Park);
         await rig.Window.SendAdmittedAsync(new Message(Reset, id) { About = consumer, Body = "ready" });
         await Ran(rig, id, 2);
         Assert.Equal(2, driver.Starts.Count);
@@ -202,24 +202,23 @@ public sealed class WaitTests
         var policy = new Policy(1, Rig.Ending) { Park = Rig.Ending * 3 };
         await using var rig = await Rig.Open(policy, driver, new Scripted("short"));
         var (id, _) = await rig.Start("build");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var idle = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var (other, _) = await rig.Start("short", new("short"));
         await rig.Until(Rig.Became(other, SessionState.Queued));
-        var since = rig.Clock.Now;
-        await Park(rig, id);
-        Assert.Equal(since + policy.Park, rig.Clock.Now);
+        await Park(rig, id, rig.Clock.Now + policy.Park);
         await rig.Until(Rig.Became(other, SessionState.Done));
         Assert.True(driver.Disposed.Task.IsCompleted);
         if (reset)
         {
-            await rig.Window.SendAsync(new Message("work.reset@1", id) { About = Consumer(rig, id), Due = rig.Clock.Now + Rig.Ending, Body = "ready" });
+            var consumer = Rig.Body(idle.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
+            await rig.Window.SendAsync(new Message(Reset, id) { About = consumer, Due = rig.Clock.Now + Rig.Ending, Body = "ready" });
             await rig.Advance(Rig.Ending);
         }
         else await rig.Call(Say, id, "ready");
-        await Ran(rig, id, 2);
+        var ran = await Ran(rig, id, 2);
         Assert.Equal("mark", driver.Starts.Last().Mark);
         Assert.Equal("ready", driver.Turns.Last().Input.Text);
-        Assert.Single(rig.Record(), Rig.Written(Opened, id).Invoke);
+        Assert.Single(await rig.Until(m => m.Seq == ran.Seq), Rig.Written(Opened, id).Invoke);
     }
 
     [Fact]

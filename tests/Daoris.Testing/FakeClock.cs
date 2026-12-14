@@ -46,6 +46,8 @@ public sealed class FakeClock : TimeProvider
         }
     }
 
+    public DateTimeOffset? NextDue { get { lock (gate) return timers.Min(t => t.Due); } }
+
     public override DateTimeOffset GetUtcNow() => Now;
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
