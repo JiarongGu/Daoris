@@ -10,7 +10,7 @@ using Daoris.Kernel;
 namespace Daoris.Runtime;
 
 /// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27), how long to wait for
-/// any interrupted turn and for close, whole results, retries, tokens reserved at open and how long a yielded run stays resident.</summary>
+/// any interrupted turn and for close, whole results, retries, tokens reserved at open and how long an idle run stays resident.</summary>
 public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
 {
     public const int WholeResult = 16384;
@@ -353,8 +353,7 @@ public sealed class RuntimeService
             await life.Agent!.Acknowledge(work.Read.Receipt, reply).ConfigureAwait(false);
         }
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
-        if (ended?.Reason == "yielded"
-            && Table()[id] is { State: SessionState.WaitingOnPerson, Resident: true } idle)
+        if (!s.Parkable && Table()[id] is { Parkable: true } idle)
             await handle.SendAsync(new Message(Park, id)
             {
                 About = idle.Consumer, Due = clock.GetUtcNow() + policy.Park, Body = JsonSerializer.Serialize(new Input.Park(idle.Run, idle.Turn)),

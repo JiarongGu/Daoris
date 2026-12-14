@@ -40,6 +40,7 @@ public sealed record Session(string Id)
     internal int? TakenQuestion { get; init; }
     internal string LastText { get; init; } = "";
     internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && Open.IsEmpty && Offered.IsEmpty;
+    internal bool Parkable => Idle && Resident && Waiting.IsEmpty;
     internal bool Listening => State == SessionState.WaitingOnPerson && Waiting.IsEmpty;
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty;
     internal Report.Ran? Ran { get; init; }

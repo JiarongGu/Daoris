@@ -87,7 +87,7 @@ tree into `CloseFailed`.
   turn receives the door result. When that turn ends the runtime writes `session.closed` with the
   handed-back input, closes the run and releases the attempt. Success after the turn ends closes
   the session immediately, even during retry back-off. A pending result never crosses attempts.
-  The starter reads the result by session id. Without a hand-back or waiting input, a yielding
+  The starter reads the result by session id. Without a hand-back or waiting input, an idle
   session waits for the person, a question, an answer or a timer.
 
 ### The person's verbs
@@ -186,8 +186,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   renewed every half lease through admission and the turn. At yield the session acknowledges
   with `work.answer` carrying the turn's last completed text, empty if it wrote none. A cut
   or interrupted turn answers `work.interrupted`. Losing the take interrupts it in the kernel.
-- **Parking.** A yield with no input waiting schedules `runtime.park` about the consumer
-  for `Policy.Park` later. Only the same idle run and turn can act on it. The runtime writes
+- **Parking.** Whenever a resident run becomes idle with no input waiting, the runtime
+  schedules `runtime.park` about the consumer, including after a limit, overflow,
+  provider failure or interruption. The timer fires after `Policy.Park`.
+  Only the same idle run and turn can act on it. The runtime writes
   `run.closed` with reason `parked`, disposes the run and gives up the place. The consumer
   stays with the attempt. Its asynchronous read needs no process or thread.
 - **Waking.** A message, a taken question, a question's completion or a `work.reset` timer
@@ -240,7 +242,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     Windows closes the last handle on the [kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172).
     The new Hal starts with an empty table.
   - `Machine.On` receives each session's last fact after folding it. Facts commit separately.
-    Recovery finishes the missing state change after a yield, adds any missing initial entries
+    Recovery finishes the missing state change after a turn ends, adds any missing initial entries
     from the recorded brief and completes a pending failure. A failing `run.closed` carries
     `failed` until session close. On exhaustion `turn.ended` already carries the failure, so a
     crash before run close cannot grant another retry. Only the current record shape is read (D2).

@@ -89,7 +89,7 @@ public static class Machine
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached),
         ({ } at, SessionFact last) => Recover(at, last),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
-        ({ } at, Input.Park p) => at.Idle && at.Resident && at.Waiting.IsEmpty && (p.Run, p.Turn) == (at.Run, at.Turn)
+        ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
             ? new([new SessionFact.RunClosed(at.Id, at.Run, "parked")], [new Do.Close(), new Do.Leave()]) : Nothing,
         ({ } at, Input.Wake w) => at.Idle ? Wake(at, w) : Nothing,
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
