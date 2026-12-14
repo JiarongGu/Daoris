@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
@@ -61,16 +62,16 @@ public sealed class WaitTests
     }
 
     [Fact]
-    public async Task The_ask_door_carries_the_target_text_and_deadline_together()
+    public void The_ask_door_requires_exactly_one_target_and_an_absolute_deadline()
     {
-        var driver = Held();
-        await using var rig = await Rig.Open(Settings, drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await Ran(rig, id, 1);
-        var door = driver.Starts.Single().Doors["ask"];
-        var args = JsonSerializer.SerializeToElement(new { text = "check?", session = id, deadline = rig.Clock.Now + Rig.Ending });
-        Assert.True(JsonElement.DeepEquals(args, JsonSerializer.Deserialize<JsonElement>(door.ReadInput(args))));
-        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text = "check?", role = "r", session = id, deadline = rig.Clock.Now })));
+        var door = RunDoor.Of(Session.Ask, new(RuntimeService.Ask, DoorIs.Tool, Cell.Allow));
+        var deadline = DateTimeOffset.UnixEpoch;
+        const string text = "check?", session = "1";
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline })));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline, role = "r", session })));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline, role = (string?)null, session })));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline = "2030-01-01T12:00:00", session })));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline = "2030-01-01", session })));
     }
 
     [Fact]

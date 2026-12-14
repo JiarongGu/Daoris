@@ -14,9 +14,8 @@ public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Descripti
     {
         if (InputField is null)
         {
-            var body = arguments.GetRawText();
-            Question.Read(body);
-            return body;
+            Question.Read(arguments);
+            return arguments.GetRawText();
         }
         if (arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(InputField, out var field)
             && field.ValueKind == JsonValueKind.String)

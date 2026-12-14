@@ -18,13 +18,18 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
         additionalProperties = false,
     });
 
-    internal static Question Read(string body)
+    internal static Question Read(JsonElement args)
     {
-        var q = JsonSerializer.Deserialize<Question>(body, SessionFact.Wire);
-        if (q?.Text is null || q.Deadline == default || (q.Role is null) == (q.Session is null))
-            throw new JsonException("ask needs text, a deadline and either a role or a session");
-        return q;
+        string? TextOf(string name) => args.TryGetProperty(name, out var field) && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
+        if (args.ValueKind != JsonValueKind.Object || args.GetPropertyCount() != 3 || TextOf("text") is not { } text
+            || TextOf("deadline") is not { } at || !args.GetProperty("deadline").TryGetDateTimeOffset(out var deadline)
+            || at.Length <= 10 || !at.AsSpan(11).ContainsAny('Z', '+', '-')
+            || (TextOf("role") is null) == (TextOf("session") is null))
+            throw new JsonException("ask needs text, an absolute deadline and either a role or a session");
+        return new(text, deadline, TextOf("role"), TextOf("session"));
     }
+
+    internal static Question Read(string body) => Read(JsonSerializer.Deserialize<JsonElement>(body));
 
     internal async Task<Input.Reply> AskAsync(long id, Handle agent, Life? target, TimeProvider clock, CancellationToken ct)
     {
