@@ -65,6 +65,18 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public void A_small_offer_cannot_hide_pressure_from_a_larger_missed_message()
+    {
+        var session = Fold(WithOldResult(new string('r', 1200)),
+            new SessionFact.Entered("s", new(5, Entry.Message, "small"), 2),
+            new SessionFact.Entered("s", new(6, Entry.Message, new string('m', 900)), 2),
+            new SessionFact.Deferred("s", 6));
+        var end = Machine.On(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: WindowLimit);
+        Assert.Equal(225, Assert.Single(end.Written.OfType<SessionFact.Trimmed>()).Why.Next);
+        Assert.Equal([5, 6], Fold(session, [.. end.Written]).Waiting);
+    }
+
+    [Fact]
     public void A_close_returns_an_offer_that_needs_both_heads_and_thoughts_to_fit()
     {
         var offer = new Entry(5, Entry.Message, new string('m', 800));
@@ -73,7 +85,7 @@ public sealed class CompactionTests
 
         var trims = end.Written.OfType<SessionFact.Trimmed>();
         Assert.Equal(["heads", "thoughts"], trims.Select(t => t.Step));
-        Assert.All(trims, t => Assert.Equal(200, t.Why.Next));
+        Assert.Equal([0L, 200L], trims.Select(t => t.Why.Next));
         var closed = Fold(session, [.. end.Written]);
         Assert.Equal(offer.N, Assert.Single(closed.Waiting));
         Assert.True(closed.Assemble().Fill + 200 <= WindowLimit.Limit);

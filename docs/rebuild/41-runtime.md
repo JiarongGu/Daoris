@@ -415,8 +415,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   A ready run whose delivered entries or next input changed during launch gets another check.
   For both the threshold and the hard limit, add the next input to the larger of the assembled
   fill and the resident provider's live count. A fresh run has only the assembled estimate.
-  Plan the replacement window with the oldest input that will wait after close returns
-  any outstanding offers. Only the actual close returns them to the queue.
+  Measure the input actually waiting first. After each trim, count the oldest input that
+  will wait once close returns outstanding offers. Only the actual close changes the queue.
   Above the threshold, take the steps below in order. After a change, count the new window
   afresh and stop as soon as it is at or below the threshold.
   - The fold keeps the input numbers that began work turns. Protect everything from the first

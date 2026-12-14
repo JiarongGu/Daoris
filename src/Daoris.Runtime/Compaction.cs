@@ -25,6 +25,8 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
     internal (ImmutableArray<SessionFact.Trimmed> Changes, Do.Open? Summary) Plan(Session session, Window window)
     {
         if (session.Inputs.Count <= Retain) return ([], null);
+        var pressure = Measure(session, window);
+        if (pressure is null) return ([], null);
         session = session.ReturnOffers();
         var recent = session.Inputs[^Retain];
         var uncovered = session.Delivered.ElementAtOrDefault(session.Covered.Count);
@@ -33,7 +35,6 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
             && !(e.QuestionId is { } id && session.Questions.ContainsKey(id));
 
         var changes = ImmutableArray.CreateBuilder<SessionFact.Trimmed>();
-        var pressure = Measure(session, window);
         IEnumerable<Window.Item> Older() => window.Items.TakeWhile(i => i.Entry.N != recent && i.Entry.N != uncovered);
 
         void Apply(SessionFact.Trimmed change)
@@ -44,12 +45,9 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
             pressure = Measure(session, window);
         }
 
-        if (pressure is not null)
-        {
-            var heads = window.ShorterHeads(Older().Where(i => Eligible(i.Entry)), Head)
-                .Select((n, i) => new EntrySpan(n, n, session.Entries.Count + i + 1)).ToImmutableArray();
-            if (!heads.IsEmpty) Apply(new(session.Id, session.Run, session.Turn, "heads", pressure, heads, Head));
-        }
+        var heads = window.ShorterHeads(Older().Where(i => Eligible(i.Entry)), Head)
+            .Select((n, i) => new EntrySpan(n, n, session.Entries.Count + i + 1)).ToImmutableArray();
+        if (!heads.IsEmpty) Apply(new(session.Id, session.Run, session.Turn, "heads", pressure, heads, Head));
         if (pressure is not null)
         {
             var thoughts = EntrySpan.Of([.. Older().Where(i => i.Entry.Kind == Entry.Thought && Eligible(i.Entry))]);
