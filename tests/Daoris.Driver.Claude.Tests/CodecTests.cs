@@ -274,7 +274,10 @@ public class CodecTests
         yield return ("repeat ask", Running, [new(Ask, ask, write), Refuse(Query + "1000", ask.Replace("\"q\"", "\"r\""), "r")]);
         yield return ("absent door", Running, [Refuse(Query + "1071-1088", call)]);
         yield return ("missing meta", Running with { Doors = doors }, [Refuse(Inferred + Query + "1083", call.Replace("_meta", "missing"))]);
-        yield return ("cancel notification", Opening, [Refuse(Query + "976-980", """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","method":"notifications/cancelled"}}}""")]);
+        yield return ("cancel notification", Opening, [
+            new(Query + "976-980", """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":4}}}}""")
+                { Check = read => Assert.True(read.Request is { Id: "q", MustRefuse: false, RpcId: null, ToolUseId: null }) }
+        ]);
         yield return ("response", Turning, [Bad(Types + "3290", """{"type":"control_response","response":{"subtype":"future","request_id":"x"}}""")]);
         yield return ("atomic", Turning, [Bad(Parser + "168", """{"type":"assistant","uuid":"t","message":{"model":"m","content":[{"type":"tool_use","name":"Read","id":"a","input":{}},{"type":"text","text":1}]}}""")]);
         yield return ("bad control", Turning, [Refuse(Ask, """{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Write","input":{}}}""")]);

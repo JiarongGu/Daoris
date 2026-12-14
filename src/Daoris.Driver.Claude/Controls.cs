@@ -35,7 +35,7 @@ public sealed partial class Codec
         var kind = message.Name("method") switch
         {
             "initialize" => RequestKind.Initialize,
-            "notifications/initialized" => RequestKind.Initialized,
+            "notifications/initialized" or "notifications/cancelled" => RequestKind.Notification,
             "ping" => RequestKind.Ping,
             "tools/list" => RequestKind.ListTools,
             "tools/call" => RequestKind.CallTool,
@@ -43,8 +43,8 @@ public sealed partial class Codec
         };
         incoming = incoming with { Kind = kind };
         if (request.Name("server_name") != "daoris" || message.Name("jsonrpc") != "2.0") throw new JsonException();
-        if (kind == RequestKind.Initialized && rpc.ValueKind == JsonValueKind.Undefined) return;
-        if (incoming.RpcId is null || kind == RequestKind.Initialized) throw new JsonException();
+        if (kind == RequestKind.Notification && rpc.ValueKind == JsonValueKind.Undefined) return;
+        if (incoming.RpcId is null || kind == RequestKind.Notification) throw new JsonException();
         if (kind != RequestKind.CallTool) return;
         var call = message.GetProperty("params");
         var tool = call.GetProperty("_meta").Name("claudecode/toolUseId");

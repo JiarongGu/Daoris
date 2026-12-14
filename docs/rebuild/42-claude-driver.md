@@ -102,6 +102,8 @@ Give Claude the doors in `RunStart` alone, each with its description and input s
 requests. A call becomes a door proposal. The driver waits for `Result` and returns the answer, including
 a refusal, through the server. The service behind the door does the work. In 6c the launch allows
 `mcp__daoris__*` to answer a door's own `can_use_tool`. Only the MCP call asks Daoris for the act.
+For `notifications/initialized` and `notifications/cancelled`, acknowledge the enclosing control
+request with an empty MCP result and no JSON-RPC id (`query.py:976–980`).
 
 ## The recordings and the contract
 Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,

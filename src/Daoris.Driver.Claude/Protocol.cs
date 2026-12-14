@@ -5,7 +5,7 @@ using Daoris.Runtime;
 namespace Daoris.Driver.Claude;
 
 public enum Control { Initialize, Interrupt, ContextUsage }
-public enum RequestKind { Permission, Initialize, Initialized, Ping, ListTools, CallTool, UnsupportedMcp, Unsupported }
+public enum RequestKind { Permission, Initialize, Notification, Ping, ListTools, CallTool, UnsupportedMcp, Unsupported }
 public sealed record Request(string Id, RequestKind Kind = RequestKind.Unsupported, JsonElement? RpcId = null,
     string? ToolUseId = null, bool MustRefuse = false);
 public sealed record Reply(string RequestId, JsonElement Body, string? Error);
