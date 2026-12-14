@@ -56,6 +56,7 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; }
 
     public long Runtime => runtime.Consumer;
+    public Action<long>? Attached { get; set; }
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
     public ValueTask DropConfiguration() => config.DisposeAsync();
@@ -103,7 +104,13 @@ sealed class Rig : IAsyncDisposable
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
         opening?.Invoke(this);
-        running = (await RuntimeService.OpenAsync(runtime, Home, kernel.Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock,
+        Handle Attach(long consumer)
+        {
+            var agent = kernel.Attach(consumer);
+            Attached?.Invoke(consumer);
+            return agent;
+        }
+        running = (await RuntimeService.OpenAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock,
             place => $"/work/{place.Workspace}")).RunAsync(stopping.Token);
         await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
         await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);

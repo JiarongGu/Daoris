@@ -273,7 +273,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   outcomes. Each driver close has its own `Policy.Ending` bound. If the parent's life is
   already gone, replay supplies the recorded close.
   A stopped parent keeps the outcome until resume. A done or failed parent never runs again.
-  Shutting down the runtime leaves the tree for recovery.
+  Shutting down the runtime leaves the tree for recovery. A consumer that opens as the
+  runtime stops is ended even if its attempt never reached `session.opened`.
 
 ### Planned moves
 - **A move.** `session.move` takes a cast, or "as the settings say". The runtime closes the run, releases the attempt,

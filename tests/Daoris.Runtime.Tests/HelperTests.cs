@@ -168,6 +168,32 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task Shutdown_ends_a_late_consumer_without_opening_the_attempt()
+    {
+        var parent = Held();
+        await using var rig = await Rig.Open(Settings, drivers: parent);
+        var (id, _) = await rig.Start("build");
+        await Ran(rig, id, 1);
+        var attached = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        rig.Attached = consumer =>
+        {
+            attached.SetResult(consumer);
+            resume.Wait(Patience.Token);
+        };
+        var helper = await Spawn(rig, id, parent);
+        var late = await attached.Task.WaitAsync(Patience.Token);
+        rig.RequestStop();
+        try { await parent.Disposed.Task.WaitAsync(Patience.Token); }
+        finally { resume.Set(); }
+        await rig.Stop();
+        var marker = await rig.Window.SendAdmittedAsync(new Message(WorkReady, id));
+        var facts = await rig.Until(m => m.Seq == marker.Seq);
+        Assert.Contains(facts, m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(late));
+        Assert.DoesNotContain(facts, Rig.Written(Opened, helper).Invoke);
+    }
+
+    [Fact]
     public async Task A_stopped_helper_ends_its_own_consumer_as_released()
     {
         var (parent, child) = (Held(), Held("second"));

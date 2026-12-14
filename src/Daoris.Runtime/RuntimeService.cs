@@ -578,10 +578,10 @@ public sealed class RuntimeService
         }
         var open = new Message(Kinds.ConsumerOpen, id) { Body = """{"attrs":{"kind":"helper"}}""" };
         var answer = attempt is null || opening.IsCancellationRequested ? null : await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
-        life.Token.ThrowIfCancellationRequested();
-        if (opening.IsCancellationRequested)
+        if (opening.IsCancellationRequested || life.Token.IsCancellationRequested)
         {
             if (answer?.Made is { } late) await ConfigurationService.EndConsumerAsync(handle, late, id, "the open was stopped").ConfigureAwait(false);
+            life.Token.ThrowIfCancellationRequested();
             if (life.InHand?.Verb is Verb.Resume) await StepAsync(id, life, new Input.Unprepared("the open was stopped")).ConfigureAwait(false);
             return null;
         }
@@ -611,6 +611,7 @@ public sealed class RuntimeService
             given = Given.FromBody(reply.Body);
         }
         life.Machine = new RunMachine(attach(given.Consumer!.Value), handle.Consumer, detached.Token, clock, leases.Runtime);
+        if (parent is not null) life.Token.ThrowIfCancellationRequested();
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };
