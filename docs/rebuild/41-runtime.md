@@ -105,7 +105,7 @@ time for a long seed after a minute of handshake without holding a place indefin
   Each `turn.ran` refines what provider output establishes about the actual provider, account,
   model and effort. `turn.ended` keeps the best evidence and the reason. Yield, interruption,
   overflow or `providerFailed` with detail can leave the run ready for further input.
-  A limited work turn applies the session's override or the attempt's `onLimit` after
+  A limited turn applies the session's override or the attempt's `onLimit` after
   hand-back and stop. A policy stop is resumable and schedules no wake.
 - **Hand-back.** The runtime serves `hand_back(result)` for consumers it holds. The originating
   turn receives the door result. When that turn ends the runtime writes `session.closed` with the
@@ -450,7 +450,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     that position. Recovery actions precede verbs in each life's inbox. The request loop can
     serve other sessions during launch. An early place waits for prepare. Refusal hands it on.
     Withdrawal during shutdown leaves the session for replay.
-- **Limits and malformed input.** A `LimitHit` records `account.limited`. A `limited` work
+- **Limits and malformed input.** A `LimitHit` records `account.limited`. A `limited`
   turn end can commit [a wait and one reset](44-limits.md) in the same unit (D30).
   After restart the new consumer's opening re-arms an outstanding reset at its recorded time.
   `run.malformed` retains the raw line on `Malformed`. Neither report alone ends a turn
@@ -521,7 +521,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   - **Failure.** A missing cast or driver, a seed that cannot fit even one entry, launch or turn
     failure, a timeout, an interruption, missing evidence, empty text or a summary that saves
     nothing leaves that stretch intact. Keep any earlier cheap trims. Close the summary run
-    and try work once with the resulting window unless the helper can now hand back.
+    and try work once with the resulting window unless the helper can now hand back or
+    the summary ended limited. At a limit close the summary in the same unit as the
+    limit decision. The next reset or message goes straight to work, still subject to
+    the hard limit. Any queued question keeps its receipt until its own work turn.
     The threshold is a trigger. Only exceeding
     the hard limit with the next input fails the session for size, with the limit in the reason.
     A stop or shutdown still closes the run and leaves the session for resume or recovery.

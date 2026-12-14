@@ -24,7 +24,7 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
 
     internal (ImmutableArray<SessionFact.Trimmed> Changes, Do.Open? Summary) Plan(Session session, Window window)
     {
-        if (session.Inputs.Count <= Retain) return ([], null);
+        if (session.Wait is not null || session.Inputs.Count <= Retain) return ([], null);
         var pressure = Measure(session, window);
         if (pressure is null) return ([], null);
         session = session.ReturnOffers();
@@ -125,10 +125,11 @@ public static partial class Machine
         var atEnd = partial is null ? s : Session.Fold(s, partial);
         var close = input is Input.FromRun { What: Input.Died death } ? death.Closed : new SessionFact.RunClosed(s.Id, s.Run, "summary");
         SessionFact[] facts = [.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(atEnd, end), change, close with { Summary = true }];
-        if (s.Parent is not null)
+        if (s.Parent is not null || end.Reason == "limited")
         {
             var after = facts.Aggregate(s, (at, fact) => Session.Fold(at, fact));
             if (HandBack(after) is { } result) return HandedBack(after, held, facts, result);
+            if (end.Reason == "limited") return AtLimit(after, facts, Answered(held is Verb.Interrupt), (Input.FromRun)input);
         }
         return Write(s, facts, withdrawn ? WaitingOnPerson : Starting,
             [.. Answered(held is Verb.Interrupt), new Do.Close(), .. withdrawn ? Withdraw(s) : [new Do.Open()]]);

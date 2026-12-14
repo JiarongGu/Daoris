@@ -60,6 +60,7 @@ public sealed record Session(string Id)
     public int Turn { get; init; }
     public bool Turning { get; init; }
     internal SessionFact.Entered? TakenQuestion { get; init; }
+    internal bool QuestionQueued => TakenQuestion is { } question && Waiting.Contains(question.Entry.N);
     internal string LastText { get; init; } = "";
     internal string? EndReason { get; init; }
     internal bool HeldByPerson { get; init; }
@@ -221,21 +222,21 @@ public sealed record Session(string Id)
 
     Session Finish(SessionFact.TurnEnded end)
     {
+        var limit = end.Reason == "limited" ? Reported ?? Report(null) : null;
         var after = this with
         {
             Turning = false, Ran = null, Reported = null, Fragments = [],
+            LastLimit = limit is null ? null : limit with { Attempts = limit.Attempts + 1 },
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
         };
         if (Summarising) return after;
         var cut = end.Reason == "cut";
-        var limit = end.Reason == "limited" ? Reported ?? Report(null) : null;
         return (cut ? after.ReturnOffers() : after) with
         {
             Covered = end.Ran is null ? Covered : (cut ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
             BeforeDoor = null,
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
-            LastLimit = limit is null ? null : limit with { Attempts = limit.Attempts + 1 },
-            TakenQuestion = (cut || end.Reason == "limited") && !end.QuestionEnded ? TakenQuestion : null,
+            TakenQuestion = (cut || limit is not null || QuestionQueued) && !end.QuestionEnded ? TakenQuestion : null,
             Cuts = cut && !end.QuestionEnded ? Cuts + 1 : 0,
         };
     }

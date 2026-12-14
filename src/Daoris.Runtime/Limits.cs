@@ -33,8 +33,9 @@ public static partial class Machine
     static Step AtLimit(Session s, SessionFact[] facts, Do[] then, Input.FromRun report)
     {
         if (!Waits(s.OnLimit ?? report.OnLimit))
-            return Write(s, facts, Stopped, [.. then, new Do.Close(DropReports: false)]);
+            return Write(s, facts, Stopped, s.Resident ? [.. then, new Do.Close(DropReports: false)] : [.. then, new Do.Close(), .. Release(s)]);
         var wait = s.Limit!.Wait(s.Id, report.At);
+        if (!s.Resident) then = [.. then, new Do.Close(), new Do.Leave()];
         if (Session.Fold(s, wait).NextInput is not null) then = [.. then, new Do.Notify()];
         return Write(s, [.. facts, wait], WaitingOnPerson, then);
     }

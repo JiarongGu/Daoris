@@ -16,7 +16,7 @@ its own permissions. Later members see earlier members in order. Only committed 
 fold, callers and readers. A refusal leaves just what the refusing member would have recorded alone.
 An approval or timer committed with a send can decide its fate later.
 
-At a [provider limit](44-limits.md) the work turn's end, visible wait, state change and
+At a [provider limit](44-limits.md) the turn's end, visible wait, state change and
 `work.reset` timer commit together, along with parking when the run becomes idle. The
 question's started receipt stays open and renews across the wait. Accepting the reset
 commits its acknowledgement with the input entry and the start of work or admission.

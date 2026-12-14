@@ -81,9 +81,9 @@ steps fall through to the first `wait` or `stop`. With neither, the session stop
 
 Fold `account.limited` into `Limit { Account, Family?, Resets, Attempts }`. A missing account
 takes the open run's cast account. A named model family limits only that family. Count
-consecutive limited work turns in that scope, once per end even with several reports.
-Decide at the work turn's `limited` end, after stop and hand-back have had precedence.
-Any other work turn end clears the limit.
+consecutive limited turns in that scope, once per end even with several reports.
+Decide at the turn's `limited` end, after stop and hand-back have had precedence.
+Any other turn end clears the limit.
 A provider exiting just after the limit is an expected close. It spends no death retry. While
 waiting, keep and renew the take of a question so the work turn can answer the same request.
 While the limit stands only the matching reset or a person's message can start a turn. Other
