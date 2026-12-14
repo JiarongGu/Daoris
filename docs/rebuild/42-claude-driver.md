@@ -319,7 +319,8 @@ without giving it the sentence. Resume the same mark and ask for the remembered 
 `hand_back`. Return a receipt to repeat. Interrupt the last prompt on the first evidence it ran.
 The seven are runtime inputs. A tool round can take more than one model request.
 
-Observe stdin at the driver's write and both output streams at its line reader. Hold an ask for
+Observe stdin at the driver's write and both output streams at its line reader. Match the driver's
+decoded permission request by tool use id and exact tool name, and keep its line for the report. Hold an ask for
 400 ms before replying. Check the targets at line boundaries and at exit. Record the first
 observation beside the tape, including an effect before permission or after refusal. Verify the
 allowed files' contents after exit. A refusal reason counts only in the assistant's text after

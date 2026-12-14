@@ -9,6 +9,7 @@ internal interface ICapture
 {
     void Sending(string line);
     void Received(string line, bool stdout);
+    void Permission(Request request, string tool);
 }
 
 public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> models, TimeProvider clock) : IDriver

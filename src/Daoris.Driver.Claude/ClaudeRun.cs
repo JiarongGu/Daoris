@@ -106,6 +106,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
             var use = state.Turn!.Open[request.ToolUseId!];
             if (use.Class == ActClass.Door || capture is null && card.Caught(use.Class) == Catch.Seen)
                 Answer(request, Codec.Permission(request, use, true, null));
+            else capture?.Permission(request, use.Name);
             return;
         }
         Answer(request, Codec.Answer(request, state.Doors));

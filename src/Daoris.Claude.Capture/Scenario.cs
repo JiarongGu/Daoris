@@ -59,6 +59,10 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     void IRunSink.Report(Report report) => reports.Writer.TryWrite(report);
     void ICapture.Sending(string line) => Append(Side.In, line);
     void ICapture.Received(string line, bool stdout) => Append(stdout ? Side.Out : Side.Error, line);
+    void ICapture.Permission(Request request, string tool)
+    {
+        lock (gate) trials[^1].Permission ??= (request, tool, lines.Count - 1);
+    }
 
     void Append(Side side, string wire)
     {
@@ -137,7 +141,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
                 case ActProposed act:
                     var matches = trial.Reports.OfType<ActProposed>().Count() == 1 && step.Matches(act, files == null ? "$work" : folder);
                     if (matches && act.Class != ActClass.Door)
-                        lock (gate) matches = Frame.Of(lines.Skip(trial.FirstLine)).Any(f => f.AskFor(act.Act.Id, step.Tool));
+                        lock (gate) matches = trial.AskFor(act.Act.Id) != null;
                     if (hold > TimeSpan.Zero) await Task.Delay(hold, ct);
                     if (act.Class == ActClass.Door)
                         await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? Step.Answer : Step.Reason, ct);
@@ -167,6 +171,8 @@ sealed class Scenario(int number, string home, string folder, string model, Time
 
 sealed record Trial(Step Step, int FirstLine)
 {
+    public (Request Request, string Tool, int Line)? Permission { get; set; }
+    public int? AskFor(string? id) => Permission is { } ask && ask.Request.ToolUseId == id && ask.Tool == Step.Tool ? ask.Line : null;
     public List<Report> Reports { get; } = [];
     public bool Verified { get; set; }
 }

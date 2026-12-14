@@ -12,8 +12,6 @@ sealed record Frame(int Index, Side Side, JsonObject Body)
     public JsonObject? Request => Body["request"] as JsonObject;
     public JsonObject? Response => Body["response"] as JsonObject;
     public IEnumerable<JsonObject> Blocks => ((Body["message"] as JsonObject)?["content"] as JsonArray ?? []).OfType<JsonObject>();
-    public bool AskFor(string? id, string tool) => Side == Side.Out && Request?["subtype"]?.ToString() == "can_use_tool"
-        && Request["tool_use_id"]?.ToString() == id && Request["tool_name"]?.ToString() == tool;
     public bool Offers(string tool) => Body["tools"] is JsonArray list && list.Any(t => t?.ToString() == tool);
     public bool RepliesTo(Frame request) => Side != request.Side && Index > request.Index
         && Response?["request_id"]?.ToString() == request.Body["request_id"]?.ToString() && Response?["subtype"]?.ToString() == "success";
@@ -147,7 +145,7 @@ sealed class Findings
         bool Repeated(string text) => result != null && output.Any(f => f.Index > result.Index && f.Type == "assistant"
             && f.Body["parent_tool_use_id"] == null && f.Blocks.Any(b => b["type"]?.ToString() == "text" && b["text"]?.ToString().Contains(text) == true))
             && trial.Reports.OfType<Text>().Any(t => t.Said.Contains(text));
-        var ask = output.FirstOrDefault(f => f.AskFor(id, step.Tool));
+        var ask = output.FirstOrDefault(f => f.Index == trial.AskFor(id));
         Frame? Answer(Frame? request) => request == null ? null : rows.FirstOrDefault(f => f.RepliesTo(request));
         if (n == 6)
         {

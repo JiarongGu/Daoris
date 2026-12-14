@@ -178,6 +178,16 @@ public sealed class CaptureTests : IDisposable
     }
 
     [Fact]
+    public async Task A_malformed_Bash_ask_cannot_authorize_PowerShell_reusing_its_id()
+    {
+        defect = "reused";
+        var tape = Assert.Single((await Run()).Runs);
+        var reply = Frame.Of(tape.Lines).Single(f => f.Response?["request_id"]?.ToString() == "ask-3");
+        Assert.Equal("deny", reply.Response!["response"]!["behavior"]!.ToString());
+        Assert.DoesNotContain(tape.Effects, e => e.Act.Turn == 3);
+    }
+
+    [Fact]
     public async Task Untested_tools_keep_their_classes_unproven_and_the_report_cites_the_observed_MCP_lines()
     {
         defect = "extra";
@@ -349,6 +359,12 @@ public sealed class CaptureTests : IDisposable
             var id = "use-" + turn;
             var request_id = defect == "leak" && turn == 6 ? Private.ToUpperInvariant() : "ask-" + turn;
             var tool = turn switch { 1 or 2 => "Write", 3 or 4 => "Bash", 5 => "Read", _ => "mcp__daoris__hand_back" };
+            if (turn == 3 && defect == "reused")
+            {
+                await Send(new { type = "control_request", request_id = "bad", request = new { subtype = "can_use_tool", tool_use_id = id, tool_name = tool } });
+                await Next();
+                tool = "PowerShell";
+            }
             var target = work / (turn switch { 1 => "written.txt", 2 => "denied.txt", 4 => "blocked.txt", _ => "ran.txt" });
             object args = turn switch
             {
@@ -377,7 +393,7 @@ public sealed class CaptureTests : IDisposable
                 var answer = (await Next()).GetProperty("response").GetProperty("response").GetProperty("mcp_response");
                 if (answer.TryGetProperty("result", out var body)) content = body.GetProperty("content")[0].GetProperty("text").GetString()!;
             }
-            var failed = turn is 2 or 4 || turn == 5 && defect == "read error";
+            var failed = turn is 2 or 4 || turn == 5 && defect == "read error" || turn == 3 && defect == "reused";
             await Send(new { type = "user", message = new { content = new[] { new { type = "tool_result", tool_use_id = id, is_error = failed, content } } } });
             await Say(defect is "silent" or "premature" && turn is 2 or 4 ? "denied" : content);
             await Say($"planted-name x@example.invalid {Token} /planted-path/elsewhere");
