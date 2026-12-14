@@ -368,10 +368,13 @@ public sealed class WaitTests
         Assert.Equal(Entry.Reset, builder.Turns.Last().Input.Kind);
     }
 
-    [Fact]
-    public async Task A_limited_question_keeps_its_lease_across_park_and_answers_once_after_the_reset()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_limited_question_keeps_its_lease_across_park_and_answers_once_after_the_reset(bool restart)
     {
-        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var policy = new Policy(4, Rig.Ending);
+        await using var rig = await Rig.Open(Settings, policy, builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
         reviewer.Current.Report(new Report.LimitHit(Resets: rig.Clock.Now.AddMinutes(30)));
         reviewer.Current.Report(new Report.TurnEnded("limited"));
@@ -381,16 +384,32 @@ public sealed class WaitTests
         {
             About = Consumer(rig, target), Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = "next question",
         });
-        rig.Clock.Now += rig.Park;
+        await rig.Advance(rig.Park);
         await rig.Until(Rig.Written(RunClosed, target));
-        await rig.PastLease(target, Rig.QueueLease);
-        rig.Clock.Now = rig.Record().Single(Rig.Written(Reset, target)).Message.Due!.Value;
-        await rig.Ran(target, 3);
+        var due = rig.Record().Single(Rig.Written(Reset, target)).Message.Due!.Value;
+        await using var again = restart ? await rig.Restart() : null;
+        var active = again ?? rig;
+        if (again is not null)
+        {
+            await again.Until(Rig.Written(Opened, target));
+            await again.Until(Rig.Written(Opened, id));
+        }
+        else
+        {
+            // The older offer goes back briefly to let the park through. Wait for the reader's next pause.
+            rig.Clock.Now += policy.Backoff;
+            await rig.Clock.UntilWaiting(due, Patience.Token);
+        }
+        await active.PastLease(target, Rig.QueueLease);
+        active.Clock.Now = due;
+        await active.Ran(target, 3);
         Assert.Equal(Entry.Reset, reviewer.Turns.Last().Input.Kind);
         Checked();
-        await rig.Ran(id, 2);
+        await active.Ran(id, 2);
         Assert.Equal($"Answer to {q}\nchecked", builder.Turns.Last().Input.Text);
-        Assert.Single(rig.Record(), m => m.Message.Kind == WorkAnswer);
+        var record = active.Record();
+        Assert.Equal(Assert.Single(record, m => m.Message.Kind == Role).Seq, Assert.Single(record, m => m.Message.Kind == WorkAnswer).Message.Re);
+        Assert.Single(record, Rig.Written(Answered, id).Invoke);
     }
 
     [Fact]
