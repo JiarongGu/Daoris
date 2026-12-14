@@ -103,6 +103,13 @@ public sealed class Microkernel : IAsyncDisposable
         return (await done.Task.ConfigureAwait(false))!;
     }
 
+    internal Task<Sent[]> Commit(Handle by, IReadOnlyList<Unit.Member> members)
+    {
+        var unit = new Work.Commit(by, members);
+        if (!queue.Writer.TryWrite(unit)) unit.Done.TrySetException(Stopped());
+        return unit.Done.Task;
+    }
+
     internal Task<Read?> Read(Handle handle, (string Watch, long Through)? replay = null)
     {
         var read = new Waits.Reader(new Command.Read(handle.Consumer, replay));
@@ -146,6 +153,7 @@ public sealed class Microkernel : IAsyncDisposable
                 Attachments.Drop(d.Attachment);
                 d.Done?.TrySetException(e);
             }
+            else if (w is Work.Commit unit) unit.Done.TrySetException(e);
             else if (w is Work.Reading r)
             {
                 if (park) waits.Park(r.Handle, r.Reader);   // stepped again no sooner than the retry span
@@ -161,6 +169,65 @@ public sealed class Microkernel : IAsyncDisposable
         attachments.Close();
     }
 
+    bool WriteBatch(List<Work> batch, DateTimeOffset now, Changes changes, List<(Work Work, Outcome Outcome)> stepped)
+    {
+        Outcome Step(Command command, IDisposable? attachment = null)
+        {
+            var last = state.LastSeq;
+            var outcome = Core.Step(state, command, now);
+            changes.Add(outcome.Changes);
+            attachments.Stepped(command, attachment, outcome, last);
+            return outcome;
+        }
+
+        bool StepUnit(Work.Commit unit)
+        {
+            for (var i = 0; i < unit.Members.Count; i++)
+            {
+                var sent = Step(unit.Members[i].Resolve(unit.Results)).Sent!;
+                if (sent.Verdict is Verdict.Denied or Verdict.Unread)
+                {
+                    Array.Fill(unit.Results, sent with { Seq = 0 });
+                    unit.Done.TrySetResult(unit.Results);
+                    return false;
+                }
+                unit.Results[i] = sent;
+            }
+            return true;
+        }
+
+        try
+        {
+            foreach (var cut in cuts) changes.Add(Core.Step(state, cut, now).Changes);
+            foreach (var work in batch)
+                switch (work)
+                {
+                    case Work.Do d:
+                        stepped.Add((d, Step(d.Command, d.Attachment)));
+                        break;
+                    case Work.Reading r:
+                        stepped.Add((r, Step(r.Reader.Command)));
+                        break;
+                    case Work.Commit unit:
+                        if (!StepUnit(unit)) return false;
+                        break;
+                }
+            if (!changes.Empty)
+            {
+                store.Commit(changes);
+                refused = false;
+            }
+            cuts.Clear();
+            return true;
+        }
+        catch (Exception e)
+        {
+            refused = true;
+            Fail(batch, e, park: true);
+            return false;
+        }
+    }
+
     async Task RunAsync()
     {
         var batch = new List<Work>(Batch);
@@ -168,7 +235,12 @@ public sealed class Microkernel : IAsyncDisposable
         while (await queue.Reader.WaitToReadAsync().ConfigureAwait(false))
         {
             batch.Clear();
-            while (batch.Count < Batch && queue.Reader.TryRead(out var w)) batch.Add(w);
+            // A unit owns its batch so its undo cannot reach another sender.
+            while (batch.Count < Batch && queue.Reader.TryRead(out var item))
+            {
+                batch.Add(item);
+                if (item is Work.Commit || !queue.Reader.TryPeek(out var next) || next is Work.Commit) break;
+            }
             var now = clock.GetUtcNow();
             foreach (var w in batch)   // handles come and go whatever becomes of the batch's commands
                 switch (w)
@@ -185,42 +257,21 @@ public sealed class Microkernel : IAsyncDisposable
                         break;
                 }
             // what a handle no longer attached asked (just as it detached) is dropped, so it never touches the consumer's next handle's takes
-            bool Detached(Work w) => w is Work.Do { By: { } by } && !handles.Contains(by) || w is Work.Reading r && !handles.Contains(r.Handle);
+            bool Detached(Work w) => w switch
+            {
+                Work.Do { By: { } by } => !handles.Contains(by),
+                Work.Reading r => !handles.Contains(r.Handle),
+                Work.Commit c => !handles.Contains(c.By) || c.Members.Any(m => !handles.Contains(m.By)),
+                _ => false,
+            };
             Fail(batch.Where(Detached), new ObjectDisposedException(nameof(Handle)));
             batch.RemoveAll(Detached);
             var kept = (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
             var changes = new Changes();
             var stepped = new List<(Work Work, Outcome Outcome)>();
-            try
+            if (!WriteBatch(batch, now, changes, stepped))
             {
-                foreach (var cut in cuts) changes.Add(Core.Step(state, cut, now).Changes);
-                foreach (var w in batch)
-                {
-                    var (command, attachment) = w switch
-                    {
-                        Work.Do d => (d.Command, d.Attachment),
-                        Work.Reading r => (r.Reader.Command, null),
-                        _ => ((Command?)null, (IDisposable?)null),
-                    };
-                    if (command is null) continue;
-                    var last = state.LastSeq;
-                    var outcome = Core.Step(state, command, now);
-                    changes.Add(outcome.Changes);
-                    stepped.Add((w, outcome));
-                    attachments.Stepped(command, attachment, outcome, last);
-                }
-                if (!changes.Empty)
-                {
-                    store.Commit(changes);
-                    refused = false;
-                }
-                cuts.Clear();
-            }
-            catch (Exception e)
-            {
-                refused = true;
                 attachments.Forget();
-                Fail(batch, e, park: true);
                 try
                 {
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter, and what memory alone kept
@@ -251,6 +302,7 @@ public sealed class Microkernel : IAsyncDisposable
                         else waits.Park(r.Handle, r.Reader);
                     }
                 waits.Woke(changes, theirs);   // before any sender hears: an end it asked for has ended its consumer's waits
+                if (batch is [Work.Commit unit]) unit.Done.TrySetResult(unit.Results);
                 foreach (var (w, o) in stepped) if (w is Work.Do d) d.Done?.TrySetResult(o.Sent);
                 foreach (var (r, read) in reads) r.Done.TrySetResult(read);
                 now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time
@@ -258,7 +310,7 @@ public sealed class Microkernel : IAsyncDisposable
             }
             catch (Exception lost)
             {
-                Stop(lost, stepped.Select(p => p.Work));   // what it took can no longer be read back
+                Stop(lost, batch);   // what it took can no longer be read back
                 return;
             }
             Arm(now);
@@ -304,6 +356,11 @@ public sealed class Microkernel : IAsyncDisposable
     {
         /// <summary>A command, and the handle that asked it (none for the loop's own).</summary>
         public sealed record Do(Command Command, TaskCompletionSource<Sent?>? Done, Handle? By = null, IDisposable? Attachment = null, Waits.Caller? Caller = null) : Work;
+        public sealed record Commit(Handle By, IReadOnlyList<Unit.Member> Members) : Work
+        {
+            public Sent[] Results { get; } = new Sent[Members.Count];
+            public TaskCompletionSource<Sent[]> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
         /// <summary>A handle's read, waiting for a message unless it ends at a replay boundary.</summary>
         public sealed record Reading(Handle Handle, Waits.Reader Reader) : Work;
         public sealed record Join(Handle Handle) : Work;
@@ -328,6 +385,13 @@ public sealed class Handle : IAsyncDisposable
     }
 
     public long Consumer { get; }
+
+    /// <summary>Collect sends, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
+    public Unit BeginUnit()
+    {
+        Attached();
+        return new Unit(this);
+    }
 
     /// <summary>Sends as the consumer; an attachment travels beside the message, never in the record.</summary>
     public async Task<Sent> SendAsync(Message message, IDisposable? attachment = null) =>
@@ -382,7 +446,7 @@ public sealed class Handle : IAsyncDisposable
     public async Task<Sent> Renew(long receipt) => await Attached().Run(this, new Command.Renew(Consumer, receipt)).ConfigureAwait(false);
 
     /// <summary>The kernel, while the handle is attached; detached, what a send would carry is disposed. One asked just as it detaches is the loop's to drop.</summary>
-    Microkernel Attached(IDisposable? attachment = null)
+    internal Microkernel Attached(IDisposable? attachment = null)
     {
         if (!Detached) return kernel;
         Attachments.Drop(attachment);

@@ -103,8 +103,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   until its time. A taken message is read again only once it is given back; the take of a request records that its act
   started. The taker ends the take by its receipt: `Acknowledge(receipt, answer?)`, a request with its answer, which
   ends it answered and is about its maker, and anything else with none; or `GiveBack(receipt, at)`, read again no sooner
-  than the time given. A receipt not of a take the consumer holds changes nothing, so a late acknowledgement never ends
-  a later take. A take holds a lease, its group's length (`kernel.group.create`), or for what is about the consumer the
+  than the time given. Either can share a unit with the writes that handle the message. A receipt the consumer
+  no longer holds refuses that whole unit, so a late acknowledgement never ends a later take or publishes its results.
+  A take holds a lease, its group's length (`kernel.group.create`), or for what is about the consumer the
   length the opener gives (`Microkernel.Open`), which its taker renews (`Handle.Renew`) while it works; a lapse is its
   taker going. A take whose taker goes (its lease lapses, its handle detaches, its consumer ends, or the kernel stops,
   when the next open interrupts every take left in the record) ends interrupted, since its act may have started, and
@@ -144,19 +145,23 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   of the next handle's. A call whose request is interrupted ends `kernel.interrupted`. Of what one batch ends, the loop
   fires the takes' tokens before it ends the calls, so a caller never hears its request's end before the taker's token
   fires.
-- **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
-  append-only, and the kernel's state sits beside them. A batch the record refuses is undone and its senders told, and
-  what memory alone keeps (the readings' rows, replay cursors, group memberships, the takes, the calls, the last receipt,
-  the waiting messages a live object goes beside) is kept as it was before it; a read in it waits on. The kernel's own
-  tick then waits no less than the retry span its opener gives (configuration will seed it) until a batch is written,
-  while a handle's send is still tried at once. A batch that writes nothing does not end that wait, so while the record
-  refuses, a read whose take it refused, or a message given back, is taken again no sooner than the span either.
+- **The record** (`Store.cs`) uses SQLite with WAL, full sync, one exclusive writer and group commit. Messages and decisions
+  are append-only, and the kernel's state sits beside them. A unit ([note 43](43-once.md), slice 1) gets a batch of
+  its own. The loop steps its members in order into one change set and writes it in one transaction. Only after
+  commit does it wake callers, fire tokens, hand out reads or return the results for a fold.
+  A refused member undoes the unit just as a failed write undoes a batch. The loop reloads the record and restores
+  the readings' rows, replay cursors, group memberships, takes, calls, last receipt and the waiting messages a live
+  object goes beside. A member's refusal goes back to the whole unit. A failed write throws to the senders and a
+  read in that batch waits on. After a write failure the kernel spaces its own ticks by at least the retry span
+  its opener gives until a batch is written. It still tries a handle's send at once. A batch with nothing to write
+  leaves the wait in force. While the record refuses writes, the tick retries a refused take or a message given
+  back no sooner than that span.
 
 ## Tests
-All of them run in memory with the test stub's fake clock and one lease, except two cases on a file, for durability. The
-core is tested on a table (`Bench`), each of whose opens reads back the record of what it changed, as a restart does,
-and the loop through handles. `HoleTests` and `ReviewTwoTests` hold the two reviews' findings, and each test failed
-before its fix.
+The tests use the test stub's fake clock and one lease. They run in memory except for file tests of exclusive
+access, restart and a record cut between a unit's inserts. Tests exercise the core on a table (`Bench`) and the
+loop through handles. Each open on the bench reads back the record of what changed, as a restart does.
+`HoleTests` and `ReviewTwoTests` hold the two reviews' findings, and each test failed before its fix.
 
 ## Moved out (kept in the reference area for the services that will need them)
 Search and queries over the record, the command pattern grammar (`Argv`), path globs, the wait helper, roles and casts,

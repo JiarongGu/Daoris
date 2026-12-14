@@ -101,7 +101,8 @@ acknowledgement to the right consumer, and nothing else is needed. The person: "
 An append is judged once, before a read position exists. In one step the kernel stamps `from`, writes the message,
 judges it, and then:
 - **allowed**: it gets the next read position (a timer when it comes due, judged again then, as now);
-- **refused**: it never gets one, and a request's maker is told `kernel.refused`;
+- **refused** messages receive no read position. A call hears `kernel.refused`. Inside a unit the refusal undoes
+  the entire unit, including the refused append itself.
 - **asked** (a rule asks, or a level of the chain no rule allows): it is held. The kernel appends `gate.ask` with no id,
   a request whose `re` is the held message, listing in its body each rule asked with the level it stood at and the levels
   no rule allowed, its take-by time the ask's wait. Configuration's taking group reads that kind; the taker answers by
@@ -122,7 +123,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **A request** ends once: every ending is one conditional change of its state, so a second ending finds it over.
 - **The answer.** The taker acknowledges the request with its answer. The kernel ends the request answered and appends
   the answer about the request's maker, `re` the request. An answer to a request already ended is refused `late`, and
-  what it carried beside it is disposed.
+  what it carried beside it is disposed. In a unit a late answer undoes the other writes and leaves the take as it was.
 - **The take-by time.** If nobody has taken the request by its deadline, it ends, and the kernel appends
   `kernel.timed_out` about its maker (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its
@@ -158,10 +159,16 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   says. A wider limit lets members, or one member, work on several at once, and a given-back message is taken before
   newer ones. The limit is the group's one knob of order; there are no partition keys.
 - **The receipt** is a take id, unique to the take, which the kernel issues at the take; never the message and its
-  attempt, which two groups reading one message could share. Acknowledging, giving back or renewing names it; one that
-  is not the current take changes nothing, so a late acknowledgement never closes a later take (Sol's).
+  attempt, which two groups reading one message could share. Acknowledging, giving back or renewing names it.
+  Only the consumer holding the current take can do so. A stale receipt refuses the operation and any unit it belongs to.
 - **Acknowledge** ends the take. **Give back** `(receipt, time)` ends it and lets a member take the message again once
   the time comes; attempts are counted for the next reader, and how many are too many is the reader's or a rule's.
+- **A unit** ([note 43](43-once.md), slice 1) begins with `Handle.BeginUnit()`. Collect `Send` (requests included),
+  `Acknowledge` with an optional answer and `GiveBack`. Each takes an optional `by` handle of this kernel and returns
+  its index. A send can use an earlier index as `re` to follow that member's sequence. Each handle supplies its
+  own consumer. The same gate and receipt checks apply. `CommitAsync()` returns one `Sent` per member in order.
+  A denied or unread member gives them all its verdict and reason with sequence zero. Held and scheduled sends
+  commit in those states. The take itself still precedes the unit, and a watch still advances at read.
 - **The lease.** A take from a group holds its lease until a time its group's lease length sets; the taker renews it
   while it works ("in progress"). A lease that lapses unrenewed means its taker is gone or stuck: the take ends
   interrupted, as when its taker ends, and is never handed to another consumer, where SQS and JetStream would hand it
@@ -225,12 +232,13 @@ window's feed reads the same way. The person: a consumer reads "默认是自己i
 for the patrolling agents to come.
 
 ## Cost
-- **An append** is one transaction: the message, its decision with its read position, and a request's row. The gate
+- **An append** writes the message, its decision with any read position, and an open request's row together.
+  Ordinary commands share a transaction by batch. A unit has one transaction for all its members. The gate
   runs over rules in memory, indexed by kind; the kind is matched once against each group's kinds, and each group that
   reads it is woken once. A message is one row, however many groups read it.
 - **A take** writes the take and the cursor, and a request's take the record's row that its act started. **An
   acknowledgement** removes the take; with an answer it adds the answer, its decision and the request's end. What is
-  about one consumer is taken and acknowledged in memory, with no commit.
+  about one consumer keeps its take in memory. Settling that take alone without an answer writes nothing.
 - An act answered (a stat) is six rows, as note 38 measured, in three commits (the request, the take, the answer): one
   fewer, since the caller's reading of its answer writes nothing. A broadcast read by one group is two rows in one
   commit, and its take and its acknowledgement a commit each, which group commit shares under load.
