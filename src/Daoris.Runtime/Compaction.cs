@@ -17,10 +17,9 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
 
     Pressure? Measure(Session s, Window window)
     {
-        var next = window.With(s.NextInput) - window.Fill;
+        var (fill, next) = window.Cost(s.NextInput, s.Live);
         var threshold = (long)Limit * Threshold / 100;
-        var live = s.Live?.Tokens;
-        return Math.Max(window.Fill, live ?? 0) + next > threshold ? new(window.Fill, next, threshold, live) : null;
+        return fill > threshold - next ? new(window.Fill, next, threshold, s.Live?.Tokens) : null;
     }
 
     internal (ImmutableArray<SessionFact.Trimmed> Changes, Do.Open? Summary) Plan(Session session, Window window)

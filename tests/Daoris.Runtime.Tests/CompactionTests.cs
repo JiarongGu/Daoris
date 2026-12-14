@@ -100,6 +100,20 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task A_protected_window_refuses_input_that_would_overflow_the_live_fill()
+    {
+        var driver = Held();
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Fill(490, 32_000));
+        var next = (await Queue(rig, id, driver, new string('m', 120)))[^1];
+
+        Assert.Equal(Closed, next.Message.Kind);
+        Assert.Contains("limit", Rig.Body(next)["failed"]!.GetValue<string>());
+        Assert.Single(driver.Turns);
+    }
+
+    [Fact]
     public async Task An_old_result_pays_for_the_next_turn_without_losing_the_call_or_the_thought_and_only_the_new_mark_resumes()
     {
         var driver = Held();

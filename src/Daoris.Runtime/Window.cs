@@ -61,7 +61,8 @@ public sealed class Window
     public ImmutableArray<EntrySpan> Spans { get; }
     public long Fill { get; }
 
-    internal long With(Entry? input) => Fill + (input is null ? 0 : Native(input).Size);
+    internal (long Fill, long Next) Cost(Entry? input, Report.Fill? live) =>
+        (Math.Max(Fill, live?.Tokens ?? 0), input is null ? 0 : Native(input).Size);
 
     internal Window Fitting(long available, Seeding seeding)
     {

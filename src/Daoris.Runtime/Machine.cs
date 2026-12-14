@@ -252,7 +252,7 @@ public static class Machine
             if (summary is not null || !changes.IsEmpty)
                 return Write(s, [.. facts, .. Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "compaction")), .. changes], Starting,
                     [.. then, .. s.Resident ? [new Do.Close()] : Array.Empty<Do>(), summary ?? new Do.Open()]);
-            if (RunPlan.Excess(window, s.NextInput, budget.Limit) is { } why)
+            if (RunPlan.Excess(window, s.NextInput, budget.Limit, s.Live) is { } why)
             {
                 var failure = Fail(s, null, why);
                 return new([.. facts, .. failure.Written], [.. then, .. failure.Then]);

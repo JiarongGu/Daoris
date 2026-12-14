@@ -12,9 +12,12 @@ public abstract record RunPlan
         internal Seed Refused() => Send(Window, Opened with { How = Opening.Refused }, Start);
     }
 
-    internal static string? Excess(Window window, Entry? next, int limit) =>
-        window.Fill > limit ? $"the window needs {window.Fill} tokens, past the limit of {limit}"
-        : window.With(next) > limit ? $"the window with its next input is past the limit of {limit} tokens" : null;
+    internal static string? Excess(Window window, Entry? next, int limit, Report.Fill? live = null)
+    {
+        var (fill, input) = window.Cost(next, live);
+        return fill > limit ? $"the window needs {fill} tokens, past the limit of {limit}"
+            : fill > limit - input ? $"the window with its next input is past the limit of {limit} tokens" : null;
+    }
 
     internal static Entry Prompt(int number) => new(number, Entry.Summarise,
         "Summarise this part of the session briefly for the next turn. Keep goals, decisions, evidence, references and unfinished work. Return only the summary.");
