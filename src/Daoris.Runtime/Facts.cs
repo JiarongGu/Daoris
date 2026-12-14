@@ -51,6 +51,7 @@ public abstract record SessionFact(string Session)
     public sealed record Waiting(string Session, string? Account, DateTimeOffset? Until, bool Probe, int Attempt, DateTimeOffset Next) : SessionFact(Session)
     {
         public string Reason => "limit";
+        public string? Family { get; init; }
         public Moved? OnReset { get; init; }
     }
     public sealed record Moved(string Session, Cast From, Cast To, LimitStep Why, bool Pinned, ImmutableArray<string> Except) : SessionFact(Session);

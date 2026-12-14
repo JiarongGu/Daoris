@@ -92,12 +92,15 @@ While the limit stands only the matching reset or a person's message can start a
 message during the wait means “continue now”. Its turn may answer the held question. Other inputs
 wait.
 
-When the policy reaches `wait`, commit the limited turn end, `session.waiting { reason, account, until?, probe, attempt, next }`
+The account fold counts consecutive limits and failed probes per provider, account and reported
+family across moves and restarts. When the policy reaches `wait`, commit the limited turn end,
+`session.waiting { reason, account, family?, until?, probe, attempt, next }`
 and a due `work.reset` about the consumer in [one unit](43-once.md). The reason is `limit`.
 For a known reset, `until` is the provider's time. Allow five seconds for clock skew. If that
 due time has already passed, treat the reset as unknown. For an unknown reset omit `until`,
 set `probe` and schedule the first probe 15 minutes from now. Double the delay up to four hours
-only when a scheduled probe itself hits the same limit. Manual attempts and known resets leave
+only when a scheduled probe itself hits the same limit, including a probe on another account
+chosen for the wake. Manual attempts and known resets leave
 the probe count alone. From the second consecutive limit in that scope, set `next` no earlier
 than the current probe delay from now, even for a known reset. The wake itself is one real turn.
 

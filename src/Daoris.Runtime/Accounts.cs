@@ -6,7 +6,11 @@ public sealed record AccountUsage
 {
     public Report.Usage Totals { get; init; } = new(0, 0);
     public Report.Quota? Quota { get; init; }
-    public sealed record Reset(DateTimeOffset? Until, DateTimeOffset Next);
+    public sealed record Reset(DateTimeOffset? Until, DateTimeOffset Next, Limit Last)
+    {
+        internal SessionFact.Waiting Waiting(string id, SessionFact.Moved? move = null) =>
+            new(id, Last.Account, Until, Until is null, Last.Attempts, Next) { Family = Last.Family, OnReset = move };
+    }
     public Reset? Limit { get; init; }
     public DateTimeOffset? LimitedUntil => Limit?.Until ?? Limit?.Next;
     public ImmutableDictionary<string, Reset> Families { get; init; } = ImmutableDictionary<string, Reset>.Empty;
@@ -37,6 +41,15 @@ public sealed partial class RuntimeService
         get { lock (gate) return accounts; }
     }
 
+    // Project the pending end and replay the committed end from the same scope's history.
+    Session BeforeEnd(Session session)
+    {
+        var hit = session.CurrentLimit;
+        var usage = Accounts.GetValueOrDefault((hit.Provider!, hit.Account));
+        var reset = hit.Family is null ? usage?.Limit : usage?.Families.GetValueOrDefault(hit.Family);
+        return session with { LastLimit = reset?.Last };
+    }
+
     void Measure(Session? before, Session session, SessionFact fact)
     {
         if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded)) return;
@@ -59,8 +72,7 @@ public sealed partial class RuntimeService
                 account = account with { Quota = reading.Quota };
                 break;
             case SessionFact.TurnEnded { LimitedAt: { } at }:
-                var wait = session.Limit!.Wait(session.Id, at);
-                account = account.Limited(run.Cast.Model, session.Limit.Family, new(wait.Until, wait.Next));
+                account = account.Limited(run.Cast.Model, session.Limit!.Family, session.Limit.Wait(at));
                 break;
         }
         accounts = accounts.SetItem(key, account);

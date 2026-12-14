@@ -8,12 +8,14 @@ namespace Daoris.Runtime;
 
 public sealed record Limit(string? Provider, string? Account, string? Family, bool Summary, DateTimeOffset? Resets, int Attempts, int FailedProbes)
 {
+    internal (string? Provider, string? Account, string? Family) Scope => (Provider, Account, Family);
+
     internal static IEnumerable<LimitStep> Moves(ImmutableArray<LimitStep> steps) => steps.TakeWhile(step => step is LimitStep.Account or LimitStep.Agent);
 
     internal static Limit From(Limit? previous, SessionFact.Limited? hit, SessionFact.RunOpened? run)
     {
         var account = hit?.Account ?? run?.Cast.Account;
-        if (previous is not null && (previous.Provider, previous.Account, previous.Family) != (run?.Provider, account, hit?.Family))
+        if (previous is not null && previous.Scope != (run?.Provider, account, hit?.Family))
             previous = null;
         return new(run?.Provider, account, hit?.Family, run?.Summary is not null, hit?.Resets, previous?.Attempts ?? 0, previous?.FailedProbes ?? 0);
     }
@@ -24,12 +26,12 @@ public sealed record Limit(string? Provider, string? Account, string? Family, bo
         FailedProbes = probe && Attempts > 0 ? FailedProbes + 1 : FailedProbes,
     };
 
-    internal SessionFact.Waiting Wait(string id, DateTimeOffset now)
+    internal AccountUsage.Reset Wait(DateTimeOffset now)
     {
         var due = Resets?.AddSeconds(5);
         var backoff = now.AddMinutes(15 << Math.Min(FailedProbes, 4));
-        if (due > now) return new(id, Account, Resets, false, Attempts, Attempts > 1 && due < backoff ? backoff : due.Value);
-        return new(id, Account, null, true, Attempts, backoff);
+        if (due > now) return new(Resets, Attempts > 1 && due < backoff ? backoff : due.Value, this);
+        return new(null, backoff, this);
     }
 }
 
@@ -46,7 +48,7 @@ public static partial class Machine
             Do[] close = s.Resident ? [new Do.Close(DropReports: false)] : [new Do.Close(), .. Release(s)];
             return Write(s, facts, Stopped, [.. then, .. close]);
         }
-        var wait = report.Earlier ?? s.Limit!.Wait(s.Id, report.At);
+        var wait = report.Earlier ?? s.Limit!.Wait(report.At).Waiting(s.Id);
         if (!s.Resident) then = [.. then, new Do.Close(), new Do.Leave()];
         if (Session.Fold(s, wait).NextInput is not null) then = [.. then, new Do.Notify()];
         return Write(s, [.. facts, wait], WaitingOnPerson, then);

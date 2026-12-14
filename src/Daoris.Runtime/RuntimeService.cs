@@ -362,11 +362,14 @@ public sealed partial class RuntimeService
             Life.FromRun sent => RunReports.Read(s, sent, policy.Retries, clock.GetUtcNow(), life.Given!.OnLimit),
             _ => item,
         };
-        if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "limited" } end } report
-            && s.Turning && !s.Summarising && !s.Inactive && s.Result is null)
+        if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "limited" } end } report && s.Turning)
         {
-            var decision = await ChooseAsync(Session.Fold(s, end), life, s.OnLimit ?? report.OnLimit, report.At).ConfigureAwait(false);
-            input = report with { Move = decision.Move, Earlier = decision.Earlier };
+            s = BeforeEnd(s);
+            if (!s.Summarising && !s.Inactive && s.Result is null)
+            {
+                var decision = await ChooseAsync(Session.Fold(s, end), life, s.OnLimit ?? report.OnLimit, report.At).ConfigureAwait(false);
+                input = report with { Move = decision.Move, Earlier = decision.Earlier };
+            }
         }
         if (input is Verb.ChangeLimit change && s is { Wait: not null, State: SessionState.WaitingOnPerson, Limit.Summary: false })
         {

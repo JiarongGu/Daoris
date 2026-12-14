@@ -41,7 +41,7 @@ public sealed partial class RuntimeService
         ImmutableArray<LimitStep> steps, DateTimeOffset now)
     {
         var current = s.Runs[^1].Cast;
-        var wait = s.Wait ?? s.Limit!.Wait(s.Id, now);
+        var wait = s.Wait is { } existing ? new AccountUsage.Reset(existing.Until, existing.Next, s.Limit!) : s.Limit!.Wait(now);
         SessionFact.Waiting? earlier = null;
         foreach (var (cast, why) in Candidates(life.Given!, current, steps))
         {
@@ -50,9 +50,9 @@ public sealed partial class RuntimeService
             if (current.Provider == target.Provider && (s.Limit!.Family is null || target.Model == current.Model))
             {
                 spent.RemoveAll(a => a.Account == current.Account);
-                spent.Add(new(current.Account, new(wait.Until, wait.Next)));
+                spent.Add(new(current.Account, wait));
             }
-            var times = spent.Select(a => a.Reset.Next).Where(t => t < (earlier ?? wait).Next).Distinct().Order().Prepend(now);
+            var times = spent.Select(a => a.Reset.Next).Where(t => t < (earlier?.Next ?? wait.Next)).Distinct().Order().Prepend(now);
             foreach (var time in times)
             {
                 var blocked = spent.Where(a => a.Reset.Next > time).Select(a => a.Account).ToArray();
@@ -64,7 +64,7 @@ public sealed partial class RuntimeService
                 var move = new SessionFact.Moved(s.Id, current, to, why, choice.Pinned, except);
                 if (time == now) return (move, null);
                 var reset = spent.Single(a => a.Account == to.Account).Reset;
-                earlier = wait with { Account = to.Account, Until = reset.Until, Probe = reset.Until is null, Next = reset.Next, OnReset = move };
+                earlier = reset.Waiting(s.Id, move);
                 break;
             }
         }

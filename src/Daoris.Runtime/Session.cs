@@ -36,14 +36,17 @@ public sealed record Session(string Id)
     public Cast? Asked { get; init; }
     public ImmutableArray<LimitStep>? OnLimit { get; init; }
     internal bool LimitChanged { get; init; }
-    public Limit? Limit => Reported ?? LastLimit;
+    public Limit? Limit => Reported is null ? LastLimit : CurrentLimit;
+    internal Limit CurrentLimit => Limit.From(LastLimit, Reported, Runs.LastOrDefault());
     public SessionFact.Waiting? Wait { get; init; }
     internal SessionFact.Moved? Moving { get; init; }
     internal (Cast Cast, bool Pinned)? Selected => Moving is { } move ? (move.To, move.Pinned)
         : Wait is not null && Runs.LastOrDefault(r => r.Summary is null) is { } work ? (work.Cast, work.Pinned) : null;
-    Limit? Reported { get; init; }
-    Limit? LastLimit { get; init; }
-    bool Probing { get; init; }
+    SessionFact.Limited? Reported { get; init; }
+    internal Limit? LastLimit { get; init; }
+    (string? Provider, string? Account, string? Family)? Probe { get; init; }
+    (string? Provider, string? Account, string? Family)? ScheduledProbe => Wait is { Probe: true } wait
+        ? (wait.OnReset?.To.Provider ?? Limit?.Provider, wait.Account, wait.Family) : null;
     public SessionState State { get; init; }
     public bool Resident { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
@@ -122,25 +125,25 @@ public sealed record Session(string Id)
             HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
             TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing || s.Wait is not null
                 || s.Entries[t.Input - 1].Kind == Entry.Reset) ? question : null,
-            Probing = s.Wait is { Probe: true } && s.Entries[t.Input - 1].Kind == Entry.Reset,
+            Probe = (s.ScheduledProbe ?? s.Probe) is { } probe && s.Entries[t.Input - 1].Kind == Entry.Reset ? probe : null,
             Wait = null,
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live },
         ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
-        ({ } s, SessionFact.Limited hit) => s with { Reported = s.Report(hit) },
+        ({ } s, SessionFact.Limited hit) => s with { Reported = hit },
         ({ } s, SessionFact.Waiting wait) => s with { Wait = wait },
         ({ } s, SessionFact.Moved move) => s with
         {
             Moving = move, Asked = move.Pinned ? move.To : move.To with { Account = null },
-            Resume = null, Wait = null, LastLimit = null, Reported = null,
+            Resume = null, Wait = null, LastLimit = null, Reported = null, Probe = s.ScheduledProbe,
         },
         ({ } s, SessionFact.LimitChanged change) => s with
         {
             OnLimit = change.OnLimit, LimitChanged = true,
             Wait = s.Wait?.OnReset is { } move && !Limit.Moves(change.OnLimit).Contains(move.Why)
-                ? s.Wait with { OnReset = null, Account = move.From.Account } : s.Wait,
+                ? s.Wait with { OnReset = null, Account = move.From.Account, Family = s.Limit?.Family } : s.Wait,
         },
         ({ } s, SessionFact.Used used) => s with { TurnUsage = used.Usage },
         ({ } s, SessionFact.AccountUsed or SessionFact.Malformed) => s,
@@ -252,15 +255,13 @@ public sealed record Session(string Id)
         Effort = evidence.Effort ?? Ran?.Effort,
     };
 
-    Limit Report(SessionFact.Limited? hit) => Limit.From(LastLimit, hit, Runs.LastOrDefault());
-
     Session Finish(SessionFact.TurnEnded end)
     {
-        var limit = end.Reason == "limited" ? Reported ?? Report(null) : null;
+        var limit = end.Reason == "limited" ? CurrentLimit : null;
         var after = this with
         {
             Turning = false, Ran = null, Reported = null, Fragments = [],
-            LastLimit = limit?.End(Probing), Probing = false,
+            LastLimit = limit?.End(Probe == limit.Scope), Probe = null,
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
         };
         if (Summarising) return after;

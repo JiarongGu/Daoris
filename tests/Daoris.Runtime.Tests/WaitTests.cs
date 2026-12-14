@@ -135,6 +135,30 @@ public sealed class WaitTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("large")]
+    public async Task Alternating_accounts_keep_their_own_probe_delays_and_second_limit_floor(string? family)
+    {
+        await using var rig = await Rig.Open(Accounts, drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        var first = rig.Clock.Now;
+        builder.Current.Report(new Report.LimitHit(Family: family));
+        builder.Current.Report(new Report.TurnEnded("limited"));
+        for (var turn = 2; turn <= 5; turn++)
+        {
+            var ran = await rig.Ran(id, turn);
+            if (turn == 2) rig.Clock.Now += TimeSpan.FromMinutes(1);
+            builder.Current.Report(new Report.LimitHit(Resets: turn == 3 && family is not null ? rig.Clock.Now.AddSeconds(1) : null, Family: family));
+            builder.Current.Report(new Report.TurnEnded("limited"));
+            var wait = Rig.Body(await Decision(rig, id, Waiting, ran.Seq));
+            var due = first.AddMinutes(turn < 4 ? 15 : 45).AddMinutes(turn % 2);
+            Assert.Equal((turn % 2 == 0 ? "day" : "spare", due), (wait["account"]!.ToString(), wait["next"]!.GetValue<DateTimeOffset>()));
+            rig.Clock.Now = due;
+        }
+    }
+
+    [Theory]
     [InlineData("large", "asked", true)]
     [InlineData("large", null, false)]
     [InlineData(null, "asked", false)]
@@ -499,15 +523,21 @@ public sealed class WaitTests
         Assert.Equal((due, Entry.Reset), ((await rig.Ran(id, 2)).At, builder.Turns.Last().Input.Kind));
     }
 
-    [Fact]
-    public async Task Restart_rearms_only_the_unspent_wait_on_the_new_consumer_at_the_original_due_time()
+    [Theory]
+    [InlineData(null, 30)]
+    [InlineData("large", 15)]
+    public async Task Restart_rearms_only_the_unspent_wait_and_only_a_probe_of_the_same_scope_doubles(string? family, int minutes)
     {
         var settings = $$$"""{"version":1,"accounts":{{{Rig.Accounts}}},"defaults":{"cast":{"provider":"scripted"},"onLimit":["stop"]}}""";
         await using var rig = await Rig.Open(settings, drivers: builder);
+        var (prior, _) = await rig.Start("prior");
+        await rig.Ran(prior, 1);
+        builder.Current.Report(new Report.TurnEnded("limited"));
+        await rig.Until(Rig.Became(prior, SessionState.Stopped));
         var start = rig.Starting("build");
         var id = (await rig.Window.CallAsync(start with { Attrs = start.Attrs.With("onLimit", Value.List("wait")) }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
         await rig.Ran(id, 1);
-        builder.Current.Report(new Report.LimitHit());
+        builder.Current.Report(new Report.LimitHit(Family: family));
         builder.Current.Report(new Report.TurnEnded("limited"));
         await rig.Until(Rig.Written(TurnEnded, id));
         Assert.Equal("day", Rig.Body(Assert.Single(rig.Record(), Rig.Written(Waiting, id).Invoke))["account"]!.ToString());
@@ -522,11 +552,12 @@ public sealed class WaitTests
         builder.Current.Report(new Report.TurnEnded("limited"));
         await again.Until(Rig.Written(TurnEnded, id));
         Assert.Equal(2, again.Record().Count(Rig.Written(Waiting, id)));
+        Assert.Equal(again.Clock.Now.AddMinutes(minutes), again.Record().Last(Rig.Written(Reset, id)).Message.Due);
         var change = new Message(ChangeLimit, id) { Request = true, Deadline = again.Clock.Now + Rig.Ending };
         Assert.Equal(Refused, (await again.Window.CallAsync(change with { Attrs = Attrs.None.With("onLimit", Value.List()) }).WaitAsync(Patience.Token)).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await again.Window.CallAsync(change with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) }).WaitAsync(Patience.Token)).Reply?.Message.Kind);
         await again.Until(Rig.Became(id, SessionState.Stopped));
-        Assert.Equal(2, builder.Turns.Count);
+        Assert.Equal(3, builder.Turns.Count);
     }
 
     [Fact]
