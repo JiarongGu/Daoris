@@ -42,7 +42,7 @@ public sealed class Changes
     /// <summary>The groups' tables of what they gave back, in the order the batch changed them: a row put back, or none where it went.</summary>
     public List<(string Group, long Pos, Row? Row)> Rows { get; } = [];
 
-    public bool Empty => Messages.Count + Decisions.Count + Opened.Count + Closed.Count + Consumers.Count + Conditions.Count + Retired.Count
+    public bool Empty => LastCondition == 0 && Messages.Count + Decisions.Count + Opened.Count + Closed.Count + Consumers.Count + Conditions.Count + Retired.Count
         + Groups.Count + Rows.Count + Taken.Concat(Untaken).Count(t => t.Group is not null) == 0;
 
     public void Add(Changes other)

@@ -28,10 +28,11 @@ its caller and no fact reaches a fold on that path. Only the refusing index retu
 Every other member returns `Undone` with sequence zero, including those after the refusal.
 The unit keeps exactly what the refusing member would keep alone. A denied or unread send keeps its message
 and decision. A late answer keeps both and ends its take if the request had already ended before the unit.
-A withdrawal undone with the unit leaves its request and take open. A stale receipt writes nothing. The loop keeps
+A withdrawal undone with the unit leaves its request and take open. A stale receipt adds no decision. The loop keeps
 the original judgement without judging again after undo. If the decision names a rule registered in the
 undone unit, its reason identifies that rule. The record keeps the last rule id issued so a later registration
-cannot reuse it, even after a restart. The result names the recorded sequence. An earlier member followed by
+cannot reuse it, even after a restart. This holds even when the id is all the unit writes. The result names
+the recorded sequence. An earlier member followed by
 index leaves no `re` if its message was undone. A failed write of the decision throws like any other record failure.
 
 A held send commits with its ask and a scheduled one with its due time. Their later
