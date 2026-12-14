@@ -12,7 +12,7 @@ public sealed record Limit(string? Account, string? Family, DateTimeOffset? Rese
     {
         account = hit?.Account ?? account;
         var attempts = previous is not null && (previous.Account, previous.Family) == (account, hit?.Family) ? previous.Attempts : 0;
-        return new(account, hit?.Family, hit?.Resets, attempts + 1);
+        return new(account, hit?.Family, hit?.Resets, attempts);
     }
 
     internal SessionFact.Waiting Wait(string id, DateTimeOffset now)
@@ -25,6 +25,8 @@ public sealed record Limit(string? Account, string? Family, DateTimeOffset? Rese
 
 public static partial class Machine
 {
+    static SessionFact.Became LostQuestion(Session s) => new(s.Id, WaitingOnPerson, "question withdrawn");
+
     static bool Waits(ImmutableArray<LimitStep> steps) => steps.IsDefault ||
         steps.FirstOrDefault(step => step is LimitStep.Wait or LimitStep.Stop) == LimitStep.Wait;
 

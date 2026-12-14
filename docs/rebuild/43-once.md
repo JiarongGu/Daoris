@@ -22,6 +22,7 @@ question's started receipt stays open and renews across the wait. Accepting the 
 commits its acknowledgement with the input entry and the start of work or admission.
 Recovery of an outstanding wait sends the replacement timer with `session.opened` on the
 new consumer at the same due time. A reset names the run and turn whose wait it can spend.
+After acceptance the input survives a restart in the admission queue without another timer.
 
 [Note 40](40-bus.md#reading) defines the unit API. [Note 36](36-microkernel.md#the-kernel) describes
 commit, undo and the evidence a refusal retains.

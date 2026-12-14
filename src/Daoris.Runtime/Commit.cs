@@ -127,7 +127,8 @@ public sealed partial class RuntimeService
                 {
                     About = idle.Consumer, Due = park = clock.GetUtcNow() + policy.Park, Body = JsonSerializer.Serialize(new Input.Park(idle.Run, idle.Turn)),
                 }), NoWake);
-            if (step.Written.Any(f => f is SessionFact.Waiting or SessionFact.Opened) && step.After(s) is { Wait: { } reset } waiting)
+            if (step.Written.Any(f => f is SessionFact.Waiting || f is SessionFact.Opened && s.Listening)
+                && step.After(s) is { Wait: { } reset } waiting)
                 on(unit.Send(new Message(Reset, s.Id)
                 {
                     About = waiting.Consumer, Due = reset.Next,

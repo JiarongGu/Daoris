@@ -35,9 +35,10 @@ public sealed record Session(string Id)
     public Place Place { get; init; } = new();
     public Cast? Asked { get; init; }
     public ImmutableArray<LimitStep>? OnLimit { get; init; }
-    public Limit? Limit { get; init; }
+    public Limit? Limit => Reported ?? LastLimit;
     public SessionFact.Waiting? Wait { get; init; }
-    SessionFact.Limited? Hit { get; init; }
+    Limit? Reported { get; init; }
+    Limit? LastLimit { get; init; }
     public SessionState State { get; init; }
     public bool Resident { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
@@ -110,7 +111,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live },
         ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
-        ({ } s, SessionFact.Limited hit) => s with { Hit = hit },
+        ({ } s, SessionFact.Limited hit) => s with { Reported = s.Report(hit) },
         ({ } s, SessionFact.Waiting wait) => s with { Wait = wait },
         ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit },
         ({ } s, SessionFact.Used or SessionFact.Malformed) => s,
@@ -148,7 +149,7 @@ public sealed record Session(string Id)
             OpeningWork = OpeningWork && change.State is SessionState.Starting or SessionState.Queued,
         };
         if (next.Inactive) next = next with { Wait = null, RefusedKeys = [] };
-        if (next.Wait is not null && State != SessionState.WaitingOnPerson) return next;
+        if (next.Wait is not null && State is SessionState.Working or SessionState.Acting) return next;
         if (change.State is SessionState.WaitingOnPerson or SessionState.Stopped && TakenQuestion is { } question)
             return next with { Waiting = Continuing ? Waiting.RemoveAt(0) : Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0 };
         if (change.State == SessionState.Stopped && Continuing) return next with { Waiting = Waiting.RemoveAt(0) };
@@ -216,17 +217,24 @@ public sealed record Session(string Id)
         Effort = evidence.Effort ?? Ran?.Effort,
     };
 
+    Limit Report(SessionFact.Limited? hit) => Limit.From(LastLimit, hit, Runs.LastOrDefault()?.Cast.Account);
+
     Session Finish(SessionFact.TurnEnded end)
     {
-        var after = this with { Turning = false, Ran = null, Hit = null, Fragments = [], HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person };
+        var after = this with
+        {
+            Turning = false, Ran = null, Reported = null, Fragments = [],
+            HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
+        };
         if (Summarising) return after;
         var cut = end.Reason == "cut";
+        var limit = end.Reason == "limited" ? Reported ?? Report(null) : null;
         return (cut ? after.ReturnOffers() : after) with
         {
             Covered = end.Ran is null ? Covered : (cut ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
             BeforeDoor = null,
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
-            Limit = end.Reason == "limited" ? Limit.From(Limit, Hit, Runs.LastOrDefault()?.Cast.Account) : null,
+            LastLimit = limit is null ? null : limit with { Attempts = limit.Attempts + 1 },
             TakenQuestion = (cut || end.Reason == "limited") && !end.QuestionEnded ? TakenQuestion : null,
             Cuts = cut && !end.QuestionEnded ? Cuts + 1 : 0,
         };

@@ -102,6 +102,8 @@ Guard the reset body `{ run, turn, text }` as for parking. Only the outstanding 
 and turn accepts the text `continue` as a reset entry. A late or repeated wake is inert. The
 kernel's open ends the old consumer's timers. Recovery prepares a listening attempt even
 without queues and re-arms the wait in the new consumer's opening unit at the recorded `next`.
+Once a reset or message is waiting for admission, recovery already has its input and sends
+no replacement timer. Withdrawal during a wait clears the question's take in the fold.
 
 ## Moving and measuring (10c)
 

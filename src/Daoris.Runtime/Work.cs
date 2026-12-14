@@ -42,7 +42,8 @@ public static partial class Machine
         if (input is Input.Withdrawn lost)
         {
             if (s.Ended || s.State == Stopped) return Nothing;
-            var step = s.Summarising ? Summary(s, held, lost, budget)!
+            var step = s.Wait is not null && s.State == WaitingOnPerson ? new Step([LostQuestion(s)], [])
+                : s.Summarising ? Summary(s, held, lost, budget)!
                 : !s.Turning ? Moved(s, WaitingOnPerson, [new Do.Close(), .. Withdraw(s)])
                 : lost.BeforeTurn ? Then(s, held, MarkInterrupt(s.EndTurn("interrupted"), held, withdrawn: true), budget: budget)
                 : held is Verb.Interrupt ? Nothing : new Step([], [new Do.Interrupt(s.Turn)]);
@@ -50,7 +51,10 @@ public static partial class Machine
         }
         if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
             input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion is not null && take == WorkTake.None) };
-        return FinishTake(s, take, Decide(s, held, input, midTurn, attached, budget));
+        var decided = Decide(s, held, input, midTurn, attached, budget);
+        if (input is Input.Prepared && s.Wait is not null && s.Listening && s.TakenQuestion is not null && take == WorkTake.None)
+            return decided with { Written = decided.Written.Add(LostQuestion(s)) };
+        return FinishTake(s, take, decided);
     }
 
     static Step FinishTake(Session s, WorkTake take, Step decided)
