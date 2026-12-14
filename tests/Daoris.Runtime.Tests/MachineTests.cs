@@ -83,6 +83,7 @@ public sealed class MachineTests
     [InlineData("Working helper asking", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working helper between", "fold ends at yield", "Done", "run.closed session.closed session.state /")]
     [InlineData("Working helper offered", "offer taken after yield", "Done", "context.taken session.closed session.state / close listen")]
+    [InlineData("Done handed-back offered", "offer taken", "Done", "context.taken /")]
     [InlineData("Stopped turning waiting holding-stop", "turn ended", "Stopped", "turn.ended / close listen")]
     [InlineData("Stopped holding-stop", "turn ended", "Stopped", "/")]
     [InlineData("Done handed-back", "turn ended", "Done", "/")]
@@ -175,7 +176,7 @@ public sealed class MachineTests
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
                 "text" => new Report.Text("it is built"),
-                "offer taken after yield" => new SessionFact.Taken("s", 3),
+                "offer taken" or "offer taken after yield" => new SessionFact.Taken("s", 3),
                 "say missed" or "unknown miss" or "second miss" => new SessionFact.Deferred("s", 3),
                 "intent" => Intent,
                 "seen intent" => Own with { Caught = Catch.Seen },

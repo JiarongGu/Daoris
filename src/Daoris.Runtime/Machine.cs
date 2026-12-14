@@ -193,7 +193,7 @@ public static class Machine
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
-            (_, SessionFact.TurnEnded or SessionFact.Taken) when !after.Turning && HandBack(after) is not null => HandedBack(after, held, [fact, .. cuts]),
+            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after) is not null => HandedBack(after, held, [fact, .. cuts]),
             (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close(DropReports: false)]),
             (_, SessionFact.RunClosed c) when s.Turning && s.Result is not null => HandedBack(after, held, [.. Closed(s, c)]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
