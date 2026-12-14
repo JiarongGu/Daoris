@@ -215,7 +215,7 @@ public sealed partial class RuntimeService
                         && m.Attrs[HalProtocol.AttrNames.Tree] is Value.Text tree && m.Attrs[HalProtocol.AttrNames.Code] is Value.Number code)
                         living.Values.Select(l => l.Machine).FirstOrDefault(a => a?.Agent.Consumer == owner.V)?.Ended(tree.V, (int)code.V);
                     await (!read.Request ? handle.Acknowledge(read.Receipt)
-                        : ending is not null ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
+                        : stopping.IsCancellationRequested ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
                         : m.Kind == Start ? StartAsync(read)
                         : m.Kind == Context ? handle.Acknowledge(read.Receipt, ContextOf(m))
                         : m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart ? DoorAsync(read)
