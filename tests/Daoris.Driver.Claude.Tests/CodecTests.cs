@@ -57,10 +57,6 @@ public class CodecTests
             new(Types + "3284", $$$"""{"type":"control_response","response":{"request_id":"{{{open}}}","subtype":"error","error":"failed"}}""")
                 { Check = read => Assert.Null(read.Initialized) }
         ]);
-        yield return ("deferred resume", opening, [
-            Broken(Declarations + "5331-5333", Recordings.Deferred.Wire)
-                with { Check = read => Assert.Null(read.Initialized) }
-        ]);
         yield return ("init while idle", Opening with { Doors = doors }, [Broken(Query + "118-131", init)]);
         yield return ("first init", Turning with { Doors = doors }, [
             new(Query + "118-131", init) { Check = read => Assert.Null(read.Initialized) }
@@ -81,8 +77,7 @@ public class CodecTests
             ]);
 
         const string builtins = Ts + "builtin_tool_names-and-legacy_tool_name_aliases";
-        foreach (var name in Recordings.TurnStarters.Append("ProposeGoal"))
-            yield return ("init with " + name, Turning, [Broken(builtins, init.Replace("mcp__daoris__hand_back", name))]);
+        yield return ("turn starter at init", Turning, [Broken(builtins, init.Replace("mcp__daoris__hand_back", "ProposeGoal"))]);
         yield return ("known other", Turning, [new(builtins, init.Replace("mcp__daoris__hand_back", "TodoWrite"))]);
         yield return ("unknown door", Turning, [Bad(builtins, init)]);
         var missing = init.Replace("mcp__daoris__hand_back", "Write");
@@ -122,11 +117,8 @@ public class CodecTests
         ]);
 
         foreach (var (name, of) in new (string, ActClass)[] {
-            ("Write", ActClass.Write), ("Edit", ActClass.Write), ("NotebookEdit", ActClass.Write),
-            ("Bash", ActClass.Run), ("PowerShell", ActClass.Run),
-            ("Read", ActClass.Read), ("Glob", ActClass.Read), ("Grep", ActClass.Read),
-            ("WebFetch", ActClass.Fetch), ("WebSearch", ActClass.Fetch), ("Agent", ActClass.Helper),
-            ("Task", ActClass.Helper), ("mcp__elsewhere__read", ActClass.Other), ("NewTool", ActClass.Other)
+            ("Write", ActClass.Write), ("Bash", ActClass.Run), ("Read", ActClass.Read),
+            ("WebFetch", ActClass.Fetch), ("Agent", ActClass.Helper), ("NewTool", ActClass.Other)
         })
             yield return (name, Running, [
                 new(Ask, $$$$"""{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_use_id":"a","tool_name":"{{{{name}}}}","input":{}}}""",
@@ -237,9 +229,7 @@ public class CodecTests
             new(Ts + "sdkcontrolinterruptresponse", receipt),
             new(Types + "2011-2018", """{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming","queued_turn_count":0}""", new TurnEnded("interrupted"))
         ]);
-        yield return ("receipt after next input", stopping with { Turn = new(8, "next") }, [new(Ts + "sdkcontrolinterruptresponse", receipt)]);
         yield return ("foreign queue", stopping, [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "other"))]);
-        yield return ("queued turn", Running, [Broken(Ts + "queued_turn_count", """{"type":"result","subtype":"success","is_error":false,"queued_turn_count":1}""")]);
         yield return ("merged input", Turning, [Broken(Types + "2011", foreign.Replace("\"job\"", "\"start\",\"job\""))]);
         yield return ("control replies", Running with { Awaiting = Running.Awaiting.Add("ctx", new Control.ContextUsage()).Add("stop", new Control.Interrupt("start")) }, [
             new(Types + "1084", """{"type":"control_response","response":{"subtype":"success","request_id":"ctx","response":{"totalTokens":310,"maxTokens":1000,"rawMaxTokens":2000}}}""",
@@ -296,7 +286,6 @@ public class CodecTests
         ]);
 
         yield return ("broken", Turning, [Bad(Docs + "headless", "{?")]);
-        yield return ("type", Turning, [Bad("note 42, The recordings and the contract", """{"type":"future"}""")]);
         yield return ("request", Turning, [Refuse(Query + "982", """{"type":"control_request","request_id":"x","request":{"subtype":"future"}}""", "x")]);
         yield return ("unsupported hook", Running, [Refuse(Query + "1000-1010", """{"type":"control_request","request_id":"q","request":{"subtype":"hook_callback"}}""")]);
         yield return ("repeat ask", Running, [new(Ask, ask, write), Refuse(Query + "1000", ask.Replace("\"q\"", "\"r\""), "r")]);

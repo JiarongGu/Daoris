@@ -85,7 +85,7 @@ public sealed class SessionTests
     }
 
     [Fact]
-    public async Task Hal_ends_the_resident_tree_and_recovery_records_lost_without_a_kill()
+    public async Task Hal_ends_the_resident_tree_and_two_restarts_record_one_loss_without_a_kill()
     {
         await using var rig = await Open();
         var id = await ThroughRetry(rig);
@@ -99,6 +99,9 @@ public sealed class SessionTests
         var closed = Rig.Body(record.Last(Rig.Written(RunClosed, id)));
         Assert.Equal(resident["run"]!.GetValue<int>(), closed["run"]!.GetValue<int>());
         Assert.Equal("lost", closed["reason"]!.GetValue<string>());
+        await using var twice = await again.Restart();
+        record = twice.Record();
+        Assert.Single(record.Where(Rig.Written(RunClosed, id)), m => Rig.Body(m)["reason"]!.GetValue<string>() == "lost");
         Assert.DoesNotContain(record, m => m.Message.Kind == HalProtocol.KillTree);
     }
 
@@ -120,18 +123,5 @@ public sealed class SessionTests
         Assert.Equal("claude", opened["cast"]!["provider"]!.GetValue<string>());
         Assert.Equal(next.Session, opened["mark"]!.GetValue<string>());
         Assert.True(ready[^1].Message.Kind == Became, ready[^1].Message.Body);
-    }
-
-    [Fact]
-    public async Task A_second_restart_leaves_the_lost_run_alone()
-    {
-        await using var rig = await Open();
-        var id = await ThroughRetry(rig);
-        await using var again = await rig.Restart();
-
-        await using var twice = await again.Restart();
-        var record = twice.Record();
-        Assert.Single(record.Where(Rig.Written(RunClosed, id)), m => Rig.Body(m)["reason"]!.GetValue<string>() == "lost");
-        Assert.DoesNotContain(record, m => m.Message.Kind == HalProtocol.KillTree);
     }
 }
