@@ -157,9 +157,9 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 1117,
-        "tests": 1246,
-        "ratio": 1.12
+        "production": 1121,
+        "tests": 1243,
+        "ratio": 1.11
       }
     },
     {
