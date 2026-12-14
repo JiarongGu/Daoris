@@ -6,9 +6,10 @@ namespace Daoris.Driver.Claude;
 
 internal interface ICapture
 {
+    Action<string> Close { set; }
     void Sending(string line);
     void Received(string line, bool stdout);
-    void Permission(Request request, string tool);
+    bool Hold(Request request, string tool);
 }
 
 public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> models, TimeProvider clock) : IDriver

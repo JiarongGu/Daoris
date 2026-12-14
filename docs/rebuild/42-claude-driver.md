@@ -52,7 +52,8 @@ would let every ask through automatically. Capture still has to prove the hold f
 
 For a seen class the driver reports the act and immediately returns the input as allowed if asked.
 The runtime never sends it a decision. Only the recording command holds these asks to probe what
-happens on refusal. It changes the answers without changing the launch or the public card.
+happens on refusal. Its `Scenario` holds each native ask through the capture hook and closes the run
+on `LimitHit`, even during opening. The launch and the public card stay the same.
 On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already has the
 outcome. `Decide` marks the use refused so the reader consumes the denial without a second outcome.
 An explicit success after refusal is malformed.

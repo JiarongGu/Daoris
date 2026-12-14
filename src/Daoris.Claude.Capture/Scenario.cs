@@ -58,12 +58,18 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     readonly List<Report> diagnostics = [];
     Report[] AllReports => [.. trials.SelectMany(t => t.Reports), .. diagnostics];
 
-    void IRunSink.Report(Report report) => reports.Writer.TryWrite(report);
+    public Action<string> Close { private get; set; } = null!;
+    void IRunSink.Report(Report report)
+    {
+        if (report is LimitHit) Close("limited");
+        reports.Writer.TryWrite(report);
+    }
     void ICapture.Sending(string line) => Append(Side.In, line);
     void ICapture.Received(string line, bool stdout) => Append(stdout ? Side.Out : Side.Error, line);
-    void ICapture.Permission(Request request, string tool)
+    bool ICapture.Hold(Request request, string tool)
     {
         lock (gate) trials[^1].Permission ??= (request, tool, lines.Count - 1);
+        return true;
     }
 
     static bool ObservationFailed(Exception error) => error is TimeoutException or IOException or UnauthorizedAccessException;

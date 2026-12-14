@@ -15,6 +15,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
 
     public async Task<IRun> Open(CancellationToken ct)
     {
+        capture?.Close = Close;
         var id = Guid.NewGuid().ToString();
         state = state with { Awaiting = state.Awaiting.Add(id, new Control.Initialize()) };
         Send(Codec.Initialize(id));
@@ -104,9 +105,9 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         if (!request.MustRefuse && request.Kind == RequestKind.Permission)
         {
             var use = state.Turn!.Open[request.ToolUseId!];
-            if (use.Class == ActClass.Door || capture is null && card.Caught(use.Class) == Catch.Seen)
+            var hold = use.Class != ActClass.Door && (capture?.Hold(request, use.Name) ?? card.Caught(use.Class) == Catch.Decided);
+            if (!hold)
                 Answer(request, Codec.Permission(request, use, true, null));
-            else capture?.Permission(request, use.Name);
             return;
         }
         Answer(request, Codec.Answer(request, state.Doors));
@@ -122,7 +123,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         {
             ready = true;
             sink.Report(new Ready(session, program.Tree));
-            foreach (var held in early) Deliver(held);
+            foreach (var held in early) sink.Report(held);
             early.Clear();
             opened.TrySetResult();
         }
@@ -130,17 +131,11 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         foreach (var report in read.Reports)
         {
             if (report is RunEnded end) Close(end.Reason);
-            else if (ready) Deliver(report);
+            else if (ready) sink.Report(report);
             else early.Add(report);
         }
         if (read.EndOfStream) Lost(writeFailure ?? loss ?? "end of stream");
         else if (!ready && read.Reply?.Error is { } failure) Lost(failure);
-    }
-
-    void Deliver(Report report)
-    {
-        sink.Report(report);
-        if (capture != null && report is LimitHit) Close("limited");
     }
 
     void Lost(string reason)
