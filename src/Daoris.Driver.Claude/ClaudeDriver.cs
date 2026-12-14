@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 
@@ -28,7 +27,6 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
     public async Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (start.Harness != Harness.Full) throw new NotSupportedException("Claude requires full mode");
         if (start.Mark != null && !Guid.TryParseExact(start.Mark, "D", out _)) throw new MarkRefusedException();
         var required = await machine.EnvironmentAsync(ct).ConfigureAwait(false);
         var launch = Launch.For(start, accountHome, Value(required));
