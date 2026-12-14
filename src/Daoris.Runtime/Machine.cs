@@ -102,16 +102,14 @@ public static partial class Machine
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
-        ({ } at, Input.Reply r) => !at.Questions.ContainsKey(r.Question) ? Nothing : Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
+        ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing : Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
             Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))), attached),
         ({ } at, Input.Returned r) => at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing : Then(at, held, new SessionFact.ActEnded(at.Id, r.Act,
             r.Close.Failed is null ? ActEnd.Done : ActEnd.Refused,
             Next(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act }), attached),
-        ({ Close: not null } or { State: Done or Failed }, Input.ParentEnded or Input.Failed) => Nothing,
         ({ } at, Input.ParentEnded) => Fail(at, held, $"parent session {at.Parent!.Session} ended or stopped"),
         ({ State: Failed }, _) => Nothing,
-        ({ State: Done } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
-        ({ Close: not null }, Input.CloseFailed) => Nothing,
+        ({ State: Done, Resident: true } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
         ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
         ({ } at, Input.Retry r) => InBackoff(at) && (at.Attempt, at.Run) == (r.Attempt, r.Run)
@@ -297,7 +295,7 @@ public static partial class Machine
     static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then)
     {
         var after = Session.Fold(s, fact);
-        if (!after.Turning && s.Result is null && s.State is not (Done or Failed) && HandBack(after, held) is { } close)
+        if (!after.Turning && s.Result is null && HandBack(after, held) is { } close)
             return HandedBack(after, held, [fact], close);
         if (after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
         {
@@ -311,8 +309,9 @@ public static partial class Machine
 
     static SessionFact.Closed? HandBack(Session s, Verb? held = null)
     {
+        if (s.Ended) return null;
         if (s.Result is not null) return new(s.Id, s.Result);
-        if (s.Parent is null || s.EndReason is null || s.State is Stopped or Done or Failed
+        if (s.Parent is null || s.EndReason is null || s.State == Stopped
             || !s.Questions.IsEmpty || DoorOpen(s) || !s.Waiting.IsEmpty || !s.Offered.IsEmpty) return null;
         if (s.EndReason == "yielded") return new(s.Id, s.LastText);
         return held is Verb.Interrupt || s is { State: WaitingOnPerson, EndReason: "interrupted" } ? null : new(s.Id, Failed: s.EndReason);
@@ -374,7 +373,7 @@ public static partial class Machine
     static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(s.Serves && (s.State == Stopped || held is Verb.Stop)),
         .. Answered(held is Verb.Stop && !s.HasChildren)];
 
-    static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null, SessionFact[]? before = null) => new(
+    static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null, SessionFact[]? before = null) => s.Ended ? Nothing : new(
         [.. before ?? [], .. Closed(s, report, why), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
         [new Do.Close(), .. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 

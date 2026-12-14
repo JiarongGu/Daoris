@@ -27,7 +27,7 @@ public static partial class Machine
         if (take == WorkTake.Lost && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened }) input = new Input.Withdrawn();
         if (input is Input.Withdrawn lost)
         {
-            if (s.State is Stopped or Done or Failed) return Nothing;
+            if (s.Ended || s.State == Stopped) return Nothing;
             var step = s.Summarising ? Summary(s, held, lost, budget)!
                 : !s.Turning ? Moved(s, WaitingOnPerson, [new Do.Close(), .. Withdraw(s)])
                 : lost.BeforeTurn ? Then(s, held, s.EndTurn("interrupted"), budget: budget)

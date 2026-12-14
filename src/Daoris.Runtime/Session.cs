@@ -21,6 +21,7 @@ public sealed record Session(string Id)
     public Parent? Parent { get; init; }
     internal long RequestedAt { get; init; }
     internal (SessionFact.Closed Fact, long Seq)? Close { get; init; }
+    internal bool Ended => Close is not null || State is SessionState.Done or SessionState.Failed;
     public int Attempt { get; init; }
     public long Consumer { get; init; }
     internal bool Serves { get; init; }

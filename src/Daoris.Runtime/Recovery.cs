@@ -19,7 +19,7 @@ public static partial class Machine
             foreach (var entry in FirstEntries(s)) Add(entry);
         var state = last switch
         {
-            _ when s.Close is { } close => close.Fact.Failed is null ? Done : Failed,
+            _ when s.Close is { } recorded => recorded.Fact.Failed is null ? Done : Failed,
             _ when s.Summarising && s.State is not (Stopped or Done or Failed) => s.Waiting.IsEmpty ? WaitingOnPerson : Starting,
             SessionFact.Opened => PreparedState(s),
             SessionFact.Entered { Entry.Kind: Entry.Instructions or Entry.Brief } => Starting,
@@ -33,12 +33,8 @@ public static partial class Machine
         };
         if (state != s.State) Add(new SessionFact.Became(s.Id, state, s.Close?.Fact.Failed));
         foreach (var fact in Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"), doors: true)) Add(fact);
-        if (s.PendingFailure is { } why)
-        {
-            Add(new SessionFact.Closed(s.Id, Failed: why));
-            Add(new SessionFact.Became(s.Id, Failed, why));
-        }
-        else if (HandBack(s) is { } close && s.State is not (Done or Failed))
+        var settlement = s.PendingFailure is { } why ? new SessionFact.Closed(s.Id, Failed: why) : HandBack(s);
+        if (!s.Ended && settlement is { } close)
         {
             Add(close);
             Add(new SessionFact.Became(s.Id, close.Failed is null ? Done : Failed, close.Failed));

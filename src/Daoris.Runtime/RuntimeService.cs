@@ -322,7 +322,7 @@ public sealed class RuntimeService
         string? failure = null;
         try
         {
-            while (Table()[id] is not { State: SessionState.Done or SessionState.Failed, HasChildren: false } || life.Agent is not null)
+            while (Table()[id] is not { Ended: true, HasChildren: false } || life.Agent is not null)
             {
                 var item = await life.Next().ConfigureAwait(false);
                 try
@@ -331,7 +331,7 @@ public sealed class RuntimeService
                     if (Table()[id].Idle && life.Current?.Closing != true) life.Pull();
                 }
                 catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)
-                    && Table()[id].Close is null)
+                    && !Table()[id].Ended)
                 {
                     await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
                 }
