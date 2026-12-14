@@ -177,6 +177,43 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_caller_can_attach_on_return_whether_the_open_was_allowed_at_once_or_after_an_ask()
+    {
+        using var resume = new ManualResetEventSlim();
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = await Tester(kernel);
+        async Task<Handle> Open(Handle by)
+        {
+            var answer = await by.CallAsync(Verb(Kinds.ConsumerOpen, new { })).WaitAsync(Patience.Token);
+            return kernel.Attach(answer.Made!.Value);
+        }
+
+        var caller = await Open(tester);
+        var held = Open(caller);
+        var ask = await Next(tester);
+        Assert.Equal(Kinds.Ask, ask.Message.Message.Kind);
+        Assert.False(held.IsCompleted);
+
+        // A call without a waiter makes the loop drop its answer's attachment in Waits.Woke.
+        await kernel.Run(tester, new Command.Send(tester.Consumer, Act(tester.Consumer), Call: true));
+        var other = await Next(tester);
+        var stall = new Probe(then: () => resume.Wait(Patience.Token));
+        try
+        {
+            // Queue both answers from the loop so the same batch wakes the caller and then waits inside Woke for the attach.
+            await tester.SendAsync(new Message(null!, "shapeless"), new Probe(then: () =>
+            {
+                _ = tester.Acknowledge(ask.Receipt, Said("once"));
+                _ = tester.Acknowledge(other.Receipt, Answered(), stall);
+            }));
+            await stall.Gone.WaitAsync(Patience.Token);
+            await held;
+        }
+        finally { resume.Set(); }
+    }
+
+    [Fact]
     public async Task A_disposed_handle_does_nothing_its_reads_end_and_it_never_touches_its_successors_take()
     {
         using var store = new SqliteStore(":memory:");
