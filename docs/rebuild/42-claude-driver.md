@@ -192,7 +192,8 @@ Each lands alone.
    - The reader keeps an open tool use until its ask or result shows whether it waited. A permission ask
      proposes a provider tool once, with the ask's input even if the CLI normalised it. Keep the ask's
      `agent_id` and the observation's `parent_tool_use_id` distinct. Their presence must agree on whether the
-     caller is a child. A seen act is proposed beside its result or, if that never comes, before
+     caller is a child. The SDK parses `tool_result` in both user and assistant messages
+     (`message_parser.py:124–131,151–193`). A seen act is proposed beside its result or, if that never comes, before
      the turn ends. Capture can then detect a decided class that ran without asking. Only the MCP call proposes
      a door, using `RunDoor.ReadInput`. Capture must check the call's `_meta["claudecode/toolUseId"]`.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.

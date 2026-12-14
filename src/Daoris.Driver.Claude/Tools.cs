@@ -33,8 +33,6 @@ public sealed partial class Codec
         _ => null
     };
 
-    ActClass Classify(string name) => Known(name) ?? ActClass.Other;
-
     void Observe(JsonElement block, string? parent)
     {
         var id = block.Name("id");
@@ -49,7 +47,8 @@ public sealed partial class Codec
     {
         if (StartsTurn(name)) throw new BrokenLaunch();
         if (input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
-        if (!Turn.Open.TryGetValue(id, out var use)) return new(name, input) { Order = Turn.Open.Count + Turn.Completed.Count };
+        if (!Turn.Open.TryGetValue(id, out var use))
+            return new(name, input, Known(name) ?? ActClass.Other) { Order = Turn.Open.Count + Turn.Completed.Count };
         if (use.Name != name) throw new JsonException();
         return use;
     }
@@ -61,10 +60,9 @@ public sealed partial class Codec
         var use = Match(id, name, input);
         if (use.ChildPermission.HasValue || use.Proposed || use.ObservedInput != null && (use.Parent is null) != (agent is null))
             throw new JsonException();
-        var of = Classify(name);
-        use = use with { Input = input, ChildPermission = agent != null, Proposed = of != ActClass.Door };
+        use = use with { Input = input, ChildPermission = agent != null, Proposed = use.Class != ActClass.Door };
         Turn = Turn with { Open = Turn.Open.SetItem(id, use) };
-        if (use.Proposed) reports.Add(new ActProposed(Act(id), of, null, input.GetRawText()));
+        if (use.Proposed) reports.Add(new ActProposed(Act(id), use.Class, null, input.GetRawText()));
     }
 
     void Door(string id, string door, JsonElement input)
@@ -78,8 +76,7 @@ public sealed partial class Codec
 
     void ReportUnasked(string id, ToolUse use)
     {
-        var of = Classify(use.Name);
-        if (!use.Proposed && of != ActClass.Door) reports.Add(new ActProposed(Act(id), of, null, use.Input.GetRawText()));
+        if (!use.Proposed && use.Class != ActClass.Door) reports.Add(new ActProposed(Act(id), use.Class, null, use.Input.GetRawText()));
     }
 
     void Complete(JsonElement block, string? parent)
@@ -91,9 +88,8 @@ public sealed partial class Codec
         var use = Turn.Open[id];
         if (use.ObservedInput != null && parent != use.Parent || use.ChildPermission is { } child && child != (parent != null))
             throw new JsonException();
-        var of = Classify(use.Name);
         if (use.Refused && error == false) throw new JsonException();
-        if (of != ActClass.Door && !use.Refused)
+        if (use.Class != ActClass.Door && !use.Refused)
         {
             ReportUnasked(id, use);
             var result = block.TryGetProperty("content", out var content) ? content.ValueKind switch

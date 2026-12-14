@@ -303,7 +303,8 @@ public class CodecTests
         ]);
         yield return ("replayed tool output", Running, [
             new(Tool, uses),
-            new(Done, results, new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), write, new ActDone(A, "written")),
+            new(Parser + "186-193", results.Replace("\"user\"", "\"assistant\"").Replace("\"message\":{", "\"message\":{\"model\":\"m\","),
+                new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), write, new ActDone(A, "written")),
             new(Inferred + Done, """{"type":"user","uuid":"again","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"written"}]}}""")
         ]);
         yield return ("synthetic error", Turning, [
