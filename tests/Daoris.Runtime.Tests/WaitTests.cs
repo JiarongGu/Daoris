@@ -10,7 +10,6 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class WaitTests
 {
-    const string Waiting = "session.waiting@1";
     const string Role = "work.ask.reviewer@1", Direct = "work.ask@1", Answered = "session.answered@1";
     const string Settings = """
         {
@@ -346,7 +345,7 @@ public sealed class WaitTests
         builder.Current.Report(new Report.TurnEnded("limited"));
         await again.Until(Rig.Written(TurnEnded, id));
         Assert.Equal(2, again.Record().Count(Rig.Written(Waiting, id)));
-        var change = new Message("session.limit@1", id) { Request = true, Deadline = again.Clock.Now + Rig.Ending };
+        var change = new Message(ChangeLimit, id) { Request = true, Deadline = again.Clock.Now + Rig.Ending };
         Assert.Equal(Refused, (await again.Window.CallAsync(change with { Attrs = Attrs.None.With("onLimit", Value.List()) }).WaitAsync(Patience.Token)).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await again.Window.CallAsync(change with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) }).WaitAsync(Patience.Token)).Reply?.Message.Kind);
         await again.Until(Rig.Became(id, SessionState.Stopped));
@@ -354,18 +353,38 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_reset_already_queued_for_admission_survives_restart_without_another_timer()
+    {
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), builder, reviewer);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        builder.Current.Report(new Report.TurnEnded("limited"));
+        await Park(rig, id);
+        var (busy, _) = await rig.Start("busy", new("second"));
+        await rig.Ran(busy, 1);
+        rig.Clock.Now = rig.Record().Single(Rig.Written(Reset, id)).Message.Due!.Value;
+        await rig.Until(Rig.Became(id, SessionState.Queued));
+        await using var again = await rig.Restart();
+        await again.Until(Rig.Written(Opened, id));
+        Assert.Single(again.Record(), Rig.Written(Reset, id).Invoke);
+        await again.Call(Stop, busy);
+        await again.Ran(id, 2);
+        Assert.Equal(Entry.Reset, builder.Turns.Last().Input.Kind);
+    }
+
+    [Fact]
     public async Task A_limited_question_keeps_its_lease_across_park_and_answers_once_after_the_reset()
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
-        reviewer.Current.Report(new Report.LimitHit(Resets: rig.Clock.Now.AddMinutes(30).AddSeconds(-5)));
+        reviewer.Current.Report(new Report.LimitHit(Resets: rig.Clock.Now.AddMinutes(30)));
         reviewer.Current.Report(new Report.TurnEnded("limited"));
         await rig.Until(m => Rig.Written(TurnEnded, target)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == WorkInterrupted);
         rig.Clock.Now += rig.Park;
         await rig.Until(Rig.Written(RunClosed, target));
         await rig.PastLease(target, Rig.QueueLease);
-        rig.Clock.Now += TimeSpan.FromMinutes(30) - rig.Park - Rig.QueueLease * 1.5;
+        rig.Clock.Now = rig.Record().Single(Rig.Written(Reset, target)).Message.Due!.Value;
         await rig.Ran(target, 3);
         Assert.Equal(Entry.Reset, reviewer.Turns.Last().Input.Kind);
         Checked();

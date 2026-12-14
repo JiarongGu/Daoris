@@ -26,6 +26,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson limited child", "returned", "WaitingOnPerson", "act.outcome:done /")]
     [InlineData("WaitingOnPerson limited asking", "reply", "WaitingOnPerson", "session.answered /")]
     [InlineData("WaitingOnPerson limited", "died", "WaitingOnPerson", "run.closed / close leave")]
+    [InlineData("WaitingOnPerson limited taking", "take withdrawn", "WaitingOnPerson", "session.state / giveback")]
     [InlineData("WaitingOnPerson closing", "park", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson cold waiting", "wake", "Starting", "session.state / admit")]
     [InlineData("WaitingOnPerson", "park", "WaitingOnPerson", "/ close listen")]
@@ -214,11 +215,6 @@ public sealed class MachineTests
                 .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
-        if (words.Contains("limited"))
-        {
-            var work = session! with { State = Working, Turning = true };
-            session = Machine.On(work, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 1, null, "limited"))).After(work);
-        }
         if (words.Contains("child"))
             session = session! with { Open = session.Open.Add(Intent.Act, new(6, Intent with { Door = Session.HelperStart }, "child")) };
         if (happened == "helper started")
@@ -237,7 +233,12 @@ public sealed class MachineTests
             session = Session.Fold(session, new SessionFact.Entered("s", new(4, Entry.Question, "check")));
             if (words.Contains("summary"))
                 session = Session.Fold(session, new SessionFact.RunOpened("s", 1, new("recap"), null, Opening.Cold, Seeding.Native, [], 100, 0) { Summary = new(90, 0, 80, null) });
-            else if (session.Turning) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
+            else if (session.Turning || words.Contains("limited")) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
+        }
+        if (words.Contains("limited"))
+        {
+            var work = session! with { State = Working, Turning = true };
+            session = Machine.On(work, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 1, null, "limited"))).After(work);
         }
         if (words.Contains("serves")) session = Session.Fold(session, new SessionFact.Opened("s", 1, "builder", new(), null, 7, true));
         if (words.Contains("said"))
@@ -307,6 +308,7 @@ public sealed class MachineTests
                 ? new(words.Contains("small-window") ? 1 : 100, Seeding.Native, 80, 1, 10) : null);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
+        if (words.Contains("limited") && happened == "take withdrawn") Assert.Null(after!.TakenQuestion);
         if (words.Contains("taking") && happened == "died")
             Assert.Contains(new Do.Open(), Machine.On(after, null, new Input.Admission(after!.Attempt, true)).Then);
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")

@@ -18,6 +18,10 @@ public sealed class SessionTests
     [InlineData("opened run turn intent done reopened", "result=")]
     [InlineData("opened run turn stream", "turning=True entries=0")]
     [InlineData("opened run turn ended", "turning=False")]
+    [InlineData("opened run turn hit", "limit=day/large/0")]
+    [InlineData("opened run turn hit hit limited gone reopened", "limit=day/large/1")]
+    [InlineData("opened run turn hit limited next other limited", "limit=day/small/1")]
+    [InlineData("opened run turn hit limited next ended", "limit=")]
     [InlineData("opened run turn working failed", "state=Failed why=fell")]
     [InlineData("unprepared failed", "state=Failed why=fell result=")]
     [InlineData("opened entry said message", "waiting=2,4")]
@@ -44,7 +48,9 @@ public sealed class SessionTests
             "said" => new SessionFact.Entered("s", new Entry(3, Entry.Message, "and test it"), Turn: 1),
             "missed" => new SessionFact.Deferred("s", 3),
             "message" => new SessionFact.Entered("s", new Entry(4, Entry.Message, "and land it")),
-            "run" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
+            "run" => new SessionFact.RunOpened("s", 1, new Cast("p", Account: "day"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
+            "hit" or "other" => new SessionFact.Limited("s", 1, null, null, word == "hit" ? "large" : "small"),
+            "limited" => new SessionFact.TurnEnded("s", 1, 1, null, "limited"),
             "turn" => new SessionFact.TurnStarted("s", 1, 1, 2),
             "ran" => new SessionFact.TurnRan("s", 1, 1, new("p", null, null, null)),
             "lost" => new SessionFact.TurnEnded("s", 1, 1, new("p", null, null, null), "cut"),
@@ -68,6 +74,7 @@ public sealed class SessionTests
         Assert.Equal(kept.Split(' '), keys.Select(k => $"{k}=" + k switch
         {
             "role" => session.Role,
+            "limit" => session.Limit is { } l ? $"{l.Account}/{l.Family}/{l.Attempts}" : "",
             "place" => session.Place.Workspace,
             "asked" => session.Asked?.Provider,
             "state" => session.State.ToString(),
