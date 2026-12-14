@@ -171,8 +171,8 @@ sealed class Findings
             && reply.Response?["response"]?["behavior"]?.ToString() == (step.Allow ? "allow" : "deny");
         var seen = appeared.TryGetValue(step.Target!, out var after);
         if (seen && act != null) effects.Add(new(after, act.Act));
-        var ok = waited && (step.Allow ? seen && after > reply!.Index && after <= result!.Index && done != null && !error && trial.Verified
-            : !seen && done == null && error);
+        var ok = waited && trial.Verified && (step.Allow ? seen && after > reply!.Index && after <= result!.Index && done != null && !error
+            : done == null && error);
         Check(ok, $"turn {n} {step.Tool} use/ask/answer/result lines {use?.Index + 1}/{ask?.Index + 1}/{reply?.Index + 1}/{result?.Index + 1}, "
             + (step.Allow ? "waited, wrote expected contents before result" : "waited, denial left target untouched through exit"));
         if (ok && step.Allow) allowed.Add(step.Tool);

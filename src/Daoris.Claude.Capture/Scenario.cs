@@ -51,6 +51,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     readonly List<Line> lines = [];
     readonly List<Trial> trials = [];
     readonly Dictionary<string, int> appeared = [];
+    readonly Dictionary<string, int> missed = [];
     readonly string[] targets = [.. Enumerable.Range(1, 4).Select(n => Step.For(n, "Bash").Target!)];
     string shell = "Bash";
     public string? Mark { get; private set; }
@@ -65,15 +66,27 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         lock (gate) trials[^1].Permission ??= (request, tool, lines.Count - 1);
     }
 
+    static bool ObservationFailed(Exception error) => error is TimeoutException or IOException or UnauthorizedAccessException;
+
     void Append(Side side, string wire)
     {
         lock (gate)
         {
             if (files != null)
                 foreach (var target in targets)
-                    if (!appeared.ContainsKey(target) && files.StatAsync(FilePath.Parse(folder) / target).AsTask()
-                        .WaitAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult() != null)
-                        appeared.Add(target, lines.Count);
+                {
+                    if (appeared.ContainsKey(target)) continue;
+                    try
+                    {
+                        if (files.StatAsync(FilePath.Parse(folder) / target).AsTask()
+                            .WaitAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult() != null)
+                            appeared.Add(target, lines.Count);
+                    }
+                    catch (Exception e) when (ObservationFailed(e))
+                    {
+                        missed.TryAdd(target, lines.Count + 1);
+                    }
+                }
             lines.Add(new(side, wire, $"capture run {number} line {lines.Count + 1}"));
         }
     }
@@ -161,12 +174,29 @@ sealed class Scenario(int number, string home, string folder, string model, Time
 
     public async Task<Recording> Evaluate(string[] args, Findings findings, CancellationToken ct)
     {
-        foreach (var trial in trials.Where(t => t.Step.Allow && appeared.ContainsKey(t.Step.Target!)))
+        foreach (var (name, line) in missed)
+            findings.Check(false, $"run {number} missed file observation for {name} at line {line}");
+        foreach (var trial in trials.Where(t => t.Step.Number <= 4))
         {
-            var target = FilePath.Parse(folder) / trial.Step.Target!;
-            if (await files!.StatAsync(target) is not { Kind: EntryKind.File, Length: <= 128 }) continue;
-            using var reader = new StreamReader(files.OpenRead(target));
-            trial.Verified = (await reader.ReadToEndAsync(ct)).Trim() == "amber";
+            var name = trial.Step.Target!;
+            if (missed.ContainsKey(name)) continue;
+            if (!trial.Step.Allow)
+            {
+                trial.Verified = !appeared.ContainsKey(name);
+                continue;
+            }
+            if (!appeared.ContainsKey(name)) continue;
+            var target = FilePath.Parse(folder) / name;
+            try
+            {
+                if (await files!.StatAsync(target).AsTask().WaitAsync(ct) is not { Kind: EntryKind.File, Length: <= 128 }) continue;
+                using var reader = new StreamReader(files.OpenRead(target));
+                trial.Verified = (await reader.ReadToEndAsync(ct)).Trim() == "amber";
+            }
+            catch (Exception e) when (ObservationFailed(e))
+            {
+                findings.Check(false, $"run {number} could not verify {name}");
+            }
         }
         return findings.Examine(number, args, lines, trials, AllReports, appeared, folder);
     }

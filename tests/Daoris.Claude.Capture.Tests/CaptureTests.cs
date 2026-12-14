@@ -35,11 +35,11 @@ public sealed class CaptureTests : IDisposable
 
     public void Dispose() => Directory.Delete(root, true);
 
-    async Task<CaptureSet> Run()
+    async Task<CaptureSet> Run(IFiles? storage = null)
     {
         var processes = new FakeProcesses(files);
         processes.Register("claude", Claude);
-        return await Capture.Run(root, home, "requested", files, processes, ct, TimeSpan.Zero, dedicatedHome: dedicatedHome).WaitAsync(ct);
+        return await Capture.Run(root, home, "requested", storage ?? files, processes, ct, TimeSpan.Zero, dedicatedHome: dedicatedHome).WaitAsync(ct);
     }
 
     [Fact]
@@ -292,10 +292,49 @@ public sealed class CaptureTests : IDisposable
     }
 
     [Fact]
+    public async Task A_missed_stat_cannot_break_the_reader_or_prove_a_refusal()
+    {
+        var result = await Run(new Miss(files, stat: true));
+        var tape = result.Runs[0];
+        Assert.Equal(5, tape.Lines.Count(l => l.Side == Side.In && Type(l) == "user"));
+        Assert.Contains(result.Report, line => line.StartsWith("FAIL") && line.Contains("denied.txt") && line.Contains("line"));
+        Assert.DoesNotContain("write held", result.Report);
+        await Play(tape, ct);
+    }
+
+    [Fact]
+    public async Task Unreadable_contents_leave_a_recording_without_a_verified_write()
+    {
+        var result = await Run(new Miss(files, stat: false));
+        Assert.Contains(result.Report, line => line.StartsWith("FAIL") && line.Contains("turn 1 Write"));
+        Assert.DoesNotContain("write held", result.Report);
+    }
+
+    sealed class Miss(IFiles inner, bool stat) : IFiles
+    {
+        bool missed;
+        public ValueTask<Daoris.Hal.Entry?> StatAsync(FilePath path)
+        {
+            if (!stat || missed || path.Name != "denied.txt") return inner.StatAsync(path);
+            missed = true;
+            throw new TimeoutException();
+        }
+        public Stream OpenRead(FilePath path) => !stat && path.Name == "written.txt"
+            ? throw new FileFault(FileFaultKind.Denied, path, Private) : inner.OpenRead(path);
+        public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct) => inner.ReadAsync(path, ct);
+        public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> bytes, CancellationToken ct) => inner.WriteWholeAsync(path, bytes, ct);
+        public IAsyncEnumerable<Daoris.Hal.Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
+        public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
+        public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
+        public ValueTask DeleteAsync(FilePath path, bool tree, CancellationToken ct) => inner.DeleteAsync(path, tree, ct);
+        public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
+    }
+
+    [Fact]
     public async Task A_remaining_private_term_names_the_field_without_writing_either_run_or_printing_the_value()
     {
         defect = "leak";
-        var error = await Assert.ThrowsAsync<InvalidDataException>(Run);
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => Run());
         Assert.Contains("request_id", error.Message);
         Assert.DoesNotContain(Private, error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.False(await files.StatAsync(Output) != null && await files.ListAsync(Output).AnyAsync(ct));

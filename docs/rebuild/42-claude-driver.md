@@ -324,7 +324,9 @@ Observe stdin at the driver's write and both output streams at its line reader. 
 decoded permission request by tool use id and exact tool name, and keep its line for the report. Hold an ask for
 400 ms before replying. Check the targets at line boundaries and at exit. Record the first
 observation beside the tape, including an effect before permission or after refusal. Verify the
-allowed files' contents after exit. A refusal reason counts only in the assistant's text after
+allowed files' contents after exit. Record the first missed observation per target with its line.
+A timeout or unreadable file leaves the probe unverified while the reader continues.
+A refusal reason counts only in the assistant's text after
 the denial result. For Read the observation is the returned contents, for the door the answer
 sent. Only an allow and a refusal
 that both held for **every** tool of a class in the inventory establish that class. List untested
