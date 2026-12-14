@@ -78,11 +78,12 @@ public sealed partial class Codec
                 }
                 if (control == Control.ContextUsage) FillWindow(body, "totalTokens", "maxTokens");
                 if (control == Control.Interrupt && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("still_queued", out var queued)
-                    && queued.EnumerateArray().Any(id => id.Identifier() != state.Turn?.InputUuid)) throw new BrokenLaunch();
+                    && queued.EnumerateArray().Any(item => item.Identifier() != (state.Interrupts.GetValueOrDefault(id) ?? state.Turn?.InputUuid)))
+                    throw new BrokenLaunch();
                 reply = new(id, response, null);
                 break;
             default: throw new JsonException();
         }
-        state = state with { Awaiting = state.Awaiting.Remove(id) };
+        state = state with { Awaiting = state.Awaiting.Remove(id), Interrupts = state.Interrupts.Remove(id) };
     }
 }

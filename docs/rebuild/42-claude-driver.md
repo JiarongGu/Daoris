@@ -119,7 +119,8 @@ without `cancel_queued` (`query.py:1098–1101`). Wait for the result. The
 [receipt](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
 can list the turn's own input in `still_queued` before the first turn starts. The CLI latches the
 interrupt and starts that turn aborted, with a result. A later queued send can still run. A crash
-can put the error result before the receipt (`sdk.d.ts:5404–5423`). A foreign UUID there proves
+can put the error result before the receipt (`sdk.d.ts:5404–5423`). Keep the interrupted input UUID
+with the request until its receipt, even across a turn boundary. A foreign UUID there proves
 a broken launch. The SDK's idle exit without a result is between turns with no prompt outstanding
 (`client.py:747–753`).
 
@@ -131,6 +132,14 @@ a refusal, through the server. The service behind the door does the work. In 6c 
 `mcp__daoris__*` to answer a door's own `can_use_tool`. Only the MCP call asks Daoris for the act.
 For `notifications/initialized` and `notifications/cancelled`, acknowledge the enclosing control
 request with an empty MCP result and no JSON-RPC id (`query.py:976–980`).
+
+The writers beside `Codec.Read` take their ids and data from the run and return one JSON line.
+`initialize` has null hooks. A permission success carries `behavior` and the ask's `updatedInput`
+or the denial's `message`. A control error answers an invalid request. For MCP keep the outer request
+id and the inner string or number id separate. Offer [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
+with just the tools capability. Answer ping with an empty result, list with the offered schemas, and
+a call with one text block and `isError` for a refusal. An unsupported method or bad parameters
+with an id get a JSON-RPC error in `mcp_response`. These MCP exchanges are inferred until capture.
 
 ## The recordings and the contract
 Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,

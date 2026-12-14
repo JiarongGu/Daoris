@@ -24,6 +24,7 @@ public sealed record Protocol(int Run, string SessionId)
     public TurnState? Turn { get; init; }
     public ImmutableSortedDictionary<string, RunDoor> Doors { get; init; } = ImmutableSortedDictionary<string, RunDoor>.Empty;
     public ImmutableDictionary<string, Control> Awaiting { get; init; } = ImmutableDictionary<string, Control>.Empty;
+    internal ImmutableDictionary<string, string> Interrupts { get; init; } = ImmutableDictionary<string, string>.Empty;
     public ImmutableDictionary<string, Request> Pending { get; init; } = ImmutableDictionary<string, Request>.Empty;
     internal JsonElement? LastResult { get; init; }
     internal bool Ended { get; init; }
