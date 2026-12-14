@@ -77,6 +77,20 @@ public sealed class VerbTests
         return (id, pending);
     }
 
+    [Fact]
+    public async Task A_seen_act_can_finish_while_a_stop_awaits_the_interrupt()
+    {
+        await using var rig = await Rig.Open(drivers: deaf);
+        var (id, stopping) = await Holding(rig, Stop);
+        var act = new ActId(1, 1, "seen");
+        deaf.Current.Report(new Report.ActProposed(act, ActClass.Other, null, "inspect"));
+        deaf.Current.Report(new Report.ActDone(act, "read"));
+        deaf.Current.Report(new Report.TurnEnded("interrupted"));
+
+        Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
+        Assert.Single(rig.Record(), Rig.Written(ActOutcome, id).Invoke);
+    }
+
     [Theory]
     [InlineData(Stop, CarriedOut)]
     [InlineData(Interrupt, Refused)]
