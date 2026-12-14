@@ -128,6 +128,7 @@ public sealed partial class Codec
                 if (state.Turn is null) throw new BrokenLaunch();
                 frame.Name("session_id");
                 var tools = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier()).ToArray();
+                if (tools.Any(StartsTurn)) throw new BrokenLaunch();
                 if (tools.Any(name => Known(name) is null)
                     || state.Doors.Keys.Any(door => !tools.Contains(DoorPrefix + door))) throw new JsonException();
                 break;

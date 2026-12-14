@@ -50,13 +50,36 @@ The session's consumer asks Hal through `IMachine`. Run `claude -p` in the place
   `CLAUDE.md` or settings file was read.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
 - Exactly Hal's environment plus the givens, including `CLAUDE_CONFIG_DIR` for the account's dedicated home.
-- In 6c set [`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`](https://code.claude.com/docs/en/env-vars).
-  Bash, PowerShell and subagents lose background runs, as do forked skills. Timed-out commands stop.
-  Long MCP calls and subagents stay in the foreground. Two exceptions remain. Remove Monitor with
-  [`--disallowedTools Monitor`](https://code.claude.com/docs/en/cli-reference#cli-flags).
-  Set [`CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND=1`](https://code.claude.com/docs/en/mcp#what-a-call-needs-to-become-an-mcp-task)
-  and offer only the Daoris SDK server, with no task capability. Turn off background sessions separately
-  with `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` and scheduled prompts with `CLAUDE_CODE_DISABLE_CRON=1`.
+- Set [`client_composed:true`](https://code.claude.com/docs/en/agent-sdk/typescript#sdkusermessage)
+  on every user frame so initial slashes stay text (`sdk.d.ts:7520–7523`). Choose no main agent
+  with its own [`initialPrompt`](https://code.claude.com/docs/en/agent-sdk/typescript#agentdefinition).
+  Pass no channel or remote control flags.
+
+### Keep the runtime the only source of turns
+In 6c set these [environment variables](https://code.claude.com/docs/en/env-vars) and inline settings.
+Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger` and `Workflow` with
+[`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags).
+
+- Set `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for Bash, PowerShell, subagents and forked skills.
+  Leave `CLAUDE_AUTO_BACKGROUND_TASKS` unset and set `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` for
+  background sessions. [Monitor](https://code.claude.com/docs/en/tools-reference#monitor-tool)
+  runs separately and can wake the agent for each event.
+- Set [`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0`](https://code.claude.com/docs/en/mcp#automatic-backgrounding-of-long-tool-calls).
+  Offer only the Daoris SDK server, without task capability. [Stream-json MCP tasks](https://code.claude.com/docs/en/mcp#what-a-call-needs-to-become-an-mcp-task)
+  also need automatic backgrounding enabled. The environment reference scopes
+  `CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND` to interactive terminals.
+- Set [`CLAUDE_CODE_DISABLE_CRON=1`](https://code.claude.com/docs/en/scheduled-tasks#disable-scheduled-tasks)
+  to stop existing schedules, `CronCreate` and `/loop`. `ScheduleWakeup` reschedules a loop.
+  [`RemoteTrigger`](https://code.claude.com/docs/en/tools-reference) can start a separate cloud task.
+  Set [`CLAUDE_CODE_DISABLE_WORKFLOWS=1`](https://code.claude.com/docs/en/workflows#turn-workflows-off).
+- Set [`crossSessionInbound: "refuse"`](https://code.claude.com/docs/en/cross-session-messaging#non-interactive-sessions).
+  Even `-p` can receive messages from another session. Use no [channels](https://code.claude.com/docs/en/channels).
+- Empty setting sources alone leave managed and plugin hooks possible. Supply no plugins or SDK
+  hooks. Set [`disableAllHooks: true`](https://code.claude.com/docs/en/hooks#disable-or-remove-hooks)
+  to keep out `SessionStart.initialUserMessage`, `asyncRewake` and the
+  [`/goal` evaluator](https://code.claude.com/docs/en/goal#requirements). Exclude `SetGoal` as well.
+  Resume no transcript with an active goal. Inline settings cannot silence managed hooks. If policy
+  still supplies prompts or wakeups, the launch is broken.
 - Set [`CLAUDE_CODE_RESUME_INTERRUPTED_TURN=0`](https://code.claude.com/docs/en/env-vars). A
   [deferred tool call](https://code.claude.com/docs/en/hooks#defer-a-tool-call-for-later) can also run
   on resume without a new prompt. Load no `PreToolUse` hook that defers and resume only Daoris's
@@ -159,7 +182,9 @@ Each lands alone.
      Initialization and EOF are facts on the read. At EOF report any unasked acts in order before
      handing the run its EOF fact. Preserve the mark and requests for close. In 6c and 6f the run combines these facts with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.
-   - The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
+   - A tool excluded above because it starts turns, in init, an ask or a use, proves a broken launch.
+     Check the legacy spelling `ProposeGoal` for `SetGoal` too (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`).
+     The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
      The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known
      even in `other`. Match Daoris tools to the offered doors. An unknown name or missing door
      makes the whole init line `Malformed`. Server-side blocks need

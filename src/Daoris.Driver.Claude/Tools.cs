@@ -8,23 +8,26 @@ public sealed partial class Codec
 {
     const string DoorPrefix = "mcp__daoris__";
 
+    static bool StartsTurn(string name) => name is "Monitor" or "CronCreate" or "ScheduleWakeup" or "SetGoal"
+        or "ProposeGoal" or "RemoteTrigger" or "Workflow";
+
     ActClass? Known(string name) => name switch
     {
         "Write" or "Edit" or "NotebookEdit" => ActClass.Write,
-        "Bash" or "PowerShell" or "Monitor" => ActClass.Run,
+        "Bash" or "PowerShell" => ActClass.Run,
         "Read" or "Glob" or "Grep" => ActClass.Read,
         "WebFetch" or "WebSearch" => ActClass.Fetch,
         "Agent" or "Task" => ActClass.Helper,
-        "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronCreate" or "CronDelete" or "CronList"
+        "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList"
             or "EndConversation" or "EnterPlanMode" or "EnterWorktree" or "ExitPlanMode" or "ExitWorktree"
             or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "OfferChromeSetup" or "Projects"
             or "propose_skills" or "PushNotification" or "ReadMcpResourceDirTool" or "ReadMcpResourceTool"
-            or "ReadNotifications" or "RemoteTrigger" or "ReportFindings" or "ScheduleWakeup" or "SendFeedback"
-            or "SendMessage" or "SendUserFile" or "SendUserMessage" or "SetGoal" or "ShareOnboardingGuide"
+            or "ReadNotifications" or "ReportFindings" or "SendFeedback"
+            or "SendMessage" or "SendUserFile" or "SendUserMessage" or "ShareOnboardingGuide"
             or "ShowOnboardingRolePicker" or "Skill" or "SubagentHandback" or "TaskCreate" or "TaskGet"
             or "TaskList" or "TaskStop" or "TaskUpdate" or "TodoWrite" or "ToolSearch" or "WaitForMcpServers"
-            or "Workflow" or "KillShell" or "KillBash" or "ListPeers" or "Brief" or "ListMcpResources"
-            or "ReadMcpResource" or "ReadMcpResourceDir" or "ProposeGoal" => ActClass.Other,
+            or "KillShell" or "KillBash" or "ListPeers" or "Brief" or "ListMcpResources"
+            or "ReadMcpResource" or "ReadMcpResourceDir" => ActClass.Other,
         _ when name.StartsWith(DoorPrefix, StringComparison.Ordinal) && state.Doors.ContainsKey(name[DoorPrefix.Length..])
             => ActClass.Door,
         _ => null
@@ -44,6 +47,7 @@ public sealed partial class Codec
 
     ToolUse Match(string id, string name, JsonElement input)
     {
+        if (StartsTurn(name)) throw new BrokenLaunch();
         if (input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
         if (!Turn.Open.TryGetValue(id, out var use)) return new(name, input) { Order = Turn.Open.Count + Turn.Completed.Count };
         if (use.Name != name) throw new JsonException();
