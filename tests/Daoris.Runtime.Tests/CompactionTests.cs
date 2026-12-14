@@ -36,9 +36,10 @@ public sealed class CompactionTests
     [Theory]
     [InlineData(Rig.Provider, "day", "/day", null)]
     [InlineData("second", "night", null, "/night")]
+    [InlineData("second", "night", null, "/night", true)]
     [InlineData(null, "spare", null, null)]
     public async Task A_summary_uses_its_providers_home_and_records_the_account_or_refuses_a_different_pin(
-        string? provider, string account, string? work, string? other)
+        string? provider, string account, string? work, string? other, bool spent = false)
     {
         var driver = Held();
         var second = new Scripted("second", new TaskCompletionSource().Task);
@@ -47,7 +48,21 @@ public sealed class CompactionTests
             { "version": 1, "accounts": {{Rig.Accounts}}, "defaults": { "compaction": { "threshold": 60, "retain": 1 {{cast}} } } }
             """;
         var policy = provider is null ? Budget with { CompactionCast = new(Rig.Provider, Account: account) } : Budget;
+        if (spent)
+        {
+            var configured = JsonNode.Parse(settings)!;
+            configured["accounts"]!["second"]![0]!["enabled"] = true;
+            configured["defaults"]!["onLimit"] = new JsonArray("stop");
+            settings = configured.ToJsonString();
+        }
         await using var rig = await Rig.Open(settings, policy, driver, second);
+        if (spent)
+        {
+            var (otherId, _) = await rig.Start("other", new("second"));
+            await rig.Ran(otherId, 1);
+            second.Current.Report(new Report.TurnEnded("limited"));
+            await rig.Until(Rig.Became(otherId, SessionState.Stopped));
+        }
         var id = await Begin(rig);
         driver.Current.Report(new Report.Text("old", 240));
         await Queue(rig, id, driver, "second");

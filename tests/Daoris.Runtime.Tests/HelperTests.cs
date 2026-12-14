@@ -82,18 +82,21 @@ public sealed class HelperTests
         Assert.Equal(account, Rig.Body(rig.Record().Single(Rig.Written(RunOpened, helper)))["cast"]!["account"]?.GetValue<string>());
     }
 
-    [Fact]
-    public async Task A_helper_moves_without_leaving_its_parent_or_changing_its_parents_account()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("day")]
+    public async Task A_helper_respects_its_pin_or_moves_without_changing_its_parents_account(string? pin)
     {
         var settings = JsonNode.Parse(Settings)!;
         settings["accounts"] = JsonNode.Parse(Rig.Accounts);
         await using var rig = await Rig.Open(settings.ToJsonString(), drivers: parent);
         var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent, Rig.Provider);
+        var helper = await Spawn(rig, id, parent, Rig.Provider, pin);
         await rig.Ran(helper, 1);
         parent.Current.Report(new Report.TurnEnded("limited"));
-        var decision = (await rig.Until(m => m.Message.Subject == helper && m.Message.Kind is "session.moved@1" or Waiting or Closed))[^1];
-        Assert.Equal("session.moved@1", decision.Message.Kind);
+        var decision = (await rig.Until(m => m.Message.Subject == helper && m.Message.Kind is Moved or Waiting or Closed))[^1];
+        Assert.Equal(pin is null ? Moved : Waiting, decision.Message.Kind);
+        if (pin is not null) return;
         await rig.Ran(helper, 2);
         var consumers = rig.Store.Load().Consumers;
         var owner = consumers.Single(c => c.Attrs["session"] == Value.Of(id));
