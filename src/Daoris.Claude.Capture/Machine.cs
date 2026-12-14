@@ -34,15 +34,13 @@ class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
 
     public virtual async Task<int> EndedAsync(string name, CancellationToken ct) => (await tree!.Exited.WaitAsync(ct)).Code;
 
-    public virtual Task<CallResult> StopAsync(string name, CancellationToken ct)
-    {
-        tree!.RequestStop();
-        return Task.FromResult(new CallResult(null));
-    }
+    public virtual Task<CallResult> StopAsync(string name, CancellationToken ct) => Signal(tree!.RequestStop);
 
-    public virtual Task<CallResult> KillAsync(string name, CancellationToken ct)
+    public virtual Task<CallResult> KillAsync(string name, CancellationToken ct) => Signal(tree!.Kill);
+
+    static Task<CallResult> Signal(Action send)
     {
-        tree!.Kill();
+        send();
         return Task.FromResult(new CallResult(null));
     }
 
