@@ -21,6 +21,11 @@ public sealed record AccountUsage
     internal AccountUsage Limited(string? model, string? family, Reset reset) => family is null
         ? this with { Limit = reset }
         : this with { Families = Families.SetItem(family, reset), Models = model is null ? Models : Models.SetItem(model, family) };
+
+    internal AccountUsage Clear(string? model) => this with
+    {
+        Limit = null, Families = model is null ? Families : Families.Remove(Models.GetValueOrDefault(model, model)),
+    };
 }
 
 public sealed partial class RuntimeService
@@ -34,9 +39,14 @@ public sealed partial class RuntimeService
 
     void Measure(Session? before, Session session, SessionFact fact)
     {
-        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded { Reason: "limited" })) return;
+        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded)) return;
         if (session.Runs.LastOrDefault() is not { } run) return;
-        var key = (run.Provider, fact is SessionFact.TurnEnded ? session.Limit?.Account : run.Cast.Account);
+        var key = (run.Provider, fact is SessionFact.TurnEnded ? session.Limit?.Account ?? run.Cast.Account : run.Cast.Account);
+        if (fact is SessionFact.TurnEnded { Reason: not "limited" })
+        {
+            if (accounts.TryGetValue(key, out var prior)) accounts = accounts.SetItem(key, prior.Clear(run.Cast.Model));
+            return;
+        }
         var account = accounts.GetValueOrDefault(key) ?? new AccountUsage();
         switch (fact)
         {

@@ -134,8 +134,11 @@ public sealed class WaitTests
         Assert.Single(active.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About == Consumer(active, id));
     }
 
-    [Fact]
-    public async Task Usage_replays_turn_totals_by_launch_account_and_a_named_limit_only_spends_its_family()
+    [Theory]
+    [InlineData("large", "asked", true)]
+    [InlineData("large", null, false)]
+    [InlineData(null, "asked", false)]
+    public async Task Usage_replays_turn_totals_and_a_normal_end_clears_only_matching_limits(string? family, string? model, bool stillLimited)
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var (id, _) = await rig.Start("build");
@@ -143,13 +146,13 @@ public sealed class WaitTests
         builder.Current.Report(new Report.Usage(4, 1));
         builder.Current.Report(new Report.Usage(12, 3));
         var until = rig.Clock.Now.AddHours(1);
-        Limit(builder, until, "large");
+        Limit(builder, until, family);
         await Decision(rig, id, Moved);
         await rig.Ran(id, 2);
         builder.Current.Report(new Report.Usage(5, 2));
         builder.Current.Report(new Report.TurnEnded("yielded"));
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        var (other, _) = await rig.Start("other", new(Rig.Provider, "asked"));
+        var (other, _) = await rig.Start("other", new(Rig.Provider, model));
         await rig.Ran(other, 1);
         Assert.Equal("day", builder.Starts.Last().Cast.Account);
         builder.Current.Report(new Report.Usage(9, 4));
@@ -161,7 +164,8 @@ public sealed class WaitTests
         Assert.Equal(new Report.Usage(21, 7), day.Totals);
         Assert.Equal(new Report.Usage(5, 2), accounts[(Rig.Provider, "spare")].Totals);
         Assert.Null(day.LimitedUntil);
-        Assert.Equal(until, day.Families["large"].Until);
+        if (stillLimited) Assert.Equal(until, day.Families["large"].Until);
+        else Assert.Empty(day.Families);
     }
 
     [Fact]
