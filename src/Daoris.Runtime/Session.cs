@@ -41,7 +41,7 @@ public sealed record Session(string Id)
     public SessionFact.Waiting? Wait { get; init; }
     internal SessionFact.Moved? Moving { get; init; }
     internal (Cast Cast, bool Pinned)? Selected => Moving is { } move ? (move.To, move.Pinned)
-        : Wait is not null && Runs.LastOrDefault(r => r.Summary is null) is { } work ? (work.Cast, work.Pinned) : null;
+        : (Wait is not null || Parent is not null) && Runs.LastOrDefault(r => r.Summary is null) is { } work ? (work.Cast, work.Pinned) : null;
     SessionFact.Limited? Reported { get; init; }
     internal Limit? LastLimit { get; init; }
     internal DateTimeOffset LimitedAt { get; private init; }
