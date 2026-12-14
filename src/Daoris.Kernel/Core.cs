@@ -713,6 +713,8 @@ public static partial class Core
         var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1,
             now + (group?.Lease ?? s.Lease), Started: group?.StartAtCommit != true);
         if (open is { Taken: false }) Mark(s, x, open with { Taken = true }, now, take.Started ? "started" : "taken");
+        else if (open is not null && take.Started && !s.Takes.Values.Any(t => t.Seq == take.Seq && t.Started))
+            Fact(x, take.Seq, now, "started", Verdict.Admitted);
         s.Takes = s.Takes.SetItem(take.Receipt, take);
         x.Taken.Add(take);
         return take;

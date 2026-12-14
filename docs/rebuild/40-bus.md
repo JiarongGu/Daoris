@@ -244,8 +244,10 @@ for the patrolling agents to come.
   Ordinary commands share a transaction by batch. A unit has one transaction for all its members. The gate
   runs over rules in memory, indexed by kind; the kind is matched once against each group's kinds, and each group that
   reads it is woken once. A message is one row, however many groups read it.
-- **A take** writes the take and the cursor, marking a request taken. A separate start updates that
-  receipt's row and records `started` for a request. **An acknowledgement** removes the take.
+- **A take** writes the take and the cursor. The first take of a request records `started` if work
+  starts at take, otherwise `taken`. A group that starts at take also records `started` when it joins
+  only unstarted takes. A separate start updates its receipt's row and records `started` for a request.
+  **An acknowledgement** removes the take.
   With an answer it adds the answer, its decision and the request's end. What is
   about one consumer keeps its take in memory. Settling that take alone without an answer writes nothing.
 - An act answered (a stat) is six message and decision rows, as note 38 measured, in three commits (the request,

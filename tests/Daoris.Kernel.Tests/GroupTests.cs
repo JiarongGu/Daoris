@@ -132,6 +132,21 @@ public sealed class GroupTests
         }
     }
 
+    [Fact]
+    public void A_group_that_starts_at_take_records_the_start_even_if_another_group_took_the_request_first()
+    {
+        var b = new Bench();
+        var other = b.Start();
+        b.Group("reviewers", ["work.*"], startAtCommit: true);
+        b.Group("auditors", ["work.*"]);
+        b.Join("reviewers", b.Tester);
+        b.Join("auditors", other);
+        var request = b.Send(b.Tester, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5))).Seq;
+        b.Take(b.Tester, request);
+        b.Take(other, request);
+        Assert.Equal(["allowed", "taken", "started"], b.All.Decisions.Where(d => d.Seq == request).Select(d => d.Outcome));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
