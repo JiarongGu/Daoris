@@ -11,11 +11,12 @@ public sealed partial class RuntimeService
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true).ConfigureAwait(false);
         const string watch = "runtime.facts";
         var verbs = new List<Stored>();
-        var through = await handle.DeclareAndJoinAsync(watch, [.. SessionFact.Watched, Stop, Interrupt, Resume], fromStart: true).ConfigureAwait(false);
+        string[] recoverable = [Stop, Interrupt, Resume, ChangeLimit];
+        var through = await handle.DeclareAndJoinAsync(watch, [.. SessionFact.Watched, .. recoverable], fromStart: true).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
         {
             var m = read.Message.Message;
-            if (m.Kind is not (Stop or Interrupt or Resume)) Fold(SessionFact.Read(m), read.Message.Seq);
+            if (!recoverable.Contains(m.Kind)) Fold(SessionFact.Read(m), read.Message.Seq);
             else if (m.Request && m.Key is not null) verbs.Add(read.Message);
         }
         await LeaveAsync(watch).ConfigureAwait(false);
@@ -64,7 +65,7 @@ public static partial class Machine
 {
     static string ParentFailure(Parent parent) => $"parent session {parent.Session} ended or stopped";
 
-    internal static Message Recovered(Session s, Message verb) => verb.Kind == RuntimeService.Stop && s.State == Stopped
+    internal static Message Recovered(Session s, Message verb) => verb.Kind is RuntimeService.Stop or RuntimeService.ChangeLimit && s.State == Stopped
         ? new(RuntimeService.CarriedOut, s.Id) : RuntimeService.Refusal(verb, "the runtime stopped before completing it");
 
     /// <summary>A lost run has no driver to call and no consumer to release.</summary>

@@ -385,9 +385,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
   - The [bus](40-bus.md#requests-answers-and-notices) keeps admitted keyed requests across
     replacement of their makers (D26).
-  - Replay also sees open keyed stops, interrupts and resumes. After recovering the sessions
+  - Replay also sees open keyed stops, limit changes, interrupts and resumes. After recovering the sessions
     and their helper outcomes, the runtime claims its own held takes on those verbs. It answers
-    a recorded stop as done. An interrupt or resume without a committed outcome is refused
+    a recorded stop as done, including a stop from a limit change. An interrupt or resume without a committed outcome is refused
     because its run or preparation was lost. Unstarted verbs stay in the ordinary queue.
   - The runtime writes `run.closed` with reason `lost` for each resident session without calling Hal.
     Any running turn first gets the same partial entry and `turn.ended` cut as on a provider death, even during a stop.
