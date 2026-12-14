@@ -204,11 +204,13 @@ public sealed class RunTests : IRunSink
         Finished(machine);
     }
 
-    [Fact]
-    public async Task A_silent_handshake_ends_on_the_driver_clock()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Mark)]
+    public async Task A_silent_handshake_ends_on_the_driver_clock_without_refusing_the_mark(string? mark)
     {
-        var machine = new Replay(Tape(Initialize));
-        var opening = Driver.Open(Start, this, machine, ct);
+        var machine = new Replay(Tape(Initialize)) { Transcript = $"/account/projects/-work/{Mark}.jsonl" };
+        var opening = Driver.Open(Start with { Mark = mark }, this, machine, ct);
         await machine.Launched.WaitAsync(ct);
         var due = clock.Now.AddMinutes(1);
         await clock.UntilWaiting(due, ct);

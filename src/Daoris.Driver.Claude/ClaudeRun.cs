@@ -134,7 +134,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         }
         if (read.EndOfStream || read.ControlError != null)
         {
-            refused = !ready && warm;
+            refused = !Closing && !ready && warm;
             Close(read.ControlError ?? writeFailure ?? loss ?? "end of stream");
         }
     }
