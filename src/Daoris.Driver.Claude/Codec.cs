@@ -14,7 +14,11 @@ public sealed partial class Codec
     Request? incoming;
     ImmutableArray<string> inputs = [];
 
-    Codec(Protocol before) => state = before;
+    Codec(Protocol before)
+    {
+        state = before;
+        turn = before.Current ?? new(injectedInput: null);
+    }
 
     public static Reading Read(Protocol state, string? line)
     {
@@ -24,9 +28,7 @@ public sealed partial class Codec
         var codec = new Codec(state);
         try
         {
-            codec.Envelope(JsonElement.Parse(line), line);
-            return new(codec.state, codec.reports.ToImmutable(), codec.reply, codec.incoming,
-                state.SessionId is null ? codec.state.SessionId : null);
+            return codec.Envelope(JsonElement.Parse(line), line);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {
@@ -37,8 +39,9 @@ public sealed partial class Codec
         }
     }
 
-    void Envelope(JsonElement frame, string line)
+    Reading Envelope(JsonElement frame, string line)
     {
+        var before = state;
         var type = frame.Name("type");
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
@@ -46,7 +49,8 @@ public sealed partial class Codec
         if (frame.Optional("session_id") is { } session && state.SessionId is { } mark && mark != session)
             throw new JsonException();
 
-        if (Replay(type, frame, out var skip)) return;
+        SelectTurn(type, frame, parent);
+        if (Replay(type, frame, out var skip)) return new(before, []);
 
         switch (type)
         {
@@ -67,6 +71,7 @@ public sealed partial class Codec
                 break;
             default: throw new JsonException();
         }
+        return Publish(before);
     }
 
     bool Replay(string type, JsonElement frame, out int skip)
@@ -76,7 +81,7 @@ public sealed partial class Codec
         if (type == "result" && state.LastResult is { } last && last.Optional("uuid") == uuid)
             return JsonElement.DeepEquals(last, frame) ? true : throw new JsonException();
 
-        if (state.Frames.TryGetValue((type, uuid), out var prior))
+        if (turn.Frames.TryGetValue((type, uuid), out var prior))
         {
             if (JsonElement.DeepEquals(prior, frame)) return true;
             if (type is not ("assistant" or "user") || !SameExcept(prior, frame, "message")) throw new JsonException();
@@ -90,7 +95,7 @@ public sealed partial class Codec
             for (var index = 0; index < skip; index++)
                 if (!JsonElement.DeepEquals(prefix[index], blocks[index])) throw new JsonException();
         }
-        state = state with { Frames = state.Frames.SetItem((type, uuid), frame) };
+        turn = turn with { Frames = turn.Frames.SetItem((type, uuid), frame) };
         return false;
     }
 
@@ -112,7 +117,7 @@ public sealed partial class Codec
                 if (!unknown.IsEmpty || !missing.IsEmpty) reports.Add(new Malformed(line));
                 break;
             case "compact_boundary":
-                if (parent is null) reports.Add(new ProviderCompacted());
+                if (parent is null) Emit(new ProviderCompacted());
                 break;
             case "session_state_changed":
                 if (frame.Name("state") == "idle") Reconcile();
@@ -140,7 +145,7 @@ public sealed partial class Codec
                         if (parent is null)
                         {
                             Evidence();
-                            reports.Add(new Partial(text));
+                            Emit(new Partial(text));
                         }
                         break;
                     case "thinking_delta" or "signature_delta" or "input_json_delta" or "citations_delta": break;
@@ -159,7 +164,7 @@ public sealed partial class Codec
         if (frame.TryGetProperty("aborted", out var aborted) && aborted.GetBoolean()) return;
         if (frame.Optional("error") is { } error)
         {
-            if (parent is null && error == "rate_limit" && !state.Limited) Limit(null);
+            if (parent is null && error == "rate_limit" && !turn.Limited) Limit(null);
             return;
         }
         if (parent is null)
@@ -171,8 +176,8 @@ public sealed partial class Codec
         {
             switch (block.Name("type"))
             {
-                case "text": if (parent is null) reports.Add(new Text(block.Text("text"))); break;
-                case "thinking": if (parent is null) reports.Add(new Thought(block.Text("thinking"))); break;
+                case "text": if (parent is null) Emit(new Text(block.Text("text"))); break;
+                case "thinking": if (parent is null) Emit(new Thought(block.Text("thinking"))); break;
                 case "tool_use": Observe(block, parent); break;
                 case "server_tool_use":
                     block.Name("id");
@@ -214,12 +219,11 @@ public sealed partial class Codec
 
     void Evidence(string? model = null)
     {
-        if (state.Turn is null) throw new JsonException();
-        var ran = new Ran("claude", null, model ?? state.Evidence?.Model, null);
-        if (state.Evidence != ran)
+        var ran = new Ran("claude", null, model ?? turn.Evidence?.Model, null);
+        if (turn.Evidence != ran)
         {
-            reports.Add(ran);
-            state = state with { Evidence = ran };
+            Emit(ran);
+            turn = turn with { Evidence = ran };
         }
         foreach (var id in inputs) Delivery(id, true);
     }
@@ -246,7 +250,7 @@ public sealed partial class Codec
     {
         var window = context.GetProperty(capacity).GetInt32();
         if (window <= 0) throw new JsonException();
-        reports.Add(new Fill(context.Count(used), window));
+        Emit(new Fill(context.Count(used), window));
     }
 }
 

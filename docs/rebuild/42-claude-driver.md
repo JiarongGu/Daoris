@@ -97,13 +97,18 @@ Each lands alone.
 1. **6a. The interface and its suite.** Built 2026-12-14 in the runtime and its tests. The scripted driver
    passes the suite. The life can take a stop while the driver is opening.
 2. **6b. Reading.** Built 2026-12-14 in `Daoris.Driver.Claude`. `Codec.Read` takes a `Protocol` and one
-   stdout line (`null` at end). The run supplies the turn number, offered doors, message UUIDs and control
+   stdout line (`null` at end). The run supplies the turn number and its input UUID, offered doors, message UUIDs and control
    requests awaiting replies. A read gives back the next state, ordered reports and any control reply
    or incoming request. A malformed request with an id still needs an error answer. The reader keeps
    its kind and JSON-RPC id for 6c. A repeated live request id leaves its first owner in place and
    returns the second refusal on the read.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
    and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
+   - Only a result naming the runtime input in `user_message_uuid` or `user_message_uuids` ends that
+     turn. A notification can start a turn that also consumes our prompt, so origin alone cannot
+     decide this. Keep injected output, tools and replay history separate. Its control requests still
+     wait in the run's pending set. The read carries its reports separately in `Injected`. **6c settles
+     who numbers such a turn** before those reports can go to the runtime.
    - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` sets `SessionId`.
      The first init and EOF are facts on the read. In 6c and 6f the run combines them with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.

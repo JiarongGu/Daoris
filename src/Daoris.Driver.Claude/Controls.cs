@@ -23,6 +23,7 @@ public sealed partial class Codec
             default: throw new JsonException();
         }
         if (state.Pending.ContainsKey(id)) throw new JsonException();
+        if (incoming.ToolUseId != null) incoming = incoming with { Turn = turn.Number };
         state = state with { Pending = state.Pending.Add(id, incoming) };
     }
 
@@ -56,15 +57,19 @@ public sealed partial class Codec
     {
         if (!state.Pending.TryGetValue(id, out var request)) return;
         state = state with { Pending = state.Pending.Remove(id) };
-        if (request.ToolUseId is not { } tool || !state.Open.TryGetValue(tool, out var use)) return;
+        var owner = request.Turn is null ? state.Injected : state.Turn;
+        if (request.ToolUseId is not { } tool || owner == null || !owner.Open.TryGetValue(tool, out var use)) return;
         if (use.PermissionId == id) use = use with { PermissionId = null };
         if (use.CallId == id) use = use with { CallId = null };
-        state = state with { Open = state.Open.SetItem(tool, use) };
+        var updated = owner with { Open = owner.Open.SetItem(tool, use) };
+        if (owner.Number == turn.Number) turn = updated;
+        else if (owner.Number is null) state = state with { Injected = updated };
+        else state = state with { Turn = updated };
     }
 
-    void Release(string? id, string tool)
+    void Release(TurnState owner, string? id, string tool)
     {
-        if (id != null && state.Pending.TryGetValue(id, out var request) && request.ToolUseId == tool)
+        if (id != null && state.Pending.TryGetValue(id, out var request) && request.ToolUseId == tool && request.Turn == owner.Number)
             state = state with { Pending = state.Pending.Remove(id) };
     }
 
