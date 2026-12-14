@@ -266,6 +266,38 @@ public sealed class HelperTests
     }
 
     [Theory]
+    [InlineData("once")]
+    [InlineData("refuse")]
+    public async Task A_nested_open_waits_through_its_parents_prepare_and_returns_any_refusal(string answer)
+    {
+        var (parent, child, leaf) = (Held(), Held("second"), Held("third"));
+        await using var rig = await Rig.Open(Settings, null, parent, child, leaf);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        var nested = await Spawn(rig, helper, child, "third");
+        await Ran(rig, nested, 1);
+
+        await using var again = await rig.Restart(machine: Settings.Replace("\"allow\"", "\"ask\""), runtimeLease: Rig.Ending);
+        var held = await again.Asked();
+        await again.Advance(Rig.Ending);
+        await again.Answer(held, "once");
+        var next = (await again.Until(m => m.Seq > held.Message.Seq &&
+            (m.Message.Kind == ConfigurationService.Ask || Rig.Written(Closed, nested)(m))))[^1];
+        Assert.Equal(ConfigurationService.Ask, next.Message.Kind);
+        await again.Answer(await again.Asked(held.Message.Seq), answer);
+        if (answer == "once")
+        {
+            await Ran(again, nested, 2);
+            Assert.Equal(Entry.Continue, leaf.Turns.Last().Input.Kind);
+            return;
+        }
+        var failed = Rig.Body((await again.Until(Rig.Written(Closed, nested)))[^1])["failed"]!.GetValue<string>();
+        Assert.Contains(Kinds.Refused, failed);
+        await Ran(again, helper, 2);
+        Assert.Equal($"Helper {nested}\n{failed}", child.Turns.Last().Input.Text);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Restart_recovers_the_parent_act_on_either_side_of_the_childs_close(bool closed)

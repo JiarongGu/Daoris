@@ -80,19 +80,19 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
-    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null)
+    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null)
     {
         await kernel.DisposeAsync().AsTask().WaitAsync(Patience.Token);
         await Task.WhenAll([running, .. runs]).WaitAsync(Patience.Token);
         dropped = true;
         var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]);
-        return await next.StartAsync(machine).WaitAsync(Patience.Token);
+        return await next.StartAsync(machine, runtimeLease: runtimeLease).WaitAsync(Patience.Token);
     }
 
     internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null) =>
         new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening);
 
-    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null)
+    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null)
     {
         if (machine is not null)
         {
@@ -103,7 +103,7 @@ sealed class Rig : IAsyncDisposable
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
         opening?.Invoke(this);
-        running = (await RuntimeService.OpenAsync(runtime, Home, kernel.Attach, drivers, policy, new(FakeClock.Lease, QueueLease, DirectLease), clock,
+        running = (await RuntimeService.OpenAsync(runtime, Home, kernel.Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock,
             place => $"/work/{place.Workspace}")).RunAsync(stopping.Token);
         await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
         await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);

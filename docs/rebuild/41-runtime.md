@@ -238,6 +238,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Prepare.** Configuration's prepare opens a consumer under configuration (note 39).
   Preparing the child there independently would make it a sibling and bypass its parent's
   level at the gate. Instead the child asks the parent's life for its current attempt.
+  On recovery that parent can itself be waiting for permission to open. At each runtime
+  lease the child waits again on the same lookup until it completes or a stop cancels it.
+  A missing parent consumer fails preparation with a reason.
   The parent's handle calls `kernel.consumer.open` with `{"attrs":{"kind":"helper"}}`.
   The call returns the consumer id even when a person first has to allow it. The runtime
   attaches that consumer and uses the parent's givens with the chosen cast and no queues.

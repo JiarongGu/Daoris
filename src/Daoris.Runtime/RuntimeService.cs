@@ -567,8 +567,18 @@ public sealed class RuntimeService
     {
         var opening = life.Preparing;
         Life.Attempt? attempt = null;
-        try { attempt = await living[parent.Session].AttemptAsync().WaitAsync(leases.Runtime, clock, opening).ConfigureAwait(false); }
-        catch (OperationCanceledException) when (opening.IsCancellationRequested) { }
+        if (living.TryGetValue(parent.Session, out var owner))
+        {
+            var lookup = owner.AttemptAsync();
+            while (!opening.IsCancellationRequested)
+                try
+                {
+                    attempt = await lookup.WaitAsync(leases.Runtime, clock, opening).ConfigureAwait(false);
+                    break;
+                }
+                catch (TimeoutException) { }
+                catch (OperationCanceledException) when (opening.IsCancellationRequested) { break; }
+        }
         var open = new Message(Kinds.ConsumerOpen, id) { Body = """{"attrs":{"kind":"helper"}}""" };
         var answer = attempt is null || opening.IsCancellationRequested ? null : await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
         life.Token.ThrowIfCancellationRequested();
