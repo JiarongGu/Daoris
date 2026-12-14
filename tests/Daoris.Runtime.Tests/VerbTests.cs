@@ -121,8 +121,10 @@ public sealed class VerbTests
         Assert.Equal(order.Select(m => m.Seq).Order(), order.Select(m => m.Seq));
     }
 
-    [Fact]
-    public async Task An_overdue_interrupt_closes_only_the_run_and_the_next_message_opens_another()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_overdue_or_refused_interrupt_closes_only_the_run_and_the_next_message_opens_another(bool refused)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
         await using var rig = await Rig.Open(drivers: driver);
@@ -131,7 +133,8 @@ public sealed class VerbTests
         var interrupt = rig.Call(Interrupt, id);
         await driver.Interrupted.WaitAsync(Patience.Token);
 
-        await rig.Advance(Rig.Ending);
+        if (refused) driver.Current.Report(new Report.RunEnded("cannot interrupt", 1));
+        else await rig.Advance(Rig.Ending);
 
         var answer = await interrupt;
         Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
@@ -140,7 +143,8 @@ public sealed class VerbTests
         var ended = record.Single(Rig.Written(TurnEnded, id));
         Assert.Equal("interrupted", Rig.Body(ended)["reason"]!.GetValue<string>());
         Assert.True(ended.Seq < answer.Reply!.Seq);
-        Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        var closed = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        if (refused) Assert.Equal(1, Rig.Body(closed)["exit"]!.GetValue<int>());
         Assert.Contains(record, Rig.Became(id, SessionState.WaitingOnPerson).Invoke);
         Assert.DoesNotContain(record, Rig.Became(id, SessionState.Stopped).Invoke);
 

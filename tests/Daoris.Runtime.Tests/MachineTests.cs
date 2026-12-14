@@ -85,7 +85,7 @@ public sealed class MachineTests
     [InlineData("Stopped turning holding-stop", "died", "Stopped", "turn.ended run.closed / close release answer")]
     [InlineData("Working between", "fold ends at yield", "WaitingOnPerson", "session.state run.closed /")]
     [InlineData("Acting o-open a-open", "died", "Starting", "turn.ended run.closed act.cutoff session.state / close leave backoff:1,1")]
-    [InlineData("Working holding-interrupt", "died", "Starting", "turn.ended run.closed session.state / answer close leave backoff:1,1")]
+    [InlineData("Working holding-interrupt", "died", "WaitingOnPerson", "turn.ended run.closed session.state / answer close release")]
     [InlineData("Working handed-back", "died", "Done", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Working", "died exhausted", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Starting after-cut", "backoff ended", "Starting", "context.entry / admit")]

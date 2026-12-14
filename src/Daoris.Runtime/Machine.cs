@@ -99,7 +99,7 @@ public static class Machine
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ Turning: false }, Input.FromRun { What: SessionFact.TurnEnded }) => Nothing,
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
-        ({ } at, Input.FromRun { What: Input.Overdue o }) => Overdue(at, held, o.Ended),
+        ({ } at, Input.FromRun { What: Input.Overdue o }) => InterruptEnded(at, held, o.Ended),
         ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.Thought t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Thought, t.Content) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
@@ -139,21 +139,22 @@ public static class Machine
 
     static bool InBackoff(Session s) => s.State == Starting && !s.Resident && s.Cuts > 0;
 
-    static Step Overdue(Session s, Verb? held, SessionFact.TurnEnded end)
+    static Step InterruptEnded(Session s, Verb? held, SessionFact.TurnEnded end, SessionFact.RunClosed? closed = null)
     {
         if (!s.Turning || end.Turn != s.Turn) return Nothing;
         var partial = Partial(s);
         if (partial is not null) s = Session.Fold(s, partial);
-        var step = s.State == Stopped || s.Result is not null ? Then(s, held, end) : Interrupted(s, end);
+        var after = Session.Fold(s, end);
+        SessionFact[] facts = [end, .. Closed(after, closed)];
+        var step = closed switch
+        {
+            null when s.State == Stopped || s.Result is not null => Then(s, held, end),
+            { } death when s.Result is not null => HandedBack(Session.Fold(after, death), held, facts),
+            _ when HandingBack(s) || s.Waiting.IsEmpty && s.Offered.IsEmpty =>
+                Write(s, facts, WaitingOnPerson, [new Do.Answer(), new Do.Close(), .. Release(s)]),
+            _ => Write(s, facts, Starting, [new Do.Answer(), new Do.Close(), new Do.Leave(), new Do.Admit()]),
+        };
         return partial is null ? step : step with { Written = step.Written.Insert(0, partial) };
-    }
-
-    static Step Interrupted(Session s, SessionFact.TurnEnded end)
-    {
-        SessionFact[] facts = [end, .. Closed(Session.Fold(s, end))];
-        return HandingBack(s) || s.Waiting.IsEmpty && s.Offered.IsEmpty
-            ? Write(s, facts, WaitingOnPerson, [new Do.Answer(), new Do.Close(), .. Release(s)])
-            : Write(s, facts, Starting, [new Do.Answer(), new Do.Close(), new Do.Leave(), new Do.Admit()]);
     }
 
     /// <summary>A fact, then what follows from it. A turn that ends with a result handed back closes the session, a stop in hand refused since the hand-back
@@ -251,11 +252,12 @@ public static class Machine
     /// <summary>A death cuts the turn, including its unfinished text and own acts. A retry keeps the attempt for its doors, giving up the run's place.</summary>
     static Step Died(Session s, Verb? held, Input.Died death)
     {
+        if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), death.Closed);
         var launchingRetry = !s.Resident && s.State == Starting && s.Continuing;
         if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
             return Then(s, held, death.Closed);
         return Write(s, [.. Closed(s, death.Closed)], Starting,
-            [.. Answered(held is Verb.Interrupt), new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, death.Closed.Run)]);
+            [new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, death.Closed.Run)]);
     }
 
     static Step Published(Session s, Verb? held, ActId act, Answer answer)

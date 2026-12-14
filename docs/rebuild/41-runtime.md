@@ -125,6 +125,8 @@ slices.
   during back-off. The attempt keeps its consumer and gives up the run's place. After the policy's back-off the
   session seeks a place again and opens a new run with `continue`. A retry that dies before Ready counts too
   and leaves the same input waiting. Past the retries the session fails with the last run's reason.
+  If the run dies with a person's interrupt in hand, its turn ends `interrupted`. The run keeps its
+  reported reason and exit. Only waiting or new input can open another run, with no retry or `continue`.
   A hand-back already landed wins, and a stop in hand stays a stop. A hand-back that lands with no
   turn running closes the session at once with its result, even during back-off.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
@@ -260,7 +262,7 @@ A driver translates and decides nothing. It holds no session state. There is one
 - Ready comes first unless the run dies opening. `Ran` comes from the first evidence in the provider's
   output and can be refined. A turn cut before that evidence has no `Ran`.
   There is one `RunEnded` per run. The runtime records one end per turn, taking the driver's
-  `TurnEnded` or supplying `cut` on death or `interrupted` at the interrupt deadline. With no turn
+  `TurnEnded` or supplying `cut` on death or `interrupted` at the interrupt deadline or death during an interrupt. With no turn
   running it ignores a late `TurnEnded` and still reads `RunEnded`.
 - A decided act waits for its decision or its result. A seen act never waits.
 - A refused mark starts no run.
