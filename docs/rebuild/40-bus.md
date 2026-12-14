@@ -101,8 +101,8 @@ acknowledgement to the right consumer, and nothing else is needed. The person: "
 An append is judged once, before a read position exists. In one step the kernel stamps `from`, writes the message,
 judges it, and then:
 - **allowed**: it gets the next read position (a timer when it comes due, judged again then, as now);
-- **refused** messages receive no read position. A call hears `kernel.refused`. Inside a unit the refusal undoes
-  the entire unit, including the refused append itself.
+- **refused** messages receive no read position. A call hears `kernel.refused`. Inside a unit a denial keeps the
+  denied message and its decision alone. An unread unit member or a stale receipt leaves no new record.
 - **asked** (a rule asks, or a level of the chain no rule allows): it is held. The kernel appends `gate.ask` with no id,
   a request whose `re` is the held message, listing in its body each rule asked with the level it stood at and the levels
   no rule allowed, its take-by time the ask's wait. Configuration's taking group reads that kind; the taker answers by
@@ -123,7 +123,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **A request** ends once: every ending is one conditional change of its state, so a second ending finds it over.
 - **The answer.** The taker acknowledges the request with its answer. The kernel ends the request answered and appends
   the answer about the request's maker, `re` the request. An answer to a request already ended is refused `late`, and
-  what it carried beside it is disposed. In a unit a late answer undoes the other writes and leaves the take as it was.
+  what it carried beside it is disposed. In a unit the record keeps the late answer and its decision. The other
+  writes are undone and the take stays as it was.
 - **The take-by time.** If nobody has taken the request by its deadline, it ends, and the kernel appends
   `kernel.timed_out` about its maker (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its

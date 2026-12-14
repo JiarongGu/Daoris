@@ -210,8 +210,28 @@ public static partial class Core
         // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record
         var st = Record(s, x, from, wrong is not null ? new Message(m.Kind ?? "", m.Subject ?? "") { About = m.About, Key = m.Key } : m, now);
         var sent = wrong is null ? Admit(s, x, st, send.Attached, now) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
-        if (m.Key is { } k) s.Keys = s.Keys.Add((from, k), sent);
+        return Remember(s, st, sent);
+    }
+
+    static Sent Remember(State s, Stored st, Sent sent)
+    {
+        if (st.Message.Key is { } key) s.Keys = s.Keys.Add((st.From!.Value, key), sent);
         return sent;
+    }
+
+    /// <summary>Keep the judgement already made, even if an earlier member changed the rules. Only its message and decision survive undo.</summary>
+    internal static Sent KeepRefusal(State s, Changes x, Outcome outcome, bool followsMember)
+    {
+        var sent = outcome.Sent!;
+        if (sent.Seq <= s.LastSeq) return sent;
+        if (sent.Verdict == Verdict.Unread) return sent with { Seq = 0 };
+        var message = outcome.Changes.Messages.Single(m => m.Seq == sent.Seq);
+        var decision = outcome.Changes.Decisions.Single(d => d.Seq == sent.Seq);
+        var m = message.Message;
+        if (followsMember && m.Re > s.LastSeq) m = m with { Re = null };
+        var kept = Record(s, x, message.From, m, message.At);
+        x.Decisions.Add(decision with { Seq = kept.Seq });
+        return Remember(s, kept, sent with { Seq = kept.Seq });
     }
 
     static Stored Record(State s, Changes x, long? from, Message m, DateTimeOffset now)

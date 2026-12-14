@@ -151,12 +151,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   its own. The loop steps its members in order into one change set and writes it in one transaction. At commit
   it fires tokens, settles calls and returns results for the fold. Readers wait for watch replay to succeed.
   A failed replay stops the loop with the committed results intact. A refused unit returns its results after
-  the loop restores the unit's starting state, whose collections are immutable.
-  Only a failed write makes the loop reload the record and restore
-  the readings' rows, replay cursors, group memberships, takes, calls, last receipt and the waiting messages a live
-  object goes beside. Only the refusing member returns its refusal. The others return `Undone`.
-  A failed write throws to the senders and a
-  read in that batch waits on. After a write failure the kernel spaces its own ticks by at least the retry span
+  the loop restores the unit's starting state, whose collections are immutable, and records any denial or late
+  answer with its decision. A stale receipt or unread unit member writes nothing. Only the refusing member
+  returns its refusal. The others return `Undone`.
+  Only a failed write makes the loop reload the record and restore the readings' rows, replay cursors, group
+  memberships, takes, calls, last receipt and the waiting messages a live object goes beside. A failed write
+  throws to the senders and a read in that batch waits on. After a write failure the kernel spaces its own ticks by at least the retry span
   its opener gives until a batch is written. It still tries a handle's send at once. A batch with nothing to write
   leaves the wait in force. While the record refuses writes, the tick retries a refused take or a message given
   back no sooner than that span.

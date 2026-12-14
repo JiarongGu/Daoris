@@ -135,7 +135,7 @@ public sealed class MicrokernelTests
         var act = await Next(reader);
         await tester.SendAsync(Note(reader.Consumer));
         var note = await Next(reader);
-        var before = store.Load().LastSeq;
+        var denialSeq = store.Load().LastSeq + 1;
         var fact = Broadcast("fact@1") with { Key = "one" };
         Task<Sent[]> Step(Action<Unit>? refuse = null)
         {
@@ -146,18 +146,22 @@ public sealed class MicrokernelTests
             foreach (var write in writes) write();
             return unit.CommitAsync().WaitAsync(Patience.Token);
         }
-        async Task Refused(Action<Unit> refuse, Verdict expected)
+        async Task<Sent> Refused(Action<Unit> refuse, Verdict expected, long seq = 0)
         {
             var results = await Step(refuse);
-            Assert.Equal(before, store.Load().LastSeq);
+            Assert.Equal(denialSeq, store.Load().LastSeq);
             Assert.False(call.IsCompleted);
             Assert.Equal(4, results.Length);
             var why = results[at];
             Assert.All(results.Where((_, i) => i != at), s => Assert.Equal(new Sent(0, Verdict.Undone), s));
-            Assert.Equal((0L, expected), (why.Seq, why.Verdict));
+            Assert.Equal((seq, expected), (why.Seq, why.Verdict));
             Assert.NotNull(why.Reason);
+            return why;
         }
-        await Refused(u => u.Send(fact, reader), Verdict.Denied);
+        var denied = await Refused(u => u.Send(fact, reader, re: at > 0 ? 0 : null), Verdict.Denied, denialSeq);
+        Assert.Equal(fact, store.Get(denied.Seq)!.Message);
+        Assert.Equal(denied, store.Load().Keys[(reader.Consumer, fact.Key!)]);
+        Assert.Equal(denied, await Refused(u => u.Send(fact, reader), Verdict.Denied, denied.Seq));
         await Refused(u => u.Send(Broadcast("unread@1") with { Request = true, Deadline = clock.Now.AddHours(1) }), Verdict.Unread);
         await Refused(u => u.Acknowledge(note.Receipt), Verdict.Denied);
         var sent = await Step();
@@ -165,6 +169,33 @@ public sealed class MicrokernelTests
         Assert.Equal(sent[1].Seq, (await call.WaitAsync(Patience.Token)).Reply!.Seq);
         Assert.Equal(note.Message.Seq, sent[2].Seq);
         Assert.Equal(2, (await Next(reader)).Attempt);
+    }
+
+    [Fact]
+    public async Task A_late_answer_keeps_only_its_decision_after_undo_and_the_take_still_holds()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, caller, reader) = await Callers(kernel);
+        var act = await caller.SendAsync(Act(reader.Consumer));
+        var take = await Next(reader);
+        await caller.SendAdmittedAsync(Verb(Kinds.Withdraw, new { seq = act.Seq }));
+        Task<Sent[]> Reply()
+        {
+            var unit = tester.BeginUnit();
+            unit.Send(Broadcast("fact@1"));
+            unit.Acknowledge(take.Receipt, Answered(), reader);
+            return unit.CommitAsync().WaitAsync(Patience.Token);
+        }
+        store.Refuse = true;
+        await Assert.ThrowsAsync<IOException>(Reply);
+        store.Refuse = false;
+        var late = (await Reply())[1];
+        var decision = Assert.Single(store.Last!.Decisions);
+        Assert.Equal(("late", late.Seq, late.Reason), (decision.Outcome, decision.Seq, decision.Error));
+        Assert.Equal(Answered() with { Re = act.Seq }, Assert.Single(store.Last.Messages).Message);
+        Assert.Equal(Verdict.Admitted, (await reader.Acknowledge(take.Receipt)).Verdict);
     }
 
     [Theory]
@@ -811,6 +842,7 @@ public sealed class MicrokernelTests
         public bool Refuse, RefuseLoad, RefuseGet, RefuseReplay, CloseOnFailure;
         public int Refused => Volatile.Read(ref refused);
         public int Written { get; private set; }
+        public Changes? Last { get; private set; }
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) =>
             RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(watches);
@@ -827,6 +859,7 @@ public sealed class MicrokernelTests
                 inner.Dispose();
                 throw;
             }
+            Last = changes;
             Written++;
         }
         public Stored? Get(long seq) => RefuseGet ? throw new IOException("the disk is gone") : inner.Get(seq);

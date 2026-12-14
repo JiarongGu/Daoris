@@ -181,15 +181,20 @@ public sealed class Microkernel : IAsyncDisposable
             return outcome;
         }
 
-        bool StepUnit(Work.Commit unit)
+        bool StepUnit(Work.Commit unit, State before)
         {
             for (var i = 0; i < unit.Members.Count; i++)
             {
-                var sent = Step(unit.Members[i].Resolve(unit.Results)).Sent!;
+                var member = unit.Members[i];
+                var outcome = Step(member.Resolve(unit.Results));
+                var sent = outcome.Sent!;
                 if (sent.Verdict is Verdict.Denied or Verdict.Unread)
                 {
+                    state = before;
+                    attachments.Forget();
+                    changes = new Changes();
                     Array.Fill(unit.Results, new Sent(0, Verdict.Undone));
-                    unit.Results[i] = sent with { Seq = 0 };
+                    unit.Results[i] = Core.KeepRefusal(state, changes, outcome, member.Re is not null);
                     return false;
                 }
                 unit.Results[i] = sent;
@@ -200,6 +205,7 @@ public sealed class Microkernel : IAsyncDisposable
         try
         {
             var before = batch is [Work.Commit] ? state.Snapshot() : null;
+            var applied = true;
             foreach (var cut in cuts) changes.Add(Core.Step(state, cut, now).Changes);
             foreach (var work in batch)
                 switch (work)
@@ -211,12 +217,7 @@ public sealed class Microkernel : IAsyncDisposable
                         stepped.Add((r, Step(r.Reader.Command)));
                         break;
                     case Work.Commit unit:
-                        if (!StepUnit(unit))
-                        {
-                            state = before!;
-                            attachments.Forget();
-                            return new Changes();
-                        }
+                        applied = StepUnit(unit, before!);
                         break;
                 }
             if (!changes.Empty)
@@ -224,7 +225,7 @@ public sealed class Microkernel : IAsyncDisposable
                 store.Commit(changes);
                 refused = false;
             }
-            cuts.Clear();
+            if (applied) cuts.Clear();
             return changes;
         }
         catch (Exception e)

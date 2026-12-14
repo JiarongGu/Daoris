@@ -26,6 +26,11 @@ The record's one writer commits the change set in one SQLite transaction. A deni
 a stale receipt restores the unit's starting state without reading the record. No answer wakes a caller
 and no fact reaches a fold on that path. Only the refusing index returns the refusal and its reason.
 Every other member returns `Undone` with sequence zero, including those after the refusal.
+The loop keeps a denial or late answer with its original decision, without judging it again after undo.
+Its result names the recorded sequence. An earlier member it followed by index leaves no `re` if its
+message was undone. A stale receipt or unread member adds nothing to the record. A failed write of
+the decision throws like any other record failure.
+
 A held send commits with its ask and a scheduled one with its due time. Their later
 decisions stand on their own. On success each member returns its result, including its sequence, so
 the runtime can fold the facts in order after commit and only then act on them. The loop settles
@@ -86,7 +91,8 @@ on the strength of a missing outcome.
 ## Slices and their proofs
 
 1. **The unit.** Cut the record or refuse a member between writes. Either the entire step is there
-   or none of it is. Two handles retain their own permissions and stamps. A held member stays held.
+   or none of its effects are. Only the refusing member can leave a decision. Two handles retain their
+   own permissions and stamps. A held member stays held.
 2. **Record-wide keys and returned endings.** Send the key from a new consumer after a restart.
    The same sequence and recorded answer or kernel word return without a second append.
 3. **Start at commit and redelivery.** Lose a taker before start. The next receipt can commit and
