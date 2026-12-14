@@ -283,7 +283,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   Either cancels the open. Items read during the wait keep their order.
 - **Settlement.** Without an explicit `hand_back`, a helper waits for open questions,
   helpers, doors, message offers and queued input. It checks again when a door settles,
-  even on a late refusal. A person's interrupt is recorded on `turn.ended` and holds the
+  even on a late refusal, and at the end of a summary before reopening work.
+  A person's interrupt is recorded on `turn.ended` and holds the
   helper until that person speaks to it again. The hold survives direct work, settlement
   and recovery. Cutting a withdrawn question returns the helper to its prior wait.
   With nothing pending and no hold, a yield hands back the same text as a question would.
@@ -453,7 +454,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   - **Failure.** A missing cast or driver, a seed that cannot fit even one entry, launch or turn
     failure, a timeout, an interruption, missing evidence, empty text or a summary that saves
     nothing leaves that stretch intact. Keep any earlier cheap trims. Close the summary run
-    and try work once with the resulting window. The threshold is a trigger. Only exceeding
+    and try work once with the resulting window unless the helper can now hand back.
+    The threshold is a trigger. Only exceeding
     the hard limit with the next input fails the session for size, with the limit in the reason.
     A stop or shutdown still closes the run and leaves the session for resume or recovery.
   - **Record.** Each `context.trimmed` gives the step, turn, run where applicable and `why`

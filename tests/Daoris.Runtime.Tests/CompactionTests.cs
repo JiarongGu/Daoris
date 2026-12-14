@@ -254,6 +254,26 @@ public sealed class CompactionTests
         Assert.Equal("[message]\nsecond", driver.Starts.Last().Plain);
     }
 
+    static Session Summarising(Session work, string text) => Fold(work,
+        new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded"), new SessionFact.RunClosed("s", 1, "compaction"),
+        new SessionFact.RunOpened("s", 2, new("recap"), null, Opening.Cold, Seeding.Native, [new(2, 2)], 500, 5) { Summary = new(450, 0, 400, null) },
+        new SessionFact.Entered("s", new(5, Entry.Summarise, "summarise")),
+        new SessionFact.TurnStarted("s", 2, 3, 5), new SessionFact.Entered("s", new(6, Entry.Summary, text)));
+
+    [Fact]
+    public void A_door_settled_during_a_summary_lets_the_helper_hand_back_instead_of_reopening_work()
+    {
+        var act = new ActId(1, 2, "inspect");
+        var work = WithOldResult("original result") with { Parent = new("parent", act) };
+        var session = Summarising(Session.Fold(work, new SessionFact.ActIntended("s", act, ActClass.Door, "inspect", "read", Catch.Decided)), "brief");
+        var settled = Machine.On(session, null, new Input.Published(act, new(7, null, Kinds.Refused, "denied", null)));
+        session = Fold(session, [.. settled.Written]);
+        var end = Machine.On(session, null, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "yielded")), budget: WindowLimit);
+        Assert.Equal("", Assert.Single(end.Written.OfType<SessionFact.Closed>()).Result);
+        Assert.DoesNotContain(end.Then, action => action is Do.Open);
+        Assert.Contains(end.Then, action => action is Do.Release);
+    }
+
     [Theory]
     [InlineData("interrupted", "brief", true, "interrupted")]
     [InlineData("providerFailed", "brief", true, "providerFailed")]
@@ -263,11 +283,7 @@ public sealed class CompactionTests
     [InlineData("yielded", "brief", true, null)]
     public void Only_a_shorter_confirmed_yield_replaces_the_source(string reason, string text, bool confirmed, string? failure)
     {
-        var session = Fold(WithOldResult("original result"),
-            new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded"), new SessionFact.RunClosed("s", 1, "compaction"),
-            new SessionFact.RunOpened("s", 2, new("recap"), null, Opening.Cold, Seeding.Native, [new(2, 2)], 500, 5) { Summary = new(450, 0, 400, null) },
-            new SessionFact.Entered("s", new(5, Entry.Summarise, "summarise")),
-            new SessionFact.TurnStarted("s", 2, 3, 5), new SessionFact.Entered("s", new(6, Entry.Summary, text)));
+        var session = Summarising(WithOldResult("original result"), text);
         var step = Machine.On(session, null, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, confirmed ? Ran : null, reason)), budget: WindowLimit);
         var trim = Assert.Single(step.Written.OfType<SessionFact.Trimmed>());
         if (failure is null) Assert.Null(trim.Failed);
