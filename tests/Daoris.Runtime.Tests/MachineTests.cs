@@ -27,6 +27,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson limited child", "returned", "WaitingOnPerson", "act.outcome:done /")]
     [InlineData("WaitingOnPerson limited asking", "reply", "WaitingOnPerson", "session.answered /")]
     [InlineData("WaitingOnPerson limited", "died", "WaitingOnPerson", "run.closed / close leave")]
+    [InlineData("WaitingOnPerson limited offered", "died", "WaitingOnPerson", "run.closed / close leave notify")]
     [InlineData("WaitingOnPerson limited taking", "take withdrawn", "WaitingOnPerson", "session.state / giveback")]
     [InlineData("WaitingOnPerson closing", "park", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson cold waiting", "wake", "Starting", "session.state / admit")]
@@ -334,6 +335,8 @@ public sealed class MachineTests
         Assert.Null(Machine.Retry(stop, lostWork: false));
         var retry = Assert.IsType<Verb.Stop>(Machine.Retry(stop, lostWork: true));
         Assert.Contains(new Do.Answer(), Machine.On(s, stop, retry).Then);
+        var change = new Verb.ChangeLimit([LimitStep.Stop]);
+        Assert.Same(change, Machine.Retry(change, lostWork: true));
     }
 
     [Theory]

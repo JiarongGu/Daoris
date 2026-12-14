@@ -381,6 +381,10 @@ public sealed class WaitTests
         reviewer.Current.Report(new Report.TurnEnded("limited"));
         await rig.Until(m => Rig.Written(TurnEnded, target)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == WorkInterrupted);
+        await rig.Window.SendAdmittedAsync(new Message(Direct, target)
+        {
+            About = Consumer(rig, target), Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = "next question",
+        });
         rig.Clock.Now += rig.Park;
         await rig.Until(Rig.Written(RunClosed, target));
         await rig.PastLease(target, Rig.QueueLease);
