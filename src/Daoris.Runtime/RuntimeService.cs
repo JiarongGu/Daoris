@@ -154,18 +154,18 @@ public sealed partial class RuntimeService
         foreach (var id in parentsFirst)
         {
             var step = Machine.Recover(table[id]);
-            await WriteAsync(step, null).ConfigureAwait(false);
+            await WriteAsync(step).ConfigureAwait(false);
             var s = table[id];
             if (s.Ended && !s.Busy) continue;
             if (!s.Ended && Machine.RecoverParent(s, table) is { } end)
-                await WriteAsync(Machine.On(s, null, end), null).ConfigureAwait(false);
+                await WriteAsync(Machine.On(s, null, end)).ConfigureAwait(false);
             else recovered.Add((id, step.Then));
         }
         foreach (var id in parentsFirst.Reverse())
         {
             var returns = table[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(table[a.Child!]));
             foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
-                await WriteAsync(Machine.On(table[id], null, result), result.Seq).ConfigureAwait(false);
+                await WriteAsync(Machine.On(table[id], null, result)).ConfigureAwait(false);
         }
         foreach (var (id, actions) in recovered.OrderBy(pair => table[pair.Id].QueuedAt))
         {
@@ -247,8 +247,8 @@ public sealed partial class RuntimeService
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
         var cast = new Cast(Text(m, "provider"), Text(m, "model"), Text(m, "effort"));
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, m.Body, cast == new Cast() ? null : cast);
-        var step = Machine.On(null, null, start);
-        if (await WriteAsync(step, read.Message.Seq, read: read).ConfigureAwait(false)) StartLife(id, step.Then);
+        var step = Machine.On(null, null, start).Following(read.Message.Seq);
+        if (await WriteAsync(step, read).ConfigureAwait(false)) StartLife(id, step.Then);
     }
 
     void StartLife(string id, ImmutableArray<Do> actions)
@@ -330,7 +330,7 @@ public sealed partial class RuntimeService
             var shutdown = Machine.On(Table()[id], null, new Input.Shutdown());
             if (e is ObjectDisposedException or OperationCanceledException)
             {
-                try { await WriteAsync(shutdown, null).ConfigureAwait(false); }
+                try { await WriteAsync(shutdown).ConfigureAwait(false); }
                 catch (Exception) { } // The record can be gone before the run.
             }
             foreach (var action in shutdown.Then)
@@ -356,8 +356,8 @@ public sealed partial class RuntimeService
             if (act.Child is { } child) living.GetValueOrDefault(child)?.Post(new Input.ParentEnded());
     }
 
-    /// <summary>One step: what came made the machine's input, a verb taken into hand first; the facts the machine names written in their order, the first
-    /// following from the message given, an act's publish where its answer came; then its actions carried out. The start's first prepare is an action
+    /// <summary>One step: what came made the machine's input, a verb taken into hand first, the facts written with the causes the machine names,
+    /// then its actions carried out. The start's first prepare is an action
     /// carried out as it is. An act the card does not call decided is written seen.</summary>
     async Task StepAsync(string id, Life life, object item)
     {
@@ -401,10 +401,10 @@ public sealed partial class RuntimeService
 
     /// <summary>A fact as it is written: an act's result longer than the policy holds whole kept whole in a file through the runtime's lease, its entry
     /// holding its head and the path or the reason the write failed. Other facts pass through unchanged.</summary>
-    async Task<SessionFact> Kept(SessionFact fact, long? re)
+    async Task<SessionFact> Kept(SessionFact fact)
     {
         if (fact is not SessionFact.ActEnded { Result: var result } ended || result.Text.Length <= policy.Whole) return fact;
-        var path = $"{ended.Session}/{Table()[ended.Session].Open.GetValueOrDefault(ended.Act)?.Seq ?? re}.txt";
+        var path = $"{ended.Session}/{Table()[ended.Session].Open.GetValueOrDefault(ended.Act)?.Seq ?? ended.Re}.txt";
         var head = result.Head(policy.Whole);
         try
         {

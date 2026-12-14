@@ -11,14 +11,13 @@ public sealed partial class RuntimeService
         Request = i.Door is not null, Deadline = i.Door is null ? null : clock.GetUtcNow() + leases.Runtime,
     };
 
-    async Task<SessionFact[]> StageAsync(Unit unit, Machine.Step step, long? re)
+    async Task<SessionFact[]> StageAsync(Unit unit, Machine.Step step)
     {
         var facts = step.Written.ToArray();
         for (var i = 0; i < facts.Length; i++)
         {
-            facts[i] = await Kept(facts[i], re).ConfigureAwait(false);
-            var follows = facts[0] is SessionFact.ActIntended ? facts[i] is SessionFact.ActEnded : i == 0;
-            unit.Send(facts[i].ToMessage(follows ? re : null));
+            facts[i] = await Kept(facts[i]).ConfigureAwait(false);
+            unit.Send(facts[i].ToMessage());
         }
         return facts;
     }
@@ -43,11 +42,11 @@ public sealed partial class RuntimeService
         return -1;
     }
 
-    async Task<bool> WriteAsync(Machine.Step step, long? re, Read? read = null)
+    async Task<bool> WriteAsync(Machine.Step step, Read? read = null)
     {
         if (step.Written.IsEmpty) return true;
         using var unit = handle.BeginUnit();
-        var facts = await StageAsync(unit, step, re).ConfigureAwait(false);
+        var facts = await StageAsync(unit, step).ConfigureAwait(false);
         var id = facts[0].Session;
         if (read is not null) unit.Acknowledge(read.Receipt, new Message(Started, id) { Attrs = Attrs.None.With("session", id) });
         return await CommitAsync(unit, facts, read).ConfigureAwait(false) < 0;
@@ -56,11 +55,10 @@ public sealed partial class RuntimeService
     async Task ApplyAsync(Session s, Life life, Machine.Step step, object? input, Read? read)
     {
         var agent = life.Agent;
-        long? re = input switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null };
         while (true)
         {
             using var unit = handle.BeginUnit();
-            var facts = await StageAsync(unit, step, re).ConfigureAwait(false);
+            var facts = await StageAsync(unit, step).ConfigureAwait(false);
             var notice = read is { Request: false } ? unit.Acknowledge(read.Receipt, by: agent) : -1;
             int verb = -1, work = -1;
             var calls = new Dictionary<int, (Do Action, Task<Answer> Answer, Func<Answer, Input> Read)>();
@@ -109,7 +107,6 @@ public sealed partial class RuntimeService
             {
                 var answer = await failed.Answer.ConfigureAwait(false);
                 step = step.Resolved(s, failed.Action, failed.Read(answer));
-                if (failed.Action is Do.Publish { Index: not null }) re = answer.Seq;
                 continue;
             }
             if (refused < 0 ? answering : refused == verb) life.Answered()!.Renewal.Dispose();

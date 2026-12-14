@@ -115,9 +115,8 @@ public abstract record SessionFact(string Session)
     [JsonIgnore]
     public string Kind => Kinds[GetType()];
 
-    /// <summary>The fact as the runtime sends it, following from the message given where there is one.</summary>
-    public Message ToMessage(long? re = null) => new(Kind, Session)
-    {
-        Re = this switch { QuestionSent a => a.Question, Answered a => a.Question, _ => re }, Body = JsonSerializer.Serialize(this, GetType(), Wire),
-    };
+    [JsonIgnore]
+    internal long? Re { get; init; }
+
+    public Message ToMessage() => new(Kind, Session) { Re = Re, Body = JsonSerializer.Serialize(this, GetType(), Wire) };
 }

@@ -84,6 +84,8 @@ public static partial class Machine
     {
         internal Session After(Session s) => Written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
 
+        internal Step Following(long seq) => Written.IsEmpty || seq == 0 ? this : this with { Written = Written.SetItem(0, Written[0] with { Re = seq }) };
+
         internal Step Resolved(Session s, Do call, Input answer)
         {
             var next = On(After(s), null, answer, attached: true);
@@ -109,14 +111,14 @@ public static partial class Machine
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
-        ({ } at, Input.Published p) => Published(at, held, p),
+        ({ } at, Input.Published p) => Published(at, held, p).Following(p.Answer.Seq),
         ({ } at, Input.Routed r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing
-            : new([new SessionFact.QuestionSent(at.Id, r.Question, at.Attempt)], [new Do.Send(r)]),
+            : new([new SessionFact.QuestionSent(at.Id, r.Question, at.Attempt) { Re = r.Question }], [new Do.Send(r)]),
         ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing : Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
-            Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))), attached),
+            Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))) { Re = r.Question }, attached),
         ({ } at, Input.Returned r) => at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing : Then(at, held, new SessionFact.ActEnded(at.Id, r.Act,
             r.Close.Failed is null ? ActEnd.Done : ActEnd.Refused,
-            Next(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act }), attached),
+            Next(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act }) { Re = r.Seq }, attached),
         ({ } at, Input.ParentEnded) => Fail(at, held, $"parent session {at.Parent!.Session} ended or stopped"),
         ({ State: Failed }, _) => Nothing,
         ({ State: Done, Resident: true } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
