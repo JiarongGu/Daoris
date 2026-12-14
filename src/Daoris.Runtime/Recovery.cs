@@ -65,7 +65,9 @@ public static partial class Machine
 {
     static string ParentFailure(Parent parent) => $"parent session {parent.Session} ended or stopped";
 
-    internal static Message Recovered(Session s, Message verb) => verb.Kind is RuntimeService.Stop or RuntimeService.ChangeLimit && s.State == Stopped
+    internal static Message Recovered(Session s, Message verb) => s.State == Stopped && (verb.Kind == RuntimeService.Stop
+        || verb.Kind == RuntimeService.ChangeLimit && s.LimitChanged && s.OnLimit is { } recorded
+            && RuntimeService.ReadSteps(verb) is { } requested && recorded.SequenceEqual(requested))
         ? new(RuntimeService.CarriedOut, s.Id) : RuntimeService.Refusal(verb, "the runtime stopped before completing it");
 
     /// <summary>A lost run has no driver to call and no consumer to release.</summary>

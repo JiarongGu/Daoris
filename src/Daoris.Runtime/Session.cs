@@ -35,6 +35,7 @@ public sealed record Session(string Id)
     public Place Place { get; init; } = new();
     public Cast? Asked { get; init; }
     public ImmutableArray<LimitStep>? OnLimit { get; init; }
+    internal bool LimitChanged { get; init; }
     public Limit? Limit => Reported ?? LastLimit;
     public SessionFact.Waiting? Wait { get; init; }
     Limit? Reported { get; init; }
@@ -124,7 +125,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Limited hit) => s with { Reported = s.Report(hit) },
         ({ } s, SessionFact.Waiting wait) => s with { Wait = wait },
-        ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit },
+        ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit, LimitChanged = true },
         ({ } s, SessionFact.Used or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },

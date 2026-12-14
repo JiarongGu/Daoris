@@ -67,14 +67,17 @@ public sealed partial class RuntimeService
 
     static readonly Dictionary<string, LimitStep> Steps = Enum.GetValues<LimitStep>().ToDictionary(s => JsonNamingPolicy.CamelCase.ConvertName(s.ToString()));
 
+    internal static ImmutableArray<LimitStep>? ReadSteps(Message m) =>
+        m.Attrs["onLimit"] is Value.Texts { V.IsEmpty: false } list && list.V.All(Steps.ContainsKey)
+            ? list.V.Select(name => Steps[name]).ToImmutableArray() : null;
+
     Task WithPolicyAsync(Read read)
     {
         var m = read.Message.Message;
         var start = m.Kind == Start;
         if (start && m.Attrs["onLimit"] is null) return StartAsync(read, null);
-        if (m.Attrs["onLimit"] is not Value.Texts { V.IsEmpty: false } list || !list.V.All(Steps.ContainsKey))
+        if (ReadSteps(m) is not { } steps)
             return handle.Acknowledge(read.Receipt, Refusal(m, "onLimit needs a nonempty list of limit steps"));
-        var steps = list.V.Select(name => Steps[name]).ToImmutableArray();
         return start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps));
     }
 }
