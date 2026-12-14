@@ -612,6 +612,7 @@ A driver translates and decides nothing. It holds no session state. There is one
   | `SayNotTaken(entry)` | `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |
   | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
   | `Usage(input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
+  | `Quota(status, resets?, overage?, utilization?, window?)` | `account.usage` with the run's account and the reading |
   | `Fill(tokens, window)` | `context.fill` with the live count and capacity. Only work counts towards session fill, cleared on compaction or close |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |
   | `LimitHit(account?, resets?, family?)` | `account.limited` with the reported or cast account, reset and model family where known |
@@ -664,7 +665,7 @@ version `@1`. The runtime currently refuses `session.move` and `runtime.drain` w
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
 | `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opened`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
-| `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited` | the runtime | the same |
+| `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited`, `account.usage` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |
 | `work.answer`, `work.interrupted` | the taker | the request's maker |
@@ -723,7 +724,7 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   A helper writes `act.outcome` with an `answer` entry. Other doors add their result to
   the delivered entries. A refused `hand_back` wakes any input waiting behind it.
 - A future `runtime.drain` will park sessions at turn boundaries before an update.
-- [Note 44](44-limits.md) leaves moves to another account or listed agent and usage to 10c.
+- [Note 44](44-limits.md) leaves moves to another account or listed agent to 10c.
 - Other drivers, starting with Codex over app-server, and restricted execution follow.
   A malformed-report allowance per turn is planned. The proposed response to exceeding it
   is one reopen, then failure on repetition.

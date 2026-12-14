@@ -41,6 +41,7 @@ public abstract record SessionFact(string Session)
     public sealed record TurnStarted(string Session, int Run, int Turn, int Input) : SessionFact(Session);
     public sealed record TurnRan(string Session, int Run, int Turn, Report.Ran Ran) : SessionFact(Session);
     public sealed record Used(string Session, int Run, int Turn, Report.Usage Usage) : SessionFact(Session);
+    public sealed record AccountUsed(string Session, int Run, string? Account, Report.Quota Quota) : SessionFact(Session);
     public sealed record Filled(string Session, int Run, Report.Fill Live) : SessionFact(Session);
     public sealed record Compacted(string Session, int Run, int Turn) : SessionFact(Session);
     public sealed record Trimmed(string Session, int? Run, int Turn, string Step, Pressure Why, ImmutableArray<EntrySpan> Dropped,
@@ -65,6 +66,7 @@ public abstract record SessionFact(string Session)
     public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason) : SessionFact(Session)
     {
         public string? Detail { get; init; }
+        public DateTimeOffset? LimitedAt { get; init; }
         public InterruptSource? InterruptedBy { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool QuestionEnded { get; init; }
@@ -99,6 +101,7 @@ public abstract record SessionFact(string Session)
         [typeof(TurnStarted)] = RuntimeService.TurnStarted,
         [typeof(TurnRan)] = RuntimeService.TurnRan,
         [typeof(Used)] = RuntimeService.Used,
+        [typeof(AccountUsed)] = RuntimeService.AccountUsed,
         [typeof(Filled)] = RuntimeService.Filled,
         [typeof(Compacted)] = RuntimeService.Compacted,
         [typeof(Trimmed)] = RuntimeService.Trimmed,

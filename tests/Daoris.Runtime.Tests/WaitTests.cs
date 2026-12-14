@@ -147,7 +147,7 @@ public sealed class WaitTests
         Assert.Equal(new Report.Usage(21, 7), day.Totals);
         Assert.Equal(new Report.Usage(5, 2), accounts[(Rig.Provider, "spare")].Totals);
         Assert.Null(day.LimitedUntil);
-        Assert.Equal(until, day.Families["large"]);
+        Assert.Equal(until, day.Families["large"].Until);
     }
 
     [Fact]

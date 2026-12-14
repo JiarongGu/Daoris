@@ -52,7 +52,10 @@ public sealed partial class RuntimeService
     {
         if (fact is SessionFact.Requested { Parent: { } parent })
             table = table.SetItem(parent.Session, Session.Fold(table[parent.Session], fact, seq));
-        table = table.SetItem(fact.Session, Session.Fold(table.GetValueOrDefault(fact.Session), fact, seq));
+        var before = table.GetValueOrDefault(fact.Session);
+        var session = Session.Fold(before, fact, seq);
+        Measure(before, session, fact);
+        table = table.SetItem(fact.Session, session);
     }
 
     ImmutableDictionary<string, Session> Table()

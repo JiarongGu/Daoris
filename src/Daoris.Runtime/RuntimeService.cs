@@ -45,6 +45,7 @@ public sealed partial class RuntimeService
     public const string Taken = "context.taken@1", Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
         Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
     public const string Trimmed = "context.trimmed@1";
+    public const string AccountUsed = "account.usage@1";
     public const string Waiting = "session.waiting@1", ChangeLimit = "session.limit@1", LimitChanged = "session.limit.changed@1";
     /// <summary>A door's service answers its act done.</summary>
     public const string Done = "act.done@1";

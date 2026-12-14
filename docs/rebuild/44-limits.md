@@ -121,9 +121,15 @@ opens attempt n+1 cold from the same session's entries. Moving to `cast.next[i]`
 Releasing a consumer interrupts its started takes. A move must hand a held question's take to
 the next attempt's consumer. Slice 10c decides how.
 
-Across sessions, join `turn.usage` totals to the run's cast by provider and account and keep
-`limitedUntil` beside them. A driver's quota report becomes `account.usage@1`. Choice needs only
-the person's order and `limitedUntil`. There is no poll.
+The runtime folds its own facts at commit and on replay. Across sessions, `RuntimeService.Accounts`
+joins `turn.usage` to the run's cast by provider and account, including a provider's unnamed home.
+Each reading replaces the previous totals for that turn. A quota report becomes `account.usage@1`
+and supplies the latest reading beside the totals. There is no poll.
+
+The account's `limitedUntil` is the reset or, when unknown, the next probe. A limited end records
+its time so replay computes the same delay. A named family has its own reset, shared by models
+reported in that family. The fold associates the run's model with the reported family. A limit
+without a family applies to every model. A quota warning alone excludes nothing.
 
 In layer 6 the window reads `account.limited`, `session.waiting`, `session.moved`, `account.usage`
 and `turn.ran`. Show the wait, its next wake and what ran. Offer a message to continue now, stop,

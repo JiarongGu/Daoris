@@ -121,6 +121,7 @@ public abstract record Report
     public sealed record ActDone(ActId Act, string Result, int? Tokens = null) : Report;
     /// <summary>Turn totals so far. Cache reads and writes are not counted yet.</summary>
     public sealed record Usage(long Input, long Output) : Report;
+    public sealed record Quota(string Status, DateTimeOffset? Resets = null, string? Overage = null, double? Utilization = null, string? Window = null) : Report;
     public sealed record Fill(long Tokens, int Window) : Report;
     public sealed record ProviderCompacted : Report;
     public sealed record LimitHit(string? Account = null, DateTimeOffset? Resets = null, string? Family = null) : Report;
