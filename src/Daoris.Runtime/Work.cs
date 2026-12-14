@@ -21,7 +21,7 @@ public static partial class Machine
             }
             if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
                 return new([], [offer.Reserved is null ? new Do.Reserve(offer) : new Do.GiveBack(Pause: true)]);
-            return Wake(s, new(Entry.Question, offer.Text), budget);
+            return FinishTake(s, take, Wake(s, new(Entry.Question, offer.Text), budget));
         }
         if (closing && input is Input.Park or Input.Wake) return Nothing;
         if (input is Input.Wake w) return s.Idle ? Wake(s, w, budget) : Nothing;
@@ -37,7 +37,11 @@ public static partial class Machine
         }
         if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
             input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion.HasValue && take == WorkTake.None) };
-        var decided = Decide(s, held, input, midTurn, attached, budget);
+        return FinishTake(s, take, Decide(s, held, input, midTurn, attached, budget));
+    }
+
+    static Step FinishTake(Session s, WorkTake take, Step decided)
+    {
         if (take == WorkTake.None) return decided;
         var end = s.Summarising ? null : decided.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped or Done or Failed })) return decided;

@@ -51,6 +51,7 @@ public sealed class MachineTests
     [InlineData("Working taking", "overflow", "WaitingOnPerson", "turn.ended session.state / reply:work.interrupted@1")]
     [InlineData("Working taking lost", "turn ended", "WaitingOnPerson", "turn.ended session.state / giveback")]
     [InlineData("WaitingOnPerson", "work", "Working", "context.entry turn.started:3 session.state / turn:3")]
+    [InlineData("WaitingOnPerson small-window", "work", "Failed", "context.entry run.closed session.closed session.state / reply:work.interrupted@1 close release")]
     [InlineData("WaitingOnPerson cold", "work", "Starting", "context.entry session.state / admit")]
     [InlineData("WaitingOnPerson closing", "work", "WaitingOnPerson", "/ giveback")]
     [InlineData("WaitingOnPerson cold role", "work", "WaitingOnPerson", "/ reserve")]
@@ -297,7 +298,8 @@ public sealed class MachineTests
         var take = what is SessionFact || words.Contains("withdrawn") ? WorkTake.None : words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
             : words.Contains("taking") || what is Input.Offer ? WorkTake.Direct : WorkTake.None;
         var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn", closing: words.Contains("closing"), take: take,
-            budget: words.Contains("summary") ? new(100, Seeding.Native, 80, 1, 10, new("recap")) : null);
+            budget: words.Contains("summary") || words.Contains("small-window")
+                ? new(words.Contains("small-window") ? 1 : 100, Seeding.Native, 80, 1, 10, new("recap")) : null);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
