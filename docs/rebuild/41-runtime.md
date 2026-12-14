@@ -350,7 +350,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     Working and acting sessions normally prepare attempt n+1 with `continue`. A second crash before
     `turn.started` leaves that input waiting once. Starting and queued sessions keep their input,
     as does a session that lost a summary. Recovery never adds `continue` for the summary.
-    The next admission checks the window again. These rules have one exception for
+    The next admission checks the window again. A crash after a summary's `turn.ended`
+    but before `context.trimmed` can repeat the summary. This costs one extra run and
+    loses nothing because the original entries remain in the window.
+    These rules have one exception for
     a question whose take was lost. A lost take leaves neither a pending question
     input nor a `continue` for the taker. Stopping before admission also drops that input.
     Stopped, done and failed sessions stay so. The fold recovers every opening and the last mark's coverage.
