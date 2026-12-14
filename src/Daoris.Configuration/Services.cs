@@ -3,8 +3,7 @@ using Daoris.Kernel;
 namespace Daoris.Configuration;
 
 /// <summary>Daoris's own services and the kernel's charter (note 39), fixed and built from no file: its members are the services, each given by its
-/// attributes, in this order, and a rule for each lets whatever a consumer holding those attributes sends pass. It names no actor and denies nothing: Daoris
-/// guards nothing against itself.</summary>
+/// attributes, in this order. Only configuration replaces consumer attributes.</summary>
 public static class Services
 {
     /// <summary>The attribute a service is given by, and the services in the charter's order: the Hal service, configuration, then the runtime.</summary>
@@ -12,6 +11,15 @@ public static class Services
 
     public static Charter Charter { get; } = Of([Attrs.None.With(Attr, Hal), Attrs.None.With(Attr, Config), Attrs.None.With(Attr, Runtime)]);
 
-    static Charter Of(Attrs[] members) =>
-        new([.. members], [.. members.Select(m => new Condition(0, Effect.Allow, new Match("*", [.. m.All.Select(a => new Test($"consumer.{a.Key}", Op.Eq, a.Value))])))]);
+    static Charter Of(Attrs[] members) => new([.. members], [
+        .. members.Select(m => new Condition(0, Effect.Allow, new Match("*", [.. m.All.Select(a => new Test($"consumer.{a.Key}", Op.Eq, a.Value))]))),
+        new(0, Effect.Deny, new(Kinds.ConsumerAttrs, [new($"consumer.{Attr}", Op.Ne, Value.Of(Config))])),
+        .. Continuation(Effect.Deny, new("consumer.session", Op.Missing), new("msg.previous.session", Op.Missing),
+            new("consumer.session", Op.Ne, Other: "msg.previous.session")),
+    ]);
+
+    internal static IEnumerable<Condition> Continuation(Effect effect, params Test[] tests) =>
+        from kind in new[] { Kinds.TakeResume, Kinds.RequestRehome }
+        from test in tests
+        select new Condition(0, effect, new(kind, [new("consumer.id", Op.Eq, Other: "msg.sender"), test]));
 }

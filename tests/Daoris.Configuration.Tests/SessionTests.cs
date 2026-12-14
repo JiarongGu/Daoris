@@ -21,12 +21,27 @@ public sealed class SessionTests
         var helper = new Consumer(100, session.Id, Attrs.None.With("kind", "helper").With("session", "child"), rig.Clock.Now);
         var rules = new Authority(new(Services.Charter.Rules), new(rig.Store.Load().Conditions), _ => [new Consumer(rig.Config.Consumer, null,
             Attrs.None.With(Services.Attr, Services.Config), rig.Clock.Now)]);
-        Judged Decide(string previous, params Consumer[] chain) =>
-            Gate.Decide(new([.. chain], kind, "work", Attrs.None.With("previous.session", previous), rig.Clock.Now), rules).Judged;
+        Judged Decide(string? previous, params Consumer[] chain) =>
+            Gate.Decide(new([.. chain], kind, "work", previous is null ? Attrs.None : Attrs.None.With("previous.session", previous), rig.Clock.Now), rules).Judged;
         Assert.Equal(Judged.Allowed, Decide("s", session));
         Assert.Equal(Judged.Denied, Decide("child", session));
         Assert.Equal(Judged.Allowed, Decide("child", helper, session));
         Assert.Equal(Judged.Denied, Decide("s", helper, session));
+        Assert.Equal(Judged.Denied, Decide(null, session));
+        Assert.Equal(Judged.Denied, Decide("s", helper with { Attrs = Attrs.None.With("kind", "helper") }, session));
+        Assert.Equal(Judged.Denied, Decide("s", rig.Store.Load().Consumers.Single(c => c.Id == rig.Runtime.Consumer)));
+    }
+
+    [Fact]
+    public async Task Only_configuration_can_replace_a_sessions_attributes()
+    {
+        await using var rig = await Rig.Open();
+        await rig.Served(Prepare, Builder);
+        await using var session = rig.Kernel.Attach(Assert.Single(rig.Opened()).Id);
+        var replace = new Message(Kinds.ConsumerAttrs, "s") { Body = $$"""{"consumer":{{session.Consumer}},"attrs":{"session":"other"} }""" };
+        Assert.Equal(Verdict.Denied, (await session.SendAsync(replace)).Verdict);
+        Assert.Equal(Verdict.Denied, (await rig.Runtime.SendAsync(replace)).Verdict);
+        Assert.Equal(Verdict.Admitted, (await rig.Config.SendAsync(replace)).Verdict);
     }
 
     [Theory]

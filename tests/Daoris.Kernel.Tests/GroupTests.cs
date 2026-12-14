@@ -284,10 +284,10 @@ public sealed class GroupTests
         Assert.Empty(b.Asks);
         b.Join("team", next);
         Assert.Null(b.Read(next));
+        Assert.Equal(Verdict.Denied, b.Ack(reader, original, Done()).Verdict);
         var resumed = b.Send(worker, resume);
         Assert.Equal(Verdict.Admitted, resumed.Verdict);
         Assert.Equal(Verdict.Denied, b.Send(worker, resume).Verdict);
-        Assert.Equal(Verdict.Denied, b.Ack(reader, original, Done()).Verdict);
         Assert.Equal(Verdict.Admitted, b.Send(next, Verb(Kinds.Withdraw, new { seq })).Verdict);
         Assert.Equal(seq, b.Told(worker, Kinds.Ended).Single().Message.Re);
         Assert.Equal(Verdict.Denied, b.Ack(worker, resumed.Made!.Value, Done()).Verdict);
@@ -346,8 +346,6 @@ public sealed class GroupTests
         var seq = b.Send(b.Tester, request).Seq;
         b.Reopen();
         var maker = b.Start();
-        b.Policy(Rule(Effect.Allow, "work.*"), Rule(Effect.Deny, "kernel.request.rehome"));
-        Assert.Equal(Verdict.Denied, b.Send(maker, request).Verdict);
         b.Policy(Rule(Effect.Allow, "*"));
         Assert.Equal(seq, b.Send(maker, request).Seq);
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = maker }));

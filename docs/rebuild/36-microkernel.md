@@ -51,7 +51,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - every ask left standing, and every level nothing allows, is asked in one ask, `gate.ask` (an answer discharges an
     ask at the level it was given for).
   A rule matches a kind and its tests. A test reads the sender's chain (`consumer.id`, `consumer.<attr>` at each level)
-  and the message (`msg.*`, its `msg.about` among them); a missing attribute matches nothing, and a test that cannot be
+  and the message (`msg.*`, its `msg.about` among them). Checking a setter's chain keeps the original
+  `msg.sender`. Only `Missing` matches an absent attribute. A test that cannot be
   evaluated never allows.
 - **Verbs** (`Verbs.cs`) are the kernel's acts, messages of its `kernel.` kinds, judged like any other:
   - open and end a consumer, and set its attributes; an end is the kernel's broadcast `kernel.consumer.ended`

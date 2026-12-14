@@ -180,9 +180,11 @@ by their attributes.
   switches only the session's, so its helpers would keep a retired hash; and a child taking its parent's attributes,
   by which a session would take `service=config`.
 - **Continuing a session.** For `kernel.take.resume` and `kernel.request.rehome` (note 43)
-  configuration registers standing rules at the sending level (`consumer.id = msg.sender`).
-  Allow where `consumer.session = msg.previous.session` and deny where they differ, so
-  even a full profile cannot take over another session's work. The gate judges each parent
+  the charter denies a missing or different session at the sending level (`consumer.id = msg.sender`),
+  even for services. A standing allow when `consumer.session = msg.previous.session` leaves
+  the profile's asks and denials in force.
+  Configuration reserves `kernel.consumer.attrs` for its own consumer because it replaces
+  all attributes, including the session. The gate judges each parent
   level as usual. For example, if session `17` took work from `queue/reviews`, its next
   consumer can resume it. Session `18` on that same queue cannot.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
@@ -199,8 +201,8 @@ by their attributes.
   start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
   no live session carries.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
-  (`service`: `hal`, `config`, then `runtime`), which its rules test (`consumer.<attr>`) so their messages pass, one
-  allow of any kind for each and nothing else (`Services.Charter`). Each open makes them afresh, with new ids the surface
+  (`service`: `hal`, `config`, then `runtime`). Each has a firm wildcard allow. A firm deny reserves
+  attribute replacement for configuration among the services. Each open makes them afresh, with new ids the surface
   attaches in the charter's order (`Microkernel.Members`); it has no fallback, since every ask is one `gate.ask`, which
   configuration's group `config.asks` reads. They are the Hal service, configuration and, since layer 3 began, the
   runtime (`41-runtime.md`); the window's entry (the surface) joins the same way when it is built, where root is judged:

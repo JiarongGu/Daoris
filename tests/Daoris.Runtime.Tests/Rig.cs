@@ -24,7 +24,7 @@ sealed class Rig : IAsyncDisposable
     public const string Home = "/daoris";
     const string Watching = "window.watch", Asks = "window.asks";
 
-    static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "window")],
+    static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "window").With("session", "window")],
         [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("window"))]))]);
 
     readonly List<Task> runs = [];

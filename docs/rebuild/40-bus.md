@@ -271,7 +271,7 @@ for the patrolling agents to come.
 ## What stays from D20
 - The gate's rules and levels: every level of the appender's chain judged by the same rules; a deny anywhere wins; a
   level is allowed by a charter allow, or by a stored allow whose setter itself holds the act; an error never allows; a
-  missing attribute matches nothing. Only where an ask goes changes: one `gate.ask`, in place of holders and a fallback.
+  missing attribute matches only the explicit `Missing` test. One `gate.ask` replaces holders and a fallback.
 - The charter's firm rules: no rule change reaches them, and what they allow at a level no stored rule takes away.
 - The record: SQLite, WAL, every commit synced, one writer, group commit; messages and decisions append-only; the retry
   span; `kernel.opened` first at each open. Its shape changes in place, with no migration

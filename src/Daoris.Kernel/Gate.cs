@@ -15,7 +15,7 @@ public enum Effect { Allow, Ask, Deny }
 
 /// <summary>The closed operators: none runs long, none can time out, none knows what its values mean (a command or a path is the sender's to turn into
 /// plain facts).</summary>
-public enum Op { Eq, Ne, In, Has, Glob, Lt, Le, Gt, Ge, Exists }
+public enum Op { Eq, Ne, In, Has, Glob, Lt, Le, Gt, Ge, Exists, Missing }
 
 /// <summary>One test: a path (`consumer.id`, `consumer.&lt;attr&gt;`, `msg.kind`, `msg.about`, `msg.subject`, `msg.sender` (who sent it, at every level),
 /// `msg.&lt;attr&gt;`, `now`), an operator and the other side: a literal, or another path read at the same level.</summary>
@@ -75,15 +75,15 @@ public sealed class Conditions
 /// its own rules, the same for every consumer. A deny anywhere wins. A level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
 /// an act passes when every level is allowed (the meet: a helper never does what its starter could not). Every ask left standing (a grant answering it
 /// discharges it) and every level no rule allows is asked, in one ask. A test that cannot be evaluated (a value of the wrong kind) makes a deny or an ask match
-/// and an allow not: an error never allows. A missing attribute matches nothing.</summary>
+/// and an allow not: an error never allows. Only Missing matches an absent attribute.</summary>
 public static class Gate
 {
     const int Deepest = 8;
 
-    public static Decision Decide(Request r, Authority a) => Decide(r, a, [], []);
+    public static Decision Decide(Request r, Authority a) => Decide(r, r.Chain, a, [], []);
 
     /// <summary>One decision. `known` keeps, for this act, whether each setter already walked holds it, so every setter is walked once.</summary>
-    static Decision Decide(Request r, Authority a, ImmutableHashSet<long> walking, Dictionary<long, bool> known)
+    static Decision Decide(Request r, ImmutableArray<Consumer> chain, Authority a, ImmutableHashSet<long> walking, Dictionary<long, bool> known)
     {
         var errors = ImmutableArray.CreateBuilder<string>();
         var denies = new List<long>();
@@ -93,7 +93,7 @@ public static class Gate
         var discharged = new HashSet<(long Rule, long Level)>();   // an answer counts at the level it was given for, no other
         var firm = InForce(a.Firm, r);
         var stored = InForce(a.Stored, r);
-        foreach (var p in r.Chain)
+        foreach (var p in chain)
         {
             var mine = Matching(firm, r, p, errors);
             var set = Matching(stored, r, p, errors);
@@ -133,7 +133,7 @@ public static class Gate
         if (setter is not { } id) return true;
         if (known.TryGetValue(id, out var held)) return held;
         if (walking.Contains(id) || walking.Count >= Deepest) return false;
-        held = Decide(r with { Chain = a.ChainOf(id) }, a, walking.Add(id), known) is var d
+        held = Decide(r, a.ChainOf(id), a, walking.Add(id), known) is var d
             && (d.Judged == Judged.Allowed || d.Judged == Judged.Asked && d.Ask!.Lacking.IsDefaultOrEmpty);
         known[id] = held;
         return held;
@@ -157,8 +157,9 @@ public static class Gate
     {
         var value = Read(t.Path, r, p);
         if (t.Op == Op.Exists) return value is not null;
+        if (t.Op == Op.Missing) return value is null;
         var other = t.Other is { } path ? Read(path, r, p) : t.Literal;
-        if (value is null || other is null) return false;   // a missing attribute matches nothing (XACML's default); only a value of the wrong kind is an error
+        if (value is null || other is null) return false;
         return (t.Op, value, other) switch
         {
             (Op.Eq, _, _) => Same(value, other),
@@ -201,9 +202,9 @@ public static class Gate
         foreach (var t in c.Match.When)
         {
             if (!Known(t.Path) || t.Other is { } o && !Known(o)) errors.Add($"{t.Path}: not a path the gate reads");
-            if (t.Op == Op.Exists)
+            if (t.Op is Op.Exists or Op.Missing)
             {
-                if (t.Literal is not null || t.Other is not null) errors.Add($"{t.Path} exists: nothing to compare");
+                if (t.Literal is not null || t.Other is not null) errors.Add($"{t.Path} {t.Op}: nothing to compare");
                 continue;
             }
             if ((t.Literal is null) == (t.Other is null)) { errors.Add($"{t.Path} {t.Op}: one literal or one path"); continue; }

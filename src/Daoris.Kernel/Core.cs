@@ -257,7 +257,7 @@ public static partial class Core
     {
         var attrs = Attrs.None;
         foreach (var (key, value) in s.Consumers[id].Attrs.All) attrs = attrs.With($"previous.{key}", value);
-        return attrs.With("previous.id", id);
+        return attrs;
     }
 
     static Sent Remember(State s, Stored st, Sent sent)

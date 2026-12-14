@@ -193,17 +193,10 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         return kept;
     }
 
-    public Task RegisterStandingAsync()
-    {
-        var sender = new Test("consumer.id", Op.Eq, Other: "msg.sender");
-        var same = new Test("consumer.session", Op.Eq, Other: "msg.previous.session");
-        var rules = new[] { Kinds.TakeResume, Kinds.RequestRehome }.SelectMany(kind => new[]
-        {
-            new Condition(0, Effect.Allow, new(kind, [sender, same])),
-            new Condition(0, Effect.Deny, new(kind, [sender, same with { Op = Op.Ne }])),
-        });
-        return Register("standing", [new Condition(0, Effect.Allow, new("*", [new Test("consumer.kind", Op.Eq, Value.Of("helper"))])), .. rules]);
-    }
+    public Task RegisterStandingAsync() => Register("standing", [
+        new(0, Effect.Allow, new("*", [new("consumer.kind", Op.Eq, Value.Of("helper"))])),
+        new(0, Effect.Deny, new(Kinds.ConsumerAttrs, [new("msg.sender", Op.Ne, Value.Of(handle.Consumer))])),
+        .. Services.Continuation(Effect.Allow, new Test("consumer.session", Op.Eq, Other: "msg.previous.session"))]);
 
     /// <summary>A set registered under its origin, a profile's `profile/` and the profile's hash; the id the kernel gave its first rule, the rest following
     /// in their order.</summary>
