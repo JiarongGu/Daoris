@@ -42,10 +42,13 @@ public sealed class HelperTests
     static void Finish(Scripted driver, int turn = 1) =>
         driver.Current.Report(new Report.ActProposed(new(1, turn, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
 
-    [Fact]
-    public void The_door_takes_a_brief_and_a_whole_cast_with_no_role_or_place_override()
+    [Theory]
+    [InlineData("act.helper.start@1")]
+    [InlineData("act.*@1")]
+    public void The_door_takes_a_brief_and_a_whole_cast_with_no_role_or_place_override(string kind)
     {
-        var door = RunDoor.Of(Door, new(Act(Door), DoorIs.Tool, Cell.Allow));
+        var door = RunDoor.Of(Door, new(kind, DoorIs.Tool, Cell.Allow));
+        Assert.True(door.InputSchema.GetProperty("properties").TryGetProperty("brief", out _));
         var args = JsonSerializer.SerializeToElement(new { brief = "review", provider = "second", model = "asked", effort = "high" });
         Assert.Equal(args.GetRawText(), door.ReadInput(args));
         Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { brief = "review", role = "other" })));

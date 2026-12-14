@@ -7,14 +7,15 @@ namespace Daoris.Runtime;
 /// <summary>Configuration declares the kind and rule. The runtime supplies the description and argument shape.</summary>
 public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Description, string? InputField)
 {
-    public JsonElement InputSchema => InputField is not null ? Text(InputField) : Kind == RuntimeService.HelperStart ? Helper.Schema : Question.Schema;
+    bool StartsHelper { get; init; }
+    public JsonElement InputSchema => InputField is not null ? Text(InputField) : StartsHelper ? Helper.Schema : Question.Schema;
 
     /// <summary>The driver puts this text in ActProposed.Input. The same text is the request body.</summary>
     public string ReadInput(JsonElement arguments)
     {
         if (InputField is null)
         {
-            if (Kind == RuntimeService.HelperStart) Helper.Read(arguments);
+            if (StartsHelper) Helper.Read(arguments);
             else Question.Read(arguments);
             return arguments.GetRawText();
         }
@@ -42,7 +43,8 @@ public sealed record RunDoor(string Kind, DoorIs Is, Cell Cell, string Descripti
         if (name == Session.Ask)
             return new(door.Kind, door.Is, door.Cell, "Ask a role or one session by a take-by deadline. Returns the question id immediately.", null);
         if (name == Session.HelperStart)
-            return new(door.Kind, door.Is, door.Cell, "Start a helper with its own brief. Returns its session id now and its result as later input.", null);
+            return new(door.Kind, door.Is, door.Cell, "Start a helper with its own brief. Returns its session id now and its result as later input.", null)
+                { StartsHelper = true };
 
         return new(door.Kind, door.Is, door.Cell, $"Send a text request to {name}.", "input");
     }
