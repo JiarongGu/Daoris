@@ -21,7 +21,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson closing", "reset", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson", "reset", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson limited waiting", "wake", "WaitingOnPerson", "/")]
-    [InlineData("WaitingOnPerson limited waiting", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
+    [InlineData("WaitingOnPerson limited waiting", "say missed", "WaitingOnPerson", "context.deferred / close listen")]
     [InlineData("WaitingOnPerson limited waiting", "park", "WaitingOnPerson", "/ close listen")]
     [InlineData("WaitingOnPerson limited role", "work", "WaitingOnPerson", "/ returnoffer pause")]
     [InlineData("WaitingOnPerson limited child", "returned", "WaitingOnPerson", "act.outcome:done /")]

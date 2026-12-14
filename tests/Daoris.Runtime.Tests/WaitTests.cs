@@ -398,6 +398,24 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_queued_message_waits_for_the_limited_run_to_close_and_can_answer_its_question()
+    {
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var (id, q, target) = await Reviewing(rig);
+        await rig.Call(Say, target, "continue now");
+        reviewer.Current.Report(new Report.TurnEnded("limited"));
+        var ran = await rig.Ran(target, 3);
+        var before = rig.Record().Where(m => m.Seq < ran.Seq);
+        var closed = Assert.Single(before, Rig.Written(RunClosed, target).Invoke);
+        Assert.True(closed.Seq < before.Last(Rig.Written(TurnStarted, target)).Seq);
+        Assert.Equal("continue now", reviewer.Turns.Last().Input.Text);
+        Checked();
+        await rig.Ran(id, 2);
+        Assert.Equal($"Answer to {q}\nchecked", builder.Turns.Last().Input.Text);
+        Assert.Single(rig.Record(), m => m.Message.Kind == WorkAnswer);
+    }
+
+    [Fact]
     public async Task An_offer_waits_behind_the_person_and_the_old_reset_cannot_start_another_turn()
     {
         await using var rig = await Rig.Open(Settings, drivers: reviewer);

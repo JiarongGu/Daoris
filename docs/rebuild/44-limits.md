@@ -84,8 +84,10 @@ takes the open run's cast account. A named model family limits only that family.
 consecutive limited turns in that scope, once per end even with several reports.
 Decide at the turn's `limited` end, after stop and hand-back have had precedence.
 Any other turn end clears the limit.
-A provider exiting just after the limit is an expected close. It spends no death retry. While
-waiting, keep and renew the take of a question so the work turn can answer the same request.
+A provider exiting just after the limit is an expected close. It spends no death retry. If a wake
+is ready while the limited run is still resident, close that run and wait for its exit before
+starting the wake on a new run. While waiting, keep and renew the take of a question so the
+work turn can answer the same request.
 While the limit stands only the matching reset or a person's message can start a turn. Other
 inputs wait.
 
