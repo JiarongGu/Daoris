@@ -220,7 +220,7 @@ entry for the tree named in `run.opened`.
 ## Reading the stream
 `Codec.Read` takes the protocol state and one stdout line. The state holds the session UUID,
 turn number, input UUID, offered doors and pending controls. A successful read publishes
-the new state and reports together, with the reply or incoming request when present.
+the new state and reports together, with any initialization, control error or incoming request.
 Unknown lines and control subtypes produce `Malformed` with the raw line. The codec never
 infers an act from a malformed line. A mirror error leaves the run open. At EOF (`null`)
 it reports outstanding unasked uses in order and signals EOF to the run, preserving the

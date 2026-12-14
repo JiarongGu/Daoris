@@ -12,7 +12,7 @@ public sealed partial class Codec
 
     Protocol state;
     readonly ImmutableArray<Report>.Builder reports = ImmutableArray.CreateBuilder<Report>();
-    Reply? reply;
+    string? controlError;
     string? initialized;
     Request? incoming;
     bool stamped;
@@ -81,7 +81,7 @@ public sealed partial class Codec
             case "conversation_reset": throw new BrokenLaunch();
             default: throw new JsonException();
         }
-        return new(state, reports.ToImmutable(), reply, incoming, initialized);
+        return new(state, reports.ToImmutable(), controlError, incoming, initialized);
     }
 
     bool Replay(string type, JsonElement frame, out int skip)

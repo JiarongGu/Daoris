@@ -71,7 +71,7 @@ public sealed partial class Codec
         switch (response.Name("subtype"))
         {
             case "error":
-                reply = new(id, response.Text("error"));
+                controlError = response.Text("error");
                 break;
             case "success":
                 response.TryGetProperty("response", out var body);
@@ -85,7 +85,6 @@ public sealed partial class Codec
                 if (control is Control.Interrupt stop && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("still_queued", out var queued)
                     && queued.EnumerateArray().Any(item => item.Identifier() != stop.InputUuid))
                     throw new BrokenLaunch();
-                reply = new(id, null);
                 break;
             default: throw new JsonException();
         }

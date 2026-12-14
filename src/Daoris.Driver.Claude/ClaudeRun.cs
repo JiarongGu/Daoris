@@ -116,8 +116,6 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
     void Read(string? line, string? loss)
     {
         var read = Codec.Read(state, line);
-        if (read.Reply is { Error: { } error } reply && state.Awaiting[reply.RequestId] is Control.Interrupt)
-            Close(error);
         state = read.State;
         if (read.Initialized is { } session)
         {
@@ -134,15 +132,11 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
             else if (ready) sink.Report(report);
             else early.Add(report);
         }
-        if (read.EndOfStream) Lost(writeFailure ?? loss ?? "end of stream");
-        else if (!ready && read.Reply?.Error is { } failure) Lost(failure);
-    }
-
-    void Lost(string reason)
-    {
-        if (Closing) return;
-        refused = !ready && warm;
-        Close(reason);
+        if (read.EndOfStream || read.ControlError != null)
+        {
+            refused = !ready && warm;
+            Close(read.ControlError ?? writeFailure ?? loss ?? "end of stream");
+        }
     }
 
     public ValueTask DisposeAsync()
