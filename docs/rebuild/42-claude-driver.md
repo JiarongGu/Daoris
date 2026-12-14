@@ -323,7 +323,8 @@ value and binds other driver ids at stdin. Use recorded UUIDs or whole placehold
 `$session`, `$open`, `$input1` and `$stop1`. Keep control ids as recorded. The table lets a broken
 line stay raw and lets several cases share a handshake.
 
-`Replay` implements `IMachine` over `FakeProcesses`. It checks each stdin line as JSON before
+Capture and replay share the `Machine` adapter from `IProcesses` to `IMachine`. The driver tests
+link the adapter and supply `FakeProcesses`. `Replay` checks each stdin line as JSON before
 releasing the next rows and checks buffered input at exit. A mismatch gives the row's source
 and both lines. Replay observes the tools and refusal text in replies. Beside the tape, each
 observed effect gives its run, turn and tool use id and the number of lines that preceded it.

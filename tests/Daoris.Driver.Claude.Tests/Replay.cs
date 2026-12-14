@@ -11,14 +11,31 @@ using Xunit;
 
 namespace Daoris.Driver.Claude.Tests;
 
-sealed class Replay(Recording recording) : IMachine
+sealed class Replay : Machine
 {
+    readonly Recording recording;
+    readonly MemoryFiles files;
+
+    public Replay(Recording recording) : this(recording, new MemoryFiles()) { }
+
+    Replay(Recording recording, MemoryFiles files) : this(recording, files, new FakeProcesses(files)) { }
+
+    Replay(Recording recording, MemoryFiles files, FakeProcesses processes) : base(files, processes)
+    {
+        this.recording = recording;
+        this.files = files;
+        processes.Register("claude", Play);
+        processes.RequiredEnvironment = new Dictionary<string, string>
+        {
+            ["PATH"] = "required", ["SHELL"] = "original", ["CLAUDE_AUTO_BACKGROUND_TASKS"] = "1"
+        };
+    }
+
     readonly Dictionary<string, string> ids = [];
     readonly TaskCompletionSource launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
     ExceptionDispatchInfo? failure;
-    ITree? tree;
-    bool released;
+    public string Tree { get; private set; } = "";
 
     public Task Launched => launched.Task;
     public Task Waiting => waiting.Task;
@@ -63,56 +80,41 @@ sealed class Replay(Recording recording) : IMachine
     public bool Live()
     {
         Verify();
-        return tree != null && (!released || !tree.Exited.IsCompleted);
+        return LiveTree;
     }
 
-    public Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
+    public override Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
         Task.FromResult(new CallResult<FileEntry>(null, Value: path == Transcript ? new(false, 10, default) : null));
 
-    public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
-        Task.FromResult(new CallResult<IReadOnlyDictionary<string, string>>(null, Value: new Dictionary<string, string>
-        {
-            ["PATH"] = "required", ["SHELL"] = "original", ["CLAUDE_AUTO_BACKGROUND_TASKS"] = "1"
-        }));
-
-    public async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
+    public override async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct)
     {
-        var start = new StartSpec(program, args, env, FilePath.Parse(folder));
-        Starts.Add(start);
-        var files = new MemoryFiles();
-        await files.CreateFolderAsync(start.WorkingFolder);
-        var processes = new FakeProcesses(files);
-        processes.Register("claude", Play);
-        tree = Assert.IsType<StartResult.Started>(processes.Start(start)).Tree;
-        if (InputClosed) tree.Input.Dispose();
-        var streams = new ProgramStreams(tree.Input, tree.Output, tree.Error, () =>
-        {
-            released = true;
-            _ = tree.DisposeAsync();
-        });
-        return new(null, Value: new("tree", tree.Id) { Streams = Attach(streams) });
+        await files.CreateFolderAsync(FilePath.Parse(folder));
+        var result = await base.StartAsync(program, args, folder, env, ct);
+        Starts.Add(Start);
+        var started = result.Value!;
+        Tree = started.Tree;
+        if (InputClosed) started.Streams!.Input.Dispose();
+        return result with { Value = started with { Streams = Attach(started.Streams!) } };
     }
 
-    public async Task<int> EndedAsync(string name, CancellationToken ct)
+    public override Task<int> EndedAsync(string name, CancellationToken ct)
     {
-        Assert.Equal("tree", name);
+        Assert.Equal(Tree, name);
         waiting.TrySetResult();
-        return (await tree!.Exited.WaitAsync(ct)).Code;
+        return base.EndedAsync(name, ct);
     }
 
-    public Task<CallResult> StopAsync(string name, CancellationToken ct)
+    public override Task<CallResult> StopAsync(string name, CancellationToken ct)
     {
         Stops.Add("stop " + name);
-        tree!.RequestStop();
-        return Task.FromResult(new CallResult(null));
+        return base.StopAsync(name, ct);
     }
 
-    public Task<CallResult> KillAsync(string name, CancellationToken ct)
+    public override Task<CallResult> KillAsync(string name, CancellationToken ct)
     {
         Stops.Add("kill " + name);
-        tree!.Kill();
-        return Task.FromResult(new CallResult(null));
+        return base.KillAsync(name, ct);
     }
 
     public async Task<int> Play(ProgramIo io, CancellationToken killed)

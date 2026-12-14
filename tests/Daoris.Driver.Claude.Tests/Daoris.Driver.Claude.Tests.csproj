@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\src\Daoris.Claude.Capture\Recording.cs" Link="Recording.cs" />
+    <Compile Include="..\..\src\Daoris.Claude.Capture\Machine.cs" Link="Machine.cs" />
     <Content Include="Captures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\Daoris.Runtime.Tests\DriverContract.cs" Link="DriverContract.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\Rig.cs" Link="Rig.cs" />

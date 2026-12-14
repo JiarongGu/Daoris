@@ -55,7 +55,7 @@ public sealed class RunTests : IRunSink
     {
         machine.Failed = error => reports.Writer.TryWrite(error);
         var run = await Driver.Open(start ?? Start, this, machine, ct).WaitAsync(ct);
-        Assert.Equal(new Report.Ready(machine.Session, "tree", false), await Next<Report.Ready>());
+        Assert.Equal(new Report.Ready(machine.Session, machine.Tree, false), await Next<Report.Ready>());
         return run;
     }
 
@@ -197,8 +197,8 @@ public sealed class RunTests : IRunSink
         try
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => Driver.Open(Start, this, machine, ct).WaitAsync(ct));
-            Assert.Contains("kill tree", machine.Stops);
-            await machine.EndedAsync("tree", ct).WaitAsync(ct);
+            Assert.Contains("kill " + machine.Tree, machine.Stops);
+            await machine.EndedAsync(machine.Tree, ct).WaitAsync(ct);
         }
         finally { detached?.Dispose(); }
         Finished(machine);
@@ -289,7 +289,7 @@ public sealed class RunTests : IRunSink
         Assert.DoesNotContain("--session-id", launch.Arguments);
         Assert.Equal(Mark, machine.Session);
         Assert.Equal("/other", launch.Environment["CLAUDE_CONFIG_DIR"]);
-        Assert.Equal(["stop tree", "kill tree"], machine.Stops);
+        Assert.Equal(["stop " + machine.Tree, "kill " + machine.Tree], machine.Stops);
     }
 
     [Theory]
@@ -334,7 +334,7 @@ public sealed class RunTests : IRunSink
         Assert.Equal(0, end.Exit);
         Assert.Contains("last warning", end.LastLines!.Value);
         Assert.Contains(broken, end.LastLines.Value);
-        Assert.Equal(["stop tree"], machine.Stops);
+        Assert.Equal(["stop " + machine.Tree], machine.Stops);
         Finished(machine);
     }
 
