@@ -115,23 +115,9 @@ public sealed partial class RuntimeService
             if (refused < 0 ? answering : refused == verb) life.Answered()!.Renewal.Dispose();
             if (refused >= 0)
             {
-                if (refused == notice) return;
-                if (refused == work)
-                {
-                    life.EndWork();
-                    if (input is Input.Offer offer)
-                    {
-                        if (offer.Reserved == true) admission.Leave(life);
-                        return;
-                    }
-                }
-                else if (refused != verb) throw new InvalidOperationException("the session's wake was refused");
-                else if (input is Verb or Input.Prepared or Input.Unprepared)
-                {
-                    if (input is Input.Prepared) await CarryAsync(s.Id, life, new Do.Release()).ConfigureAwait(false);
-                    return;
-                }
-                await StepAsync(s.Id, life, input!).ConfigureAwait(false);
+                if (refused == work) life.EndWork();
+                else if (refused != notice && refused != verb) throw new InvalidOperationException("the session's wake was refused");
+                if (Machine.Retry(input) is { } retry) await StepAsync(s.Id, life, retry).ConfigureAwait(false);
                 return;
             }
             foreach (var (_, answer, receive) in calls.Values) _ = life.AwaitAsync(agent!, answer, receive);

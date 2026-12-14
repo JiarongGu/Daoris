@@ -8,6 +8,14 @@ public static partial class Machine
 {
     public static Input.Withdrawn? BeforeTurn(WorkTake take) => take == WorkTake.Lost ? new(BeforeTurn: true) : null;
 
+    internal static object? Retry(object? input) => input switch
+    {
+        Input.Prepared => new Do.Release(),
+        Input.Offer { Reserved: true } => new Do.Leave(),
+        Input.Offer or Input.Park or Input.Wake or Verb or Input.Unprepared => null,
+        _ => input,
+    };
+
     public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false, WindowBudget? budget = null,
         bool closing = false, WorkTake take = WorkTake.None)
     {
