@@ -41,6 +41,34 @@ public sealed class VerbTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Shutdown_leaves_a_start_for_the_next_runtime_while_still_routing_process_exits(bool stopAtTake)
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false, probe: true);
+        await using var rig = await Rig.Open(drivers: driver);
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
+        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Processes.Register("probe", (_, ct) => exit.Task.WaitAsync(ct).WaitAsync(Patience.Token));
+        var (id, _) = await rig.Start("first");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+
+        if (stopAtTake) rig.Store.Taken = take => { if (take.Taker == rig.Runtime && take.Request) rig.RequestStop(); };
+        else
+        {
+            rig.RequestStop();
+            await rig.Until(Rig.Written(RunClosed, id));
+        }
+        var start = await rig.Window.SendAdmittedAsync(rig.Starting("next"));
+        if (stopAtTake) await rig.Until(Rig.Written(RunClosed, id));
+        exit.SetResult(17);
+        await rig.Stop();
+
+        Assert.True(driver.Disposed.Task.IsCompleted);
+        Assert.Contains(rig.Store.Load().Requests, r => r.Seq == start.Seq && !r.Taken);
+    }
+
+    [Theory]
     [InlineData(Stop)]
     [InlineData(Interrupt)]
     public async Task Shutdown_refuses_a_held_stop_or_a_say_behind_an_interrupt_because_the_runtime_is_stopping(string held)

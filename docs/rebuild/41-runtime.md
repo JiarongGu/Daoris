@@ -35,9 +35,14 @@ driver reports and call failures in order. The session takes a verb into hand be
 and queues other verbs behind it. Calls made on the life can block it until they return a task.
 An asynchronous stall after that leaves the life free to read reports and verbs. A thrown or faulted
 call reaches the inbox as a failure of that run. Once detached, a run cannot send reports into its
-replacement. The runtime stops the lives before releasing its handle and its lease. Each life closes
-its run and releases its attempt, leaving the session state for recovery. It refuses any verb
-still in hand, including a stop, and those waiting behind it because the runtime is stopping.
+replacement.
+
+On shutdown the runtime leaves its request group and gives back any request taken as it left.
+These requests, including starts, wait for the next runtime while their makers and deadlines
+allow. The reader keeps routing Hal exits while the lives stop. Each life closes its run and
+releases its attempt, leaving the session state for recovery. It refuses any verb still in hand,
+including a stop, and those waiting behind it because the runtime is stopping. The runtime
+releases its lease and handle after the lives stop.
 
 ### Policy
 The wiring supplies one `Policy` at open. It sets resident capacity, the interrupt and close bound,

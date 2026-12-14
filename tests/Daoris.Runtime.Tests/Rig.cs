@@ -183,11 +183,13 @@ sealed class Rig : IAsyncDisposable
     /// <summary>Every message the record holds, in its order.</summary>
     public List<Stored> Record() => [.. Enumerable.Range(1, (int)Store.Load().LastSeq).Select(seq => Store.Get(seq)!)];
 
+    public void RequestStop() => stopping.Cancel();
+
     /// <summary>The runtime stopped as the surface stops it, before its handle goes, and its run ended.</summary>
-    public async Task Stop()
+    public Task Stop()
     {
-        await stopping.CancelAsync();
-        await running.WaitAsync(Patience.Token);
+        RequestStop();
+        return running.WaitAsync(Patience.Token);
     }
 
     public async ValueTask DisposeAsync()

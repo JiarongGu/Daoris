@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
@@ -155,11 +156,16 @@ public sealed class RuntimeService
         try
         {
             foreach (var (id, life) in living) Begin(id, life);
-            while (true)
+            while (ending is not { IsCompleted: true })
             {
                 var next = handle.ReadAsync();
-                if (ending is null && await Task.WhenAny(requested.Task, next).ConfigureAwait(false) == requested.Task) ending = StopAsync();
-                if (ending is not null && await Task.WhenAny(ending, next).ConfigureAwait(false) == ending) break;
+                if (ending is null && await Task.WhenAny(requested.Task, next).ConfigureAwait(false) == requested.Task)
+                {
+                    var body = JsonSerializer.Serialize(new { group = Requests, consumer = handle.Consumer });
+                    await handle.SendAdmittedAsync(new Message(Kinds.GroupLeave, Requests) { Body = body }).ConfigureAwait(false);
+                    ending = StopAsync();
+                }
+                if (ending is not null && await Task.WhenAny(next, ending).ConfigureAwait(false) == ending) break;
                 if (await next.ConfigureAwait(false) is not { } read) break;
                 if (read.Receipt == 0) continue;
                 var m = read.Message.Message;
@@ -169,7 +175,7 @@ public sealed class RuntimeService
                         && m.Attrs[HalProtocol.AttrNames.Tree] is Value.Text tree && m.Attrs[HalProtocol.AttrNames.Code] is Value.Number code)
                         living.Values.Select(l => l.Machine).FirstOrDefault(a => a?.Agent.Consumer == owner.V)?.Ended(tree.V, (int)code.V);
                     await (!read.Request ? handle.Acknowledge(read.Receipt)
-                        : ending is not null ? handle.Acknowledge(read.Receipt, Refusal(m, "the runtime is stopping"))
+                        : ending is not null ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
                         : m.Kind == Start ? StartAsync(read)
                         : m.Kind == Context ? handle.Acknowledge(read.Receipt, ContextOf(m))
                         : m.Kind == HandBack ? HandBackAsync(read)
