@@ -111,7 +111,7 @@ public static partial class Machine
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
         ({ } at, Input.Published p) => Published(at, held, p).Following(p.Answer.Seq),
-        ({ } at, Input.Routed r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing
+        ({ } at, Input.Routed r) => at.Inactive || !at.Questions.ContainsKey(r.Question) ? Nothing
             : new([new SessionFact.QuestionSent(at.Id, r.Question, at.Attempt) { Re = r.Question }], [new Do.Send(r)]),
         ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing : Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
             Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))) { Re = r.Question }, attached),

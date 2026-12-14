@@ -191,7 +191,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   its request's sequence number as text. The successful `act.outcome`
   records that question id before the driver receives it. The fold keeps the id with the
   question from the intent. Routing runs outside the life's loop so it can still read verbs
-  and supply its consumer to helpers. The route returns to the inbox. Its step commits
+  and supply its consumer to helpers. If the session has stopped when the route returns
+  to the inbox, the question waits for resume. For an active session the step commits
   `session.asked` and the work call together, with the question text as body, the target as
   subject and the id as `re`. The fact names the session, question and attempt that form the key.
 - **A role.** The runtime asks `config.explain` for the target role at the asker's place.

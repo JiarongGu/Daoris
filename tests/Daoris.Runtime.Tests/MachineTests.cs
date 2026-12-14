@@ -24,6 +24,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson", "park", "WaitingOnPerson", "/ close listen")]
     [InlineData("WaitingOnPerson", "old park", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson waiting", "park", "WaitingOnPerson", "/")]
+    [InlineData("Stopped holding-stop asking", "routed", "Stopped", "/")]
     [InlineData("WaitingOnPerson asking", "reply", "WaitingOnPerson", "session.answered / notify")]
     [InlineData("Working asking", "reply", "Working", "session.answered /")]
     [InlineData("Done", "reply", "Done", "/")]
@@ -238,6 +239,7 @@ public sealed class MachineTests
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "wake" => new Input.Wake(),
             "reset" => new Input.Wake(Entry.Reset, "ready"),
+            "routed" => new Input.Routed(1, new Message(RuntimeService.WorkAsk, "builder") { Request = true }),
             "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
             "parent ended" => new Input.ParentEnded(),
             "take withdrawn" => new Input.Withdrawn(),
