@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
@@ -266,6 +267,28 @@ public sealed class HelperTests
         var facts = await rig.Until(m => m.Seq == marker.Seq);
         Assert.Contains(facts, m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(late));
         Assert.DoesNotContain(facts, Rig.Written(Opened, helper).Invoke);
+    }
+
+    [Fact]
+    public async Task A_failed_delete_still_retries_the_helper_outcome_after_a_withdrawn_stop()
+    {
+        var parent = Held();
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.Delete }, Settings, new(2, Rig.Ending, Whole: 1), [parent, Held("second")]);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        await Ran(rig, helper, 1);
+        rig.Clock.Now += rig.Park;
+        await rig.Until(Rig.Written(RunClosed, id));
+
+        // The parked parent answers stop in the same unit as the helper outcome. Withdraw before that answer.
+        using var withdraw = new CancellationTokenSource();
+        rig.Store.Wrote = m => { if (Rig.Written(Closed, helper)(m)) withdraw.Cancel(); };
+        var stop = new Message(Stop, id) { Request = true, Deadline = rig.Clock.Now + Rig.DirectLease };
+        Assert.Equal(Kinds.Ended, (await rig.Window.CallAsync(stop, cancel: withdraw.Token).WaitAsync(Patience.Token)).Word);
+
+        var last = (await rig.Until(m => Rig.Written(ActOutcome, id)(m) || Rig.Written(Closed, id)(m)))[^1];
+        Assert.Contains(rig.Record(), m => m.Message.Kind == HalProtocol.Delete);
+        Assert.Equal(ActOutcome, last.Message.Kind);
     }
 
     [Fact]

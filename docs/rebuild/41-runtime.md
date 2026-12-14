@@ -174,7 +174,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   If the gate denied the publish in the intent's unit, the refusal uses the denied message's
   sequence for the file. A shortened helper answer includes the same `[kept]` path or `[not kept]` reason in the
   parent's turn text as in a plain seed. The estimate includes that line. If the unit is
-  refused, the runtime asks Hal to delete the file it staged before handling the refusal.
+  refused, the runtime asks Hal to delete the file it staged. It handles the original
+  refusal even if Hal cannot delete the file.
 - **Cut-off.** At turn end the runtime settles outstanding own acts in intent order before the
   next turn. Each `act.cutoff` adds `Machine.CutOffNote`, warning that the effect is unknown
   and must be checked before repeating it. Late answers do nothing. An intent outside a turn is recorded and
