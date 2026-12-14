@@ -72,6 +72,8 @@ public sealed class VerbTests
         await rig.Until(Rig.Written(TurnRan, id));
         var pending = rig.Call(verb, id);
         await deaf.Interrupted.WaitAsync(Patience.Token);
+        var request = rig.Record().Single(Rig.Written(verb, id));
+        Assert.True(Assert.Single(rig.Store.Load().Takes, t => t.Seq == request.Seq).Started);
         return (id, pending);
     }
 

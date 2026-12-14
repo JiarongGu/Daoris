@@ -109,7 +109,8 @@ time for a long seed after a minute of handshake without holding a place indefin
   An idle session can wait for the person, a question, an answer, a helper or a timer.
 
 ### The person's verbs
-Each request names the session as subject. The runtime answers `runtime.done@1` when carried out,
+Each request names the session as subject. When the answer must wait for a later step, the first
+step commits `Start` for the receipt before acting on the verb. The runtime answers `runtime.done@1` when carried out,
 or `runtime.refused@1` with the reason. It refuses all verbs for unknown, done or failed sessions.
 Only a stopped session accepts resume, and that is the only verb it accepts.
 

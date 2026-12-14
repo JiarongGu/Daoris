@@ -96,6 +96,9 @@ public sealed partial class RuntimeService
                         calls.Add(request.Index, (q, request.Answer, a => Question.Answered(q.Route.Question, a)));
                         break;
                 }
+            var answering = verb >= 0;
+            if (!answering && input is Verb && life.InHand?.Read is { Started: false } held)
+                verb = unit.Start(held.Receipt);
             if (!s.Parkable && step.After(s) is { Parkable: true } idle)
                 unit.Send(new Message(Park, s.Id)
                 {
@@ -110,7 +113,7 @@ public sealed partial class RuntimeService
                 if (failed.Action is Do.Publish) re = answer.Seq;
                 continue;
             }
-            if (verb >= 0 && (refused < 0 || refused == verb)) life.Answered()!.Renewal.Dispose();
+            if (refused < 0 ? answering : refused == verb) life.Answered()!.Renewal.Dispose();
             if (refused >= 0)
             {
                 if (refused == notice) return;
