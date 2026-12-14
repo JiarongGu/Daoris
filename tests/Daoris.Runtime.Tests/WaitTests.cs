@@ -249,7 +249,14 @@ public sealed class WaitTests
         await Ran(again, id, 2);
         Assert.Equal($"Answer to {q}\nchecked", builder.Turns.Last().Input.Text);
         Assert.Equal(replied ? 1 : 2, again.Record().Count(m => m.Message.Kind == kind));
-        Assert.Contains(rig.Store.Commits, c => c.Messages.Any(Rig.Written(ActOutcome, id)) && c.Messages.Any(m => m.Message.Kind == kind && m.Message.Key != null));
+        foreach (var call in again.Record().Where(m => m.Message.Kind == kind))
+        {
+            var commit = Assert.Single(rig.Store.Commits, c => c.Messages.Contains(call));
+            var asked = Assert.Single(commit.Messages, Rig.Written("session.asked@1", id).Invoke);
+            Assert.Equal(q, asked.Message.Re);
+            Assert.True(asked.Seq < call.Seq);
+            Assert.NotNull(call.Message.Key);
+        }
     }
 
     [Theory]

@@ -187,9 +187,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   The door refuses malformed arguments before acknowledging success. On success it returns
   its request's sequence number as text. The successful `act.outcome`
   records that question id before the driver receives it. The fold keeps the id with the
-  question from the intent. The attempt's consumer calls the bus in that same unit with the
-  question text as body, the target as subject and the id as `re`. The key names the asking
-  session, question and attempt. The agent can keep working while the answer is out.
+  question from the intent. Routing runs outside the life's loop so it can still read verbs
+  and supply its consumer to helpers. The route returns to the inbox. Its step commits
+  `session.asked` and the work call together, with the question text as body, the target as
+  subject and the id as `re`. The fact names the session, question and attempt that form the key.
 - **A role.** The runtime asks `config.explain` for the target role at the asker's place.
   When its queues name one distinct concrete kind, the runtime broadcasts that kind.
   With no unique kind or a glob, the settings leave the choice open and the runtime
@@ -386,10 +387,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     follows ordinary cut-off, since no session can supply its outcome.
   - **Questions survive by id.** A waiting session that served queues or has open questions or helpers
     prepares a new consumer without reserving a place or launching a driver. Other idle
-    sessions prepare on the next message or direct question. The new consumer calls with the
-    previous key before resolving a target or checking the deadline. The gate judges the
+    sessions prepare on the next message or direct question. When there is a `session.asked`,
+    the new consumer probes its last key before resolving a target or checking the deadline. The gate judges the
     recorded message for this consumer. A committed reply, even just before a crash, supplies
-    `session.answered` in the opening unit. Only the answer entry remains to deliver.
+    `session.answered` through the inbox. Only the answer entry remains to deliver.
     A request still open at restart ends with its maker or is interrupted. Until slice 6 of
     note 43, only these kernel endings cause a fresh call at prepare with the new attempt's
     key, the same question id and the original absolute deadline. An elapsed deadline times
@@ -601,7 +602,7 @@ version `@1`. The runtime currently refuses `session.move` and `runtime.drain` w
 |---|---|---|
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `move`, `context` | the window or sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
-| `session.requested`, `opened`, `state`, `closed`, `stream`, `answered`, `run.opened`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
+| `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opened`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
 | `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |

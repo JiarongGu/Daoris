@@ -36,6 +36,7 @@ public abstract record Input
     public sealed record Offer(string Text, bool? Reserved = null) : Input;
     public sealed record Withdrawn(long? Receipt = null, bool BeforeTurn = false) : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
+    public sealed record Routed(long Question, Message Request) : Input;
     public sealed record Reply(long Question, string End, string Text) : Input;
     public sealed record Returned(ActId Act, SessionFact.Closed Close, long? Seq) : Input;
     public sealed record ParentEnded : Input;
@@ -55,6 +56,7 @@ public abstract record Do
     public sealed record Interrupt(int Running) : Do;
     public sealed record Publish(ActId Act) : Do;
     public sealed record Ask(long Question) : Do;
+    public sealed record Send(Input.Routed Route) : Do;
     public sealed record Start(string Child) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
@@ -110,6 +112,8 @@ public static partial class Machine
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
+        ({ } at, Input.Routed r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing
+            : new([new SessionFact.QuestionSent(at.Id, r.Question, at.Attempt)], [new Do.Send(r)]),
         ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing : Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
             Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))), attached),
         ({ } at, Input.Returned r) => at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing : Then(at, held, new SessionFact.ActEnded(at.Id, r.Act,

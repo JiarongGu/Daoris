@@ -55,6 +55,7 @@ public sealed partial class RuntimeService
     public const string Done = "act.done@1";
     public const string Park = "runtime.park@1", WorkReady = "work.ready@1", Reset = "work.reset@1";
     public const string WorkAsk = "work.ask@1", WorkAnswer = "work.answer@1", WorkInterrupted = "work.interrupted@1", Answered = "session.answered@1";
+    public const string QuestionSent = "session.asked@1";
 
     /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
     public static string Act(string door) => $"act.{door}@1";
@@ -457,6 +458,13 @@ public sealed partial class RuntimeService
             case Do.Interrupt i:
                 life.Current!.Call((run, ct) => run.Interrupt(i.Running, ct));
                 life.Current.Bound(new Life.Due(i.Running), policy.Ending, clock);
+                break;
+            case Do.Ask q:
+                var asking = Table()[id];
+                var question = asking.Questions[q.Question];
+                var target = question.Session is { } other ? living.GetValueOrDefault(other) : null;
+                Task<Answer> Explain(string role) => Configured(ConfigurationService.Explain, id, asking.Attempt, role, asking.Place, life.Token);
+                _ = life.AwaitAsync(life.Agent!, question.RouteAsync(asking, q.Question, life.Agent!, target, Explain, clock, life.Token));
                 break;
             case Do.Decide d:
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));

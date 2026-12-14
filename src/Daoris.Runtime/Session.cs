@@ -106,6 +106,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded { Result.Kind: Entry.Answer } o) => s.Enter(o.Result) with { Open = s.Open.Remove(o.Act) },
         ({ } s, SessionFact.ActEnded o) => s.Settled(o.Act, o.Result, o.End, o.Question),
+        ({ } s, SessionFact.QuestionSent a) => s with { Questions = s.Questions.SetItem(a.Question, s.Questions[a.Question] with { Attempt = a.Attempt }) },
         ({ } s, SessionFact.Answered a) => s.Enter(a.Input) with { Questions = s.Questions.Remove(a.Question) },
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),

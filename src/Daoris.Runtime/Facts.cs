@@ -50,6 +50,7 @@ public abstract record SessionFact(string Session)
         : SessionFact(Session);
     /// <summary>An act's outcome: how it ended, and its result, the entry it becomes.</summary>
     public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result, long? Question = null) : SessionFact(Session);
+    public sealed record QuestionSent(string Session, long Question, int Attempt) : SessionFact(Session);
     public sealed record Answered(string Session, long Question, string End, Entry Input) : SessionFact(Session);
     /// <summary>An act settled without an outcome, with the note it leaves as an entry.</summary>
     public sealed record CutOff(string Session, ActId Act, Entry Note) : SessionFact(Session);
@@ -95,6 +96,7 @@ public abstract record SessionFact(string Session)
         [typeof(Malformed)] = RuntimeService.Malformed,
         [typeof(ActIntended)] = RuntimeService.ActIntent,
         [typeof(ActEnded)] = RuntimeService.ActOutcome,
+        [typeof(QuestionSent)] = RuntimeService.QuestionSent,
         [typeof(Answered)] = RuntimeService.Answered,
         [typeof(CutOff)] = RuntimeService.ActCutOff,
         [typeof(TurnEnded)] = RuntimeService.TurnEnded,
@@ -116,6 +118,6 @@ public abstract record SessionFact(string Session)
     /// <summary>The fact as the runtime sends it, following from the message given where there is one.</summary>
     public Message ToMessage(long? re = null) => new(Kind, Session)
     {
-        Re = this is Answered a ? a.Question : re, Body = JsonSerializer.Serialize(this, GetType(), Wire),
+        Re = this switch { QuestionSent a => a.Question, Answered a => a.Question, _ => re }, Body = JsonSerializer.Serialize(this, GetType(), Wire),
     };
 }

@@ -6,6 +6,8 @@ namespace Daoris.Runtime;
 
 public sealed record Question(string Text, DateTimeOffset Deadline, string? Role, string? Session)
 {
+    internal int? Attempt { get; init; }
+
     internal static readonly JsonElement Schema = JsonSerializer.SerializeToElement(new
     {
         type = "object",
@@ -32,7 +34,7 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
 
     internal static Question Read(string body) => Read(JsonSerializer.Deserialize<JsonElement>(body));
 
-    internal async Task<(Message? Request, Input.Reply? Reply)> RouteAsync(Session sender, int priorAttempt, long id, Handle agent, Life? target,
+    internal async Task<Input> RouteAsync(Session sender, long id, Handle agent, Life? target,
         Func<string, Task<Answer>> explain, TimeProvider clock, CancellationToken ct)
     {
         string Key(int attempt) => FormattableString.Invariant($"question/{sender.Id}/{id}/{attempt}");
@@ -40,31 +42,32 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
         {
             Request = true, Re = id, Deadline = Deadline, Body = Text, Key = Key(sender.Attempt),
         };
-        if (priorAttempt != sender.Attempt)
+        if (Attempt is { } priorAttempt)
         {
             var previous = await agent.CallAsync(request with { Key = Key(priorAttempt) }, cancel: ct).ConfigureAwait(false);
-            if (previous.Word is not (Kinds.Ended or Kinds.Interrupted)) return (null, Answered(id, previous));
+            if (previous.Word is not (Kinds.Ended or Kinds.Interrupted)) return Answered(id, previous);
         }
         long? about = null;
         var kind = request.Kind;
         var left = Deadline - clock.GetUtcNow();
-        if (left <= TimeSpan.Zero) return (null, new(id, Kinds.TimedOut, Kinds.TimedOut));
+        Input.Reply Timeout() => new(id, Kinds.TimedOut, Kinds.TimedOut);
+        if (left <= TimeSpan.Zero) return Timeout();
         if (Role is { } role)
         {
             var profile = await explain(role).ConfigureAwait(false);
             if (profile.Reply?.Message is not { Kind: ConfigurationService.Explained } given)
-                return (null, new(id, Kinds.Refused, profile.Reply?.Message.Text ?? Machine.Why(profile)));
+                return new Input.Reply(id, Kinds.Refused, profile.Reply?.Message.Text ?? Machine.Why(profile));
             var kinds = Given.FromBody(given.Body).Queues.Values.Distinct().ToArray();
             kind = kinds is [var one] && !Glob.Wild(one) ? one : $"work.ask.{role}@1";
         }
         else
         {
             if (target is not null)
-                try { about = target.Agent?.Consumer ?? (await target.AttemptAsync().WaitAsync(left, clock, ct).ConfigureAwait(false))?.Agent.Consumer; }
-                catch (TimeoutException) { return (null, new(id, Kinds.TimedOut, Kinds.TimedOut)); }
-            if (about is null) return (null, new(id, Kinds.Interrupted, Kinds.Interrupted));
+                try { about = (await target.AttemptAsync().WaitAsync(left, clock, ct).ConfigureAwait(false))?.Agent.Consumer; }
+                catch (TimeoutException) { return Timeout(); }
+            if (about is null) return new Input.Reply(id, Kinds.Interrupted, Kinds.Interrupted);
         }
-        return Deadline <= clock.GetUtcNow() ? (null, new(id, Kinds.TimedOut, Kinds.TimedOut)) : (request with { Kind = kind, About = about }, null);
+        return Deadline <= clock.GetUtcNow() ? Timeout() : new Input.Routed(id, request with { Kind = kind, About = about });
     }
 
     internal static Input.Reply Answered(long id, Answer answer)

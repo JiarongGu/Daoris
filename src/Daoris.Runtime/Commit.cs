@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Daoris.Configuration;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
@@ -58,18 +57,6 @@ public sealed partial class RuntimeService
     {
         var agent = life.Agent;
         long? re = input switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null };
-        var requests = new Dictionary<Do, Message>();
-        foreach (var ask in step.Then.OfType<Do.Ask>())
-        {
-            var asking = step.After(s);
-            Task<Answer> Explain(string role) => Configured(ConfigurationService.Explain, s.Id, asking.Attempt, role, s.Place, life.Token);
-            var question = asking.Questions[ask.Question];
-            var target = question.Session is { } other ? living.GetValueOrDefault(other) : null;
-            var route = await question.RouteAsync(asking, s.Attempt, ask.Question, agent!, target, Explain, clock, life.Token).ConfigureAwait(false);
-            if (route.Reply is { } resolved) step = step.Resolved(s, ask, resolved);
-            else requests.Add(ask, route.Request!);
-        }
-
         while (true)
         {
             using var unit = handle.BeginUnit();
@@ -104,9 +91,9 @@ public sealed partial class RuntimeService
                         var call = unit.Call(act, agent, index, act.Request ? life.Token : life.Current!.Token);
                         calls.Add(call.Index, (p, call.Answer, a => new Input.Published(p.Act, a)));
                         break;
-                    case Do.Ask q:
-                        var request = unit.Call(requests[q], agent, cancel: life.Token);
-                        calls.Add(request.Index, (q, request.Answer, a => Question.Answered(q.Question, a)));
+                    case Do.Send q:
+                        var request = unit.Call(q.Route.Request, agent, cancel: life.Token);
+                        calls.Add(request.Index, (q, request.Answer, a => Question.Answered(q.Route.Question, a)));
                         break;
                 }
             if (!s.Parkable && step.After(s) is { Parkable: true } idle)
