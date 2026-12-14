@@ -59,7 +59,8 @@ static class Capture
         finally
         {
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await files.DeleteAsync(scratch, true, cleanup.Token);
+            async Task Remove(FilePath path) => await files.DeleteAsync(path, true, cleanup.Token);
+            await Task.WhenAll(Remove(scratch), Remove(FilePath.Parse(Launch.TranscriptFolder(home, work.Text))));
         }
     }
 }

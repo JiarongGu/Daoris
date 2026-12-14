@@ -43,7 +43,9 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
             start.Mark is null ? "--session-id" : "--resume", session], start.Folder, env.ToImmutable(), session, start.Doors);
     }
 
-    public string Transcript => $"{Environment[Home].TrimEnd('/')}/projects/{Project(Folder)}/{SessionId}.jsonl";
+    public string Transcript => $"{TranscriptFolder(Environment[Home], Folder)}/{SessionId}.jsonl";
+
+    internal static string TranscriptFolder(string home, string folder) => $"{home.TrimEnd('/')}/projects/{Project(folder)}";
 
     static string Project(string folder)
     {

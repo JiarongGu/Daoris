@@ -309,8 +309,8 @@ one-tree `IMachine` passes the driver's launch to Hal's `IProcesses` and uses it
 streams, stop, kill and exit. The same path takes `FakeProcesses` in tests. Hal supplies the required
 environment. Give it the program and shell search paths, point HOME, USERPROFILE and temp at
 the disposable parent of the empty working folder under `_fixtures/`, and name the person's
-account with `CLAUDE_CONFIG_DIR`. Only the disposable tree is removed. Claude keeps the transcript
-in the account home for resume.
+account with `CLAUDE_CONFIG_DIR`. Keep the transcript in the account home through resume. On exit,
+even after failure, remove both the scratch tree and its project folder under the account's `projects/`.
 
 Seven prompts do one job each. The cold seed gives a word. Allow Write, refuse Write, allow
 an echo to a file, refuse an echo to a different file, then Read the allowed command's file.

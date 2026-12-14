@@ -16,6 +16,7 @@ public sealed class CaptureTests : IDisposable
     readonly string home;
     string Output => Path.Combine(root, "tests", "Daoris.Driver.Claude.Tests", "Captures");
     FilePath work;
+    FilePath project;
     string? defect;
     bool dedicatedHome;
     const string Login = "planted-login", Private = "private-canary";
@@ -56,6 +57,8 @@ public sealed class CaptureTests : IDisposable
         foreach (var field in new[] { "account", "displayName", "email", "user_name", "account_id", "accessToken", "name", "id" })
             Assert.Contains(field, dropped.Split([',', ' ']));
         Assert.Null(await files.StatAsync(work));
+        Assert.Null(await files.StatAsync(project));
+        Assert.NotNull(await files.StatAsync(project.Parent!.Value));
         var tapes = Recordings.Captured(Output).ToArray();
         Assert.Equal(2, tapes.Length);
         Assert.Equal(tapes[0].Arguments.Last(), tapes[1].Arguments.Last());
@@ -263,6 +266,7 @@ public sealed class CaptureTests : IDisposable
         Assert.DoesNotContain(Private, error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.False(Directory.Exists(Output) && Directory.EnumerateFiles(Output).Any());
         Assert.Null(await files.StatAsync(work));
+        Assert.Null(await files.StatAsync(project));
     }
 
     int turn;
@@ -282,9 +286,9 @@ public sealed class CaptureTests : IDisposable
         if (defect == "silent read") await File.ReadAllTextAsync(Path.Combine(account, "CLAUDE.md"), token);
         if (io.Arguments.Contains("--session-id"))
         {
-            var folder = FilePath.Parse(account.Replace('\\', '/')) / "projects" / Regex.Replace(work.Text, "[^a-zA-Z0-9]", "-");
-            await files.CreateFolderAsync(folder);
-            await files.WriteWholeAsync(folder / (session + ".jsonl"), "history"u8.ToArray(), token);
+            project = FilePath.Parse(account.Replace('\\', '/')) / "projects" / Regex.Replace(work.Text, "[^a-zA-Z0-9]", "-");
+            await files.CreateFolderAsync(project);
+            await files.WriteWholeAsync(project / (session + ".jsonl"), "history"u8.ToArray(), token);
         }
         await io.Error.WriteAsync(Encoding.UTF8.GetBytes($"planted-user {Token} {account}\n"), token);
         var initialize = await Next();
