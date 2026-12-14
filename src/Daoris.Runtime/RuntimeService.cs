@@ -439,7 +439,7 @@ public sealed partial class RuntimeService
             case Do.Admit:
                 life.Token.ThrowIfCancellationRequested();
                 await StepAsync(id, life, Unavailable(life.Given!, life.Provider.Card) is { } unavailable
-                    ? new Input.Failed(unavailable) : admission.Admit(life, life.Prepared)).ConfigureAwait(false);
+                    ? new Input.Failed(unavailable) : admission.Admit(life)).ConfigureAwait(false);
                 break;
             case Do.Open opening:
                 await OpenRunAsync(id, life, opening).ConfigureAwait(false);

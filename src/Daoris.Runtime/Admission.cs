@@ -5,10 +5,9 @@ namespace Daoris.Runtime;
 /// admission, either directly when it asks or through its life when the place comes free.</summary>
 sealed class Admission(int capacity)
 {
-    sealed class Place(Life life)
+    sealed class Place
     {
-        public Life Life { get; } = life;
-        public int? Prepared { get; set; }
+        public Life? RequestedBy { get; set; }
         public LinkedListNode<Place>? Waiting { get; set; }
     }
 
@@ -19,7 +18,7 @@ sealed class Admission(int capacity)
 
     Place Join(Life life)
     {
-        var place = new Place(life);
+        var place = new Place();
         if (Full)
             place.Waiting = queue.AddLast(place);
         places.Add(life, place);
@@ -36,13 +35,13 @@ sealed class Admission(int capacity)
         }
     }
 
-    public Input.Admission Admit(Life life, int attempt)
+    public Input.Admission Admit(Life life)
     {
         lock (gate)
         {
             var place = places.GetValueOrDefault(life) ?? Join(life);
-            place.Prepared = attempt;
-            return new(attempt, place.Waiting is null);
+            place.RequestedBy = life;
+            return new(life.Prepared, place.Waiting is null);
         }
     }
 
@@ -62,7 +61,7 @@ sealed class Admission(int capacity)
             if (queue.First is not { Value: var next }) return;
             queue.RemoveFirst();
             next.Waiting = null;
-            if (next.Prepared is { } attempt) next.Life.Post(new Input.Admission(attempt, Given: true));
+            if (next.RequestedBy is { } ready) ready.Post(new Input.Admission(ready.Prepared, Given: true));
         }
     }
 }
