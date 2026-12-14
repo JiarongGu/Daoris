@@ -128,7 +128,7 @@ public static class Machine
         (Stopped, _) => Refused("it is stopped"),
         (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning ? s.Turn : null)),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
-        (_, Verb.Stop or Verb.Interrupt) when s.Open.Values.Any(i => i.Intent.Door == Session.HandBack) => Refused("it is handing back"),
+        (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => Refused("it is handing back"),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
         (_, Verb.Stop) when !s.Resident && (s.State is Queued or WaitingOnPerson || InBackoff(s)) =>
             Moved(s, Stopped, [.. s.Continuing ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, verb)]),
@@ -145,7 +145,7 @@ public static class Machine
         if (s.State == Stopped || s.Result is not null) return Then(s, held, end);
 
         SessionFact[] facts = [end, .. Closed(Session.Fold(s, end))];
-        return s.Waiting.IsEmpty && s.Offered.IsEmpty
+        return HandingBack(s) || s.Waiting.IsEmpty && s.Offered.IsEmpty
             ? Write(s, facts, WaitingOnPerson, [new Do.Answer(), new Do.Close(), .. Release(s)])
             : Write(s, facts, Starting, [new Do.Answer(), new Do.Close(), new Do.Leave(), new Do.Admit()]);
     }
@@ -172,6 +172,7 @@ public static class Machine
             (_, SessionFact.ActIntended i) when !s.Turning => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i.Act)] : []),
             (Stopped, _) => new([fact], []),
+            (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new([fact], [new Do.Answer()]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident => DoorOpen(s)
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
                 : new([fact], [new Do.Answer(), Prepare(s)]),
@@ -275,6 +276,8 @@ public static class Machine
         var after = Session.Fold(s, fact);
         if (!after.Turning && s.Result is null && after.Result is not null && s.State is not (Done or Failed))
             return HandedBack(after, held, [fact]);
+        if (!after.Resident && after.State == WaitingOnPerson && !after.Waiting.IsEmpty && !HandingBack(after))
+            return Write(s, [fact], Starting, [new Do.Admit()]);
         if (!after.Resident && after.Open.IsEmpty && after.State is WaitingOnPerson or Stopped or Done or Failed) then = Release(after, held);
         return Write(s, [fact], Acted(after), then);
     }
@@ -326,6 +329,8 @@ public static class Machine
     }
 
     static bool DoorOpen(Session s) => s.Open.Values.Any(i => i.Intent.Door is not null);
+
+    static bool HandingBack(Session s) => s.Open.Values.Any(i => i.Intent.Door == Session.HandBack);
 
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
     static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(), .. Answered(held is Verb.Stop)];

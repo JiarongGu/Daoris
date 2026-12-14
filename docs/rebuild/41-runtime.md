@@ -80,8 +80,8 @@ slices.
 - **The person's verbs.**
   - `session.say` goes to the run at once if the driver can take a message mid-turn. Otherwise, or if that
     turn misses it, it is the next turn's input. Either way there is one entry.
-  - `session.interrupt` ends the turn. The session keeps the run if the provider ends the turn in time.
-    Otherwise the runtime closes the run and the next input opens another.
+  - `session.interrupt` ends the turn. Unless a hand-back closes the session, a timely turn end keeps
+    the run. Past the deadline the runtime closes the run. An open hand-back settles before another run starts.
   - `session.stop` closes the run and its helpers.
   - `session.resume` opens a run again.
 - **A question to another agent.** The door `ask` takes a text, a role or one session, and a deadline. Its durable
@@ -364,9 +364,9 @@ dies, stalls, hits a limit or speaks out of form).
    - A door's act is the request `act.<door>@1`, `re` its intent, published by the session's consumer; its outcome
      follows from that request. The gate's decision is the first the record takes about the request. A refusal, the
      gate's or the door service's, is the act's result.
-   - The end, in order: the hand-back's outcome, its result given to the run, `turn.ended`, `session.closed`, the run
-     closed and `run.closed`, then configuration's release. If the turn ended before the outcome, the outcome
-     closes the session. No turn is left without its end.
+   - When the hand-back lands during its turn, the run receives its result. The turn's end is followed
+     by `session.closed`, the run's close and configuration's release. If the turn ended before the outcome,
+     a successful hand-back closes the session even if the run has already closed. No turn is left without its end.
    - A run opens while fewer are resident than `Policy.Resident`; otherwise its session waits, first in, first out.
    - Slice 2 added `Say`, `Interrupt`, the card's `MidTurn` and the report `Partial`. Slice 3 added `Decide`,
      the card's `Restrictable`, `Catches` and `ActDone`. Slice 6a added `IMachine`, the remaining reports,
@@ -416,7 +416,8 @@ dies, stalls, hits a limit or speaks out of form).
      session that is stopped leaves the queue, handing on a place given to it as it left; resumed, it queues again.
    - The brief and each message queued as a turn's input wait oldest first. `context.entry@1`
      carries `turn` for a message offered to a running turn. After a yield or interrupt the oldest waiting input starts
-     the next turn unless the session is stopped or has handed back. With none, the session waits on the person.
+     the next turn unless the session is stopped, has handed back or awaits a hand-back after the deadline.
+     With none, the session waits on the person.
      The window excludes the inputs still waiting.
    - **Every interrupt waits at most `Policy.Ending` for its turn to end**, including the interrupt a stop sends.
      The deadline names the run and turn so it cannot end a later turn. Past the bound the runtime writes
@@ -497,8 +498,10 @@ dies, stalls, hits a limit or speaks out of form).
    - **A door's request takes the session's cancellation token** (`life.Token`) so it survives the run's close and can
      still be cancelled at runtime shutdown. When the run closes, it gives up its place and a stop in hand is answered.
      A door still at work keeps the attempt's consumer until the last outcome lands, even after a failure, since
-     release would interrupt the call. After an overdue interrupt, input that arrives while the door is open uses
-     that same attempt for the next run. Until the door closes a resume is refused with "a door of its last attempt is still open".
+     release would interrupt the call. After an overdue interrupt, input can use that same attempt for the next
+     run while a door is open. An open `hand_back` holds both queued and new input until it settles. Success
+     closes the session without another turn. Refusal lets the oldest waiting input open the next run.
+     Until the door closes a resume is refused with "a door of its last attempt is still open".
    - **The card** holds the provider, `MidTurn`, `Restrictable` and `Catches` per class, with `Models`,
      `Seeding` and `Resumes` added in slice 5. The scripted driver
      fills it. A run opens with the attempt's harness, as configuration gives it. A restricted session on a driver that

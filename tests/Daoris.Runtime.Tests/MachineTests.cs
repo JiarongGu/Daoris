@@ -91,11 +91,14 @@ public sealed class MachineTests
     [InlineData("Starting after-cut", "backoff ended", "Starting", "context.entry / admit")]
     [InlineData("Starting continuing", "run opened", "Working", "run.opened turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson cold", "say", "WaitingOnPerson", "context.entry / answer prepare:2")]
-    [InlineData("WaitingOnPerson cold a-open", "say", "Starting", "context.entry session.state / answer admit")]
+    [InlineData("WaitingOnPerson cold a-open other-door", "say", "Starting", "context.entry session.state / answer admit")]
+    [InlineData("WaitingOnPerson cold a-open", "say", "WaitingOnPerson", "context.entry / answer")]
+    [InlineData("WaitingOnPerson cold a-open waiting", "door refused", "Starting", "act.outcome:refused session.state / admit")]
     [InlineData("WaitingOnPerson cold a-open", "door refused", "WaitingOnPerson", "act.outcome:refused / release")]
     [InlineData("Working cold between", "fold ends at run close", "WaitingOnPerson", "session.state /")]
     [InlineData("Working second-run", "fault", "Working", "/")]
     [InlineData("Working waiting holding-interrupt", "overdue", "Starting", "turn.ended run.closed session.state / answer close leave admit")]
+    [InlineData("Acting a-open waiting holding-interrupt", "overdue", "WaitingOnPerson", "turn.ended run.closed session.state / answer close leave")]
     [InlineData("Working holding-interrupt", "previous turn overdue", "Working", "/")]
     [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended / close listen")]
     [InlineData("Stopped holding-stop", "overdue", "Stopped", "/")]
@@ -112,7 +115,8 @@ public sealed class MachineTests
             Turn = 1, Turning = now is Working or Acting && !words.Contains("between") || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, ""), new Entry(2, Entry.Brief, "build it")],
             Waiting = words.Contains("waiting") ? [2] : [], Result = words.Contains("handed-back") ? "built" : null,
-            Open = new[] { Intent, Own }.Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
+            Open = new[] { words.Contains("other-door") ? Intent with { Door = "build" } : Intent, Own }
+                .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
         if (happened is "say missed" or "second miss") session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
