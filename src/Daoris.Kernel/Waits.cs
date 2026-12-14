@@ -16,13 +16,13 @@ sealed class Waits
         else calls[outcome.Sent!.Seq] = caller;
     }
 
-    /// <summary>A take in the record, as its reader is handed it: a request's with a token, which fires as <see cref="Read.Ended"/> says.</summary>
-    public Read Took(Handle handle, Take take, Stored message, IDisposable? attachment)
+    /// <summary>Register a committed take's token before the batch can fire it, even while its reader awaits replay.</summary>
+    public CancellationToken Took(Handle handle, Take take)
     {
-        if (!take.Request) return new Read(message, take.Pos, take.Receipt, take.Attempt, attachment, false, CancellationToken.None);
+        if (!take.Request) return CancellationToken.None;
         var taker = new Taker(handle);
         takes[take.Receipt] = taker;
-        return new Read(message, take.Pos, take.Receipt, take.Attempt, attachment, true, taker.Ended);
+        return taker.Ended;
     }
 
     /// <summary>What a batch in the record ended: each take's token that fires, each take, whose token goes, and then, so a caller never hears its

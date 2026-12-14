@@ -148,9 +148,10 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   fires.
 - **The record** (`Store.cs`) uses SQLite with WAL, full sync, one exclusive writer and group commit. Messages and decisions
   are append-only, and the kernel's state sits beside them. A unit ([note 43](43-once.md), slice 1) gets a batch of
-  its own. The loop steps its members in order into one change set and writes it in one transaction. Only after
-  commit does it wake callers, fire tokens, hand out reads or return the results for a fold.
-  A refused member returns the loop to the unit's starting state, whose collections are immutable.
+  its own. The loop steps its members in order into one change set and writes it in one transaction. At commit
+  it fires tokens, settles calls and returns results for the fold. Readers wait for watch replay to succeed.
+  A failed replay stops the loop with the committed results intact. A refused unit returns its results after
+  the loop restores the unit's starting state, whose collections are immutable.
   Only a failed write makes the loop reload the record and restore
   the readings' rows, replay cursors, group memberships, takes, calls, last receipt and the waiting messages a live
   object goes beside. A member's refusal goes back to the whole unit. A failed write throws to the senders and a

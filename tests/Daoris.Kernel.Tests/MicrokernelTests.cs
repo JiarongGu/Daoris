@@ -213,6 +213,32 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_failed_watch_replay_stops_reads_but_the_committed_unit_and_its_caller_already_have_their_results()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, caller, reader) = await Callers(kernel);
+        var call = caller.CallAsync(Act(reader.Consumer));
+        var act = await Next(reader);
+        var kinds = new[] { "fact@1" };
+        await tester.DeclareAndJoinAsync("history", kinds, fromStart: true);
+        var waiting = tester.ReadAsync();
+        store.RefuseReplay = true;
+        var unit = tester.BeginUnit();
+        var fact = unit.Send(Broadcast(kinds[0]));
+        var reply = unit.Acknowledge(act.Receipt, Answered(), reader);
+        unit.Send(Verb(Kinds.GroupCreate, new { name = "history", kinds, watches = true, fromStart = true }));
+        var commit = unit.CommitAsync();
+        Assert.Null(await waiting.WaitAsync(Patience.Token));
+        var answer = await call.WaitAsync(Patience.Token);
+        Assert.Equal((true, null), (commit.IsCompletedSuccessfully, answer.Word));
+        var results = await commit.WaitAsync(Patience.Token);
+        Assert.Equal(results[reply].Seq, answer.Reply!.Seq);
+        Assert.Equal(kinds[0], inner.Get(results[fact].Seq)!.Message.Kind);
+    }
+
+    [Fact]
     public async Task A_unit_cannot_use_a_handle_from_another_kernel_or_a_replacement_for_a_detached_handle()
     {
         using var one = new SqliteStore(":memory:");
@@ -781,11 +807,12 @@ public sealed class MicrokernelTests
     sealed class Refusing(IStore inner) : IStore
     {
         int refused;
-        public bool Refuse, RefuseLoad, RefuseGet, CloseOnFailure;
+        public bool Refuse, RefuseLoad, RefuseGet, RefuseReplay, CloseOnFailure;
         public int Refused => Volatile.Read(ref refused);
         public int Written { get; private set; }
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
-        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) => inner.Broadcasts(watches);
+        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) =>
+            RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(watches);
         public void Commit(Changes changes)
         {
             if (Refuse)

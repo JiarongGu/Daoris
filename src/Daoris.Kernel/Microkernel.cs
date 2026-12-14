@@ -291,31 +291,33 @@ public sealed class Microkernel : IAsyncDisposable
                 Arm(now);
                 continue;
             }
+            var theirs = attachments.Committed(state, changes);
+            foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);
+            var reads = new List<(Waits.Reader Reader, Take? Take, CancellationToken Ended)>();
+            foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
+                if (w is Work.Do { Caller: { } caller }) waits.Called(caller, o);
+                else if (w is Work.Reading r)
+                {
+                    if (o.Took is { } t) reads.Add((r.Reader, t, waits.Took(r.Handle, t)));
+                    else if (o.CaughtUp) reads.Add((r.Reader, null, default));
+                    else waits.Park(r.Handle, r.Reader);
+                }
+            waits.Woke(changes, theirs);   // before any sender hears: an end it asked for has ended its consumer's waits
+            if (batch is [Work.Commit unit]) unit.Done.TrySetResult(unit.Results);
+            foreach (var (w, o) in stepped) if (w is Work.Do d) d.Done?.TrySetResult(o.Sent);
             try
             {
                 if (state.Replaying.Count > 0) Replay(state, store);
-                var theirs = attachments.Committed(state, changes);
-                foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);
-                var reads = new List<(Waits.Reader Reader, Read? Read)>();
-                foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
-                    if (w is Work.Do { Caller: { } caller, Command: Command.Send }) waits.Called(caller, o);
-                    else if (w is Work.Reading r)
-                    {
-                        if (o.Took is { } t)
-                            reads.Add((r.Reader, waits.Took(r.Handle, t, store.Get(t.Seq)!, t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null)));
-                        else if (o.CaughtUp) reads.Add((r.Reader, null));
-                        else waits.Park(r.Handle, r.Reader);
-                    }
-                waits.Woke(changes, theirs);   // before any sender hears: an end it asked for has ended its consumer's waits
-                if (batch is [Work.Commit unit]) unit.Done.TrySetResult(unit.Results);
-                foreach (var (w, o) in stepped) if (w is Work.Do d) d.Done?.TrySetResult(o.Sent);
-                foreach (var (r, read) in reads) r.Done.TrySetResult(read);
+                foreach (var (r, take, ended) in reads)
+                    r.Done.TrySetResult(take is { } t ? new Read(store.Get(t.Seq)!, t.Pos, t.Receipt, t.Attempt,
+                        t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null, t.Request, ended) : null);
                 now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time
                 Serve(now);
             }
             catch (Exception lost)
             {
-                Stop(lost, batch);   // what it took can no longer be read back
+                foreach (var item in theirs.Values) Attachments.Drop(item);
+                Stop(lost, batch.OfType<Work.Reading>());
                 return;
             }
             Arm(now);

@@ -23,7 +23,9 @@ SQLite transaction. A denied or unread member or a stale receipt restores the un
 without reading the record. No answer wakes a caller and no fact reaches a fold on that path. Each member returns
 the refusal. A held send commits with its ask and a scheduled one with its due time. Their later
 decisions stand on their own. On success each member returns its result, including its sequence, so
-the runtime can fold the facts in order after commit and only then act on them.
+the runtime can fold the facts in order after commit and only then act on them. The loop settles
+calls and results at commit, before replaying a watch. A failed replay stops reads and leaves the
+committed answers and results intact.
 
 ## One key for the life of a request
 
