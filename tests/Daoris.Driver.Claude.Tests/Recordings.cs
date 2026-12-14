@@ -12,7 +12,7 @@ record Recording(string Cli, Line[] Lines)
     public Effect[] Effects { get; init; } = [];
 }
 
-static class Recordings
+static partial class Recordings
 {
     const string Query = "claude-agent-sdk-python@fbab8c5abe4a _internal/query.py";
     const string Sdk = "@anthropic-ai/claude-agent-sdk@0.3.346 sdk.d.ts";

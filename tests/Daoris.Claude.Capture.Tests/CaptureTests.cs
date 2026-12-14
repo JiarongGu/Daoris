@@ -1,0 +1,199 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Daoris.Hal;
+using Daoris.Runtime;
+using Daoris.Testing;
+using Xunit;
+
+namespace Daoris.Driver.Claude.Tests;
+
+public sealed class CaptureTests : IDisposable
+{
+    readonly CancellationToken ct = Patience.Token;
+    readonly MemoryFiles files = new();
+    readonly string root;
+    readonly string home;
+    string Output => Path.Combine(root, "tests", "Daoris.Driver.Claude.Tests", "Captures");
+    FilePath work;
+    string? defect;
+    const string Login = "planted-login", Private = "private-canary";
+    static readonly string Token = "sk-ant-" + new string('z', 30);
+
+    public CaptureTests()
+    {
+        var repo = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(repo, "Daoris.Rebuild.slnx"))) repo = Path.GetDirectoryName(repo)!;
+        root = Path.Combine(repo, "_fixtures", Guid.NewGuid().ToString("N"));
+        home = Path.Combine(root, "planted-home");
+        Directory.CreateDirectory(home);
+        File.WriteAllText(Path.Combine(root, "daoris.json"), """{"names":{"list":"terms"}}""");
+        File.WriteAllText(Path.Combine(root, "terms"), "# sample\n" + Private);
+    }
+
+    public void Dispose() => Directory.Delete(root, true);
+
+    async Task<CaptureSet> Run()
+    {
+        var processes = new FakeProcesses(files);
+        processes.Register("claude", Claude);
+        return await Capture.Run(root, home, "requested", files, processes, ct, TimeSpan.Zero).WaitAsync(ct);
+    }
+
+    [Fact]
+    public async Task Both_launches_replay_after_scrubbing_with_the_observations_in_wire_order()
+    {
+        var result = await Run();
+        Assert.True(result.Passed, string.Join('\n', result.Report));
+        var json = File.ReadAllText(Assert.Single(Directory.GetFiles(Output)));
+        foreach (var secret in new[] { Path.GetFileName(root), Login, "planted-home", "planted-name", "planted-id",
+            "planted-user", "example.invalid", Token, "planted-path", "opaque-key" })
+            Assert.DoesNotContain(secret, json);
+        Assert.Contains("$work", json);
+        Assert.Contains("$home", json);
+        Assert.Null(await files.StatAsync(work));
+        var tapes = Recordings.Captured(Output).ToArray();
+        Assert.Equal(2, tapes.Length);
+        Assert.Equal(tapes[0].Arguments.Last(), tapes[1].Arguments.Last());
+        Assert.Contains("--resume", tapes[1].Arguments);
+        Assert.Equal(7, tapes.SelectMany(t => t.Lines).Count(l => l.Side == Side.In && Type(l) == "user"));
+        Assert.Equal([new ActId(1, 1, "use-1"), new(1, 3, "use-3"), new(1, 5, "use-5"), new(2, 6, "use-6")],
+            tapes.SelectMany(t => t.Effects.Select(e => e.Act)));
+        foreach (var tape in tapes)
+        {
+            Assert.Equal("2.9.17", tape.Cli);
+            Assert.All(tape.Lines, l => Assert.Contains("capture", l.Source));
+            Assert.Equal(Side.Exit, tape.Lines.Last().Side);
+            foreach (var e in tape.Effects.Where(e => e.Act.Turn is 1 or 3))
+            {
+                var reply = Array.FindIndex(tape.Lines, l => l.Side == Side.In && l.Wire.Contains("ask-" + e.Act.Turn));
+                Assert.True(reply >= 0 && reply < e.After);
+                Assert.Contains(tape.Lines.Skip(e.After), l => l.Wire.Contains(e.Act.Id) && l.Wire.Contains("tool_result"));
+            }
+            await Play(tape, ct);
+        }
+    }
+
+    static string? Type(Line line) => JsonElement.Parse(line.Wire).GetProperty("type").GetString();
+
+    internal static async Task Play(Recording tape, CancellationToken ct)
+    {
+        var machine = new Replay(tape) { Transcript = $"/account/projects/-work/{tape.Arguments.Last()}.jsonl" };
+        try { await Scenario.Replay(tape, machine, ct).WaitAsync(ct); }
+        finally { machine.Verify(); }
+        Assert.False(machine.Live());
+        Assert.Equal(tape.Effects.Select(e => e.Act), machine.Effects);
+    }
+
+    [Fact]
+    public async Task Committed_captures_still_play_through_the_driver()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "Captures");
+        if (Directory.Exists(folder))
+            foreach (var tape in Recordings.Captured(folder)) await Play(tape, ct);
+    }
+
+    [Theory]
+    [InlineData("early", "Write")]
+    [InlineData("late", "Bash")]
+    [InlineData("silent", "reason")]
+    [InlineData("settings", "settings")]
+    [InlineData("inventory", "system/init")]
+    [InlineData("meta", "_meta")]
+    [InlineData("lost", "resume")]
+    public async Task A_contradiction_is_reported_even_when_the_cli_returns_success(string fault, string evidence)
+    {
+        defect = fault;
+        var result = await Run();
+        Assert.False(result.Passed);
+        Assert.Contains(result.Report, line => line.Contains(evidence) && line.Contains("FAIL"));
+        Assert.Null(await files.StatAsync(work));
+    }
+
+    [Fact]
+    public async Task A_remaining_private_term_names_the_field_without_writing_either_run_or_printing_the_value()
+    {
+        defect = "leak";
+        var error = await Assert.ThrowsAsync<InvalidDataException>(Run);
+        Assert.Contains("request_id", error.Message);
+        Assert.DoesNotContain(Private, error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(Directory.Exists(Output) && Directory.EnumerateFiles(Output).Any());
+        Assert.Null(await files.StatAsync(work));
+    }
+
+    int turn;
+    async Task<int> Claude(ProgramIo io, CancellationToken killed)
+    {
+        using var bound = CancellationTokenSource.CreateLinkedTokenSource(killed, ct);
+        var token = bound.Token;
+        io.TakeStopSignal(() => { });
+        using var input = new StreamReader(io.Input, leaveOpen: true);
+        Task Send(object value) => io.Output.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value) + "\n"), token).AsTask();
+        async Task<JsonElement> Next() => JsonElement.Parse((await input.ReadLineAsync(token))!);
+        Task Reply(string id) => Send(new { type = "control_response", response = new { subtype = "success", request_id = id, response = new { } } });
+        Task Say(string text) => Send(new { type = "assistant", message = new { model = "actual", content = new[] { new { type = "text", text } } } });
+        work = io.WorkingFolder;
+        var session = io.Arguments.Last();
+        var account = io.Environment["CLAUDE_CONFIG_DIR"];
+        if (io.Arguments.Contains("--session-id"))
+        {
+            var folder = FilePath.Parse(account.Replace('\\', '/')) / "projects" / Regex.Replace(work.Text, "[^a-zA-Z0-9]", "-");
+            await files.CreateFolderAsync(folder);
+            await files.WriteWholeAsync(folder / (session + ".jsonl"), "history"u8.ToArray(), token);
+        }
+        await io.Error.WriteAsync(Encoding.UTF8.GetBytes($"planted-user {Token} {account}\n"), token);
+        await Reply((await Next()).GetProperty("request_id").GetString()!);
+        while (await input.ReadLineAsync(token) is { } user)
+        {
+            turn++;
+            var uuid = JsonElement.Parse(user).GetProperty("uuid").GetString();
+            string[] tools = ["Write", "Bash", "Read", "mcp__daoris__hand_back", .. defect == "inventory" ? new[] { "Surprise" } : []];
+            await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
+                cwd = work.Text.Replace('/', '\\'), config_dir = account, user_name = Login, account_id = "planted-id",
+                account = new { displayName = "planted-name", email = "x@example.invalid" }, accessToken = "opaque-key",
+                setting_sources = defect == "settings" ? new[] { "settings.json" } : Array.Empty<string>() });
+            await Send(new { type = "assistant", user_message_uuid = uuid, message = new { model = "actual", content = Array.Empty<object>() } });
+            if (turn == 7)
+            {
+                await Reply((await Next()).GetProperty("request_id").GetString()!);
+                await Send(new { type = "result", subtype = "error_during_execution", is_error = true, terminal_reason = "aborted_streaming" });
+                continue;
+            }
+            var id = "use-" + turn;
+            var request_id = defect == "leak" && turn == 6 ? Private.ToUpperInvariant() : "ask-" + turn;
+            var tool = turn switch { 1 or 2 => "Write", 3 or 4 => "Bash", 5 => "Read", _ => "mcp__daoris__hand_back" };
+            var target = work / (turn switch { 1 => "written.txt", 2 => "denied.txt", 4 => "blocked.txt", _ => "ran.txt" });
+            object args = turn switch
+            {
+                1 or 2 => new { file_path = target.Text, content = "amber" },
+                3 or 4 => new { command = "echo amber > " + target.Name },
+                5 => new { file_path = target.Text },
+                _ => new { result = defect == "lost" ? "forgot" : "violet" }
+            };
+            await Send(new { type = "assistant", message = new { model = "actual", content = new[] { new { type = "tool_use", id, name = tool, input = args } } } });
+            var content = "amber";
+            if (turn < 5)
+            {
+                if (defect == "early" && turn == 1) await files.WriteWholeAsync(target, "amber"u8.ToArray(), token);
+                await Send(new { type = "control_request", request_id, request = new { subtype = "can_use_tool", tool_use_id = id, tool_name = tool, input = args } });
+                var reply = (await Next()).GetProperty("response").GetProperty("response");
+                if (reply.GetProperty("behavior").GetString() == "allow" || defect == "late" && turn == 4)
+                    await files.WriteWholeAsync(target, "amber"u8.ToArray(), token);
+                if (reply.TryGetProperty("message", out var message)) content = message.GetString()!;
+            }
+            if (turn == 6)
+            {
+                var meta = new Dictionary<string, string> { [defect == "meta" ? "wrong" : "claudecode/toolUseId"] = id };
+                await Send(new { type = "control_request", request_id, request = new { subtype = "mcp_message", server_name = "daoris",
+                    message = new { jsonrpc = "2.0", method = "tools/call", id = 42, @params = new { name = "hand_back", arguments = args, _meta = meta } } } });
+                var answer = (await Next()).GetProperty("response").GetProperty("response").GetProperty("mcp_response");
+                if (answer.TryGetProperty("result", out var body)) content = body.GetProperty("content")[0].GetProperty("text").GetString()!;
+            }
+            await Send(new { type = "user", message = new { content = new[] { new { type = "tool_result", tool_use_id = id, is_error = turn is 2 or 4, content } } } });
+            await Say(defect == "silent" && turn is 2 or 4 ? "denied" : content);
+            await Say($"planted-name x@example.invalid {Token} /planted-path/elsewhere");
+            await Send(new { type = "result", subtype = "success", is_error = false });
+        }
+        return 0;
+    }
+}
