@@ -36,11 +36,12 @@ public sealed class HelperTests
         return (id, await Spawn(rig, id, parent));
     }
 
-    static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second")
+    static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second", string? account = null)
     {
         var ran = await rig.Ran(id, 1);
-        var input = JsonSerializer.Serialize(new { brief = "review", provider, effort = "high" });
-        driver.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Door, input));
+        var input = new JsonObject { ["brief"] = "review", ["provider"] = provider, ["effort"] = "high" };
+        if (account is not null) input["account"] = account;
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Door, input.ToJsonString()));
         var start = (await rig.Until(m => m.Seq > ran.Seq && (m.Message.Kind == Requested || Rig.Written(ActOutcome, id)(m))))[^1];
         Assert.Equal(Requested, start.Message.Kind);
         await rig.Until(m => m.Seq > start.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
@@ -61,13 +62,15 @@ public sealed class HelperTests
 
     [Theory]
     [InlineData(Rig.Provider, "spare", "/spare", null)]
+    [InlineData(Rig.Provider, "spare", "/spare", null, "spare")]
     [InlineData("second", "night", null, "/night")]
     [InlineData("third", null, null, null)]
-    public async Task A_helper_launch_and_its_opening_use_the_account_and_home_of_its_provider(string provider, string? account, string? work, string? other)
+    public async Task A_helper_launch_and_its_opening_use_the_account_and_home_of_its_provider(
+        string provider, string? account, string? work, string? other, string? pin = null)
     {
         await using var rig = await Rig.Open(Pinned(), null, parent, child, leaf);
         var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent, provider);
+        var helper = await Spawn(rig, id, parent, provider, pin);
         await rig.Ran(helper, 1);
 
         var start = Assert.Single(parent.Starts.Concat(child.Starts).Concat(leaf.Starts), s => s.Session == helper);
@@ -80,14 +83,32 @@ public sealed class HelperTests
     }
 
     [Fact]
-    public async Task A_helper_with_no_ready_account_closes_before_launch()
+    public async Task A_helper_can_pin_a_later_account_on_another_provider()
+    {
+        var settings = JsonNode.Parse(Pinned())!;
+        settings["accounts"]!["second"]![0]!["enabled"] = true;
+        await using var rig = await Rig.Open(settings.ToJsonString(), null, parent, child);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent, account: "night");
+        await rig.Ran(helper, 1);
+        var start = Assert.Single(child.Starts);
+        Assert.Equal(("night", "/night"), (start.Cast.Account, start.Env["OTHER_HOME"]));
+    }
+
+    [Theory]
+    [InlineData("second", null, "no account ready")]
+    [InlineData(Rig.Provider, "day", "another account")]
+    public async Task A_helper_with_a_refused_account_closes_before_launch(string provider, string? pin, string reason)
     {
         await using var rig = await Rig.Open(Pinned(disableSecond: true), null, parent, child);
-        var (_, helper) = await StartHelper(rig);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent, provider, pin);
         var result = (await rig.Until(m => Rig.Written(Closed, helper)(m) || Rig.Written(RunOpened, helper)(m)))[^1];
         Assert.Equal(Closed, result.Message.Kind);
-        Assert.Contains("no account ready", Rig.Body(result)["failed"]?.GetValue<string>());
-        Assert.Empty(child.Starts);
+        var failure = Rig.Body(result)["failed"]!.GetValue<string>();
+        Assert.Contains(reason, failure);
+        Assert.DoesNotContain("summary", failure);
+        Assert.DoesNotContain(parent.Starts.Concat(child.Starts), s => s.Session == helper);
     }
 
     [Fact]
@@ -95,10 +116,12 @@ public sealed class HelperTests
     {
         var door = RunDoor.Of(Door, new(HelperStart, DoorIs.Tool, Cell.Allow));
         Assert.True(door.InputSchema.GetProperty("properties").TryGetProperty("brief", out _));
-        var args = JsonSerializer.SerializeToElement(new { brief = "review", provider = "second", model = "asked", effort = "high" });
+        Assert.True(door.InputSchema.GetProperty("properties").TryGetProperty("account", out _));
+        var args = JsonSerializer.SerializeToElement(new { brief = "review", provider = "second", model = "asked", effort = "high", account = "night" });
         Assert.Equal(args.GetRawText(), door.ReadInput(args));
         Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { brief = "review", role = "other" })));
         Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { brief = "review", model = "asked" })));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { brief = "review", account = "night" })));
     }
 
     [Fact]

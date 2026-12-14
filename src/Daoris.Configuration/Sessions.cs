@@ -43,9 +43,12 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public async Task<Given> ForRunAsync(Cast? requested, Func<Cast, Task<Answer>> explain)
     {
         if (requested is null) return this;
-        if (requested.Account is not null && (requested.Provider != Cast.Provider || requested.Account != Cast.Account))
-            return this with { Cast = requested, Refusal = "a summary cannot name another account" };
-        if (requested.Provider == Cast.Provider) return this with { Cast = requested with { Account = Cast.Account } };
+        if (requested.Provider == Cast.Provider)
+        {
+            if (requested.Account is not null && requested.Account != Cast.Account)
+                return this with { Cast = requested, Refusal = "the same provider cannot use another account in this attempt" };
+            return this with { Cast = requested with { Account = Cast.Account } };
+        }
         if (requested.Provider is null) return this with { Cast = requested, Refusal = "no provider is cast for it" };
 
         var answer = await explain(requested).ConfigureAwait(false);

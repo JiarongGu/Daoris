@@ -271,10 +271,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 
 ### Helpers (slice 8)
 - **Start.** Offer `helper.start` as a tool on `act.helper.start@1`. It takes a string `brief`.
-  Omit the cast to use the parent's, or give `provider` and optionally `model` and `effort` to
-  replace those fields together. For example, `{"brief":"Review the change","provider":"second"}`
-  uses the second driver's default model. The caller cannot set the role, place, harness,
-  account, environment, queues or doors. A malformed request or a refusal at the door settles the
+  Omit the cast to use the parent's, or give `provider` with optional `model`, `effort` and `account`.
+  On the parent's provider the helper keeps the parent's account. On another provider it can
+  pin an account. For example, `{"brief":"Review the change","provider":"second","account":"night"}`
+  selects `night` and uses the provider's default model. The caller cannot set the role, place,
+  harness, environment, queues or doors. A malformed request or a refusal at the door settles the
   act immediately without starting a session.
 - **What the turn gets.** As with `ask`, the door answers with its request sequence as text.
   This is the child's session id. Before giving it to the driver the parent's life writes the
