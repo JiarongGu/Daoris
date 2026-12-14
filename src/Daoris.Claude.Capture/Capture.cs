@@ -8,7 +8,7 @@ namespace Daoris.Driver.Claude;
 static class Capture
 {
     public static async Task<CaptureSet> Run(string root, string account, string model, IFiles files, IProcesses processes,
-        CancellationToken ct, TimeSpan? hold = null, bool machineSettings = false)
+        CancellationToken ct, TimeSpan? hold = null, bool machineSettings = false, bool dedicatedHome = false)
     {
         var home = Path.TrimEndingDirectorySeparator(Path.GetFullPath(account)).Replace('\\', '/');
         var scratch = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/')) / "_fixtures" / ("capture-" + Guid.NewGuid().ToString("N"));
@@ -31,8 +31,8 @@ static class Capture
         try
         {
             await files.CreateFolderAsync(work);
-            await using var reads = new ConfigurationReads();
-            if (OperatingSystem.IsWindows()) reads.Begin(home, work.Text, root, machineSettings);
+            await using var reads = dedicatedHome ? new ConfigurationReads() : null;
+            if (OperatingSystem.IsWindows()) reads?.Begin(home, work.Text, root, machineSettings);
             for (var number = 1; number <= 2; number++)
             {
                 await using var machine = new Machine(files, processes);
@@ -47,7 +47,9 @@ static class Capture
                 mark = run.Mark;
                 if (mark == null || !findings.CanResume) break;
             }
-            findings.Check(await reads.Unopened(), "CLAUDE.md and settings files unopened at monitored locations");
+            if (reads != null && OperatingSystem.IsWindows())
+                findings.Check(await reads.Unopened(), "CLAUDE.md and settings files unopened at monitored locations");
+            else findings.UnprovenConfiguration();
             var (data, json) = scrub.Clean(findings.Finish(tapes));
             var output = Path.Combine(root, "tests", "Daoris.Driver.Claude.Tests", "Captures");
             Directory.CreateDirectory(output);

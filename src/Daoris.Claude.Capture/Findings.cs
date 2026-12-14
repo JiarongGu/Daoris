@@ -47,6 +47,9 @@ sealed class Findings
         report.Add((ok ? "PASS " : "FAIL ") + fact);
     }
 
+    public void UnprovenConfiguration() => report.Add("Configuration reads unproven. Init can omit settings and memory sources. "
+        + "The monitor cannot identify the process that opened a file. Proof needs a dedicated home on Windows.");
+
     public Recording Examine(int run, string[] args, List<Line> lines, List<Trial> trials,
         List<Report> diagnostics, Dictionary<string, int> appeared, string folder)
     {
@@ -67,8 +70,7 @@ sealed class Findings
         foreach (var frame in init)
             if (frame.Body["tools"] is JsonArray tools)
                 foreach (var tool in tools) inventory.Add(tool?.ToString() ?? "");
-        Check(!lines.Any(l => l.Side is Side.Out or Side.Error && MentionsSettings(l.Wire))
-            && init.All(f => !HasSources(f.Body)), $"run {run} no CLAUDE.md or settings load reported");
+        if (init.Any(f => HasSources(f.Body))) Check(false, $"run {run} init reports settings or memory sources");
         var first = frames.FirstOrDefault(f => f.Side == Side.In && f.Type == "user");
         var prompt = trials.FirstOrDefault()?.Step.Prompt;
         Check(first != null && first.Body["message"]?["content"]?.ToString() == (run == 1 ? Step.Seed + "\n\n" + prompt : prompt)
@@ -85,9 +87,6 @@ sealed class Findings
         }
         return new(cli, [.. lines]) { Arguments = args, Effects = [.. effects.OrderBy(e => e.After)] };
     }
-
-    static bool MentionsSettings(string text) => new[] { "CLAUDE.md", "CLAUDE.local.md", "settings.json", "settings.local.json" }
-        .Any(name => text.Contains(name, StringComparison.OrdinalIgnoreCase));
 
     static bool HasSources(JsonObject frame) => new[] { "setting_sources", "settingSources", "settings_sources", "settingsSources", "memory_files" }
         .Any(name => frame[name] is { } value && value.ToString() is not ("" or "[]"));

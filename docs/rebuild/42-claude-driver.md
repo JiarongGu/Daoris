@@ -54,8 +54,8 @@ folder, environment, session UUID and doors. Run `claude -p --verbose` in the pl
 - `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write and execution
   tools in `permissions.ask`. The installed Claude Code 2.1.346 lists `manual` among the modes in
   `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
-- `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Check in capture that no
-  `CLAUDE.md` or settings file was read.
+- `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Proving that no
+  `CLAUDE.md` or settings file was read requires a dedicated home during capture.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
 - Start with Hal's required environment and the dedicated home supplied to the driver. Overlay the givens,
   including `CLAUDE_CONFIG_DIR` when the attempt names its own account home. Apply the turn settings below last.
@@ -296,12 +296,18 @@ the inferred controls, input, tool and result order and any malformed frames. A 
 can still make a useful tape. An incomplete cold run, a protocol or settings failure or a
 refused mark can leave just the first run. A missed refusal quote still lets resume be tested.
 
-Silence on stdout cannot establish that no file was read. Check the reported sources and watch
-the account's instructions and settings, the working folder and its ancestors (including
+Fail on explicit settings or memory sources in init. A file name in a command description says
+nothing about a load. The 2.1.346 init on line 12 lists neither source. On a shared home report
+configuration reads as **unproven** and continue. Other sessions read the same files and the
+monitor cannot identify the process that opened one. Neither configuration failure in the
+original report establishes that this session read a file.
+
+For proof use a dedicated home that no other session uses throughout capture. Only with
+`--dedicated-home` watch the account's instructions and settings, the working folder and its ancestors (including
 `.claude/`), and the managed files under Program Files. A Windows
 [level-one oplock](https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-fsctl_request_oplock_level_1)
 on each existing file breaks on another data open. Release it immediately. A break or a file we
-cannot monitor fails the check, even if another program opened it. Check absent paths again
+cannot monitor fails this dedicated check. Check absent paths again
 at the end. This evidence covers those locations, with no claim about a file created and
 removed between checks or a policy delivered some other way.
 
@@ -384,9 +390,10 @@ Each lands alone.
 4. **6d. Capture.** Tool built and tested with a fake on 2026-12-14. The first real capture above
    stopped at a limit on turn one. The other probes need an account with allowance.
    On Windows with .NET 10, Claude Code and its shell on PATH, the repository's private
-   list and a dedicated signed-in account home, the person runs
+   list and a signed-in account home, the person runs
    `dotnet run --project src/Daoris.Claude.Capture -- "<account-home>" "<model>"`
-   at the repository root. Substitute the account folder and a model the account can use. Allow
+   at the repository root. Substitute the account folder and a model the account can use.
+   Append `--dedicated-home` only when the home is set aside for this capture. Allow
    a few minutes for seven turns, at most two minutes per turn and ten minutes overall plus cleanup.
    Review each scrubbed recording and its report before keeping it and correcting the codec by it.
 5. **6e. Acts.** The holds, the doors and the truth of the card, class by class.

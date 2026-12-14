@@ -17,6 +17,7 @@ public sealed class CaptureTests : IDisposable
     string Output => Path.Combine(root, "tests", "Daoris.Driver.Claude.Tests", "Captures");
     FilePath work;
     string? defect;
+    bool dedicatedHome;
     const string Login = "planted-login", Private = "private-canary";
     static readonly string Token = "sk-ant-" + new string('z', 30);
 
@@ -37,7 +38,7 @@ public sealed class CaptureTests : IDisposable
     {
         var processes = new FakeProcesses(files);
         processes.Register("claude", Claude);
-        return await Capture.Run(root, home, "requested", files, processes, ct, TimeSpan.Zero).WaitAsync(ct);
+        return await Capture.Run(root, home, "requested", files, processes, ct, TimeSpan.Zero, dedicatedHome: dedicatedHome).WaitAsync(ct);
     }
 
     [Fact]
@@ -157,13 +158,27 @@ public sealed class CaptureTests : IDisposable
     }
 
     [Fact]
+    public async Task A_shared_home_cannot_prove_which_session_opened_configuration()
+    {
+        File.WriteAllText(Path.Combine(home, "CLAUDE.md"), "instruction");
+        defect = "silent read";
+        var result = await Run();
+        Assert.True(result.Passed, string.Join('\n', result.Report));
+        Assert.Equal(2, result.Runs.Length);
+        Assert.Contains(result.Report, line => line.Contains("unproven") && line.Contains("dedicated home") && line.Contains("process"));
+        Assert.DoesNotContain(result.Report, line => line.StartsWith("PASS") && line.Contains("CLAUDE.md"));
+    }
+
+    [Fact]
     public async Task A_silent_configuration_read_is_visible_even_when_the_wire_lists_no_sources()
     {
         if (!OperatingSystem.IsWindows()) return;
+        dedicatedHome = true;
         File.WriteAllText(Path.Combine(home, "CLAUDE.md"), "instruction");
         File.WriteAllText(Path.Combine(home, "settings.json"), "{}");
         var untouched = await Run();
         Assert.True(untouched.Passed, string.Join('\n', untouched.Report));
+        Assert.Contains(untouched.Report, line => line.StartsWith("PASS") && line.Contains("unopened"));
         turn = 0;
         defect = "silent read";
         var opened = await Run();
@@ -217,7 +232,10 @@ public sealed class CaptureTests : IDisposable
             {
                 "inventory" => new[] { "Bash", "Surprise" }, "extra" => ["Bash", "PowerShell"], "missing tool" => [], _ => ["Bash"]
             }];
-            await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
+            if (defect == "silent read")
+                await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
+                    commands = new[] { "Review CLAUDE.md" } });
+            else await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
                 cwd = work.Text.Replace('/', '\\'), config_dir = account, user_name = Login, account_id = "planted-id",
                 account = new { displayName = "planted-name", email = "x@example.invalid" }, accessToken = "opaque-key",
                 name = "profile-alias", id = "profile-identifier",
