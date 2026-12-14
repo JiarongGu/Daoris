@@ -824,12 +824,21 @@ public sealed class MicrokernelTests
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var tester = await Tester(kernel);
         var (files, patroller) = (kernel.Attach(await Start(tester)), kernel.Attach(await Start(tester)));
-        await Group(tester, "files", ["write@*"], members: [files.Consumer]);
+        await tester.DeclareAndJoinAsync("files", ["write@*"], 1, FakeClock.Lease, startAtCommit: true).WaitAsync(Patience.Token);
+        await tester.SendAdmittedAsync(Verb(Kinds.GroupJoin, new { group = "files", consumer = files.Consumer })).WaitAsync(Patience.Token);
         await Group(tester, "patrol", ["write@*"], watches: true, members: [patroller.Consumer]);
         var (one, two) = (new Probe(), new Probe());
         Assert.Equal(Verdict.Admitted, (await tester.SendAsync(Broadcast("write@1"), one)).Verdict);
         Assert.Null((await Next(patroller)).Attachment);   // the watching group's read, first, brings nothing and leaves the taking group's row
-        Assert.Same(one, (await Next(files)).Attachment);   // one taking group reads it: its member's take brings it
+        Task<Read>? lost = null, next = null;
+        await tester.SendAsync(new Message(null!, "shapeless"), new Probe(then: () =>
+        {
+            lost = Next(files);
+            _ = tester.SendAsync(Verb(Kinds.ConsumerEnd, new { consumer = files.Consumer }));
+            next = Next(tester);
+        })).WaitAsync(Patience.Token);
+        Assert.Null((await lost!).Attachment);
+        Assert.Same(one, (await next!).Attachment);
         await Group(tester, "copies", ["write@*"]);
         Assert.Equal(Verdict.Denied, (await tester.SendAsync(Broadcast("write@1", "task-2"), two)).Verdict);   // two taking groups: refused
         Assert.Equal((0, 1), (one.Times, two.Times));
