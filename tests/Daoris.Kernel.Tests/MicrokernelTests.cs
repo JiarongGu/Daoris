@@ -200,6 +200,26 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_stale_receipt_undoes_the_rule_but_its_id_stays_reserved_across_an_open()
+    {
+        using var store = new SqliteStore(":memory:");
+        long reserved;
+        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        {
+            var tester = kernel.Attach(kernel.Members[0]);
+            reserved = store.Load().LastCondition + 1;
+            using var unit = tester.BeginUnit();
+            unit.Send(Registration(Rule(Effect.Deny, "fact@1")));
+            unit.Acknowledge(0);
+            Assert.Equal(Verdict.Undone, (await unit.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
+        }
+        Assert.Empty(store.Load().Conditions);
+        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var rule = await Allow(next.Attach(next.Members[0]), "other@1").WaitAsync(Patience.Token);
+        Assert.True(rule.Made > reserved);
+    }
+
+    [Fact]
     public async Task A_late_answer_in_a_refused_unit_ends_its_take_when_the_decision_is_written()
     {
         using var inner = new SqliteStore(":memory:");
