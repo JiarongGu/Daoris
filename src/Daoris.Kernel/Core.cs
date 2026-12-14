@@ -217,6 +217,7 @@ public static partial class Core
             return decision.Judged switch
             {
                 Judged.Allowed => earlier.Result,
+                Judged.Asked when from == earlier.First.From => earlier.Result,
                 Judged.Asked => new Sent(0, Verdict.Denied, "A resend cannot wait for approval. Send a new message with a new key."),
                 _ => new Sent(0, Verdict.Denied, Why(decision)),
             };

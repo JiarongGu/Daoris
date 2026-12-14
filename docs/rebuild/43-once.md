@@ -68,9 +68,11 @@ A key is unique across the record, even after the sender's run ends. The writer 
 as needed. At open, a waiting message needs only a flag saying whether its key still awaits an ending.
 The writer also sees keys used earlier in the batch. Undo releases those keys except the key of a
 refusal the record keeps. On a resend the gate judges the first message's stored kind, subject, `About`
-and attributes as sent by the consumer sending it now. Only an allow returns the first send's sequence
-and verdict. A resend appends nothing, so it cannot wait on an ask. A denial or an ask returns a refusal
-with its reason and sequence zero. The consumer can send a new message under a new key.
+and attributes as sent by the consumer sending it now. An allow returns the first send's sequence and
+verdict. If the gate would ask, only the consumer that first sent the message gets that result. Its call
+joins the wait while the message is held or the request is open, or returns the recorded ending.
+A resend appends nothing and raises no new ask. A denial, or an ask for any other consumer, returns a
+refusal with its reason and sequence zero. The consumer can send a new message under a new key.
 The record has one current shape (D2). A change of shape requires a fresh
 record. Running an older build over it is unsupported.
 
@@ -92,9 +94,10 @@ ends the request for everyone. The maker's first waiting call or ordinary read g
 A caller can recover an ending committed just before it lost its connection. At an open a taken request
 is interrupted and an untaken request ends with its maker.
 
-In slice 6 a keyed request survives its maker at an open. The fact naming the question and the send enter
-the record together, so the restarted session knows which key to send. The previous consumer still ends.
-The step that joins the resending consumer to the open request also sets `Maker` to that consumer.
+A restarted session has a new consumer. In slice 6 a keyed request survives its maker at an open. The fact
+naming the question and the send enter the record together, so the restarted session knows which key to
+send. The previous consumer still ends. When the session's next consumer rejoins the open request, the
+same step sets `Maker` to that consumer and extends the original sender's resend rule to it.
 Its lifetime and right to withdraw then govern the request, and the reply decision, notice and live
 attachment follow it. No second member of a role queue takes a new copy of the question.
 

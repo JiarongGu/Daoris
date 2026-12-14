@@ -213,11 +213,32 @@ public sealed class MicrokernelTests
         Assert.Equal(word, first.Word);
         if (word == Kinds.Released) Assert.NotNull(first.Made);
         var last = store.Load().LastSeq;
-        var asked = await sender.CallAsync(message).WaitAsync(Patience.Token);
-        Assert.Equal((0L, Kinds.Refused), (asked.Seq, asked.Word));
-        Assert.Contains("new key", asked.Reason);
+        Assert.Equal(first, await sender.CallAsync(message).WaitAsync(Patience.Token));
         Assert.Equal(first, await tester.CallAsync(message).WaitAsync(Patience.Token));
         Assert.Equal(last, store.Load().LastSeq);
+    }
+
+    [Fact]
+    public async Task When_the_gate_would_ask_only_the_maker_can_rejoin_its_call_and_recover_its_answer()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, maker, reader) = await Callers(kernel);
+        var request = Act(reader.Consumer) with { Kind = "held@1", Key = "question" };
+        var first = maker.CallAsync(request);
+        var ask = await Next(tester);
+        var held = maker.CallAsync(request);
+        await tester.Acknowledge(ask.Receipt, Said("once")).WaitAsync(Patience.Token);
+        var take = await Next(reader);
+        var open = maker.CallAsync(request);
+        var reply = await reader.Acknowledge(take.Receipt, Answered()).WaitAsync(Patience.Token);
+        var ended = maker.CallAsync(request);
+        var answers = await Task.WhenAll(first, held, open, ended).WaitAsync(Patience.Token);
+        Assert.All(answers, answer => Assert.Equal((take.Message.Seq, reply.Seq), (answer.Seq, answer.Reply?.Seq)));
+        var other = await reader.CallAsync(request).WaitAsync(Patience.Token);
+        Assert.Equal((0L, Kinds.Refused), (other.Seq, other.Word));
+        Assert.Contains("new key", other.Reason);
+        Assert.Equal(reply.Seq, store.Load().LastSeq);
     }
 
     [Fact]
