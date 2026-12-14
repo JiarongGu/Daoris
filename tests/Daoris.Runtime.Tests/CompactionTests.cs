@@ -260,18 +260,37 @@ public sealed class CompactionTests
         new SessionFact.Entered("s", new(5, Entry.Summarise, "summarise")),
         new SessionFact.TurnStarted("s", 2, 3, 5), new SessionFact.Entered("s", new(6, Entry.Summary, text)));
 
-    [Fact]
-    public void A_door_settled_during_a_summary_lets_the_helper_hand_back_instead_of_reopening_work()
+    static Session HelperWithSettledDoor()
     {
         var act = new ActId(1, 2, "inspect");
         var work = WithOldResult("original result") with { Parent = new("parent", act) };
         var session = Summarising(Session.Fold(work, new SessionFact.ActIntended("s", act, ActClass.Door, "inspect", "read", Catch.Decided)), "brief");
         var settled = Machine.On(session, null, new Input.Published(act, new(7, null, Kinds.Refused, "denied", null)));
-        session = Fold(session, [.. settled.Written]);
+        return Fold(session, [.. settled.Written]);
+    }
+
+    [Fact]
+    public void A_door_settled_during_a_summary_lets_the_helper_hand_back_instead_of_reopening_work()
+    {
+        var session = HelperWithSettledDoor();
         var end = Machine.On(session, null, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "yielded")), budget: WindowLimit);
         Assert.Equal("", Assert.Single(end.Written.OfType<SessionFact.Closed>()).Result);
         Assert.DoesNotContain(end.Then, action => action is Do.Open);
         Assert.Contains(end.Then, action => action is Do.Release);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Interrupting_the_summary_holds_the_helper_after_its_door_settles(bool replay)
+    {
+        var session = HelperWithSettledDoor();
+        var report = new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "interrupted"));
+        var end = Machine.On(session, new Verb.Interrupt(), report, budget: WindowLimit);
+        var last = Assert.Single(end.Written.OfType<SessionFact.TurnEnded>());
+        var step = replay ? Machine.On(Session.Fold(session, last), null, last) : end;
+        Assert.DoesNotContain(step.Written, fact => fact is SessionFact.Closed);
+        Assert.Equal(InterruptSource.Person, last.InterruptedBy);
     }
 
     [Theory]
