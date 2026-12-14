@@ -272,8 +272,7 @@ public static class Machine
         }
         var end = answer.Reply?.Message.Kind == RuntimeService.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
-        var current = s.State != Stopped && s.Resident && s.Turning && act.Run == s.Run && act.Turn == s.Turn;
-        return Outcome(s, held, act, end, text, null, current ? [new Do.Result(act, end, text)] : []);
+        return Outcome(s, held, act, end, text, null, s.Receives(act) ? [new Do.Result(act, end, text)] : []);
     }
 
     internal static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";

@@ -201,7 +201,9 @@ slices.
     Until then a warm mark keeps its previous prefix and a cold or refused opening covers nothing.
     At `turn.ended` the fold advances coverage through delivered entries only if `Ran` confirmed the
     input and any deferred seed. A cut before that evidence leaves the previous prefix in force.
-    Later entries, such as a cut-off after the turn ends, are additions.
+    Coverage stops at the first entry the run never received. A cut-off or a door result that missed
+    its originating turn stays in the next seed with everything after it, even when another turn ran.
+    This includes outcomes arriving between assembly and Ready.
     `RunPlan.Decide` chooses warm only if the card takes marks, the last opening has one for the same
     provider, model and effort, and the covered entries form an exact prefix in delivery order.
     The driver receives that mark and the remaining suffix. A driver unable to restore that window refuses the mark

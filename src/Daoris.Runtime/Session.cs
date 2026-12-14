@@ -28,6 +28,7 @@ public sealed record Session(string Id)
     public ImmutableList<Entry> Entries { get; init; } = [];
     public ImmutableList<int> Delivered { get; init; } = [];
     internal ImmutableList<int> Covered { get; init; } = [];
+    ImmutableList<int>? BeforeGap { get; init; }
     internal ImmutableList<int> Offered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
     public int Run { get; init; }
@@ -59,11 +60,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn),
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
-        ({ } s, SessionFact.RunOpened r) => s with
-        {
-            Resident = true, Run = r.Run, Runs = s.Runs.Add(r), Live = null,
-            Covered = s.CoverageAtOpen(r),
-        },
+        ({ } s, SessionFact.RunOpened r) => s.Opened(r),
         ({ } s, SessionFact.TurnStarted t) => s with
         {
             Turn = t.Turn, Turning = true, Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
@@ -91,12 +88,16 @@ public sealed record Session(string Id)
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),
     };
 
-    ImmutableList<int> CoverageAtOpen(SessionFact.RunOpened opening) => opening switch
+    Session Opened(SessionFact.RunOpened opening)
     {
-        { Seeded: true } => [.. opening.Window.SelectMany(span => span.Numbers())],
-        { How: Opening.Warm } => Covered,
-        _ => [],
-    };
+        var seed = opening.Window.SelectMany(span => span.Numbers()).ToImmutableList();
+        return this with
+        {
+            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null,
+            Covered = opening.Seeded ? seed : opening.How == Opening.Warm ? Covered : [],
+            BeforeGap = seed.Count < Delivered.Count ? seed : null,
+        };
+    }
 
     Session Confirm(int number)
     {
@@ -120,7 +121,7 @@ public sealed record Session(string Id)
 
     Session Finish(SessionFact.TurnEnded end) => (end.Reason == "cut" ? ReturnOffers() : this) with
     {
-        Covered = end.Ran is null ? Covered : Delivered,
+        Covered = end.Ran is null ? Covered : BeforeGap ?? Delivered,
         Turning = false,
         Ran = null,
         Fragments = [],
@@ -159,6 +160,8 @@ public sealed record Session(string Id)
         };
     }
 
+    internal bool Receives(ActId act) => State != SessionState.Stopped && Resident && Turning && act.Run == Run && act.Turn == Turn;
+
     Session Settled(ActId act, Entry entry, ActEnd? end)
     {
         var intent = Open[act].Intent;
@@ -166,6 +169,7 @@ public sealed record Session(string Id)
         return Enter(entry with { Act = act, Call = call }) with
         {
             Open = Open.Remove(act),
+            BeforeGap = BeforeGap ?? (end is null || intent.Door is not null && !Receives(act) ? Delivered : null),
             Result = end == ActEnd.Done && intent.Door == HandBack ? intent.Input : Result,
         };
     }

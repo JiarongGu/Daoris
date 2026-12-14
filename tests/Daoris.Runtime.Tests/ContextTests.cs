@@ -25,6 +25,7 @@ public sealed class ContextTests
     [InlineData(2, 4, "warm 3")]
     [InlineData(2, 4, "warm 3,5", "cut")]
     [InlineData(1, 4, "warm", "late")]
+    [InlineData(0, 4, "warm 6,7", "late door")]
     [InlineData(2, 4, "warm 1,2,4,3", "deferred")]
     [InlineData(2, 3, "cold 1,2,4,3")]
     [InlineData(3, 4, "next input")]
@@ -44,6 +45,7 @@ public sealed class ContextTests
             Delivered = [1, 2, 4, 3], Waiting = [5],
         };
         var last = new SessionFact.RunOpened("s", 1, cast, "m", Opening.Cold, card.Seeding, [new(1, 2), new(marked, marked)], 12, 8);
+        if (scenario is "late" or "late door") last = last with { Window = session.Assemble().Spans };
         session = Session.Fold(session, last with { Seeded = scenario != "deferred" });
         if (scenario == "deferred") session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "stopped"));
         if (scenario == "late")
@@ -56,6 +58,17 @@ public sealed class ContextTests
         {
             session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 5));
             session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
+        }
+        if (scenario == "late door")
+        {
+            var act = new ActId(1, 1, "a");
+            session = Session.Fold(session, new SessionFact.ActIntended("s", act, ActClass.Door, "build", "", Catch.Decided));
+            session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "lost"));
+            session = Session.Fold(session, last with { Run = 2, How = Opening.Warm });
+            session = Session.Fold(session, new SessionFact.TurnStarted("s", 2, 2, 5));
+            session = Session.Fold(session, new SessionFact.ActEnded("s", act, ActEnd.Done, new(6, Entry.ActResult, "ok")));
+            session = Session.Fold(session, new SessionFact.Entered("s", new(7, Entry.Said, "ok")));
+            session = Session.Fold(session, new SessionFact.TurnEnded("s", 2, 2, new("p", null, null, null), "yielded"));
         }
 
         var plan = RunPlan.Decide(session, card, given, reserve, "/work");
