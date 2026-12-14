@@ -136,7 +136,12 @@ public sealed record Session(string Id)
             Moving = move, Asked = move.Pinned ? move.To : move.To with { Account = null },
             Resume = null, Wait = null, LastLimit = null, Reported = null,
         },
-        ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit, LimitChanged = true },
+        ({ } s, SessionFact.LimitChanged change) => s with
+        {
+            OnLimit = change.OnLimit, LimitChanged = true,
+            Wait = s.Wait?.OnReset is { } move && !Limit.Moves(change.OnLimit).Contains(move.Why)
+                ? s.Wait with { OnReset = null, Account = move.From.Account } : s.Wait,
+        },
         ({ } s, SessionFact.Used used) => s with { TurnUsage = used.Usage },
         ({ } s, SessionFact.AccountUsed or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },

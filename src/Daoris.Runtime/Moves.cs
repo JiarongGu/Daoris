@@ -32,17 +32,16 @@ public sealed partial class RuntimeService
         return [.. Excluded(Effective(cast), now).Select(a => a.Account).OfType<string>()];
     }
 
-    static IEnumerable<(Cast Cast, string Why)> Candidates(Given given, Cast current, ImmutableArray<LimitStep> steps)
+    static IEnumerable<(Cast Cast, LimitStep Why)> Candidates(Given given, Cast current, ImmutableArray<LimitStep> steps)
     {
-        foreach (var step in steps)
+        foreach (var step in Limit.Moves(steps))
         {
-            if (step is LimitStep.Stop or LimitStep.Wait) yield break;
             if (step == LimitStep.Account && !given.Pinned && current.Account is not null)
-                yield return (current with { Account = null }, "account");
+                yield return (current with { Account = null }, step);
             if (step == LimitStep.Agent)
                 foreach (var cast in given.Next)
                     if (!given.Pinned || cast.Provider != current.Provider || cast.Account == current.Account)
-                        yield return (cast, "agent");
+                        yield return (cast, step);
         }
     }
 

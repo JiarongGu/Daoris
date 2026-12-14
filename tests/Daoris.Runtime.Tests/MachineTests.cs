@@ -255,7 +255,7 @@ public sealed class MachineTests
                 session = Machine.On(session, null, new Input.Withdrawn(), take: WorkTake.Lost).After(session);
             if (words.Contains("moving"))
             {
-                var change = new Verb.ChangeLimit([LimitStep.Agent]) { Move = new("s", new("p"), new("q"), "agent", false, []) };
+                var change = new Verb.ChangeLimit([LimitStep.Agent]) { Move = new("s", new("p"), new("q"), LimitStep.Agent, false, []) };
                 session = Machine.On(session, change, change, take: WorkTake.Role).After(session);
             }
         }

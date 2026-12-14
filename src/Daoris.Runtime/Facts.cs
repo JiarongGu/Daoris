@@ -53,7 +53,7 @@ public abstract record SessionFact(string Session)
         public string Reason => "limit";
         public Moved? OnReset { get; init; }
     }
-    public sealed record Moved(string Session, Cast From, Cast To, string Why, bool Pinned, ImmutableArray<string> Except) : SessionFact(Session);
+    public sealed record Moved(string Session, Cast From, Cast To, LimitStep Why, bool Pinned, ImmutableArray<string> Except) : SessionFact(Session);
     public sealed record LimitChanged(string Session, ImmutableArray<LimitStep> OnLimit) : SessionFact(Session);
     public sealed record Malformed(string Session, int Run, int Turn, string Raw) : SessionFact(Session);
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris

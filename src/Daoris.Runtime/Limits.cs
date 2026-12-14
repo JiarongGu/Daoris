@@ -8,6 +8,8 @@ namespace Daoris.Runtime;
 
 public sealed record Limit(string? Provider, string? Account, string? Family, bool Summary, DateTimeOffset? Resets, int Attempts, int FailedProbes)
 {
+    internal static IEnumerable<LimitStep> Moves(ImmutableArray<LimitStep> steps) => steps.TakeWhile(step => step is LimitStep.Account or LimitStep.Agent);
+
     internal static Limit From(Limit? previous, SessionFact.Limited? hit, SessionFact.RunOpened? run)
     {
         var account = hit?.Account ?? run?.Cast.Account;
