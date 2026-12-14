@@ -94,12 +94,12 @@ inputs wait.
 
 Commit the limited turn end, `session.waiting { reason, account, until?, probe, attempt, next }`
 and a due `work.reset` about the consumer in [one unit](43-once.md). The reason is `limit`.
-For a known reset, `until` is the provider's time and `next` is five seconds later to allow
-for clock skew. If that due time has already passed, treat the reset as unknown so a repeated
-report cannot cause an immediate loop. For an unknown reset omit `until`, set `probe` and
-schedule the first probe 15 minutes from now. Double the delay
-after each unsuccessful probe up to four hours. The wake itself is one real turn. A further
-limit goes through the same decision and cannot start an immediate retry loop.
+For a known reset, `until` is the provider's time. Allow five seconds for clock skew. If that
+due time has already passed, treat the reset as unknown. For an unknown reset omit `until`,
+set `probe` and schedule the first probe 15 minutes from now. Double the delay up to four hours
+only when a scheduled probe itself hits the same limit. Manual attempts and known resets leave
+the probe count alone. From the second consecutive limit in that scope, set `next` no earlier
+than the current probe delay from now, even for a known reset. The wake itself is one real turn.
 
 Guard the reset body `{ run, turn, text }` as for parking. Only the outstanding wait for that run
 and turn accepts the text `continue` as a reset entry. A late or repeated wake is inert. The

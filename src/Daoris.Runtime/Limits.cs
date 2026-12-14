@@ -6,21 +6,28 @@ using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
 
-public sealed record Limit(string? Provider, string? Account, string? Family, bool Summary, DateTimeOffset? Resets, int Attempts)
+public sealed record Limit(string? Provider, string? Account, string? Family, bool Summary, DateTimeOffset? Resets, int Attempts, int FailedProbes)
 {
     internal static Limit From(Limit? previous, SessionFact.Limited? hit, SessionFact.RunOpened? run)
     {
         var account = hit?.Account ?? run?.Cast.Account;
         if (previous is not null && (previous.Provider, previous.Account, previous.Family) != (run?.Provider, account, hit?.Family))
             previous = null;
-        return new(run?.Provider, account, hit?.Family, run?.Summary is not null, hit?.Resets, previous?.Attempts ?? 0);
+        return new(run?.Provider, account, hit?.Family, run?.Summary is not null, hit?.Resets, previous?.Attempts ?? 0, previous?.FailedProbes ?? 0);
     }
+
+    internal Limit End(bool probe) => this with
+    {
+        Attempts = Attempts + 1,
+        FailedProbes = probe && Attempts > 0 ? FailedProbes + 1 : FailedProbes,
+    };
 
     internal SessionFact.Waiting Wait(string id, DateTimeOffset now)
     {
         var due = Resets?.AddSeconds(5);
-        if (due > now) return new(id, Account, Resets, false, Attempts, due.Value);
-        return new(id, Account, null, true, Attempts, now.AddMinutes(15 << Math.Min(Attempts - 1, 4)));
+        var backoff = now.AddMinutes(15 << Math.Min(FailedProbes, 4));
+        if (due > now) return new(id, Account, Resets, false, Attempts, Attempts > 1 && due < backoff ? backoff : due.Value);
+        return new(id, Account, null, true, Attempts, backoff);
     }
 }
 

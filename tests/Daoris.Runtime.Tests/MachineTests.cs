@@ -333,6 +333,12 @@ public sealed class MachineTests
     [InlineData("unknown unknown unknown unknown", 120)]
     [InlineData("unknown unknown unknown unknown unknown", 240)]
     [InlineData("unknown unknown unknown unknown unknown unknown", 240)]
+    [InlineData("known unknown", 15)]
+    [InlineData("unknown manual", 15)]
+    [InlineData("unknown unknown manual", 30)]
+    [InlineData("known known", 15)]
+    [InlineData("unknown known", 30)]
+    [InlineData("known later", 60)]
     public void The_limit_delay_counts_failed_probes(string limits, int minutes)
     {
         var s = new Session("s") { State = Working, Resident = true, Run = 1, Turn = 1, Turning = true };
@@ -342,14 +348,22 @@ public sealed class MachineTests
         {
             if (s.Wait is { } wait)
             {
-                now = wait.Next;
-                var entry = new Entry(s.Entries.Count + 1, Entry.Reset, "continue");
+                var manual = report == "manual";
+                if (!manual) now = wait.Next;
+                var entry = new Entry(s.Entries.Count + 1, manual ? Entry.Message : Entry.Reset, "continue");
                 s = Session.Fold(s, new SessionFact.Entered("s", entry));
                 s = Session.Fold(s, new SessionFact.TurnStarted("s", s.Run, s.Turn + 1, entry.N)) with { State = Working };
             }
+            if (report is "known" or "later")
+            {
+                var reset = report == "known" ? now.AddSeconds(1) : now.AddHours(1).AddSeconds(-5);
+                s = Session.Fold(s, new SessionFact.Limited("s", s.Run, null, reset));
+            }
             s = Machine.On(s, null, new Input.FromRun(s.Run, s.EndTurn("limited"), now)).After(s);
         }
-        Assert.Equal((reports.Length, true, now.AddMinutes(minutes)), (s.Wait!.Attempt, s.Wait.Probe, s.Wait.Next));
+        var probe = reports[^1] is "unknown" or "manual";
+        Assert.Equal((reports.Length, probe, now.AddMinutes(minutes)), (s.Wait!.Attempt, s.Wait.Probe, s.Wait.Next));
+        Assert.Equal(s.Limit!.Resets, s.Wait.Until);
     }
 
     [Theory]

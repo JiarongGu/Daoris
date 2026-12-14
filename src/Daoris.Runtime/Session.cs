@@ -39,6 +39,7 @@ public sealed record Session(string Id)
     public SessionFact.Waiting? Wait { get; init; }
     Limit? Reported { get; init; }
     Limit? LastLimit { get; init; }
+    bool Probing { get; init; }
     public SessionState State { get; init; }
     public bool Resident { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
@@ -114,6 +115,7 @@ public sealed record Session(string Id)
             Inputs = s.Inputs.Add(t.Input),
             HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
             TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing || s.Wait is not null) ? question : null,
+            Probing = s.Wait is { Probe: true } && s.Entries[t.Input - 1].Kind == Entry.Reset,
             Wait = null,
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
@@ -239,7 +241,7 @@ public sealed record Session(string Id)
         var after = this with
         {
             Turning = false, Ran = null, Reported = null, Fragments = [],
-            LastLimit = limit is null ? null : limit with { Attempts = limit.Attempts + 1 },
+            LastLimit = limit?.End(Probing), Probing = false,
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
         };
         if (Summarising) return after;
