@@ -284,7 +284,9 @@ public sealed class CompactionTests
     public void Only_a_shorter_confirmed_yield_replaces_the_source(string reason, string text, bool confirmed, string? failure)
     {
         var session = Summarising(WithOldResult("original result"), text);
-        var step = Machine.On(session, null, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, confirmed ? Ran : null, reason)), budget: WindowLimit);
+        var interrupt = reason == "interrupted" ? new Verb.Interrupt() : null;
+        var step = Machine.On(session, interrupt, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, confirmed ? Ran : null, reason)), budget: WindowLimit);
+        if (interrupt is not null) Assert.IsType<Do.Answer>(step.Then[0]);
         var trim = Assert.Single(step.Written.OfType<SessionFact.Trimmed>());
         if (failure is null) Assert.Null(trim.Failed);
         else Assert.Contains(failure, trim.Failed);
@@ -396,8 +398,11 @@ public sealed class CompactionTests
         Assert.Equal(["", "build", Scripted.Said, "later", "second", "third"], driver.Starts.Last().Window.Select(e => e.Text));
     }
 
-    [Fact]
-    public async Task A_timed_out_summary_on_the_configured_cast_keeps_the_source_and_runs_the_waiting_input()
+    [Theory]
+    [InlineData("timed out", false)]
+    [InlineData("interrupted", true)]
+    [InlineData(Scripted.Fell, true)]
+    public async Task A_failed_summary_on_the_configured_cast_keeps_the_source_and_runs_only_input_that_fits(string failure, bool overflow)
     {
         var driver = Held();
         var recap = new Scripted("recap", new TaskCompletionSource().Task);
@@ -409,11 +414,21 @@ public sealed class CompactionTests
         var id = await Begin(rig);
         driver.Current.Report(new Report.Text("old", 240));
         await Queue(rig, id, driver, "second");
-        var input = new string('y', 300);
+        var input = new string('y', overflow ? 1200 : 300);
         var summary = (await Queue(rig, id, driver, input))[^1];
         Assert.Equal(Entry.Summarise, Assert.Single(recap.Turns).Input.Kind);
-        await rig.Advance(Budget.SummaryTimeout);
+        if (failure == "interrupted") Assert.Equal(CarriedOut, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
+        else if (overflow) recap.Current.Report(new Report.TurnEnded("providerFailed", Scripted.Fell));
+        else await rig.Advance(Budget.SummaryTimeout);
         var read = await Next(rig, id, summary.Seq);
+        if (overflow)
+        {
+            Assert.Equal(Closed, read[^1].Message.Kind);
+            Assert.Contains("limit", Rig.Body(read[^1])["failed"]?.GetValue<string>());
+            var view = await View(rig, id);
+            Assert.Contains(failure, Assert.Single(view["compactions"]!.AsArray())!["failed"]?.GetValue<string>());
+            return;
+        }
         Assert.Contains("timed out", Rig.Body(read.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
         Assert.Contains(driver.Starts.Last().Window, e => e.Text == "old");
         Assert.Equal(input, driver.Turns.Last().Input.Text);

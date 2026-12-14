@@ -635,7 +635,8 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   withdrawal in the admission queue and during work, a role request racing a parked reader's stop,
   reissue to a serving taker after restart, parking after each unsuccessful turn end and failed parking closes.
   Compaction runs cover both seed formats, a smaller cast, the original and replacement
-  marks, lost and stalled summaries, stop and expiry during the summary turn.
+  marks, lost and stalled summaries, stop, interruption and expiry during the summary
+  turn, and the failure still visible in context after a failed summary leaves work over the limit.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
   Each decided class of the provider's own exercises both decisions. A refused act stays undone and
   an allowed one happens once. A completion must follow its proposal. Cancellation during launch
