@@ -173,10 +173,7 @@ public static partial class Core
         if (!s.Live(take.Taker))
             foreach (var resume in s.Held.Values.Where(w => w.Message.Kind == Kinds.TakeResume
                 && Body(w.Message) is { } body && HeldTake(s, body) == take).OrderBy(w => w.Seq))
-            {
-                Drop(s, x, resume, "cancelled", now, "the take is no longer held");
-                Notify(s, x, Kinds.Ended, resume, now);
-            }
+                EndWait(s, x, resume, Kinds.Ended, now, "the take is no longer held");
         s.Takes = s.Takes.Remove(take.Receipt);
         x.Untaken.Add(take);
     }
@@ -213,7 +210,6 @@ public static partial class Core
         Close(s, x, r.Seq, now, Kinds.Interrupted, going: going);
         Fact(x, r.Seq, now, "interrupted", Verdict.Denied, reason: reason);
         if (r.Holds is not { } held || !s.Held.TryGetValue(held, out var waiting)) return;
-        Drop(s, x, waiting, "refused", now, $"its ask {r.Seq} was interrupted");
-        Notify(s, x, Kinds.Refused, waiting, now);
+        EndWait(s, x, waiting, Kinds.Refused, now, $"its ask {r.Seq} was interrupted");
     }
 }

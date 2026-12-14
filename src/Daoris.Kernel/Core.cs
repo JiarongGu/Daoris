@@ -579,8 +579,7 @@ public static partial class Core
         var sent = Fact(x, st.Seq, now, "allowed", Verdict.Admitted);
         if (answer == "refuse")
         {
-            Drop(s, x, waiting, "refused", now, $"its ask {open.Seq} was refused");
-            Notify(s, x, Kinds.Refused, waiting, now, text: st.Message.Text);
+            EndWait(s, x, waiting, Kinds.Refused, now, $"its ask {open.Seq} was refused", text: st.Message.Text);
             return sent;
         }
         var approved = s.Approved.GetValueOrDefault(held) ?? [];
@@ -659,6 +658,19 @@ public static partial class Core
     static string? Approvals(State s, long seq) =>
         s.Approved.TryGetValue(seq, out var approved) ? string.Join(",", approved.Order(StringComparer.Ordinal)) : null;
 
+    static void EndWait(State s, Changes x, Stored waiting, string word, DateTimeOffset now, string reason, string? text = null)
+    {
+        var outcome = word switch
+        {
+            Kinds.Ended => "cancelled",
+            Kinds.Refused => "refused",
+            Kinds.TimedOut => "timed_out",
+            _ => throw new ArgumentException(nameof(word)),
+        };
+        Drop(s, x, waiting, outcome, now, reason);
+        Notify(s, x, word, waiting, now, text: text);
+    }
+
     /// <summary>A message held, or a timer, ended without its admission: its ask closed, what it waited with forgotten, and the decision recorded.</summary>
     static Sent Drop(State s, Changes x, Stored waiting, string outcome, DateTimeOffset now, string reason, ImmutableArray<long> by = default)
     {
@@ -715,10 +727,7 @@ public static partial class Core
             }
             ExpireUntaken();
             foreach (var w in s.Held.Values.Concat(s.Timers.Values).Where(w => w.Message.Request && w.Message.Deadline <= due).OrderBy(w => w.Seq).ToList())
-            {
-                Drop(s, x, w, "timed_out", now, "its deadline passed while it waited");
-                Notify(s, x, Kinds.TimedOut, w, now);
-            }
+                EndWait(s, x, w, Kinds.TimedOut, now, "its deadline passed while it waited");
             var lapsed = s.Takes.Values.Where(t => t.Until <= due).OrderBy(t => t.Receipt).ToList();
             Abandon(s, x, lapsed, "its lease lapsed", now);
             if (lapsed.Any(t => t.Request && !t.Started)) ExpireUntaken();
@@ -733,10 +742,7 @@ public static partial class Core
     {
         Close(s, x, r.Seq, now, Kinds.TimedOut);
         if (r.Holds is { } held && s.Held.TryGetValue(held, out var waiting))
-        {
-            Drop(s, x, waiting, "timed_out", now, "no answer by the deadline");
-            Notify(s, x, Kinds.TimedOut, waiting, now);
-        }
+            EndWait(s, x, waiting, Kinds.TimedOut, now, "no answer by the deadline");
     }
 
 }

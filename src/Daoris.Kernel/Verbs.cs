@@ -80,10 +80,7 @@ public static partial class Core
             s.Readings = s.Readings.Remove(new Reading(null, gone));
             s.Joined = s.Joined.Remove(gone);
             foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == gone).OrderBy(w => w.Seq))
-            {
-                Drop(s, x, waiting, "cancelled", now, "its sender ended");
-                Notify(s, x, Kinds.Ended, waiting, now);
-            }
+                EndWait(s, x, waiting, Kinds.Ended, now, "its sender ended");
             if (reason is not null)
                 Emit(s, x, new Message(Kinds.ConsumerEnded, Itself) { Attrs = Attrs.None.With("consumer", gone).With("reason", reason) }, now);
         }
@@ -200,10 +197,7 @@ public static partial class Core
         if (s.Requests.TryGetValue(seq, out var r) && r.Maker == from && r.Holds is null)
             Close(s, x, r.Seq, now);
         else if ((s.Held.TryGetValue(seq, out var waiting) || s.Timers.TryGetValue(seq, out waiting)) && waiting.From == from)
-        {
-            Drop(s, x, waiting, "cancelled", now, "its sender withdrew it");
-            Notify(s, x, Kinds.Ended, waiting, now);
-        }
+            EndWait(s, x, waiting, Kinds.Ended, now, "its sender withdrew it");
         else return (null, $"nothing of the sender's waits at {seq}");
         return (seq, null);
     }
