@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
@@ -68,6 +69,21 @@ public sealed class RunTests : IRunSink
         var due = clock.Now.AddSeconds(2);
         await clock.UntilWaiting(due, ct);
         clock.Now = due;
+    }
+
+    [Fact]
+    public async Task A_tree_without_streams_is_stopped_before_open_fails()
+    {
+        ProgramStreams? detached = null;
+        var machine = new Replay(Tape()) { Attach = streams => { detached = streams; return null; } };
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Driver.Open(Start, this, machine, ct).WaitAsync(ct));
+            Assert.Contains("kill tree", machine.Stops);
+            await machine.EndedAsync("tree", ct).WaitAsync(ct);
+        }
+        finally { detached?.Dispose(); }
+        Finished(machine);
     }
 
     [Fact]

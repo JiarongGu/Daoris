@@ -29,6 +29,7 @@ sealed class Replay(Recording recording) : IMachine
     public string? Transcript { get; init; }
     public bool InputClosed { get; init; }
     public bool Stubborn { get; init; }
+    public Func<ProgramStreams, ProgramStreams?> Attach { get; init; } = streams => streams;
     public List<string> Stops { get; } = [];
     public string Session { get; private set; } = "";
 
@@ -75,7 +76,7 @@ sealed class Replay(Recording recording) : IMachine
             released = true;
             _ = tree.DisposeAsync();
         });
-        return new(null, Value: new("tree", tree.Id) { Streams = streams });
+        return new(null, Value: new("tree", tree.Id) { Streams = Attach(streams) });
     }
 
     public async Task<int> EndedAsync(string name, CancellationToken ct)

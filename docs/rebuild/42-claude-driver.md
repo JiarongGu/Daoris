@@ -94,7 +94,9 @@ Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`, `RemoteTrigger` and
   It or a `resume_reason` on a reply proves a broken launch (`sdk.d.ts:5331–5333,4169–4171,6500–6502,6753–6755`).
 
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
-pid and carries a `ProgramStreams` attachment. The run reads UTF-8 lines from Output and drains Error
+pid and carries a `ProgramStreams` attachment. If the run cannot be built, the driver asks Hal
+to kill the tree, waits for its exit under a bound and releases any attachment before failing.
+The run reads UTF-8 lines from Output and drains Error
 beside it. Calls and reads change the protocol under one lock. One writer sends their queued lines
 to Input in order, with LF and no BOM. A minute bounds the initialize handshake.
 

@@ -29,9 +29,20 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
             if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
             if (stat.Value is not { Folder: false }) throw new MarkRefusedException();
         }
-        var program = Value(await machine.StartAsync(launch.Program, launch.Arguments, launch.Folder, launch.Environment, ct).ConfigureAwait(false));
         var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
-        var run = new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock);
+        var program = Value(await machine.StartAsync(launch.Program, launch.Arguments, launch.Folder, launch.Environment, ct).ConfigureAwait(false));
+        ClaudeRun run;
+        try { run = new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock); }
+        catch
+        {
+            try
+            {
+                await ClaudeRun.Bounded(clock, token => machine.KillAsync(program.Tree, token)).ConfigureAwait(false);
+                await ClaudeRun.Bounded(clock, token => machine.EndedAsync(program.Tree, token)).ConfigureAwait(false);
+            }
+            finally { program.Streams?.Dispose(); }
+            throw;
+        }
         return await run.Open(ct).ConfigureAwait(false);
     }
 

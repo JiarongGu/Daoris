@@ -32,20 +32,20 @@ sealed partial class ClaudeRun
         int? exit = null;
         try
         {
-            await Bounded(_ => writes).ConfigureAwait(false);
+            await Bounded(clock, _ => writes).ConfigureAwait(false);
             streams.Input.Dispose();
-            await Bounded(ct => machine.StopAsync(program.Tree, ct)).ConfigureAwait(false);
+            await Bounded(clock, ct => machine.StopAsync(program.Tree, ct)).ConfigureAwait(false);
             using var waiting = new CancellationTokenSource();
             var ended = machine.EndedAsync(program.Tree, waiting.Token);
-            await Bounded(_ => ended).ConfigureAwait(false);
+            await Bounded(clock, _ => ended).ConfigureAwait(false);
             if (!ended.IsCompletedSuccessfully)
             {
-                await Bounded(ct => machine.KillAsync(program.Tree, ct)).ConfigureAwait(false);
-                await Bounded(_ => ended).ConfigureAwait(false);
+                await Bounded(clock, ct => machine.KillAsync(program.Tree, ct)).ConfigureAwait(false);
+                await Bounded(clock, _ => ended).ConfigureAwait(false);
             }
             if (ended.IsCompletedSuccessfully) exit = await ended.ConfigureAwait(false);
             else waiting.Cancel();
-            await Bounded(_ => Task.WhenAll(output, errors)).ConfigureAwait(false);
+            await Bounded(clock, _ => Task.WhenAll(output, errors)).ConfigureAwait(false);
         }
         finally
         {
@@ -59,7 +59,7 @@ sealed partial class ClaudeRun
         }
     }
 
-    async Task Bounded(Func<CancellationToken, Task> wait)
+    internal static async Task Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
     {
         using var bound = new CancellationTokenSource(Grace, clock);
         try { await wait(bound.Token).WaitAsync(bound.Token).ConfigureAwait(false); }
