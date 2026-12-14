@@ -1,0 +1,94 @@
+# 43. Once per consumer group (D29)
+
+Design 64 extends the bus of [note 40](40-bus.md). When a parent asks a question, a restart must neither
+make a second agent work on it nor leave the parent waiting for an answer already given. Today the runtime
+writes and folds facts one by one, then acknowledges, replies and sends separately. A refusal between
+writes can split a step just as a crash can. Even a reply already in the record can be lost to the parent
+if it has yet to write `session.answered` ([note 41](41-runtime.md)).
+
+Once means **one committed handling per group**. Members of one taking group compete for one message.
+Every group subscribed to a broadcast gets its own reading. A watch takes nothing from any of them.
+More than one attempt may be needed to commit a handling. A request still has only one ending.
+
+## One step, one unit
+
+A handle collects everything the consumer writes in response to one message. The runtime can write its
+facts and answer a verb through its own handle, and reply to work, give it back or publish a request
+through the session's handle. Both handles belong to the same kernel. Each member keeps the consumer of
+its own handle. The gate judges each send as usual. The taker's receipt suffices for an acknowledgement
+with or without an answer, or a give-back. There is no permission to judge on the unit itself.
+
+The loop steps the members in order into one change set. The record's one writer commits it in one
+SQLite transaction. A denied or unread member or a stale receipt undoes the whole unit by the undo for
+a refused write. No answer wakes a caller and no fact reaches a fold on that path. Each member returns
+the refusal. A held send commits with its ask and a scheduled one with its due time. Their later
+decisions stand on their own. On success each member returns its result, including its sequence, so
+the runtime can fold the facts in order after commit and only then act on them.
+
+## One key for the life of a request
+
+A key is unique across the record, even after the sender's run ends. The writer looks it up by index
+as needed. Opening the record need not load its keys. Sending the key again finds the first send's
+sequence. If the request has ended, the caller gets the recorded answer whose `re` names it, or the
+kernel's word on it. Otherwise the caller waits on that same request. This works even if the kernel
+committed the answer just before the caller lost its connection.
+
+A keyed request survives its maker at an open. The fact naming the question and the send enter the
+record together, so the session knows which key to send from its new consumer. The previous consumer
+still ends. No second member of a role queue takes a new copy of the question.
+
+## When work starts
+
+A taking group declares when a take counts as started, alongside its limit and lease.
+
+- **At take.** Hal keeps D26's rule. Losing the taker interrupts the take. A file operation might
+  already have reached the machine.
+- **At a committed start.** A record-only reader such as the runtime can finish in one unit. Until it
+  commits a start or finishes, losing the lease, handle or taker, including at an open, puts the work
+  back as a give-back does. The next take gets a fresh receipt. Only the current receipt can commit,
+  so even a slow reader that finishes later loses its whole unit.
+
+For long work, commit the start before dispatch. At an open a started take in the second kind of group
+is held for one lease. The session's next consumer asks `kernel.take.resume {seq}` through the gate.
+It can then answer the original request. If nobody resumes the take in time, the kernel interrupts it
+as today. A started take of a message about one consumer also needs a row in the record for this to work.
+
+A watch with a stored cursor commits its advance in the unit that handles the broadcast. A refusal
+leaves it at the previous position. A watch from the start still replays into memory on each declaration.
+
+## Where the guarantee ends
+
+SQLite cannot commit a provider turn or a file change through Hal. The driver must commit a start
+before dispatching outside work, then record its outcome afterwards. The kernel cannot check the
+dispatch. After a crash use the recorded ending or report interruption. Never run the effect again
+on the strength of a missing outcome.
+
+## Borrowed and rejected
+
+- Kafka's consume-transform-produce commits offsets and outputs together per group. One SQLite writer
+  needs no coordinator, epochs or fencing between writers. The transactional outbox is the unit itself.
+  The record holds both state and messages, so there is no relay.
+- JetStream message ids and SQS FIFO deduplication give a resend the same identity. The append-only
+  record needs no deduplication window. Temporal supplies the distinction between returning a recorded
+  result and running an outside effect, which Daoris dispatches at most once.
+- Keeping interruption for every lost take would lose a group's work if its reader died before
+  committing anything. A new key per attempt could send a long question to a second worker while
+  the first worker's answer waited in the record. Anchors and bindings would give another name to
+  a request the record-wide key already identifies. See D29 and the dated note on D26's rejection 4.
+
+## Slices and their proofs
+
+1. **The unit.** Cut the record or refuse a member between writes. Either the entire step is there
+   or none of it is. Two handles retain their own permissions and stamps. A held member stays held.
+2. **Record-wide keys and returned endings.** Send the key from a new consumer after a restart.
+   The same sequence and recorded answer or kernel word return without a second append.
+3. **Start at commit and redelivery.** Lose a taker before start. The next receipt can commit and
+   the old one cannot. Hal's groups still interrupt. Other groups keep their own readings.
+4. **The watch cursor in the unit.** Lose a reader either side of commit. Its outputs and stored
+   position agree on restart. A watch from the start can still replay everything.
+5. **One runtime unit per step.** Commit the facts, receipts, replies and keyed asks and acts together.
+   A refused write leaves the fold untouched. Recover the recorded reply across the gap before
+   `session.answered`. Delete the partial-write failure handling and the chance to ask twice there.
+6. **Long questions across an open.** Restart both sides with the request still open. The maker waits
+   on its key and the resumed taker answers the original. An unclaimed take interrupts after one lease.
+   Delete the runtime's reissue on prepare.
