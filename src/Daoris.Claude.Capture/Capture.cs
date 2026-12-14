@@ -45,7 +45,7 @@ static class Capture
                 }
                 tapes.Add(await run.Evaluate(machine.Arguments, findings, ct));
                 mark = run.Mark;
-                if (mark == null || !findings.Passed) break;
+                if (mark == null || !findings.CanResume) break;
             }
             findings.Check(await reads.Unopened(), "CLAUDE.md and settings files unopened at monitored locations");
             var (data, json) = scrub.Clean(findings.Finish(tapes));

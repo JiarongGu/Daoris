@@ -82,6 +82,7 @@ public sealed class CaptureTests : IDisposable
         try { await Scenario.Replay(tape, machine, ct).WaitAsync(ct); }
         finally { machine.Verify(); }
         Assert.False(machine.Live());
+        Assert.Equal(tape.Arguments.SkipLast(1), Assert.Single(machine.Starts).Arguments.SkipLast(1));
         Assert.Equal(tape.Effects.Select(e => e.Act), machine.Effects);
     }
 
@@ -111,6 +112,12 @@ public sealed class CaptureTests : IDisposable
         var result = await Run();
         Assert.False(result.Passed);
         Assert.Contains(result.Report, line => line.Contains(evidence) && line.Contains("FAIL"));
+        if (fault == "silent")
+        {
+            Assert.Equal(2, result.Runs.Length);
+            foreach (var tape in result.Runs) await Play(tape, ct);
+        }
+        if (fault == "inventory") Assert.DoesNotContain("write held", result.Report);
         Assert.Null(await files.StatAsync(work));
     }
 

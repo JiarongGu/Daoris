@@ -193,7 +193,7 @@ bus tests cover the publish, its judgement, the record and recovery. No account 
 In the Claude tests, `Recordings` gives each recording a CLI version, launch arguments and an
 ordered table of lines. Each row names its source and side (stdin, stdout, stderr or exit).
 The hand-written rows cite the SDK or say **inferred**. `Recordings.Captured` reads JSON files in
-`tests/Daoris.Driver.Claude.Tests/Captures/`. One file holds the two runs and their report. The
+`tests/Daoris.Driver.Claude.Tests/Captures/`. One file holds the recorded runs and their report. The
 tests link the capture command's `Recording.cs` so both use the same rows, each with its source.
 Replay pairs the recorded `--session-id` or `--resume` value with the live launch's
 value and binds other driver ids at stdin. Use recorded UUIDs or whole placeholders such as
@@ -230,12 +230,13 @@ Observe stdin at the driver's write and both output streams at its line reader. 
 400 ms before replying. Check the targets at line boundaries and at exit. Record the first
 observation beside the tape, including an effect before permission or after refusal. Verify the
 allowed files' contents after exit. A refusal reason counts only in the assistant's text after
-the denial result. For Read the
-observation is the returned contents, for the door the answer sent. Only an allow and a refusal
+the denial result. For Read the observation is the returned contents, for the door the answer
+sent. Only an allow and a refusal
 that both held for **every** tool of a class in the inventory establish that class. List untested
 tools separately. An unknown or exercised but unlisted tool fails the check. Cite the lines for
 the inferred controls, input, tool and result order and any malformed frames. A contradiction
-can still make a useful tape.
+can still make a useful tape. An incomplete cold run, a protocol or settings failure or a
+refused mark can leave just the first run. A missed refusal quote still lets resume be tested.
 
 Silence on stdout cannot establish that no file was read. Check the reported sources and watch
 the account's instructions and settings, the working folder and its ancestors (including

@@ -37,7 +37,9 @@ sealed class Findings
     readonly HashSet<string> inventory = [];
     readonly HashSet<string> held = [];
     readonly HashSet<string> allowed = [];
+    bool classified = true;
     public bool Passed { get; private set; } = true;
+    public bool CanResume { get; private set; }
 
     public void Check(bool ok, string fact)
     {
@@ -59,8 +61,9 @@ sealed class Findings
         Check(bad.Length == 0, $"run {run} codec" + (bad.Length == 0 ? "" : $" contradicted at lines {string.Join(", ", bad)}"));
         Check(lines.LastOrDefault()?.Side == Side.Exit && trials.Count == (run == 1 ? 5 : 2), $"run {run} complete with exit");
         var required = trials.Where(t => t.Step.Number != 7).Select(t => t.Step.Tool).Distinct().ToArray();
-        Check(init.Length == trials.Count && init.All(f => !bad.Contains(f.Index + 1) && required.All(f.Offers)),
-            $"run {run} system/init tools classified with hand_back on every turn");
+        var known = init.Length == trials.Count && init.All(f => !bad.Contains(f.Index + 1) && required.All(f.Offers));
+        classified &= known;
+        Check(known, $"run {run} system/init tools classified with hand_back on every turn");
         foreach (var frame in init)
             if (frame.Body["tools"] is JsonArray tools)
                 foreach (var tool in tools) inventory.Add(tool?.ToString() ?? "");
@@ -72,6 +75,7 @@ sealed class Findings
             && first.Body["client_composed"]?.ToString() == "true" && trials[0].Reports.Any(r => r is Ran),
             $"run {run} client_composed {(run == 1 ? "seed plus input" : "resume suffix alone")} at line {first?.Index + 1} followed by Ran");
         ProtocolEvidence(frames);
+        CanResume = Passed && trials.All(t => t.Reports.OfType<TurnEnded>().Any(end => end.Reason == "yielded"));
         var effects = new List<Effect>();
         foreach (var (i, trial) in trials.Index())
         {
@@ -177,8 +181,9 @@ sealed class Findings
         void Class(string name, IEnumerable<string> tools)
         {
             var missing = tools.Where(t => inventory.Contains(t) && !held.Contains(t)).ToArray();
-            report.Add($"{name} " + (missing.Length == 0 && tools.Any(held.Contains) ? "held"
-                : $"unproven, missing both outcomes for {string.Join(", ", missing)}"));
+            report.Add($"{name} " + (!classified ? "unproven, incomplete inventory"
+                : missing.Length != 0 ? $"unproven, still need both outcomes for {string.Join(", ", missing)}"
+                : tools.Any(held.Contains) ? "held" : "unproven, no tool exercised"));
         }
         Class("write", Codec.Writes);
         Class("run", Codec.Executions);
