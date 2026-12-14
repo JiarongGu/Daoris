@@ -161,7 +161,7 @@ public static partial class Machine
     static bool InBackoff(Session s) => s.State == Starting && !s.Resident && s.Cuts > 0;
 
     static SessionFact.TurnEnded MarkInterrupt(SessionFact.TurnEnded end, Verb? held, bool withdrawn) =>
-        held is Verb.Interrupt ? end with { InterruptedBy = InterruptSource.Person }
+        held is Verb.Interrupt or Verb.Stop ? end with { InterruptedBy = InterruptSource.Person }
         : withdrawn && end.Reason == "interrupted" ? end with { InterruptedBy = InterruptSource.Withdrawal } : end;
 
     static Step InterruptEnded(Session s, Verb? held, SessionFact.TurnEnded end, SessionFact.RunClosed? closed = null)

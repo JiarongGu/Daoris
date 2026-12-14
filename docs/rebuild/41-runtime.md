@@ -285,10 +285,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Settlement.** Without an explicit `hand_back`, a helper waits for open questions,
   helpers, doors, message offers and queued input. It checks again when a door settles,
   even on a late refusal, and at the end of a summary before reopening work.
-  A person's interrupt is recorded on `turn.ended` and holds the helper. The hold clears
-  when a person's message enters the session or starts a turn, even if queued before
-  the interrupt. The hold survives direct work, settlement
-  and recovery. Cutting a withdrawn question returns the helper to its prior wait.
+  When a person interrupts or stops a running turn, `turn.ended` records who interrupted it
+  and holds the helper. The hold clears when a person's message enters the session or starts
+  a turn, even if queued before the interruption. The hold survives resume, direct work,
+  settlement and recovery. Cutting a withdrawn question returns the helper to its prior wait.
   With nothing pending and no hold, a yield hands back the same text as a question would.
   A limit, overflow, provider failure or other interruption fails the helper with the turn's reason.
 - **Return.** The child's `session.closed` supplies the outcome. Its parent's life writes one

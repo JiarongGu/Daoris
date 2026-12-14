@@ -289,6 +289,27 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_helper_stopped_mid_turn_and_resumed_without_input_still_waits_for_the_person_after_restart()
+    {
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        await Ran(rig, helper, 1);
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, helper)).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await rig.Call(Resume, helper)).Reply?.Message.Kind);
+        await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
+
+        await using var again = await rig.Restart();
+        var through = await again.Window.DeclareAndJoinAsync("helper.replay", [Closed], fromStart: true);
+        var close = await again.Window.ReadThroughAsync("helper.replay", through).WaitAsync(Patience.Token);
+        Assert.Null(close);
+        Assert.Equal(CarriedOut, (await again.Call(Say, helper, "finish")).Reply?.Message.Kind);
+        await Ran(again, helper, 2);
+        Assert.Equal("finish", child.Turns.Last().Input.Text);
+    }
+
+    [Fact]
     public async Task A_queued_helper_gets_the_parked_parents_place_and_its_close_wakes_the_parent_with_one_late_outcome()
     {
         var parent = Held();
