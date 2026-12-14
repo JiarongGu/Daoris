@@ -248,7 +248,7 @@ public static class Machine
         if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
             return Then(s, held, death.Closed);
         return Write(s, [.. Closed(s, death.Closed)], Starting,
-            [new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, death.Closed.Run), .. Answered(held is Verb.Interrupt)]);
+            [.. Answered(held is Verb.Interrupt), new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, death.Closed.Run)]);
     }
 
     static Step Published(Session s, Verb? held, ActId act, Answer answer)
@@ -281,8 +281,8 @@ public static class Machine
 
     static Step HandedBack(Session s, Verb? held, SessionFact[] facts) =>
         Write(s, [.. facts, new SessionFact.Closed(s.Id, s.Result)], Done,
-            [new Do.Close(DropReports: !s.Resident), .. s.Resident ? [] : Release(s),
-                .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Answered(held is Verb.Interrupt)]);
+            [.. Answered(held is Verb.Interrupt), new Do.Close(DropReports: !s.Resident), .. s.Resident ? [] : Release(s),
+                .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Array.Empty<Do>()]);
 
     /// <summary>The state an act's intent or outcome leaves: working, an act open, is acting, and acting, none open, working; any other state stays.</summary>
     static SessionState Acted(Session after) => after.State switch

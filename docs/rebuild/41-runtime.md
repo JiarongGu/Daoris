@@ -421,10 +421,12 @@ dies, stalls, hits a limit or speaks out of form).
    - **Every interrupt waits at most `Policy.Ending` for its turn to end**, including the interrupt a stop sends.
      The deadline names the run and turn so it cannot end a later turn. Past the bound the runtime writes
      `turn.ended` with reason `interrupted` and closes the run because the provider may still be running that turn.
-     A person's interrupt is then answered. The session stays open and takes the next verb in order, even a
-     stop. The next input, including one already waiting, opens a new run.
+     The runtime answers a person's interrupt once it has written the turn's end and any hand-back that
+     closed the session, before waiting for the run to close. Without a hand-back the session stays open
+     and takes the next verb in order, even a stop. The next input, including one already waiting, opens a new run.
    - The machine decides a stop as the life reads it, even with an act in flight (slice 3). It interrupts a running turn,
-     closes the run and releases its place. A queued session leaves the queue. If the provider exits first,
+     closes the run and releases its place. A stop can wait twice, at most `Policy.Ending` for the turn's
+     end and then at most `Policy.Ending` for close. A queued session leaves the queue. If the provider exits first,
      the turn ends cut and the session stays stopped. The hand-back wins.
      A stop or interrupt while `hand_back` is open is refused with "it is handing back". After it lands, a stop is
      refused with "it has already handed back". A hand-back that lands while a stop waits for the turn to end still
