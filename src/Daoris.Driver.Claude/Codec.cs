@@ -81,7 +81,7 @@ public sealed partial class Codec
             case "user": User(frame.GetProperty("message").GetProperty("content"), parent, skip); break;
             case "result": if (parent is null) Finish(frame, line); break;
             case "rate_limit_event": Rate(frame.GetProperty("rate_limit_info")); break;
-            case "control_request": break;
+            case "control_request" or "command_lifecycle": break;
             case "control_cancel_request": state = state with { Pending = state.Pending.Remove(frame.Name("request_id")) }; break;
             case "control_response": Response(frame.GetProperty("response")); break;
             case "conversation_reset": throw new BrokenLaunch();

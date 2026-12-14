@@ -67,6 +67,11 @@ public class CodecTests
         ]);
         yield return ("wrong mark", Turning with { Doors = doors }, [Broken(Types + "1660", init.Replace("\"s\"", "\"other\""))]);
         yield return ("inventory", Turning, [Bad(Ts + "sdksystemmessage", unknown)]);
+        const string lifecycle = """{"type":"command_lifecycle","session_id":"s","command_uuid":"start","state":"completed"}""";
+        foreach (var state in new[] { Turning, Opening })
+            yield return ("command lifecycle " + (state.Turn == null ? "after result" : "during turn"), state, [
+                new(Query + "1428", lifecycle) { Check = read => Assert.Equal(state, read.State) }
+            ]);
 
         const string builtins = Ts + "builtin_tool_names-and-legacy_tool_name_aliases";
         foreach (var name in new[] { "Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "ProposeGoal", "RemoteTrigger", "Workflow" })

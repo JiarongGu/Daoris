@@ -142,7 +142,9 @@ the turn between tool rounds or send it automatically after the turn](https://co
 The [0.3.346 declarations](https://unpkg.com/@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts)
 say `cancel_async_message` can miss a message already dequeued (4447–4451). By the result,
 `queued_turn_count` can already promise another turn (6709–6711). A read cannot prevent that turn.
-A positive `queued_turn_count` is a broken launch. The driver writes no offers. Enabling them later needs
+A positive `queued_turn_count` is a broken launch. The driver writes no offers. Consume
+[`command_lifecycle`](https://github.com/anthropics/claude-agent-sdk-python/blob/fbab8c5abe4a/src/claude_agent_sdk/_internal/query.py#L1428)
+even after the result. With no offers it has no receipt to settle. Enabling offers later needs
 a way to bind a send to the open turn or decline it, a UUID per offer and a receipt or a return
 for every one, even on interruption. A result can name only 64 inputs (`types.py:2011–2018`).
 
