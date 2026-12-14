@@ -579,14 +579,60 @@ public sealed class MicrokernelTests : IDisposable
         Assert.Equal(Verdict.Denied, (await reader.Acknowledge(take.Receipt).WaitAsync(Patience.Token)).Verdict);
     }
 
+    static async Task OnDisk(Func<string, Task> run)
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Daoris.Rebuild.slnx"))) root = Path.GetDirectoryName(root)!;
+        var folder = Directory.CreateDirectory(Path.Combine(root, "_fixtures"));
+        var path = Path.Combine(folder.FullName, $"kernel-{Guid.NewGuid():N}.db");
+        try { await run(path); }
+        finally
+        {
+            foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Lost_non_request_work_has_a_persisted_interruption_after_reopen(bool startAtCommit) =>
+        OnDisk(async path =>
+        {
+            long seq;
+            using (var record = new SqliteStore(path))
+            {
+                await using var kernel = Open(record);
+                var reader = kernel.Attach(kernel.Members[0]);
+                await reader.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease, startAtCommit).WaitAsync(Patience.Token);
+                seq = (await reader.SendAdmittedAsync(Broadcast("work@1")).WaitAsync(Patience.Token)).Seq;
+                var taken = await Next(reader);
+                if (startAtCommit)
+                {
+                    using var unit = reader.BeginUnit();
+                    unit.Start(taken.Receipt);
+                    await unit.CommitAsync().WaitAsync(Patience.Token);
+                }
+            }
+            using (var record = new SqliteStore(path))
+            {
+                await using var kernel = Open(record);
+                Assert.Equal(startAtCommit, record.Load().Takes.Any(t => t.Seq == seq));
+                clock.Now += FakeClock.Lease;
+                await kernel.Attach(kernel.Members[0]).SendAdmittedAsync(Broadcast("marker@1")).WaitAsync(Patience.Token);
+            }
+            using var db = new SqliteConnection($"Data Source={path};Pooling=False");
+            db.Open();
+            using var last = new SqliteCommand("SELECT outcome FROM decisions WHERE seq=$seq ORDER BY id DESC LIMIT 1", db);
+            last.Parameters.AddWithValue("$seq", seq);
+            Assert.Equal("interrupted", last.ExecuteScalar());
+        });
+
     [Theory]
     [InlineData("first@1")]
     [InlineData("answer@1")]
     [InlineData("last@1")]
-    public async Task A_record_cut_during_a_unit_reopens_with_the_original_take_and_no_part_of_the_unit(string cut)
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
-        try
+    public Task A_record_cut_during_a_unit_reopens_with_the_original_take_and_no_part_of_the_unit(string cut) =>
+        OnDisk(async path =>
         {
             using (new SqliteStore(path)) { }
             using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
@@ -626,12 +672,7 @@ public sealed class MicrokernelTests : IDisposable
             var read = await Next(member);
             Assert.Equal(left, read.Message.Seq);
             Assert.True(read.Receipt > before.LastTake);
-        }
-        finally
-        {
-            foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
-        }
-    }
+        });
 
     [Fact]
     public async Task A_failed_watch_replay_stops_reads_but_the_committed_unit_and_its_caller_already_have_their_results()

@@ -51,7 +51,7 @@ public sealed class WaitTests
     async Task<(string Id, long Question, string Target)> Reviewing(Rig rig, string kind = Role)
     {
         var target = await Reviewer(rig);
-        var (id, q) = await Ask(rig, rig.Clock.Now + FakeClock.Lease, kind == Direct ? target : null);
+        var (id, q) = await Ask(rig, rig.Clock.Now + Rig.Ending, kind == Direct ? target : null);
         await rig.Ran(target, 2);
         return (id, q, target);
     }
@@ -268,12 +268,13 @@ public sealed class WaitTests
     [InlineData(false, Direct)]
     [InlineData(true, Role)]
     [InlineData(true, Direct)]
-    public async Task Restart_on_either_side_of_reply_keeps_the_question_and_folds_one_answer(bool replied, string kind)
+    public async Task The_asker_rejoins_past_take_by_on_either_side_of_the_reply_and_folds_one_answer(bool replied, string kind)
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (id, q, target) = await Reviewing(rig, kind);
         reviewer.Current.Report(new Report.Partial("progress"));
         await rig.Until(Rig.Written(Streamed, target));
+        rig.Clock.Now += Rig.Ending * 2;
         if (replied)
         {
             rig.Store.Wrote = m => { if (m.Message.Kind == WorkAnswer) _ = rig.DropRuntime(); };
@@ -281,7 +282,6 @@ public sealed class WaitTests
             await rig.RuntimeEnded;
             Assert.Contains(rig.Store.Commits, c => c.Messages.Any(Rig.Written(TurnEnded, target)) && c.Messages.Any(m => m.Message.Kind == WorkAnswer));
             Assert.DoesNotContain(rig.Record(), Rig.Written(Answered, id).Invoke);
-            rig.Clock.Now += FakeClock.Lease;
         }
         await using var again = await rig.Restart();
         if (!replied)
@@ -290,6 +290,7 @@ public sealed class WaitTests
             await again.Ran(target, 3);
             Assert.Equal(Entry.Continue, reviewer.Turns.Last().Input.Kind);
             Assert.Contains(reviewer.Starts.Last().Window, e => e is { Kind: Entry.Partial, Text: "progress" });
+            await again.Until(Rig.Written(Opened, id)); // The new maker rejoins in the opening unit.
             await again.PastLease(target, kind == Direct ? Rig.DirectLease : Rig.QueueLease);
             Checked();
         }
@@ -303,7 +304,7 @@ public sealed class WaitTests
         var call = Assert.Single(record, m => m.Message.Kind == kind);
         var answer = Assert.Single(record, m => m.Message.Kind == WorkAnswer);
         Assert.Equal(call.Seq, answer.Message.Re);
-        if (!replied) Assert.Equal(Consumer(again, id), answer.Message.About);
+        Assert.Equal(replied ? call.From : Consumer(again, id), answer.Message.About);
         var commit = Assert.Single(rig.Store.Commits, c => c.Messages.Contains(call));
         var asked = Assert.Single(commit.Messages, Rig.Written(QuestionSent, id).Invoke);
         Assert.Equal(q, asked.Message.Re);
@@ -449,8 +450,10 @@ public sealed class WaitTests
         Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", builder.Turns.Last().Input.Text);
     }
 
-    [Fact]
-    public async Task Withdrawing_a_direct_question_in_the_admission_queue_keeps_only_the_other_input()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Withdrawing_a_queued_direct_question_keeps_the_other_input_or_lets_a_racing_stop_finish(bool stopping)
     {
         var second = new Scripted("second", handsBack: false);
         await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), Held(), second);
@@ -466,8 +469,26 @@ public sealed class WaitTests
         }, cancel: withdraw.Token);
         var queued = (await rig.Until(Rig.Became(target, SessionState.Queued)))[^1];
         await rig.Call(Say, target, "keep");
+        if (stopping)
+        {
+            // Let withdrawal win the write while the stop still sees a live take. Deliver the token with the late reply.
+            var receipt = Assert.Single(rig.Store.Load().Takes, t => t.Taker == consumer && t.Request).Receipt;
+            rig.Store.Writing = changes =>
+            {
+                changes.Fired.Remove(receipt);
+                if (changes.Untaken.Any(t => t.Receipt == receipt)) changes.Fired.Add(receipt);
+            };
+        }
         withdraw.Cancel();
         await ask.WaitAsync(Patience.Token);
+        if (stopping)
+        {
+            Assert.Equal(CarriedOut, (await rig.Call(Stop, target)).Reply?.Message.Kind);
+            var late = Assert.Single(rig.Record(), Rig.Written(WorkInterrupted, target).Invoke);
+            Assert.Contains(rig.Store.Commits, c => c.Decisions.Any(d => d.Seq == late.Seq && d.Outcome == "late"));
+            Assert.Single(rig.Record(), Rig.Became(target, SessionState.Stopped).Invoke);
+            return;
+        }
         await rig.Until(m => m.Seq > queued.Seq && Rig.Became(target, SessionState.WaitingOnPerson)(m));
         await rig.Call(Stop, busy);
         await rig.Ran(target, 2);
