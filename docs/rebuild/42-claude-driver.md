@@ -168,6 +168,19 @@ The first recording excluded only the six turn starters. Its ask list named the 
 both shells. Replay checks the four added exclusions and seven added asks against that launch. The other
 arguments must agree apart from a fresh session UUID. The new settings still need a real capture.
 
+### A session through Hal
+Include `new ClaudeDriver(accountHome, models, clock)` among the drivers passed to
+`RuntimeService.OpenAsync`. Use the runtime's clock and give each model its window in tokens.
+Set `cast.provider` to `"claude"` in the settings' defaults or role, with the full harness.
+The runtime matches that provider to the driver's card unless the start supplies its own cast
+(note 41). Supply `PATH` for the CLI and its shell in the session's `env`. Hal on Windows
+supplies `SystemRoot` and no search path.
+
+The runtime's [`RunMachine`](../../src/Daoris.Runtime/RunMachine.cs) sends the launch through the
+session's consumer to the Hal service. The service uses its platform's `IProcesses`, `SystemProcesses`
+on Windows. The existing start attachment carries both directions of the conversation. Only the
+driver needs to know how to frame the lines.
+
 ### The process
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
 pid and carries a `ProgramStreams` attachment. If the run cannot be built, the driver asks Hal
@@ -188,7 +201,10 @@ writing stdin ends the run with its reason. The run reports one end with the rea
 when known and the last 16 lines of stdout and stderr together. The same lock decides readiness,
 timeout and cancellation. Cancellation that wins before `Ready` reports nothing. Once `Ready`
 wins, `Open` hands over the run and the sink gets one `RunEnded` even if opening was cancelled.
-Recovery ends a lost tree in 6f.
+`RunMachine.EndedAsync` gets the code from `proc.ended@1` for this tree. The runtime records
+`RunEnded.Exit` in `run.closed`. On restart the old consumer is gone. The runtime itself asks
+Hal to kill the resident tree named in `run.opened` and waits for success or `NotFound` before
+writing `run.closed` with reason `lost` (note 41).
 
 ## The window and its mark
 A cold run gets the plain rendering of note 41. Put the rendering and a blank line before the first
@@ -312,13 +328,25 @@ exercises all seven classes (including synthetic observations of unasked shell a
 malformed output then death, a refused mark, two interrupted turns
 and cancellation before Ready. The suite omits restricted execution on a full-only card.
 
+[`SessionTests`](../../tests/Daoris.Driver.Claude.Tests/SessionTests.cs) registers `Replay.Play`
+as the program in the runtime rig's `FakeProcesses`. Settings choose Claude alongside the scripted
+driver. The recorded handshake and tool listing exercise stdin and stdout through Hal. A diagnostic
+and exit 17 exercise stderr and the exit event. A retry yields and stays resident. After restart
+Hal no longer holds either tree, so it answers `NotFound` for the second. A second restart sends no kill.
+
+### One turn from the desktop
+The person's check waits for an account with quota (the current one is limited until 2026-12-19)
+and the rebuilt desktop surface (layer 6). With the session settings above and a signed-in account
+home, start a session from the desktop in an existing working folder. Ask it to reply with the
+word violet without using tools. Check the reply, the model actually reported and the yielded
+turn. Stop the session. Match `run.opened.tree` to Hal's start reply and `run.closed.exit` to
+that tree's `proc.ended` code. Check the program is gone.
+
 ### How to take a recording
-The command composes the driver with Hal for one account on Windows. The runtime's
-[`RunMachine`](../../src/Daoris.Runtime/RunMachine.cs) needs a live session consumer and a bus
-to call Hal and receive the exit event. Slice 6f wires that path into the desktop. Standalone
-capture has no session consumer, so its [`IMachine`](../../src/Daoris.Claude.Capture/Machine.cs)
-passes one launch to Hal's `IProcesses` and uses its `ITree` for the
-streams, stop, kill and exit. The same path takes `FakeProcesses` in tests. Hal supplies the required
+The standalone command has no bus or session consumer for `RunMachine`. Its
+[`IMachine`](../../src/Daoris.Claude.Capture/Machine.cs) keeps the launch arguments for the
+recording, passes the same launch to Hal's `IProcesses` and uses its `ITree` for the streams,
+stop, kill and exit. The same path takes `FakeProcesses` in tests. Hal supplies the required
 environment. Give it the program and shell search paths, point HOME, USERPROFILE and temp at
 the disposable parent of the empty working folder under `_fixtures/`, and name the person's
 account with `CLAUDE_CONFIG_DIR`. Keep the transcript in the account home through resume. On exit,
@@ -451,7 +479,7 @@ Each lands alone.
      outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
 3. **6c. Writing.** Built 2026-12-14 in `Daoris.Driver.Claude` and its tests. The codec writes the
    lines. `ClaudeDriver` opens a `ClaudeRun` from `Launch` through the existing machine and streams.
-   The hand-written recordings still run without an account. No provider is wired into the desktop.
+   The hand-written recordings still run without an account.
 4. **6d. Capture.** Tool built and tested with a fake on 2026-12-14. The first real capture above
    stopped at a limit on turn one. The other probes need an account with allowance.
    On Windows with .NET 10, Claude Code and its shell on PATH, the repository's private
@@ -463,8 +491,9 @@ Each lands alone.
    Review each scrubbed recording and its report before keeping it and correcting the codec by it.
 5. **6e. Acts.** Prove the holds and the doors class by class. Check every tool in a class before
    claiming the whole class waits.
-6. **6f. Through Hal.** Wire the driver to Hal's real program, check the exit in `RunEnded` and end a lost tree on recovery.
-   A person checks one real turn from the desktop.
+6. **6f. Through Hal.** Built 2026-12-14. A configured session runs through the Hal service, keeps
+   the program's exit and ends a lost tree on recovery. The person's [one-turn desktop check](#one-turn-from-the-desktop)
+   waits for an account with quota.
 7. **6g. The remaining recordings.** Outstanding seed recall, resume and interrupt cases,
    compaction and malformed input.
 

@@ -51,11 +51,12 @@ slices.
   It asks configuration to prepare (the session's id, attempt 1, the role, the place), then writes
   `session.opened` and the first entries, the instructions from the givens and the brief. If as many runs
   are resident as the policy allows, the session is queued, first in, first out.
-- **A run opens.** The runtime picks the driver by the cast's provider. Context assembles the window against
-  that driver's card. At Ready the runtime writes `run.opened` with the run's number, cast, window, how it
-  opened and the new mark. With the first real driver (slice 6) the session's
-  consumer asks Hal to start the provider's program, so the gate judges it like anything else the session does.
-  The opening names the program tree when the driver launched one.
+- **A run opens.** The wiring passes the drivers to `RuntimeService.OpenAsync`. The runtime indexes them by
+  `Describe().Provider`. Configuration resolves `cast.provider` from the defaults and role settings. A cast on
+  `session.start` replaces that whole cast. Context assembles the window against the selected driver's card.
+  When the driver launches a program, the session's consumer asks Hal so the gate judges the start like
+  any other act. At Ready the runtime writes `run.opened` with the run's number, cast, window, how it opened,
+  the new mark and Hal's tree name where there is one.
 - **A turn.** An input arrives: the brief, a message, an answer, a taken piece of work, a helper's hand-back, or the
   runtime's own `continue`. The runtime writes `turn.started` and gives the input to the run.
   - As each thing the driver reports completes, it is written as an entry. Live text is shown to watchers as
@@ -125,9 +126,12 @@ slices.
   turn running closes the session at once with its result, even during back-off.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
   - Every consumer lived one kernel run (D26), so no session holds one now. The kernel ended their requests.
-  - For each resident session the runtime writes `run.closed` with reason `lost`. Any running turn first gets the
-    same partial entry and `turn.ended` cut as on a provider death, even during a stop. The scripted driver starts no
-    program. Ending the program tree named in `run.opened` through Hal comes with the first real driver (slice 6).
+  - For each resident session whose last `run.opened` names a tree, the runtime sends `proc.kill@1` as itself
+    and waits for Hal's reply under `Policy.Ending`. Hal's `NotFound` means the tree is already gone.
+    After a restart Hal holds no old trees and never reuses a start's sequence number (note 38).
+    Any other fault stops the runtime from opening and leaves this run for the next recovery.
+  - The runtime writes `run.closed` with reason `lost` for each resident session, including one without a tree.
+    Any running turn first gets the same partial entry and `turn.ended` cut as on a provider death, even during a stop.
   - The runtime cuts off open intents, including a door's and one left after a run closed, except for
     `helper.start` whose child supplies its outcome. It never publishes one again. All sessions' cut-offs
     are written before any run reopens.
@@ -217,8 +221,11 @@ A driver translates and decides nothing. It holds no session state. There is one
   unchanged to the request body and, for a successful hand-back, the session result.
   Beside the session and run numbers, cast, harness, seed and mark, `RunStart` gives that folder,
   environment and each door by name, with its kind, description and input schema. A refused door is left
-  out. `IMachine` makes Hal's calls as the session's consumer. Its `EndedAsync` reads the exit code
-  for the named tree from Hal's `proc.ended@1`. The consumer keeps one reader across retries.
+  out. `RunMachine` implements `IMachine` with a Hal client on the session's consumer. Hal replies to
+  `proc.start@1` with `ProgramStarted` carrying the tree name and pid. The `ProgramStreams` attachment lets the
+  driver write stdin and read stdout and stderr directly, keeping the bytes off the bus record.
+  `EndedAsync` reads the exit code for that tree from Hal's `proc.ended@1`. The consumer keeps one reader
+  across retries. `RunEnded` carries the code and last lines into `run.closed`.
 - **The opening.** The life reads its inbox while the opening is under way. A stop cancels it and gives up
   its place even if no Ready came. Reports made inside `Open` are delivered in order when it returns
   or ahead of its error. Only that opening can use them, since a cancelled opening leaves its number free.
@@ -291,11 +298,11 @@ its session's.
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the door's service takes; the window watches |
 | `work.ask` (a request) | the session's consumer | a role's queue, or one session |
 
-The runtime's own requests are configuration's prepare and release, the Hal service's programs and files (made as
-the session), its own write lease on the folder it keeps large results in, and kernel timers. It watches configuration's
-changes and the kernel's interruptions. Configuration reads `gate.ask` and the window reads `config.ask@1`. The gate
-decides whether a session may publish each `act.*`, `work.ask` and Hal request, and take from each queue. The
-runtime adds no judgement of its own.
+The runtime asks for configuration's prepare and release, its write lease on the folder for large results,
+the end of lost trees and kernel timers. It watches configuration's changes and the kernel's interruptions.
+Drivers make program and file requests as the session. Configuration reads `gate.ask` and the window reads
+`config.ask@1`. The gate decides whether a session may publish each `act.*`, `work.ask` and Hal request,
+and take from each queue. The runtime adds no judgement of its own.
 
 ## Settled with evidence (asked of Fable once)
 - **E1. A take does not outlive a run (D26).** `session.start` is answered as soon as its inputs are recorded, and the hand-back is a
@@ -315,9 +322,9 @@ runtime adds no judgement of its own.
   per role.
 
 ## Tests
-Everything runs in memory: the real kernel on an in-memory record, a fake clock, the Hal service over the platform's
-stand-ins, configuration over in-memory settings, and a **scripted driver** (events per turn, with points where it
-dies, stalls, hits a limit or speaks out of form).
+The tests run the real kernel on an in-memory record, a fake clock, the Hal service over the platform's
+stand-ins and configuration over in-memory settings. The **scripted driver** can die, stall, hit a limit
+or speak out of form. The same rig takes a real driver with a recorded program in `FakeProcesses` (note 42).
 - **Decisions in tables:** the state machine, assembly, opening and trimming are pure and tested in tables, without the bus.
 - **The bus:** one case per promise of the service. Each failure is one bus case. Drop the runtime and build a new one
   on the same record in the middle of an act: the act is cut off, and nothing is performed twice.
@@ -348,7 +355,7 @@ dies, stalls, hits a limit or speaks out of form).
      `context.entry@1` (number, kind, text, pin and any reported count), `run.opened@1` (the run, cast,
      opening, limit, mark, seed confirmation and program tree where one was launched),
      `turn.started@1` (the input's entry), `act.intent@1`, `act.outcome@1`, `turn.ended@1` (what ran, why),
-     `session.closed@1` (the result, or `failed` and why) and `run.closed@1` (why).
+     `session.closed@1` (the result, or `failed` and why) and `run.closed@1` (why, exit and last lines where reported).
    - The fold keeps the role, the place, the cast asked and every run opening. A later `session.opened` gives
      the same session its new attempt and consumer. Its entries, runs and turns stay with it.
    - Once prepared, a session is always released. A failure ends it inside its own life as `session.closed` with
@@ -554,8 +561,9 @@ dies, stalls, hits a limit or speaks out of form).
    at each opening. The scripted driver exercises both formats, resume across a restart and a refused mark.
 6. **Claude Code over stream-json** (layer 4, design 63, D28, `42-claude-driver.md`). Prove the interface in
    full mode with recorded output. **6a built 2026-12-14.** The interface above and the shared
-   `DriverContract` run with the scripted driver. The note takes 6b through 6g from the codec to recordings
-   and the launch through Hal. Codex over app-server comes second.
+   `DriverContract` run with the scripted driver. **6f built 2026-12-14.** The configured driver runs through
+   Hal and recovery ends a lost run's tree. Note 42 tracks the recordings and the pending desktop check.
+   Codex over app-server comes second.
 7. **Questions, queues and waits:** `ask`, taking between turns, parking and waking.
 8. **Helpers and the tree.**
 9. **Compaction.** Its two steps without a model come first, then the summary run. A span will carry its

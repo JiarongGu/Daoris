@@ -103,12 +103,13 @@ public sealed class RuntimeService
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Ending, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
         var folder = $"{home.TrimEnd('/')}/{Results}";
-        var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
+        var hal = new HalClient(handle);
+        var opened = await hal.OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
             var service = new RuntimeService(handle, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, lease, clock, folderOf);
-            await service.ReplayAsync().ConfigureAwait(false);
+            await service.ReplayAsync(hal).ConfigureAwait(false);
             return service;
         }
         catch
@@ -118,7 +119,7 @@ public sealed class RuntimeService
         }
     }
 
-    async Task ReplayAsync()
+    async Task ReplayAsync(HalClient hal)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease).ConfigureAwait(false);
         const string watch = "runtime.facts";
@@ -133,6 +134,13 @@ public sealed class RuntimeService
         var recovered = new List<(string Id, ImmutableArray<Do> Then)>();
         foreach (var s in table.Values.OrderBy(s => s.QueuedAt))
         {
+            if (s.Resident && s.Runs[^1].Tree is { } tree)
+            {
+                using var ending = new CancellationTokenSource(policy.Ending, clock);
+                var killed = await hal.KillAsync(tree, clock.GetUtcNow() + lease, ending.Token).ConfigureAwait(false);
+                if (killed.Fault is { } fault && fault != Fault.NotFound)
+                    throw new HalFault(fault, $"could not end lost tree {tree} of session {s.Id}: {killed.Reason}");
+            }
             var step = Machine.On(s, null, last[s.Id]);
             await WriteAsync(step, null).ConfigureAwait(false);
             if (table[s.Id].State is not (SessionState.Done or SessionState.Failed)) recovered.Add((s.Id, step.Then));
