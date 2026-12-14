@@ -124,8 +124,8 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
 - **Stop.** The life records the stop as it reads it. It interrupts a running turn, closes the run
   and gives up its place before answering. Without a resident run it releases even a place
   reserved during recovery, without waiting for a run report. The turn, close and outstanding queue read can
-  each cost one `Policy.Ending`. The answer also waits for the outcomes of its started helpers,
-  including the bounded closes of their descendants.
+  each cost one `Policy.Ending`. The answer also waits for the recorded outcomes of its
+  started helpers. Their cleanup can still be in progress.
   If the summary deadline expires while a stop awaits interruption, the runtime ends that
   turn as `interrupted` and answers the stop after the run closes. The session stays resumable.
   If the provider exits first the turn ends `cut` and the session stays stopped.
@@ -218,10 +218,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   before recording input. Another idle reader can take it immediately. Only the returning reader pauses its next
   read for `Policy.Backoff` or until notified of input, so it cannot keep taking the same
   request in a busy loop. The take-by deadline applies again. Stopping
-  during opening also returns unstarted role work. Before detaching a stopped queue
+  or closing the session during opening also returns unstarted role work. Before detaching a stopped queue
   member the runtime wakes and settles any outstanding read so a racing take goes back too.
-  A direct question can wait for admission because only its target can answer. A stop
-  before the work turn answers it with `work.interrupted` even while children close.
+  A direct question can wait for admission because only its target can answer. A stop or
+  session close before the work turn answers it with `work.interrupted` even while children close.
   A withdrawal cannot reopen a stopped or ended session.
   An accepted request becomes a `question` entry. Its receipt stays with this life,
   renewed through admission, any summary and the work turn. The wiring supplies `TakeLeases` at open.
@@ -296,14 +296,14 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   A parked parent wakes through `work.ready` and competes for a place again.
 - **Tree.** A parent's stop, hand-back or failure ends its unfinished children, each closing
   its own children in turn. A child closed this way records a failure with the parent id.
-  Ordinarily a child exits after its own driver close and its children's outcomes.
-  Each driver close has its own `Policy.Ending` bound. Even if cleanup throws, an exiting
-  life tells its open children to end and sends its close to the open parent act. If the
-  close could not be recorded, the act receives the failure without a close sequence.
-  If the parent's life is already gone, replay supplies the recorded close.
+  The runtime sends the outcome to the parent as soon as it records the close, even if
+  a door still holds the child's consumer. Each driver close has its own `Policy.Ending` bound.
+  At exit the life sends the outcome again if the parent act is still open. If no close
+  could be recorded, it sends the failure without a close sequence. Replay supplies any
+  recorded close the parent missed.
   A stopped parent keeps the outcome until resume. A done or failed parent never runs again.
-  Shutting down the runtime leaves the tree for recovery. A consumer that opens as the
-  runtime stops is ended even if its attempt never reached `session.opened`.
+  When the runtime stops, its lives read nothing further and leave the tree for recovery.
+  A consumer that opens as the runtime stops is ended even if its attempt never reached `session.opened`.
 
 ### Planned moves
 - **A move.** `session.move` takes a cast, or "as the settings say". The runtime closes the run, releases the attempt,

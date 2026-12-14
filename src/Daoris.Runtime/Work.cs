@@ -39,7 +39,7 @@ public static partial class Machine
         var decided = Decide(s, held, input, midTurn, attached, budget);
         if (take == WorkTake.None) return decided;
         var end = s.Summarising ? null : decided.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
-        if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped })) return decided;
+        if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped or Done or Failed })) return decided;
         Do finish = take == WorkTake.Lost || end is null && take == WorkTake.Role ? new Do.GiveBack()
             : end?.Reason == "yielded" ? new Do.Reply(RuntimeService.WorkAnswer, s.LastText) : new Do.Reply(RuntimeService.WorkInterrupted);
         return decided with { Then = [finish, .. decided.Then] };

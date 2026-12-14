@@ -149,6 +149,27 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_parent_receives_the_close_while_an_ordinary_door_is_still_out()
+    {
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, Rig.DirectLease);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        await Ran(rig, helper, 1);
+        child.Current.Report(new Report.ActProposed(new(1, 1, "build"), ActClass.Door, "build", "build it"));
+        var door = await rig.Asked(kind: Act("build"));
+        Finish(child);
+        var close = (await rig.Until(Rig.Written(Closed, helper)))[^1];
+        await rig.Call(Interrupt, helper);
+        await rig.Call(Say, id, "next");
+        await Ran(rig, id, 2);
+        Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
+        Assert.Equal(close.Seq, (await rig.Until(Rig.Written(ActOutcome, id)))[^1].Message.Re);
+        await rig.Window.Acknowledge(door.Receipt, new Message(Done, helper));
+    }
+
+    [Fact]
     public async Task A_life_lost_before_it_can_record_a_close_still_returns_the_failure_to_its_parent()
     {
         var parent = Held();
@@ -286,18 +307,16 @@ public sealed class HelperTests
             Finish(parent, 2);
             await rig.Until(Rig.Became(id, SessionState.Done));
         }
-        foreach (var session in new[] { helper, nested }) await rig.Until(Rig.Written(Closed, session));
         bool Returned(Stored m, string owner) => Rig.Written(ActOutcome, owner)(m) && Rig.Body(m)["act"]!["id"]!.GetValue<string>() == "start";
-        var facts = await rig.Until(m => Returned(m, id));
         foreach (var (descendant, owner) in new[] { (nested, helper), (helper, id) })
         {
+            var facts = await rig.Until(m => Returned(m, owner));
             var consumer = Rig.Body(facts.Single(Rig.Written(Opened, descendant)))["consumer"]!.GetValue<long>();
-            var outcome = facts.Single(m => Returned(m, owner));
-            var ended = facts.Single(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
-            Assert.True(ended.Seq < outcome.Seq);
+            Assert.Equal(facts.Single(Rig.Written(Closed, descendant)).Seq, facts[^1].Message.Re);
+            var ended = (await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer)))[^1];
             Assert.Equal(Value.Of("released"), ended.Message.Attrs["reason"]);
         }
-        Assert.True(leaf.Disposed.Task.IsCompleted);
+        await leaf.Disposed.Task.WaitAsync(Patience.Token);
         Assert.Equal(stop ? 1 : 2, parent.Turns.Count);
         Assert.Equal(Refused, (await rig.Call(Resume, nested)).Reply?.Message.Kind);
         if (!stop) return;

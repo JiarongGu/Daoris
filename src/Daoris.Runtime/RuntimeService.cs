@@ -426,6 +426,8 @@ public sealed class RuntimeService
             var kept = await Kept(fact).ConfigureAwait(false);
             var sent = await handle.SendAdmittedAsync(kept.ToMessage(re)).ConfigureAwait(false);
             lock (gate) Fold(kept, sent.Seq);
+            if (kept is SessionFact.Closed && Table()[kept.Session] is { Parent: { } parent } child)
+                living.GetValueOrDefault(parent.Session)?.Post(Returned(child)!);
             re = null;
         }
     }
