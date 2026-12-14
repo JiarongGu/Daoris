@@ -77,6 +77,19 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public async Task Bad_utf8_is_one_malformed_line_between_good_reports()
+    {
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran,
+            Out("") with { Bytes = [0x7b, 0xff, 0x7d, 13, 10] }, Recordings.Yield));
+        var run = await Open(machine);
+        await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        Assert.Equal("0x7BFF7D", (await Next<Malformed>()).Raw);
+        await Next<TurnEnded>();
+        await End(run, machine);
+    }
+
+    [Fact]
     public async Task A_throwing_sink_closes_the_run_with_the_reader_error()
     {
         receiving = report =>

@@ -4,7 +4,7 @@ using Daoris.Runtime.Tests;
 namespace Daoris.Driver.Claude.Tests;
 
 enum Side { In, Out, Error, Exit }
-record Line(Side Side, string Wire, string Source);
+record Line(Side Side, string Wire, string Source, byte[]? Bytes = null);
 record Effect(int After, ActId Act);
 record Recording(string Cli, Line[] Lines)
 {

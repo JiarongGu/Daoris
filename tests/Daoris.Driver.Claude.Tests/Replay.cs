@@ -121,7 +121,7 @@ sealed class Replay(Recording recording) : IMachine
                         break;
                     case Side.Out or Side.Error:
                         var stream = line.Side == Side.Out ? io.Output : io.Error;
-                        await stream.WriteAsync(Encoding.UTF8.GetBytes(Expand(line.Wire) + "\n"), ct);
+                        await stream.WriteAsync(line.Bytes ?? Encoding.UTF8.GetBytes(Expand(line.Wire) + "\n"), ct);
                         break;
                     case Side.Exit:
                         using (var probe = CancellationTokenSource.CreateLinkedTokenSource(ct))

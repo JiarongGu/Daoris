@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Threading.Channels;
 using Daoris.Hal.Protocol;
@@ -87,33 +88,43 @@ sealed partial class ClaudeRun
         catch (Exception e) { Close(e.Message); }
     }
 
+    static readonly UTF8Encoding Utf8 = new(false, true);
+
+    void Line(ReadOnlySpan<byte> bytes, bool stdout)
+    {
+        if (bytes is [.., (byte)'\r']) bytes = bytes[..^1];
+        string line;
+        try { line = Utf8.GetString(bytes); }
+        catch (DecoderFallbackException) { line = "0x" + Convert.ToHexString(bytes); }
+        lock (gate)
+        {
+            if (tail.Count == 16) tail.Dequeue();
+            tail.Enqueue(line);
+            if (stdout && !Closing) Route(line);
+        }
+    }
+
     async Task ReadLines(Stream stream, bool stdout, CancellationToken ct)
     {
         try
         {
-            using var reader = new StreamReader(stream, new UTF8Encoding(false, stdout), false, leaveOpen: true);
-            while (true)
+            var buffer = new byte[4096];
+            var line = new ArrayBufferWriter<byte>();
+            while (await stream.ReadAsync(buffer, ct).ConfigureAwait(false) is > 0 and var count)
             {
-                var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
-                lock (gate)
+                var rest = buffer.AsSpan(0, count);
+                while (rest.IndexOf((byte)'\n') is >= 0 and var end)
                 {
-                    if (line != null)
-                    {
-                        if (tail.Count == 16) tail.Dequeue();
-                        tail.Enqueue(line);
-                    }
-                    if (stdout && !Closing) Route(line);
+                    line.Write(rest[..end]);
+                    Line(line.WrittenSpan, stdout);
+                    line.ResetWrittenCount();
+                    rest = rest[(end + 1)..];
                 }
-                if (line == null) break;
+                line.Write(rest);
             }
-        }
-        catch (DecoderFallbackException e)
-        {
+            if (line.WrittenCount != 0) Line(line.WrittenSpan, stdout);
             lock (gate)
-            {
-                if (!Closing && ready) sink.Report(new Report.Malformed(e.Message));
-                Close(e.Message);
-            }
+                if (stdout && !Closing) Route(null);
         }
         catch (Exception e)
         {
