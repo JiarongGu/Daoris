@@ -104,7 +104,7 @@ sealed class Rig : IAsyncDisposable
         opening?.Invoke(this);
         running = (await RuntimeService.OpenAsync(runtime, Home, kernel.Attach, drivers, policy, FakeClock.Lease, clock,
             place => $"/work/{place.Workspace}")).RunAsync(stopping.Token);
-        await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded], fromStart: false);
+        await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
         await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
         return this;
     }
@@ -128,9 +128,9 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The window starts a session of a builder in a workspace, with the brief and the cast where one is given, and in a repository and a room both
     /// where asked, a place configuration refuses: the session's id, and the answer as the record holds it.</summary>
-    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null, bool both = false)
+    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null, bool both = false, string role = "builder")
     {
-        var answer = await Window.CallAsync(Starting(brief, cast, both)).WaitAsync(Patience.Token);
+        var answer = await Window.CallAsync(Starting(brief, cast, both, role)).WaitAsync(Patience.Token);
         var reply = answer.Reply ?? throw new XunitException($"the start was answered {answer.Word}: {answer.Reason}");
         return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
     }
@@ -139,9 +139,9 @@ sealed class Rig : IAsyncDisposable
     public Task<Answer> Call(string kind, string subject = "work", string body = "") =>
         Window.CallAsync(new Message(kind, subject) { Request = true, Deadline = clock.Now.AddHours(1), Body = body }).WaitAsync(Patience.Token);
 
-    public Message Starting(string brief, Cast? cast = null, bool both = false)
+    public Message Starting(string brief, Cast? cast = null, bool both = false, string role = "builder")
     {
-        var attrs = Attrs.None.With("role", "builder").With("workspace", "w");
+        var attrs = Attrs.None.With("role", role).With("workspace", "w");
         if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (cast?.Model is { } model) attrs = attrs.With("model", model);
         if (both) attrs = attrs.With("repository", "r").With("room", "m");
