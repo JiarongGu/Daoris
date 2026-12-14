@@ -30,14 +30,15 @@ One tool that goes ahead on its own is enough to lose that claim for the class.
 | `read` | Seen | A read and its result pass without a decision |
 | `fetch`, `helper`, `other` | Seen. Web tools excluded | Prove the hold separately for each class before changing its card |
 
-Capture compares the tools in `system/init` with the classified set. An unknown tool fails the capture.
+For a completed probe, capture compares the tools in `system/init` with the classified set.
+An unknown tool fails the check.
 There is no `Catch.Mixed`. A class is held as a whole or seen. The card also says whether a refusal's
 reason reaches the agent natively. Leave this false until a distinctive sentence turns up on the agent's
 side. The replay checks the sentence at stdin. The wiring gives `ClaudeDriver` its models, windows
 and the runtime's `TimeProvider` for the handshake and shutdown bounds.
 
-Each act id is used once in a turn. An ask on the provider's own tool becomes an `ActProposed`.
-Only a decided class waits for `Decide`. An ask for an excluded tool breaks the launch.
+Each act id is used once in a turn. An ask for an excluded tool breaks the launch.
+An ask on an available provider tool becomes an `ActProposed`. Only a decided class waits for `Decide`.
 In full mode an ask on an available seen class gets its input back
 as allowed at once, since the runtime never sends it a decision. Only the recording command holds
 those asks for a decision too. Otherwise it could never test a refused execution. The public card
@@ -53,12 +54,13 @@ folder, environment, session UUID and doors. Run `claude -p --verbose` in the pl
 
 - Stream-json in and out, partial messages included.
 - `--permission-mode manual --permission-prompt-tool stdio` and inline settings with the write tools
-  in `permissions.ask`. Capture adds the execution tools to that list. The installed Claude Code 2.1.346 lists `manual` among the modes in
+  in `permissions.ask`. Capture adds the execution tools to that list.
+  The installed Claude Code 2.1.346 lists `manual` among the modes in
   `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
 - `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Proving that no
   `CLAUDE.md` or settings file was read requires a dedicated home during capture.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
-- Start with Hal's required environment and the dedicated home supplied to the driver. Overlay the givens,
+- Start with Hal's required environment and the account home supplied to the driver. Overlay the givens,
   including `CLAUDE_CONFIG_DIR` when the attempt names its own account home. Apply the turn settings below last.
   Use no ambient environment. The model is already resolved by the runtime. Omit an unset effort.
 - Set [`client_composed:true`](https://code.claude.com/docs/en/agent-sdk/typescript#sdkusermessage)
@@ -240,7 +242,8 @@ directions and exit. `Recordings.FirstLimit` replays the file through the driver
 | 14–18 | `rate_limit_event` rejects the limit and overage with reset 1797660000. A synthetic assistant `rate_limit` error follows. The `result` says `subtype: success` with `is_error: true`, `terminal_reason: api_error` and `api_error_status: 429`. One `LimitHit`, zero usage, `limited`, then exit 1. |
 
 The old reader rejected the lifecycle frames and missed `DesignSync`, `McpTaskCheck` and `PublishPlugin`
-in the inventory. No tool ran. The tape establishes neither permission holds nor model recall.
+in the inventory. It also missed the delivery stamps on init and requesting status.
+No tool ran. The tape establishes neither permission holds nor model recall.
 
 ### Replay
 Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,
@@ -308,10 +311,12 @@ the inferred controls, input, tool and result order and any malformed frames. A 
 can still make a useful tape. An incomplete cold run, a protocol or settings failure or a
 refused mark can leave just the first run. A missed refusal quote still lets resume be tested.
 
-Stop the probes on the driver's first `LimitHit`, even without a result. Close input without
+Stop the probes on the driver's first `LimitHit`, even without a result. A rejection held during
+opening stops capture at readiness before the first prompt. Close input without
 sending an interrupt on the rejected turn. Drain the lines and keep the exit and earlier effects.
 Do not resume. Report that the account is limited until the reset in UTC, or say the reset time
-is unknown. The command exits unsuccessfully without listing failures for probes it could not finish.
+is unknown. The limit takes the place of the check report. The scrubber still lists dropped fields.
+The command exits unsuccessfully without listing failures for probes it could not finish.
 
 Fail on explicit settings or memory sources in init. A file name in a command description says
 nothing about a load. The 2.1.346 init on line 12 lists neither source. On a shared home report
@@ -379,7 +384,7 @@ Each lands alone.
      Initialization and EOF are facts on the read. At EOF report any unasked acts in order before
      handing the run its EOF fact. Preserve the mark and requests for close. The run combines these facts with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.
-   - A tool excluded above because it starts turns, in init, an ask or a use, proves a broken launch.
+   - Any of the six turn starters in init, an ask or a use proves a broken launch.
      Check the legacy spelling `ProposeGoal` for `SetGoal` too (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`).
      The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
      The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known
