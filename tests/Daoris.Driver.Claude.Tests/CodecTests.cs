@@ -46,7 +46,7 @@ public class CodecTests
         const string init = """{"type":"system","subtype":"init","uuid":"i","session_id":"s","model":"default","tools":["Read","Task","mcp__daoris__hand_back"]}""";
         const string unknown = """{"type":"system","subtype":"init","session_id":"s","tools":["NewTool","Agent","Another"]}""";
         var doors = Running.Doors.Add("hand_back", RunDoor.Of("hand_back", new("act.hand_back@1", Configuration.DoorIs.Tool, Configuration.Cell.Allow)));
-        var opening = Opening with { Awaiting = Opening.Awaiting.Add("open", Control.Initialize) };
+        var opening = Opening with { Awaiting = Opening.Awaiting.Add("open", new Control.Initialize()) };
         const string ready = """{"type":"control_response","response":{"request_id":"open","subtype":"success","response":{"commands":[]}}}""";
         yield return ("opening and idle limits", opening, [
             new(Query + "612-657", ready) { Check = read => Assert.Equal("s", read.Initialized) },
@@ -215,17 +215,18 @@ public class CodecTests
                 { Check = read => Assert.True(read.Request is { Kind: RequestKind.Notification, MustRefuse: false, RpcId: null }) }
         ]);
 
-        var stopping = Turning with { Awaiting = Turning.Awaiting.Add("q", Control.Interrupt) };
+        var stopping = Turning with { Awaiting = Turning.Awaiting.Add("q", new Control.Interrupt("start")) };
         const string receipt = """{"type":"control_response","response":{"subtype":"success","request_id":"q","response":{"still_queued":["start"]}}}""";
         yield return ("interrupt before first turn", stopping, [
             Bad(Types + "3278", """{"type":"control_response","response":{"subtype":"success","request_id":"q","response":3}}"""),
             new(Ts + "sdkcontrolinterruptresponse", receipt),
             new(Types + "2011-2018", """{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming","queued_turn_count":0}""", new TurnEnded("interrupted"))
         ]);
+        yield return ("receipt after next input", stopping with { Turn = new(8, "next") }, [new(Ts + "sdkcontrolinterruptresponse", receipt)]);
         yield return ("foreign queue", stopping, [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "other"))]);
         yield return ("queued turn", Running, [Broken(Ts + "queued_turn_count", """{"type":"result","subtype":"success","is_error":false,"queued_turn_count":1}""")]);
         yield return ("merged input", Turning, [Broken(Types + "2011", foreign.Replace("\"job\"", "\"start\",\"job\""))]);
-        yield return ("control replies", Running with { Awaiting = Running.Awaiting.Add("ctx", Control.ContextUsage).Add("stop", Control.Interrupt) }, [
+        yield return ("control replies", Running with { Awaiting = Running.Awaiting.Add("ctx", new Control.ContextUsage()).Add("stop", new Control.Interrupt("start")) }, [
             new(Types + "1084", """{"type":"control_response","response":{"subtype":"success","request_id":"ctx","response":{"totalTokens":310,"maxTokens":1000,"rawMaxTokens":2000}}}""",
                 new Fill(310, 1000)) { Check = read => Assert.Equal("stop", Assert.Single(read.State.Awaiting).Key) },
             new(Types + "3284", """{"type":"control_response","response":{"subtype":"error","request_id":"stop","error":"late"}}""")

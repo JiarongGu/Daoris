@@ -4,7 +4,12 @@ using Daoris.Runtime;
 
 namespace Daoris.Driver.Claude;
 
-public enum Control { Initialize, Interrupt, ContextUsage }
+public abstract record Control
+{
+    public sealed record Initialize : Control;
+    public sealed record Interrupt(string InputUuid) : Control;
+    public sealed record ContextUsage : Control;
+}
 public enum RequestKind { Permission, Initialize, Notification, Ping, ListTools, CallTool, UnsupportedMcp, Unsupported }
 public sealed record Request(string Id, RequestKind Kind = RequestKind.Unsupported, JsonElement? RpcId = null,
     string? ToolUseId = null, bool MustRefuse = false);
@@ -24,7 +29,6 @@ public sealed record Protocol(int Run, string SessionId)
     public TurnState? Turn { get; init; }
     public ImmutableSortedDictionary<string, RunDoor> Doors { get; init; } = ImmutableSortedDictionary<string, RunDoor>.Empty;
     public ImmutableDictionary<string, Control> Awaiting { get; init; } = ImmutableDictionary<string, Control>.Empty;
-    internal ImmutableDictionary<string, string> Interrupts { get; init; } = ImmutableDictionary<string, string>.Empty;
     public ImmutableDictionary<string, Request> Pending { get; init; } = ImmutableDictionary<string, Request>.Empty;
     internal JsonElement? LastResult { get; init; }
     internal bool Ended { get; init; }

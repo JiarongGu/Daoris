@@ -15,7 +15,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
     public async Task<IRun> Open(CancellationToken ct)
     {
         var id = Guid.NewGuid().ToString();
-        state = state with { Awaiting = state.Awaiting.Add(id, Control.Initialize) };
+        state = state with { Awaiting = state.Awaiting.Add(id, new Control.Initialize()) };
         Send(Codec.Initialize(id));
         lifetime = Serve();
         try { await opened.Task.WaitAsync(TimeSpan.FromMinutes(1), ct).ConfigureAwait(false); }
@@ -55,11 +55,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         if (interrupted || state.Turn is not { } turn) return;
         interrupted = true;
         var id = Guid.NewGuid().ToString();
-        state = state with
-        {
-            Awaiting = state.Awaiting.Add(id, Control.Interrupt),
-            Interrupts = state.Interrupts.Add(id, turn.InputUuid)
-        };
+        state = state with { Awaiting = state.Awaiting.Add(id, new Control.Interrupt(turn.InputUuid)) };
         Send(Codec.Interrupt(id));
     }
 

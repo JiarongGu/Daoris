@@ -70,20 +70,20 @@ public sealed partial class Codec
             case "success":
                 response.TryGetProperty("response", out var body);
                 if (body.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined)) throw new JsonException();
-                if (control == Control.Initialize)
+                if (control is Control.Initialize)
                 {
                     if (body.ValueKind != JsonValueKind.Object) throw new JsonException();
                     if (body.TryGetProperty("resumes_deferred_tool", out var resumes) && resumes.GetBoolean()) throw new BrokenLaunch();
                     initialized = state.SessionId;
                 }
-                if (control == Control.ContextUsage) FillWindow(body, "totalTokens", "maxTokens");
-                if (control == Control.Interrupt && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("still_queued", out var queued)
-                    && queued.EnumerateArray().Any(item => item.Identifier() != (state.Interrupts.GetValueOrDefault(id) ?? state.Turn?.InputUuid)))
+                if (control is Control.ContextUsage) FillWindow(body, "totalTokens", "maxTokens");
+                if (control is Control.Interrupt stop && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("still_queued", out var queued)
+                    && queued.EnumerateArray().Any(item => item.Identifier() != stop.InputUuid))
                     throw new BrokenLaunch();
                 reply = new(id, response, null);
                 break;
             default: throw new JsonException();
         }
-        state = state with { Awaiting = state.Awaiting.Remove(id), Interrupts = state.Interrupts.Remove(id) };
+        state = state with { Awaiting = state.Awaiting.Remove(id) };
     }
 }
