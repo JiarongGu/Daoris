@@ -140,8 +140,8 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 1943,
-        "tests": 2006,
+        "production": 1951,
+        "tests": 2011,
         "ratio": 1.04
       }
     },
