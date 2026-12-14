@@ -353,7 +353,7 @@ public sealed partial class RuntimeService
         var input = item switch
         {
             Asked asked => life.Hold(asked),
-            Read { Request: true } read when s.Wait is not null => new Input.Offer(read.Message.Message.Body),
+            Read { Request: true } read when s.Wait is not null || life.Work is not null => new Input.Offer(read.Message.Message.Body),
             Read { Request: true } read => Offer(life, read),
             Read { Message.Message: { Kind: Park } m } => JsonSerializer.Deserialize<Input.Park>(m.Body),
             Read { Message.Message.Kind: WorkReady } => new Input.Wake(),

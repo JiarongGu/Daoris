@@ -23,10 +23,10 @@ public static partial class Machine
         if (s is null) return Decide(s, held, input, midTurn, attached, budget);
         if (input is Input.Offer offer)
         {
-            if (!s.Idle || closing || !s.Waiting.IsEmpty || s.Wait is not null || take == WorkTake.Lost)
+            if (!s.Idle || closing || !s.Waiting.IsEmpty || s.Wait is not null || s.TakenQuestion is not null || take == WorkTake.Lost)
             {
                 var wake = !closing && s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
-                Do back = s.Wait is null ? new Do.GiveBack() : new Do.ReturnOffer(s.Listening ? s.Wait.Next : null);
+                Do back = s.Wait is null && s.TakenQuestion is null ? new Do.GiveBack() : new Do.ReturnOffer(s.Listening ? s.Wait?.Next : null);
                 return wake with { Then = [back, .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
             }
             if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
@@ -45,12 +45,13 @@ public static partial class Machine
         if (input is Input.Withdrawn lost)
         {
             if (s.Ended || s.State == Stopped) return Nothing;
-            var step = s.Wait is not null && s.State == WaitingOnPerson ? new Step([LostQuestion(s)], [])
+            var step = s.Moving is not null && s.Resident && !s.Summarising ? Nothing
+                : s.Wait is not null && s.State == WaitingOnPerson ? new Step([LostQuestion(s)], [])
                 : s.Summarising ? Summary(s, held, lost, budget)!
                 : !s.Turning ? Moved(s, WaitingOnPerson, new Do.Close(), new Do.Leave())
                 : lost.BeforeTurn ? Then(s, held, MarkInterrupt(s.EndTurn("interrupted"), held, withdrawn: true), budget: budget)
                 : held is Verb.Interrupt ? Nothing : new Step([], [new Do.Interrupt(s.Turn)]);
-            if (!s.Turning || s.Summarising) step = AfterWithdrawal(s, step);
+            if (step != Nothing && (!s.Turning || s.Summarising)) step = AfterWithdrawal(s, step);
             return take == WorkTake.None ? step : step with { Then = [new Do.GiveBack(), .. step.Then] };
         }
         if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
@@ -69,7 +70,7 @@ public static partial class Machine
         var end = s.Summarising ? null : decided.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
         if (decided.Written.Any(f => f is SessionFact.Waiting or SessionFact.Moved) || s.QuestionQueued && decided.Terminal is null) return decided;
         if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped or Done or Failed })) return decided;
-        var unstarted = take == WorkTake.Role && (s.QuestionQueued || end is null && s.Wait is null);
+        var unstarted = take == WorkTake.Role && (s.QuestionQueued || s.TakenQuestion is null);
         Do finish = take == WorkTake.Lost || unstarted ? new Do.GiveBack()
             : end?.Reason == "yielded" ? new Do.Reply(RuntimeService.WorkAnswer, s.LastText) : new Do.Reply(RuntimeService.WorkInterrupted);
         return decided with { Then = [finish, .. decided.Then] };

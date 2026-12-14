@@ -180,7 +180,7 @@ public sealed record Session(string Id)
             return next with
             {
                 Waiting = next.Continuing ? next.Waiting.RemoveAt(0) : next.Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0,
-                Wait = Listening && !QuestionQueued ? null : next.Wait,
+                Wait = Listening && !QuestionQueued ? null : next.Wait, Moving = null,
             };
         return next;
     }

@@ -20,7 +20,9 @@ At a [provider limit](44-limits.md) the turn's end commits with its decision and
 A move records the destination and one continuation before closing the run. Recovery follows
 that destination without repeating the decision. A wait commits its visible time and
 `work.reset` timer together, along with parking when the run becomes idle. The question's
-started receipt stays open and renews across a wait or move on the same consumer. Accepting the reset
+started receipt stays open and renews across a wait or move on the same consumer. An offer
+read during the switch goes back with its own receipt. A stop still interrupts started work.
+If the asker withdraws during close, admission drops the continuation. Accepting the reset
 commits its acknowledgement with the input entry and the start of work or admission.
 Recovery of an outstanding wait sends the replacement timer with `session.opened` on the
 new consumer at the same due time. A reset names the run and turn whose wait it can spend.
