@@ -7,11 +7,11 @@ namespace Daoris.Doctrine;
 enum Verdict { Passed, Failed, NotRun }
 
 /// <summary>The built-in checks. Each answers passed, failed or not run, with the words that say why.</summary>
-static class Checks
+public static class Checks
 {
-    public static readonly string[] All = ["managed", "names", "links", "budget"];
+    internal static readonly string[] All = ["managed", "names", "links", "budget"];
 
-    public static (Verdict, string) Run(string name, string root, Canon canon, string? messageFile) => name switch
+    internal static (Verdict, string) Run(string name, string root, Canon canon, string? messageFile) => name switch
     {
         "managed" => Managed(root, canon),
         "names" => Names(root, messageFile),
@@ -46,20 +46,34 @@ static class Checks
 
     const int Shown = 40;
 
-    static (Verdict, string) Names(string root, string? messageFile)
+    public static Func<string, bool> PrivateNameScan(string root)
     {
-        var declaration = Declaration.Read(root);
+        var patterns = NamePatterns(root, Declaration.Read(root));
+        return text => patterns.Any(p => p.Pattern.IsMatch(text));
+    }
+
+    static List<(Regex Pattern, string Why)> NamePatterns(string root, Declaration declaration)
+    {
         var patterns = new List<(Regex Pattern, string Why)>(Shapes);
         var list = Path.Combine(root, declaration.NamesList.Replace('/', Path.DirectorySeparatorChar));
         // Without the list the half of the scan that knows the private names would silently not run: that is a failure.
         if (!File.Exists(list))
-            return (Verdict.Failed, $"the private-name list '{declaration.NamesList}' is missing, so the scan could not look for your private names. "
+            throw new InvalidDataException($"the private-name list '{declaration.NamesList}' is missing, so the scan could not look for your private names. "
                 + "Write it, one regular expression a line (a line starting # is a comment); it is kept out of git on purpose.");
         foreach (var line in File.ReadAllLines(list).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')))
         {
             try { patterns.Add((new Regex(line, RegexOptions.IgnoreCase), "private term")); }
-            catch (ArgumentException e) { return (Verdict.Failed, $"{declaration.NamesList}: '{line}' is not a valid regular expression: {e.Message}"); }
+            catch (ArgumentException e) { throw new InvalidDataException($"{declaration.NamesList}: '{line}' is not a valid regular expression: {e.Message}"); }
         }
+        return patterns;
+    }
+
+    static (Verdict, string) Names(string root, string? messageFile)
+    {
+        var declaration = Declaration.Read(root);
+        List<(Regex Pattern, string Why)> patterns;
+        try { patterns = NamePatterns(root, declaration); }
+        catch (InvalidDataException e) { return (Verdict.Failed, e.Message); }
 
         var subjects = new List<(string Label, string Text)>();
         if (messageFile is not null) subjects.Add(("commit message", File.ReadAllText(messageFile)));
