@@ -124,6 +124,7 @@ public sealed class VerbTests
 
     [Theory]
     [InlineData(Stop, CarriedOut)]
+    [InlineData(ChangeLimit, CarriedOut)]
     [InlineData(Interrupt, Refused)]
     public async Task Recovery_answers_a_started_verb_from_the_committed_session_before_the_lease_expires(string kind, string expected)
     {
@@ -131,9 +132,17 @@ public sealed class VerbTests
         var (id, _) = await rig.Start("build");
         await rig.Until(Rig.Written(TurnRan, id));
         var verb = new Message(kind, id) { Key = "verb", Request = true, Deadline = rig.Clock.Now + Rig.Ending };
+        var restart = new TaskCompletionSource<Task<Rig>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (kind == ChangeLimit)
+        {
+            deaf.Current.Report(new Report.TurnEnded("limited"));
+            await rig.Until(Rig.Written(Waiting, id));
+            verb = verb with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
+            rig.Store.Wrote = m => { if (Rig.Became(id, SessionState.Stopped)(m)) restart.TrySetResult(rig.Restart()); };
+        }
         var sent = await rig.Window.SendAdmittedAsync(verb);
-        await deaf.Interrupted.WaitAsync(Patience.Token);
-        await using var again = await rig.Restart();
+        if (kind != ChangeLimit) await deaf.Interrupted.WaitAsync(Patience.Token);
+        await using var again = kind == ChangeLimit ? await restart.Task.Unwrap().WaitAsync(Patience.Token) : await rig.Restart();
         Assert.Equal(expected, rig.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
         Assert.Equal(sent.Seq, (await again.Window.CallAsync(verb).WaitAsync(Patience.Token)).Seq);
     }
