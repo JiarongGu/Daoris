@@ -58,7 +58,8 @@ public static partial class Machine
     {
         if (s.Wait is null || s.State != WaitingOnPerson) return Refused("it is not waiting at a limit");
         var step = change.Move is { } move ? Move(s, move, [], [new Do.Answer()])
-            : Waits(change.Steps) ? new Step([], [new Do.Answer()]) : Asked(s, new Verb.Stop(), false, true);
+            : Waits(change.Steps) ? new Step(change.Earlier is { } wait ? [wait] : [], [new Do.Answer()])
+            : Asked(s, new Verb.Stop(), false, true);
         return step.VerbAnswer is Do.Refuse ? step : step with { Written = step.Written.Insert(0, new SessionFact.LimitChanged(s.Id, change.Steps)) };
     }
 

@@ -374,7 +374,7 @@ public sealed partial class RuntimeService
         if (input is Verb.ChangeLimit change && s is { Wait: not null, State: SessionState.WaitingOnPerson, Limit.Summary: false })
         {
             var decision = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow()).ConfigureAwait(false);
-            input = change with { Move = decision.Move };
+            input = change with { Move = decision.Move, Earlier = decision.Earlier };
         }
         var step = input is null ? Machine.Nothing :
             Machine.On(s, life.InHand?.Verb, input, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
@@ -520,7 +520,7 @@ public sealed partial class RuntimeService
         {
             var selected = session.Selected;
             var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
-                session.Moving?.Except, reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
+                session.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
             {
                 if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();

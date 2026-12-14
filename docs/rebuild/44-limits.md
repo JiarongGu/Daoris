@@ -78,7 +78,8 @@ in order and take the first that can act. If none can, stop for the person to re
 `session.start` can replace the list with its own `onLimit` attribute, a nonempty list of step
 names. `session.requested` records the override for replay. While waiting a person can send
 `session.limit` with the same attribute. The runtime records `session.limit.changed` and applies
-the new order immediately. Keeping the wait keeps its original due time. A change that removes
+the new order immediately. A newly permitted choice that resets sooner replaces the wait
+and arms its earlier wake in the same commit. Otherwise the due time stands. A change that removes
 permission to move at that reset leaves the wake on the current cast.
 
 ## Hold and wake once

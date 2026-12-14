@@ -126,7 +126,7 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
   an offer returns the entry to the queue. A message reaching a
   session waiting on the person starts a turn, preparing an attempt first if necessary.
 - **Limit.** While waiting at a limit, `session.limit` replaces the session's `onLimit`
-  attribute. A change that keeps the wait leaves the scheduled wake alone.
+  attribute. If a newly allowed destination resets sooner, the change [advances the wake](44-limits.md#what-to-do-at-a-limit).
 - **Interrupt.** Requires a running turn. The deadline names the run and turn. A timely end
   lets a work run stay open. A summary run ends with its single turn.
   At `Policy.Ending` the runtime ends the turn `interrupted` and closes the run
@@ -281,7 +281,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 ### Helpers (slice 8)
 - **Start.** Offer `helper.start` as a tool on `act.helper.start@1`. It takes a string `brief`.
   Omit the cast to use the parent's, or give `provider` with optional `model`, `effort` and `account`.
-  On the parent's provider the helper keeps the parent's account. On another provider it can
+  On the parent's provider the helper starts on the parent's account. On another provider it can
   pin an account. For example, `{"brief":"Review the change","provider":"second","account":"night"}`
   selects `night` and uses the provider's default model. The caller cannot set the role, place,
   harness, environment, queues or doors. A malformed request or a refusal at the door settles the

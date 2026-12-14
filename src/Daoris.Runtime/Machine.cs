@@ -16,6 +16,7 @@ public abstract record Verb
     public sealed record ChangeLimit(ImmutableArray<LimitStep> Steps) : Verb
     {
         internal SessionFact.Moved? Move { get; init; }
+        internal SessionFact.Waiting? Earlier { get; init; }
     }
 }
 
