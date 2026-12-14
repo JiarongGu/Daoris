@@ -139,7 +139,8 @@ the runtime can decide what to do. Losing stderr only ends diagnostics on that s
 Calls and reads change the protocol under one lock. One writer sends their queued lines
 to Input in order, with LF and no BOM. A minute bounds the initialize handshake.
 
-An accepted interrupt ends a turn and keeps the run. On disposal interrupt work still going on. Disposal, EOF,
+An accepted interrupt ends a turn and keeps the run. On disposal interrupt work still going on,
+except when capture closes on a rejected limit. Disposal, EOF,
 a broken launch and cancellation during opening share one close. Finish stdin, ask Hal to stop the tree,
 wait for `IMachine.EndedAsync` and ask for a kill if it still lives. Allow two seconds per shutdown
 step, including the final drain. Release the attachment once. Give Hal's tree name in `Ready` for
@@ -296,6 +297,11 @@ the inferred controls, input, tool and result order and any malformed frames. A 
 can still make a useful tape. An incomplete cold run, a protocol or settings failure or a
 refused mark can leave just the first run. A missed refusal quote still lets resume be tested.
 
+Stop the probes on the driver's first `LimitHit`, even without a result. Close input without
+sending an interrupt on the rejected turn. Drain the lines and keep the exit and earlier effects.
+Do not resume. Report that the account is limited until the reset in UTC, or say the reset time
+is unknown. The command exits unsuccessfully without listing failures for probes it could not finish.
+
 Fail on explicit settings or memory sources in init. A file name in a command description says
 nothing about a load. The 2.1.346 init on line 12 lists neither source. On a shared home report
 configuration reads as **unproven** and continue. Other sessions read the same files and the
@@ -311,7 +317,9 @@ cannot monitor fails this dedicated check. Check absent paths again
 at the end. This evidence covers those locations, with no claim about a file created and
 removed between checks or a policy delivered some other way.
 
-Take the CLI version from `system/init.claude_code_version`. Keep the actual arguments, driver
+Take the CLI version from `system/init.claude_code_version`. If a limit intervenes before init,
+take it from the matching initialize reply. Without a version report the limit and write no tape.
+Keep the actual arguments, driver
 and provider ids, wire order and observed model. Keep protocol fields and the probe's words,
 replace working and account paths by `$work` and `$home`, and discard account metadata,
 free prose and diagnostic contents. Scrub in memory with a field allow-list. Keep lifecycle

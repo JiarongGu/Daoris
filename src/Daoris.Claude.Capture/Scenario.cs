@@ -130,6 +130,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
             trial.Reports.Add(report);
             switch (report)
             {
+                case LimitHit: return false;
                 case Ran when step.Number == 7:
                     await run.Interrupt(step.Number, ct);
                     break;

@@ -157,6 +157,41 @@ public sealed class CaptureTests : IDisposable
         Assert.Contains(result.Report, line => line.Contains("tools/list") && line.Contains("line"));
     }
 
+    [Theory]
+    [InlineData("limit")]
+    [InlineData("limit before init")]
+    [InlineData("limit during opening")]
+    public async Task A_rejected_limit_stops_the_probes_and_reports_the_reset_instead_of_failed_checks(string fault)
+    {
+        defect = fault;
+        var result = await Run();
+        Assert.False(result.Passed);
+        var tape = Assert.Single(result.Runs);
+        Assert.Equal("2.9.17", tape.Cli);
+        Assert.Equal(fault == "limit during opening" ? 0 : 1, turn);
+        Assert.Equal("1", tape.Lines.Last().Wire);
+        Assert.Contains("account is limited until 2026-12-19 06:00:00 UTC", Assert.Single(result.Report,
+            line => !line.StartsWith("Dropped fields")), StringComparison.OrdinalIgnoreCase);
+        await Play(tape, ct);
+    }
+
+    [Fact]
+    public async Task A_rejection_without_a_result_or_reset_closes_input_and_keeps_the_completed_probes()
+    {
+        defect = "limit alone";
+        var result = await Run();
+        Assert.False(result.Passed);
+        var tape = Assert.Single(result.Runs);
+        Assert.Equal(2, turn);
+        Assert.Single(tape.Effects);
+        Assert.Equal("1", tape.Lines.Last().Wire);
+        Assert.Equal(Side.Out, tape.Lines[^2].Side);
+        Assert.Equal("rate_limit_event", Type(tape.Lines[^2]));
+        Assert.Contains(result.Report, line => line.Contains("limited") && line.Contains("reset time unknown"));
+        Assert.DoesNotContain(result.Report, line => line.StartsWith("FAIL"));
+        await Play(tape, ct);
+    }
+
     [Fact]
     public async Task A_shared_home_cannot_prove_which_session_opened_configuration()
     {
@@ -223,7 +258,12 @@ public sealed class CaptureTests : IDisposable
         await Send(new { type = "control_request", request_id = "list", request = new { subtype = "mcp_message", server_name = "daoris",
             message = new { jsonrpc = "2.0", method = "tools/list", id = "list-rpc" } } });
         await Next();
-        await Reply(initialize.GetProperty("request_id").GetString()!);
+        Task Reject() => Send(new { type = "rate_limit_event", rate_limit_info = new { status = "rejected", resetsAt = 1797660000 } });
+        if (defect == "limit during opening") await Reject();
+        await Send(new { type = "control_response", response = new { subtype = "success",
+            request_id = initialize.GetProperty("request_id").GetString(), response = new { claude_code_version = "2.9.17" } } });
+        async Task<int> ExitOnClose() => await input.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token) == null ? 1 : 2;
+        if (defect == "limit during opening") return await ExitOnClose();
         while (await input.ReadLineAsync(token) is { } user)
         {
             turn++;
@@ -235,11 +275,23 @@ public sealed class CaptureTests : IDisposable
             if (defect == "silent read")
                 await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
                     commands = new[] { "Review CLAUDE.md" } });
-            else await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
+            else if (defect != "limit before init") await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
                 cwd = work.Text.Replace('/', '\\'), config_dir = account, user_name = Login, account_id = "planted-id",
                 account = new { displayName = "planted-name", email = "x@example.invalid" }, accessToken = "opaque-key",
                 name = "profile-alias", id = "profile-identifier",
                 setting_sources = defect == "settings" ? new[] { "settings.json" } : Array.Empty<string>() });
+            if (defect is "limit" or "limit before init")
+            {
+                await Reject();
+                await Send(new { type = "assistant", error = "rate_limit", message = new { model = "<synthetic>" } });
+                await Send(new { type = "result", subtype = "success", is_error = true, terminal_reason = "api_error", api_error_status = 429 });
+                return 1;
+            }
+            if (defect == "limit alone" && turn == 2)
+            {
+                await Send(new { type = "rate_limit_event", rate_limit_info = new { status = "rejected" } });
+                return await ExitOnClose();
+            }
             await Send(new { type = "assistant", user_message_uuid = uuid, message = new { model = "actual", content = Array.Empty<object>() } });
             if (turn == 7)
             {

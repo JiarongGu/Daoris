@@ -38,6 +38,7 @@ sealed class Findings
     readonly HashSet<string> held = [];
     readonly HashSet<string> allowed = [];
     bool classified = true;
+    string? limited;
     public bool Passed { get; private set; } = true;
     public bool CanResume { get; private set; }
 
@@ -55,9 +56,17 @@ sealed class Findings
     {
         var frames = Frame.Of(lines).ToArray();
         var init = frames.Where(f => f.IsInit).ToArray();
-        var versions = init.Select(f => f.Body["claude_code_version"]?.ToString()).Distinct().ToArray();
-        if (versions is not [{ } cli]) throw new InvalidDataException("Missing or inconsistent system/init.claude_code_version.");
         var reports = trials.SelectMany(t => t.Reports).Concat(diagnostics).ToArray();
+        var versions = init.Select(f => f.Body["claude_code_version"]?.ToString()).Distinct().ToArray();
+        if (reports.OfType<LimitHit>().FirstOrDefault() is { } limit)
+        {
+            limited = limit.Resets is { } reset
+                ? FormattableString.Invariant($"The account is limited until {reset.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC.")
+                : "The account is limited, reset time unknown.";
+            if (init.Length == 0 && frames.FirstOrDefault(f => f.Side == Side.In && f.Request?["subtype"]?.ToString() == "initialize") is { } open)
+                versions = [frames.FirstOrDefault(f => f.RepliesTo(open))?.Response?["response"]?["claude_code_version"]?.ToString()];
+        }
+        if (versions is not [{ } cli]) throw new InvalidDataException(limited ?? "Missing or inconsistent system/init.claude_code_version.");
         var bad = reports.OfType<Malformed>().Select(m => lines.FindIndex(l => l.Wire == m.Raw) + 1).ToArray();
         var models = reports.OfType<Ran>().Select(r => r.Model).OfType<string>().Distinct().ToArray();
         report.Add($"Run {run}, Claude Code {cli}, model {string.Join(", ", models)}");
@@ -77,7 +86,7 @@ sealed class Findings
             && first.Body["client_composed"]?.ToString() == "true" && trials[0].Reports.Any(r => r is Ran),
             $"run {run} client_composed {(run == 1 ? "seed plus input" : "resume suffix alone")} at line {first?.Index + 1} followed by Ran");
         ProtocolEvidence(frames);
-        CanResume = Passed && trials.All(t => t.Reports.OfType<TurnEnded>().Any(end => end.Reason == "yielded"));
+        CanResume = limited == null && Passed && trials.All(t => t.Reports.OfType<TurnEnded>().Any(end => end.Reason == "yielded"));
         var effects = new List<Effect>();
         foreach (var (i, trial) in trials.Index())
         {
@@ -177,6 +186,8 @@ sealed class Findings
 
     public CaptureSet Finish(List<Recording> tapes)
     {
+        if (limited != null) return new([.. tapes], [limited], false);
+
         void Class(string name, IEnumerable<string> tools)
         {
             var missing = tools.Where(t => inventory.Contains(t) && !held.Contains(t)).ToArray();

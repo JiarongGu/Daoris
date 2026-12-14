@@ -121,7 +121,7 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         {
             ready = true;
             sink.Report(new Ready(session, program.Tree));
-            foreach (var held in early) sink.Report(held);
+            foreach (var held in early) Deliver(held);
             early.Clear();
             opened.TrySetResult();
         }
@@ -129,11 +129,17 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         foreach (var report in read.Reports)
         {
             if (report is RunEnded end) Close(end.Reason);
-            else if (ready) sink.Report(report);
+            else if (ready) Deliver(report);
             else early.Add(report);
         }
         if (read.EndOfStream) Lost(writeFailure ?? loss ?? "end of stream");
         else if (!ready && read.Reply?.Error is { } failure) Lost(failure);
+    }
+
+    void Deliver(Report report)
+    {
+        sink.Report(report);
+        if (capture != null && report is LimitHit) Close("limited");
     }
 
     void Lost(string reason)
