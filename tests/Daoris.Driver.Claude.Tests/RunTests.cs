@@ -346,7 +346,7 @@ public sealed class RunTests : IRunSink
     [Fact]
     public async Task A_broken_opening_keeps_diagnostics_on_the_end_in_place_of_ready()
     {
-        var machine = new Replay(Tape(Initialize, Out("{?"), Out("""{"type":"control_response","response":{"subtype":"success","request_id":"$open","response":{"resumes_deferred_tool":true}}}""")));
+        var machine = new Replay(Tape(Initialize, Out("{?"), Deferred));
         var run = await Driver.Open(Start, this, machine, ct).WaitAsync(ct);
         var end = await Next<RunEnded>();
         Assert.Equal("broken launch", end.Reason);
@@ -404,20 +404,36 @@ public sealed class RunTests : IRunSink
         await End(run, machine);
     }
 
+    static readonly RunStart WithDoor = Start with
+    {
+        Doors = Start.Doors.Add(Session.HandBack, RunDoor.Of(Session.HandBack, new(RuntimeService.HandBack, DoorIs.Tool, Cell.Allow)))
+    };
+
+    [Fact]
+    public async Task The_first_capture_reports_delivery_one_reset_zero_usage_and_a_limited_turn_through_exit()
+    {
+        var machine = new Replay(FirstLimit);
+        var run = await Open(machine, WithDoor);
+        var prompt = FirstInput.GetProperty("message").GetProperty("content").GetString()!;
+        await run.Turn(1, new(1, Entry.Message, prompt), ct).WaitAsync(ct);
+        Assert.Null((await Next<Report.Ran>()).Model);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), (await Next<LimitHit>()).Resets);
+        Assert.Equal(new Usage(0, 0), await Next<Usage>());
+        Assert.Equal("limited", (await Next<TurnEnded>()).Reason);
+        Assert.Equal(1, (await Next<RunEnded>()).Exit);
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        Finished(machine);
+    }
+
     [Fact]
     public async Task The_server_answers_controls_while_opening_and_preserves_both_ids_for_a_door()
     {
-        var machine = new Replay(Tape(Initialize,
-            Mcp("m", """{"jsonrpc":"2.0","method":"initialize","id":0,"params":{"protocolVersion":"2025-11-25"}}"""),
-            Answer("m", """{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"daoris","version":"1"}}}"""),
-            Mcp("n", """{"jsonrpc":"2.0","method":"notifications/initialized"}"""), Answer("n", """{"jsonrpc":"2.0","result":{}}"""),
+        var machine = new Replay(Tape([Initialize, .. McpInitialize,
             Mcp("p", """{"jsonrpc":"2.0","method":"ping","id":"ping"}"""), Answer("p", """{"jsonrpc":"2.0","id":"ping","result":{}}"""),
-            List, Doors, Recordings.Ready, User(), Init("\"mcp__daoris__hand_back\""), Recordings.Ran, Recordings.Call,
-            Answer("call", """{"jsonrpc":"2.0","id":"rpc","result":{"content":[{"type":"text","text":"thank you\n好"}],"isError":false}}"""), Recordings.Yield));
-        var run = await Open(machine, Start with
-        {
-            Doors = Start.Doors.Add(Session.HandBack, RunDoor.Of(Session.HandBack, new(RuntimeService.HandBack, DoorIs.Tool, Cell.Allow)))
-        });
+            Recordings.Ready, User(), .. Initialized, List, Doors,
+            Init("\"mcp__daoris__hand_back\""), Recordings.Ran, Recordings.Call,
+            Answer("call", """{"jsonrpc":"2.0","id":"rpc","result":{"content":[{"type":"text","text":"thank you\n好"}],"isError":false}}"""), Recordings.Yield]));
+        var run = await Open(machine, WithDoor);
         await run.Turn(2, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
         await Next<Report.Ran>();
         var act = (await Next<ActProposed>()).Act;

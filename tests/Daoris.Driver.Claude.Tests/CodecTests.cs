@@ -46,19 +46,19 @@ public class CodecTests
         const string init = """{"type":"system","subtype":"init","uuid":"i","session_id":"s","model":"default","tools":["Read","Task","mcp__daoris__hand_back"]}""";
         const string unknown = """{"type":"system","subtype":"init","session_id":"s","tools":["NewTool","Agent","Another"]}""";
         var doors = Running.Doors.Add("hand_back", RunDoor.Of("hand_back", new("act.hand_back@1", Configuration.DoorIs.Tool, Configuration.Cell.Allow)));
-        var opening = Opening with { Awaiting = Opening.Awaiting.Add("open", new Control.Initialize()) };
-        const string ready = """{"type":"control_response","response":{"request_id":"open","subtype":"success","response":{"commands":[]}}}""";
+        var open = System.Text.Json.JsonElement.Parse(Recordings.Initialize.Wire).GetProperty("request_id").GetString()!;
+        var opening = Opening with { Awaiting = Opening.Awaiting.Add(open, new Control.Initialize()) };
         yield return ("opening and idle limits", opening, [
-            new(Query + "612-657", ready) { Check = read => Assert.Equal("s", read.Initialized) },
+            new(Recordings.Ready.Source, Recordings.Ready.Wire) { Check = read => Assert.Equal("s", read.Initialized) },
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"""),
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new LimitHit())
         ]);
         yield return ("initialize error", opening, [
-            new(Types + "3284", """{"type":"control_response","response":{"request_id":"open","subtype":"error","error":"failed"}}""")
+            new(Types + "3284", $$$"""{"type":"control_response","response":{"request_id":"{{{open}}}","subtype":"error","error":"failed"}}""")
                 { Check = read => Assert.Null(read.Initialized) }
         ]);
         yield return ("deferred resume", opening, [
-            Broken(Declarations + "5331-5333", ready.Replace("\"commands\":[]", "\"resumes_deferred_tool\":true"))
+            Broken(Declarations + "5331-5333", Recordings.Deferred.Wire)
                 with { Check = read => Assert.Null(read.Initialized) }
         ]);
         yield return ("init while idle", Opening with { Doors = doors }, [Broken(Query + "118-131", init)]);
@@ -67,6 +67,13 @@ public class CodecTests
         ]);
         yield return ("wrong mark", Turning with { Doors = doors }, [Broken(Types + "1660", init.Replace("\"s\"", "\"other\""))]);
         yield return ("inventory", Turning, [Bad(Ts + "sdksystemmessage", unknown)]);
+        var input = Recordings.FirstInput.GetProperty("uuid").GetString()!;
+        var captured = new Protocol(2, Recordings.FirstLimit.Arguments.Last()) { Turn = new(1, input), Doors = doors };
+        foreach (var row in new[] { Recordings.Inventory, Recordings.Requesting })
+            yield return (row.Source, captured, [
+                new(row.Source, row.Wire, new Ran("claude", null, null, null)),
+                Broken(Inferred + row.Source, row.Wire.Replace(input, "foreign"))
+            ]);
         const string lifecycle = """{"type":"command_lifecycle","session_id":"s","command_uuid":"start","state":"completed"}""";
         foreach (var state in new[] { Turning, Opening })
             yield return ("command lifecycle " + (state.Turn == null ? "after result" : "during turn"), state, [
@@ -214,8 +221,8 @@ public class CodecTests
             Refuse(Inferred + Query + "1083-1088", call)
         ]);
         yield return ("MCP setup", Opening, [
-            new(Inferred + Query + "1059", """{"type":"control_request","request_id":"list","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":1,"method":"tools/list"}}}""")
-                { Check = read => Assert.True(read.State.Pending["list"] is { Kind: RequestKind.ListTools, RpcId: { } rpc, MustRefuse: false, ToolUseId: null } && rpc.GetInt32() == 1) },
+            new(Recordings.List.Source, Recordings.List.Wire)
+                { Check = read => Assert.True(read.Request is { Kind: RequestKind.ListTools, RpcId: { } rpc, MustRefuse: false, ToolUseId: null } && rpc.GetInt32() == 1) },
             new(Query + "976-980", """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":4}}}}""")
                 { Check = read => Assert.True(read.Request is { Kind: RequestKind.Notification, MustRefuse: false, RpcId: null }) }
         ]);
@@ -254,7 +261,12 @@ public class CodecTests
         yield return ("rejected", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning"}}"""),
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""", new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
-            new(Inferred + Result, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded("limited"))
+            new(Recordings.ApiError.Source, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded("limited"))
+        ]);
+        yield return ("captured rejection", captured, [
+            new(Recordings.Rejected.Source, Recordings.Rejected.Wire, new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1797660000))),
+            new(Recordings.Synthetic.Source, Recordings.Synthetic.Wire, new Ran("claude", null, null, null)),
+            new(Recordings.ApiError.Source, Recordings.ApiError.Wire, new Usage(0, 0), new TurnEnded("limited"))
         ]);
         foreach (var reason in new[] { "blocking_limit", "five_hour_line_reached" })
             yield return (reason, Turning, [

@@ -64,13 +64,7 @@ public sealed partial class Codec
         if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new BrokenLaunch();
         if (type is "user" or "result" && frame.TryGetProperty("origin", out var origin)
             && origin.ValueKind != JsonValueKind.Null && origin.Name("kind") != "human") throw new BrokenLaunch();
-        if (parent is null && type is "assistant" or "stream_event" or "result")
-        {
-            if (frame.Optional("resume_reason") != null) throw new BrokenLaunch();
-            if (frame.Optional("user_message_uuid") is { } id) Stamp(id);
-            if (frame.TryGetProperty("user_message_uuids", out var list) && list.ValueKind != JsonValueKind.Null)
-                foreach (var uuid in list.EnumerateArray()) Stamp(uuid.Identifier());
-        }
+        if (parent is null && type is "assistant" or "stream_event" or "result") CheckInput(frame);
 
         if (Replay(type, frame, out var skip)) return new(state, []);
         switch (type)
@@ -128,14 +122,18 @@ public sealed partial class Codec
                 if (tools.Any(name => Known(name) is null)
                     || state.Doors.Keys.Any(door => !tools.Contains(DoorPrefix + door))) throw new JsonException();
                 break;
+            case "status" when parent is null && frame.Optional("status") == "requesting":
+                break;
             case "compact_boundary":
                 if (parent is null) reports.Add(new ProviderCompacted());
-                break;
+                return;
             case "session_state_changed":
             case "mirror_error" or "status" or "task_started" or "task_progress" or "task_notification" or "task_updated" or "api_retry":
-                break;
+                return;
             default: throw new JsonException();
         }
+        CheckInput(frame);
+        if (stamped) Evidence();
     }
 
     void Stream(JsonElement frame, string? parent)
@@ -223,10 +221,18 @@ public sealed partial class Codec
         }
     }
 
-    void Stamp(string uuid)
+    void CheckInput(JsonElement frame)
     {
-        if (uuid != Turn.InputUuid) throw new BrokenLaunch();
-        stamped = true;
+        if (frame.Optional("resume_reason") != null) throw new BrokenLaunch();
+        if (frame.Optional("user_message_uuid") is { } id) Stamp(id);
+        if (frame.TryGetProperty("user_message_uuids", out var list) && list.ValueKind != JsonValueKind.Null)
+            foreach (var uuid in list.EnumerateArray()) Stamp(uuid.Identifier());
+
+        void Stamp(string uuid)
+        {
+            if (uuid != Turn.InputUuid) throw new BrokenLaunch();
+            stamped = true;
+        }
     }
 
     void Evidence(string? model = null)

@@ -22,10 +22,10 @@ public sealed partial class Codec
         "Read" or "Glob" or "Grep" => ActClass.Read,
         "WebFetch" or "WebSearch" => ActClass.Fetch,
         "Agent" or "Task" => ActClass.Helper,
-        "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList"
+        "Artifact" or "AskUserQuestion" or "ClaudeDesign" or "CronDelete" or "CronList" or "DesignSync"
             or "EndConversation" or "EnterPlanMode" or "EnterWorktree" or "ExitPlanMode" or "ExitWorktree"
-            or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "OfferChromeSetup" or "Projects"
-            or "propose_skills" or "PushNotification" or "ReadMcpResourceDirTool" or "ReadMcpResourceTool"
+            or "ListAgents" or "ListMcpResourcesTool" or "LSP" or "McpTaskCheck" or "OfferChromeSetup" or "Projects"
+            or "propose_skills" or "PublishPlugin" or "PushNotification" or "ReadMcpResourceDirTool" or "ReadMcpResourceTool"
             or "ReadNotifications" or "ReportFindings" or "SendFeedback"
             or "SendMessage" or "SendUserFile" or "SendUserMessage" or "ShareOnboardingGuide"
             or "ShowOnboardingRolePicker" or "Skill" or "SubagentHandback" or "TaskCreate" or "TaskGet"

@@ -133,7 +133,8 @@ taking calls and give stdout two seconds to deliver buffered reports, including 
 At EOF or the bound, report any unasked acts and settle the loss. Only a warm opening still
 without `Ready` refuses the mark. The runtime
 opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage on `Ran`
-from provider output confirming the turn input and any seed sent with it. **Inferred until captured.**
+from provider output confirming the turn input and any seed sent with it. The first capture confirms
+delivery of the combined frame. Recall of the seed and the warm path still await capture.
 
 ### Who queues a message
 The card says `MidTurn = false`. The runtime keeps messages for the next `Turn`. If called with a late
@@ -176,9 +177,28 @@ id and the inner string or number id separate. Offer [MCP 2025-11-25](https://mo
 with just the tools capability. Answer ping with an empty result, list with the offered schemas, and
 a call with one text block and `isError` for a refusal. An unknown server or unsupported method
 gets JSON-RPC error `-32601` in `mcp_response`, bad parameters with an id get `-32602`.
-These MCP exchanges stay inferred until observed on a real account.
+The first capture confirms initialization, the initialized notification and listing `hand_back`.
+Ping, cancellation, calls, refusals and errors still await capture.
 
 ## The recordings and the contract
+### Captured on Claude Code 2.1.346
+The [first recording](../../tests/Daoris.Driver.Claude.Tests/Captures/7617d79d-2e2a-4da7-854c-3eb5c0deb058.json)
+keeps the original arguments and report, including failures from the old reader. Line numbers count both
+directions and exit. `Recordings.FirstLimit` replays the file through the driver.
+
+| Lines | Captured evidence |
+|---|---|
+| 1–4 | After the driver's initialize, MCP `initialize` and its answer precede the control reply. The scrubbed reply body has only `claude_code_version`. The old example had `commands`. |
+| 5–7, 9–10 | The first `client_composed` user frame contains seed and prompt. Only then come `notifications/initialized` and `tools/list` with the offered schema. The old tapes put listing before readiness. |
+| 8, 11, 17 | Three routine lifecycle frames, the last after the result. The first scrub lost `state` and `command_uuid`. Their values are unknown. |
+| 12–13 | `system/init` and `system/status` (`requesting`) both name the input in `user_message_uuids`. Either stamp confirms delivery once. Init names the selected `claude-sonnet-5-5`. No model execution was established. |
+| 14–18 | Rejected limit and rejected overage, reset 1797660000. A synthetic assistant `rate_limit` error follows. The result says `subtype: success` with `is_error: true`, `terminal_reason: api_error` and `api_error_status: 429`. One `LimitHit`, zero usage, `limited`, then exit 1. |
+
+Line 12 confirms that all six turn starters named in the recorded `--disallowedTools` were absent.
+The old reader rejected the lifecycle frames and missed `DesignSync`, `McpTaskCheck` and `PublishPlugin`
+in the inventory. No tool ran. The tape establishes neither permission holds nor model recall.
+
+### Replay
 Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,
 what it reported, what the agent heard and whether the act happened. An unknown line or control subtype
 becomes `Malformed` with its raw text. Never infer an act from it. The first evidence of what ran comes
@@ -194,7 +214,8 @@ bus tests cover the publish, its judgement, the record and recovery. No account 
 
 In the Claude tests, `Recordings` gives each recording a CLI version, launch arguments and an
 ordered table of lines. Each row names its source and side (stdin, stdout, stderr or exit).
-The hand-written rows cite the SDK or say **inferred**. `Recordings.Captured` reads JSON files in
+Rows taken from a capture keep their line references. The hand-written rows cite the SDK or say
+**inferred**. `Recordings.Captured` reads JSON files in
 `tests/Daoris.Driver.Claude.Tests/Captures/`. One file holds the recorded runs and their report. The
 tests link the capture command's `Recording.cs` so both use the same rows, each with its source.
 Replay pairs the recorded `--session-id` or `--resume` value with the live launch's
@@ -255,7 +276,8 @@ replace working and account paths by `$work` and `$home`, and discard account me
 free prose and diagnostic contents. Scrub in memory. Run Doctrine's shapes and the expressions
 in the list declared by `daoris.json` over the fields and the finished JSON before writing either
 run. A remaining match names the field and withholds both runs. Review the file before committing.
-The capture tests play committed recordings through the driver with `Replay`.
+The capture tests play committed recordings through the driver with `Replay`. The driver tests
+also check the first recording's reports through exit, including any unexpected `Malformed`.
 
 ## Slices
 Each lands alone.
@@ -270,9 +292,10 @@ Each lands alone.
    returns the second refusal on the read. Only the pending request names the tool use it serves.
    Cancellation frees the request id. The use remembers a proposal even after cancellation.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
-   and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
+   and the Claude Code 2.1.346 documentation. The first recording supplies the captured rows above.
    - Only the runtime's `Turn(number, input)` opens a turn. Top-level replies can name only
-     that input UUID in `user_message_uuid` or `user_message_uuids`. A result ends the turn
+     that input UUID in `user_message_uuid` or `user_message_uuids`, including on init and requesting
+     status. A result ends the turn
      even if it names none (interruption, error or an older CLI). An unstamped result alone cannot
      confirm delivery. A nonhuman `origin` on a user frame or result identifies an injected turn
      even when it took in our prompt (`query.py:134–143`, `types.py:1991–1997`). That, a foreign reply,
@@ -320,17 +343,18 @@ Each lands alone.
 3. **6c. Writing.** Built 2026-12-14 in `Daoris.Driver.Claude` and its tests. The codec writes the
    lines. `ClaudeDriver` opens a `ClaudeRun` from `Launch` through the existing machine and streams.
    The hand-written recordings still run without an account. No provider is wired into the desktop.
-4. **6d. Capture.** Tool built and tested with a fake on 2026-12-14. The second half needs the person's
-   go-ahead. On Windows with .NET 10, Claude Code and its shell on PATH, the repository's private
+4. **6d. Capture.** Tool built and tested with a fake on 2026-12-14. The first real capture above
+   stopped at a limit on turn one. The other probes need an account with allowance.
+   On Windows with .NET 10, Claude Code and its shell on PATH, the repository's private
    list and a dedicated signed-in account home, the person runs
    `dotnet run --project src/Daoris.Claude.Capture -- "<account-home>" "<model>"`
    at the repository root. Substitute the account folder and a model the account can use. Allow
    a few minutes for seven turns, at most two minutes per turn and ten minutes overall plus cleanup.
-   Read the report, review and keep the first scrubbed recordings, then correct the codec by them.
+   Review each scrubbed recording and its report before keeping it and correcting the codec by it.
 5. **6e. Acts.** The holds, the doors and the truth of the card, class by class.
 6. **6f. Through Hal.** Wire the driver to Hal's real program, check the exit in `RunEnded` and end a lost tree on recovery.
    A person checks one real turn from the desktop.
-7. **6g. The remaining recordings.** Outstanding seed, resume and interrupt cases, a limit,
+7. **6g. The remaining recordings.** Outstanding seed recall, resume and interrupt cases,
    compaction and malformed input.
 
 ## Left out, and to whom
