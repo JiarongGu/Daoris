@@ -100,6 +100,8 @@ public sealed class MachineTests
     [InlineData("Working waiting holding-interrupt", "overdue", "Starting", "turn.ended run.closed session.state / answer close leave admit")]
     [InlineData("Acting a-open waiting holding-interrupt", "overdue", "WaitingOnPerson", "turn.ended run.closed session.state / answer close leave")]
     [InlineData("Working holding-interrupt", "previous turn overdue", "Working", "/")]
+    [InlineData("Acting streaming o-open holding-interrupt", "overdue", "WaitingOnPerson", "context.entry:partial=still working turn.ended run.closed act.cutoff session.state / answer close release")]
+    [InlineData("Stopped turning streaming holding-stop", "overdue", "Stopped", "context.entry:partial=still working turn.ended / close listen")]
     [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended / close listen")]
     [InlineData("Stopped holding-stop", "overdue", "Stopped", "/")]
     public void Each_input_takes_a_session_from_its_state_to_the_next_writing_and_carrying_out_what_its_row_says(string state, string happened, string next,
@@ -124,6 +126,8 @@ public sealed class MachineTests
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
         if (words.Contains("after-cut")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
+        if (words.Contains("streaming"))
+            foreach (var part in new[] { "still ", "working" }) session = Session.Fold(session, new SessionFact.Streamed("s", part));
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
             : words.Contains("holding-resume") ? new Verb.Resume() : null;
         object what = happened switch
@@ -167,12 +171,14 @@ public sealed class MachineTests
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
         Assert.Equal((next, written), (after?.State.ToString() ?? "none", $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim()));
+        if (after is not null) Assert.Equal(Enumerable.Range(1, after.Entries.Count), after.Entries.Select(e => e.N));
     }
 
     /// <summary>A fact's kind, with the turn a message went to mid-turn, the input a turn started from and how an act ended.</summary>
     static string Word(SessionFact fact) => fact.Kind[..fact.Kind.IndexOf('@')] + fact switch
     {
         SessionFact.Entered { Turn: { } turn } => $">{turn}",
+        SessionFact.Entered { Entry.Kind: Entry.Partial } e => $":partial={e.Entry.Text}",
         SessionFact.TurnStarted t => $":{t.Input}",
         SessionFact.ActEnded o => $":{o.End.ToString().ToLowerInvariant()}",
         _ => "",

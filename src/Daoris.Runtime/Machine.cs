@@ -142,8 +142,14 @@ public static class Machine
     static Step Overdue(Session s, Verb? held, SessionFact.TurnEnded end)
     {
         if (!s.Turning || end.Turn != s.Turn) return Nothing;
-        if (s.State == Stopped || s.Result is not null) return Then(s, held, end);
+        var partial = Partial(s);
+        if (partial is not null) s = Session.Fold(s, partial);
+        var step = s.State == Stopped || s.Result is not null ? Then(s, held, end) : Interrupted(s, end);
+        return partial is null ? step : step with { Written = step.Written.Insert(0, partial) };
+    }
 
+    static Step Interrupted(Session s, SessionFact.TurnEnded end)
+    {
         SessionFact[] facts = [end, .. Closed(Session.Fold(s, end))];
         return HandingBack(s) || s.Waiting.IsEmpty && s.Offered.IsEmpty
             ? Write(s, facts, WaitingOnPerson, [new Do.Answer(), new Do.Close(), .. Release(s)])
@@ -300,13 +306,14 @@ public static class Machine
 
     static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, Next(s, Entry.CutOff, CutOffNote, offset));
 
+    static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
+
     static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null, string? failed = null, bool doors = false)
     {
         if (s.Turning)
         {
-            if (s.Fragments.Count > 0)
+            if (Partial(s) is { } partial)
             {
-                var partial = new SessionFact.Entered(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
                 yield return partial;
                 s = Session.Fold(s, partial);
             }

@@ -439,8 +439,9 @@ dies, stalls, hits a limit or speaks out of form).
    - A resume prepares attempt n+1. Its `session.opened` folds onto the session, which keeps its entries, runs and
      turns. Its run opens from the assembled window (slice 5).
    - The fold keeps the driver's `Partial` fragments (`session.stream@1`) until a completed `Text` becomes an
-     entry or the turn ends. A cut writes unfinished text as one entry. Folding that entry clears the fragments
-     so a crash before `turn.ended` leaves the text once.
+     entry or the turn ends. Before a cut or an overdue interrupt, including a stop's, the runtime writes
+     any unfinished text as one `partial` entry. Folding it clears the fragments so a crash before
+     `turn.ended` leaves the text once.
    - Since 6a the driver confirms or returns each mid-turn offer once. The machine starts a missed
      message's turn at once if the session already waits on the person. Reporting either answer
      without a pending offer breaks the card and fails the session.
