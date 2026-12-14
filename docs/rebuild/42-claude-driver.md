@@ -137,7 +137,8 @@ Each lands alone.
      confirm delivery. A foreign reply, a nonhuman user frame or turn output while idle is
      `Malformed` and fails capture. Rate limits belong to the run and never open a turn.
    - A warm launch gives the reader a `ResumeMark`. Only a matching `system/init` sets `SessionId`.
-     The first init and EOF are facts on the read. In 6c and 6f the run combines them with Hal's
+     The first init and EOF are facts on the read. At EOF report any unasked acts in order before
+     handing the run its EOF fact. Preserve the mark, offers and requests for close. In 6c and 6f the run combines these facts with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.
    - The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
      The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known

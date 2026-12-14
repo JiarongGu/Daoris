@@ -57,13 +57,16 @@ public sealed partial class Codec
         if (result.TryGetProperty("usage", out var usage))
             reports.Add(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
         if (end.Reason == "limited" && !Turn.Limited) reports.Add(new LimitHit());
-        foreach (var (id, use) in Turn.Open.OrderBy(pair => pair.Value.Order))
-        {
-            ReportUnasked(id, use);
-            Release(id);
-        }
+        ReportOpenUses();
+        Release();
         reports.Add(end);
         state = state with { Turn = null, LastResult = result };
+    }
+
+    void ReportOpenUses()
+    {
+        if (state.Turn is { } turn)
+            foreach (var (id, use) in turn.Open.OrderBy(pair => pair.Value.Order)) ReportUnasked(id, use);
     }
 
     static string Detail(JsonElement result, string fallback)

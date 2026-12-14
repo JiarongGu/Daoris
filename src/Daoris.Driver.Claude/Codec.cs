@@ -25,9 +25,12 @@ public sealed partial class Codec
     public static Reading Read(Protocol state, string? line)
     {
         if (state.Ended) return new(state, []);
-        if (line is null)
-            return new(new Protocol(state.Run) { Ended = true }, [], EndOfStream: true);
         var codec = new Codec(state);
+        if (line is null)
+        {
+            codec.ReportOpenUses();
+            return new(state with { Ended = true }, codec.reports.ToImmutable(), EndOfStream: true);
+        }
         try
         {
             return codec.Envelope(JsonElement.Parse(line));

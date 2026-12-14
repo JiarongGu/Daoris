@@ -52,9 +52,9 @@ public sealed partial class Codec
         incoming = incoming with { ToolUseId = tool };
     }
 
-    void Release(string tool)
+    void Release(string? tool = null)
     {
-        var ids = state.Pending.Values.Where(r => r.ToolUseId == tool).Select(r => r.Id);
+        var ids = state.Pending.Values.Where(r => r.ToolUseId != null && (tool == null || r.ToolUseId == tool)).Select(r => r.Id);
         state = state with { Pending = state.Pending.RemoveRange(ids) };
     }
 

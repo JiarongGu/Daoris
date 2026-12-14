@@ -253,8 +253,10 @@ public class CodecTests
             new(Parser + "168", text, new Text("hello")),
             new(Inferred + Parser + "168", extended, new Text("again"))
         ]);
-        yield return ("EOF", Running, [
-            new(Query + "1499", null) { Check = read => Assert.True(read.EndOfStream) },
+        yield return ("EOF", offered, [
+            new(Tool, uses), new(Ask, ask, write),
+            new(Query + "1499", null, new ActProposed(B, ActClass.Read, null, "{}"))
+                { Check = read => Assert.True(read.EndOfStream && read.State is { SessionId: "s", Pending.Count: 1, Turn.Offers.Count: 2 }) },
             new(Query + "1499", null) { Check = read => Assert.False(read.EndOfStream) }
         ]);
 
