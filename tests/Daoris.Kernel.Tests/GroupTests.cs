@@ -61,7 +61,7 @@ public sealed class GroupTests
     }
 
     [Fact]
-    public void An_ordinary_watch_starts_at_the_end_and_cannot_change_to_read_from_the_start()
+    public void Groups_start_at_the_end_and_keep_their_watch_and_take_rules_across_declarations()
     {
         var b = new Bench();
         b.Send(b.Tester, Broadcast("work.opened@1"));
@@ -69,18 +69,10 @@ public sealed class GroupTests
         b.Join("history", b.Tester);
         Assert.Null(b.Read(b.Tester));
         Assert.Equal(Verdict.Denied, b.Send(b.Tester, FromStart()).Verdict);
-    }
-
-    [Fact]
-    public void A_groups_start_mode_is_fixed_across_an_open_and_a_watch_never_starts_work()
-    {
-        var b = new Bench();
+        b.Group("watch", ["work.*"], watches: true, startAtCommit: true, expected: Verdict.Denied);
         b.Group("team", ["work.*"], startAtCommit: true);
         b.Reopen();
-        var declaration = new { name = "team", kinds = new[] { "work.*" }, limit = 1, lease = 1000 };
-        Assert.Equal(Verdict.Denied, b.Send(b.Tester, Verb(Kinds.GroupCreate, declaration)).Verdict);
-        Assert.Equal(Verdict.Denied, b.Send(b.Tester, Verb(Kinds.GroupCreate,
-            new { name = "watch", declaration.kinds, watches = true, startAtCommit = true })).Verdict);
+        b.Group("team", ["work.*"], expected: Verdict.Denied);
     }
 
     [Fact]
@@ -177,7 +169,7 @@ public sealed class GroupTests
             b.Group("reviewers", ["work.*"], limit: 2, startAtCommit: startAtCommit);
             b.Group("auditors", ["work.review@1"]);
             b.Group("archive", ["work.task@1"]);
-            b.Group("index", ["work.task@1"], startAtCommit: true);
+            b.Group("index", ["work.*"], limit: 2, startAtCommit: true);
             b.Join("reviewers", c);
             b.Join("auditors", other);
             var (own, shared, task) = (b.Send(a, Request(About(c, "work.review@1"), b.Now.AddMinutes(5))).Seq,   // a request about its taker
@@ -188,6 +180,7 @@ public sealed class GroupTests
                 foreach (var take in b.S.Takes.Values.Where(t => t.Group == "reviewers"))
                     Assert.Equal(Verdict.Admitted, b.Step(new Command.Start(c, take.Receipt)).Sent!.Verdict);
             b.Join("index", c);
+            Assert.Equal(shared, b.Read(c)?.Seq);
             var lost = b.Read(c)!;
             b.Now += way == "lapse" ? FakeClock.Lease : TimeSpan.Zero;
             var told = (way switch
