@@ -337,7 +337,8 @@ as the program in the runtime rig's `FakeProcesses`. Settings choose Claude alon
 driver. The recorded handshake and tool listing exercise stdin and stdout through Hal. A diagnostic
 and exit 17 exercise stderr and the exit event. A retry yields and stays resident. After restart
 the original `FakeProcesses` has no live tree. Recovery records the retry as `lost` exactly once
-across two restarts. Neither restart sends a kill.
+across two restarts. Neither restart sends a kill. With the same settings and drivers, the next
+message reopens the session on Claude. The new `run.opened` mark matches the recorded program's session UUID.
 
 ### One turn from the desktop
 The person's check waits for an account with quota (the current one is limited until 2026-12-19)

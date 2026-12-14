@@ -92,7 +92,7 @@ public sealed class SessionTests
         var resident = Rig.Body(rig.Record().Last(Rig.Written(RunOpened, id)));
         Assert.Equal(1, rig.Processes.Alive);
 
-        await using var again = await rig.Restart(new Scripted(Rig.Provider));
+        await using var again = await rig.Restart();
 
         Assert.Equal(0, rig.Processes.Alive);
         var record = again.Record();
@@ -103,13 +103,33 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public async Task The_next_message_after_lost_reopens_the_session_on_Claude()
+    {
+        await using var rig = await Open();
+        var id = await ThroughRetry(rig);
+        await using var again = await rig.Restart();
+        var next = new Replay(Tape([.. Handshake, User(@"[instructions]\n\n\n[brief]\ngo\n\n[continue]\ncontinue\n\nagain"), Ran, Yield]));
+        again.Processes.Register("claude", next.Play);
+
+        var answer = await again.Call(Say, id, "again");
+        Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
+        var ready = await again.Until(m => m.Seq > answer.Seq && (Rig.Became(id, SessionState.WaitingOnPerson)(m) || m.Message.Kind is RunClosed or Closed));
+
+        next.Verify();
+        var opened = Rig.Body(ready.Single(m => m.Seq > answer.Seq && Rig.Written(RunOpened, id)(m)));
+        Assert.Equal("claude", opened["cast"]!["provider"]!.GetValue<string>());
+        Assert.Equal(next.Session, opened["mark"]!.GetValue<string>());
+        Assert.True(ready[^1].Message.Kind == Became, ready[^1].Message.Body);
+    }
+
+    [Fact]
     public async Task A_second_restart_leaves_the_lost_run_alone()
     {
         await using var rig = await Open();
         var id = await ThroughRetry(rig);
-        await using var again = await rig.Restart(new Scripted(Rig.Provider));
+        await using var again = await rig.Restart();
 
-        await using var twice = await again.Restart(new Scripted(Rig.Provider));
+        await using var twice = await again.Restart();
         var record = twice.Record();
         Assert.Single(record.Where(Rig.Written(RunClosed, id)), m => Rig.Body(m)["reason"]!.GetValue<string>() == "lost");
         Assert.DoesNotContain(record, m => m.Message.Kind == HalProtocol.KillTree);

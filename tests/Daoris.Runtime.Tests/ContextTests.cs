@@ -135,7 +135,7 @@ public sealed class ContextTests
         var (id, _) = await first.Start("build it", new Cast(Rig.Provider, "asked"));
         await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await first.Call(Stop, id);
-        await using var rig = await first.Restart(driver, policy);
+        await using var rig = await first.Restart();
 
         await ResumeAndWait(rig, id);
 
@@ -168,7 +168,7 @@ public sealed class ContextTests
         await using var first = await Rig.Open(settings.ToJsonString(), drivers: previous);
         var (id, _) = await first.Start("build it");
         await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        await using var rig = await first.Restart(driver);
+        await using var rig = settingsChanged ? await first.Restart(machine: Rig.Machine()) : await first.Restart(driver);
 
         await rig.Call(Say, id, "again");
         var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));

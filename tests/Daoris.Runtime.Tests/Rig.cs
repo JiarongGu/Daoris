@@ -12,7 +12,7 @@ namespace Daoris.Runtime.Tests;
 
 /// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the window's entry (the
 /// surface, not built), whose messages pass as a member's do; the members attached in the charter's order, as the surface attaches them: the Hal service over
-/// the platform's stand-ins, configuration over Daoris's home in them, whose machine settings cast the scripted provider, and the runtime with the drivers
+/// the platform's stand-ins, configuration over Daoris's home in them, whose default settings cast the scripted provider, and the runtime with the drivers
 /// given. The window watches what the runtime writes, the acts and the consumers' ends, and reads the asks configuration puts to it.</summary>
 sealed class Rig : IAsyncDisposable
 {
@@ -32,14 +32,19 @@ sealed class Rig : IAsyncDisposable
     bool dropped;
     readonly List<Read> watched = [];
     readonly FakeClock clock;
+    readonly Policy policy;
+    readonly IDriver[] drivers;
     public Recorded Store { get; }
     readonly Microkernel kernel;
     readonly Handle hal, config, runtime;
 
-    Rig(Recorded store, FakeClock clock)
+    Rig(Recorded store, FakeClock clock, MemoryFiles files, Policy? policy, IDriver[] drivers)
     {
         this.clock = clock;
+        this.policy = policy ?? new(4, Ending);
+        this.drivers = drivers.Length > 0 ? drivers : [new Scripted(Provider)];
         Store = store;
+        Files = files;
         Processes = new(Files);
         kernel = Microkernel.Open(Store, clock, Charter, FakeClock.Retry, FakeClock.Lease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
@@ -64,7 +69,7 @@ sealed class Rig : IAsyncDisposable
     }
 
     /// <summary>The platform's files, Daoris's home among them.</summary>
-    public MemoryFiles Files { get; } = new();
+    public MemoryFiles Files { get; }
     public FakeProcesses Processes { get; }
 
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
@@ -74,28 +79,34 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
-    public async Task<Rig> Restart(IDriver driver, Policy? policy = null)
+    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null)
     {
         await kernel.DisposeAsync().AsTask().WaitAsync(Patience.Token);
         await Task.WhenAll([running, .. runs]).WaitAsync(Patience.Token);
         dropped = true;
-        return await Open(Store, Machine(), policy, [driver]).WaitAsync(Patience.Token);
+        var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]);
+        return await next.StartAsync(machine).WaitAsync(Patience.Token);
     }
 
-    internal static async Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null)
+    internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null) =>
+        new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening);
+
+    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null)
     {
-        var rig = new Rig(store, clock ?? new());
-        var settings = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
-        await rig.Files.CreateFolderAsync(settings.Parent!.Value);
-        await rig.Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
-        rig.runs.Add((await HalService.OpenAsync(rig.hal, rig.Files, rig.Processes, 1, FakeClock.Lease, rig.clock)).RunAsync());
-        rig.runs.Add((await ConfigurationService.OpenAsync(rig.config, Home, FakeClock.Lease, rig.clock)).RunAsync());
-        opening?.Invoke(rig);
-        rig.running = (await RuntimeService.OpenAsync(rig.runtime, Home, rig.kernel.Attach, drivers.Length > 0 ? drivers : [new Scripted(Provider)],
-            policy ?? new(4, Ending), FakeClock.Lease, rig.clock, place => $"/work/{place.Workspace}")).RunAsync(rig.stopping.Token);
-        await rig.Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded], fromStart: false);
-        await rig.Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
-        return rig;
+        if (machine is not null)
+        {
+            var settings = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
+            await Files.CreateFolderAsync(settings.Parent!.Value);
+            await Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
+        }
+        runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
+        runs.Add((await ConfigurationService.OpenAsync(config, Home, FakeClock.Lease, clock)).RunAsync());
+        opening?.Invoke(this);
+        running = (await RuntimeService.OpenAsync(runtime, Home, kernel.Attach, drivers, policy, FakeClock.Lease, clock,
+            place => $"/work/{place.Workspace}")).RunAsync(stopping.Token);
+        await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", Kinds.ConsumerEnded], fromStart: false);
+        await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
+        return this;
     }
 
     /// <summary>The machine's settings: the scripted provider cast, and each of its classes declared own on its kind, its cell as

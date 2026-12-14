@@ -85,7 +85,7 @@ public sealed class RecoveryTests
         await first.Until(Rig.Became(second, SessionState.Queued));
         var launching = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var driver = new Scripted(Rig.Provider, opened: (_, _) => launching.TrySetResult(), launch: new TaskCompletionSource().Task);
-        await using var again = await first.Restart(driver, policy);
+        await using var again = await first.Restart(driver);
 
         await launching.Task.WaitAsync(Patience.Token);
         var (third, _) = await again.Start("third");
@@ -94,7 +94,7 @@ public sealed class RecoveryTests
         Assert.Empty(driver.Turns);
 
         var resumed = new Scripted(Rig.Provider);
-        await using var last = await again.Restart(resumed, policy);
+        await using var last = await again.Restart(resumed);
         await last.Until(Rig.Became(third, SessionState.Done));
         Assert.Equal(["continue", "second", "third"], resumed.Turns.Select(t => t.Input.Text));
     }
