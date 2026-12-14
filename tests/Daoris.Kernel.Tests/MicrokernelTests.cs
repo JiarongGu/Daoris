@@ -188,6 +188,27 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task Another_consumer_waiting_by_key_leaves_a_plain_senders_answer_and_attachment_for_its_read()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, maker, reader) = await Callers(kernel);
+        var request = Act(reader.Consumer) with { Key = "question" };
+        await maker.SendAdmittedAsync(request).WaitAsync(Patience.Token);
+        var take = await Next(reader);
+        var other = tester.CallAsync(request);
+        using var item = new Probe();
+        var reply = await reader.Acknowledge(take.Receipt, Answered(), item).WaitAsync(Patience.Token);
+        var answer = await other.WaitAsync(Patience.Token);
+        Assert.Equal(reply.Seq, answer.Reply?.Seq);
+        Assert.Null(answer.Attachment);
+        await tester.SendAdmittedAsync(Note(maker.Consumer)).WaitAsync(Patience.Token);
+        var read = await Next(maker);
+        Assert.Equal(reply.Seq, read.Message.Seq);
+        Assert.Same(item, read.Attachment);
+    }
+
+    [Fact]
     public async Task A_key_ends_inside_the_answering_unit_and_reopens_on_undo()
     {
         using var store = new SqliteStore(":memory:");
