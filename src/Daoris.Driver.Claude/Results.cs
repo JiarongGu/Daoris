@@ -31,6 +31,7 @@ public sealed partial class Codec
 
     void Finish(JsonElement result)
     {
+        if (result.TryGetProperty("queued_turn_count", out _) && result.Count("queued_turn_count") > 0) throw new BrokenLaunch();
         var subtype = result.Name("subtype");
         var failed = result.GetProperty("is_error").GetBoolean();
         if (subtype is not ("success" or "error_max_turns" or "error_during_execution" or "error_max_budget_usd" or "error_max_structured_output_retries"))
@@ -52,8 +53,7 @@ public sealed partial class Codec
             _ => throw new JsonException()
         };
 
-        if (!inputs.IsEmpty) Evidence();
-        Reconcile(ending: true);
+        if (stamped) Evidence();
         if (result.TryGetProperty("usage", out var usage))
             reports.Add(new Usage(usage.Count("input_tokens"), usage.Count("output_tokens")));
         if (end.Reason == "limited" && !Turn.Limited) reports.Add(new LimitHit());

@@ -82,19 +82,18 @@ the turn between tool rounds or send it automatically after the turn](https://co
 The [0.3.346 declarations](https://unpkg.com/@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts)
 say `cancel_async_message` can miss a message already dequeued (4447–4451). By the result,
 `queued_turn_count` can already promise another turn (6709–6711). A read cannot prevent that turn.
-Enable mid-turn writes only with a proven way to bind a send to the open turn or decline it.
+A positive `queued_turn_count` is a broken launch. 6c writes no offers. Enabling them later needs
+a way to bind a send to the open turn or decline it, a UUID per offer and a receipt or a return
+for every one, even on interruption. A result can name only 64 inputs (`types.py:2011–2018`).
 
-For replay, give each offer its own UUID. A stamped assistant, stream event or result confirms the
-offers it names once, including on interruption or failure. The list can stop at 64 inputs
-(`types.py:2011–2018`), so never rely on it for more. The SDK marks `completed`, `cancelled` and
-`discarded` on `command_lifecycle` and ignores other states. At idle return marked offers still
-unconfirmed. At the turn's result count receipts first, then return **all** remaining offers in entry
-order before `TurnEnded`. No offer crosses a turn here. See `query.py:521–574,1513–1533`.
-
-An [interrupt receipt](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
-is stronger. `still_queued` survives the interrupt. With `interrupt_cancel_queued_v1`, 6c can send
-`cancel_queued:true` to withdraw queued prompts on interrupt. Its explicit `cancelled` list confirms
-withdrawal even mid-fold (`sdk.d.ts:5400–5432`), so report `SayNotTaken` at once for those offers.
+Send [interrupt](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#interrupt-claudes-response)
+without `cancel_queued` (`query.py:1098–1101`). Wait for the result. The
+[receipt](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
+can list the turn's own input in `still_queued` before the first turn starts. The CLI latches the
+interrupt and starts that turn aborted, with a result. A later queued send can still run. A crash
+can put the error result before the receipt (`sdk.d.ts:5404–5423`). A foreign UUID there proves
+a broken launch. The SDK's idle exit without a result is between turns with no prompt outstanding
+(`client.py:747–753`).
 
 ## Doors
 Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with
@@ -125,7 +124,7 @@ Each lands alone.
 1. **6a. The interface and its suite.** Built 2026-12-14 in the runtime and its tests. The scripted driver
    passes the suite. The life can take a stop while the driver is opening.
 2. **6b. Reading.** Built 2026-12-14 in `Daoris.Driver.Claude`. `Codec.Read` takes a `Protocol` and one
-   stdout line (`null` at end). The run supplies the turn number and its input UUID, offered doors, message UUIDs and control
+   stdout line (`null` at end). The run supplies the turn number and its input UUID, offered doors and control
    requests awaiting replies. A read gives back the next state, ordered reports and any control reply
    or incoming request. A malformed request with an id still needs an error answer. The reader keeps
    its kind and JSON-RPC id for 6c. A repeated live request id leaves its first owner in place and
@@ -133,8 +132,8 @@ Each lands alone.
    Cancellation frees the request id. The use remembers a proposal even after cancellation.
    The table in `CodecTests` cites the [Python SDK](https://github.com/anthropics/claude-agent-sdk-python/tree/fbab8c5abe4a/src/claude_agent_sdk)
    and the Claude Code 2.1.346 documentation. Its inferred rows await capture.
-   - Only the runtime's `Turn(number, input)` opens a turn. Top-level replies that name inputs must
-     include that input UUID in `user_message_uuid` or `user_message_uuids`. A result ends the turn
+   - Only the runtime's `Turn(number, input)` opens a turn. Top-level replies can name only
+     that input UUID in `user_message_uuid` or `user_message_uuids`. A result ends the turn
      even if it names none (interruption, error or an older CLI). An unstamped result alone cannot
      confirm delivery. A nonhuman `origin` on a user frame or result identifies an injected turn
      even when it took in our prompt (`query.py:134–143`, `types.py:1991–1997`). That, a foreign reply,
@@ -146,7 +145,7 @@ Each lands alone.
      Daoris sends no commands. A `conversation_reset` proves a broken launch. No later output can
      extend coverage on the old mark. Automatic compaction keeps the conversation.
      The first init and EOF are facts on the read. At EOF report any unasked acts in order before
-     handing the run its EOF fact. Preserve the mark, offers and requests for close. In 6c and 6f the run combines these facts with Hal's
+     handing the run its EOF fact. Preserve the mark and requests for close. In 6c and 6f the run combines these facts with Hal's
      tree, exit and last lines to report `Ready` and `RunEnded`.
    - The inventory recognises [the init spelling `Task` for `Agent`](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases).
      The remaining built-ins and aliases in `@anthropic-ai/claude-agent-sdk` 0.3.346 count as known
@@ -162,7 +161,7 @@ Each lands alone.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.
    - For a repeated message UUID the envelope and earlier blocks must agree before any added blocks
      count. Release the turn's frames at its result. Keep just that result to recognise a repeat.
-   - Settle offers as above. Treat `blocking_limit` and `five_hour_line_reached` as limited turns.
+   - Treat `blocking_limit` and `five_hour_line_reached` as limited turns.
      The reader uses typed limit evidence and leaves wording, retries and clocks
      outside the codec. Turn usage comes from `result.usage`. Fill requires a live context reading.
 3. **6c. Writing.** The other half, the launch description and a replay machine.

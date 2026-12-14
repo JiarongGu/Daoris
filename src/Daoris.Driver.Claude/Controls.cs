@@ -71,8 +71,8 @@ public sealed partial class Codec
                 response.TryGetProperty("response", out var body);
                 if (body.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined)) throw new JsonException();
                 if (control == Control.ContextUsage) FillWindow(body, "totalTokens", "maxTokens");
-                if (control == Control.Interrupt && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("cancelled", out var cancelled))
-                    foreach (var uuid in cancelled.EnumerateArray()) Delivery(uuid.Identifier(), false);
+                if (control == Control.Interrupt && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("still_queued", out var queued)
+                    && queued.EnumerateArray().Any(id => id.Identifier() != state.Turn?.InputUuid)) throw new BrokenLaunch();
                 reply = new(id, response, null);
                 break;
             default: throw new JsonException();

@@ -14,7 +14,7 @@ public sealed partial class Codec
     readonly ImmutableArray<Report>.Builder reports = ImmutableArray.CreateBuilder<Report>();
     Reply? reply;
     Request? incoming;
-    ImmutableArray<string> inputs = [];
+    bool stamped;
 
     Codec(Protocol before) => state = before;
 
@@ -64,8 +64,9 @@ public sealed partial class Codec
             && origin.ValueKind != JsonValueKind.Null && origin.Name("kind") != "human") throw new BrokenLaunch();
         if (parent is null && type is "assistant" or "stream_event" or "result")
         {
-            inputs = Inputs(frame);
-            if (!inputs.IsEmpty && !inputs.Contains(Turn.InputUuid)) throw new BrokenLaunch();
+            if (frame.Optional("user_message_uuid") is { } id) Stamp(id);
+            if (frame.TryGetProperty("user_message_uuids", out var list) && list.ValueKind != JsonValueKind.Null)
+                foreach (var uuid in list.EnumerateArray()) Stamp(uuid.Identifier());
         }
 
         switch (type)
@@ -79,11 +80,6 @@ public sealed partial class Codec
             case "control_request": break;
             case "control_cancel_request": state = state with { Pending = state.Pending.Remove(frame.Name("request_id")) }; break;
             case "control_response": Response(frame.GetProperty("response")); break;
-            case "command_lifecycle":
-                if (state.Turn != null && frame.Name("state") is "completed" or "cancelled" or "discarded"
-                    && frame.Optional("command_uuid") is { } id && Turn.Offers.ContainsKey(id))
-                    Turn = Turn with { FinishedOffers = Turn.FinishedOffers.Add(id) };
-                break;
             case "conversation_reset": throw new BrokenLaunch();
             default: throw new JsonException();
         }
@@ -137,8 +133,6 @@ public sealed partial class Codec
                 if (parent is null) reports.Add(new ProviderCompacted());
                 break;
             case "session_state_changed":
-                if (frame.Name("state") == "idle") Reconcile();
-                break;
             case "mirror_error" or "status" or "task_started" or "task_progress" or "task_notification" or "task_updated" or "api_retry":
                 break;
             default: throw new JsonException();
@@ -149,7 +143,7 @@ public sealed partial class Codec
     {
         var part = frame.GetProperty("event");
         var kind = part.Name("type");
-        if (!inputs.IsEmpty && kind != "message_start") Evidence();
+        if (stamped && kind != "message_start") Evidence();
         switch (kind)
         {
             case "message_start":
@@ -184,7 +178,7 @@ public sealed partial class Codec
         var error = frame.Optional("error");
         if (aborted || error != null)
         {
-            if (!inputs.IsEmpty) Evidence();
+            if (stamped) Evidence();
             if (!aborted && parent is null && error == "rate_limit" && !Turn.Limited) Limit(null);
             return;
         }
@@ -229,13 +223,10 @@ public sealed partial class Codec
         }
     }
 
-    static ImmutableArray<string> Inputs(JsonElement frame)
+    void Stamp(string uuid)
     {
-        var ids = ImmutableArray.CreateBuilder<string>();
-        if (frame.TryGetProperty("user_message_uuids", out var list) && list.ValueKind != JsonValueKind.Null)
-            foreach (var id in list.EnumerateArray()) ids.Add(id.Identifier());
-        if (frame.Optional("user_message_uuid") is { } single && !ids.Contains(single)) ids.Add(single);
-        return ids.ToImmutable();
+        if (uuid != Turn.InputUuid) throw new BrokenLaunch();
+        stamped = true;
     }
 
     void Evidence(string? model = null)
@@ -246,21 +237,6 @@ public sealed partial class Codec
             reports.Add(ran);
             Turn = Turn with { Evidence = ran };
         }
-        foreach (var id in inputs) Delivery(id, true);
-    }
-
-    void Reconcile(bool ending = false)
-    {
-        if (state.Turn is not { } turn) return;
-        var pending = ending ? turn.Offers.Keys : turn.FinishedOffers;
-        foreach (var id in pending.OrderBy(id => turn.Offers[id])) Delivery(id, false);
-    }
-
-    void Delivery(string uuid, bool taken)
-    {
-        if (state.Turn is not { } turn || !turn.Offers.TryGetValue(uuid, out var entry)) return;
-        reports.Add(taken ? new SayTaken(entry) : new SayNotTaken(entry));
-        Turn = turn with { Offers = turn.Offers.Remove(uuid), FinishedOffers = turn.FinishedOffers.Remove(uuid) };
     }
 
     void FillWindow(JsonElement context, string used, string capacity)
