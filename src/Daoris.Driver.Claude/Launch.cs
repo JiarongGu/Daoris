@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json;
 using Daoris.Runtime;
 
@@ -43,9 +44,9 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
 
     static string Project(string folder)
     {
-        var name = new string([.. folder.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')]);
+        var name = new string([.. folder.EnumerateRunes().Select(c => c.IsAscii && Rune.IsLetterOrDigit(c) ? (char)c.Value : '-')]);
         if (name.Length <= 200) return name;
-        long hash = Math.Abs((long)folder.Aggregate(0, (n, c) => unchecked(n * 31 + c)));
+        long hash = Math.Abs((long)folder.EnumerateRunes().Aggregate(0, (n, c) => unchecked(n * 31 + c.Value)));
         const string digits = "0123456789abcdefghijklmnopqrstuvwxyz";
         var suffix = "";
         do

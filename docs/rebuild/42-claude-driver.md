@@ -114,7 +114,9 @@ The session UUID is the resume mark. The runtime checks the cast and the exact p
 driver checks for `projects/<project>/<uuid>.jsonl` under this account's home. Use the given folder
 with each non-ASCII-alphanumeric character replaced by a hyphen and the
 [SDK project suffix](https://github.com/anthropics/claude-agent-sdk-python/blob/fbab8c5abe4a/src/claude_agent_sdk/_internal/sessions.py)
-past 200 characters. This spelling is inferred until capture. A missing transcript refuses the mark.
+past 200 Unicode code points. For 6d, does the CLI use the SDK's realpath and NFC before this
+step, including for a linked folder or a decomposed name? The driver uses the supplied spelling
+because `IMachine` cannot resolve links. A missing transcript refuses the mark.
 A warm launch that loses its streams before the `initialize` reply or receives an initialization error
 also refuses it, without reporting a death or spending a retry. Either stdin or stdout can go first. The runtime
 opens cold once. A successful `--resume <uuid>` gets just the suffix. Advance coverage on `Ran`

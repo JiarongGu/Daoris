@@ -81,6 +81,15 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public void A_long_project_keeps_200_characters_and_the_hash_of_the_whole_folder()
+    {
+        var stem = new string('a', 195);
+        var launch = Launch.For(Start with { Folder = $"/{stem}🪐test", Mark = Mark }, "/account", new Dictionary<string, string>());
+        // claude-agent-sdk-python@fbab8c5abe4a _internal/sessions.py _simple_hash
+        Assert.Equal($"/account/projects/-{stem}-tes-kvsc40/{Mark}.jsonl", launch.Transcript);
+    }
+
+    [Fact]
     public async Task A_warm_run_defers_the_suffix_once_declines_offers_and_interrupts_outstanding_work_on_close()
     {
         var machine = new Replay(Tape(Initialize, Out("{?"), Recordings.Ready,
