@@ -346,23 +346,28 @@ public sealed class CompactionTests
         Assert.Equal("keep", driver.Turns.Last().Input.Text);
     }
 
-    [Fact]
-    public async Task Losing_a_summary_replays_the_waiting_input_without_continuing_the_summary_as_work()
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(600, false)]
+    [InlineData(600, true)]
+    public async Task Losing_a_summary_replays_the_waiting_input_without_continuing_the_summary_as_work(int length, bool trimFirst)
     {
         var driver = Held();
         await using var first = await Rig.Open(Budget, driver);
         var id = await Begin(first);
         driver.Current.Report(new Report.Text("old", 380));
+        if (trimFirst) driver.Current.Report(new Report.Thought("idea"));
         await Queue(first, id, driver, "second");
         await Queue(first, id, driver, "third");
-        var input = new string('z', 100);
+        var input = new string('z', length);
         await Queue(first, id, driver, input);
         driver.Current.Report(new Report.Text("unfinished"));
         await first.Until(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["text"]!.GetValue<string>() == "unfinished");
 
         var fresh = new Scripted(Rig.Provider, handsBack: false);
         await using var again = await first.Restart(fresh);
-        await again.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var next = (await again.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) || Rig.Written(Closed, id)(m)))[^1];
+        Assert.True(Rig.Became(id, SessionState.WaitingOnPerson)(next), next.Message.Body);
         Assert.Equal([input], fresh.Turns.Where(t => t.Input.Kind != "summarise").Select(t => t.Input.Text));
         Assert.DoesNotContain(fresh.Starts.SelectMany(s => s.Window), e => e.Text == "unfinished");
     }

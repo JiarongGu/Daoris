@@ -135,7 +135,13 @@ public sealed record Session(string Id)
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null,
             Resume = opening.Summary is null ? opening : null,
-            Covered = opening.Seeded && opening.Summary is null ? seed : opening.How == Opening.Warm ? Covered : [],
+            Covered = opening switch
+            {
+                { Summary: not null } => Covered,
+                { Seeded: true } => seed,
+                { How: Opening.Warm } => Covered,
+                _ => [],
+            },
             BeforeGap = seed.Count < Delivered.Count ? seed : null,
         };
     }
@@ -152,10 +158,13 @@ public sealed record Session(string Id)
                 entries.Add(Entries[span.First - 1].Head(length) with { N = span.Replacement!.Value, Reference = span.First });
             foreach (var n in span.Numbers()) replace[n] = span.Replacement;
         }
-        var delivered = Delivered.Select(n => replace.GetValueOrDefault(n, n)).OfType<int>().Distinct();
+        ImmutableList<int> Rewrite(ImmutableList<int> numbers) =>
+            [.. numbers.Select(n => replace.GetValueOrDefault(n, n)).OfType<int>().Distinct()];
+        var delivered = Rewrite(Delivered);
         return next with
         {
-            Entries = entries.ToImmutable(), Delivered = [.. delivered], Resume = null, Covered = [], Live = null,
+            Entries = entries.ToImmutable(), Delivered = delivered, Resume = null, Live = null,
+            Covered = Covered == Delivered ? delivered : Rewrite(Covered),
             Inputs = change.Step == "summary" ? [.. Inputs.Select(n => replace.GetValueOrDefault(n) ?? n)] : Inputs,
         };
     }

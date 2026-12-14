@@ -473,9 +473,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     This includes outcomes arriving between assembly and Ready. A driver waits for a door result,
     but a cut turn has no receipt for it. Even with `Ran`, coverage then stops before the turn's
     first door outcome. The next seed can repeat a result without repeating its act.
-    A rewrite clears coverage and retires the old mark, even if an early prefix still matches.
-    The provider cannot remove or replace entries from a suffix alone. A provider compaction
-    report also retires the mark. A summary run never supplies work coverage or a work mark.
+    A rewrite retires the old mark, even if an early prefix still matches. The provider cannot
+    remove or replace entries from a suffix alone. The fold applies the same rewrite to the
+    confirmed prefix so a lost summary can be planned again without crossing a gap. A provider
+    compaction report also retires the mark. A summary run keeps the work prefix for planning
+    and supplies no new work coverage or work mark.
     The first work run after a rewrite opens cold with the complete compacted window. Its own
     confirmed prefix can then resume warm, including after replay.
     `RunPlan.Decide` chooses warm only if the card takes marks, the last eligible opening has one for the same
