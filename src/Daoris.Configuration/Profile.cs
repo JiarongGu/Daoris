@@ -34,6 +34,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// <summary>Over what the gate reads: the harness and the doors.</summary>
     public string ProfileHash => Hashes.Over(new { Harness, Doors });
 
+    /// <summary>Hashes the cast, environment, queues and compaction settings handed to the attempt.</summary>
     public string GivenHash => Hashes.Over(new { Cast, Env, Queues, Compaction });
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
