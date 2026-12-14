@@ -57,6 +57,7 @@ public sealed partial class RuntimeService
     async Task ApplyAsync(Session s, Life life, Machine.Step step, object? input, Read? read)
     {
         var agent = life.Agent;
+        var start = step.StartsWork && life.Work is { Started: false } ? life.Work : null;
         var calls = new List<Task<Input>>();
         (Input.Park Timer, DateTimeOffset Due)? park = null;
         DateTimeOffset? pause = null;
@@ -84,7 +85,7 @@ public sealed partial class RuntimeService
             }
 
             if (read is { Request: false }) on(unit.Acknowledge(read.Receipt, by: agent), () => Retry(false));
-            if (step.StartsWork && life.Work is { Started: false } take) on(unit.Start(take.Receipt, agent), LostWork);
+            if (start is not null) on(unit.Start(start.Receipt, agent), LostWork);
             foreach (var action in step.Then)
                 switch (action)
                 {
@@ -141,6 +142,7 @@ public sealed partial class RuntimeService
         }
 
         if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
+        if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;
         // A returned offer may have paused the reader until the old reset.
         if (s.Wait is not null && step.Written.Any(f => f is SessionFact.Waiting or SessionFact.Moved)) life.ResumePull();

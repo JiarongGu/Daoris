@@ -93,6 +93,8 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
     }
 
+    public void StartWork() => Work = Work! with { Started = true };
+
     public void EndWork()
     {
         withdrawn.Dispose();
