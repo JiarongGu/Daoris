@@ -33,7 +33,8 @@ public abstract record Input
     public sealed record Retry(int Attempt, int Run) : Input;
     public sealed record Park(int Run, int Turn) : Input;
     public sealed record Wake(string? Kind = null, string Text = "") : Input;
-    public sealed record Withdrawn : Input;
+    public sealed record Offer(string Text, bool? Reserved = null) : Input;
+    public sealed record Withdrawn(long? Receipt = null, bool BeforeTurn = false) : Input;
     public sealed record Published(ActId Act, Answer Answer) : Input;
     public sealed record Reply(long Question, string End, string Text) : Input;
     public sealed record Returned(ActId Act, SessionFact.Closed Close, long? Seq) : Input;
@@ -61,7 +62,11 @@ public abstract record Do
     public sealed record Leave : Do;
     public sealed record Notify : Do;
     public sealed record Backoff(int Attempt, int Run) : Do;
-    public sealed record Release : Do;
+    public sealed record Release(bool Drain = false) : Do;
+    public sealed record Reserve : Do;
+    public sealed record Take : Do;
+    public sealed record GiveBack(bool Pause = false) : Do;
+    public sealed record Reply(string Kind, string Body = "") : Do;
     public sealed record Answer : Do;
     public sealed record Refuse(string Why) : Do;
 }
@@ -81,10 +86,7 @@ public static partial class Machine
     /// <summary>The note a cut-off act leaves (note 41).</summary>
     public const string CutOffNote = "this act was cut off; its effect is unknown; look before doing it again";
 
-    /// <summary>The step an input comes to, the verb in hand <paramref name="held"/> (a verb is taken into hand as it comes); a message said goes to the
-    /// running turn where <paramref name="midTurn"/>, its run's card, says it takes one.</summary>
-    public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false, WindowBudget? budget = null,
-        bool closing = false) => (s, input) switch
+    static Step Decide(Session? s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget) => (s, input) switch
     {
         (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
         ({ } at, Input.Prepared p) => Write(at, [p.Opened, .. FirstEntries(at)], PreparedState(at),
@@ -95,15 +97,10 @@ public static partial class Machine
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached),
         ({ } at, SessionFact last) => Recover(at, last),
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(), new Do.Release()]),
-        (_, Input.Park or Input.Wake) when closing => Nothing,
         ({ } at, Input.Park p) => at.Parkable && (p.Run, p.Turn) == (at.Run, at.Turn)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
-        ({ } at, Input.Wake w) => at.Idle ? Wake(at, w, budget) : Nothing,
-        ({ State: Stopped or Done or Failed }, Input.Withdrawn) => Nothing,
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
-        ({ Turning: true } at, Input.Withdrawn) => held is Verb.Stop or Verb.Interrupt ? Nothing : new([], [new Do.Interrupt(at.Turn)]),
-        ({ } at, Input.Withdrawn) => Moved(at, WaitingOnPerson, [new Do.Close(), .. Withdraw(at)]),
         ({ } at, Input.Published p) => Published(at, held, p.Act, p.Answer),
         ({ } at, Input.Reply r) => !at.Questions.ContainsKey(r.Question) ? Nothing : Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
             Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))), attached),
@@ -223,13 +220,6 @@ public static partial class Machine
         };
     }
 
-    static Step Wake(Session s, Input.Wake wake, WindowBudget? budget)
-    {
-        if (wake.Kind is null) return s.Waiting.IsEmpty ? Nothing : Between(s, [], [], budget);
-        var fact = new SessionFact.Entered(s.Id, Next(s, wake.Kind, wake.Text));
-        return Between(Session.Fold(s, fact), [fact], [], budget);
-    }
-
     static Step Between(Session s, SessionFact[] facts, Do[] then, WindowBudget? budget, bool admitted = false)
     {
         if (HandingBack(s)) return Write(s, facts, WaitingOnPerson, admitted ? [.. then, new Do.Leave()] : then);
@@ -241,8 +231,6 @@ public static partial class Machine
         return Write(s, [.. facts, new SessionFact.TurnStarted(s.Id, s.Run, s.Turn + 1, input.N)], Working,
             [new Do.Turn(s.Turn + 1, input with { Text = Window.Text(input) }), .. then]);
     }
-
-    static Do[] Withdraw(Session s) => s.Waiting.Count > 1 ? [new Do.Leave(), new Do.Notify()] : [new Do.Leave()];
 
     internal static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked);
 
@@ -383,7 +371,8 @@ public static partial class Machine
     static bool HandingBack(Session s) => s.Open.Values.Any(i => i.Intent.Door == Session.HandBack);
 
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
-    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(), .. Answered(held is Verb.Stop && !s.HasChildren)];
+    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(s.Serves && (s.State == Stopped || held is Verb.Stop)),
+        .. Answered(held is Verb.Stop && !s.HasChildren)];
 
     static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null, SessionFact[]? before = null) => new(
         [.. before ?? [], .. Closed(s, report, why), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],

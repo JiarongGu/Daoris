@@ -376,8 +376,25 @@ public sealed class RuntimeService
     {
         if (item is Read pulled)
         {
-            await ReadWorkAsync(id, life, pulled).ConfigureAwait(false);
-            return;
+            if (pulled.Request)
+            {
+                life.Work = pulled;
+                item = new Input.Offer(pulled.Message.Message.Body);
+            }
+            else
+            {
+                await life.Agent!.Acknowledge(pulled.Receipt).ConfigureAwait(false);
+                var m = pulled.Message.Message;
+                Input? notice = m.Kind switch
+                {
+                    Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
+                    WorkReady => new Input.Wake(),
+                    Reset => new Input.Wake(Entry.Reset, m.Body),
+                    _ => null,
+                };
+                if (notice is null) return;
+                item = notice;
+            }
         }
         if (item is Do first)
         {
@@ -401,25 +418,9 @@ public sealed class RuntimeService
             Life.FromRun sent => RunReports.Read(s, sent, policy.Retries),
             _ => item,
         };
-        if (input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened } && life.Work is { Ended.IsCancellationRequested: true })
-            input = new Input.Withdrawn();
-        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true);
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
         await WriteAsync(step, item switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null }).ConfigureAwait(false);
         if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
-        var ended = s.Summarising ? null : step.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
-        if (life.Work is { } work && (ended is not null || input is Input.Withdrawn
-            || input is Verb.Stop && (!s.Turning || s.Summarising) && Table()[id].State == SessionState.Stopped))
-        {
-            life.EndWork();
-            if (ended is null && work.Message.Message.About is null || work.Ended.IsCancellationRequested || input is Input.Withdrawn)
-                await life.Agent!.GiveBack(work.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
-            else
-            {
-                var reply = ended?.Reason == "yielded" ? new Message(WorkAnswer, work.Message.Message.Subject) { Body = s.LastText }
-                    : new Message(WorkInterrupted, work.Message.Message.Subject);
-                await life.Agent!.Acknowledge(work.Receipt, reply).ConfigureAwait(false);
-            }
-        }
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
         if (!s.Parkable && Table()[id] is { Parkable: true } idle)
             await handle.SendAsync(new Message(Park, id)
@@ -430,39 +431,6 @@ public sealed class RuntimeService
 
     static Input.Returned? Returned(Session s) => s is { Parent: { } parent, Close: { } close }
         ? new(parent.Act, close.Fact, close.Seq) : null;
-
-    async Task ReadWorkAsync(string id, Life life, Read read)
-    {
-        var agent = life.Agent!;
-        var m = read.Message.Message;
-        if (read.Request)
-        {
-            if (Table()[id] is not { Idle: true, Waiting.IsEmpty: true } idle || life.Current?.Closing == true || read.Ended.IsCancellationRequested)
-            {
-                await agent.GiveBack(read.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
-                await StepAsync(id, life, new Input.Wake()).ConfigureAwait(false);
-                return;
-            }
-            if (m.About is null && !idle.Resident && !admission.Reserve(life, wait: false))
-            {
-                await agent.GiveBack(read.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
-                life.PausePull(policy.Backoff, clock);
-                return;
-            }
-            life.Take(read, Renewing(agent, read, m.About is null ? leases.Queue : leases.Direct));
-            await StepAsync(id, life, new Input.Wake(Entry.Question, m.Body)).ConfigureAwait(false);
-            return;
-        }
-        await agent.Acknowledge(read.Receipt).ConfigureAwait(false);
-        Input? input = m.Kind switch
-        {
-            Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
-            WorkReady => new Input.Wake(),
-            Reset => new Input.Wake(Entry.Reset, m.Body),
-            _ => null,
-        };
-        if (input is not null) await StepAsync(id, life, input).ConfigureAwait(false);
-    }
 
     async Task WriteAsync(Machine.Step step, long? re)
     {
@@ -511,13 +479,26 @@ public sealed class RuntimeService
             case Do.Open opening:
                 await OpenRunAsync(id, life, opening).ConfigureAwait(false);
                 break;
+            case Do.Reserve:
+                await StepAsync(id, life, new Input.Offer(life.Work!.Message.Message.Body, admission.Reserve(life, wait: false))).ConfigureAwait(false);
+                break;
+            case Do.Take:
+                var work = life.Work!;
+                life.RenewWork(Renewing(life.Agent!, work, work.Message.Message.About is null ? leases.Queue : leases.Direct));
+                break;
+            case Do.GiveBack back:
+                await life.Agent!.GiveBack(life.EndWork()!.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
+                if (back.Pause) life.PausePull(policy.Backoff, clock);
+                break;
+            case Do.Reply reply:
+                var read = life.EndWork()!;
+                await life.Agent!.Acknowledge(read.Receipt, new Message(reply.Kind, read.Message.Message.Subject) { Body = reply.Body }).ConfigureAwait(false);
+                break;
+            case Do.Turn when life.Take == WorkTake.Lost:
+                await StepAsync(id, life, new Input.Withdrawn(BeforeTurn: true)).ConfigureAwait(false);
+                break;
             case Do.Turn t:
-                if (life.Work is { Ended.IsCancellationRequested: true })
-                {
-                    var at = Table()[id];
-                    await StepAsync(id, life, new Input.FromRun(at.Run, at.EndTurn("interrupted"))).ConfigureAwait(false);
-                }
-                else life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
+                life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
             case Do.Notify:
                 life.ResumePull();
@@ -564,11 +545,11 @@ public sealed class RuntimeService
                 life.Detach();
                 admission.Leave(life);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
-                if (life.Reading is { } reading && !life.Token.IsCancellationRequested && Table()[id] is { Serves: true, State: SessionState.Stopped })
+                if (action is Do.Release { Drain: true } && life.Reading is { } reading && !life.Token.IsCancellationRequested)
                 {
                     if (!reading.IsCompleted) await CarryAsync(id, life, new Do.Notify()).ConfigureAwait(false);
                     if (await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)
-                        await ReadWorkAsync(id, life, last).ConfigureAwait(false);
+                        await StepAsync(id, life, last).ConfigureAwait(false);
                 }
                 life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);

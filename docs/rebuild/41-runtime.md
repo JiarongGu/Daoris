@@ -212,7 +212,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   `work.ready` to the idle consumer. This puts the wake on the same read as incoming work.
   Without a consumer, a message first starts preparation. A request racing an already
   waiting input goes back immediately. No read remains to take another question during the turn.
-- **A take.** Without a place a parked reader gives a role request back before recording input.
+- **A take.** The machine decides whether to reserve a place, take the work, reply or give it back.
+  The life carries out those actions and watches the receipt. Without a place a parked reader gives
+  a role request back before recording input.
   Another idle reader can take it immediately. Only the returning reader pauses its next
   read for `Policy.Backoff` or until notified of input, so it cannot keep taking the same
   request in a busy loop. The take-by deadline applies again. Stopping

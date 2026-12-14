@@ -33,7 +33,9 @@ sealed class Life : IDisposable
     public Handle? Agent => Machine?.Agent;
     public Task<Read?>? Reading { get; private set; }
     RetryRead? paused;
-    public Read? Work { get; private set; }
+    public Read? Work { get; set; }
+    public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
+        : Work.Message.Message.About is null ? WorkTake.Role : WorkTake.Direct;
     ITimer? renewal;
     CancellationTokenRegistration withdrawn;
     public Given? Given { get; set; }
@@ -90,21 +92,22 @@ sealed class Life : IDisposable
 
     sealed record FromAttempt(Handle From, object What);
     sealed class RetryRead;
-    sealed record Lost(long Receipt);
 
-    public void Take(Read read, ITimer timer)
+    public void RenewWork(ITimer timer)
     {
-        Work = read;
+        var read = Work!;
         renewal = timer;
-        withdrawn = read.Ended.Register(() => inbox.Writer.TryWrite(new Lost(read.Receipt)));
+        withdrawn = read.Ended.Register(() => Post(new Input.Withdrawn(read.Receipt)));
     }
 
-    public void EndWork()
+    public Read? EndWork()
     {
+        var work = Work;
         withdrawn.Dispose();
         renewal?.Dispose();
         renewal = null;
         Work = null;
+        return work;
     }
 
     public void Pull()
@@ -178,18 +181,11 @@ sealed class Life : IDisposable
             if (next is FromRun sent && sent.From != Current) continue;
             if (next is RetryRead retry)
             {
-                if (retry == paused)
-                {
-                    paused = null;
-                    Pull();
-                }
-                continue;
+                if (retry != paused) continue;
+                paused = null;
+                return new Input.Wake();
             }
-            if (next is Lost lost)
-            {
-                if (lost.Receipt != Work?.Receipt) continue;
-                return new Input.Withdrawn();
-            }
+            if (next is Input.Withdrawn lost && lost.Receipt != Work?.Receipt) continue;
             if (next is FromAttempt attempt)
             {
                 if (attempt.From != Agent) continue;

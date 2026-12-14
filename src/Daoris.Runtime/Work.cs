@@ -1,0 +1,54 @@
+using static Daoris.Runtime.SessionState;
+
+namespace Daoris.Runtime;
+
+public enum WorkTake { None, Direct, Role, Lost }
+
+public static partial class Machine
+{
+    public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false, WindowBudget? budget = null,
+        bool closing = false, WorkTake take = WorkTake.None)
+    {
+        if (s is null) return Decide(s, held, input, midTurn, attached, budget);
+        if (input is Input.Offer offer)
+        {
+            if (!s.Idle || closing || !s.Waiting.IsEmpty || take == WorkTake.Lost)
+            {
+                var wake = !closing && s.Idle && !s.Waiting.IsEmpty ? Between(s, [], [], budget) : Nothing;
+                return wake with { Then = [new Do.GiveBack(), .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
+            }
+            if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
+                return new([], [offer.Reserved is null ? new Do.Reserve() : new Do.GiveBack(Pause: true)]);
+            var start = Wake(s, new(Entry.Question, offer.Text), budget);
+            return start with { Then = [new Do.Take(), .. start.Then] };
+        }
+        if (closing && input is Input.Park or Input.Wake) return Nothing;
+        if (input is Input.Wake w) return s.Idle ? Wake(s, w, budget) : Nothing;
+        if (take == WorkTake.Lost && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened }) input = new Input.Withdrawn();
+        if (input is Input.Withdrawn lost)
+        {
+            if (s.State is Stopped or Done or Failed) return Nothing;
+            var step = s.Summarising ? Summary(s, held, lost, budget)!
+                : !s.Turning ? Moved(s, WaitingOnPerson, [new Do.Close(), .. Withdraw(s)])
+                : lost.BeforeTurn ? Then(s, held, s.EndTurn("interrupted"), budget: budget)
+                : held is Verb.Interrupt ? Nothing : new Step([], [new Do.Interrupt(s.Turn)]);
+            return take == WorkTake.None ? step : step with { Then = [new Do.GiveBack(), .. step.Then] };
+        }
+        var decided = Decide(s, held, input, midTurn, attached, budget);
+        if (take == WorkTake.None) return decided;
+        var end = s.Summarising ? null : decided.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
+        if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped })) return decided;
+        Do finish = take == WorkTake.Lost || end is null && take == WorkTake.Role ? new Do.GiveBack()
+            : end?.Reason == "yielded" ? new Do.Reply(RuntimeService.WorkAnswer, s.LastText) : new Do.Reply(RuntimeService.WorkInterrupted);
+        return decided with { Then = [finish, .. decided.Then] };
+    }
+
+    static Do[] Withdraw(Session s) => s.Waiting.Count > 1 ? [new Do.Leave(), new Do.Notify()] : [new Do.Leave()];
+
+    static Step Wake(Session s, Input.Wake wake, WindowBudget? budget)
+    {
+        if (wake.Kind is null) return s.Waiting.IsEmpty ? Nothing : Between(s, [], [], budget);
+        var fact = new SessionFact.Entered(s.Id, Next(s, wake.Kind, wake.Text));
+        return Between(Session.Fold(s, fact), [fact], [], budget);
+    }
+}
