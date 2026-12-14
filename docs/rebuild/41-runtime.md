@@ -274,14 +274,15 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     Stopped, done and failed sessions stay so. The fold recovers every opening and the last mark's coverage.
   - **Questions survive by id.** A waiting session that served queues or has open questions
     prepares a new consumer without reserving a place or launching a driver. Other idle
-    sessions prepare on the next message or direct question. Before opening the next attempt,
-    preparation checks the record from the oldest open question to the prepare request.
-    A committed `work.answer` or `work.interrupted` about the old consumer names the work
-    request by `re`. That request's `re` names the question. The runtime writes the missing
-    `session.answered` and republishes only unanswered questions with their original ids
-    and absolute deadlines. An elapsed deadline gives a timeout immediately.
-    The gate judges each new publish. A recorded
-    completion leaves only its entry to deliver. Older builds over a purged store are unsupported (D2).
+    sessions prepare on the next message or direct question. Each prepare reissues the
+    session's open questions with their original ids and absolute deadlines. An elapsed
+    deadline gives a timeout immediately. The gate judges each new publish. Once the runtime
+    records `session.answered`, only the answer entry remains to deliver.
+    If Daoris crashes after the kernel commits the taker's reply (`work.answer` or
+    `work.interrupted`) but before the runtime records `session.answered`, the runtime asks
+    the question again on restart. It can be answered twice. A future kernel verb could
+    close this gap by letting a consumer read, through the gate, the reply to an ended
+    request its session made. Older builds over a purged store are unsupported (D2).
   - The runtime reserves places for active sessions first, then for queued sessions in order of
     their original `session.state` sequence. Another opening or a crash during preparation keeps
     that position. Recovery actions precede verbs in each life's inbox. The request loop can
@@ -462,8 +463,7 @@ The kernel gate alone judges publication. The updater is a future caller.
   attempt when it needs to run, listen to a queue or publish work.
 - **E3. The fold needs the record from its start.** The watching group starts at the first read position, as with
   Kafka's `earliest`. Each declaration resets the cursor (note 40) because the fold is lost whenever the runtime
-  stops. The replay carries the broadcast facts. Work replies are private to the old
-  consumer, so the wiring supplies the record's read-only `IStore.Get` lookup for recovery.
+  stops. The watch replays only broadcasts. It cannot see work replies addressed to the old consumer.
   `DeclareAndJoinAsync` returns the record's last read position at the reset. The runtime folds
   `ReadThroughAsync("runtime.facts", end)` through that position until it returns null. Only then
   does it serve requests with `ReadAsync`. It passes over watch copies of facts already folded live.
@@ -480,7 +480,7 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
 - **Tables** cover the pure state machine, assembly and opening without the bus.
 - **Bus tests** cover permissions, outcomes and recovery. Restarting mid-act cuts off the act without repeating it.
   The rig also exercises both question routes with different leases, withdrawals, returns to
-  the queue, recovery on either side of a committed answer, stale timers and failed parking closes.
+  the queue, reissue of open questions after restart, stale timers and failed parking closes.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
   Each decided class of the provider's own exercises both decisions. A refused act stays undone and
   an allowed one happens once. A completion must follow its proposal. Cancellation during launch
