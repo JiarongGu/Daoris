@@ -32,22 +32,6 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
 
     internal static Question Read(string body) => Read(JsonSerializer.Deserialize<JsonElement>(body));
 
-    internal static IEnumerable<Input.Reply> Committed(Session session, long before, Func<long, Stored?> get)
-    {
-        if (session.Questions.IsEmpty) yield break;
-        var open = session.Questions.Keys.ToHashSet();
-        for (var seq = open.Min() + 1; seq < before && open.Count > 0; seq++)
-        {
-            if (get(seq)?.Message is not { Kind: RuntimeService.WorkAnswer or RuntimeService.WorkInterrupted, About: { } maker, Re: { } request } reply
-                || maker != session.Consumer || get(request) is not { From: var from, Message: { Request: true, Re: { } id } }
-                || from != maker || !open.Remove(id)) continue;
-            yield return Reply(id, reply);
-        }
-    }
-
-    static Input.Reply Reply(long id, Message reply) => reply.Kind == RuntimeService.WorkAnswer
-        ? new(id, reply.Kind, reply.Body) : new(id, Kinds.Interrupted, Kinds.Interrupted);
-
     internal async Task<Input.Reply> AskAsync(long id, Handle agent, Life? target, Func<string, Task<Answer>> explain, TimeProvider clock, CancellationToken ct)
     {
         Input.Reply End(string word) => new(id, word, word);
@@ -76,7 +60,7 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
             Request = true, About = about, Re = id, Deadline = Deadline, Body = Text,
         };
         var answer = await agent.CallAsync(request, cancel: ct).ConfigureAwait(false);
-        if (answer.Reply?.Message is { } reply) return Reply(id, reply);
+        if (answer.Reply?.Message is { Kind: RuntimeService.WorkAnswer } reply) return new(id, reply.Kind, reply.Body);
         if (answer.Word is null or Kinds.Ended) return End(Kinds.Interrupted);
         return new(id, answer.Word, Machine.Why(answer));
     }

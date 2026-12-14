@@ -72,7 +72,6 @@ public sealed class RuntimeService
     readonly Handle handle;
     readonly ILease results;
     readonly Func<long, Handle> attach;
-    readonly Func<long, Stored?> recorded;
     readonly Func<Place, string> folderOf;
     readonly IReadOnlyDictionary<string, IDriver> drivers;
     readonly Policy policy;
@@ -85,14 +84,12 @@ public sealed class RuntimeService
     readonly CancellationTokenSource detached = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
-    RuntimeService(Handle handle, ILease results, Func<long, Handle> attach, Func<long, Stored?> recorded,
-        IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TakeLeases leases,
+    RuntimeService(Handle handle, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TakeLeases leases,
         TimeProvider clock, Func<Place, string> folderOf)
     {
         this.handle = handle;
         this.results = results;
         this.attach = attach;
-        this.recorded = recorded;
         this.folderOf = folderOf;
         this.drivers = drivers;
         this.policy = policy;
@@ -103,12 +100,11 @@ public sealed class RuntimeService
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its write lease on
     /// <see cref="Results"/>, its fold and its taking group, taking as many requests at once as come. <paramref name="attach"/> is the wiring's, which hands it a
-    /// session's consumer by its id, and <paramref name="recorded"/> is the record's <see cref="IStore.Get"/> for replies outside the broadcast watch.
-    /// The wiring resolves the place's working folder with <paramref name="folderOf"/>.
+    /// session's consumer by its id. The wiring resolves the place's working folder with <paramref name="folderOf"/>.
     /// Each driver serves the provider its card names. <paramref name="leases"/> gives the runtime group's lease (also the service request bound),
     /// configuration's queue lease and the kernel's direct lease. <paramref name="clock"/> is the kernel's. A lease Hal does not
     /// give is refused.</summary>
-    public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, Func<long, Stored?> recorded, IEnumerable<IDriver> drivers, Policy policy,
+    public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
         TakeLeases leases, TimeProvider clock, Func<Place, string> folderOf)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
@@ -123,7 +119,7 @@ public sealed class RuntimeService
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
-            var service = new RuntimeService(handle, results, attach, recorded, drivers.ToDictionary(d => d.Describe().Provider), policy, leases, clock, folderOf);
+            var service = new RuntimeService(handle, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, leases, clock, folderOf);
             await service.ReplayAsync().ConfigureAwait(false);
             return service;
         }
@@ -536,8 +532,6 @@ public sealed class RuntimeService
             return;
         }
         var given = Given.FromBody(reply.Body);
-        foreach (var answer in Question.Committed(Table()[id], prepared.Seq, recorded))
-            await StepAsync(id, life, answer).ConfigureAwait(false);
         life.Machine = new RunMachine(attach(given.Consumer!.Value), handle.Consumer, detached.Token, clock, leases.Runtime);
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
