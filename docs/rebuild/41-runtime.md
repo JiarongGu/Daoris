@@ -105,7 +105,8 @@ Only a stopped session accepts resume, and that is the only verb it accepts.
   successful hand-back, before waiting for close. A session serving a queue or with questions
   outstanding keeps its consumer. A waiting or new input can open another run.
 - **Stop.** The life records the stop as it reads it. It interrupts a running turn, closes the run
-  and gives up its place before answering. The turn and close can each cost one `Policy.Ending`.
+  and gives up its place before answering. The turn, close and outstanding queue read can
+  each cost one `Policy.Ending`.
   If the provider exits first the turn ends `cut` and the session stays stopped.
 - **Resume.** Prepare attempt n+1 from the fold. Answer at `session.opened`. A refused prepare
   leaves the session stopped with the reason in the reply. The oldest pending entry supplies
@@ -181,12 +182,11 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   reason. A deadline is a take-by time. Once taken, the lease governs the work (D26).
 - **One read between turns.** An idle session with a consumer and no open act or message
   offer keeps one `ReadAsync` outstanding except during the pause after returning work.
-  It covers both the taking groups configuration
-  joined (note 39) and messages about that consumer (D26). A person's message or an answer is recorded
-  first. An idle session with a consumer always gets a `work.ready` notice to check its
-  waiting entries. Without a consumer, a message first starts preparation.
-  This puts the wake on the same read as incoming work. A request racing an already waiting
-  input goes back immediately. No read remains to take another question during the turn.
+  It covers both the taking groups configuration joined (note 39) and messages about that
+  consumer (D26). After recording a person's message or an answer, the runtime sends
+  `work.ready` to the idle consumer. This puts the wake on the same read as incoming work.
+  Without a consumer, a message first starts preparation. A request racing an already
+  waiting input goes back immediately. No read remains to take another question during the turn.
 - **A take.** Without a place a parked reader gives a role request back before recording input.
   Another idle reader can take it immediately. Only the returning reader pauses its next
   read for `Policy.Backoff` or until notified of input, so it cannot keep taking the same
@@ -198,9 +198,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   renewed through admission and the turn. The wiring supplies `TakeLeases` at open.
   Each renewal runs at half the lease of its take, configuration's queue lease for a role,
   the kernel's direct lease for a session and the runtime group's lease for verbs.
-  At yield the session acknowledges
-  with `work.answer` carrying the turn's last completed text, empty if it wrote none. A cut
-  or interrupted turn answers `work.interrupted`. The life watches the receipt's end
+  At yield the session acknowledges with `work.answer` carrying the turn's last completed
+  text, empty if it wrote none. Any other turn end while the take still holds answers
+  `work.interrupted`. The life watches the receipt's end
   through admission, opening and the turn. Losing it drops only that question's queued
   input and releases its place, or interrupts the running turn with the usual bound.
   A late notification cannot interrupt a later take.
@@ -265,7 +265,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     `failed` until session close. On exhaustion `turn.ended` already carries the failure, so a
     crash before run close cannot grant another retry. Only the current record shape is read (D2).
   - Recovery cuts off every open intent in intent order, including doors and acts left between
-    run close and cut-off. It never republishes them. All repairs finish before any run reopens.
+    run close and cut-off. It never republishes them. These repairs finish before any run reopens.
     A recorded start with no opening or close prepares attempt 1 even if its answer was lost.
     Working and acting sessions normally prepare attempt n+1 with `continue`. A second crash before
     `turn.started` leaves that input waiting once. Starting and queued sessions keep their input,
@@ -278,8 +278,9 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     preparation checks the record from the oldest open question to the prepare request.
     A committed `work.answer` or `work.interrupted` about the old consumer names the work
     request by `re`. That request's `re` names the question. The runtime writes the missing
-    `session.answered` and republishes only unanswered questions with their original ids and absolute deadlines. An elapsed
-    deadline gives a timeout immediately. The gate judges each new publish. A recorded
+    `session.answered` and republishes only unanswered questions with their original ids
+    and absolute deadlines. An elapsed deadline gives a timeout immediately.
+    The gate judges each new publish. A recorded
     completion leaves only its entry to deliver. Older builds over a purged store are unsupported (D2).
   - The runtime reserves places for active sessions first, then for queued sessions in order of
     their original `session.state` sequence. Another opening or a crash during preparation keeps
@@ -469,8 +470,8 @@ The kernel gate alone judges publication. The updater is a future caller.
   A marker fact would duplicate the position the kernel already knows.
   A table kept beside the record was rejected, since it would be a second truth. A snapshot that bounds the
   replay comes when replay time is measured as a problem.
-- **E4. The runtime's numbers** come as one `Policy` at its open, and move into the settings once a person needs them
-  per role.
+- **E4. The runtime's numbers** come from `Policy` and the three bus leases in `TakeLeases`
+  at open. Policy moves into the settings once a person needs it per role.
 
 ## Tests
 The tests run the real kernel on an in-memory record, a fake clock, the Hal service over the platform's
@@ -478,8 +479,8 @@ stand-ins and configuration over in-memory settings. The **scripted driver** can
 or speak out of form. The same rig runs the [Claude Code driver](42-claude-driver.md) over stream-json in `FakeProcesses` (D28).
 - **Tables** cover the pure state machine, assembly and opening without the bus.
 - **Bus tests** cover permissions, outcomes and recovery. Restarting mid-act cuts off the act without repeating it.
-  The rig also exercises the two question routes, the lease past a deadline, interrupted takes,
-  reissue after restart and admission on each kind of wake.
+  The rig also exercises both question routes with different leases, withdrawals, returns to
+  the queue, recovery on either side of a committed answer, stale timers and failed parking closes.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.
   Each decided class of the provider's own exercises both decisions. A refused act stays undone and
   an allowed one happens once. A completion must follow its proposal. Cancellation during launch
