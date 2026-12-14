@@ -27,7 +27,7 @@ public sealed record Outcome(Changes Changes, Sent? Sent, Take? Took = null, Ans
 public sealed record Take(long Receipt, long Taker, string? Group, long Pos, long Seq, bool Request, int Attempt, DateTimeOffset Until);
 
 /// <summary>Everything the kernel holds in memory: the consumers, rules and groups, the open requests, the rows each reading holds, the groups each consumer
-/// joined, the takes and the calls waiting, what waits (a message held by its ask, a timer not yet due), the keys of sends, the last ids handed out, and
+/// joined, the takes and the calls waiting, what waits (a message held by its ask, a timer not yet due), the batch's keys, the last ids handed out, and
 /// what the opener gave (the charter's firm rules, and the lease of a take of what is about one consumer). The loop reads it at the open, steps it through
 /// <see cref="Core.Step"/> and rebuilds any readings whose cursors the batch reset once the batch is in the record.</summary>
 public sealed class State
@@ -61,7 +61,7 @@ public sealed class State
     /// <summary>The waiting messages a live object goes beside, so each is checked again for its one possible reader when it is admitted: in memory only, as the
     /// objects are, and kept by the loop as it was before a batch the record refuses.</summary>
     public ImmutableHashSet<long> Beside { get; set; } = [];
-    public ImmutableDictionary<(long From, string Key), Sent> Keys { get; internal set; } = ImmutableDictionary<(long, string), Sent>.Empty;
+    internal ImmutableDictionary<string, Sent> Keys { get; set; } = ImmutableDictionary<string, Sent>.Empty;
 
     internal State Snapshot() => (State)MemberwiseClone();   // every collection, including the sets of approvals, is immutable
 
@@ -72,7 +72,6 @@ public sealed class State
             LastSeq = l.LastSeq, LastConsumer = l.LastConsumer, LastCondition = l.LastCondition, LastPos = l.LastPos, LastTake = l.LastTake,
             Conditions = new(l.Conditions), Groups = l.Groups.ToImmutableDictionary(g => g.Name, StringComparer.Ordinal),
             Consumers = l.Consumers.ToImmutableDictionary(a => a.Id), Requests = l.Requests.ToImmutableDictionary(r => r.Seq),
-            Keys = l.Keys.ToImmutableDictionary(),
         };
         s.Restore([.. l.Groups.Where(g => !g.FromStart)], l.Admitted, l.Rows);
         s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
@@ -204,8 +203,8 @@ public static partial class Core
     static Sent Send(State s, Changes x, Command.Send send, DateTimeOffset now)
     {
         var (from, m) = (send.From, send.Message);
-        if (m.Key is { } key && s.Keys.TryGetValue((from, key), out var earlier)) return earlier;
         if (!s.Live(from)) return new Sent(0, Verdict.Denied, "the sender is not a live consumer");
+        if (m.Key is { } key && s.Keys.TryGetValue(key, out var earlier)) return earlier;
         var wrong = Shape(m, now);
         // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record
         var st = Record(s, x, from, wrong is not null ? new Message(m.Kind ?? "", m.Subject ?? "") { About = m.About, Key = m.Key } : m, now);
@@ -215,7 +214,7 @@ public static partial class Core
 
     static Sent Remember(State s, Stored st, Sent sent)
     {
-        if (st.Message.Key is { } key) s.Keys = s.Keys.Add((st.From!.Value, key), sent);
+        if (st.Message.Key is { } key) s.Keys = s.Keys.Add(key, sent);
         return sent;
     }
 

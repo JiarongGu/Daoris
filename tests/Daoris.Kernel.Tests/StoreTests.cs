@@ -50,7 +50,7 @@ public sealed class StoreTests
         Assert.Equal([receipt, working], s.Takes.Keys.Order());   // a group's takes read back, the one of a request that ended among them
         Assert.Equal(new[] { held.Seq }, s.Held.Keys);
         Assert.Equal([released, timer.Seq], s.Timers.Keys.Order());
-        Assert.Equal(allowed, s.Keys[(a, "k")]);
+        Assert.Equal(allowed, store.Find("k"));
         Assert.Equal((about.Seq, (long?)c), (b.Unread(c).Single(), store.Get(about.Seq)!.Message.About));
         Assert.Empty(s.Rows(new Reading(null, c)));   // what is about a consumer is never read back, taken or not: it lived one run
         Core.Apply(s, Bench.Charter, FakeClock.Lease);

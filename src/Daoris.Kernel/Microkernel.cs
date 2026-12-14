@@ -177,6 +177,8 @@ public sealed class Microkernel : IAsyncDisposable
         var changes = new Changes();
         Outcome Step(Command command, IDisposable? attachment = null)
         {
+            if (command is Command.Send { Message.Key: { } key } && !state.Keys.ContainsKey(key) && store.Find(key) is { } first)
+                state.Keys = state.Keys.Add(key, first);
             var last = state.LastSeq;
             var outcome = Core.Step(state, command, now);
             changes.Add(outcome.Changes);
@@ -236,6 +238,7 @@ public sealed class Microkernel : IAsyncDisposable
             refused = false;
         }
         if (applied) cuts.Clear();
+        state.Keys = state.Keys.Clear();
         return changes;
     }
 

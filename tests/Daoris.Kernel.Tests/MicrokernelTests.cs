@@ -195,14 +195,15 @@ public sealed class MicrokernelTests
             Assert.NotNull(why.Reason);
             return why;
         }
-        var denied = await Refused(u => u.Send(fact, reader, re: at > 0 ? 0 : null), Verdict.Denied, ++last);
-        Assert.Equal(fact, store.Get(denied.Seq)!.Message);
-        Assert.Equal(denied, store.Load().Keys[(reader.Consumer, fact.Key!)]);
-        Assert.Equal(denied, await Refused(u => u.Send(fact, reader), Verdict.Denied, denied.Seq));
+        var blocked = fact with { Key = "denied" };
+        var denied = await Refused(u => u.Send(blocked, reader, re: at > 0 ? 0 : null), Verdict.Denied, ++last);
+        Assert.Equal(blocked, store.Get(denied.Seq)!.Message);
+        Assert.Equal(denied, store.Find(blocked.Key!));
+        Assert.Equal(denied, await Refused(u => u.Send(blocked), Verdict.Denied, denied.Seq));
         var request = Broadcast("unread@1") with { Request = true, Deadline = clock.Now.AddHours(1), Key = "unread" };
         var unread = await Refused(u => u.Send(request), Verdict.Unread, ++last);
         Assert.Equal(request, store.Get(unread.Seq)!.Message);
-        Assert.Equal(unread, store.Load().Keys[(tester.Consumer, request.Key!)]);
+        Assert.Equal(unread, store.Find(request.Key!));
         await Refused(u => u.Acknowledge(note.Receipt), Verdict.Denied);
         var sent = await Step();
         Assert.Equal(fact, store.Get(sent[0].Seq)!.Message);
@@ -231,7 +232,7 @@ public sealed class MicrokernelTests
         Assert.Equal(id, loaded.LastCondition);
         Assert.Contains("undone", decision.Error);
         Assert.Equal(decision.Error, denied.Reason);
-        Assert.Equal(denied, loaded.Keys[(sender.Consumer, "fact")]);
+        Assert.Equal(denied, store.Find("fact"));
     }
 
     [Fact]
@@ -815,9 +816,7 @@ public sealed class MicrokernelTests
     public async Task A_missing_refusal_message_stops_the_loop_instead_of_retrying_the_record()
     {
         using var inner = new SqliteStore(":memory:");
-        var empty = inner.Load();
-        var keys = new Dictionary<(long, string), Sent> { [(empty.LastConsumer + 1, "missing")] = new(long.MaxValue, Verdict.Denied) };
-        var store = new Refusing(inner) { Initial = empty with { Keys = keys } };
+        var store = new Refusing(inner) { Found = new(long.MaxValue, Verdict.Denied) };
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var tester = kernel.Attach(kernel.Members[0]);
         var unit = tester.BeginUnit();
@@ -1079,11 +1078,12 @@ public sealed class MicrokernelTests
     {
         int refused;
         public bool Refuse, RefuseLoad, RefuseGet, RefuseReplay, CloseOnFailure, BreakWake;
-        public Loaded? Initial { get; init; }
+        public Sent? Found { get; init; }
         public int Refused => Volatile.Read(ref refused);
         public int Written { get; private set; }
         public Changes? Last { get; private set; }
-        public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : Written == 0 && Initial is { } first ? first : inner.Load();
+        public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
+        public Sent? Find(string key) => Found ?? inner.Find(key);
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) =>
             RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(watches);
         public void Commit(Changes changes)

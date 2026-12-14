@@ -59,7 +59,7 @@ public sealed class Changes
 public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition, long LastPos, long LastTake, IReadOnlyList<Consumer> Consumers,
     IReadOnlyList<Condition> Conditions, IReadOnlyList<Group> Groups, IReadOnlyList<OpenRequest> Requests, IReadOnlyList<Take> Takes,
     IReadOnlyList<(string Group, long Pos, Row Row)> Rows, IReadOnlyList<(long Pos, long Seq, string Kind)> Admitted,
-    IReadOnlyList<(Stored Message, string? Approved)> Waiting, IReadOnlyDictionary<(long From, string Key), Sent> Keys);
+    IReadOnlyList<(Stored Message, string? Approved)> Waiting);
 
 /// <summary>The record's port: the facts and the kernel's state, one batch a transaction, and a message read back by its seq. Searching and folding the
 /// record is a service's, outside the kernel.</summary>
@@ -70,6 +70,7 @@ public interface IStore : IDisposable
     IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches);
     /// <summary>Writes the whole batch, or throws and writes nothing.</summary>
     void Commit(Changes changes);
+    Sent? Find(string key);
     Stored? Get(long seq);
 }
 
@@ -120,7 +121,8 @@ public sealed class SqliteStore : IStore
         CREATE INDEX IF NOT EXISTS messages_at ON messages(at);
         CREATE INDEX IF NOT EXISTS decisions_seq ON decisions(seq);
         CREATE UNIQUE INDEX IF NOT EXISTS decisions_pos ON decisions(pos) WHERE pos IS NOT NULL;
-        CREATE UNIQUE INDEX IF NOT EXISTS messages_key ON messages(sender, key) WHERE key IS NOT NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS messages_key ON messages(key) WHERE key IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS messages_due ON messages(due) WHERE due IS NOT NULL;
         CREATE TABLE IF NOT EXISTS consumers (id INTEGER PRIMARY KEY, parent INTEGER, attrs TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER);
         CREATE TABLE IF NOT EXISTS conditions (id INTEGER PRIMARY KEY, effect TEXT NOT NULL, match TEXT NOT NULL,
           answers INTEGER, expires INTEGER, ask_for INTEGER, origin TEXT, set_by INTEGER, retired INTEGER);
@@ -141,7 +143,7 @@ public sealed class SqliteStore : IStore
             var last = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(seq), 0) FROM messages"));
             var lastConsumer = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM consumers"));
             var lastCondition = Convert.ToInt64(Scalar("SELECT COALESCE((SELECT value FROM meta WHERE key='last_condition'), 0)"));
-            var lastPos = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(pos), 0) FROM decisions"));
+            var lastPos = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(pos), 0) FROM decisions WHERE pos IS NOT NULL"));
             var lastTake = Convert.ToInt64(Scalar("SELECT COALESCE((SELECT value FROM meta WHERE key='last_take'), 0)"));
             var consumers = Rows("SELECT id, parent, attrs, started, ended FROM consumers", r => new Consumer(r.GetInt64(0),
                 N(r, 1), Attrs.FromJson(r.GetString(2)), Time(r.GetInt64(3)), T(r, 4)));
@@ -161,15 +163,11 @@ public sealed class SqliteStore : IStore
             var rows = Rows("SELECT grp, pos, seq, attempts, retry FROM given_back", r => (r.GetString(0), r.GetInt64(1), new Row(r.GetInt64(2), (int)r.GetInt64(3), T(r, 4))));
             var admitted = Scalar("SELECT MIN(cursor) FROM groups") is long lowest ? Admitted(lowest) : [];
             // what waits: a message an open ask holds, and a timer whose last decision scheduled it, with what that decision approved
-            const string holds = "m.seq IN (SELECT holds FROM requests WHERE holds IS NOT NULL)";
+            const string holds = "SELECT holds FROM requests WHERE holds IS NOT NULL";
             var waiting = Rows($"SELECT {Prefixed}, d.approved FROM messages m JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE seq = m.seq) "
-                + $"WHERE (m.due IS NOT NULL OR {holds}) AND ({holds} OR d.outcome = 'scheduled')", r => (ReadStored(r), S(r, 14)));
-            var keys = new Dictionary<(long, string), Sent>();
-            foreach (var (from, key, sent) in Rows("SELECT m.sender, m.key, m.seq, d.outcome, d.error, d.made FROM messages m JOIN decisions d ON d.id = "
-                + "(SELECT MIN(id) FROM decisions WHERE seq = m.seq) WHERE m.key IS NOT NULL AND m.sender IS NOT NULL", r => (r.GetInt64(0), r.GetString(1),
-                    new Sent(r.GetInt64(2), Verdicts(r.GetString(3)), S(r, 4), N(r, 5)))))
-                keys[(from, key)] = sent;
-            return new Loaded(last, lastConsumer, lastCondition, lastPos, lastTake, consumers, conditions, groups, requests, takes, rows, admitted, waiting, keys);
+                + $"WHERE m.seq IN (SELECT seq FROM messages WHERE due IS NOT NULL UNION {holds}) AND (m.seq IN ({holds}) OR d.outcome = 'scheduled')",
+                r => (ReadStored(r), S(r, 14)));
+            return new Loaded(last, lastConsumer, lastCondition, lastPos, lastTake, consumers, conditions, groups, requests, takes, rows, admitted, waiting);
         }
     }
 
@@ -244,6 +242,13 @@ public sealed class SqliteStore : IStore
         }
     }
 
+    public Sent? Find(string key)
+    {
+        lock (use) return Rows("SELECT m.seq, d.outcome, d.error, d.made FROM messages m JOIN decisions d ON d.id = "
+            + "(SELECT MIN(id) FROM decisions WHERE seq = m.seq) WHERE m.key = $key",
+            r => new Sent(r.GetInt64(0), Verdicts(r.GetString(1)), S(r, 2), N(r, 3)), ("$key", key)).SingleOrDefault();
+    }
+
     public Stored? Get(long seq)
     {
         lock (use) return Rows($"SELECT {Columns} FROM messages WHERE seq=$seq", ReadStored, ("$seq", seq)).FirstOrDefault();
@@ -256,7 +261,7 @@ public sealed class SqliteStore : IStore
     }
 
     const string Columns = "seq, at, kind, sender, about, subject, re, request, deadline, due, attrs, text, body, key";
-    const string Prefixed = "m.seq, m.at, m.kind, m.sender, m.about, m.subject, m.re, m.request, m.deadline, m.due, m.attrs, m.text, m.body, m.key";
+    const string Prefixed = "m.seq, m.at, m.kind, m.sender, m.about, m.subject, m.re, m.request, m.deadline, m.due, m.attrs, m.text, m.body, NULL";
 
     static Stored ReadStored(SqliteDataReader r) => new(r.GetInt64(0), N(r, 3), Time(r.GetInt64(1)), new Message(r.GetString(2), r.GetString(5))
     {

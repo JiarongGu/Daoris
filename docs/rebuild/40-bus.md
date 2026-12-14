@@ -37,7 +37,8 @@ root, agent or role: a consumer is an id with attributes, and who someone is and
 The kernel stamps `from`, the consumer that appended it (none for the kernel's own). The appender sets `kind`; `about`,
 one consumer's id or none; `re`, the `seq` it follows from (the request an answer or a notice is about); a request's
 `deadline`, its take-by time; and a timer's `due`, before which it gets no read position. Its subject, attributes,
-text and body are as in note 36, and its key makes a resend the first append, as now.
+text and body are as in note 36. An optional key names one append across the whole record. Even a new consumer
+after a restart gets the first send's sequence and verdict when it uses that key.
 - **About one consumer.** Only that consumer reads it, whatever its kind, and no group sees it: an answer, the kernel's
   word on a request, a service's notice. One appended about a consumer that has ended is refused `unread` and never
   becomes readable; the record keeps the attempt, and the service learns it may let go of what it held for that one.

@@ -32,8 +32,8 @@ A withdrawal undone with the unit leaves its request and take open. A stale rece
 the original judgement without judging again after undo. If the decision names a rule registered in the
 undone unit, its reason identifies that rule. The record keeps the last rule id issued so a later registration
 cannot reuse it, even after a restart. This holds even when the id is all the unit writes. The result names
-the recorded sequence. An earlier member followed by
-index leaves no `re` if its message was undone. A failed write of the decision throws like any other record failure.
+the recorded sequence. An earlier member followed by index leaves no `re` if its message was undone.
+A failed write of the decision throws like any other record failure.
 
 A held send commits with its ask and a scheduled one with its due time. Their later
 decisions stand on their own. On success each member returns its result, including its sequence, so
@@ -65,8 +65,12 @@ and nothing is sent. Disposing it after `CommitAsync()` starts leaves its calls 
 ## One key for the life of a request
 
 A key is unique across the record, even after the sender's run ends. The writer looks it up by index
-as needed. Opening the record need not load its keys. Sending the key again finds the first send's
-sequence. In slice 2 the request's ending links to its answer's sequence. An ordinary message may share
+as needed. The open reads no keys. The writer also sees keys used earlier in the batch. Undo releases
+those keys except the key of a refusal the record keeps. Sending a key again returns the first send's
+sequence and verdict without appending. The record has one current shape (D2). A change of shape requires
+a fresh record. Running an older build over it is unsupported.
+
+In slice 2 the request's ending links to its answer's sequence. An ordinary message may share
 the answer's `About` and `Re`, so searching by those fields could return the wrong message. The caller
 gets the linked answer or the kernel's recorded word on the request. If it is still open, the caller
 waits on that same request. This works even if the kernel committed the answer just before the caller
