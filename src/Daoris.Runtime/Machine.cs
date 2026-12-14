@@ -118,7 +118,7 @@ public static partial class Machine
         ({ } at, Input.Returned r) => at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing : Then(at, held, new SessionFact.ActEnded(at.Id, r.Act,
             r.Close.Failed is null ? ActEnd.Done : ActEnd.Refused,
             Next(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act }) { Re = r.Seq }, attached),
-        ({ } at, Input.ParentEnded) => Fail(at, held, $"parent session {at.Parent!.Session} ended or stopped"),
+        ({ } at, Input.ParentEnded) => Fail(at, held, ParentFailure(at.Parent!)),
         ({ State: Failed }, _) => Nothing,
         ({ State: Done, Resident: true } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
         ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),

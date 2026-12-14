@@ -201,6 +201,14 @@ sealed class Rig : IAsyncDisposable
         return await Asked(kind: kind);
     }
 
+    public async Task FinishBuildAndDrop(Read door, string crash = RuntimeService.Done)
+    {
+        Store.Wrote = m => { if (m.Message.Kind == crash) _ = DropRuntime(); };
+        await Window.Acknowledge(door.Receipt, new Message(RuntimeService.Done, door.Message.Message.Subject) { Text = "built" });
+        await RuntimeEnded;
+        Store.Wrote = null;
+    }
+
     /// <summary>The person's answer to an ask: `once` or `refuse`.</summary>
     public Task<Sent> Answer(Read asked, string answer) =>
         Window.Acknowledge(asked.Receipt, new Message(ConfigurationService.Answer, "window") { Attrs = Attrs.None.With("answer", answer) });

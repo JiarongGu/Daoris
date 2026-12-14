@@ -22,9 +22,7 @@ public sealed class RecoveryTests
         if (state == SessionState.Stopped) await first.Call(Stop, id);
         else driver.Current.Report(new Report.RunEnded("failed"));
         await first.Until(Rig.Became(id, state));
-        first.Store.Wrote = m => { if (m.Message.Kind == Done) _ = first.DropRuntime(); };
-        await first.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
-        await first.RuntimeEnded;
+        await first.FinishBuildAndDrop(door);
 
         var settled = new TaskCompletionSource<Stored>(TaskCreationOptions.RunContinuationsAsynchronously);
         first.Store.Wrote = m => { if (m.Message.Kind is ActOutcome or ActCutOff) settled.TrySetResult(m); };
@@ -46,9 +44,7 @@ public sealed class RecoveryTests
         await using var first = await Rig.Open(drivers: driver);
         var (id, _) = await first.Start("build it");
         var door = await first.Build(driver, id);
-        first.Store.Wrote = m => { if (m.Message.Kind == crash) _ = first.DropRuntime(); };
-        await first.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
-        if (crash == ActOutcome) await first.Until(Rig.Written(ActOutcome, id));
+        await first.FinishBuildAndDrop(door, crash);
 
         var resumed = new TaskCompletionSource<RunStart>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var again = await first.Restart(new Scripted(Rig.Provider, resumes: true, opened: (start, _) => resumed.SetResult(start)));

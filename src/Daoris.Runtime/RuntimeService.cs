@@ -152,28 +152,22 @@ public sealed partial class RuntimeService
         var through = await handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
             Fold(SessionFact.Read(read.Message.Message), read.Message.Seq);
-        var recovered = new List<(string Id, ImmutableArray<Do> Actions)>();
         var parentsFirst = table.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
         foreach (var id in parentsFirst)
-        {
-            var step = Machine.Recover(table[id]);
-            await WriteAsync(step).ConfigureAwait(false);
-            var s = table[id];
-            if (s.Ended && !s.Busy) continue;
-            if (!s.Ended && Machine.RecoverParent(s, table) is { } end)
-                await WriteAsync(Machine.On(s, null, end)).ConfigureAwait(false);
-            else recovered.Add((id, step.Then));
-        }
+            await WriteAsync(Machine.Recover(table[id], table)).ConfigureAwait(false);
         foreach (var id in parentsFirst.Reverse())
         {
             var returns = table[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(table[a.Child!]));
             foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
                 await WriteAsync(Machine.On(table[id], null, result)).ConfigureAwait(false);
         }
-        foreach (var (id, actions) in recovered.OrderBy(pair => table[pair.Id].QueuedAt))
+        foreach (var s in table.Values.OrderBy(s => s.QueuedAt).ThenBy(s => s.RequestedAt))
         {
-            var life = living[id] = new Life(stop.Token, actions);
-            if (!table[id].Inactive && !table[id].Listening && actions.Any(action => action is Do.Prepare)) admission.Reserve(life);
+            if (s.Ended && !s.Busy) continue;
+            var active = !s.Inactive && !s.Listening;
+            var prepare = active || s.Busy || s.Listening && s.NeedsConsumer;
+            var life = living[s.Id] = new Life(stop.Token, prepare ? [Machine.Prepare(s)] : []);
+            if (active) admission.Reserve(life);
         }
     }
 
@@ -288,9 +282,14 @@ public sealed partial class RuntimeService
     }
 
     /// <summary>A verb no life will carry out, refused as the machine says its session's state gives.</summary>
-    Task<Sent> Refuse(Asked asked) =>
-        Reply(asked, Machine.On(Table().GetValueOrDefault(asked.Read.Message.Message.Subject), asked.Verb, asked.Verb)
-            .Then.OfType<Do.Refuse>().FirstOrDefault()?.Why ?? "its session could not record its failure");
+    async Task Refuse(Asked asked, string? why = null)
+    {
+        using var renewal = asked.Renewal;
+        var m = asked.Read.Message.Message;
+        why ??= Machine.On(Table().GetValueOrDefault(m.Subject), asked.Verb, asked.Verb)
+            .Then.OfType<Do.Refuse>().FirstOrDefault()?.Why ?? "its session could not record its failure";
+        await handle.Acknowledge(asked.Read.Receipt, Refusal(m, why)).ConfigureAwait(false);
+    }
 
     Task DoorAsync(Read read)
     {
@@ -354,7 +353,7 @@ public sealed partial class RuntimeService
                 living.GetValueOrDefault(parent.Session)?.Post(Returned(s) ?? new(parent.Act, new(id, Failed: failure), null));
         }
         foreach (var left in life.Left())
-            try { await (life.Token.IsCancellationRequested ? Reply(left, "the runtime is stopping") : Refuse(left)).ConfigureAwait(false); }
+            try { await Refuse(left, life.Token.IsCancellationRequested ? "the runtime is stopping" : null).ConfigureAwait(false); }
             catch (Exception) { }
     }
 
@@ -623,19 +622,6 @@ public sealed partial class RuntimeService
     {
         try { await reader.Renew(receipt).ConfigureAwait(false); }
         catch (ObjectDisposedException) { }
-    }
-
-    /// <summary>A verb answered: done, or refused with the sentence given.</summary>
-    async Task<Sent> Reply(Asked asked, string? refused)
-    {
-        using var renewal = asked.Renewal;
-        return await handle.Acknowledge(asked.Read.Receipt, Response(asked, refused)).ConfigureAwait(false);
-    }
-
-    static Message Response(Asked asked, string? refused)
-    {
-        var m = asked.Read.Message.Message;
-        return refused is null ? new Message(CarriedOut, m.Subject) : Refusal(m, refused);
     }
 
     /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>

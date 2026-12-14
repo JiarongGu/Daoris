@@ -57,7 +57,8 @@ public sealed partial class RuntimeService
                 switch (action)
                 {
                     case Do.Answer or Do.Refuse when life.InHand is { } asked:
-                        verb = unit.Acknowledge(asked.Read.Receipt, Response(asked, (action as Do.Refuse)?.Why));
+                        var replyToVerb = action is Do.Refuse denied ? Refusal(asked.Read.Message.Message, denied.Why) : new Message(CarriedOut, s.Id);
+                        verb = unit.Acknowledge(asked.Read.Receipt, replyToVerb);
                         break;
                     case Do.Reply reply:
                         var taken = life.Work!;

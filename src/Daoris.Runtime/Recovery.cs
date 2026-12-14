@@ -1,41 +1,28 @@
-using System.Collections.Immutable;
 using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
 
 public static partial class Machine
 {
-    internal static Input? RecoverParent(Session s, IReadOnlyDictionary<string, Session> sessions)
-    {
-        if (s.Parent is not { } parent) return null;
-        var owner = sessions[parent.Session];
-        if (owner.Inactive) return new Input.ParentEnded();
-        return owner.Open.ContainsKey(parent.Act) ? null : new Input.Failed("the parent act already ended");
-    }
+    static string ParentFailure(Parent parent) => $"parent session {parent.Session} ended or stopped";
 
     /// <summary>A lost run has no driver to call and no consumer to release.</summary>
-    internal static Step Recover(Session s)
+    internal static Step Recover(Session s, IReadOnlyDictionary<string, Session> sessions)
     {
-        var written = ImmutableArray.CreateBuilder<SessionFact>();
-        void Add(SessionFact fact)
+        var lost = new Step([.. Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"))], []);
+        s = lost.After(s);
+        if (s.Ended) return lost;
+        if (HandBack(s) is { } close) return HandedBack(s, null, [.. lost.Written], close);
+        if (s.Parent is { } parent)
         {
-            written.Add(fact);
-            s = Session.Fold(s, fact);
+            var owner = sessions[parent.Session];
+            if (owner.Inactive) return Fail(s, null, ParentFailure(parent), before: [.. lost.Written]);
+            if (!owner.Open.ContainsKey(parent.Act)) return Fail(s, null, "the parent act already ended", before: [.. lost.Written]);
         }
-
+        if (s.State == Stopped) return lost;
+        if (s.TakenQuestion.HasValue) return Write(s, [.. lost.Written], WaitingOnPerson, []);
         if (s.State is Working or Acting && s.Runs.LastOrDefault()?.Summary is not null)
-            Add(new SessionFact.Became(s.Id, s.Waiting.IsEmpty ? WaitingOnPerson : Starting));
-        foreach (var fact in Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "lost"))) Add(fact);
-        if (HandBack(s) is { } close)
-        {
-            Add(close);
-            Add(new SessionFact.Became(s.Id, close.Failed is null ? Done : Failed, close.Failed));
-        }
-        else if (s.TakenQuestion.HasValue && !s.Inactive)
-            Add(new SessionFact.Became(s.Id, WaitingOnPerson));
-
-        if (!s.Busy && (s.Inactive || s.Listening && !s.NeedsConsumer)) return new(written.ToImmutable(), []);
-        if (!s.Inactive && (s.State is Working or Acting || s.Cuts > 0) && !s.Continuing) Add(Continue(s));
-        return new(written.ToImmutable(), [Prepare(s)]);
+            return Write(s, [.. lost.Written], s.Waiting.IsEmpty ? WaitingOnPerson : Starting, []);
+        return s.Cuts > 0 && !s.Continuing ? new([.. lost.Written, Continue(s)], []) : lost;
     }
 }

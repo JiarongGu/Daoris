@@ -199,9 +199,7 @@ public sealed class HelperTests
         var door = await rig.Build(child, helper);
         child.Current.Report(new Report.TurnEnded("yielded"));
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
-        rig.Store.Wrote = m => { if (m.Message.Kind == Done) _ = rig.DropRuntime(); };
-        await rig.Window.Acknowledge(door.Receipt, new Message(Done, helper) { Text = "built" });
-        await rig.RuntimeEnded;
+        await rig.FinishBuildAndDrop(door);
 
         await using var again = await rig.Restart();
         await Ran(again, id, 2);
