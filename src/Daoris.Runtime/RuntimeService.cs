@@ -388,26 +388,19 @@ public sealed class RuntimeService
                     if (!close.DropReports) await StepAsync(id, life, new Input.CloseFailed(error.Message)).ConfigureAwait(false);
                 }
                 break;
-            case Do.Leave:
-                life.Detach();
-                admission.Leave(life);
-                break;
             case Do.Backoff b:
                 life.Backoff(new Input.Retry(b.Attempt, b.Run), policy.Backoff, clock);
                 break;
-            case Do.Release:
+            case Do.Leave or Do.Release:
                 life.Detach();
                 admission.Leave(life);
-                if (life.Agent is not { } releasing) break;
+                if (action is Do.Leave || life.Agent is not { } releasing) break;
                 (life.Machine, life.Given, life.Driver) = (null, null, null);
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 await Configured(ConfigurationService.Release, id, Table()[id].Attempt).ConfigureAwait(false);
                 break;
-            case Do.Answer:
-                if (life.Answered() is { } answered) await Reply(answered, null).ConfigureAwait(false);
-                break;
-            case Do.Refuse f:
-                if (life.Answered() is { } refused) await Reply(refused, f.Why).ConfigureAwait(false);
+            case Do.Answer or Do.Refuse:
+                if (life.Answered() is { } asked) await Reply(asked, (action as Do.Refuse)?.Why).ConfigureAwait(false);
                 break;
         }
     }
