@@ -148,7 +148,8 @@
     {
       "id": "driver-claude",
       "references": [
-        "runtime"
+        "runtime",
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Driver.Claude/"
