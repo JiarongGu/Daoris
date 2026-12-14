@@ -25,17 +25,25 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
         "output_tokens", "total_tokens", "raw_max_tokens", "context_usage", "aborted", "origin", "kind", "resume_reason",
         "queued_turn_count", "still_queued", "resumes_deferred_tool", "event", "delta", "index", "partial_json",
         "claude_code_version", "rate_limit_info", "status", "overageStatus", "resetsAt", "api_error_status",
-        "setting_sources", "settingSources", "settings_sources", "settingsSources", "memory_files", "errors"
+        "setting_sources", "settingSources", "settings_sources", "settingsSources", "memory_files", "errors",
+        "state", "command_uuid", "totalTokens", "maxTokens", "isolation"
     };
+
+    readonly SortedSet<string> dropped = new(StringComparer.Ordinal);
 
     public (CaptureSet Data, string Json) Clean(CaptureSet raw)
     {
+        dropped.Clear();
         var runs = raw.Runs.Select(tape => tape with
         {
             Cli = Identifier(tape.Cli, "Cli"),
             Lines = [.. tape.Lines.Select(CleanLine)]
         }).ToArray();
-        var clean = raw with { Runs = runs };
+        var clean = raw with
+        {
+            Runs = runs,
+            Report = dropped.Count == 0 ? raw.Report : [.. raw.Report, "Dropped fields " + string.Join(", ", dropped)]
+        };
         var json = JsonSerializer.Serialize(clean, Format) + "\n";
         Scan(JsonNode.Parse(json), "Capture");
         Check(json, "Capture JSON");
@@ -56,17 +64,37 @@ sealed class Scrub(string work, string home, Func<string, bool> privateName)
         return line with { Wire = frame.ToJsonString() };
     }
 
+    void NoteDropped(JsonNode? node)
+    {
+        if (node is JsonObject obj)
+            foreach (var (name, value) in obj)
+            {
+                dropped.Add(Identifier(name, "dropped field"));
+                NoteDropped(value);
+            }
+        else if (node is JsonArray array)
+            foreach (var item in array) NoteDropped(item);
+    }
+
     void Filter(JsonNode node, string field, string key)
     {
         if (node is JsonObject obj)
         {
-            var tool = obj["type"]?.ToString() is "tool_use" or "server_tool_use";
+            var type = obj["type"]?.ToString();
+            var tool = type is "tool_use" or "server_tool_use";
             foreach (var (name, child) in obj.ToArray())
             {
                 if (!Fields.Contains(name)
+                    || name is "state" or "command_uuid" && type != "command_lifecycle"
+                    || name == "isolation" && key is not ("input" or "updatedInput")
+                    || name is "totalTokens" or "maxTokens" && key != "response"
                     || name == "name" && !tool && key != "params"
                     || name == "id" && !tool && key != "message" && !obj.ContainsKey("jsonrpc"))
+                {
+                    dropped.Add(Identifier(name, "dropped field"));
+                    NoteDropped(child);
                     obj.Remove(name);
+                }
                 else if (child != null) Filter(child, field + "." + name, name);
             }
         }

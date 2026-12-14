@@ -51,6 +51,9 @@ public sealed class CaptureTests : IDisposable
             Assert.DoesNotContain(secret, json);
         Assert.Contains("$work", json);
         Assert.Contains("$home", json);
+        var dropped = Assert.Single(result.Report, line => line.StartsWith("Dropped fields"));
+        foreach (var field in new[] { "account", "displayName", "email", "user_name", "account_id", "accessToken", "name", "id" })
+            Assert.Contains(field, dropped.Split([',', ' ']));
         Assert.Null(await files.StatAsync(work));
         var tapes = Recordings.Captured(Output).ToArray();
         Assert.Equal(2, tapes.Length);
@@ -75,6 +78,26 @@ public sealed class CaptureTests : IDisposable
     }
 
     static string? Type(Line line) => JsonElement.Parse(line.Wire).GetProperty("type").GetString();
+
+    [Theory]
+    [InlineData("""{"type":"command_lifecycle","state":"completed","command_uuid":"start"}""")]
+    [InlineData("""{"type":"control_response","response":{"response":{"totalTokens":23,"maxTokens":100}}}""")]
+    [InlineData("""{"type":"control_request","request":{"input":{"isolation":"worktree"}}}""")]
+    public void Scrubbing_keeps_fields_needed_to_read_the_protocol(string wire)
+    {
+        var scrub = new Scrub("/work", "/account", _ => false);
+        var (data, _) = scrub.Clean(new([new("test", [new(Side.Out, wire, "sample")])], [], true));
+        Assert.Equal(wire, data.Runs[0].Lines[0].Wire);
+    }
+
+    [Fact]
+    public void A_private_key_cannot_enter_the_dropped_field_report()
+    {
+        var scrub = new Scrub("/work", "/account", s => s.Contains(Private));
+        var line = new Line(Side.Out, $$"""{"{{Private}}":"secret"}""", "sample");
+        var error = Assert.Throws<InvalidDataException>(() => scrub.Clean(new([new("test", [line])], [], true)));
+        Assert.DoesNotContain(Private, error.Message);
+    }
 
     internal static async Task Play(Recording tape, CancellationToken ct)
     {
