@@ -78,7 +78,8 @@ public static partial class Core
             }
             s.Readings = s.Readings.Remove(new Reading(null, gone));
             s.Joined = s.Joined.Remove(gone);
-            foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == gone).ToList()) Drop(s, x, waiting, "cancelled", now, "its sender ended");
+            foreach (var waiting in s.Held.Values.Concat(s.Timers.Values).Where(w => w.From == gone).OrderBy(w => w.Seq))
+                Drop(s, x, waiting, "cancelled", now, "its sender ended");
             if (reason is not null)
                 Emit(s, x, new Message(Kinds.ConsumerEnded, Itself) { Attrs = Attrs.None.With("consumer", gone).With("reason", reason) }, now);
         }

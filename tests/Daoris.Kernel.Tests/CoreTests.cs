@@ -310,6 +310,23 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void Ending_a_consumer_cancels_timers_and_held_messages_and_notifies_ask_takers_in_sequence_order()
+    {
+        var b = new Bench();
+        var consumer = b.Start();
+        b.Policy(Rule(Effect.Allow, "timer@1"));
+        var timer = b.Send(consumer, Broadcast("timer@1") with { Due = b.Now.AddHours(1) });
+        var first = b.Send(consumer, Broadcast("held@1"));
+        b.S.LastSeq = int.MaxValue;
+        var last = b.Send(consumer, Broadcast("held@1"));
+        var asks = b.Asks.Select(a => a.Seq).ToArray();
+        foreach (var ask in asks) b.Take(b.Tester, ask);
+        b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer }));
+        Assert.Equal([timer.Seq, first.Seq, last.Seq], b.All.Decisions.Where(d => d.Outcome == "cancelled").Select(d => d.Seq));
+        Assert.Equal(asks, b.Told(b.Tester, Kinds.Ended).Select(m => m.Message.Re!.Value));
+    }
+
+    [Fact]
     public void A_helper_is_its_starters_child_and_ends_with_it_each_end_broadcast_and_no_parent_told()
     {
         var b = new Bench();
