@@ -65,6 +65,7 @@ public sealed class VerbTests
         await rig.Stop();
 
         Assert.True(driver.Disposed.Task.IsCompleted);
+        Assert.Null(Rig.Body(rig.Record().Single(Rig.Written(RunClosed, id)))["exit"]);
         Assert.Contains(rig.Store.Load().Requests, r => r.Seq == start.Seq && !r.Taken);
     }
 
@@ -198,7 +199,7 @@ public sealed class VerbTests
         Assert.Equal("interrupted", Rig.Body(ended)["reason"]!.GetValue<string>());
         Assert.True(ended.Seq < answer.Reply!.Seq);
         var closed = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
-        if (refused) Assert.Equal(1, Rig.Body(closed)["exit"]!.GetValue<int>());
+        Assert.Equal(refused ? 1 : (int?)null, Rig.Body(closed)["exit"]?.GetValue<int>());
         Assert.Contains(record, Rig.Became(id, SessionState.WaitingOnPerson).Invoke);
         Assert.DoesNotContain(record, Rig.Became(id, SessionState.Stopped).Invoke);
 

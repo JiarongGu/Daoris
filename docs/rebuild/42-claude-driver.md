@@ -208,8 +208,13 @@ wins, `Open` hands over the run and the sink gets one `RunEnded` even if opening
 Before readiness the run holds reports for delivery after `Ready`. If it dies first, the
 last lines go on `RunEnded`. Once close begins, `Streams.Route` stops decoding. Drained lines
 still reach the capture hook and diagnostic tail. They produce no new codec reports.
-The runtime routes `proc.ended@1` to the starter's `RunMachine` and records `RunEnded.Exit`
-in `run.closed`.
+
+The runtime routes `proc.ended@1` to the starter's `RunMachine` even during shutdown.
+When the life handles `RunEnded` first, `run.closed` keeps the exit code if the driver has it.
+This includes a provider exit during an interrupt and a session stop that waits for the driver's
+close report. If the interrupt deadline forces the runtime to close the run itself, or runtime
+shutdown finds it still resident, the life writes a synthetic `run.closed` before disposal.
+That close has no exit code. A later exit can finish disposal but cannot change the record.
 
 On restart the runtime writes `run.closed` with reason `lost` for a resident run without calling Hal
 (note 41). The old Hal [drains its table](38-hal-service.md#6-groups-and-programs) on stop and
@@ -283,8 +288,8 @@ At EOF or the bound, report any unasked acts and settle the loss. A warm opening
 the mark only before `Ready` and before close begins. The runtime opens cold once on refusal.
 An initialize timeout fails the opening. A successful `--resume <uuid>` gets just the suffix.
 Advance coverage on `Ran` from provider output confirming the turn input and any seed sent with it.
-The first capture confirms
-delivery of the combined frame. Recall of the seed and the warm path still await capture.
+The first capture confirms delivery of the combined frame. Recall of the seed and the warm path
+still await capture.
 
 ### Who queues a message
 The card says `MidTurn = false`. The runtime keeps messages for the next `Turn`. If called with a late
