@@ -409,6 +409,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **Trimming and compaction (slice 9).** Check at the end of a work turn, on wake and at admission.
   A ready run whose delivered entries or next input changed during launch gets another check. Use the larger
   of the assembled fill and the resident provider's live count, plus the next waiting input.
+  Plan the replacement window with the oldest input that will wait after close returns
+  any outstanding offers. Only the actual close returns them to the queue.
   Above the threshold, take the steps below in order. After a change, count the new window
   afresh and stop as soon as it is at or below the threshold.
   - The fold keeps the input numbers that began work turns. Protect everything from the first

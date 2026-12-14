@@ -26,6 +26,7 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
     internal (ImmutableArray<SessionFact.Trimmed> Changes, Do.Open? Summary) Plan(Session session, Window window)
     {
         if (session.Inputs.Count <= Retain) return ([], null);
+        session = session.ReturnOffers();
         var recent = session.Inputs[^Retain];
         var uncovered = session.Delivered.ElementAtOrDefault(session.Covered.Count);
         bool Eligible(Entry e) => !e.Pinned && e.Kind != Entry.CutOff && e.N != session.TakenQuestion

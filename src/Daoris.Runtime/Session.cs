@@ -193,7 +193,7 @@ public sealed record Session(string Id)
         PendingFailure = end.Failed,
     };
 
-    Session ReturnOffers() => Offered.Aggregate(this, (session, number) => session.Defer(number));
+    internal Session ReturnOffers() => Offered.Aggregate(this, (session, number) => session.Defer(number));
 
     // Misses can arrive out of order, even after the turn ends.
     Session Defer(int number)

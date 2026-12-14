@@ -38,6 +38,36 @@ public sealed class CompactionTests
     static Session Fold(Session session, params SessionFact[] facts) =>
         facts.Aggregate(session, (s, f) => Session.Fold(s, f));
 
+    static Session WithOldResult(string result, int thoughtTokens = 0)
+    {
+        var act = new ActId(1, 1, "a");
+        return Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
+            new SessionFact.Entered("s", new(1, Entry.Brief, "build")),
+            new SessionFact.TurnStarted("s", 1, 1, 1),
+            new SessionFact.ActIntended("s", act, ActClass.Other, null, "read", Catch.Seen),
+            new SessionFact.ActEnded("s", act, ActEnd.Done, new(2, Entry.ActResult, result)),
+            new SessionFact.Entered("s", new(3, Entry.Thought, "idea", Tokens: thoughtTokens)),
+            new SessionFact.TurnEnded("s", 1, 1, Ran, "yielded"),
+            new SessionFact.Entered("s", new(4, Entry.Message, "next")),
+            new SessionFact.TurnStarted("s", 1, 2, 4));
+    }
+
+    [Fact]
+    public void A_close_returns_an_offer_that_needs_both_heads_and_thoughts_to_fit()
+    {
+        var offer = new Entry(5, Entry.Message, new string('m', 800));
+        var session = Session.Fold(WithOldResult(new string('r', 600), 250), new SessionFact.Entered("s", offer, 2));
+        var end = Machine.On(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: WindowLimit);
+
+        var trims = end.Written.OfType<SessionFact.Trimmed>();
+        Assert.Equal(["heads", "thoughts"], trims.Select(t => t.Step));
+        Assert.All(trims, t => Assert.Equal(200, t.Why.Next));
+        var closed = Fold(session, [.. end.Written]);
+        Assert.Equal(offer.N, Assert.Single(closed.Waiting));
+        Assert.True(closed.Assemble().Fill + 200 <= WindowLimit.Limit);
+        Assert.Null(Assert.Single(end.Then.OfType<Do.Open>()).Summary);
+    }
+
     [Theory]
     [InlineData("heads")]
     [InlineData("thoughts")]
