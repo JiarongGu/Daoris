@@ -62,6 +62,7 @@ sealed class Rig : IAsyncDisposable
     public ValueTask DropConfiguration() => config.DisposeAsync();
 
     public FakeClock Clock => clock;
+    public TimeSpan Park => policy.Park;
 
     public async Task Advance(TimeSpan span)
     {
@@ -81,12 +82,12 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
-    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null)
+    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Action<long>? attached = null)
     {
         await kernel.DisposeAsync().AsTask().WaitAsync(Patience.Token);
         await Task.WhenAll([running, .. runs]).WaitAsync(Patience.Token);
         dropped = true;
-        var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]);
+        var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]) { Attached = attached };
         return await next.StartAsync(machine, runtimeLease: runtimeLease).WaitAsync(Patience.Token);
     }
 

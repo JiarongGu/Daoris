@@ -632,7 +632,8 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
 - **Bus tests** cover permissions, outcomes and recovery. They distinguish an act cut off on restart
   from an open helper and restart on either side of the child's close. They also exercise nested
   closure, a held consumer open, direct work for a helper alongside role work, both question routes with different leases,
-  withdrawals, returns to the queue, reissue of open questions after restart and failed parking closes.
+  withdrawal in the admission queue and during work, a role request racing a parked reader's stop,
+  reissue to a serving taker after restart, parking after each unsuccessful turn end and failed parking closes.
   Compaction runs cover both seed formats, a smaller cast, the original and replacement
   marks, lost and stalled summaries, stop and expiry during the summary turn.
 - **One contract suite** that every driver passes, first the scripted one, then each real codec on recorded output.

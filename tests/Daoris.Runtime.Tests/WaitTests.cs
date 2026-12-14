@@ -167,9 +167,30 @@ public sealed class WaitTests
     {
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await rig.Call(Interrupt, id);
-        var timer = Assert.Single(rig.Record(), Rig.Written("runtime.park@1", id).Invoke);
-        rig.Clock.Now = timer.Message.Due!.Value;
+        rig.Clock.Now += rig.Park;
         await rig.Until(Rig.Written(RunClosed, id));
+    }
+
+    [Theory]
+    [InlineData("limited")]
+    [InlineData("overflow")]
+    [InlineData("providerFailed")]
+    [InlineData("interrupted")]
+    public async Task Every_unsuccessful_turn_end_parks_the_idle_run_before_a_later_reset(string reason)
+    {
+        var driver = Held();
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build");
+        await Ran(rig, id, 1);
+        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1])["consumer"]!.GetValue<long>();
+        if (reason == "interrupted") await rig.Call(Interrupt, id);
+        else driver.Current.Report(new Report.TurnEnded(reason));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Call(Interrupt, id);
+        rig.Clock.Now += rig.Park;
+        await rig.Window.SendAdmittedAsync(new Message(Reset, id) { About = consumer, Body = "ready" });
+        await Ran(rig, id, 2);
+        Assert.Equal(2, driver.Starts.Count);
     }
 
     [Theory]
@@ -202,6 +223,24 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_serving_taker_recovers_with_the_reissued_question_instead_of_a_continue()
+    {
+        var (first, second) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings, null, first, second);
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await Ran(rig, target, 1);
+        second.Current.Report(new Report.TurnEnded("yielded"));
+        var (id, _) = await rig.Start("build");
+        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease);
+        await Ran(rig, target, 2);
+        await using var again = await rig.Restart();
+        await Ran(again, target, 3);
+        Assert.Equal("what changed?", second.Turns.Last().Input.Text);
+        second.Current.Report(new Report.TurnEnded("yielded"));
+        Assert.Equal(q, (await again.Until(Rig.Written(Answered, id)))[^1].Message.Re);
+    }
+
+    [Fact]
     public async Task Stopping_the_asker_interrupts_the_turn_before_a_resumed_question_is_taken_again()
     {
         var (first, second) = (Held(), Held("second"));
@@ -219,6 +258,31 @@ public sealed class WaitTests
         var prior = rig.Record().Last(m => m.Seq < next.Seq && Rig.Written(TurnEnded, target)(m));
         Assert.Equal("interrupted", Rig.Body(prior)["reason"]!.GetValue<string>());
         Assert.Equal([q, q], rig.Record().Where(m => m.Message.Kind == Role).Select(m => m.Message.Re!.Value));
+    }
+
+    [Fact]
+    public async Task Withdrawing_a_direct_question_in_the_admission_queue_keeps_only_the_other_input()
+    {
+        var second = new Scripted("second", handsBack: false);
+        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), Held(), second);
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await Park(rig, target);
+        var (busy, _) = await rig.Start("busy");
+        await Ran(rig, busy, 1);
+        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, target)))[^1])["consumer"]!.GetValue<long>();
+        using var withdraw = new CancellationTokenSource();
+        var ask = rig.Window.CallAsync(new Message(Direct, target)
+        {
+            About = consumer, Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = "discard",
+        }, cancel: withdraw.Token);
+        var queued = (await rig.Until(Rig.Became(target, SessionState.Queued)))[^1];
+        await rig.Call(Say, target, "keep");
+        withdraw.Cancel();
+        await ask.WaitAsync(Patience.Token);
+        await rig.Until(m => m.Seq > queued.Seq && Rig.Became(target, SessionState.WaitingOnPerson)(m));
+        await rig.Call(Stop, busy);
+        await Ran(rig, target, 2);
+        Assert.Equal("keep", second.Turns.ElementAt(1).Input.Text);
     }
 
     [Theory]
@@ -256,6 +320,29 @@ public sealed class WaitTests
         }
         Assert.DoesNotContain(rig.Record(), Rig.Became(target, SessionState.Queued).Invoke);
         Assert.Single(second.Turns);
+    }
+
+    [Fact]
+    public async Task A_role_request_racing_a_parked_readers_stop_is_still_available_after_stop()
+    {
+        await using var rig = await Rig.Open(Settings, drivers: new Scripted("second", handsBack: false));
+        var (target, _) = await rig.Start("review", role: "reviewer");
+        await Park(rig, target);
+        using var resume = new ManualResetEventSlim();
+        await using var again = await rig.Restart(attached: _ => resume.Wait(Patience.Token));
+        var stop = again.Call(Stop, target);
+        Task<Answer> work;
+        try
+        {
+            await again.Call(Context, target);
+            work = again.Call(Role, "reviewer", "check");
+            await again.Until(m => m.Message.Kind == Role);
+        }
+        finally { resume.Set(); }
+        Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
+        await again.Call(Resume, target);
+        Assert.Equal(WorkAnswer, (await work).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await again.Call(Stop, target)).Reply?.Message.Kind);
     }
 
     [Fact]
