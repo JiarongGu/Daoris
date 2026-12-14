@@ -471,7 +471,14 @@ public sealed partial class RuntimeService
                 catch (OperationCanceledException) when (opening.IsCancellationRequested) { break; }
         }
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
-        var given = await attempt.Given.ForRunAsync(asked, ExplainCast(Table()[id], opening)).ConfigureAwait(false);
+        var session = Table()[id];
+        var given = attempt.Given;
+        if (session.Selected is { } selected)
+        {
+            var choice = await ExplainAsync(session, selected.Cast, session.Moving?.Except ?? [], opening).ConfigureAwait(false);
+            given = given with { Cast = choice.Cast, Env = choice.Env, Pinned = selected.Pinned, Refusal = choice.Refusal };
+        }
+        else given = await given.ForRunAsync(asked, ExplainCast(session, opening)).ConfigureAwait(false);
         if (given.Refusal is { } why) return (null, null, why);
         var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
         var answer = await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
@@ -509,8 +516,9 @@ public sealed partial class RuntimeService
         else
         {
             var except = session.Moving?.Except ?? await ExclusionsAsync(session, life.Token).ConfigureAwait(false);
-            var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, p.Asked,
-                except, reuse?.Consumer, session.Parent is not null).ConfigureAwait(false);
+            var selected = session.Selected;
+            var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
+                except, reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
             {
                 if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
@@ -590,13 +598,14 @@ public sealed partial class RuntimeService
 
     /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>
     Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default, Cast? cast = null,
-        IEnumerable<string>? except = null, long? reuse = null, bool helper = false)
+        IEnumerable<string>? except = null, long? reuse = null, bool helper = false, bool automatic = false)
     {
         var attrs = Attrs.None.With("session", id).With("attempt", attempt);
         foreach (var (name, value) in (ReadOnlySpan<(string, string?)>)[("role", role), ("workspace", place?.Workspace), ("repository", place?.Repository),
             ("room", place?.Room), ("provider", cast?.Provider), ("model", cast?.Model), ("effort", cast?.Effort), ("account", cast?.Account)])
             if (value is not null) attrs = attrs.With(name, value);
         if (except is not null) attrs = attrs.With("except", Value.List(except));
+        if (automatic) attrs = attrs.With("selection", "automatic");
         if (reuse is { } consumer) attrs = attrs.With("reuse", consumer).With("kind", helper ? "helper" : "agent");
         return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + leases.Runtime, Attrs = attrs }, cancel: stopped);
     }

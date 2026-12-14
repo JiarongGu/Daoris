@@ -39,6 +39,8 @@ public sealed record Session(string Id)
     public Limit? Limit => Reported ?? LastLimit;
     public SessionFact.Waiting? Wait { get; init; }
     internal SessionFact.Moved? Moving { get; init; }
+    internal (Cast Cast, bool Pinned)? Selected => Moving is { } move ? (move.To, move.Pinned)
+        : Wait is not null && Runs.LastOrDefault(r => r.Summary is null) is { } work ? (work.Cast, work.Pinned) : null;
     Limit? Reported { get; init; }
     Limit? LastLimit { get; init; }
     bool Probing { get; init; }

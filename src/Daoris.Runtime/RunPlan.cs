@@ -43,7 +43,7 @@ public abstract record RunPlan
         if (Excess(window, input, limit) is { } why) return new Failure(why);
 
         var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill)
-            { Summary = summary, Next = summary is null ? input?.N : null };
+            { Summary = summary, Next = summary is null ? input?.N : null, Pinned = given.Pinned };
         var start = new RunStart(session.Id, opened.Run, cast, given.Harness, RunDoor.Offered(given), [], null, null, folder, given.Env);
         if (summary is null && card.Resumes && session.Resume is { Mark: { } mark } last && last.Cast == cast
             && window.PrefixLength(session.Covered) is { } skip)

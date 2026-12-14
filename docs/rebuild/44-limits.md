@@ -123,7 +123,10 @@ An immediate move commits `session.moved { from, to, why }` with the limited end
 change, the starting state and one `continue` entry. The reason is `account` or `agent`.
 The move keeps the pin status and exclusions for prepare. Close the run before preparing
 attempt n+1. The work run opens cold from the same entries. A restart between these steps
-uses the recorded destination and pending input, without choosing or moving again.
+uses the recorded destination and pending input, without choosing or moving again. Recovery
+of a wait keeps its work cast until the wake. For either prepare, `selection=automatic` on
+a named account distinguishes a recorded automatic choice from a person's pin. A reorder
+cannot redirect a committed move. A disabled or missing account still fails prepare.
 
 The next attempt keeps the session's live consumer. Configuration re-stamps `provider` and
 `account` with the same attribute replacement it uses on reload. Releasing the consumer would

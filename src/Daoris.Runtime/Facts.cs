@@ -32,6 +32,7 @@ public abstract record SessionFact(string Session)
     {
         public ImmutableArray<EntrySpan> Sent { get; init; } = Window;
         public bool Seeded { get; init; }
+        public bool Pinned { get; init; }
         public string? Tree { get; init; }
         public int? Next { get; init; }
         public Pressure? Summary { get; init; }
