@@ -125,6 +125,50 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task A_stalled_summary_open_releases_its_place_for_the_original_input()
+    {
+        var driver = Held();
+        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recap = new Scripted("recap", launch: new TaskCompletionSource().Task, opened: (_, _) => opening.SetResult());
+        var budget = Budget with { CompactionCast = new("recap"), Retain = 1 };
+        await using var rig = await Rig.Open(budget, driver, recap);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old", 380));
+        await Queue(rig, id, driver, "second");
+        var input = new string('z', 100);
+        var say = await rig.Call(Say, id, input);
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        await opening.Task.WaitAsync(Patience.Token);
+        await rig.Advance(budget.SummaryTimeout);
+        await Next(rig, id, say.Reply!.Seq);
+        Assert.True(recap.Opening.IsCancellationRequested);
+        Assert.Equal(input, driver.Turns.Last().Input.Text);
+    }
+
+    [Fact]
+    public async Task A_question_withdrawn_during_compaction_never_reaches_the_next_work_turn()
+    {
+        var driver = Held();
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Report(new Report.Text("old", 380));
+        await Queue(rig, id, driver, "second");
+        await Queue(rig, id, driver, "third");
+        driver.Current.Report(new Report.TurnEnded("yielded"));
+        var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var ask = await rig.Window.SendAdmittedAsync(new Message(WorkAsk, id)
+        {
+            About = Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>(),
+            Request = true, Deadline = rig.Clock.Now.AddHours(1), Body = new string('?', 100),
+        });
+        var summary = (await Next(rig, id, ask.Seq))[^1];
+        await rig.Call(Say, id, "keep");
+        await rig.Window.SendAdmittedAsync(new Message(Kinds.Withdraw, id) { Body = JsonSerializer.Serialize(new { seq = ask.Seq }) });
+        await Next(rig, id, summary.Seq);
+        Assert.Equal("keep", driver.Turns.Last().Input.Text);
+    }
+
+    [Fact]
     public async Task Losing_a_summary_replays_the_waiting_input_without_continuing_the_summary_as_work()
     {
         var driver = Held();
