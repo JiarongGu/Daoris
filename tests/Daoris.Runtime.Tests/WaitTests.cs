@@ -309,6 +309,25 @@ public sealed class WaitTests
     }
 
     [Fact]
+    public async Task A_stop_withdraws_a_resume_waiting_for_approval()
+    {
+        var settings = Settings.Replace("\"doors\": {", """ "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" },""")
+            .Replace("\"defaults\": {", """ "defaults": { "doors": { "resume": "ask" },""");
+        await using var rig = await Rig.Open(settings, null, builder, reviewer);
+        var target = await Reviewer(rig);
+        await Ask(rig, rig.Clock.Now + FakeClock.Lease);
+        await Ran(rig, target, 2);
+        await using var again = await rig.Restart();
+        var approval = await again.Asked();
+        Assert.Equal(Kinds.TakeResume, Rig.Body(approval.Message)["kind"]!.GetValue<string>());
+        Assert.Equal(CarriedOut, (await again.Call(Stop, target)).Reply?.Message.Kind);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = approval.Ended.Register(() => ended.TrySetResult());
+        await ended.Task.WaitAsync(Patience.Token);
+        Assert.Equal(2, reviewer.Turns.Count);
+    }
+
+    [Fact]
     public async Task A_refused_resume_drops_the_continuation_and_the_asker_learns_of_expiry_after_one_lease()
     {
         var store = new Rig.Recorded { Deny = Kinds.TakeResume };

@@ -412,7 +412,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     from its recorded entries with `continue` and answers the original request in its
     turn-end unit. The two sessions can rejoin in either order. If the take is gone or
     the gate refuses resume, the answerer drops that input or continuation. A hold left
-    unclaimed interrupts the request at expiry.
+    unclaimed interrupts the request at expiry. While resume waits for approval the life
+    still reads a stop, which cancels the call and frees the reserved place.
   - The runtime reserves places for active sessions first, then for queued sessions in order of
     their original `session.state` sequence. Another opening or a crash during preparation keeps
     that position. Recovery actions precede verbs in each life's inbox. The request loop can

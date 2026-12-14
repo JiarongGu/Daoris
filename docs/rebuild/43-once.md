@@ -143,6 +143,7 @@ identifies the take when two groups hold the same broadcast. Omit it for a direc
 gets the former taker's stored attributes under `msg.previous.*`. Success returns the same position
 and attempt with a fresh receipt, lease and token in `Answer.Resumed`. The consumer can then answer
 the original request. An unclaimed take interrupts at expiry. If the request ends first the hold goes too.
+When the hold goes, the kernel ends any resume still awaiting approval for that take and closes its ask.
 [Configuration](39-configuration.md) requires the sender's session and `msg.previous.session`
 to be present and equal for both permissions. Only configuration can replace a session's attributes.
 The kernel supplies the stored attributes and knows no session.

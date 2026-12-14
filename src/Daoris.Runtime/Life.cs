@@ -30,7 +30,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     RetryRead? paused;
     public Read? Work { get; private set; }
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
-        : Work.Group is null ? WorkTake.Direct : Work.Started ? WorkTake.Resumed : WorkTake.Role;
+        : Work.Started ? WorkTake.Direct : WorkTake.Role;
     ITimer? renewal;
     CancellationTokenRegistration withdrawn;
     public Given? Given { get; set; }
@@ -48,7 +48,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
     public bool Post(object item) => inbox.Writer.TryWrite(item);
 
-    // During a consumer open, notice a stop in the same inbox without overtaking earlier items.
+    // Notice a stop during preparation without overtaking earlier items.
     public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Func<CancellationToken, Task<T>> open)
     {
         static bool Stops(object item) => item is Asked { Verb: Verb.Stop } or Input.ParentEnded;

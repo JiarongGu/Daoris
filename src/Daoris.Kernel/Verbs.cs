@@ -203,7 +203,7 @@ public static partial class Core
     static (long?, string?) Resume(State s, Changes x, long from, long verb, JsonObject body, DateTimeOffset now)
     {
         if (HeldTake(s, body) is not { } held) return (null, "no such take is held for resume");
-        Untake(s, x, held);
+        Untake(s, x, held, now);
         var take = held with { Taker = from, Receipt = ++s.LastTake, Until = now + Lease(s, held.Group) };
         s.Takes = s.Takes.Add(take.Receipt, take);
         x.Taken.Add(take);

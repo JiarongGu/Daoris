@@ -570,7 +570,8 @@ public sealed partial class RuntimeService
         if (p.Work is { } work)
         {
             var resume = new Message(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
-            if ((await agent.CallAsync(resume, cancel: life.Token).ConfigureAwait(false)).Resumed is { } read) Offer(life, read);
+            var (answer, _) = await life.PrepareAsync(ct => agent.CallAsync(resume, cancel: ct)).ConfigureAwait(false);
+            if (answer.Resumed is { } read) Offer(life, read);
         }
         life.Given = given with { Cast = p.Asked ?? given.Cast };
         life.Provider = Provider(life.Given.Cast);

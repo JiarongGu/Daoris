@@ -294,6 +294,21 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void Expiry_of_a_hold_ends_the_pending_resume_and_its_approval()
+    {
+        var b = new Bench();
+        var seq = b.Send(b.Tester, Request(About(b.Tester, "work@1"), b.Now.AddHours(2)) with { Key = "q" }).Seq;
+        b.Take(b.Tester, seq);
+        b.Reopen();
+        var resume = b.Step(new Command.Send(b.Start(), Verb(Kinds.TakeResume, new { seq }), Call: true));
+        Assert.Equal(Verdict.Held, resume.Sent!.Verdict);
+        b.Pass(FakeClock.Lease);
+        Assert.Equal(Kinds.Interrupted, b.All.Closed[seq].Word);
+        Assert.Equal(Kinds.Ended, Assert.Single(b.All.Answers, a => a.Answer.Seq == resume.Sent.Seq).Answer.Word);
+        Assert.Empty(b.Waiting("asks"));
+    }
+
+    [Fact]
     public void Each_group_holds_its_own_start_and_one_unclaimed_lease_interrupts_the_question()
     {
         var b = new Bench();

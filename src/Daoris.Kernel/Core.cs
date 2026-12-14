@@ -196,7 +196,7 @@ public static partial class Core
             || t.Request && s.Requests.GetValueOrDefault(t.Seq) is not { Keyed: true };
         Abandon(s, x, [.. s.Takes.Values.Where(Lost).OrderBy(t => t.Receipt)], "the kernel stopped while it was being carried out", now);
         foreach (var take in s.Takes.Values)
-            if (!take.Recorded || take.Request && !s.Requests.ContainsKey(take.Seq)) Untake(s, x, take);
+            if (!take.Recorded || take.Request && !s.Requests.ContainsKey(take.Seq)) Untake(s, x, take, now);
             else if (s.Live(take.Taker))
             {
                 var held = take with { Until = now + Lease(s, take.Group) };
@@ -294,7 +294,7 @@ public static partial class Core
         if (decision.Outcome == "late" && command is Command.Ack ack)
         {
             var take = s.Takes[ack.Receipt];
-            if (!s.Requests.ContainsKey(take.Seq)) Untake(s, x, take);
+            if (!s.Requests.ContainsKey(take.Seq)) Untake(s, x, take, message.At);
         }
         var m = message.Message;
         if (followsMember && m.Re > s.LastSeq) m = m with { Re = null };
@@ -569,7 +569,7 @@ public static partial class Core
         var (carried, wrong) = Carried(st, open);
         if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         Close(s, x, open.Seq, now, answered: take.Receipt, reply: st);
-        Untake(s, x, take);
+        Untake(s, x, take, now);
         var sent = Fact(x, st.Seq, now, "allowed", Verdict.Admitted);
         if (answer == "refuse")
         {
@@ -687,7 +687,7 @@ public static partial class Core
             if (going?.Any(t => t.Receipt == take.Receipt) == true) continue;
             if (s.Live(take.Taker))
                 Fact(x, Record(s, x, null, new Message(Kinds.Ended, r.Subject) { About = take.Taker, Re = seq }, now).Seq, now, "allowed", Verdict.Admitted);
-            else Untake(s, x, take);
+            else Untake(s, x, take, now);
         }
         Tell(s, x, new Answer(seq, reply, reply is null ? word : null, null, null), r.Maker, r.Subject, now, recordEnding: true);
     }
@@ -810,7 +810,7 @@ public static partial class Core
         if (answer is null)
         {
             if (open is not null) return new Sent(take.Seq, Verdict.Denied, "acknowledging an open request requires its answer");
-            Untake(s, x, take);
+            Untake(s, x, take, now);
             return new Sent(take.Seq, Verdict.Admitted);
         }
         if (!take.Request) return new Sent(take.Seq, Verdict.Denied, "only a request is answered");
@@ -820,12 +820,12 @@ public static partial class Core
         if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         if (open is null)
         {
-            Untake(s, x, take);
+            Untake(s, x, take, now);
             return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
         }
         if (open.Holds is not null) return Answer(s, x, st, open, take, now);
         Close(s, x, open.Seq, now, answered: take.Receipt, reply: st);
-        Untake(s, x, take);
+        Untake(s, x, take, now);
         Fact(x, open.Seq, now, "finished", Verdict.Admitted);
         return new Sent(st.Seq, Verdict.Admitted);
     }
@@ -843,7 +843,7 @@ public static partial class Core
 
     static void ReturnTake(State s, Changes x, Take take, DateTimeOffset at, DateTimeOffset now)
     {
-        Untake(s, x, take);
+        Untake(s, x, take, now);
         x.GivenBack.Add(take.Receipt);
         var request = s.Requests.GetValueOrDefault(take.Seq);
         if (take.Request && request is null) return;
@@ -864,8 +864,15 @@ public static partial class Core
     }
 
     /// <summary>A take ends (acknowledged, given back or abandoned): it holds its place in its group's limit no more.</summary>
-    static void Untake(State s, Changes x, Take take)
+    static void Untake(State s, Changes x, Take take, DateTimeOffset now)
     {
+        if (!s.Live(take.Taker))
+            foreach (var resume in s.Held.Values.Where(w => w.Message.Kind == Kinds.TakeResume
+                && Body(w.Message) is { } body && HeldTake(s, body) == take).OrderBy(w => w.Seq))
+            {
+                Drop(s, x, resume, "cancelled", now, "the take is no longer held");
+                Notify(s, x, Kinds.Ended, resume, now);
+            }
         s.Takes = s.Takes.Remove(take.Receipt);
         x.Untaken.Add(take);
     }
@@ -899,7 +906,7 @@ public static partial class Core
                 Fact(x, take.Seq, now, "interrupted", Verdict.Denied, reason: take.Group is { } g ? $"its take in group {g}: {reason}" : reason);
                 Announce(s, x, take.Seq, take.Group, now);
             }
-            Untake(s, x, take);
+            Untake(s, x, take, now);
         }
     }
 

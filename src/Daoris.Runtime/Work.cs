@@ -2,7 +2,7 @@ using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
 
-public enum WorkTake { None, Direct, Role, Lost, Resumed }
+public enum WorkTake { None, Direct, Role, Lost }
 
 public static partial class Machine
 {
