@@ -202,9 +202,13 @@ when known and the last 16 lines of stdout and stderr together. The same lock de
 timeout and cancellation. Cancellation that wins before `Ready` reports nothing. Once `Ready`
 wins, `Open` hands over the run and the sink gets one `RunEnded` even if opening was cancelled.
 `RunMachine.EndedAsync` gets the code from `proc.ended@1` for this tree. The runtime records
-`RunEnded.Exit` in `run.closed`. On restart the old consumer is gone. The runtime itself asks
-Hal to kill the resident tree named in `run.opened` and waits for success or `NotFound` before
-writing `run.closed` with reason `lost` (note 41).
+`RunEnded.Exit` in `run.closed`.
+
+On restart the runtime writes `run.closed` with reason `lost` for a resident run without calling Hal
+(note 41). The old Hal [drains its table](38-hal-service.md#6-groups-and-programs) on stop and
+disposes every tree. If Daoris dies, Windows ends the tree through its
+[kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172). The new Hal has no
+entry for the tree named in `run.opened`.
 
 ## The window and its mark
 A cold run gets the plain rendering of note 41. Put the rendering and a blank line before the first
@@ -332,7 +336,8 @@ and cancellation before Ready. The suite omits restricted execution on a full-on
 as the program in the runtime rig's `FakeProcesses`. Settings choose Claude alongside the scripted
 driver. The recorded handshake and tool listing exercise stdin and stdout through Hal. A diagnostic
 and exit 17 exercise stderr and the exit event. A retry yields and stays resident. After restart
-Hal no longer holds either tree, so it answers `NotFound` for the second. A second restart sends no kill.
+the original `FakeProcesses` has no live tree. Recovery records the retry as `lost` exactly once
+across two restarts. Neither restart sends a kill.
 
 ### One turn from the desktop
 The person's check waits for an account with quota (the current one is limited until 2026-12-19)
@@ -491,8 +496,9 @@ Each lands alone.
    Review each scrubbed recording and its report before keeping it and correcting the codec by it.
 5. **6e. Acts.** Prove the holds and the doors class by class. Check every tool in a class before
    claiming the whole class waits.
-6. **6f. Through Hal.** Built 2026-12-14. A configured session runs through the Hal service, keeps
-   the program's exit and ends a lost tree on recovery. The person's [one-turn desktop check](#one-turn-from-the-desktop)
+6. **6f. Through Hal.** Built 2026-12-14. A configured session runs through the Hal service and keeps
+   the program's exit. Hal ends its trees. Recovery records `lost` without sending a kill.
+   The person's [one-turn desktop check](#one-turn-from-the-desktop)
    waits for an account with quota.
 7. **6g. The remaining recordings.** Outstanding seed recall, resume and interrupt cases,
    compaction and malformed input.

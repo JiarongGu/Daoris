@@ -126,12 +126,12 @@ slices.
   turn running closes the session at once with its result, even during back-off.
 - **Daoris restarts mid-act.** The runtime folds its kinds from the record's start through the position at open (E3).
   - Every consumer lived one kernel run (D26), so no session holds one now. The kernel ended their requests.
-  - For each resident session whose last `run.opened` names a tree, the runtime sends `proc.kill@1` as itself
-    and waits for Hal's reply under `Policy.Ending`. Hal's `NotFound` means the tree is already gone.
-    After a restart Hal holds no old trees and never reuses a start's sequence number (note 38).
-    Any other fault stops the runtime from opening and leaves this run for the next recovery.
-  - The runtime writes `run.closed` with reason `lost` for each resident session, including one without a tree.
+  - The runtime writes `run.closed` with reason `lost` for each resident session without calling Hal.
     Any running turn first gets the same partial entry and `turn.ended` cut as on a provider death, even during a stop.
+    A tree named in `run.opened` cannot outlive the Hal that started it. On stop the service
+    [drains its table](38-hal-service.md#6-groups-and-programs) and disposes every tree. On a crash
+    Windows closes the last handle on the [kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172).
+    The new Hal starts with an empty table.
   - The runtime cuts off open intents, including a door's and one left after a run closed, except for
     `helper.start` whose child supplies its outcome. It never publishes one again. All sessions' cut-offs
     are written before any run reopens.
@@ -298,8 +298,8 @@ its session's.
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the door's service takes; the window watches |
 | `work.ask` (a request) | the session's consumer | a role's queue, or one session |
 
-The runtime asks for configuration's prepare and release, its write lease on the folder for large results,
-the end of lost trees and kernel timers. It watches configuration's changes and the kernel's interruptions.
+The runtime asks for configuration's prepare and release, its write lease on the folder for large results
+and kernel timers. It watches configuration's changes and the kernel's interruptions.
 Drivers make program and file requests as the session. Configuration reads `gate.ask` and the window reads
 `config.ask@1`. The gate decides whether a session may publish each `act.*`, `work.ask` and Hal request,
 and take from each queue. The runtime adds no judgement of its own.
@@ -562,7 +562,8 @@ or speak out of form. The same rig takes a real driver with a recorded program i
 6. **Claude Code over stream-json** (layer 4, design 63, D28, `42-claude-driver.md`). Prove the interface in
    full mode with recorded output. **6a built 2026-12-14.** The interface above and the shared
    `DriverContract` run with the scripted driver. **6f built 2026-12-14.** The configured driver runs through
-   Hal and recovery ends a lost run's tree. Note 42 tracks the recordings and the pending desktop check.
+   Hal, which owns the tree until it ends. Recovery records the lost run without sending a kill.
+   Note 42 tracks the recordings and the pending desktop check.
    Codex over app-server comes second.
 7. **Questions, queues and waits:** `ask`, taking between turns, parking and waking.
 8. **Helpers and the tree.**

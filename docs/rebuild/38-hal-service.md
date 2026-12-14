@@ -211,7 +211,7 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   opened or started it, safe under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the wait for its exit. A tree leaves at its end, its event
   sent; a group at its end; a lease or a watch once its end has released it, or as a sweep (a consumer's end, the stop) takes it
   out, the sweep then awaiting that same release, so the stop still returns only after each release.
-- **Each end reaches the programs.**
+- **Each end reaches the programs.** A tree never outlives the Hal that started it.
   - A consumer ends: the kernel broadcasts `kernel.consumer.ended` (attribute `consumer`), which Hal's own group
     `hal.ends` reads, apart from its acts, so an end never waits behind them. The service's reader handles such a
     broadcast itself once it takes it, waiting on no act (only a message with no sender, of that kind, carrying
@@ -230,7 +230,8 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     cancelled, and a start whose request ended has its answer refused and its streams dropped by the kernel.
   - Daoris stops: once its reads end, the service waits for its acts, then drains its table, disposing all in it once,
     nested groups and trees included (so a tree in a group is disposed, not only killed by its group), and tells no
-    end.
+    end. If Daoris dies before the drain, Windows closes its last handle on each tree's
+    [kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172) (note 37).
 - **The platform** gains a group's ask to stop (`IGroup.RequestStop`, over the trees `Group` already holds); a start
   gains no cancel token. Orca stops politely, then kills at graces it fixes; here the grace is the caller's (D23): the
   service decides no time and holds no number (its clock only renews its takes, section 5), stopping is `proc.stop@1`,

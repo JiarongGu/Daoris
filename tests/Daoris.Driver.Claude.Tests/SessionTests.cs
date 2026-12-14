@@ -85,33 +85,33 @@ public sealed class SessionTests
     }
 
     [Fact]
-    public async Task Recovery_ends_only_the_resident_tree_before_lost()
+    public async Task Hal_ends_the_resident_tree_and_recovery_records_lost_without_a_kill()
     {
         await using var rig = await Open();
         var id = await ThroughRetry(rig);
-        var tree = Rig.Body(rig.Record().Last(Rig.Written(RunOpened, id)))["tree"]!.GetValue<string>();
+        var resident = Rig.Body(rig.Record().Last(Rig.Written(RunOpened, id)));
+        Assert.Equal(1, rig.Processes.Alive);
 
         await using var again = await rig.Restart(new Scripted(Rig.Provider));
+
+        Assert.Equal(0, rig.Processes.Alive);
         var record = again.Record();
-        var lost = record.Last(Rig.Written(RunClosed, id));
-        Assert.Equal("lost", Rig.Body(lost)["reason"]!.GetValue<string>());
-        var kill = Assert.Single(record, m => m.Message.Kind == HalProtocol.KillTree);
-        Assert.Equal(again.Runtime, kill.From);
-        Assert.Equal(Value.Of(tree), kill.Message.Attrs[HalProtocol.AttrNames.Tree]);
-        var reply = record.Single(m => m.Message.Re == kill.Seq && m.Message.Kind == HalProtocol.Fault);
-        Assert.Equal(Value.Of(nameof(Fault.NotFound)), reply.Message.Attrs[HalProtocol.AttrNames.Fault]);
-        Assert.True(reply.Seq < lost.Seq);
+        var closed = Rig.Body(record.Last(Rig.Written(RunClosed, id)));
+        Assert.Equal(resident["run"]!.GetValue<int>(), closed["run"]!.GetValue<int>());
+        Assert.Equal("lost", closed["reason"]!.GetValue<string>());
+        Assert.DoesNotContain(record, m => m.Message.Kind == HalProtocol.KillTree);
     }
 
     [Fact]
-    public async Task A_second_restart_does_not_repeat_the_close_or_kill()
+    public async Task A_second_restart_leaves_the_lost_run_alone()
     {
         await using var rig = await Open();
         var id = await ThroughRetry(rig);
         await using var again = await rig.Restart(new Scripted(Rig.Provider));
 
         await using var twice = await again.Restart(new Scripted(Rig.Provider));
-        Assert.Single(twice.Record().Where(Rig.Written(RunClosed, id)), m => Rig.Body(m)["reason"]!.GetValue<string>() == "lost");
-        Assert.Single(twice.Record(), m => m.Message.Kind == HalProtocol.KillTree);
+        var record = twice.Record();
+        Assert.Single(record.Where(Rig.Written(RunClosed, id)), m => Rig.Body(m)["reason"]!.GetValue<string>() == "lost");
+        Assert.DoesNotContain(record, m => m.Message.Kind == HalProtocol.KillTree);
     }
 }

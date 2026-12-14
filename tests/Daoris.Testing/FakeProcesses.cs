@@ -15,7 +15,13 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
 {
     readonly Dictionary<string, FakeProgram> programs = [];
     readonly object accounting = new();   // every meter's counts and caps, changed one step at a time
+    readonly Meter all = new();
     int lastId = 1000;
+
+    public int Alive
+    {
+        get { lock (accounting) return all.Reading().Processes; }
+    }
 
     public void Register(string name, FakeProgram program)
     {
@@ -39,7 +45,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
                 full.Tell(CapKind.Processes);
                 return new StartResult.NotStarted(StartFailure.AtCap, "the group holds as many programs as its cap allows");
             }
-        return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, around, accounting));
+        return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, around, this));
     }
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment { get; set; } = new Dictionary<string, string>();
@@ -131,7 +137,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         readonly CancellationTokenSource killed = new();
         readonly List<Action> handlers = [];   // the program's own, for the signal it took
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        readonly Meter[] meters;   // its own, then each group's around it
+        readonly Meter[] meters;   // its own, the groups around it and the machine's
         readonly object accounting;
         readonly object gate = new();   // the ask, a kill and the end, one at a time
         enum End { None, Killed, Itself, BySignal }
@@ -141,10 +147,10 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         long committed;
         Usage? last;
 
-        public FakeTree(int id, FakeProgram program, StartSpec spec, IReadOnlyList<Meter> around, object accounting)
+        public FakeTree(int id, FakeProgram program, StartSpec spec, IReadOnlyList<Meter> around, FakeProcesses processes)
         {
-            (Id, this.accounting) = (id, accounting);
-            meters = [new Meter(), .. around];
+            (Id, accounting) = (id, processes.accounting);
+            meters = [new Meter(), .. around, processes.all];
             Use(0, TimeSpan.Zero, 1);
             Input = new InputStream(input.Writer, exited.Task);
             Output = output.Reader.AsStream();
