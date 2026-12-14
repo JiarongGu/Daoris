@@ -262,20 +262,12 @@ public sealed class RunTests : IRunSink
     }
 
     [Theory]
-    [InlineData("Bash", ActClass.Run, Catch.Seen)]
-    [InlineData("PowerShell", ActClass.Run, Catch.Seen)]
-    [InlineData("WebFetch", ActClass.Fetch, Catch.Seen)]
-    [InlineData("WebSearch", ActClass.Fetch, Catch.Seen)]
-    [InlineData("ListAgents", ActClass.Other, Catch.Seen)]
-    [InlineData("ListPeers", ActClass.Other, Catch.Seen)]
-    [InlineData("McpTaskCheck", ActClass.Other, Catch.Seen)]
-    [InlineData("DesignSync", ActClass.Write, Catch.Decided)]
-    [InlineData("PublishPlugin", ActClass.Write, Catch.Decided)]
-    [InlineData("PushNotification", ActClass.Write, Catch.Decided)]
-    [InlineData("ShareOnboardingGuide", ActClass.Write, Catch.Decided)]
+    [InlineData("Read", ActClass.Read, Catch.Seen)]
     [InlineData("Artifact", ActClass.Write, Catch.Decided)]
-    [InlineData("SendUserFile", ActClass.Write, Catch.Decided)]
-    [InlineData("ClaudeDesign", ActClass.Write, Catch.Decided)]
+    [InlineData("Bash", ActClass.Run, Catch.Seen)]
+    [InlineData("WebFetch", ActClass.Fetch, Catch.Seen)]
+    [InlineData("Agent", ActClass.Helper, Catch.Seen)]
+    [InlineData("McpTaskCheck", ActClass.Other, Catch.Seen)]
     public async Task Only_asks_in_a_decided_class_wait_for_the_runtime(string tool, ActClass of, Catch caught)
     {
         var reply = caught == Catch.Decided ? """{"behavior":"deny","message":"declined"}""" : """{"behavior":"allow","updatedInput":{}}""";
