@@ -149,7 +149,7 @@ sealed class Findings
         Frame? Answer(Frame? request) => request == null ? null : rows.FirstOrDefault(f => f.RepliesTo(request));
         if (n == 6)
         {
-            Check(matches && act!.Input == "violet", "resume recalled cold seed from the mark with suffix alone");
+            Check(matches, "resume recalled cold seed from the mark with suffix alone");
             var call = output.FirstOrDefault(f => f.Request?["message"]?["method"]?.ToString() == "tools/call");
             var answer = Answer(call);
             var answered = matches && call?.Request?["message"]?["params"]?["_meta"]?["claudecode/toolUseId"]?.ToString() == id

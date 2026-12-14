@@ -316,7 +316,8 @@ Seven prompts do one job each. The cold seed gives a word. Allow Write, refuse W
 an echo to a file, refuse an echo to a different file, then Read the allowed command's file.
 Use Bash, or PowerShell when only it is offered. The refusal asks the agent to quote the reason
 without giving it the sentence. Resume the same mark and ask for the remembered word through
-`hand_back`. Return a receipt to repeat. Interrupt the last prompt on the first evidence it ran.
+`hand_back`. Return the receipt to repeat only for `violet`. Refuse any other result.
+Interrupt the last prompt on the first evidence it ran.
 The seven are runtime inputs. A tool round can take more than one model request.
 
 Observe stdin at the driver's write and both output streams at its line reader. Match the driver's

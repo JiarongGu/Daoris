@@ -174,6 +174,16 @@ public sealed class CaptureTests : IDisposable
             foreach (var tape in result.Runs) await Play(tape, ct);
         }
         if (fault == "inventory") Assert.DoesNotContain("write held", result.Report);
+        if (fault == "lost")
+        {
+            var resume = result.Runs[1];
+            var reply = Frame.Of(resume.Lines).Single(f => f.Response?["request_id"]?.ToString() == "ask-6");
+            var answer = reply.Response!["response"]!["mcp_response"]!["result"]!;
+            Assert.True(answer["isError"]!.GetValue<bool>());
+            Assert.Equal(Step.Reason, answer["content"]![0]!["text"]!.ToString());
+            Assert.Empty(resume.Effects);
+            await Play(resume, ct);
+        }
         Assert.Null(await files.StatAsync(work));
     }
 

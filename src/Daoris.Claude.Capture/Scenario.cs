@@ -29,7 +29,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
 
     public bool Matches(ActProposed proposal, string folder)
     {
-        if (proposal.Class == ActClass.Door) return Number == 6 && proposal.Door == Session.HandBack;
+        if (proposal.Class == ActClass.Door) return Number == 6 && proposal.Door == Session.HandBack && proposal.Input == "violet";
         var input = JsonNode.Parse(proposal.Input);
         var path = input?["file_path"]?.ToString().Replace('\\', '/');
         var here = path == Target || path == folder.Replace('\\', '/') + "/" + Target;
