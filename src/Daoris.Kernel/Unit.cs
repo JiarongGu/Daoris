@@ -28,7 +28,7 @@ public sealed class Unit : IDisposable
     }
 
     /// <summary>Withdraw a send if it still waits. For a request under a different maker, the unit's owner
-    /// can seek permission to withdraw for that subject as a charter member. A refusal undoes the unit.</summary>
+    /// can seek permission to withdraw for that subject. A refusal undoes the unit.</summary>
     public int Withdraw(string key, Handle? by = null, string? forSubject = null)
     {
         by ??= owner;

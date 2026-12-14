@@ -239,8 +239,7 @@ public sealed class GroupTests
             }
             var told = changes.Messages.Select(m => m.Message).Where(m => m.Kind is Kinds.Interrupted or Kinds.Ended).ToList();
             Assert.Equal([own, shared], told.Where(m => m.About == a).Select(m => m.Re!.Value).Order());   // its maker told of each request
-            Assert.Equal([$"{own} ", $"{shared} auditors", $"{shared} reviewers", $"{task} reviewers"],
-                told.Where(m => m.About is null).Select(m => $"{m.Re} {(m.Attrs["group"] as Value.Text)?.V}").Order());   // each take announced, for policy
+            Assert.DoesNotContain(told, m => m.About is null);
             Assert.DoesNotContain(told, m => m.Kind == Kinds.Ended);   // its takes went together: no taker is told another's end
             Assert.Equal(["interrupted", "interrupted", "interrupted"], new[] { own, shared, task }.Select(b.Outcome));
             Assert.Contains("reviewers", b.All.Decisions.Last(d => d.Seq == task).Error!);   // what is no request names its group
@@ -349,7 +348,6 @@ public sealed class GroupTests
         Assert.Equal(Verdict.Admitted, b.Send(b.Tester, Verb("kernel.take.resume", new { group = "b", seq })).Verdict);
         b.Pass(lease / 2);
         Assert.Equal(seq, b.Told(b.Tester, Kinds.Interrupted).Single().Message.Re);
-        Assert.Equal(Value.Of("a"), b.All.Messages.Single(m => m.Message is { Kind: Kinds.Interrupted, About: null }).Message.Attrs["group"]);
         Assert.Equal("b", Assert.Single(b.S.Takes.Values).Group);
     }
 

@@ -192,26 +192,6 @@ public static partial class Core
         return (null, null);
     }
 
-    static Take? HeldTake(State s, JsonObject body)
-    {
-        if (Number(body, "seq") is not { } seq) return null;
-        var group = Text(body, "group");
-        if (body["group"] is not null && group is null) return null;
-        return s.Takes.Values.FirstOrDefault(t => t.Seq == seq && t.Group == group && !s.Live(t.Taker));
-    }
-
-    static (long?, string?) Resume(State s, Changes x, long from, long verb, JsonObject body, DateTimeOffset now)
-    {
-        if (HeldTake(s, body) is not { } held) return (null, "no such take is held for resume");
-        Untake(s, x, held, now);
-        if (held.Group is null) Keep(s, x, s.Requests[held.Seq] with { About = from });
-        var take = held with { Taker = from, Receipt = ++s.LastTake, Until = now + Lease(s, held.Group) };
-        s.Takes = s.Takes.Add(take.Receipt, take);
-        x.Taken.Add(take);
-        x.Resumed.Add(verb, take);
-        return (take.Receipt, null);
-    }
-
     /// <summary>A sender withdraws what it left waiting (a request it asked, taken or not, a message held by its ask, a timer) and is told it ended, which ends
     /// a call on it.</summary>
     static (long?, string?) Withdraw(State s, Changes x, long from, JsonObject b, DateTimeOffset now)

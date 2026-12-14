@@ -68,8 +68,7 @@ public static class Kinds
     /// `answer` attribute is `refuse`, `once` or `always`.</summary>
     public const string Ask = "gate.ask", Released = "kernel.released", Refused = "kernel.refused", TimedOut = "kernel.timed_out",
         Ended = "kernel.ended";
-    /// <summary>A take ended interrupted, its taker gone: the kernel's word about a request's maker, and its broadcast (`re` the message, `group` the group it
-    /// was taken from) for whoever puts the work on the bus again.</summary>
+    /// <summary>The kernel's word to the maker of a request interrupted by loss of its taker.</summary>
     public const string Interrupted = "kernel.interrupted";
     /// <summary>The kernel's broadcast, the first thing each open writes: where a run began.</summary>
     public const string Opened = "kernel.opened";

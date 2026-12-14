@@ -66,7 +66,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - resume a held take by group and sequence, or withdraw what a sender left waiting.
 - **Waiting** (`Core.cs`): a request ends once: by a taker's answer, by its maker's withdrawal (`kernel.withdraw`), with
   its maker or the consumer it is about (with the exceptions at open above), `unread` at once where no taking group reads it, at its deadline if untaken,
-  or interrupted when a started take is lost. An interruption records `kernel.interrupted` and tells a live maker.
+  or interrupted when a started take is lost. An interruption records the decision and tells a live maker.
   A deadline is a take-by time (D26). Any take stops it, even before work starts. A give-back restores it
   once no take holds the request (two taking groups may each hold one). A request that ends is in no
   reading any more, taken or not. A taken request that ends
@@ -90,7 +90,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   its maker told so, whatever reaches it (its release, its withdrawal, a read), and one whose timer a late step fires
   times out in that same step, before any group could take it. The kernel's notices (`kernel.refused`, `timed_out`,
   `ended`, `interrupted`, `released`) are about one consumer, the maker, and for `kernel.ended` the taker as well, and
-  are written only while it lives; `kernel.interrupted` is also broadcast for each take interrupted (Reading).
+  are written only while it lives.
 - **Reading** (`Core.cs`, `Microkernel.cs`) follows notes 40 and 43 (D26, D29), in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
   (`decisions.pos`). For groups with a stored cursor the open rebuilds the rows after it, beside the takes (`takes`)
@@ -122,8 +122,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   requests for one lease while their work is still open ([note 43](43-once.md#when-work-starts)).
   A permitted `kernel.take.resume` call gets a fresh receipt and token for that work. Its group never reads
   it again. On expiry a request ends interrupted and anything else has a decision saying `interrupted` that names the
-  group in its reason. The kernel gathers takes lost together before ending a request and announces each
-  interrupted take with a `kernel.interrupted` broadcast naming the message in `re` and the group in `group`.
+  group in its reason. The kernel gathers takes lost together before ending a request.
   A request that ended first stays closed. A lapse comes first in a step, so a late start, renewal,
   acknowledgement or give-back finds a stale receipt. A sender may attach a live object such as a stream
   to a message and a taker to an answer (`Attachments.cs`). The object lives in memory only. It goes to

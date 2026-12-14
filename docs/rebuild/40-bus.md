@@ -193,14 +193,13 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   The next consumer can resume the same attempt. Unclaimed work interrupts when the lease expires.
 - **Other losses after start** interrupt the take. Its group never takes the message again. Each other group
   keeps its own reading of a broadcast. A request still ends once, its maker told `kernel.interrupted`
-  if it lives. The kernel appends `kernel.interrupted {re, group}` with no id for each interrupted take.
-  Whoever reads that kind decides whether to put new work on the bus.
+  if it lives.
 - **What is about one consumer** starts at take. Unread messages go with that consumer.
   The open holds a taken direct request with a key for the opener's lease.
 - **Borrowed.** Consumer robustness is a solved problem, and each move is a known one:
   - acknowledge is NATS JetStream's `Ack` and RabbitMQ's `basic.ack`;
   - give back with a time is JetStream's `Nak` with a delay and RabbitMQ's `basic.nack` with requeue;
-  - interruption after start follows JetStream's `Term` and its advisory (`kernel.interrupted`), since an act may
+  - interruption after start follows JetStream's `Term`, since an act may
     already have had effects. Before start the work returns as on RabbitMQ's requeue when a connection drops.
   - the lease is JetStream's `AckWait` with `InProgress`, SQS's visibility timeout and etcd's lease TTL with
     keepalive. Only a take lost before start can be redelivered on a lapse.
@@ -297,7 +296,6 @@ Each leaves the solution building and green, and deletes what it replaces (`AGEN
    included. Its taker renews it. A lapse loses the take.
 5. Groups: kinds, cursors, limits, taking and watching, `gate.ask`, `unread`; `Message.To`, addresses, bind, sinks,
    observers, holders and the fallback go; the Hal service reads through its groups.
-6. A started take whose taker goes ends interrupted and announced, `kernel.interrupted {re, group}`,
-   for policy to put on the bus again. [Note 43, slice 3](43-once.md#when-work-starts) adds the choice
+6. A started take whose taker goes ends interrupted. [Note 43, slice 3](43-once.md#when-work-starts) adds the choice
    to start at commit and return work lost before then. Slice 6 holds starts across an open for one lease.
 7. Later, when a patroller or the window's feed needs it: `kernel.look`.

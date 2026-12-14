@@ -9,6 +9,17 @@ public sealed class CoreTests
     static Message Note(long about, string subject = "task-1") => About(about, "note@1", subject);
 
     [Fact]
+    public void The_gate_can_allow_a_child_to_withdraw_for_a_maker()
+    {
+        var b = new Bench();
+        var owner = b.Start();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var seq = b.Send(b.Tester, Note(owner) with { Key = "q", Request = true, Deadline = b.Now.AddHours(1) }).Seq;
+        Assert.Equal(Verdict.Admitted, b.Step(new Command.Withdraw(owner, "q", owner, "s")).Sent!.Verdict);
+        Assert.Equal(Kinds.Ended, b.All.Closed[seq].Word);
+    }
+
+    [Fact]
     public void A_message_about_one_consumer_is_read_by_it_alone_and_one_about_a_consumer_that_ended_is_refused_unread()
     {
         var b = new Bench();
@@ -541,8 +552,8 @@ public sealed class CoreTests
         b.Send(a, Verb(Kinds.Withdraw, new { seq = ownWithdrawn }));   // an maker that took its own request is its taker too
         var orphaned = Ask(Note(c), c);
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = a }));
-        var (timedOut, ended, told, announced) = ($"{a} {Kinds.TimedOut}", $"{c} {Kinds.Ended}", $"{a} {Kinds.Ended}", $" {Kinds.Interrupted}");
-        Assert.Equal([timedOut, ended, announced, ended, $"{a} done@1", $"{ended}, {told}", $"{told}, {told}", ended],   // an ended consumer is told nothing
+        var (timedOut, ended, told) = ($"{a} {Kinds.TimedOut}", $"{c} {Kinds.Ended}", $"{a} {Kinds.Ended}");
+        Assert.Equal([timedOut, ended, "", ended, $"{a} done@1", $"{ended}, {told}", $"{told}, {told}", ended],   // an ended consumer is told nothing
             new[] { untaken, pastDeadline, own, grouped, answered, withdrawn, ownWithdrawn, orphaned }.Select(Told));   // a withdrawal is told to its sender too
         Assert.Equal("finished", b.Outcome(answered));
     }

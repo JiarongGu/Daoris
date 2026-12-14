@@ -109,7 +109,7 @@ together ([note 41](41-runtime.md)).
 `Unit.Withdraw(key, by)` withdraws a send still waiting under `by`. If a request waits under
 another maker, the runtime can act for that maker by supplying the session id as `forSubject`,
 even when it has no session handle. The kernel checks `kernel.withdraw.for` for the unit's owner,
-a live charter member, with that subject, the sequence and the maker's attributes under
+with that subject, the sequence and the maker's attributes under
 `msg.previous.*`. [Configuration](39-configuration.md) permits only the runtime and requires
 the maker's session to match. This check grants no right to rejoin the request.
 

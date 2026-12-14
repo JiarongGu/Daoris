@@ -915,8 +915,6 @@ public sealed class MicrokernelTests
                 var next = await Next(member);
                 Assert.Equal((left, 1), (next.Message.Seq, next.Attempt));   // the one taken is never read again
                 Assert.True(next.Receipt > first, $"receipt {next.Receipt} after {first}");   // a take id is never one an earlier run issued
-                var told = Enumerable.Range(1, (int)store.Load().LastSeq).Select(i => store.Get(i)!.Message).Single(m => m.Kind == Kinds.Interrupted);
-                Assert.Equal(((long?)null, (long?)taken, "scheduler"), (told.About, told.Re, (told.Attrs["group"] as Value.Text)?.V));
             }
             using (var record = new SqliteConnection($"Data Source={path};Pooling=False"))   // the kernel's gone: the record is read as a service reads it
             {
