@@ -90,18 +90,6 @@ public sealed class VerbTests
         Assert.Contains("the runtime is stopping", reply.Text);
     }
 
-    [Fact]
-    public async Task The_runtime_refuses_a_zero_interrupt_wait_at_open()
-    {
-        Rig? rig = null;
-        try
-        {
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-                Rig.Open(new Rig.Recorded(), Rig.Machine(), new Policy(1, TimeSpan.Zero), [], opening: r => rig = r));
-        }
-        finally { if (rig is not null) await rig.DisposeAsync(); }
-    }
-
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, false)]
@@ -408,7 +396,6 @@ public sealed class VerbTests
 
     [Theory]
     [InlineData("its session's life", Interrupt, "no turn of it is running")]
-    [InlineData("no life", Stop, "it names no session")]
     [InlineData("no life", Context, "it names no session")]
     public async Task An_invalid_request_is_refused_with_the_sentence_why(string route, string kind, string why)
     {

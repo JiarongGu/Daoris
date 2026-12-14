@@ -17,6 +17,10 @@ public sealed class MachineTests
     [Theory]
     [InlineData("WaitingOnPerson", "say", "WaitingOnPerson", "context.entry / notify answer")]
     [InlineData("WaitingOnPerson waiting", "wake", "Working", "turn.started:2 session.state / turn:2")]
+    [InlineData("WaitingOnPerson cold waiting", "wake", "Starting", "session.state / admit")]
+    [InlineData("WaitingOnPerson", "park", "WaitingOnPerson", "/ close listen")]
+    [InlineData("WaitingOnPerson", "old park", "WaitingOnPerson", "/")]
+    [InlineData("WaitingOnPerson waiting", "park", "WaitingOnPerson", "/")]
     [InlineData("Working", "say", "Working", "context.entry / answer")]
     [InlineData("Working", "say mid-turn", "Working", "context.entry>1 / say:1 answer")]
     [InlineData("WaitingOnPerson", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
@@ -80,6 +84,10 @@ public sealed class MachineTests
     [InlineData("Working waiting holding-interrupt", "turn ended", "Working", "turn.ended turn.started:2 / turn:2 answer")]
     [InlineData("Working holding-interrupt", "turn ended", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("Working", "limited", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("Working", "overflow", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("Working", "providerFailed", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("Working holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working helper", "turn ended", "Done", "turn.ended session.closed session.state / close listen")]
     [InlineData("Working helper waiting", "turn ended", "Working", "turn.ended turn.started:2 / turn:2")]
     [InlineData("Working helper asking", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
@@ -155,6 +163,7 @@ public sealed class MachineTests
         {
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "wake" => new Input.Wake(),
+            "park" or "old park" => new Input.Park(1, happened == "park" ? 1 : 0),
             "interrupt" => new Verb.Interrupt(),
             "stop" => new Verb.Stop(),
             "resume" => new Verb.Resume(),
@@ -184,6 +193,7 @@ public sealed class MachineTests
                 "seen intent" => Own with { Caught = Catch.Seen },
                 "done" => new Report.ActDone(Own.Act, "it ran"),
                 "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
+                "limited" or "overflow" or "providerFailed" or "interrupted" => new SessionFact.TurnEnded("s", 1, 1, null, happened),
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
                 "previous turn overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 0, null, "interrupted")),

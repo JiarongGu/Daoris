@@ -193,22 +193,6 @@ public sealed class WaitTests
     }
 
     [Theory]
-    [InlineData("limited")]
-    [InlineData("overflow")]
-    [InlineData("providerFailed")]
-    [InlineData("interrupted")]
-    public async Task Every_turn_end_that_leaves_the_run_idle_starts_parking(string reason)
-    {
-        var driver = Held();
-        await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await Ran(rig, id, 1);
-        if (reason == "interrupted") await rig.Call(Interrupt, id);
-        else driver.Current.Report(new Report.TurnEnded(reason));
-        await Park(rig, id);
-    }
-
-    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Parking_gives_the_place_to_the_next_session_and_a_message_or_reset_reopens_from_the_mark(bool reset)

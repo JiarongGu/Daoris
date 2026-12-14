@@ -191,6 +191,12 @@ public sealed class ContextTests
         Assert.Equal(fill, reopened["fill"]!.GetValue<int>());
         Assert.Equal(plain ? "plain" : "native", reopened["seeding"]!.GetValue<string>());
         Assert.Equal(how == "warm" ? "[]" : reopened["window"]!.ToJsonString(), reopened["sent"]!.ToJsonString());
+        if (how == "refused")
+        {
+            Assert.Equal([null, "mark", null], driver.Starts.Select(s => s.Mark));
+            Assert.Empty(driver.Starts.Last().Window);
+            Assert.Equal($"[instructions]\n\n\n[brief]\nbuild it\n\n[text]\n{Scripted.Said}", driver.Starts.Last().Plain);
+        }
     }
 
     [Theory]
@@ -216,21 +222,6 @@ public sealed class ContextTests
         Assert.Equal(start.Cast.Model, Rig.Body(read.Single(Rig.Written(RunOpened, id)))["cast"]!["model"]!.GetValue<string>());
         Assert.Equal(["", "build it", Scripted.Said], start.Window.Select(e => e.Text));
         Assert.Equal("again", driver.Turns.Last().Input.Text);
-    }
-
-    [Fact]
-    public async Task A_refused_mark_reopens_cold_with_the_whole_plain_rendering_once()
-    {
-        var driver = new Scripted(Rig.Provider, breaks: Scripted.RefusesMark, handsBack: false, resumes: true, plain: true);
-        await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-
-        var start = await Reopen(rig, id, driver);
-
-        Assert.Equal([null, "mark", null], driver.Starts.Select(s => s.Mark));
-        Assert.Empty(start.Window);
-        Assert.Equal($"[instructions]\n\n\n[brief]\nbuild it\n\n[text]\n{Scripted.Said}", start.Plain);
     }
 
     static async Task<RunStart> Reopen(Rig rig, string id, Scripted driver)

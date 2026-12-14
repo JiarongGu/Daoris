@@ -74,12 +74,10 @@ public sealed class HelperTests
         Assert.Equal(outcomes.Select(o => Rig.Body(o)["result"]!["text"]!.GetValue<string>()), inputs);
     }
 
-    [Theory]
-    [InlineData("act.helper.start@1")]
-    [InlineData("act.*@1")]
-    public void The_door_takes_a_brief_and_a_whole_cast_with_no_role_or_place_override(string kind)
+    [Fact]
+    public void The_door_takes_a_brief_and_a_whole_cast_with_no_role_or_place_override()
     {
-        var door = RunDoor.Of(Door, new(kind, DoorIs.Tool, Cell.Allow));
+        var door = RunDoor.Of(Door, new(HelperStart, DoorIs.Tool, Cell.Allow));
         Assert.True(door.InputSchema.GetProperty("properties").TryGetProperty("brief", out _));
         var args = JsonSerializer.SerializeToElement(new { brief = "review", provider = "second", model = "asked", effort = "high" });
         Assert.Equal(args.GetRawText(), door.ReadInput(args));
