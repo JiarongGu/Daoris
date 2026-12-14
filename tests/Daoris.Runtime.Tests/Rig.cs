@@ -20,6 +20,7 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>How long an interrupt waits for its turn to end: the retry span, so no test holds a number of its own.</summary>
     public static readonly TimeSpan Ending = FakeClock.Retry;
+    public static readonly TimeSpan QueueLease = FakeClock.Lease / 4, DirectLease = FakeClock.Lease / 2;
     public const string Home = "/daoris";
     const string Watching = "window.watch", Asks = "window.asks";
 
@@ -46,7 +47,7 @@ sealed class Rig : IAsyncDisposable
         Store = store;
         Files = files;
         Processes = new(Files);
-        kernel = Microkernel.Open(Store, clock, Charter, FakeClock.Retry, FakeClock.Lease);
+        kernel = Microkernel.Open(Store, clock, Charter, FakeClock.Retry, DirectLease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
             kernel.Attach(kernel.Members[3]));
     }
@@ -100,9 +101,9 @@ sealed class Rig : IAsyncDisposable
             await Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
         }
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
-        runs.Add((await ConfigurationService.OpenAsync(config, Home, FakeClock.Lease, clock)).RunAsync());
+        runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
         opening?.Invoke(this);
-        running = (await RuntimeService.OpenAsync(runtime, Home, kernel.Attach, drivers, policy, FakeClock.Lease, clock,
+        running = (await RuntimeService.OpenAsync(runtime, Home, kernel.Attach, drivers, policy, new(FakeClock.Lease, QueueLease, DirectLease), clock,
             place => $"/work/{place.Workspace}")).RunAsync(stopping.Token);
         await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
         await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);

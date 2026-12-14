@@ -88,25 +88,27 @@ public sealed class WaitTests
         Assert.Contains("deadline", driver.Refusal);
     }
 
-    [Fact]
-    public async Task A_roles_first_free_reader_renews_the_take_past_the_deadline_and_its_last_text_waits_for_the_askers_next_turn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_first_free_reader_renews_on_its_own_lease_and_its_last_text_waits_for_the_askers_next_turn(bool direct)
     {
         var (first, second) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, first, second);
-        var (id, _) = await rig.Start("build");
-        var q = await Ask(rig, first, id, rig.Clock.Now + Rig.Ending);
-        var work = (await rig.Until(m => m.Message.Kind == Role))[^1];
-        Assert.Equal((Consumer(rig, id), q), (work.From, work.Message.Re));
-        await rig.Call(Say, id, "keep building");
-        await Ran(rig, id, 2);
         var (review, _) = await rig.Start("review", role: "reviewer");
         await Ran(rig, review, 1);
+        var (id, _) = await rig.Start("build");
+        var q = await Ask(rig, first, id, rig.Clock.Now + Rig.Ending, direct ? review : null);
+        await rig.Call(Say, id, "keep building");
+        await Ran(rig, id, 2);
         second.Current.Report(new Report.TurnEnded("yielded"));
         await Ran(rig, review, 2);
+        var work = rig.Record().Single(m => m.Message.Kind == (direct ? Direct : Role));
+        Assert.Equal((Consumer(rig, id), q), (work.From, work.Message.Re));
         Assert.Equal("what changed?", second.Turns.Last().Input.Text);
         for (var i = 0; i < 3; i++)
         {
-            rig.Clock.Now += FakeClock.Lease / 2;
+            rig.Clock.Now += (direct ? Rig.DirectLease : Rig.QueueLease) / 2;
             await rig.Call(Context, review);
         }
         second.Current.Report(new Report.Text("draft"));

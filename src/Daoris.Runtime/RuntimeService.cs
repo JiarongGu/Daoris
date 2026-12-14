@@ -9,6 +9,8 @@ using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
+public sealed record TakeLeases(TimeSpan Runtime, TimeSpan Queue, TimeSpan Direct);
+
 /// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27), how long to wait for
 /// any interrupted turn and for close, whole results, retries, tokens reserved at open and how long an idle run stays resident.</summary>
 public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
@@ -73,7 +75,7 @@ public sealed class RuntimeService
     readonly Func<Place, string> folderOf;
     readonly IReadOnlyDictionary<string, IDriver> drivers;
     readonly Policy policy;
-    readonly TimeSpan lease;
+    readonly TakeLeases leases;
     readonly TimeProvider clock;
     readonly Lock gate = new();
     readonly Admission admission;
@@ -82,7 +84,7 @@ public sealed class RuntimeService
     readonly CancellationTokenSource detached = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
-    RuntimeService(Handle handle, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TimeSpan lease,
+    RuntimeService(Handle handle, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TakeLeases leases,
         TimeProvider clock, Func<Place, string> folderOf)
     {
         this.handle = handle;
@@ -91,7 +93,7 @@ public sealed class RuntimeService
         this.folderOf = folderOf;
         this.drivers = drivers;
         this.policy = policy;
-        this.lease = lease;
+        this.leases = leases;
         this.clock = clock;
         admission = new Admission(policy.Resident);
     }
@@ -99,23 +101,25 @@ public sealed class RuntimeService
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its write lease on
     /// <see cref="Results"/>, its fold and its taking group, taking as many requests at once as come. <paramref name="attach"/> is the wiring's, which hands it a
     /// session's consumer by its id. The wiring resolves the place's working folder with <paramref name="folderOf"/>.
-    /// Each driver serves the provider its card names. <paramref name="lease"/> is how long a take of its group holds
-    /// unrenewed and how soon configuration, a door's service and Hal must take its requests; <paramref name="clock"/> is the kernel's. A lease Hal does not
+    /// Each driver serves the provider its card names. <paramref name="leases"/> gives the runtime group's lease (also the service request bound),
+    /// configuration's queue lease and the kernel's direct lease. <paramref name="clock"/> is the kernel's. A lease Hal does not
     /// give is refused.</summary>
     public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TimeSpan lease, TimeProvider clock, Func<Place, string> folderOf)
+        TakeLeases leases, TimeProvider clock, Func<Place, string> folderOf)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Ending, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Park, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Queue, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Direct, TimeSpan.Zero);
         var folder = $"{home.TrimEnd('/')}/{Results}";
-        var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
+        var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + leases.Runtime, write: true).ConfigureAwait(false);
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
-            var service = new RuntimeService(handle, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, lease, clock, folderOf);
+            var service = new RuntimeService(handle, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, leases, clock, folderOf);
             await service.ReplayAsync().ConfigureAwait(false);
             return service;
         }
@@ -128,7 +132,7 @@ public sealed class RuntimeService
 
     async Task ReplayAsync()
     {
-        await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime).ConfigureAwait(false);
         const string watch = "runtime.facts";
         var through = await handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true).ConfigureAwait(false);
         var last = new Dictionary<string, SessionFact>();
@@ -248,7 +252,7 @@ public sealed class RuntimeService
     /// <summary>A verb, handed to its session's life; one about a session no life holds, ended or never started, is refused as its state gives.</summary>
     Task AskAsync(Read read, Verb verb)
     {
-        var asked = new Asked(read, verb, Renewing(handle, read));
+        var asked = new Asked(read, verb, Renewing(handle, read, leases.Runtime));
         return living.TryGetValue(read.Message.Message.Subject, out var life) && life.Ask(asked) ? Task.CompletedTask : Refuse(asked);
     }
 
@@ -372,7 +376,7 @@ public sealed class RuntimeService
                 await StepAsync(id, life, new Input.Wake()).ConfigureAwait(false);
                 return;
             }
-            life.Work = (read, Renewing(agent, read));
+            life.Work = (read, Renewing(agent, read, m.About is null ? leases.Queue : leases.Direct));
             await StepAsync(id, life, new Input.Wake(Entry.Question, m.Body)).ConfigureAwait(false);
             return;
         }
@@ -502,7 +506,7 @@ public sealed class RuntimeService
             return;
         }
         var given = Given.FromBody(reply.Body);
-        life.Machine = new RunMachine(attach(given.Consumer!.Value), handle.Consumer, detached.Token, clock, lease);
+        life.Machine = new RunMachine(attach(given.Consumer!.Value), handle.Consumer, detached.Token, clock, leases.Runtime);
         var cast = p.Asked ?? given.Cast;
         life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
         life.Given = given with { Cast = cast };
@@ -527,7 +531,7 @@ public sealed class RuntimeService
     /// which the door's service takes; for one of the provider's own the message of its class, which nobody takes. Its answer is waited for beside the
     /// session's verbs. A door's request lives with the attempt, the provider's own with the run.</summary>
     Message Publication(OpenAct open) => open.Intent.Door is { } door
-        ? new Message(Act(door), open.Intent.Session) { Request = true, Deadline = clock.GetUtcNow() + lease, Re = open.Seq, Body = open.Intent.Input }
+        ? new Message(Act(door), open.Intent.Session) { Request = true, Deadline = clock.GetUtcNow() + leases.Runtime, Re = open.Seq, Body = open.Intent.Input }
         : new Message(Own(open.Intent.Class), open.Intent.Session) { Re = open.Seq, Body = open.Intent.Input };
 
     void Fold(SessionFact fact, long seq) =>
@@ -538,7 +542,7 @@ public sealed class RuntimeService
         lock (gate) return table;
     }
 
-    ITimer Renewing(Handle reader, Read read) =>
+    ITimer Renewing(Handle reader, Read read, TimeSpan lease) =>
         clock.CreateTimer(_ => _ = Renew(reader, read.Receipt), null, lease / 2, lease / 2);
 
     static async Task Renew(Handle reader, long receipt)
@@ -563,7 +567,7 @@ public sealed class RuntimeService
         foreach (var (name, value) in (ReadOnlySpan<(string, string?)>)[("role", role), ("workspace", place?.Workspace), ("repository", place?.Repository),
             ("room", place?.Room)])
             if (value is not null) attrs = attrs.With(name, value);
-        return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + lease, Attrs = attrs }, cancel: stopped);
+        return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + leases.Runtime, Attrs = attrs }, cancel: stopped);
     }
 
     static Verb? VerbOf(Message m) => m.Kind switch

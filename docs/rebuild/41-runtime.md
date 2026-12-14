@@ -183,7 +183,10 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   This puts the wake on the same read as incoming work. A request racing an already waiting
   input goes back immediately. No read remains to take another question during the turn.
 - **A take.** The request body becomes a `question` entry. Its receipt stays with this life,
-  renewed every half lease through admission and the turn. At yield the session acknowledges
+  renewed through admission and the turn. The wiring supplies `TakeLeases` at open.
+  Each renewal runs at half the lease of its take, configuration's queue lease for a role,
+  the kernel's direct lease for a session and the runtime group's lease for verbs.
+  At yield the session acknowledges
   with `work.answer` carrying the turn's last completed text, empty if it wrote none. A cut
   or interrupted turn answers `work.interrupted`. Losing the take interrupts it in the kernel.
 - **Parking.** Whenever a resident run becomes idle with no input waiting, the runtime
