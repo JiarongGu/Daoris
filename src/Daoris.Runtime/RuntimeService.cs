@@ -25,12 +25,7 @@ public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.Wh
     public TimeSpan Park { get; init; } = TimeSpan.FromMinutes(5);
 }
 
-/// <summary>The runtime on the bus (note 41), a charter member. At its start it joins its taking group, then folds the record before taking requests.
-/// Then it serves `session.start`, each session living beside its loop, hands each of the person's verbs to its session's life, and
-/// serves `hand_back`, `ask` and `helper.start`. A session's life reads what comes to it in order, gives each to the machine, writes the facts the machine
-/// names in a unit with its bus actions, folds on commit and carries out its other actions: preparing each attempt with configuration or its parent, the run of its cast's
-/// provider's driver, and acts published through the attempt's consumer, whose answers it reads as they come, beside the verbs.
-/// </summary>
+/// <summary>The bus service for sessions (note 41). Each session has its own life and inbox.</summary>
 public sealed partial class RuntimeService
 {
     public const string Requests = "runtime";
@@ -173,11 +168,17 @@ public sealed partial class RuntimeService
                         living.Values.Select(l => l.Machine).FirstOrDefault(a => a?.Agent.Consumer == owner.V)?.Ended(tree.V, (int)code.V);
                     await (!read.Request ? handle.Acknowledge(read.Receipt)
                         : stopping.IsCancellationRequested ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
-                        : m.Kind == Start ? StartAsync(read)
-                        : m.Kind == Context ? handle.Acknowledge(read.Receipt, ContextOf(m))
-                        : m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart ? DoorAsync(read)
-                        : VerbOf(m) is { } verb ? AskAsync(read, verb)
-                        : handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet"))).ConfigureAwait(false);
+                        : m.Kind switch
+                        {
+                            Start => StartAsync(read),
+                            Context => handle.Acknowledge(read.Receipt, ContextOf(m)),
+                            Say => AskAsync(read, new Verb.Say(m.Body)),
+                            Stop => AskAsync(read, new Verb.Stop()),
+                            Interrupt => AskAsync(read, new Verb.Interrupt()),
+                            Resume => AskAsync(read, new Verb.Resume()),
+                            _ when m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart => DoorAsync(read),
+                            _ => handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet")),
+                        }).ConfigureAwait(false);
                 }
                 catch (ObjectDisposedException) { }
             }
@@ -246,7 +247,6 @@ public sealed partial class RuntimeService
         ? new Message(ContextShown, session.Id) { Body = SessionContext.Of(session) }
         : Refusal(request, "it names no session of the runtime's");
 
-    /// <summary>A verb, handed to its session's life; one about a session no life holds, ended or never started, is refused as its state gives.</summary>
     Task AskAsync(Read read, Verb verb)
     {
         var asked = new Asked(read, verb, Renewing(handle, read, leases.Runtime));
@@ -269,18 +269,16 @@ public sealed partial class RuntimeService
         var known = Table().TryGetValue(m.Subject, out var session) && (session.Consumer == read.Message.From
             || session.PendingActs.Any(a => a.Seq == m.Re && a.Intent.Door is { } door && Act(door) == m.Kind
                 && ActKey(a.Intent) == m.Key && a.Intent.Input == m.Body));
-        if (known)
+        if (!known) return handle.Acknowledge(read.Receipt, Refusal(m,
+            m.Kind == HandBack ? "only a session the runtime holds hands back" : "the request has no session"));
+        try
         {
-            try
-            {
-                if (m.Kind == Ask) Question.Read(m.Body);
-                if (m.Kind == HelperStart) Helper.Read(m.Body);
-            }
-            catch (JsonException error) { return handle.Acknowledge(read.Receipt, Refusal(m, error.Message)); }
+            if (m.Kind == Ask) Question.Read(m.Body);
+            if (m.Kind == HelperStart) Helper.Read(m.Body);
         }
+        catch (JsonException error) { return handle.Acknowledge(read.Receipt, Refusal(m, error.Message)); }
         var result = m.Kind == HandBack ? "handed back" : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
-        var why = m.Kind == HandBack ? "only a session the runtime holds hands back" : "the request has no session";
-        return handle.Acknowledge(read.Receipt, known ? new Message(Done, m.Subject) { Text = result } : Refusal(m, why));
+        return handle.Acknowledge(read.Receipt, new Message(Done, m.Subject) { Text = result });
     }
 
     /// <summary>A session's life: the actions of its start or recovery, then what comes to it fed to the machine in order, until it is done or
@@ -332,9 +330,6 @@ public sealed partial class RuntimeService
             if (act.Child is { } child) living.GetValueOrDefault(child)?.Post(new Input.ParentEnded());
     }
 
-    /// <summary>One step: what came made the machine's input, a verb taken into hand first, the facts written with the causes the machine names,
-    /// then its actions carried out. The start's first prepare is an action
-    /// carried out as it is. An act the card does not call decided is written seen.</summary>
     async Task StepAsync(string id, Life life, object item)
     {
         if (item is Do first)
@@ -356,23 +351,18 @@ public sealed partial class RuntimeService
         {
             Asked asked => life.Hold(asked),
             Read { Request: true } read => Offer(life, read),
-            Read { Message.Message: var m } => m.Kind switch
-            {
-                Park => JsonSerializer.Deserialize<Input.Park>(m.Body),
-                WorkReady => new Input.Wake(),
-                Reset => new Input.Wake(Entry.Reset, m.Body),
-                _ => null,
-            },
+            Read { Message.Message: { Kind: Park } m } => JsonSerializer.Deserialize<Input.Park>(m.Body),
+            Read { Message.Message.Kind: WorkReady } => new Input.Wake(),
+            Read { Message.Message: { Kind: Reset } m } => new Input.Wake(Entry.Reset, m.Body),
+            Read => null,
             Life.FromRun sent => RunReports.Read(s, sent, policy.Retries),
             _ => item,
         };
-        if (input is null && item is not Read) return;
-        var step = input is null ? new Machine.Step([], []) :
+        var step = input is null ? Machine.Nothing :
             Machine.On(s, life.InHand?.Verb, input, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
         await ApplyAsync(s, life, step, input, item as Read).ConfigureAwait(false);
     }
 
-    /// <summary>An action the machine named, carried out.</summary>
     async Task CarryAsync(string id, Life life, Do action)
     {
         switch (action)
@@ -439,11 +429,9 @@ public sealed partial class RuntimeService
                 life.Detach();
                 admission.Leave(life);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
-                if (action is Do.Release { Drain: true } && life.Reading is { } reading && !life.Token.IsCancellationRequested)
-                {
-                    if (await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)
-                        await StepAsync(id, life, last).ConfigureAwait(false);
-                }
+                if (action is Do.Release { Drain: true } && life.Reading is { } reading && !life.Token.IsCancellationRequested
+                    && await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)
+                    await StepAsync(id, life, last).ConfigureAwait(false);
                 life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 if (Table()[id].Parent is null) await Configured(ConfigurationService.Release, id, life.Prepared).ConfigureAwait(false);
@@ -572,15 +560,6 @@ public sealed partial class RuntimeService
             if (value is not null) attrs = attrs.With(name, value);
         return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + leases.Runtime, Attrs = attrs }, cancel: stopped);
     }
-
-    static Verb? VerbOf(Message m) => m.Kind switch
-    {
-        Say => new Verb.Say(m.Body),
-        Interrupt => new Verb.Interrupt(),
-        Stop => new Verb.Stop(),
-        Resume => new Verb.Resume(),
-        _ => null,
-    };
 
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
 

@@ -61,8 +61,12 @@ public sealed partial class RuntimeService
 
         void Add(Unit unit, Action<int, Func<Task>> on)
         {
-            void Calling(int index, Do action, Task<Input> answer)
+            void Call(Do action, Message message, Func<Answer, Input> map, int? re = null)
             {
+                var token = action is Do.Publish { Intent.Door: null } ? life.Current!.Token : life.Token;
+                var (index, pending) = unit.Call(message, agent, re, token);
+                async Task<Input> Answered() => map(await pending.ConfigureAwait(false));
+                var answer = Answered();
                 calls.Add(answer);
                 on(index, async () =>
                 {
@@ -91,15 +95,10 @@ public sealed partial class RuntimeService
                         on(unit.Send(new Message(WorkReady, s.Id) { About = agent!.Consumer }), NoWake);
                         break;
                     case Do.Publish p:
-                        var act = Publication(p.Intent);
-                        var call = unit.Call(act, agent, p.Index, act.Request ? life.Token : life.Current!.Token);
-                        async Task<Input> Published() => new Input.Published(p.Intent.Act, await call.Answer.ConfigureAwait(false), p.Index is null);
-                        Calling(call.Index, p, Published());
+                        Call(p, Publication(p.Intent), a => new Input.Published(p.Intent.Act, a, p.Index is null), p.Index);
                         break;
                     case Do.Send q:
-                        var request = unit.Call(q.Route.Request, agent, cancel: life.Token);
-                        async Task<Input> Reply() => Question.Answered(q.Route.Question, await request.Answer.ConfigureAwait(false));
-                        Calling(request.Index, q, Reply());
+                        Call(q, q.Route.Request, a => Question.Answered(q.Route.Question, a));
                         break;
                 }
             if (life.InHand?.Read is { } verb)

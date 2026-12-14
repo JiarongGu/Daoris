@@ -15,9 +15,7 @@ public abstract record Verb
     public sealed record Resume : Verb;
 }
 
-/// <summary>Besides the person's verbs the machine reads how configuration answered a prepare, whether the attempt
-/// got a place for a run, a call or action's failure, runtime shutdown, the turn end the runtime writes when an interrupt's wait runs out, what a run made
-/// by its number, the end of a dead run's back-off, and the answer to a published act.</summary>
+/// <summary>Events the session receives alongside verbs and run reports.</summary>
 public abstract record Input
 {
     public sealed record Prepared(SessionFact.Opened Opened) : Input;
@@ -42,10 +40,7 @@ public abstract record Input
     public sealed record ParentEnded : Input;
 }
 
-/// <summary>What a step has the runtime carry out, in its order: prepare an attempt as the fold names it, ask for its place for a run, open the run, start a
-/// turn, give a running turn a message, interrupt it with a deadline, publish an act for the gate to judge (a door's
-/// request, or the message of the provider's own act's class), give a running turn a decision or door result, close the run, leave its place while
-/// keeping the consumer, wait before a retry, release the attempt, and answer or refuse the verb in hand.</summary>
+/// <summary>Ordered effects of a step. The bus effects commit with the facts.</summary>
 public abstract record Do
 {
     public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked, WorkItem? Work) : Do;
@@ -72,12 +67,7 @@ public abstract record Do
     public sealed record Refuse(string Why) : Do;
 }
 
-/// <summary>The sessions' state machine (note 41), the one place a session's transitions are decided: from a session as folded, the verb in hand and an
-/// input (a verb, the fact the runtime makes of a run's report, or another <see cref="Input"/>), the step: the facts written, in their order, the session's
-/// next state among them where it changes, as `session.state`, the one fact the fold reads the state from; then the actions the runtime carries out, which
-/// decide nothing. A verb its session's state does not allow is refused with its sentence. A run's reports are read until `run.closed`. An overdue
-/// interrupt ends its turn as `interrupted` and closes the run. The gate's decision on an act of the provider's own reaches only its running turn.
-/// On refusal the machine writes the outcome with the reason first.</summary>
+/// <summary>Decides one session transition from the fold, the held verb and one input (note 41).</summary>
 public static partial class Machine
 {
     public sealed record Step(ImmutableArray<SessionFact> Written, ImmutableArray<Do> Then)
@@ -99,7 +89,7 @@ public static partial class Machine
         }
     }
 
-    static readonly Step Nothing = new([], []);
+    internal static readonly Step Nothing = new([], []);
 
     /// <summary>The note a cut-off act leaves (note 41).</summary>
     public const string CutOffNote = "this act was cut off; its effect is unknown; look before doing it again";
@@ -153,11 +143,7 @@ public static partial class Machine
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };
 
-    /// <summary>A verb: refused where its session's state does not allow it; otherwise carried out, and answered once it is. A say is an entry, given to the
-    /// running turn or waiting as a turn's input, which starts one where the session waits on the person. An interrupt asks the running turn to end and is
-    /// answered at its end. A hand-back in progress wins over a stop or interrupt. Otherwise a stop before hand-back is decided as it is read. A running turn is
-    /// interrupted, its end waited for no longer than the policy says, a resident run closed, a queued attempt released. A resume prepares the next attempt
-    /// from what the fold keeps.</summary>
+    /// <summary>A verb can stay in hand across steps until the machine answers or refuses it.</summary>
     static Step Asked(Session s, Verb verb, bool midTurn, bool attached) => (s.State, verb) switch
     {
         (Done, _) => Refused("it is done"),
@@ -202,12 +188,7 @@ public static partial class Machine
         return partial is null ? step : step with { Written = step.Written.Insert(0, partial) };
     }
 
-    /// <summary>A fact, then what follows from it. A turn that ends with a result handed back closes the session, a stop in hand refused since the hand-back
-    /// won; one that ends while the session is stopped closes its run. A session takes the oldest waiting input at run open, turn end or wake.
-    /// A turn's end cuts off its own acts and answers an interrupt in hand.
-    /// A run's close cuts off any remaining own acts, gives up its place and answers a stop. The last door to answer releases an ended attempt.
-    /// A running turn publishes acts the card calls decided. Recovery republishes pending door calls with their original keys.
-    /// A session working while an act is open is acting, and acting while none is, working. A stopped session starts nothing.</summary>
+    /// <summary>Project the fact before deciding what follows in the same unit.</summary>
     static Step Then(Session s, Verb? held, SessionFact fact, bool attached = false, WindowBudget? budget = null)
     {
         var after = Session.Fold(s, fact);
@@ -370,31 +351,21 @@ public static partial class Machine
 
     static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null)
     {
-        if (s.Turning)
+        if (s.Turning && Partial(s) is { } partial)
         {
-            if (Partial(s) is { } partial)
-            {
-                yield return partial;
-                s = Session.Fold(s, partial);
-            }
-            yield return s.EndTurn("cut");
+            yield return partial;
+            s = Session.Fold(s, partial);
         }
+        if (s.Turning) yield return s.EndTurn("cut");
         if (s.Resident || report?.Run > s.Run)
             yield return (report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime")) with { Summary = s.Summarising };
         foreach (var cut in Cuts(s)) yield return cut;
     }
 
-    static IEnumerable<SessionFact.CutOff> Cuts(Session s, SessionFact.TurnEnded? turn = null)
-    {
-        var offset = 0;
-        foreach (var open in s.Open.Values.OrderBy(i => i.Seq))
-        {
-            var act = open.Intent.Act;
-            if (open.Intent.Door is null
-                && (turn is null || (act.Run, act.Turn) == (turn.Run, turn.Turn)))
-                yield return Cut(s, act, offset++);
-        }
-    }
+    static IEnumerable<SessionFact.CutOff> Cuts(Session s, SessionFact.TurnEnded? turn = null) =>
+        s.Open.Values.Where(a => a.Intent.Door is null).OrderBy(a => a.Seq).Select(a => a.Intent.Act)
+            .Where(act => turn is null || (act.Run, act.Turn) == (turn.Run, turn.Turn))
+            .Select((act, offset) => Cut(s, act, offset));
 
     static bool DoorOpen(Session s) => s.Open.Values.Any(i => i.Intent.Door is not null);
 
