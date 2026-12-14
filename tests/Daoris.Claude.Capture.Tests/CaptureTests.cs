@@ -154,7 +154,15 @@ public sealed class CaptureTests : IDisposable
         defect = "extra";
         var result = await Run();
         Assert.Contains(result.Report, line => line.Contains("unproven") && line.Contains("PowerShell"));
-        Assert.Contains(result.Report, line => line.Contains("tools/list") && line.Contains("line"));
+        var frames = Frame.Of(result.Runs[0].Lines).ToArray();
+        var user = frames.First(f => f.Side == Side.In && f.Type == "user");
+        foreach (var method in new[] { "initialize", "notifications/initialized", "tools/list" })
+        {
+            var request = frames.Single(f => f.Request?["message"]?["method"]?.ToString() == method);
+            var reply = frames.Single(f => f.RepliesTo(request));
+            Assert.True(method == "initialize" ? reply.Index < user.Index : request.Index > user.Index);
+            Assert.Contains(result.Report, line => line.Contains($"MCP {method} paired ids at lines {request.Index + 1}, {reply.Index + 1}"));
+        }
     }
 
     [Theory]
@@ -255,9 +263,12 @@ public sealed class CaptureTests : IDisposable
         }
         await io.Error.WriteAsync(Encoding.UTF8.GetBytes($"planted-user {Token} {account}\n"), token);
         var initialize = await Next();
-        await Send(new { type = "control_request", request_id = "list", request = new { subtype = "mcp_message", server_name = "daoris",
-            message = new { jsonrpc = "2.0", method = "tools/list", id = "list-rpc" } } });
-        await Next();
+        async Task Mcp(Line request)
+        {
+            await Send(JsonElement.Parse(request.Wire));
+            await Next();
+        }
+        await Mcp(Recordings.McpInitialize[0]);
         Task Reject() => Send(new { type = "rate_limit_event", rate_limit_info = new { status = "rejected", resetsAt = 1797660000 } });
         if (defect == "limit during opening") await Reject();
         await Send(new { type = "control_response", response = new { subtype = "success",
@@ -267,6 +278,11 @@ public sealed class CaptureTests : IDisposable
         while (await input.ReadLineAsync(token) is { } user)
         {
             turn++;
+            if (turn is 1 or 6)
+            {
+                await Mcp(Recordings.Initialized[0]);
+                await Mcp(Recordings.List);
+            }
             var uuid = JsonElement.Parse(user).GetProperty("uuid").GetString();
             string[] tools = ["Write", "Read", "mcp__daoris__hand_back", .. defect switch
             {

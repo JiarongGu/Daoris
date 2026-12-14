@@ -15,22 +15,7 @@ static partial class Recordings
     public static Line Error(string text) => new(Side.Error, text, Inferred);
     public static Line Exit(int code) => new(Side.Exit, code.ToString(), Inferred);
 
-    public static readonly Recording FirstLimit = CaptureSet.Load(Path.Combine(AppContext.BaseDirectory, "Captures",
-        "7617d79d-2e2a-4da7-854c-3eb5c0deb058.json")).Runs.Single();
-    static Line CapturedLine(int number) => FirstLimit.Lines[number - 1];
-    public static readonly Line Initialize = CapturedLine(1);
-    public static readonly Line[] McpInitialize = [CapturedLine(2), CapturedLine(3)];
-    public static readonly Line Ready = CapturedLine(4);
-    public static readonly JsonElement FirstInput = JsonElement.Parse(CapturedLine(5).Wire);
-    public static readonly Line[] Initialized = [CapturedLine(6), CapturedLine(7)];
-    public static readonly Line List = CapturedLine(9);
-    public static readonly Line Doors = CapturedLine(10);
-    public static readonly Line Inventory = CapturedLine(12);
-    public static readonly Line Requesting = CapturedLine(13);
-    public static readonly Line Rejected = CapturedLine(14);
-    public static readonly Line Synthetic = CapturedLine(15);
-    public static readonly Line ApiError = CapturedLine(16);
-    public static readonly Line Deferred = Out(Ready.Wire.Replace("\"claude_code_version\":\"2.1.346\"", "\"resumes_deferred_tool\":true"));
+    public static Line Deferred => Out(Ready.Wire.Replace("\"claude_code_version\":\"2.1.346\"", "\"resumes_deferred_tool\":true"));
     public static readonly Line Yield = Out("""{"type":"result","subtype":"success","is_error":false,"terminal_reason":"completed"}""", Sdk);
     public static readonly Line Ran = Out("""{"type":"assistant","message":{"model":"actual","content":[]}}""", Sdk);
     public static Line User(string text = "go", int turn = 1) =>
@@ -47,7 +32,7 @@ static partial class Recordings
     public static Line Ask(string q, string id, string tool, string input) =>
         Out($$$"""{"type":"control_request","request_id":"{{{q}}}","request":{"subtype":"can_use_tool","tool_use_id":"{{{id}}}","tool_name":"{{{tool}}}","input":{{{input}}}}}""", Query);
 
-    public static readonly Line Empty = Answer(JsonElement.Parse(List.Wire).GetProperty("request_id").GetString()!,
+    public static Line Empty => Answer(JsonElement.Parse(List.Wire).GetProperty("request_id").GetString()!,
         """{"jsonrpc":"2.0","id":1,"result":{"tools":[]}}""");
     public static readonly Line Call = Mcp("call", """{"jsonrpc":"2.0","method":"tools/call","id":"rpc","params":{"name":"hand_back","arguments":{"result":"built, and the checks pass"},"_meta":{"claudecode/toolUseId":"d"}}}""");
 

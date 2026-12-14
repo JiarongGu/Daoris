@@ -416,6 +416,8 @@ public sealed class RunTests : IRunSink
     [Fact]
     public async Task The_first_capture_reports_delivery_one_reset_zero_usage_and_a_limited_turn_through_exit()
     {
+        var tools = JsonElement.Parse(Inventory.Wire).GetProperty("tools").EnumerateArray().Select(t => t.GetString());
+        Assert.Empty(tools.Intersect(TurnStarters));
         var machine = new Replay(FirstLimit);
         var run = await Open(machine, WithDoor);
         var prompt = FirstInput.GetProperty("message").GetProperty("content").GetString()!;
@@ -424,7 +426,7 @@ public sealed class RunTests : IRunSink
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), (await Next<LimitHit>()).Resets);
         Assert.Equal(new Usage(0, 0), await Next<Usage>());
         Assert.Equal("limited", (await Next<TurnEnded>()).Reason);
-        Assert.Equal(1, (await Next<RunEnded>()).Exit);
+        Assert.Equal(int.Parse(LimitExit.Wire), (await Next<RunEnded>()).Exit);
         await run.DisposeAsync().AsTask().WaitAsync(ct);
         Finished(machine);
     }

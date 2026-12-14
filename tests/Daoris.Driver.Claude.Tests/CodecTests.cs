@@ -81,7 +81,7 @@ public class CodecTests
             ]);
 
         const string builtins = Ts + "builtin_tool_names-and-legacy_tool_name_aliases";
-        foreach (var name in new[] { "Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "ProposeGoal", "RemoteTrigger", "Workflow" })
+        foreach (var name in Recordings.TurnStarters.Append("ProposeGoal"))
             yield return ("init with " + name, Turning, [Broken(builtins, init.Replace("mcp__daoris__hand_back", name))]);
         yield return ("known other", Turning, [new(builtins, init.Replace("mcp__daoris__hand_back", "TodoWrite"))]);
         yield return ("unknown door", Turning, [Bad(builtins, init)]);
@@ -223,7 +223,7 @@ public class CodecTests
             new(Query + "714", """{"type":"control_cancel_request","request_id":"q"}"""),
             Refuse(Inferred + Query + "1083-1088", call)
         ]);
-        yield return ("MCP setup", Opening, [
+        yield return ("MCP list after first input", captured, [
             new(Recordings.List.Source, Recordings.List.Wire)
                 { Check = read => Assert.True(read.Request is { Kind: RequestKind.ListTools, RpcId: { } rpc, MustRefuse: false, ToolUseId: null } && rpc.GetInt32() == 1) },
             new(Query + "976-980", """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":4}}}}""")
@@ -264,7 +264,7 @@ public class CodecTests
         yield return ("rejected", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning"}}"""),
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""", new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
-            new(Recordings.ApiError.Source, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded("limited"))
+            new(Inferred + Recordings.ApiError.Source, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded("limited"))
         ]);
         yield return ("captured rejection", captured, [
             new(Recordings.Rejected.Source, Recordings.Rejected.Wire, new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1797660000))),

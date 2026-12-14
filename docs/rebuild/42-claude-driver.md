@@ -225,12 +225,12 @@ directions and exit. `Recordings.FirstLimit` replays the file through the driver
 | Lines | Captured evidence |
 |---|---|
 | 1–4 | After the driver's initialize, MCP `initialize` and its answer precede the control reply. The scrubbed reply body has only `claude_code_version`. The old example had `commands`. |
-| 5–7, 9–10 | The first `client_composed` user frame contains seed and prompt. Only then come `notifications/initialized` and `tools/list` with the offered schema. The old tapes put listing before readiness. |
+| 5–7, 9–10 | The first `client_composed` user frame contains seed and prompt. Only then come `notifications/initialized` and `tools/list` with the offered schema. The old examples placed both before readiness. |
 | 8, 11, 17 | Three routine lifecycle frames, the last after the result. The first scrub lost `state` and `command_uuid`. Their values are unknown. |
+| 12 and launch arguments | All six turn starters in the recorded `--disallowedTools` are absent from init. `Recordings.TurnStarters` reads those arguments and replay checks them against the inventory. |
 | 12–13 | `system/init` and `system/status` (`requesting`) both name the input in `user_message_uuids`. Either stamp confirms delivery once. Init names the selected `claude-sonnet-5-5`. No model execution was established. |
-| 14–18 | Rejected limit and rejected overage, reset 1797660000. A synthetic assistant `rate_limit` error follows. The result says `subtype: success` with `is_error: true`, `terminal_reason: api_error` and `api_error_status: 429`. One `LimitHit`, zero usage, `limited`, then exit 1. |
+| 14–18 | `rate_limit_event` rejects the limit and overage with reset 1797660000. A synthetic assistant `rate_limit` error follows. The `result` says `subtype: success` with `is_error: true`, `terminal_reason: api_error` and `api_error_status: 429`. One `LimitHit`, zero usage, `limited`, then exit 1. |
 
-Line 12 confirms that all six turn starters named in the recorded `--disallowedTools` were absent.
 The old reader rejected the lifecycle frames and missed `DesignSync`, `McpTaskCheck` and `PublishPlugin`
 in the inventory. No tool ran. The tape establishes neither permission holds nor model recall.
 
@@ -250,7 +250,9 @@ bus tests cover the publish, its judgement, the record and recovery. No account 
 
 In the Claude tests, `Recordings` gives each recording a CLI version, launch arguments and an
 ordered table of lines. Each row names its source and side (stdin, stdout, stderr or exit).
-Rows taken from a capture keep their line references. The hand-written rows cite the SDK or say
+Rows taken from a capture keep their line references in the shared part of `Recordings` in
+`Captured.cs`. The capture fake uses the same MCP requests in their recorded order.
+The hand-written rows cite the SDK or say
 **inferred**. `Recordings.Captured` reads JSON files in
 `tests/Daoris.Driver.Claude.Tests/Captures/`. One file holds the recorded runs and their report. The
 tests link the capture command's `Recording.cs` so both use the same rows, each with its source.
