@@ -79,9 +79,10 @@ steps fall through to the first `wait` or `stop`. With neither, the session stop
 
 ## Hold and wake once
 
-Fold `account.limited` into `Limit { Account, Family?, Resets, Attempts }`. A missing account
-takes the open run's cast account. A named model family limits only that family. Count
-consecutive limited turns in that scope, once per end even with several reports.
+Fold `account.limited` with the open run's provider and whether it is a summary. A missing account
+takes the run's cast account. Count consecutive limited turns by provider, account and reported
+model family, once per end even with several reports. A summary-only limit does not move the
+work attempt.
 Decide at the turn's `limited` end, after stop and hand-back have had precedence.
 Any other turn end clears the limit.
 A provider exiting just after the limit is an expected close. It spends no death retry. If a wake

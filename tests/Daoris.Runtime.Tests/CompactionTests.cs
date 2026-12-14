@@ -326,6 +326,23 @@ public sealed class CompactionTests
         new SessionFact.Entered("s", new(5, Entry.Summarise, "summarise")),
         new SessionFact.TurnStarted("s", 2, 3, 5), new SessionFact.Entered("s", new(6, Entry.Summary, text)));
 
+    [Theory]
+    [InlineData("work", null, 1)]
+    [InlineData("work", "day", 1)]
+    [InlineData("recap", null, 2)]
+    public void A_summary_limit_counts_only_on_its_provider_and_account(string provider, string? account, int attempts)
+    {
+        var s = Summarising(WithOldResult("original result"), "brief");
+        s = Session.Fold(s, new SessionFact.Limited("s", 2, account, null));
+        var wait = Machine.On(s, null, new Input.FromRun(2, s.EndTurn("limited")), budget: WindowLimit).After(s);
+        var work = Fold(wait, new SessionFact.Entered("s", new(7, Entry.Reset, "continue")),
+            new SessionFact.RunOpened("s", 3, new(provider, Account: account), null, Opening.Cold, Seeding.Native, [], 500, 5),
+            new SessionFact.TurnStarted("s", 3, 4, 7), new SessionFact.TurnEnded("s", 3, 4, null, "limited"));
+        Assert.Equal(attempts, work.Limit!.Attempts);
+        Assert.Equal(("recap", true), (wait.Limit!.Provider, wait.Limit.Summary));
+        Assert.Equal((provider, false), (work.Limit.Provider, work.Limit.Summary));
+    }
+
     static Session HelperWithSettledDoor()
     {
         var act = new ActId(1, 2, "inspect");

@@ -231,7 +231,7 @@ public sealed record Session(string Id)
         Effort = evidence.Effort ?? Ran?.Effort,
     };
 
-    Limit Report(SessionFact.Limited? hit) => Limit.From(LastLimit, hit, Runs.LastOrDefault()?.Cast.Account);
+    Limit Report(SessionFact.Limited? hit) => Limit.From(LastLimit, hit, Runs.LastOrDefault());
 
     Session Finish(SessionFact.TurnEnded end)
     {

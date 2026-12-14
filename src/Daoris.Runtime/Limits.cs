@@ -6,13 +6,14 @@ using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
 
-public sealed record Limit(string? Account, string? Family, DateTimeOffset? Resets, int Attempts)
+public sealed record Limit(string? Provider, string? Account, string? Family, bool Summary, DateTimeOffset? Resets, int Attempts)
 {
-    internal static Limit From(Limit? previous, SessionFact.Limited? hit, string? account)
+    internal static Limit From(Limit? previous, SessionFact.Limited? hit, SessionFact.RunOpened? run)
     {
-        account = hit?.Account ?? account;
-        var attempts = previous is not null && (previous.Account, previous.Family) == (account, hit?.Family) ? previous.Attempts : 0;
-        return new(account, hit?.Family, hit?.Resets, attempts);
+        var account = hit?.Account ?? run?.Cast.Account;
+        if (previous is not null && (previous.Provider, previous.Account, previous.Family) != (run?.Provider, account, hit?.Family))
+            previous = null;
+        return new(run?.Provider, account, hit?.Family, run?.Summary is not null, hit?.Resets, previous?.Attempts ?? 0);
     }
 
     internal SessionFact.Waiting Wait(string id, DateTimeOffset now)
