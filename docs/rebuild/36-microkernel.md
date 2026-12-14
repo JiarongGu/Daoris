@@ -144,9 +144,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   with the run. A handle detached has what it held cut: the loop steps its own `Command.Cut` (its takes and calls as it
   detached) in its next batch, and again until a batch with it is written, so an answer that comes after is its
   consumer's next handle's to read; its leave is queued before its consumer may attach another, so the cut holds nothing
-  of the next handle's. A call whose request is interrupted ends `kernel.interrupted`. Of what one batch ends, the loop
-  fires the takes' tokens before it ends the calls, so a caller never hears its request's end before the taker's token
-  fires.
+  of the next handle's. A call whose request is interrupted ends `kernel.interrupted`. For each committed batch the
+  loop registers pending callers, fires the affected takes' tokens and wakes waiting callers. Only then does it
+  complete immediate answers, including a `Unit.Call` that withdrew a request.
 - **The record** (`Store.cs`) uses SQLite with WAL, full sync, one exclusive writer and group commit. Messages and decisions
   are append-only, and the kernel's state sits beside them. A unit ([note 43](43-once.md), slice 1) gets a batch of
   its own. The loop steps its members in order into one change set and writes it in one transaction. At commit

@@ -509,7 +509,7 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_caller_can_attach_on_return_whether_the_open_was_allowed_at_once_or_after_an_ask()
+    public async Task A_released_caller_can_attach_during_the_wake_and_an_immediate_answer_waits_until_after_it()
     {
         using var resume = new ManualResetEventSlim();
         using var store = new SqliteStore(":memory:");
@@ -531,18 +531,22 @@ public sealed class MicrokernelTests
         await kernel.Run(tester, new Command.Send(tester.Consumer, Act(tester.Consumer), Call: true));
         var other = await Next(tester);
         var stall = new Probe(then: () => resume.Wait(Patience.Token));
+        var immediate = new Waits.Caller(tester);
         try
         {
-            // Queue both answers from the loop so the same batch wakes the caller and then waits inside Woke for the attach.
+            // Queue on the loop so the same batch pauses inside Woke for the attach.
             await tester.SendAsync(new Message(null!, "shapeless"), new Probe(then: () =>
             {
                 _ = tester.Acknowledge(ask.Receipt, Said("once"));
                 _ = tester.Acknowledge(other.Receipt, Answered(), stall);
+                _ = kernel.Run(tester, new Command.Send(tester.Consumer, Verb(Kinds.ConsumerOpen, new { }), Call: true), caller: immediate);
             }));
             await stall.Gone.WaitAsync(Patience.Token);
-            await held;
+            await held.WaitAsync(Patience.Token);
+            Assert.False(immediate.Done.Task.IsCompleted);
         }
         finally { resume.Set(); }
+        kernel.Attach((await immediate.Done.Task.WaitAsync(Patience.Token)).Made!.Value);
     }
 
     [Fact]

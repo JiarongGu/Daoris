@@ -9,12 +9,7 @@ sealed class Waits
     readonly Dictionary<long, Taker> takes = [];
     readonly Dictionary<Handle, List<Reader>> reads = [];
 
-    /// <summary>A call's send in the record: answered at once, or waiting by its seq.</summary>
-    public void Called(Caller caller, Outcome outcome)
-    {
-        if (outcome.Answered is { } now) caller.Finish(now);
-        else calls[outcome.Sent!.Seq] = caller;
-    }
+    public void Called(Caller caller, long seq) => calls[seq] = caller;
 
     /// <summary>Register a committed take's token before the batch can fire it, even while its reader awaits replay.</summary>
     public CancellationToken Took(Handle handle, Take take)

@@ -299,7 +299,7 @@ public sealed class Microkernel : IAsyncDisposable
             foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);
             var reads = new List<(Waits.Reader Reader, Take? Take, CancellationToken Ended)>();
             foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
-                if (w is Work.Do { Caller: { } caller }) waits.Called(caller, o);
+                if (w is Work.Do { Caller: { } caller } && o.Answered is null) waits.Called(caller, o.Sent!.Seq);
                 else if (w is Work.Reading r)
                 {
                     if (o.Took is { } t) reads.Add((r.Reader, t, waits.Took(r.Handle, t)));
@@ -311,7 +311,10 @@ public sealed class Microkernel : IAsyncDisposable
                 if (w is Work.Do d)
                 {
                     if (d is { Caller: { } caller, Command: Command.Send send })
-                        caller.Arm(Withdraw, o.Sent!.Seq, send.Message.Subject);
+                    {
+                        if (o.Answered is { } answer) caller.Finish(answer);
+                        else caller.Arm(Withdraw, o.Sent!.Seq, send.Message.Subject);
+                    }
                     d.Done?.TrySetResult(o.Sent);
                 }
             if (batch is [Work.Commit unit]) unit.Finish();
