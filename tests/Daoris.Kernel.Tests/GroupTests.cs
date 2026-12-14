@@ -209,13 +209,20 @@ public sealed class GroupTests
             Assert.Equal(shared, b.Read(c)?.Seq);
             var lost = b.Read(c)!;
             b.Now += way == "lapse" ? FakeClock.Lease : TimeSpan.Zero;
-            var told = (way switch
+            var changes = way switch
             {
                 "end" => b.Step(new Command.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = c }))).Changes,
                 "detach" => b.Step(new Command.Cut(c, [.. b.S.Takes.Keys], [])).Changes,
                 "lapse" => b.Step(new Command.Tick()).Changes,   // every lease lapses in one tick
                 _ => b.Reopen(),   // the kernel stopped and opened again
-            }).Messages.Select(m => m.Message).Where(m => m.Kind is Kinds.Interrupted or Kinds.Ended).ToList();
+            };
+            if (way == "open" && startAtCommit)
+            {
+                Assert.Equal(task, Assert.Single(b.S.Takes.Values).Seq);
+                b.Now += FakeClock.Lease;
+                changes.Add(b.Step(new Command.Tick()).Changes);
+            }
+            var told = changes.Messages.Select(m => m.Message).Where(m => m.Kind is Kinds.Interrupted or Kinds.Ended).ToList();
             Assert.Equal([own, shared], told.Where(m => m.About == a).Select(m => m.Re!.Value).Order());   // its maker told of each request
             Assert.Equal([$"{own} ", $"{shared} auditors", $"{shared} reviewers", $"{task} reviewers"],
                 told.Where(m => m.About is null).Select(m => $"{m.Re} {(m.Attrs["group"] as Value.Text)?.V}").Order());   // each take announced, for policy
@@ -233,6 +240,87 @@ public sealed class GroupTests
             Assert.Equal(Verdict.Admitted, b.Ack(next, again.Receipt).Verdict);
             Assert.Null(b.Read(next));
         }
+    }
+
+    [Fact]
+    public void Only_the_successor_the_gate_allows_can_rejoin_an_asked_request_or_resume_its_group()
+    {
+        var b = new Bench();
+        long Agent(string session) => b.Send(b.Tester, Verb(Kinds.ConsumerOpen, new { attrs = new { session } })).Made!.Value;
+        b.Group("team", ["work.*"], startAtCommit: true);
+        var (maker, reader) = (Agent("one"), Agent("two"));
+        b.Join("team", reader);
+        b.Policy(Rule(Effect.Allow, "work.*"));
+        var request = Request(Broadcast("work.review@1"), b.Now.AddHours(1)) with { Key = "q" };
+        var seq = b.Send(maker, request).Seq;
+        var original = b.Take(reader, seq);
+        b.Step(new Command.Start(reader, original));
+        b.Reopen();
+        var (next, worker) = (Agent("one"), Agent("two"));
+        var different = new Test("consumer.session", Op.Ne, Other: "msg.previous.session");
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "work.*"), Rule(Effect.Deny, "kernel.take.resume", different),
+            Rule(Effect.Deny, "kernel.request.rehome", different));
+        var resume = Verb("kernel.take.resume", new { group = "team", seq });
+        Assert.Equal(Verdict.Denied, b.Send(next, resume).Verdict);
+        Assert.Equal(Verdict.Denied, b.Send(worker, request).Verdict);
+        Assert.Equal(maker, b.S.Requests[seq].Maker);
+        Assert.Equal(seq, b.Send(next, request).Seq);
+        Assert.Equal(next, b.S.Requests[seq].Maker);
+        Assert.Empty(b.Asks);
+        b.Join("team", next);
+        Assert.Null(b.Read(next));
+        var resumed = b.Send(worker, resume);
+        Assert.Equal(Verdict.Admitted, resumed.Verdict);
+        Assert.Equal(Verdict.Denied, b.Send(worker, resume).Verdict);
+        Assert.Equal(Verdict.Denied, b.Ack(reader, original, Done()).Verdict);
+        Assert.Equal(Verdict.Admitted, b.Send(next, Verb(Kinds.Withdraw, new { seq })).Verdict);
+        Assert.Equal(seq, b.Told(worker, Kinds.Ended).Single().Message.Re);
+        Assert.Equal(Verdict.Denied, b.Ack(worker, resumed.Made!.Value, Done()).Verdict);
+    }
+
+    [Fact]
+    public void Each_group_holds_its_own_start_and_one_unclaimed_lease_interrupts_the_question()
+    {
+        var b = new Bench();
+        var lease = FakeClock.Lease / 2;
+        foreach (var name in new[] { "a", "b" })
+        {
+            b.Group(name, ["work.*"], lease: lease, startAtCommit: true);
+            b.Join(name, b.Tester);
+        }
+        var request = Request(Broadcast("work.review@1"), b.Now + lease) with { Key = "q" };
+        var seq = b.Send(b.Tester, request).Seq;
+        for (var i = 0; i < 2; i++)
+            b.Step(new Command.Start(b.Tester, b.Read(b.Tester)!.Receipt));
+        b.Now += FakeClock.Lease;
+        b.Reopen();
+        b.Pass(lease / 2);
+        b.Reopen();
+        Assert.Equal(2, b.S.Takes.Count);
+        b.Send(b.Tester, request);
+        Assert.Equal(Verdict.Admitted, b.Send(b.Tester, Verb("kernel.take.resume", new { group = "b", seq })).Verdict);
+        b.Pass(lease / 2);
+        Assert.Equal(seq, b.Told(b.Tester, Kinds.Interrupted).Single().Message.Re);
+        Assert.Equal(Value.Of("a"), b.All.Messages.Single(m => m.Message is { Kind: Kinds.Interrupted, About: null }).Message.Attrs["group"]);
+        Assert.Equal("b", Assert.Single(b.S.Takes.Values).Group);
+    }
+
+    [Fact]
+    public void An_untaken_keyed_request_survives_an_open_but_ends_with_its_new_maker()
+    {
+        var b = new Bench();
+        b.Group("team", ["work.*"], startAtCommit: true);
+        var request = Request(Broadcast("work.review@1"), b.Now.AddHours(1)) with { Key = "q" };
+        var seq = b.Send(b.Tester, request).Seq;
+        b.Reopen();
+        var maker = b.Start();
+        b.Policy(Rule(Effect.Allow, "work.*"), Rule(Effect.Deny, "kernel.request.rehome"));
+        Assert.Equal(Verdict.Denied, b.Send(maker, request).Verdict);
+        b.Policy(Rule(Effect.Allow, "*"));
+        Assert.Equal(seq, b.Send(maker, request).Seq);
+        b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = maker }));
+        Assert.Empty(b.Waiting("team"));
+        Assert.Equal(Kinds.Ended, b.All.Closed[seq].Word);
     }
 
     [Fact]

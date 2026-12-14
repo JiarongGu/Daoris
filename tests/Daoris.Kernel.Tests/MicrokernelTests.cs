@@ -139,7 +139,12 @@ public sealed class MicrokernelTests
             request = Act(reader.Consumer) with { Key = "question", Deadline = clock.Now.AddSeconds(10) };
             if (word == Kinds.Refused) request = request with { Kind = "held@1" };
             sent = await maker.SendAsync(request).WaitAsync(Patience.Token);
-            if (word == Kinds.Interrupted) await Next(reader);
+            if (word == Kinds.Interrupted)
+            {
+                await Next(reader);
+                await reader.DisposeAsync();
+                Assert.Equal(word, (await Next(maker)).Message.Message.Kind);
+            }
             if (word == Kinds.Refused)
                 await tester.Acknowledge((await Next(tester)).Receipt, Said("refuse") with { Text = "declined" }).WaitAsync(Patience.Token);
             if (word == Kinds.TimedOut)
@@ -153,6 +158,41 @@ public sealed class MicrokernelTests
         var answer = await next.Attach(next.Members[0]).CallAsync(request).WaitAsync(Patience.Token);
         Assert.Equal(new Answer(sent.Seq, null, word, word == Kinds.Refused ? "declined" : null, null), answer);
         Assert.Equal(before, store.Load().LastSeq);
+    }
+
+    [Fact]
+    public async Task Rejoining_a_direct_request_changes_the_maker_only_at_commit_and_the_reply_and_attachment_follow_it()
+    {
+        using var store = new SqliteStore(":memory:");
+        Message request;
+        Read take;
+        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease))
+        {
+            var (_, maker, reader) = await Callers(kernel);
+            request = Act(reader.Consumer) with { Key = "q" };
+            await maker.SendAdmittedAsync(request);
+            take = await Next(reader);
+        }
+        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, successor, worker) = await Callers(next);
+        await Allow(tester, "kernel.request.rehome");
+        await Allow(tester, "kernel.take.resume");
+        using var undone = successor.BeginUnit();
+        undone.Send(request);
+        undone.Acknowledge(0);
+        await undone.CommitAsync().WaitAsync(Patience.Token);
+        Assert.Equal(take.Message.From, Assert.Single(store.Load().Requests).Maker);
+        using var join = successor.BeginUnit();
+        var (_, waiting) = join.Call(request);
+        await join.CommitAsync().WaitAsync(Patience.Token);
+        Assert.Equal(successor.Consumer, Assert.Single(store.Load().Requests).Maker);
+        var resumed = await worker.SendAdmittedAsync(Verb("kernel.take.resume", new { seq = take.Message.Seq }));
+        using var item = new Probe();
+        await worker.Acknowledge(resumed.Made!.Value, Done(), item);
+        var answer = await waiting.WaitAsync(Patience.Token);
+        Assert.Equal((take.Message.Seq, successor.Consumer), (answer.Reply!.Message.Re, answer.Reply.Message.About));
+        Assert.Same(item, answer.Attachment);
+        Assert.Empty(store.Load().Takes);
     }
 
     [Fact]
@@ -779,7 +819,7 @@ public sealed class MicrokernelTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task After_a_restart_on_disk_a_started_take_is_interrupted_and_only_untaken_work_is_read_under_a_new_receipt(bool startAtCommit)
+    public async Task After_a_restart_on_disk_only_untaken_work_is_read_and_only_a_committed_start_holds_the_limit_for_one_lease(bool startAtCommit)
     {
         var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
         try
@@ -809,7 +849,10 @@ public sealed class MicrokernelTests
             using (var store = new SqliteStore(path))
             {
                 await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-                var next = await Next(await Run(kernel));
+                var member = await Run(kernel);
+                Assert.Equal(startAtCommit, store.Load().Takes.Any(t => t.Seq == taken));
+                clock.Now += FakeClock.Lease;
+                var next = await Next(member);
                 Assert.Equal((left, 1), (next.Message.Seq, next.Attempt));   // the one taken is never read again
                 Assert.True(next.Receipt > first, $"receipt {next.Receipt} after {first}");   // a take id is never one an earlier run issued
                 var told = Enumerable.Range(1, (int)store.Load().LastSeq).Select(i => store.Get(i)!.Message).Single(m => m.Kind == Kinds.Interrupted);
