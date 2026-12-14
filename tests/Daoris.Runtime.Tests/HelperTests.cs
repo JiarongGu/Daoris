@@ -124,6 +124,30 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task Stopping_the_helper_during_its_open_leaves_the_brief_for_resume_under_the_same_parent()
+    {
+        var (parent, child) = (Held(), Held("second"));
+        await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
+        var (id, _) = await rig.Start("build");
+        var helper = await Spawn(rig, id, parent);
+        var first = await rig.Asked();
+        var stopping = rig.Call(Stop, helper);
+        await rig.Call(Context, id);
+        await rig.Answer(first, "once");
+        Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
+        var stopped = await rig.Until(Rig.Became(helper, SessionState.Stopped));
+        Assert.DoesNotContain(stopped, Rig.Written(Opened, helper).Invoke);
+        var resume = rig.Call(Resume, helper);
+        await rig.Answer(await rig.Asked(first.Message.Seq), "once");
+        Assert.Equal(CarriedOut, (await resume).Reply?.Message.Kind);
+        await Ran(rig, helper, 1);
+        Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
+        Finish(child);
+        await Ran(rig, id, 2);
+        Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
+    }
+
+    [Fact]
     public async Task A_queued_helper_gets_the_parked_parents_place_and_its_close_wakes_the_parent_with_one_late_outcome()
     {
         var parent = Held();
