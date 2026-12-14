@@ -405,7 +405,7 @@ public sealed class RuntimeService
             _ => item,
         };
         if (input is null) return;
-        var step = Machine.On(s, life.InHand?.Verb, input, life.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
+        var step = Machine.On(s, life.InHand?.Verb, input, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
         await WriteAsync(step, item switch { Input.Published p => p.Answer.Seq, Input.Returned r => r.Seq, _ => null }).ConfigureAwait(false);
         if (step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopped or SessionState.Done or SessionState.Failed })) EndChildren(s);
         foreach (var action in step.Then) await CarryAsync(id, life, action).ConfigureAwait(false);
@@ -608,40 +608,33 @@ public sealed class RuntimeService
             agent = attach(given.Consumer!.Value);
         }
         life.Machine = new RunMachine(agent, handle.Consumer, detached.Token, clock, leases.Runtime);
-        var cast = p.Asked ?? given.Cast;
-        life.Driver = cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
-        life.Given = given with { Cast = cast };
-        life.Budget = life.Card is { } card ? WindowBudget.For(card, life.Given, policy) : null;
+        life.Given = given with { Cast = p.Asked ?? given.Cast };
+        life.Provider = Provider(life.Given.Cast);
+        life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, life.Given, policy) : null;
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }
 
+    (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name && drivers.TryGetValue(name, out var driver)
+        ? (driver, driver.Describe()) : default;
+
     async Task OpenRunAsync(string id, Life life, Do.Open opening)
     {
         var given = life.Given!;
-        var driver = life.Driver;
-        var card = life.Card;
-        if (opening.Summary is not null)
-        {
-            given = given with { Cast = life.Budget!.SummaryCast, Doors = given.Doors.Clear() };
-            driver = given.Cast.Provider is { } provider ? drivers.GetValueOrDefault(provider) : null;
-            card = driver?.Describe();
-        }
+        if (opening.Summary is not null) given = given with { Cast = life.Budget!.SummaryCast, Doors = given.Doors.Clear() };
+        var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
         var session = Table()[id];
         var plan = Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
             : RunPlan.Decide(session, card!, given, policy.Reserve, folderOf(session.Place), opening);
-        if (plan is RunPlan.Seed seed)
+        if (plan is RunPlan.Failure failure)
         {
-            life.Open(seed, driver!, card!);
-            if (opening.Summary is not null)
-                life.Current!.Bound(new TimeoutException("the summary timed out"), policy.SummaryTimeout, clock);
-        }
-        else
-        {
-            var why = ((RunPlan.Failure)plan).Why;
             await StepAsync(id, life, opening.Summary is { } pressure
-                ? new Input.NoSummary(pressure, given.Cast, why) : new Input.Failed(why)).ConfigureAwait(false);
+                ? new Input.NoSummary(pressure, given.Cast, failure.Why) : new Input.Failed(failure.Why)).ConfigureAwait(false);
+            return;
         }
+        life.Open((RunPlan.Seed)plan, driver!, card!);
+        if (opening.Summary is not null)
+            life.Current!.Bound(new TimeoutException("the summary timed out"), policy.SummaryTimeout, clock);
     }
 
     static string? Unavailable(Given given, Card? card) => given.Cast.Provider is not { } provider ? "no provider is cast for it"
@@ -652,7 +645,7 @@ public sealed class RuntimeService
     async Task AdmitAsync(string id, Life life)
     {
         life.Token.ThrowIfCancellationRequested();
-        if (Unavailable(life.Given!, life.Card) is { } error) throw new InvalidOperationException(error);
+        if (Unavailable(life.Given!, life.Provider.Card) is { } error) throw new InvalidOperationException(error);
 
         var attempt = Table()[id].Attempt;
         var given = admission.Admit(life, attempt);

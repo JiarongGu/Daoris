@@ -33,12 +33,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     ITimer? renewal;
     CancellationTokenRegistration withdrawn;
     public Given? Given { get; set; }
-    public IDriver? Driver
-    {
-        get;
-        set { field = value; Card = value?.Describe(); }
-    }
-    public Card? Card { get; private set; }
+    public (IDriver? Driver, Card? Card) Provider { get; set; }
     public WindowBudget? Budget { get; set; }
 
     /// <summary>The session's run, while one is open or opening.</summary>
@@ -131,7 +126,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         EndWork();
         Reading = null;
         paused = null;
-        (Machine, Given, Driver, Budget) = (null, null, null, null);
+        (Machine, Given, Provider, Budget) = (null, null, default, null);
     }
 
     /// <summary>The attempt's turn for a run has come.</summary>
