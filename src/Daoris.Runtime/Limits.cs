@@ -38,12 +38,13 @@ public static partial class Machine
 
     static Step AtLimit(Session s, SessionFact[] facts, Do[] then, Input.FromRun report)
     {
+        if (report.Move is { } move) return Move(s, move, facts, then);
         if (!Waits(s.OnLimit ?? report.OnLimit))
         {
             Do[] close = s.Resident ? [new Do.Close(DropReports: false)] : [new Do.Close(), .. Release(s)];
             return Write(s, facts, Stopped, [.. then, .. close]);
         }
-        var wait = s.Limit!.Wait(s.Id, report.At);
+        var wait = report.Earlier ?? s.Limit!.Wait(s.Id, report.At);
         if (!s.Resident) then = [.. then, new Do.Close(), new Do.Leave()];
         if (Session.Fold(s, wait).NextInput is not null) then = [.. then, new Do.Notify()];
         return Write(s, [.. facts, wait], WaitingOnPerson, then);
@@ -52,8 +53,16 @@ public static partial class Machine
     static Step ChangeLimit(Session s, Verb.ChangeLimit change)
     {
         if (s.Wait is null || s.State != WaitingOnPerson) return Refused("it is not waiting at a limit");
-        var step = Waits(change.Steps) ? new Step([], [new Do.Answer()]) : Asked(s, new Verb.Stop(), false, true);
+        var step = change.Move is { } move ? Move(s, move, [], [new Do.Answer()])
+            : Waits(change.Steps) ? new Step([], [new Do.Answer()]) : Asked(s, new Verb.Stop(), false, true);
         return step.VerbAnswer is Do.Refuse ? step : step with { Written = step.Written.Insert(0, new SessionFact.LimitChanged(s.Id, change.Steps)) };
+    }
+
+    static Step Move(Session s, SessionFact.Moved move, SessionFact[] facts, Do[] then, bool reset = false)
+    {
+        var input = reset ? new SessionFact.Entered(s.Id, Next(s, Entry.Reset, "continue")) : Continue(s);
+        Do next = s.Resident ? new Do.Close(DropReports: false) : Prepare(Session.Fold(s, move));
+        return Write(s, [.. facts, move, input], Starting, [.. then, next]);
     }
 }
 

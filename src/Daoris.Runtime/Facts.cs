@@ -50,7 +50,9 @@ public abstract record SessionFact(string Session)
     public sealed record Waiting(string Session, string? Account, DateTimeOffset? Until, bool Probe, int Attempt, DateTimeOffset Next) : SessionFact(Session)
     {
         public string Reason => "limit";
+        public Moved? OnReset { get; init; }
     }
+    public sealed record Moved(string Session, Cast From, Cast To, string Why, bool Pinned, ImmutableArray<string> Except) : SessionFact(Session);
     public sealed record LimitChanged(string Session, ImmutableArray<LimitStep> OnLimit) : SessionFact(Session);
     public sealed record Malformed(string Session, int Run, int Turn, string Raw) : SessionFact(Session);
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris
@@ -107,6 +109,7 @@ public abstract record SessionFact(string Session)
         [typeof(Trimmed)] = RuntimeService.Trimmed,
         [typeof(Limited)] = RuntimeService.Limited,
         [typeof(Waiting)] = RuntimeService.Waiting,
+        [typeof(Moved)] = RuntimeService.Moved,
         [typeof(LimitChanged)] = RuntimeService.LimitChanged,
         [typeof(Malformed)] = RuntimeService.Malformed,
         [typeof(ActIntended)] = RuntimeService.ActIntent,

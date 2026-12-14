@@ -16,9 +16,11 @@ its own permissions. Later members see earlier members in order. Only committed 
 fold, callers and readers. A refusal leaves just what the refusing member would have recorded alone.
 An approval or timer committed with a send can decide its fate later.
 
-At a [provider limit](44-limits.md) the turn's end, visible wait, state change and
-`work.reset` timer commit together, along with parking when the run becomes idle. The
-question's started receipt stays open and renews across the wait. Accepting the reset
+At a [provider limit](44-limits.md) the turn's end commits with its decision and state change.
+A move records the destination and one continuation before closing the run. Recovery follows
+that destination without repeating the decision. A wait commits its visible time and
+`work.reset` timer together, along with parking when the run becomes idle. The question's
+started receipt stays open and renews across a wait or move on the same consumer. Accepting the reset
 commits its acknowledgement with the input entry and the start of work or admission.
 Recovery of an outstanding wait sends the replacement timer with `session.opened` on the
 new consumer at the same due time. A reset names the run and turn whose wait it can spend.
@@ -81,4 +83,5 @@ on the strength of a missing outcome.
 6. **Long questions.** Restart both sides before a reply. Check both orders of rejoining and
    the expiry of an unclaimed take.
 7. **Limits.** Cut the limited end before commit. Check that no wake survives. Restart after
-   commit and check one wake at the recorded time. Park across a lease and answer the same request.
+   commit and check one wake at the recorded time. Park or move across a lease and answer the same
+   request. Restart at the move, close and next attempt to check one cold continuation.

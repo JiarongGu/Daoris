@@ -29,8 +29,8 @@ The runtime holds no credentials.
 }
 ```
 
-The runtime sends the requested cast and `except`, initially an empty list of account names, to
-`config.session.prepare@1`. A requested cast replaces the role's whole choice of provider, model,
+The runtime sends the requested cast and `except`, a list of spent account names, to
+`config.session.prepare@1` and `config.explain@1`. A requested cast replaces the role's whole choice of provider, model,
 effort and account. [Configuration](39-configuration.md) resolves that choice before opening the
 attempt's consumer. It walks the provider's list in the person's order, skipping disabled accounts
 and those in `except`. Enabled defaults to true. A cast naming an account pins it. Automatic
@@ -74,8 +74,7 @@ in order and take the first that can act. If none can, stop for the person to re
 `session.start` can replace the list with its own `onLimit` attribute, a nonempty list of step
 names. `session.requested` records the override for replay. While waiting a person can send
 `session.limit` with the same attribute. The runtime records `session.limit.changed` and applies
-the new order immediately. Keeping the wait keeps its original due time. In 10b the move
-steps fall through to the first `wait` or `stop`. With neither, the session stops resumably.
+the new order immediately. Keeping the wait keeps its original due time.
 
 ## Hold and wake once
 
@@ -93,7 +92,7 @@ While the limit stands only the matching reset or a person's message can start a
 message during the wait means “continue now”. Its turn may answer the held question. Other inputs
 wait.
 
-Commit the limited turn end, `session.waiting { reason, account, until?, probe, attempt, next }`
+When the policy reaches `wait`, commit the limited turn end, `session.waiting { reason, account, until?, probe, attempt, next }`
 and a due `work.reset` about the consumer in [one unit](43-once.md). The reason is `limit`.
 For a known reset, `until` is the provider's time. Allow five seconds for clock skew. If that
 due time has already passed, treat the reset as unknown. For an unknown reset omit `until`,
@@ -114,10 +113,18 @@ work, wait or queues releases the consumer the wait kept.
 
 ## Moving and measuring (10c)
 
-The runtime folds `limitedUntil` from its own facts, by provider and account and, where reported,
-model family. It supplies the spent accounts in `except`. Configuration keeps no usage state.
-Record `session.moved { from, to, why }` and close the run. A move releases the old attempt and
-opens attempt n+1 cold from the same session's entries. Moving to `cast.next[i]` takes the same step.
+The runtime checks each candidate with explain, excluding spent accounts for its provider
+and model. Configuration keeps no usage state. With no eligible account the policy goes on.
+When all are spent, a wait uses the earliest reset among the choices the policy tried.
+If another cast resets first, the wait keeps it in `onReset` and accepting the timer commits
+the move with the reset entry.
+
+An immediate move commits `session.moved { from, to, why }` with the limited end or policy
+change, the starting state and one `continue` entry. The reason is `account` or `agent`.
+The move keeps the pin status and exclusions for prepare. Close the run before preparing
+attempt n+1. The work run opens cold from the same entries. A restart between these steps
+uses the recorded destination and pending input, without choosing or moving again.
+
 The next attempt keeps the session's live consumer. Configuration re-stamps `provider` and
 `account` with the same attribute replacement it uses on reload. Releasing the consumer would
 interrupt its started takes and end its helpers. Keeping it leaves the receipt and renewal in

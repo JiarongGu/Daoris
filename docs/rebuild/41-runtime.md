@@ -78,7 +78,7 @@ time for a long seed after a minute of handshake without holding a place indefin
   sequence number. A denied fact refuses the start. A lapsed take or withdrawn request leaves
   no session to prepare.
 - **Prepare.** For a session without a parent the runtime asks configuration for the next attempt,
-  beginning at 1, with its role, place, requested cast and `except` (empty until slice 10c).
+  beginning at 1, with its role, place, requested cast and `except` naming spent accounts.
   It reads the reply with `Given.FromBody`. A helper opens
   under its parent's current attempt as described below. The kinds and givens still live in
   configuration pending the protocol split in note 39. `session.opened` records the attempt,
@@ -257,7 +257,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   receipt before dispatch. A summary leaves it unstarted. After start the role worker must
   answer, even on a stop. Direct work starts at take. A yielding work turn answers in the turn-end unit with `work.answer`
   carrying the last completed text, empty if it wrote none.
-  A limit wait keeps renewing the same receipt through parking and the next work turn.
+  A limit wait or move keeps renewing the same receipt through parking, preparation and the next work turn.
   Other ends while the take still holds answer `work.interrupted`.
   The life watches the receipt's end
   through admission, opening and the turn. Losing it drops only that question's queued
@@ -265,7 +265,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   A withdrawal during a summary closes it and leaves other inputs waiting. A late notification
   cannot interrupt a later take.
 - **Parking.** Whenever a resident run becomes idle with no eligible input waiting, the runtime
-  schedules `runtime.park` about the consumer, including after a limit, overflow,
+  schedules `runtime.park` about the consumer, including during a limit wait and after overflow,
   provider failure or interruption. The timer fires after `Policy.Park`.
   Only the same idle run and turn can act on it. A run stops being idle as soon as
   close begins, even while its final report waits in the inbox. The runtime closes the run with the
@@ -343,12 +343,13 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
   When the runtime stops, its lives read nothing further and leave the tree for recovery.
   A consumer that opens as the runtime stops is ended even if its attempt never reached `session.opened`.
 
-### Planned moves
-- **A move.** `session.move` takes a cast, or "as the settings say". The runtime closes the run, releases the attempt,
-  prepares attempt n+1, opens a run on the new driver from the same window, and writes a note entry saying what
-  changed.
-  - A hand-off to a listed agent uses the same session's next attempt and opens cold from its entries
-    ([note 44](44-limits.md), D30).
+### Moves at a limit
+The first step that can act decides ([note 44](44-limits.md), D30). The runtime checks the
+current provider's other accounts and the role's listed casts in policy order through explain.
+A move commits `session.moved` and one continuation, closes the run and prepares attempt n+1.
+Configuration reuses the live consumer, so calls, helpers and the held question stay with the
+session. Its new run opens cold from the entries. A restart before that opening follows the
+recorded destination with a new consumer. A person's `session.move` verb remains planned.
 
 ### Failures
 - **A step fails.** The refusing member's index identifies the action. A failed or denied fact
@@ -454,7 +455,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     serve other sessions during launch. An early place waits for prepare. Refusal hands it on.
     Withdrawal during shutdown leaves the session for replay.
 - **Limits and malformed input.** A `LimitHit` records `account.limited`. A `limited`
-  turn end can commit [a wait and one reset](44-limits.md) in the same unit (D30).
+  turn end commits [a move, a wait and one reset, or a stop](44-limits.md) in the same unit (D30).
   After restart the new consumer's opening re-arms an outstanding reset at its recorded time.
   `run.malformed` retains the raw line on `Malformed`. Neither report alone ends a turn
   or triggers a retry. Only a driver can decode an act.
@@ -669,12 +670,12 @@ version `@1`. The runtime currently refuses `session.move` and `runtime.drain` w
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |
 | `work.answer`, `work.interrupted` | the taker | the request's maker |
-| `session.waiting`, `session.limit.changed` | the runtime | the window watches and the runtime folds |
+| `session.waiting`, `session.limit.changed`, `session.moved` | the runtime | the window watches and the runtime folds |
 | `work.ready`, `runtime.park`, `work.reset` | the runtime | the session's consumer |
 
 The runtime asks configuration to prepare and release sessions without parents, explain role queues
 and resolve casts for helpers and summaries.
-It takes the results lease at open. Configuration or the parent opens each attempt's consumer.
+It takes the results lease at open. Configuration or the parent opens the consumer. A move reuses it.
 The driver and agent use it for acts and Hal calls.
 The kernel gate alone judges publication. The updater is a future caller.
 
@@ -724,7 +725,6 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   A helper writes `act.outcome` with an `answer` entry. Other doors add their result to
   the delivered entries. A refused `hand_back` wakes any input waiting behind it.
 - A future `runtime.drain` will park sessions at turn boundaries before an update.
-- [Note 44](44-limits.md) leaves moves to another account or listed agent to 10c.
 - Other drivers, starting with Codex over app-server, and restricted execution follow.
   A malformed-report allowance per turn is planned. The proposed response to exceeding it
   is one reopen, then failure on repetition.

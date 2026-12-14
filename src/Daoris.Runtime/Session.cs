@@ -38,6 +38,7 @@ public sealed record Session(string Id)
     internal bool LimitChanged { get; init; }
     public Limit? Limit => Reported ?? LastLimit;
     public SessionFact.Waiting? Wait { get; init; }
+    internal SessionFact.Moved? Moving { get; init; }
     Limit? Reported { get; init; }
     Limit? LastLimit { get; init; }
     bool Probing { get; init; }
@@ -117,7 +118,8 @@ public sealed record Session(string Id)
             Turn = t.Turn, Turning = true, TurnUsage = new(0, 0), EndReason = null, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
             HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
-            TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing || s.Wait is not null) ? question : null,
+            TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing || s.Wait is not null
+                || s.Entries[t.Input - 1].Kind == Entry.Reset) ? question : null,
             Probing = s.Wait is { Probe: true } && s.Entries[t.Input - 1].Kind == Entry.Reset,
             Wait = null,
         },
@@ -127,6 +129,11 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Limited hit) => s with { Reported = s.Report(hit) },
         ({ } s, SessionFact.Waiting wait) => s with { Wait = wait },
+        ({ } s, SessionFact.Moved move) => s with
+        {
+            Moving = move, Asked = move.Pinned ? move.To : move.To with { Account = null },
+            Resume = null, Wait = null, LastLimit = null, Reported = null,
+        },
         ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit, LimitChanged = true },
         ({ } s, SessionFact.Used used) => s with { TurnUsage = used.Usage },
         ({ } s, SessionFact.AccountUsed or SessionFact.Malformed) => s,
@@ -163,7 +170,7 @@ public sealed record Session(string Id)
             State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0,
             OpeningWork = OpeningWork && change.State is SessionState.Starting or SessionState.Queued,
         };
-        if (next.Inactive) next = next with { Wait = null, RefusedKeys = [] };
+        if (next.Inactive) next = next with { Wait = null, Moving = null, RefusedKeys = [] };
         if (next.Wait is not null && State is SessionState.Working or SessionState.Acting) return next;
         if (change.State == SessionState.Stopped)
             next = next with { Waiting = Waiting.RemoveAll(n => Entries[n - 1].Kind is Entry.Continue or Entry.Reset) };
@@ -182,7 +189,7 @@ public sealed record Session(string Id)
         return this with
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false,
-            Reported = null, LastLimit = Wait is null ? null : LastLimit,
+            Reported = null, LastLimit = Wait is null ? null : LastLimit, Moving = opening.Summary is null ? null : Moving,
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
             {

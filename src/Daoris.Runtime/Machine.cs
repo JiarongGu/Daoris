@@ -13,7 +13,10 @@ public abstract record Verb
     public sealed record Interrupt : Verb;
     public sealed record Stop : Verb;
     public sealed record Resume : Verb;
-    public sealed record ChangeLimit(ImmutableArray<LimitStep> Steps) : Verb;
+    public sealed record ChangeLimit(ImmutableArray<LimitStep> Steps) : Verb
+    {
+        internal SessionFact.Moved? Move { get; init; }
+    }
 }
 
 /// <summary>Events the session receives alongside verbs and run reports.</summary>
@@ -27,7 +30,11 @@ public abstract record Input
     public sealed record CloseFailed(string Why) : Input;
     public sealed record Shutdown : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
-    public sealed record FromRun(int Run, object What, DateTimeOffset At = default, ImmutableArray<LimitStep> OnLimit = default) : Input;
+    public sealed record FromRun(int Run, object What, DateTimeOffset At = default, ImmutableArray<LimitStep> OnLimit = default) : Input
+    {
+        internal SessionFact.Moved? Move { get; init; }
+        internal SessionFact.Waiting? Earlier { get; init; }
+    }
     public sealed record Died(SessionFact.RunClosed Closed, int Retries, bool Closing = false) : Input;
     public sealed record Retry(int Attempt, int Run) : Input;
     public sealed record Park(int Run, int Turn) : Input
@@ -265,6 +272,8 @@ public static partial class Machine
 
     static Step Prepared(Session s, Verb? held, SessionFact.Opened opened)
     {
+        if (s.Moving is not null && s.Consumer == opened.Consumer)
+            return new([opened], [new Do.Admit()]);
         var settling = s.Inactive && held is not Verb.Resume;
         var state = settling ? s.State : s.Listening ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
         return Write(s, [opened, .. FirstEntries(s)], state,
@@ -286,6 +295,8 @@ public static partial class Machine
     /// <summary>A death cuts the turn, including its unfinished text and own acts. A retry keeps the attempt for its doors, giving up the run's place.</summary>
     static Step Died(Session s, Verb? held, Input.Died death)
     {
+        if (s is { Moving: not null, Resident: true, State: Starting })
+            return new([death.Closed], [new Do.Leave(), Prepare(s)]);
         if (s.State == WaitingOnPerson && (death.Closing || s.Limit is not null))
         {
             var after = Session.Fold(s, death.Closed);

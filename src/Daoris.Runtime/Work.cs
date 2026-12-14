@@ -35,8 +35,11 @@ public static partial class Machine
         }
         if (closing && input is Input.Park or Input.Wake or Input.Reset) return Nothing;
         if (input is Input.Wake) return s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
-        if (input is Input.Reset reset) return s.Idle && s.Listening && s.Wait is not null && reset.Text == "continue"
-            && (reset.Run, reset.Turn) == (s.Run, s.Turn) ? Wake(s, Next(s, Entry.Reset, reset.Text), budget) : Nothing;
+        if (input is Input.Reset reset)
+        {
+            if (!s.Idle || !s.Listening || s.Wait is null || reset.Text != "continue" || (reset.Run, reset.Turn) != (s.Run, s.Turn)) return Nothing;
+            return s.Wait.OnReset is { } move ? Move(s, move, [], [], reset: true) : Wake(s, Next(s, Entry.Reset, reset.Text), budget);
+        }
         if (s.TakenQuestion is not null && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
             input = new Input.Withdrawn();
         if (input is Input.Withdrawn lost)
@@ -64,7 +67,7 @@ public static partial class Machine
     {
         if (take == WorkTake.None) return decided;
         var end = s.Summarising ? null : decided.Written.OfType<SessionFact.TurnEnded>().FirstOrDefault();
-        if (decided.Written.Any(f => f is SessionFact.Waiting) || s.QuestionQueued && decided.Terminal is null) return decided;
+        if (decided.Written.Any(f => f is SessionFact.Waiting or SessionFact.Moved) || s.QuestionQueued && decided.Terminal is null) return decided;
         if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped or Done or Failed })) return decided;
         var unstarted = take == WorkTake.Role && (s.QuestionQueued || end is null && s.Wait is null);
         Do finish = take == WorkTake.Lost || unstarted ? new Do.GiveBack()
