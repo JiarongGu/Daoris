@@ -356,6 +356,26 @@ public sealed class MachineTests
         Assert.Empty(Machine.On(s, null, reset).Written);
     }
 
+    [Theory]
+    [InlineData(WorkTake.None)]
+    [InlineData(WorkTake.Direct)]
+    public void Stop_during_admission_keeps_the_older_answer_but_drops_the_accepted_reset(WorkTake take)
+    {
+        var s = new Session("s") { State = Working, Resident = true, Turning = true, Run = 1, Turn = 1 };
+        if (take == WorkTake.Direct)
+        {
+            s = Session.Fold(s, new SessionFact.Entered("s", new(1, Entry.Question, "check")));
+            s = Session.Fold(s, new SessionFact.TurnStarted("s", 1, 1, 1));
+        }
+        s = Session.Fold(s, new SessionFact.Entered("s", new(s.Entries.Count + 1, Entry.Answer, "reply")));
+        s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("limited")), take: take).After(s);
+        s = Session.Fold(s, new SessionFact.RunClosed("s", 1, "parked"));
+        s = Machine.On(s, null, new Input.Reset(1, 1, "continue"), take: take).After(s);
+        Assert.Equal(Entry.Reset, s.NextInput?.Kind);
+        s = Machine.On(s, null, new Verb.Stop(), take: take).After(s);
+        Assert.Equal(Entry.Answer, s.Entries[Assert.Single(s.Waiting) - 1].Kind);
+    }
+
     [Fact]
     public void Losing_the_work_reply_retries_the_stop_without_the_take()
     {

@@ -159,13 +159,14 @@ public sealed record Session(string Id)
         };
         if (next.Inactive) next = next with { Wait = null, RefusedKeys = [] };
         if (next.Wait is not null && State is SessionState.Working or SessionState.Acting) return next;
+        if (change.State == SessionState.Stopped)
+            next = next with { Waiting = Waiting.RemoveAll(n => Entries[n - 1].Kind is Entry.Continue or Entry.Reset) };
         if (change.State is SessionState.WaitingOnPerson or SessionState.Stopped && TakenQuestion is { } question)
             return next with
             {
-                Waiting = Continuing ? Waiting.RemoveAt(0) : Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0,
+                Waiting = next.Continuing ? next.Waiting.RemoveAt(0) : next.Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0,
                 Wait = Listening && !QuestionQueued ? null : next.Wait,
             };
-        if (change.State == SessionState.Stopped && Continuing) return next with { Waiting = Waiting.RemoveAt(0) };
         return next;
     }
 
