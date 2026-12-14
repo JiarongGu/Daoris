@@ -27,11 +27,19 @@ public sealed class HelperTests
 
     static Scripted Held(string provider = Rig.Provider) => new(provider, new TaskCompletionSource().Task);
 
-    static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second", int turn = 1)
+    readonly Scripted parent = Held(), child = Held("second"), leaf = Held("third");
+
+    async Task<(string Id, string Helper)> StartHelper(Rig rig)
     {
-        var ran = await rig.Ran(id, turn);
+        var (id, _) = await rig.Start("build");
+        return (id, await Spawn(rig, id, parent));
+    }
+
+    static async Task<string> Spawn(Rig rig, string id, Scripted driver, string provider = "second")
+    {
+        var ran = await rig.Ran(id, 1);
         var input = JsonSerializer.Serialize(new { brief = "review", provider, effort = "high" });
-        driver.Current.Report(new Report.ActProposed(new(1, turn, "start"), ActClass.Door, Door, input));
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Door, input));
         var start = (await rig.Until(m => m.Seq > ran.Seq && (m.Message.Kind == Requested || Rig.Written(ActOutcome, id)(m))))[^1];
         Assert.Equal(Requested, start.Message.Kind);
         await rig.Until(m => m.Seq > start.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
@@ -55,7 +63,6 @@ public sealed class HelperTests
     [Fact]
     public async Task The_parent_opens_the_consumer_and_its_rules_still_judge_the_child_on_another_driver()
     {
-        var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
         await rig.Window.DeclareAndJoinAsync("gate.watch", [Kinds.Ask], fromStart: false);
         var (id, _) = await rig.Start("build");
@@ -88,10 +95,8 @@ public sealed class HelperTests
         var settings = Settings.Replace("\"defaults\": {", """
             "queues": { "reviews": "work.review@1" }, "defaults": { "queues": { "reviews": true },
             """);
-        var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(settings, null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         await rig.Call(Say, id, "more");
         await rig.Ran(id, 2);
         await rig.Ran(helper, 1);
@@ -125,11 +130,9 @@ public sealed class HelperTests
     [InlineData(true)]
     public async Task A_message_queued_before_an_interrupt_lets_the_helper_hand_back_when_its_turn_yields(bool offered)
     {
-        var parent = Held();
         var child = new Scripted("second", new TaskCompletionSource().Task, Scripted.Missed, midTurn: offered);
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         await rig.Ran(helper, 1);
         await rig.Call(Say, helper, "finish");
         await rig.Call(Interrupt, helper);
@@ -146,13 +149,11 @@ public sealed class HelperTests
     [Fact]
     public async Task Recovery_closes_a_stopped_tree_parent_first_and_returns_each_close_descendants_first()
     {
-        var (parent, child, leaf) = (Held(), Held("second"), Held("third"));
         var settings = Settings.Replace("\"defaults\": {", """
             "queues": { "reviews": "work.ask.reviewer@1" }, "defaults": {
             """);
         await using var rig = await Rig.Open(settings, null, parent, child, leaf);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         var nested = await Spawn(rig, helper, child, "third");
         await rig.Ran(nested, 1);
         var body = JsonSerializer.Serialize(new { text = "check?", role = "reviewer", deadline = rig.Clock.Now.AddHours(1) });
@@ -172,10 +173,8 @@ public sealed class HelperTests
     [Fact]
     public async Task A_parent_receives_the_close_while_an_ordinary_door_is_still_out()
     {
-        var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         var door = await rig.Build(child, helper);
         Finish(child);
         var close = (await rig.Until(Rig.Written(Closed, helper)))[^1];
@@ -190,10 +189,8 @@ public sealed class HelperTests
     [Fact]
     public async Task The_last_recovered_door_closes_and_releases_a_yielded_helper()
     {
-        var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         var door = await rig.Build(child, helper);
         child.Current.Report(new Report.TurnEnded("yielded"));
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
@@ -213,8 +210,7 @@ public sealed class HelperTests
     [Fact]
     public async Task A_life_lost_before_it_can_record_a_close_still_returns_the_failure_to_its_parent()
     {
-        var parent = Held();
-        await using var rig = await Rig.Open(Settings, null, parent, Held("second"));
+        await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         rig.Attached = _ => throw new OperationCanceledException("attachment lost");
@@ -232,7 +228,6 @@ public sealed class HelperTests
     [InlineData(true)]
     public async Task A_stop_ends_a_late_consumer_without_opening_the_attempt(bool shutdown)
     {
-        var parent = Held();
         await using var rig = await Rig.Open(Settings, drivers: parent);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
@@ -267,10 +262,8 @@ public sealed class HelperTests
     [Fact]
     public async Task A_failed_delete_still_retries_the_helper_outcome_after_a_withdrawn_stop()
     {
-        var parent = Held();
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.Delete }, Settings, new(2, Rig.Ending, Whole: 1), [parent, Held("second")]);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.Delete }, Settings, new(2, Rig.Ending, Whole: 1), [parent, child]);
+        var (id, helper) = await StartHelper(rig);
         await rig.Ran(helper, 1);
         rig.Clock.Now += rig.Park;
         await rig.Until(Rig.Written(RunClosed, id));
@@ -289,10 +282,8 @@ public sealed class HelperTests
     [Fact]
     public async Task A_parent_stop_withdraws_a_held_consumer_open()
     {
-        var parent = Held();
         await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), drivers: parent);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         var held = await rig.Asked();
         Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
         var facts = await rig.Until(Rig.Written(Closed, helper));
@@ -305,10 +296,8 @@ public sealed class HelperTests
     [Fact]
     public async Task Stopping_the_helper_during_its_open_leaves_the_brief_for_resume_under_the_same_parent()
     {
-        var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         var first = await rig.Asked();
         var stopping = rig.Call(Stop, helper);
         await rig.Call(Context, id);
@@ -329,10 +318,8 @@ public sealed class HelperTests
     [Fact]
     public async Task A_helper_stopped_mid_turn_and_resumed_without_input_still_waits_for_the_person_after_restart()
     {
-        var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         await rig.Ran(helper, 1);
         Assert.Equal(CarriedOut, (await rig.Call(Stop, helper)).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await rig.Call(Resume, helper)).Reply?.Message.Kind);
@@ -348,11 +335,9 @@ public sealed class HelperTests
     [Fact]
     public async Task A_queued_helper_gets_the_parked_parents_place_and_its_close_wakes_the_parent_with_one_late_outcome()
     {
-        var parent = Held();
         var policy = new Policy(1, Rig.Ending, Whole: 12);
         await using var rig = await Rig.Open(Settings, policy, parent, new Scripted("second"));
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         await rig.Until(Rig.Became(helper, SessionState.Queued));
         await rig.Call(Interrupt, id);
         rig.Clock.Now += policy.Park;
@@ -373,10 +358,8 @@ public sealed class HelperTests
     [InlineData(true)]
     public async Task A_parent_stop_or_hand_back_closes_all_descendants_and_only_resume_delivers_a_stopped_parents_input(bool stop)
     {
-        var (parent, child, leaf) = (Held(), Held("second"), Held("third"));
         await using var rig = await Rig.Open(Settings, null, parent, child, leaf);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         var nested = await Spawn(rig, helper, child, "third");
         await rig.Ran(nested, 1);
         if (stop) Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
@@ -408,10 +391,8 @@ public sealed class HelperTests
     [Fact]
     public async Task Resuming_a_direct_question_leaves_the_parent_free_to_open_its_helper()
     {
-        var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         await rig.Ran(helper, 1);
         await rig.Call(Interrupt, helper);
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
@@ -435,10 +416,8 @@ public sealed class HelperTests
     [InlineData("refuse")]
     public async Task A_nested_open_waits_through_its_parents_prepare_and_returns_any_refusal(string answer)
     {
-        var (parent, child, leaf) = (Held(), Held("second"), Held("third"));
         await using var rig = await Rig.Open(Settings, null, parent, child, leaf);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         var nested = await Spawn(rig, helper, child, "third");
         await rig.Ran(nested, 1);
 
@@ -466,10 +445,8 @@ public sealed class HelperTests
     [InlineData(true)]
     public async Task Restart_recovers_the_parent_act_on_either_side_of_the_childs_close(bool closed)
     {
-        var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent);
+        var (id, helper) = await StartHelper(rig);
         await rig.Ran(helper, 1);
         if (closed)
         {
