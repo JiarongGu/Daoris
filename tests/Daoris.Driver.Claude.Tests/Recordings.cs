@@ -3,9 +3,14 @@ using Daoris.Runtime.Tests;
 
 namespace Daoris.Driver.Claude.Tests;
 
-enum Side { In, Out, Error, Effect, Exit }
+enum Side { In, Out, Error, Exit }
 record Line(Side Side, string Wire, string Source);
-record Recording(string Cli, Line[] Lines);
+record Effect(int After, ActId Act);
+record Recording(string Cli, Line[] Lines)
+{
+    public string[] Arguments { get; init; } = ["--session-id", "$session"];
+    public Effect[] Effects { get; init; } = [];
+}
 
 static class Recordings
 {
@@ -17,7 +22,6 @@ static class Recordings
     public static Line Out(string wire, string source = Inferred) => new(Side.Out, wire, source);
     public static Line Error(string text) => new(Side.Error, text, Inferred);
     public static Line Exit(int code) => new(Side.Exit, code.ToString(), Inferred);
-    static Line Did(string id) => new(Side.Effect, id, Inferred);
 
     public static readonly Line Initialize = In("""{"type":"control_request","request_id":"$open","request":{"subtype":"initialize","hooks":null}}""", Query);
     public static readonly Line Ready = Out("""{"type":"control_response","response":{"subtype":"success","request_id":"$open","response":{"commands":[]}}}""", Query);
@@ -69,8 +73,9 @@ static class Recordings
                 Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":"declined for this turn"}]}}"""),
                 Out("""{"type":"assistant","message":{"model":"actual","content":[{"type":"tool_use","id":"b","name":"Edit","input":{"file_path":"./two"}}]}}""", Sdk),
                 Ask("second", "b", "Edit", """{"file_path":"two"}"""),
-                Reply("second", """{"behavior":"allow","updatedInput":{"file_path":"two"}}"""), Did("b"),
-                Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"written"}]}}""", Sdk), Yield]);
+                Reply("second", """{"behavior":"allow","updatedInput":{"file_path":"two"}}"""),
+                Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"written"}]}}""", Sdk), Yield])
+                with { Effects = [new(open.Length + 9, new(1, 1, "b"))] };
         var tool = act switch
         {
             ActClass.Read => "Read", ActClass.Run => "Bash", ActClass.Fetch => "WebFetch",
@@ -78,7 +83,7 @@ static class Recordings
         };
         return Tape([.. open, User(), Init($"\"{tool}\""),
             Out($$$"""{"type":"assistant","message":{"model":"actual","content":[{"type":"tool_use","id":"a","name":"{{{tool}}}","input":{}},{"type":"tool_use","id":"b","name":"{{{tool}}}","input":{}}]}}""", Sdk),
-            Did("a"), Did("b"),
-            Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"one"},{"type":"tool_result","tool_use_id":"b","content":"two"}]}}""", Sdk), Yield]);
+            Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"one"},{"type":"tool_result","tool_use_id":"b","content":"two"}]}}""", Sdk), Yield])
+            with { Effects = [new(open.Length + 3, new(1, 1, "a")), new(open.Length + 3, new(1, 1, "b"))] };
     }
 }

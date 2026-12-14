@@ -177,16 +177,19 @@ refuse the first proposal and allow the second. Match completions to outstanding
 and check the effects independently. The runtime's
 bus tests cover the publish, its judgement, the record and recovery. No account is needed for either suite.
 
-In the Claude tests, `Recordings` gives each recording a CLI version and an ordered table of lines.
-Each row names its source and side (stdin, stdout, stderr, observed effect or exit). The hand-written
-rows cite the SDK or say **inferred**. For 6d keep the same rows with capture provenance, substituting
-`$session`, `$open`, `$input1`, `$stop1`, etc. for ids chosen by the driver. Keep provider ids as
-recorded. The table lets a broken line stay raw and lets several cases share a handshake.
+In the Claude tests, `Recordings` gives each recording a CLI version, launch arguments and an
+ordered table of lines. Each row names its source and side (stdin, stdout, stderr or exit).
+The hand-written rows cite the SDK or say **inferred**. For 6d keep the same rows with capture
+provenance. Replay pairs the recorded `--session-id` or `--resume` value with the live launch's
+value and binds other driver ids at stdin. Use recorded UUIDs or whole placeholders such as
+`$session`, `$open`, `$input1` and `$stop1`. Keep provider ids as recorded. The table lets a broken
+line stay raw and lets several cases share a handshake.
 
 `Replay` implements `IMachine` over `FakeProcesses`. It checks each stdin line as JSON before
 releasing the next rows and checks buffered input at exit. A mismatch gives the row's source
-and both lines. Replay observes the tools and refusal text in replies and takes effects from
-their own rows. This checks ordering and translation. Only capture can prove a tool waited or a
+and both lines. Replay observes the tools and refusal text in replies. Beside the tape, each
+observed effect gives its run, turn and tool use id and the number of lines that preceded it.
+This checks ordering and translation. Only capture can prove a tool waited or a
 refusal left its target alone. `ClaudeContract` links the same suite as the scripted driver. It
 exercises all seven classes, malformed output then death, a refused mark, two interrupted turns
 and cancellation before Ready. The suite omits restricted execution on a full-only card.

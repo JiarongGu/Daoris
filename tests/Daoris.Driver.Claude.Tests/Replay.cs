@@ -28,7 +28,14 @@ sealed class Replay(Recording recording) : IMachine
     public bool InputClosed { get; init; }
     public bool Stubborn { get; init; }
     public List<string> Stops { get; } = [];
-    public string Session => ids["$session"];
+    public string Session { get; private set; } = "";
+
+    static string SessionArgument(IReadOnlyList<string> args)
+    {
+        for (var i = 0; i + 1 < args.Count; i++)
+            if (args[i] is "--session-id" or "--resume") return args[i + 1];
+        throw new ArgumentException("missing session argument");
+    }
 
     public void Verify() => failure?.Throw();
 
@@ -56,8 +63,9 @@ sealed class Replay(Recording recording) : IMachine
         await files.CreateFolderAsync(start.WorkingFolder);
         var processes = new FakeProcesses(files);
         processes.Register("claude", Play);
-        var index = Array.FindIndex(args.ToArray(), a => a is "--session-id" or "--resume");
-        ids.Add("$session", Guid.ParseExact(args[index + 1], "D").ToString());
+        Session = SessionArgument(args);
+        Assert.True(Guid.TryParseExact(Session, "D", out _));
+        ids.Add(SessionArgument(recording.Arguments), Session);
         tree = Assert.IsType<StartResult.Started>(processes.Start(start)).Tree;
         if (InputClosed) tree.Input.Dispose();
         var streams = new ProgramStreams(tree.Input, tree.Output, tree.Error, () =>
@@ -96,7 +104,8 @@ sealed class Replay(Recording recording) : IMachine
         {
             io.TakeStopSignal(() => { });
             using var input = new StreamReader(io.Input, new UTF8Encoding(false, true), false, leaveOpen: true);
-            foreach (var line in recording.Lines)
+            var effects = recording.Effects.ToLookup(e => e.After, e => e.Act);
+            foreach (var (index, line) in recording.Lines.Index())
             {
                 switch (line.Side)
                 {
@@ -108,7 +117,6 @@ sealed class Replay(Recording recording) : IMachine
                         var stream = line.Side == Side.Out ? io.Output : io.Error;
                         await stream.WriteAsync(Encoding.UTF8.GetBytes(Expand(line.Wire) + "\n"), ct);
                         break;
-                    case Side.Effect: Effects.Add(new(1, 1, line.Wire)); break;
                     case Side.Exit:
                         using (var probe = CancellationTokenSource.CreateLinkedTokenSource(ct))
                         {
@@ -119,6 +127,7 @@ sealed class Replay(Recording recording) : IMachine
                         }
                         return int.Parse(line.Wire);
                 }
+                Effects.AddRange(effects[index + 1]);
             }
             Assert.Null(await input.ReadLineAsync(ct));
             if (Stubborn) await Task.Delay(Timeout.Infinite, ct);
@@ -134,7 +143,7 @@ sealed class Replay(Recording recording) : IMachine
         }
     }
 
-    string Expand(string wire) => Regex.Replace(wire, @"\$[\w-]+", match => ids.GetValueOrDefault(match.Value, match.Value));
+    string Expand(string wire) => Regex.Replace(wire, @"\$[\w-]+|\b[\da-fA-F-]{36}\b", match => ids.GetValueOrDefault(match.Value, match.Value));
 
     void Check(Line line, string? actual)
     {

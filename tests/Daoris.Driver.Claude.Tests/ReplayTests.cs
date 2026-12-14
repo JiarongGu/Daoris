@@ -36,4 +36,18 @@ public sealed class ReplayTests
             Codec.User(Session, Guid.NewGuid().ToString(), "go"), Codec.User(Session, Guid.NewGuid().ToString(), "go"));
         Assert.False(machine.Live());
     }
+
+    [Theory]
+    [InlineData("$recorded")]
+    [InlineData("bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb")]
+    public async Task The_capture_supplies_its_session_key_and_observations(string key)
+    {
+        var observed = new ActId(4, 8, "a");
+        var machine = await Play(Tape(In(User().Wire.Replace("$session", key))) with
+        {
+            Arguments = ["--session-id", key], Effects = [new(1, observed)]
+        }, Codec.User(Session, Guid.NewGuid().ToString(), "go"));
+        Assert.False(machine.Live());
+        Assert.Equal(observed, Assert.Single(machine.Effects));
+    }
 }
