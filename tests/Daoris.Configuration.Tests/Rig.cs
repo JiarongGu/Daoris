@@ -143,11 +143,13 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The runtime's call, withdrawn once configuration has taken it and before it answers: the take's commit is held while the withdrawal is asked,
     /// so it is stepped first.</summary>
-    public async Task<Answer> Withdrawn(string kind, string attrs)
+    public Task<Answer> Withdrawn(string kind, string attrs) => Withdrawn(Request(kind, attrs));
+
+    public async Task<Answer> Withdrawn(Message request)
     {
         var taken = Store.Hold(c => c.Taken.Any(t => t.Taker == Config.Consumer));
-        var call = Runtime.CallAsync(Request(kind, attrs)).WaitAsync(Patience.Token);
-        if (await Task.WhenAny(taken, call) != taken) throw new XunitException($"{kind} was answered {(await call).Word} before configuration took it");
+        var call = Runtime.CallAsync(request).WaitAsync(Patience.Token);
+        if (await Task.WhenAny(taken, call) != taken) throw new XunitException($"{request.Kind} was answered {(await call).Word} before configuration took it");
         var seq = (await taken).Taken.First(t => t.Taker == Config.Consumer).Seq;
         var withdrawing = Runtime.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = JsonSerializer.Serialize(new { seq }) });
         Store.Go();

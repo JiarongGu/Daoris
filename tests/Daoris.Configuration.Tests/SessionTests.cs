@@ -10,8 +10,10 @@ public sealed class SessionTests
 {
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
 
-    [Fact]
-    public async Task Only_the_runtime_can_reuse_a_consumer_and_only_the_new_attempt_can_release_it()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Only_the_runtime_can_reuse_a_consumer_and_only_the_new_attempt_can_release_it_even_after_withdrawal(bool withdraw)
     {
         await using var rig = await Rig.Open();
         await rig.Served(Prepare, Builder);
@@ -24,9 +26,11 @@ public sealed class SessionTests
         };
         await using var agent = rig.Kernel.Attach(first.Id);
         Assert.Equal(Verdict.Denied, (await agent.SendAsync(move).WaitAsync(Patience.Token)).Verdict);
+        if (withdraw) Assert.Equal(Kinds.Ended, (await rig.Withdrawn(move)).Word);
         foreach (var provider in new[] { "next", "ignored" })
         {
             var prepared = await rig.Runtime.CallAsync(move with { Attrs = move.Attrs.With("provider", provider) }).WaitAsync(Patience.Token);
+            Assert.Null(Assert.Single(rig.Opened()).Ended);
             var given = Given.FromBody(prepared.Reply!.Message.Body);
             Assert.Equal((first.Id, "next"), (given.Consumer, given.Cast.Provider));
         }

@@ -159,8 +159,9 @@ by their attributes.
   set the attempt registered where no live session carries it, so no failure leaves a consumer. The runtime, Daoris's
   own code, is given that consumer's handle by the wiring, by its id (`Microkernel.Attach`), as Hal's is. A reply
   (configuration's answer as it acknowledges its take of the prepare) the kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
-  configuration, its answer refused, ends its own consumer, unless a reply of that attempt was accepted before. Slice 4
-  settled the two cases that leaves, and both keep the consumer:
+  configuration ends only a newly opened consumer whose replies have all been refused. A move reuses a
+  consumer the runtime already holds. A late reply leaves that consumer, its takes and its children
+  with the new attempt. Two other cases keep the consumer as well.
   - the reply to a resend, refused after an earlier reply was read: the earlier reply handed the consumer to the
     runtime, which may hold its handle and run the session under it; the refusal says only that the runtime stopped
     waiting for a second answer;

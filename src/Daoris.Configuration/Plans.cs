@@ -95,7 +95,7 @@ static class Plans
     public static Plan? End(IReadOnlyDictionary<Key, Session> live, Key key, string reason) =>
         live.ContainsKey(key) ? new([new Step.End(reason), new Step.Keep(null), .. Retires(live, key)]) : null;
 
-    /// <summary>A prepare's reply refused late: the attempt ended, unless a reply of it was accepted before, since the runtime may hold that consumer.</summary>
+    /// <summary>A prepare's reply refused late ends only a consumer the runtime has never held.</summary>
     public static Plan? Late(IReadOnlyDictionary<Key, Session> live, Key key) => live[key].Accepted ? null : End(live, key, "its prepare's reply was refused late");
 
     /// <summary>An ask: the session of a level its `gate.ask` names (a rule asked there, or none allowing there), so a helper's is its session's, and the doors

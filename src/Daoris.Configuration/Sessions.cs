@@ -68,7 +68,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that
 /// profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of it was
-/// accepted, after which the consumer is the runtime's to release.</summary>
+/// accepted for this consumer, including on an earlier attempt, after which it is the runtime's to release.</summary>
 sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given, Account? Selected)
 {
     public bool Accepted { get; set; }
@@ -134,8 +134,8 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             return;
         }
         var reply = new Message(ConfigurationService.Prepared, m.Subject) { Body = session.Given.ToBody() };
-        if ((await handle.Acknowledge(read.Receipt, reply).ConfigureAwait(false)).Verdict == Verdict.Admitted) session.Accepted = true;
-        else if (!helper && Plans.Late(live, key) is { } late) await CarryAsync(key, late).ConfigureAwait(false);
+        if ((await handle.Acknowledge(read.Receipt, reply).ConfigureAwait(false)).Verdict == Verdict.Admitted || reuse is not null) session.Accepted = true;
+        else if (Plans.Late(live, key) is { } late) await CarryAsync(key, late).ConfigureAwait(false);
     }
 
     /// <summary>A release, its plan carried out: answered released, or refused with its sentence, one naming no attempt prepared among them.</summary>
