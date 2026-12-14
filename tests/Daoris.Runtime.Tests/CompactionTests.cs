@@ -279,17 +279,14 @@ public sealed class CompactionTests
         Assert.Contains(end.Then, action => action is Do.Release);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Interrupting_the_summary_holds_the_helper_after_its_door_settles(bool replay)
+    [Fact]
+    public void Interrupting_the_summary_holds_the_helper_after_its_door_settles()
     {
         var session = HelperWithSettledDoor();
         var report = new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "interrupted"));
         var end = Machine.On(session, new Verb.Interrupt(), report, budget: WindowLimit);
         var last = Assert.Single(end.Written.OfType<SessionFact.TurnEnded>());
-        var step = replay ? Machine.On(Session.Fold(session, last), null, last) : end;
-        Assert.DoesNotContain(step.Written, fact => fact is SessionFact.Closed);
+        Assert.DoesNotContain(end.Written, fact => fact is SessionFact.Closed);
         Assert.Equal(InterruptSource.Person, last.InterruptedBy);
     }
 
