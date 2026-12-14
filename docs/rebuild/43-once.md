@@ -65,7 +65,8 @@ and nothing is sent. Disposing it after `CommitAsync()` starts leaves its calls 
 ## One key for the life of a request
 
 A key is unique across the record, even after the sender's run ends. The writer looks it up by index
-as needed. The open reads no keys. The writer also sees keys used earlier in the batch. Undo releases
+as needed. At open, a waiting message needs only a flag saying whether its key still awaits an ending.
+The writer also sees keys used earlier in the batch. Undo releases
 those keys except the key of a refusal the record keeps. Sending a key again returns the first send's
 sequence and verdict without appending. The record has one current shape (D2). A change of shape requires
 a fresh record. Running an older build over it is unsupported.
@@ -74,6 +75,9 @@ Closing a request records one ending in `endings`, keyed by the request's sequen
 describe several takes. Only the ending identifies the answer's sequence or the kernel's word, even
 when the maker has gone and there is nobody to notify. An ordinary message may share the answer's
 `About` and `Re`, so searching by those fields could return the wrong message.
+
+A keyed call held for approval without a request records the word that ends its wait, including any
+refusal text or the `Made` value of a released verb. Release to a timer ends that wait once.
 
 `Handle.CallAsync` and `Unit.Call` return the linked answer or recorded word on a resend. While the
 request is open each caller waits on that same request. Cancelling a call removes just that wait and

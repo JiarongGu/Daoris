@@ -27,7 +27,10 @@ public sealed record Message(string Kind, string Subject)
 
 /// <summary>A message as the record holds it: its sequence (its one id and its place in the one order), its sender as the kernel stamped it from the handle (none
 /// where the kernel itself wrote it: a notice or an ask, whose Re names what it follows from), and when.</summary>
-public sealed record Stored(long Seq, long? From, DateTimeOffset At, Message Message);
+public sealed record Stored(long Seq, long? From, DateTimeOffset At, Message Message)
+{
+    internal bool KeyPending { get; init; } = Message.Key is not null;
+}
 
 /// <summary>Admitted (given its read position, carried out where it is a kernel verb, or accepted: an acknowledgement, an answer), scheduled (a timer, judged
 /// again when it fires), held (asked through `gate.ask`), denied, unread (about a consumer that ended, or a request no taking group reads),

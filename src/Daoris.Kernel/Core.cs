@@ -160,7 +160,7 @@ public static partial class Core
         {
             case Command.Send send:
                 var sent = Send(s, x, send, now);
-                return new(x, sent, Answered: send.Call ? Wait(s, send.From, sent) : null);
+                return new(x, sent, Answered: send.Call ? Wait(s, send, sent) : null);
             case Command.Read read:
                 if (!s.Live(read.Consumer)) return new(x, null);
                 var took = Read(s, x, read, now);
@@ -256,11 +256,12 @@ public static partial class Core
     }
 
     /// <summary>Wait on the original request. For a resend that no longer waits the writer supplies the recorded ending.</summary>
-    static Answer? Wait(State s, long from, Sent sent)
+    static Answer? Wait(State s, Command.Send send, Sent sent)
     {
         if (sent.Verdict is Verdict.Denied or Verdict.Unread) return new(sent.Seq, null, Kinds.Refused, sent.Reason, null);
-        if (!Waiting(s, sent.Seq) && !s.Held.ContainsKey(sent.Seq)) return new(sent.Seq, null, null, null, null, sent.Made);
-        s.Calls = s.Calls.SetItem(sent.Seq, (s.Calls.GetValueOrDefault(sent.Seq) ?? []).Add(from));
+        var held = s.Held.TryGetValue(sent.Seq, out var message) && (send.Message.Key is null || message.KeyPending);
+        if (!Waiting(s, sent.Seq) && !held) return new(sent.Seq, null, null, null, null, sent.Made);
+        s.Calls = s.Calls.SetItem(sent.Seq, (s.Calls.GetValueOrDefault(sent.Seq) ?? []).Add(send.From));
         return null;
     }
 
@@ -432,12 +433,17 @@ public static partial class Core
         Route(s, x, Record(s, x, null, m, now), [], now, "allowed", ask);
 
     /// <summary>Record the ending even without a caller or a live maker. Only a live maker gets a notice.</summary>
-    static void Tell(State s, Changes x, Answer answer, long? maker, string subject, DateTimeOffset now, bool request)
+    static void Tell(State s, Changes x, Answer answer, long? maker, string subject, DateTimeOffset now, bool recordEnding)
     {
         var callers = s.Calls.GetValueOrDefault(answer.Seq);
         if (answer.Word != Kinds.Released || !Waiting(s, answer.Seq))
         {
-            if (request) x.Closed.Add(answer.Seq, answer);
+            if (recordEnding)
+            {
+                x.Closed.Add(answer.Seq, answer);
+                if (s.Timers.TryGetValue(answer.Seq, out var timer))
+                    s.Timers = s.Timers.SetItem(answer.Seq, timer with { KeyPending = false });
+            }
             if (callers is not null)
             {
                 s.Calls = s.Calls.Remove(answer.Seq);
@@ -452,7 +458,7 @@ public static partial class Core
 
     static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, long? made = null, string? text = null) =>
         Tell(s, x, new Answer(about.Seq, null, kind, text, null, made), about.From, about.Message.Subject, now,
-            about.Message.Request && !Kinds.Verbs.Contains(about.Message.Kind));
+            about.KeyPending || about.Message.Request && !Kinds.Verbs.Contains(about.Message.Kind));
 
     static Sent Fact(Changes x, long seq, DateTimeOffset now, string outcome, Verdict verdict, ImmutableArray<long> by = default, string? reason = null,
         string? approved = null, long? made = null, long? pos = null)
@@ -616,7 +622,7 @@ public static partial class Core
             if (going?.Any(t => t.Receipt == take.Receipt) != true && s.Live(take.Taker))
                 Fact(x, Record(s, x, null, new Message(Kinds.Ended, r.Subject) { About = take.Taker, Re = seq }, now).Seq, now, "allowed", Verdict.Admitted);
         }
-        Tell(s, x, new Answer(seq, reply, reply is null ? word : null, null, null), r.Maker, r.Subject, now, request: true);
+        Tell(s, x, new Answer(seq, reply, reply is null ? word : null, null, null), r.Maker, r.Subject, now, recordEnding: true);
     }
 
     // ---- time ----

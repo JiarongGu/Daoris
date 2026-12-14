@@ -180,6 +180,41 @@ public sealed class MicrokernelTests
         await Nothing(tester, maker);
     }
 
+    [Theory]
+    [InlineData(Kinds.Refused)]
+    [InlineData(Kinds.TimedOut)]
+    [InlineData(Kinds.Released)]
+    public async Task A_held_keyed_non_request_returns_its_word_and_what_it_made_on_resend(string word)
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var tester = await Tester(kernel);
+        var sender = kernel.Attach(await Start(tester));
+        var message = (word == Kinds.Released ? Verb(Kinds.ConsumerOpen, new { }) : Note(tester.Consumer)) with { Key = "held" };
+        if (word == Kinds.TimedOut) await Register(tester, Rule(Effect.Ask, message.Kind) with { AskFor = FakeClock.Retry });
+        var call = sender.CallAsync(message);
+        if (word == Kinds.TimedOut)
+        {
+            var deadline = clock.Now + FakeClock.Retry;
+            await clock.UntilWaiting(deadline, Patience.Token);
+            clock.Now = deadline;
+        }
+        else
+        {
+            var ask = await Next(tester);
+            store.Refuse = true;
+            await Assert.ThrowsAsync<IOException>(() => tester.Acknowledge(ask.Receipt, Said("once")).WaitAsync(Patience.Token));
+            store.Refuse = false;
+            var answer = word == Kinds.Released ? Said("once") : Said("refuse") with { Text = "no" };
+            await tester.Acknowledge(ask.Receipt, answer).WaitAsync(Patience.Token);
+        }
+        var first = await call.WaitAsync(Patience.Token);
+        Assert.Equal(word, first.Word);
+        if (word == Kinds.Released) Assert.NotNull(first.Made);
+        Assert.Equal(first, await sender.CallAsync(message).WaitAsync(Patience.Token));
+    }
+
     [Fact]
     public async Task Another_consumer_waiting_by_key_leaves_a_plain_senders_answer_and_attachment_for_its_read()
     {

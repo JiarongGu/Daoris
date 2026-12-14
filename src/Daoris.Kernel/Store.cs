@@ -132,7 +132,7 @@ public sealed class SqliteStore : IStore
           lim INTEGER NOT NULL, lease INTEGER NOT NULL, cursor INTEGER);
         CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
           deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS endings (seq INTEGER PRIMARY KEY, reply INTEGER, word TEXT, reason TEXT,
+        CREATE TABLE IF NOT EXISTS endings (seq INTEGER PRIMARY KEY, reply INTEGER, word TEXT, reason TEXT, made INTEGER,
           CHECK ((reply IS NULL) <> (word IS NULL)));
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
           taker INTEGER NOT NULL, until INTEGER NOT NULL);
@@ -168,9 +168,10 @@ public sealed class SqliteStore : IStore
             var admitted = Scalar("SELECT MIN(cursor) FROM groups") is long lowest ? Admitted(lowest) : [];
             // what waits: a message an open ask holds, and a timer whose last decision scheduled it, with what that decision approved
             const string holds = "SELECT holds FROM requests WHERE holds IS NOT NULL";
-            var waiting = Rows($"SELECT {Prefixed}, d.approved FROM messages m JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE seq = m.seq) "
+            var waiting = Rows($"SELECT {Prefixed}, d.approved, m.key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM endings WHERE seq=m.seq) "
+                + "FROM messages m JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE seq = m.seq) "
                 + $"WHERE m.seq IN (SELECT seq FROM messages WHERE due IS NOT NULL UNION {holds}) AND (m.seq IN ({holds}) OR d.outcome = 'scheduled')",
-                r => (ReadStored(r), S(r, 14)));
+                r => (ReadStored(r) with { KeyPending = r.GetBoolean(15) }, S(r, 14)));
             return new Loaded(last, lastConsumer, lastCondition, lastPos, lastTake, consumers, conditions, groups, requests, takes, rows, admitted, waiting);
         }
     }
@@ -232,8 +233,8 @@ public sealed class SqliteStore : IStore
             foreach (var (seq, ending) in c.Closed)
             {
                 Exec(tx, "DELETE FROM requests WHERE seq=$seq", ("$seq", seq));
-                Exec(tx, "INSERT INTO endings(seq, reply, word, reason) VALUES ($seq,$reply,$word,$reason)",
-                    ("$seq", seq), ("$reply", ending.Reply?.Seq), ("$word", ending.Word), ("$reason", ending.Reason));
+                Exec(tx, "INSERT INTO endings(seq, reply, word, reason, made) VALUES ($seq,$reply,$word,$reason,$made)",
+                    ("$seq", seq), ("$reply", ending.Reply?.Seq), ("$word", ending.Word), ("$reason", ending.Reason), ("$made", ending.Made));
             }
             var (taken, untaken) = (c.Taken.Where(t => t.Group is not null).ToList(), c.Untaken.Where(t => t.Group is not null));   // a group's: the record's
             foreach (var t in taken)   // each receipt is made once and ended once, so the takes made go in before the takes ended go out
@@ -262,11 +263,11 @@ public sealed class SqliteStore : IStore
     {
         lock (use)
         {
-            var end = Rows("SELECT reply, word, reason FROM endings WHERE seq=$seq",
-                r => new { Reply = N(r, 0), Word = S(r, 1), Reason = S(r, 2) }, ("$seq", seq)).SingleOrDefault();
+            var end = Rows("SELECT reply, word, reason, made FROM endings WHERE seq=$seq",
+                r => new { Reply = N(r, 0), Word = S(r, 1), Reason = S(r, 2), Made = N(r, 3) }, ("$seq", seq)).SingleOrDefault();
             if (end is null) return null;
             var reply = end.Reply is { } id ? Get(id) ?? throw new InvalidOperationException($"missing answer {id} to {seq}") : null;
-            return new Answer(seq, reply, end.Word, end.Reason, null);
+            return new Answer(seq, reply, end.Word, end.Reason, null, end.Made);
         }
     }
 
