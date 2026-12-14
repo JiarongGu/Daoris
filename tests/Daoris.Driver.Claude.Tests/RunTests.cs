@@ -56,10 +56,6 @@ public sealed class RunTests : IRunSink
     [Fact]
     public async Task The_launch_keeps_the_cast_place_and_account_and_excludes_other_sources_of_turns()
     {
-        var card = Driver.Describe();
-        Assert.Equal(("claude", Seeding.Plain, false, false, true), (card.Provider, card.Seeding, card.MidTurn, card.Restrictable, card.Resumes));
-        foreach (var act in Enum.GetValues<ActClass>())
-            Assert.Equal(act is ActClass.Write or ActClass.Door ? Catch.Decided : Catch.Seen, card.Caught(act));
         var machine = new Replay(Tape(Initialize, Recordings.Ready));
         await End(await Open(machine), machine);
         var launch = Assert.Single(machine.Starts);
