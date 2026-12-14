@@ -239,7 +239,9 @@ public sealed class TurnTests
 
         var consumer = Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
         var (intent, act, outcome) = (read.Single(Rig.Written(ActIntent, id)), rig.Record().Single(Rig.Written(HandBack, id)), read[^1]);
-        var decided = rig.Store.Decisions.GroupBy(d => d.Seq).Select(d => d.First()).Where(d => d.Seq == intent.Seq || d.Seq == act.Seq || d.Seq == outcome.Seq).ToList();
+        var commit = rig.Store.Commits.Single(c => c.Messages.Contains(intent));
+        Assert.Contains(act, commit.Messages);
+        var decided = rig.Store.Commits.SelectMany(c => c.Decisions).DistinctBy(d => d.Seq).Where(d => d.Seq == intent.Seq || d.Seq == act.Seq || d.Seq == outcome.Seq).ToList();
         Assert.Equal([intent.Seq, act.Seq, outcome.Seq], decided.Select(d => d.Seq));
         Assert.Equal((consumer, "allowed"), (act.From, decided[1].Outcome));
         Assert.Equal(Scripted.Result, act.Message.Body);

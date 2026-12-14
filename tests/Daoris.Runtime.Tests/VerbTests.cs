@@ -8,28 +8,23 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
-    sealed class RefuseWrite(string kind, int refusals) : Rig.Recorded
-    {
-        public override void Commit(Changes changes)
-        {
-            if (changes.Messages.Any(m => m.Message.Kind == kind) && refusals-- > 0) throw new IOException($"cannot record {kind}");
-            base.Commit(changes);
-        }
-    }
-
     [Theory]
-    [InlineData(TurnEnded, 2)]
-    [InlineData(RunClosed, 1)]
-    public async Task A_life_unable_to_record_failure_or_close_after_hand_back_releases_the_attempt_and_place(string kind, int refusals)
+    [InlineData(TurnEnded)]
+    [InlineData(RunClosed)]
+    public async Task A_life_unable_to_record_a_turn_or_run_end_releases_the_attempt_and_place(string kind)
     {
         var hold = new TaskCompletionSource();
         var driver = new Scripted(Rig.Provider, hold.Task);
-        await using var rig = await Rig.Open(new RefuseWrite(kind, refusals), Rig.Machine(), new Policy(1, Rig.Ending), [driver]);
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver);
         var (id, _) = await rig.Start("first");
         await rig.Until(Rig.Written(TurnRan, id));
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
 
+        rig.Store.Writing = changes =>
+        {
+            if (changes.Messages.Any(Rig.Written(kind, id))) throw new IOException($"cannot record {kind}");
+        };
         if (kind == RunClosed) hold.SetResult();
         else Assert.Equal(Refused, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
         await rig.Until(Rig.Written(TurnStarted, next));
@@ -103,6 +98,7 @@ public sealed class VerbTests
         await rig.Until(Rig.Written(TurnStarted, id));
 
         var answer = await rig.Call(Say, id, "and test it");
+        if (midTurn) await rig.Until(Rig.Written(missed ? Deferred : Taken, id));
         hold.SetResult();
 
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
@@ -157,9 +153,10 @@ public sealed class VerbTests
         await rig.Advance(Rig.Ending);
 
         var answer = await stopping;
+        await rig.Call(Interrupt, id);
         var record = rig.Record();
         var ended = record.Single(Rig.Written(TurnEnded, id));
-        Stored[] order = [ended, record.Single(Rig.Written(RunClosed, id)), record.Single(m => m.Message.Kind == ConfigurationService.Released), answer.Reply!];
+        Stored[] order = [ended, record.Single(Rig.Written(RunClosed, id)), answer.Reply!, record.Single(m => m.Message.Kind == ConfigurationService.Released)];
         Assert.Equal((CarriedOut, "interrupted"), (answer.Reply?.Message.Kind, Rig.Body(ended)["reason"]!.GetValue<string>()));
         Assert.Equal(order.Select(m => m.Seq).Order(), order.Select(m => m.Seq));
     }

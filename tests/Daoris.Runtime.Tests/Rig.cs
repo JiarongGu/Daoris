@@ -61,6 +61,7 @@ sealed class Rig : IAsyncDisposable
     public Action<long>? Attached { get; set; }
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
+    public Task RuntimeEnded => running.WaitAsync(Patience.Token);
     public Task<Sent> Return(Take take) => runtime.GiveBack(take.Receipt, clock.Now + FakeClock.Lease);
     public ValueTask DropConfiguration() => config.DisposeAsync();
 
@@ -116,7 +117,9 @@ sealed class Rig : IAsyncDisposable
 
     public async Task RestartRuntime()
     {
-        await running.WaitAsync(Patience.Token);
+        await RuntimeEnded;
+        Store.Writing = null;
+        Store.Taken = null;
         runtime = kernel.Attach(Runtime);
         await RunRuntime();
     }
@@ -213,7 +216,7 @@ sealed class Rig : IAsyncDisposable
     public Task Stop()
     {
         RequestStop();
-        return running.WaitAsync(Patience.Token);
+        return RuntimeEnded;
     }
 
     public async ValueTask DisposeAsync()
@@ -230,19 +233,19 @@ sealed class Rig : IAsyncDisposable
         Store.Dispose();
     }
 
-    public class Recorded : CommitStore
+    public sealed class Recorded : CommitStore
     {
         public string? Deny { get; init; }
         public Action<Changes>? Writing { get; set; }
         public Action<Take>? Taken { get; set; }
         public Action<Stored>? Wrote { get; set; }
-        public ConcurrentQueue<DecisionRow> Decisions { get; } = new();
+        public ConcurrentQueue<Changes> Commits { get; } = new();
 
         public override void Commit(Changes changes)
         {
             Writing?.Invoke(changes);
             base.Commit(changes);
-            foreach (var decision in changes.Decisions) Decisions.Enqueue(decision);
+            Commits.Enqueue(changes);
             foreach (var take in changes.Taken) Taken?.Invoke(take);
             foreach (var message in changes.Messages) Wrote?.Invoke(message);
         }
