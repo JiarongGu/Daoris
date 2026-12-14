@@ -116,6 +116,8 @@ Each lands alone.
      the turn ends. Capture can then detect a decided class that ran without asking. Only the MCP call proposes
      a door, using `RunDoor.ReadInput`. Capture must check the call's `_meta["claudecode/toolUseId"]`.
      A child's tools count, but its text, model and turn end stay out of the parent conversation.
+   - For a repeated message UUID the envelope and earlier blocks must agree before any added blocks
+     count. Release the turn's frames at its result. Keep just that result to recognise a repeat.
    - A result confirms the messages it names even on failure or interruption. As in the SDK, keep a
      completed, cancelled or discarded offer until the next result or idle. Return it only if it
      remains unconfirmed then. The reader uses typed limit evidence and leaves wording, retries and clocks

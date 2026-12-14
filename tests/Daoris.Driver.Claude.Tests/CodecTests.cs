@@ -211,6 +211,20 @@ public class CodecTests
             new(Types + "1998", """{"type":"result","subtype":"success","is_error":false,"user_message_uuid":"one"}""",
                 new Ran("claude", null, null, null), new SayTaken(12), new TurnEnded("yielded"))
         ]);
+        foreach (var changed in new[] { "\"other\"", "7" })
+        {
+            var replay = text.Replace("\"hello\"", changed);
+            yield return ("replay " + changed, Running, [
+                new(Parser + "168", text, new Text("hello")), new(Inferred + Parser + "168", replay, new Malformed(replay))
+            ]);
+        }
+        yield return ("forget turn uuids", Running, [
+            new(Stream, text, new Text("hello")),
+            new(Types + "1982", finish, new Usage(5, 2), new TurnEnded("yielded"))
+            {
+                Check = read => Assert.Contains(new Text("hello"), Codec.Read(read.State with { Turn = 8 }, text).Reports)
+            }
+        ]);
         yield return ("replay with another block", Running, [
             new(Parser + "168", text, new Text("hello")),
             new(Inferred + Parser + "168", """{"type":"assistant","uuid":"t","message":{"id":"msg","model":"m","content":[{"type":"text","text":"hello"},{"type":"text","text":"again"}]}}""", new Text("again"))

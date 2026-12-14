@@ -67,7 +67,8 @@ public sealed partial class Codec
         reports.Add(end);
         state = state with
         {
-            Turn = null, Evidence = null, Limited = false, Open = state.Open.Clear(), Completed = []
+            Turn = null, Evidence = null, Limited = false, Open = state.Open.Clear(), Completed = [],
+            Frames = state.Frames.Clear(), LastResult = result
         };
     }
 

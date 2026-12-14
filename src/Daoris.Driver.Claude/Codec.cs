@@ -45,15 +45,7 @@ public sealed partial class Codec
         if (frame.Optional("session_id") is { } session && state.SessionId is { } mark && mark != session)
             throw new JsonException();
 
-        var uuid = frame.Optional("uuid");
-        var count = type is "assistant" or "user" && frame.GetProperty("message").GetProperty("content") is { ValueKind: JsonValueKind.Array } content
-            ? content.GetArrayLength() : 0;
-        var skip = 0;
-        if (uuid is not null)
-        {
-            if (state.Blocks.TryGetValue((type, uuid), out skip) && skip >= count) return;
-            state = state with { Blocks = state.Blocks.SetItem((type, uuid), count) };
-        }
+        if (Replay(type, frame, out var skip)) return;
 
         switch (type)
         {
@@ -75,6 +67,35 @@ public sealed partial class Codec
             default: throw new JsonException();
         }
     }
+
+    bool Replay(string type, JsonElement frame, out int skip)
+    {
+        skip = 0;
+        if (type == "control_request" || frame.Optional("uuid") is not { } uuid) return false;
+        if (type == "result" && state.LastResult is { } last && last.Optional("uuid") == uuid)
+            return JsonElement.DeepEquals(last, frame) ? true : throw new JsonException();
+
+        if (state.Frames.TryGetValue((type, uuid), out var prior))
+        {
+            if (JsonElement.DeepEquals(prior, frame)) return true;
+            if (type is not ("assistant" or "user") || !SameExcept(prior, frame, "message")) throw new JsonException();
+            var before = prior.GetProperty("message");
+            var after = frame.GetProperty("message");
+            if (!SameExcept(before, after, "content")) throw new JsonException();
+            var prefix = before.GetProperty("content");
+            var blocks = after.GetProperty("content");
+            skip = prefix.GetArrayLength();
+            if (blocks.GetArrayLength() <= skip) throw new JsonException();
+            for (var index = 0; index < skip; index++)
+                if (!JsonElement.DeepEquals(prefix[index], blocks[index])) throw new JsonException();
+        }
+        state = state with { Frames = state.Frames.SetItem((type, uuid), frame) };
+        return false;
+    }
+
+    static bool SameExcept(JsonElement before, JsonElement after, string except) =>
+        before.GetPropertyCount() == after.GetPropertyCount() && before.EnumerateObject().All(field =>
+            field.NameEquals(except) || after.TryGetProperty(field.Name, out var value) && JsonElement.DeepEquals(field.Value, value));
 
     void SystemMessage(JsonElement frame, string? parent, string line)
     {

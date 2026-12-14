@@ -34,7 +34,9 @@ public sealed record Protocol(int Run)
     public ImmutableDictionary<string, Request> Pending { get; init; } = ImmutableDictionary<string, Request>.Empty;
     public ImmutableDictionary<string, ToolUse> Open { get; init; } = ImmutableDictionary<string, ToolUse>.Empty;
     public ImmutableDictionary<string, int> Offers { get; init; } = ImmutableDictionary<string, int>.Empty;
-    internal ImmutableDictionary<(string Type, string Uuid), int> Blocks { get; init; } = ImmutableDictionary<(string, string), int>.Empty;
+    internal ImmutableDictionary<(string Type, string Uuid), JsonElement> Frames { get; init; }
+        = ImmutableDictionary<(string, string), JsonElement>.Empty;
+    internal JsonElement? LastResult { get; init; }
     internal ImmutableHashSet<string> FinishedOffers { get; init; } = [];
     internal ImmutableHashSet<string> Completed { get; init; } = [];
     internal bool Limited { get; init; }
