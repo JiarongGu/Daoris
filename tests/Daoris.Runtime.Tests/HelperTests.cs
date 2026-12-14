@@ -176,12 +176,9 @@ public sealed class HelperTests
     {
         var (parent, child) = (Held(), Held("second"));
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, Rig.DirectLease);
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent);
-        await Ran(rig, helper, 1);
-        child.Current.Report(new Report.ActProposed(new(1, 1, "build"), ActClass.Door, "build", "build it"));
-        var door = await rig.Asked(kind: Act("build"));
+        var door = await rig.Build(child, helper);
         Finish(child);
         var close = (await rig.Until(Rig.Written(Closed, helper)))[^1];
         await rig.Call(Interrupt, helper);

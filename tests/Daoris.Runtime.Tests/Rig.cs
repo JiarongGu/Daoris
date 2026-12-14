@@ -192,6 +192,15 @@ sealed class Rig : IAsyncDisposable
     public async Task<Read> Asked(long after = 0, string kind = ConfigurationService.Ask) =>
         watched[await ReadUntil(r => r.Request && r.Message.Seq > after && r.Message.Message.Kind == kind)];
 
+    public async Task<Read> Build(Scripted driver, string id)
+    {
+        var kind = RuntimeService.Act("build");
+        await Window.DeclareAndJoinAsync("build", [kind], 1, FakeClock.Lease);
+        await Until(Written(RuntimeService.TurnRan, id));
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
+        return await Asked(kind: kind);
+    }
+
     /// <summary>The person's answer to an ask: `once` or `refuse`.</summary>
     public Task<Sent> Answer(Read asked, string answer) =>
         Window.Acknowledge(asked.Receipt, new Message(ConfigurationService.Answer, "window") { Attrs = Attrs.None.With("answer", answer) });

@@ -64,17 +64,24 @@ public sealed class VerbTests
         Assert.Contains(rig.Store.Load().Requests, r => r.Seq == start.Seq && !r.Taken);
     }
 
+    readonly Scripted deaf = new(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
+
+    async Task<(string Id, Task<Answer> Pending)> Holding(Rig rig, string verb)
+    {
+        var (id, _) = await rig.Start("build it");
+        await rig.Until(Rig.Written(TurnRan, id));
+        var pending = rig.Call(verb, id);
+        await deaf.Interrupted.WaitAsync(Patience.Token);
+        return (id, pending);
+    }
+
     [Theory]
     [InlineData(Stop)]
     [InlineData(Interrupt)]
     public async Task Shutdown_refuses_a_held_stop_or_a_say_behind_an_interrupt_because_the_runtime_is_stopping(string held)
     {
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
-        await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnRan, id));
-        var first = rig.Call(held, id);
-        await driver.Interrupted.WaitAsync(Patience.Token);
+        await using var rig = await Rig.Open(drivers: deaf);
+        var (id, first) = await Holding(rig, held);
         var left = held == Stop ? first : rig.Call(Say, id, "again");
         await rig.Call(Context, id);
 
@@ -143,12 +150,8 @@ public sealed class VerbTests
     [Fact]
     public async Task A_stop_whose_turn_does_not_end_closes_the_run_itself_once_the_policys_span_has_passed()
     {
-        var deaf = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
         await using var rig = await Rig.Open(drivers: deaf);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnStarted, id));
-        var stopping = rig.Call(Stop, id);
-        await deaf.Interrupted.WaitAsync(Patience.Token);
+        var (id, stopping) = await Holding(rig, Stop);
 
         await rig.Advance(Rig.Ending);
 
@@ -166,19 +169,15 @@ public sealed class VerbTests
     [InlineData(true)]
     public async Task An_overdue_or_refused_interrupt_closes_only_the_run_and_the_next_message_opens_another(bool refused)
     {
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
-        await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnRan, id));
-        var interrupt = rig.Call(Interrupt, id);
-        await driver.Interrupted.WaitAsync(Patience.Token);
+        await using var rig = await Rig.Open(drivers: deaf);
+        var (id, interrupt) = await Holding(rig, Interrupt);
 
-        if (refused) driver.Current.Report(new Report.RunEnded("cannot interrupt", 1));
+        if (refused) deaf.Current.Report(new Report.RunEnded("cannot interrupt", 1));
         else await rig.Advance(Rig.Ending);
 
         var answer = await interrupt;
         Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
-        await driver.Disposed.Task.WaitAsync(Patience.Token);
+        await deaf.Disposed.Task.WaitAsync(Patience.Token);
         var record = rig.Record();
         var ended = record.Single(Rig.Written(TurnEnded, id));
         Assert.Equal("interrupted", Rig.Body(ended)["reason"]!.GetValue<string>());
@@ -190,19 +189,15 @@ public sealed class VerbTests
 
         Assert.Equal(CarriedOut, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
         await rig.Until(m => Rig.Written(TurnRan, id)(m) && m.Seq > answer.Reply.Seq);
-        Assert.Equal(2, driver.Starts.Count);
-        Assert.Equal("go on", driver.Turns.Last().Input.Text);
+        Assert.Equal(2, deaf.Starts.Count);
+        Assert.Equal("go on", deaf.Turns.Last().Input.Text);
     }
 
     [Fact]
     public async Task A_stop_behind_an_unanswered_interrupt_runs_after_the_interrupt_is_answered()
     {
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
-        await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnStarted, id));
-        var interrupt = rig.Call(Interrupt, id);
-        await driver.Interrupted.WaitAsync(Patience.Token);
+        await using var rig = await Rig.Open(drivers: deaf);
+        var (id, interrupt) = await Holding(rig, Interrupt);
         var stop = rig.Call(Stop, id);
         await rig.Until(Rig.Written(Stop, id));
 
@@ -279,12 +274,8 @@ public sealed class VerbTests
     [Fact]
     public async Task Both_the_held_interrupt_and_the_stop_behind_it_keep_their_takes_past_a_lease()
     {
-        var deaf = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
         await using var rig = await Rig.Open(new Policy(1, FakeClock.Lease * 2), deaf);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnStarted, id));
-        var interrupt = rig.Call(Interrupt, id);
-        await deaf.Interrupted.WaitAsync(Patience.Token);
+        var (id, interrupt) = await Holding(rig, Interrupt);
         var stop = rig.Call(Stop, id);
         await rig.Call(Context, id);   // the runtime has read the stop
 
@@ -315,11 +306,11 @@ public sealed class VerbTests
     [Fact]
     public async Task A_verb_held_while_it_is_carried_out_holds_up_no_other_sessions_request()
     {
-        var (deaf, hold) = (new Scripted("deaf", new TaskCompletionSource().Task, Scripted.Deaf), new TaskCompletionSource());
-        await using var rig = await Rig.Open(null, deaf, new Scripted(Rig.Provider, hold.Task));
-        var (first, _) = await rig.Start("first", new Cast("deaf"));
+        var hold = new TaskCompletionSource();
+        await using var rig = await Rig.Open(null, deaf, new Scripted("other", hold.Task));
+        var (first, _) = await rig.Start("first");
         await rig.Until(Rig.Written(TurnStarted, first));
-        var (second, _) = await rig.Start("second");
+        var (second, _) = await rig.Start("second", new Cast("other"));
         await rig.Until(Rig.Written(TurnStarted, second));
         var interrupting = rig.Call(Interrupt, first);
         await deaf.Interrupted.WaitAsync(Patience.Token);

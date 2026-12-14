@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
-using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
 
@@ -18,11 +17,8 @@ public sealed class RecoveryTests
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, resumes: true);
         await using var first = await Rig.Open(drivers: driver);
-        await first.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await first.Start("build it");
-        await first.Until(Rig.Written(TurnRan, id));
-        driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
-        var door = await first.Asked(kind: Act("build"));
+        var door = await first.Build(driver, id);
         first.Store.Wrote = m => { if (m.Message.Kind == crash) _ = first.DropRuntime(); };
         await first.Window.Acknowledge(door.Receipt, new Message(Done, id) { Text = "built" });
         if (crash == ActOutcome) await first.Until(Rig.Written(ActOutcome, id));
@@ -42,14 +38,8 @@ public sealed class RecoveryTests
     {
         var driver = new Scripted(Rig.Provider, door ? new TaskCompletionSource().Task : null, Scripted.Unfinished, acts: [ActClass.Run], resumes: true);
         await using var first = await Rig.Open(drivers: driver);
-        if (door) await first.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await first.Start("build it");
-        if (door)
-        {
-            await first.Until(Rig.Written(TurnStarted, id));
-            driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
-            await first.Asked(kind: Act("build"));
-        }
+        if (door) await first.Build(driver, id);
         else await driver.Unsettled.Task.WaitAsync(Patience.Token);
         driver.Current.Report(new Report.Partial("unfinished"));
         await first.Until(m => Rig.Written(Streamed, id)(m) && Rig.Body(m)["text"]!.GetValue<string>() == "unfinished");

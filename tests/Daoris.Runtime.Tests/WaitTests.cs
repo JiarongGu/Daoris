@@ -23,28 +23,31 @@ public sealed class WaitTests
 
     static Scripted Held(string provider = Rig.Provider) => new(provider, new TaskCompletionSource().Task, handsBack: false);
 
+    readonly Scripted builder = Held(), reviewer = Held("second");
+
     static async Task<Stored> Ran(Rig rig, string id, int turn) =>
         (await rig.Until(m => Rig.Written(TurnRan, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == turn))[^1];
 
-    static async Task<long> Ask(Rig rig, Scripted driver, string id, DateTimeOffset deadline, string? session = null)
+    async Task<(string Id, long Question)> Ask(Rig rig, DateTimeOffset deadline, string? session = null)
     {
+        var (id, _) = await rig.Start("build");
         await Ran(rig, id, 1);
         const string text = "what changed?";
         var body = session is null ? JsonSerializer.Serialize(new { text, role = "reviewer", deadline }) : JsonSerializer.Serialize(new { text, session, deadline });
-        driver.Current.Report(new Report.ActProposed(new(1, 1, "q"), ActClass.Door, "ask", body));
+        builder.Current.Report(new Report.ActProposed(new(1, 1, "q"), ActClass.Door, "ask", body));
         var outcome = Rig.Body((await rig.Until(Rig.Written(ActOutcome, id)))[^1]);
         Assert.Equal("done", outcome["end"]!.GetValue<string>());
         await rig.Until(Rig.Written(TurnEnded, id));
-        return long.Parse(outcome["result"]!["text"]!.GetValue<string>(), CultureInfo.InvariantCulture);
+        return (id, long.Parse(outcome["result"]!["text"]!.GetValue<string>(), CultureInfo.InvariantCulture));
     }
 
     static long Consumer(Rig rig, string id) => Rig.Body(rig.Record().Last(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
 
-    static async Task<string> Reviewer(Rig rig, Scripted driver)
+    async Task<string> Reviewer(Rig rig)
     {
         var (id, _) = await rig.Start("review", role: "reviewer");
         await Ran(rig, id, 1);
-        driver.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.Report(new Report.TurnEnded("yielded"));
         return id;
     }
 
@@ -80,87 +83,79 @@ public sealed class WaitTests
     [InlineData(true)]
     public async Task The_first_free_reader_renews_on_its_own_lease_and_its_last_text_waits_for_the_askers_next_turn(bool direct)
     {
-        var (first, second) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, null, first, second);
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (review, _) = await rig.Start("review", role: "reviewer");
         await Ran(rig, review, 1);
-        var (id, _) = await rig.Start("build");
-        var q = await Ask(rig, first, id, rig.Clock.Now + Rig.Ending, direct ? review : null);
+        var (id, q) = await Ask(rig, rig.Clock.Now + Rig.Ending, direct ? review : null);
         await rig.Call(Say, id, "keep building");
         await Ran(rig, id, 2);
-        second.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.Report(new Report.TurnEnded("yielded"));
         await Ran(rig, review, 2);
         var work = rig.Record().Single(m => m.Message.Kind == (direct ? Direct : Role));
         Assert.Equal((Consumer(rig, id), q), (work.From, work.Message.Re));
-        Assert.Equal("what changed?", second.Turns.Last().Input.Text);
+        Assert.Equal("what changed?", reviewer.Turns.Last().Input.Text);
         for (var i = 0; i < 3; i++)
         {
             rig.Clock.Now += (direct ? Rig.DirectLease : Rig.QueueLease) / 2;
             await rig.Call(Context, review);
         }
-        second.Current.Report(new Report.Text("draft"));
-        second.Current.Report(new Report.Text("a new test"));
-        second.Current.Report(new Report.Thought("private"));
-        second.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.Report(new Report.Text("draft"));
+        reviewer.Current.Report(new Report.Text("a new test"));
+        reviewer.Current.Report(new Report.Thought("private"));
+        reviewer.Current.Report(new Report.TurnEnded("yielded"));
         var answer = (await rig.Until(Rig.Written(Answered, id)))[^1];
         Assert.Equal(q, answer.Message.Re);
-        first.Current.Report(new Report.TurnEnded("yielded"));
+        builder.Current.Report(new Report.TurnEnded("yielded"));
         await Ran(rig, id, 3);
-        Assert.Equal(["build", "keep building", $"Answer to {q}\na new test"], first.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["build", "keep building", $"Answer to {q}\na new test"], builder.Turns.Select(t => t.Input.Text));
     }
 
     [Fact]
     public async Task A_say_wins_the_idle_read_and_work_about_that_session_times_out_while_it_is_busy()
     {
-        var (first, second) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, null, first, second);
-        var target = await Reviewer(rig, second);
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var target = await Reviewer(rig);
         await rig.Until(Rig.Became(target, SessionState.WaitingOnPerson));
         await rig.Call(Say, target, "other work");
         await Ran(rig, target, 2);
         var ready = rig.Record().Single(Rig.Written(WorkReady, target)).Message;
         Assert.Equal((Consumer(rig, target), Attrs.None), (ready.About, ready.Attrs));
-        var (id, _) = await rig.Start("build");
         var deadline = rig.Clock.Now + Rig.Ending;
-        var q = await Ask(rig, first, id, deadline, target);
+        var (id, q) = await Ask(rig, deadline, target);
         await rig.Advance(Rig.Ending);
         await Ran(rig, id, 2);
         var work = rig.Record().Single(m => m.Message.Kind == Direct);
         Assert.Equal((Consumer(rig, target), deadline, q), (work.Message.About, work.Message.Deadline, work.Message.Re));
-        Assert.Equal($"Answer to {q}\n{Kinds.TimedOut}", first.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\n{Kinds.TimedOut}", builder.Turns.Last().Input.Text);
     }
 
     [Fact]
     public async Task The_gate_can_deny_the_work_even_when_the_door_is_allowed()
     {
-        var first = Held();
         const string kind = "work.inspect@1";
         var settings = Settings.Replace(Role, kind).Replace("\"defaults\": {", "\"defaults\": { \"doors\": { \"review\": false },");
-        await using var rig = await Rig.Open(settings, drivers: first);
-        var (id, _) = await rig.Start("build");
-        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease);
+        await using var rig = await Rig.Open(settings, drivers: builder);
+        var (id, q) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
         await Ran(rig, id, 2);
         var record = rig.Record();
         Assert.Equal(q, record.Single(Rig.Written(Answered, id)).Message.Re);
-        Assert.Contains(Kinds.Refused, first.Turns.Last().Input.Text);
+        Assert.Contains(Kinds.Refused, builder.Turns.Last().Input.Text);
         Assert.Equal(Consumer(rig, id), record.Single(m => m.Message.Kind == kind).From);
     }
 
     [Fact]
     public async Task A_parked_target_takes_its_own_question_and_stopping_the_taker_interrupts_the_asker()
     {
-        var (first, second) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, null, first, second);
-        var target = await Reviewer(rig, second);
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var target = await Reviewer(rig);
         await Park(rig, target);
-        var (id, _) = await rig.Start("build");
-        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease, target);
+        var (id, q) = await Ask(rig, rig.Clock.Now + FakeClock.Lease, target);
         await Ran(rig, target, 2);
-        Assert.Equal("what changed?", second.Turns.Last().Input.Text);
+        Assert.Equal("what changed?", reviewer.Turns.Last().Input.Text);
         await rig.Call(Stop, target);
         await Ran(rig, id, 2);
         Assert.Equal(q, rig.Record().Single(Rig.Written(Answered, id)).Message.Re);
-        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", first.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", builder.Turns.Last().Input.Text);
     }
 
     static async Task Park(Rig rig, string id, DateTimeOffset? expected = null)
@@ -227,17 +222,15 @@ public sealed class WaitTests
     [InlineData(true, Direct)]
     public async Task Restart_reuses_a_recorded_reply_and_reissues_only_unfinished_work(bool replied, string kind)
     {
-        var (first, second) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, null, first, second);
-        var target = await Reviewer(rig, second);
-        var (id, _) = await rig.Start("build");
-        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease, kind == Direct ? target : null);
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var target = await Reviewer(rig);
+        var (id, q) = await Ask(rig, rig.Clock.Now + FakeClock.Lease, kind == Direct ? target : null);
         await Ran(rig, target, 2);
         if (replied)
         {
             rig.Store.Wrote = m => { if (m.Message.Kind == WorkAnswer) _ = rig.DropRuntime(); };
-            second.Current.Report(new Report.Text("checked"));
-            second.Current.Report(new Report.TurnEnded("yielded"));
+            reviewer.Current.Report(new Report.Text("checked"));
+            reviewer.Current.Report(new Report.TurnEnded("yielded"));
             await rig.RuntimeEnded;
             Assert.Contains(rig.Store.Commits, c => c.Messages.Any(Rig.Written(TurnEnded, target)) && c.Messages.Any(m => m.Message.Kind == WorkAnswer));
             Assert.DoesNotContain(rig.Record(), Rig.Written(Answered, id).Invoke);
@@ -247,14 +240,14 @@ public sealed class WaitTests
         if (!replied)
         {
             await Ran(again, target, 3);
-            Assert.Equal("what changed?", second.Turns.Last().Input.Text);
-            second.Current.Report(new Report.Text("checked"));
-            second.Current.Report(new Report.TurnEnded("yielded"));
+            Assert.Equal("what changed?", reviewer.Turns.Last().Input.Text);
+            reviewer.Current.Report(new Report.Text("checked"));
+            reviewer.Current.Report(new Report.TurnEnded("yielded"));
         }
         else Assert.Equal(Answered, (await again.Until(m => m.Message.Kind == kind || m.Message.Kind == Answered))[^1].Message.Kind);
         Assert.Equal(q, (await again.Until(Rig.Written(Answered, id)))[^1].Message.Re);
         await Ran(again, id, 2);
-        Assert.Equal($"Answer to {q}\nchecked", first.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\nchecked", builder.Turns.Last().Input.Text);
         Assert.Equal(replied ? 1 : 2, again.Record().Count(m => m.Message.Kind == kind));
         Assert.Contains(rig.Store.Commits, c => c.Messages.Any(Rig.Written(ActOutcome, id)) && c.Messages.Any(m => m.Message.Kind == kind && m.Message.Key != null));
     }
@@ -286,15 +279,13 @@ public sealed class WaitTests
     [Fact]
     public async Task Stopping_the_asker_interrupts_the_turn_before_a_resumed_question_is_taken_again()
     {
-        var (first, second) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, null, first, second);
-        var target = await Reviewer(rig, second);
-        var (id, _) = await rig.Start("build");
-        var q = await Ask(rig, first, id, rig.Clock.Now + FakeClock.Lease);
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var target = await Reviewer(rig);
+        var (id, q) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
         await Ran(rig, target, 2);
         await rig.Call(Stop, id);
         await rig.Call(Resume, id);
-        await second.Interrupted.WaitAsync(Patience.Token);
+        await reviewer.Interrupted.WaitAsync(Patience.Token);
         var next = await Ran(rig, target, 3);
         var prior = rig.Record().Last(m => m.Seq < next.Seq && Rig.Written(TurnEnded, target)(m));
         Assert.Equal("interrupted", Rig.Body(prior)["reason"]!.GetValue<string>());
@@ -331,9 +322,8 @@ public sealed class WaitTests
     [InlineData(true)]
     public async Task A_parked_reader_without_a_place_returns_the_request_for_another_member_or_timeout(bool available)
     {
-        var (first, second) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), first, second);
-        var target = await Reviewer(rig, second);
+        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), builder, reviewer);
+        var target = await Reviewer(rig);
         await Park(rig, target);
         var (busy, _) = await rig.Start("busy", new(Rig.Provider), role: "reviewer");
         await Ran(rig, busy, 1);
@@ -347,9 +337,9 @@ public sealed class WaitTests
         await taken.Task.WaitAsync(Patience.Token);
         if (available)
         {
-            first.Current.Report(new Report.TurnEnded("yielded"));
+            builder.Current.Report(new Report.TurnEnded("yielded"));
             await Ran(rig, busy, 2);
-            first.Current.Report(new Report.TurnEnded("yielded"));
+            builder.Current.Report(new Report.TurnEnded("yielded"));
             Assert.Equal(Consumer(rig, busy), (await request).Reply?.From);
         }
         else
@@ -358,7 +348,7 @@ public sealed class WaitTests
             Assert.Equal(Kinds.TimedOut, (await request).Word);
         }
         Assert.DoesNotContain(rig.Record(), Rig.Became(target, SessionState.Queued).Invoke);
-        Assert.Single(second.Turns);
+        Assert.Single(reviewer.Turns);
     }
 
     [Fact]
@@ -387,45 +377,41 @@ public sealed class WaitTests
     [Fact]
     public async Task A_question_about_one_session_wakes_its_new_consumer_after_a_restart_with_no_role_subscription()
     {
-        var (first, second) = (Held(), Held("second"));
-        await using var rig = await Rig.Open(Settings, null, first, second);
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (target, _) = await rig.Start("help", new("second"));
         await Ran(rig, target, 1);
-        second.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.Report(new Report.TurnEnded("yielded"));
         await rig.Until(Rig.Became(target, SessionState.WaitingOnPerson));
         await using var again = await rig.Restart();
-        var (id, _) = await again.Start("build");
-        var q = await Ask(again, first, id, again.Clock.Now + FakeClock.Lease, target);
+        var (id, q) = await Ask(again, again.Clock.Now + FakeClock.Lease, target);
         await Ran(again, target, 2);
         await Park(again, id);
-        second.Current.Report(new Report.Text("checked"));
-        second.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.Report(new Report.Text("checked"));
+        reviewer.Current.Report(new Report.TurnEnded("yielded"));
         await Ran(again, id, 2);
         var work = again.Record().Single(m => m.Message.Kind == Direct);
         Assert.Equal((Consumer(again, target), q), (work.Message.About, work.Message.Re));
-        Assert.Equal(["help", "what changed?"], second.Turns.Select(t => t.Input.Text));
-        Assert.Equal($"Answer to {q}\nchecked", first.Turns.Last().Input.Text);
-        Assert.Equal(2, first.Starts.Count);
+        Assert.Equal(["help", "what changed?"], reviewer.Turns.Select(t => t.Input.Text));
+        Assert.Equal($"Answer to {q}\nchecked", builder.Turns.Last().Input.Text);
+        Assert.Equal(2, builder.Starts.Count);
     }
 
     [Fact]
     public async Task An_open_question_is_reissued_from_a_new_consumer_with_only_the_time_left_and_a_timeout_wakes_the_asker_once()
     {
-        var driver = Held();
-        await using var first = await Rig.Open(Settings, drivers: driver);
+        await using var first = await Rig.Open(Settings, drivers: builder);
         var deadline = first.Clock.Now + FakeClock.Lease;
-        var (id, _) = await first.Start("build");
-        var q = await Ask(first, driver, id, deadline);
+        var (id, q) = await Ask(first, deadline);
         await first.Until(m => m.Message.Kind == Role);
         await Park(first, id);
-        await using var again = await first.Restart(driver);
+        await using var again = await first.Restart(builder);
         await again.Until(m => m.Message.Kind == Role);
         var work = again.Record().Where(m => m.Message.Kind == Role).ToList();
         Assert.Equal(2, work.Select(m => m.From).Distinct().Count());
         Assert.All(work, m => Assert.Equal((q, deadline), (m.Message.Re, m.Message.Deadline)));
         again.Clock.Now = deadline;
         await Ran(again, id, 2);
-        Assert.Equal(["build", $"Answer to {q}\n{Kinds.TimedOut}"], driver.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["build", $"Answer to {q}\n{Kinds.TimedOut}"], builder.Turns.Select(t => t.Input.Text));
         await using var last = await again.Restart(new Scripted(Rig.Provider), Rig.Machine());
         await last.Until(Rig.Became(id, SessionState.Done));
         Assert.Equal(2, last.Record().Count(m => m.Message.Kind == Role));

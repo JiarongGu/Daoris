@@ -148,7 +148,7 @@ public sealed class TurnTests
     [Theory]
     [InlineData("model-asked")]
     [InlineData(null)]
-    public async Task One_turn_is_on_the_record_in_order_the_entries_then_its_end_with_what_actually_ran_the_opening_with_the_cast_asked(string? model)
+    public async Task A_turn_records_the_cast_asked_what_ran_and_the_act_with_its_intent_before_its_outcome(string? model)
     {
         var driver = new Scripted(Rig.Provider);
         await using var rig = await Rig.Open(drivers: driver);
@@ -166,6 +166,17 @@ public sealed class TurnTests
         Assert.Equal(asked, Rig.Body(written.Single(m => m.Message.Kind == Opened))["asked"].Deserialize<Cast>(JsonSerializerOptions.Web));
         Assert.Equal(driver.Ran, Rig.Body(written.Single(m => m.Message.Kind == TurnEnded))["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
         Assert.Equal(Scripted.Result, Rig.Body(written[^1])["result"]!.GetValue<string>());
+
+        var consumer = Rig.Body(written.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
+        var intent = written.Single(Rig.Written(ActIntent, id));
+        var act = rig.Record().Single(Rig.Written(HandBack, id));
+        var outcome = written.Single(Rig.Written(ActOutcome, id));
+        Assert.Contains(act, rig.Store.Commits.Single(c => c.Messages.Contains(intent)).Messages);
+        var decided = rig.Store.Commits.SelectMany(c => c.Decisions).DistinctBy(d => d.Seq).Where(d => d.Seq == intent.Seq || d.Seq == act.Seq || d.Seq == outcome.Seq).ToList();
+        Assert.Equal([intent.Seq, act.Seq, outcome.Seq], decided.Select(d => d.Seq));
+        Assert.Equal((consumer, "allowed"), (act.From, decided[1].Outcome));
+        Assert.Equal(Scripted.Result, act.Message.Body);
+        Assert.Equal((intent.Seq, act.Seq), (act.Message.Re, outcome.Message.Re));
     }
 
     [Theory]
@@ -236,25 +247,6 @@ public sealed class TurnTests
 
         Assert.True(Assert.Single(driver.Turns).Token.IsCancellationRequested);
         await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
-    }
-
-    [Fact]
-    public async Task An_acts_intent_is_on_the_record_before_its_decision_and_its_decision_before_its_outcome()
-    {
-        await using var rig = await Rig.Open();
-        var (id, _) = await rig.Start("build it");
-
-        var read = await rig.Until(Rig.Written(ActOutcome, id));
-
-        var consumer = Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
-        var (intent, act, outcome) = (read.Single(Rig.Written(ActIntent, id)), rig.Record().Single(Rig.Written(HandBack, id)), read[^1]);
-        var commit = rig.Store.Commits.Single(c => c.Messages.Contains(intent));
-        Assert.Contains(act, commit.Messages);
-        var decided = rig.Store.Commits.SelectMany(c => c.Decisions).DistinctBy(d => d.Seq).Where(d => d.Seq == intent.Seq || d.Seq == act.Seq || d.Seq == outcome.Seq).ToList();
-        Assert.Equal([intent.Seq, act.Seq, outcome.Seq], decided.Select(d => d.Seq));
-        Assert.Equal((consumer, "allowed"), (act.From, decided[1].Outcome));
-        Assert.Equal(Scripted.Result, act.Message.Body);
-        Assert.Equal((intent.Seq, act.Seq), (act.Message.Re, outcome.Message.Re));
     }
 
     [Fact]

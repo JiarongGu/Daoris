@@ -1,7 +1,6 @@
 using System.Text;
 using Daoris.Hal;
 using Daoris.Kernel;
-using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
 
@@ -54,18 +53,19 @@ public sealed class ActTests
         Assert.Equal(2, Assert.Single(driver.Happened).Turn);
     }
 
-    [Fact]
-    public async Task Done_after_a_denial_breaks_the_card_and_leaves_the_refusal_as_the_only_outcome()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_denied_act_keeps_the_reason_and_reporting_it_done_breaks_the_card(bool defies)
     {
-        var driver = new Scripted(Rig.Provider, breaks: Scripted.Defies, acts: [ActClass.Run]);
-        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "false")), new(1, Rig.Ending, Whole: 5), driver);
+        var driver = new Scripted(Rig.Provider, breaks: defies ? Scripted.Defies : null, handsBack: false, acts: [ActClass.Run]);
+        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "false")), new(1, Rig.Ending, Whole: defies ? 5 : Policy.WholeResult), driver);
         var (id, _) = await rig.Start("build it");
-
-        await driver.Disposed.Task.WaitAsync(Patience.Token);
-        var read = rig.Record();
-
-        Assert.Equal("refused", Rig.Body(read.Single(Rig.Written(ActOutcome, id)))["end"]!.GetValue<string>());
-        Assert.Contains("card", Rig.Body(read.Single(Rig.Written(Closed, id)))["failed"]!.GetValue<string>());
+        var read = await rig.Until(Rig.Became(id, defies ? SessionState.Failed : SessionState.WaitingOnPerson));
+        var outcome = Rig.Body(read.Single(Rig.Written(ActOutcome, id)));
+        Assert.Equal("refused", outcome["end"]!.GetValue<string>());
+        if (defies) Assert.Contains("card", Rig.Body(read.Single(Rig.Written(Closed, id)))["failed"]!.GetValue<string>());
+        else Assert.Contains("denied by rule", outcome["result"]!["text"]!.GetValue<string>());
     }
 
     [Fact]
@@ -106,16 +106,12 @@ public sealed class ActTests
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Whole: 5, Retries: 0), driver);
-        await rig.Window.DeclareAndJoinAsync("build", [Act("build")], 1, FakeClock.Lease);
         var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnStarted, id));
-        var run = driver.Current;
-        run.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
-        var door = await rig.Asked(kind: Act("build"));
+        var door = await rig.Build(driver, id);
         var stop = stopping ? rig.Call(Stop, id) : null;
         if (stopping) await driver.Interrupted.WaitAsync(Patience.Token);
 
-        run.Report(new Report.RunEnded("died"));
+        driver.Current.Report(new Report.RunEnded("died"));
 
         await rig.Until(Rig.Written(RunClosed, id));
         var (second, _) = await rig.Start("next");
@@ -134,49 +130,26 @@ public sealed class ActTests
         if (blocked) Assert.Contains("is a folder", result["notKept"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task Runtime_shutdown_settles_the_held_act_once_as_the_run_closes()
-    {
-        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "ask")), drivers: new Scripted(Rig.Provider, acts: [ActClass.Run]));
-        var (id, _) = await rig.Start("build it");
-        await rig.Asked();
-
-        await rig.Stop();
-
-        Assert.Equal([TurnEnded, RunClosed, ActCutOff], rig.Record().Where(m => m.Message.Subject == id && m.Message.Kind is TurnEnded or RunClosed or ActCutOff or ActOutcome)
-            .Select(m => m.Message.Kind));
-    }
-
-    [Fact]
-    public async Task A_stop_reaches_a_session_whose_act_waits_on_the_person_and_the_act_is_cut_off_without_happening()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stop_or_shutdown_cuts_off_a_held_act_once_without_running_it(bool shutdown)
     {
         var driver = new Scripted(Rig.Provider, acts: [ActClass.Run]);
         await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "ask")), drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Asked();
-
-        var answer = await rig.Call(Stop, id);
+        if (shutdown) await rig.Stop();
+        else Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
 
         var record = rig.Record();
         var cut = record.Single(Rig.Written(ActCutOff, id));
         var act = Rig.Body(record.Single(Rig.Written(ActIntent, id)))["act"]!;
-        Assert.Equal((CarriedOut, act.ToJsonString(), Entry.CutOff),
-            (answer.Reply?.Message.Kind, Rig.Body(cut)["act"]!.ToJsonString(), Rig.Body(cut)["note"]!["kind"]!.GetValue<string>()));
-        Assert.True(cut.Seq < record.Single(Rig.Written(RunClosed, id)).Seq && cut.Seq < answer.Reply!.Seq);
+        Assert.Equal(act.ToJsonString(), Rig.Body(cut)["act"]!.ToJsonString());
+        Assert.Equal(Entry.CutOff, Rig.Body(cut)["note"]!["kind"]!.GetValue<string>());
+        string[] expected = shutdown ? [TurnEnded, RunClosed, ActCutOff] : [TurnEnded, ActCutOff, RunClosed, CarriedOut];
+        Assert.Equal(expected, record.Where(m => m.Message.Subject == id && m.Message.Kind is TurnEnded or RunClosed or ActCutOff or ActOutcome or CarriedOut)
+            .Select(m => m.Message.Kind));
         Assert.Empty(driver.Happened);
-    }
-
-    [Fact]
-    public async Task A_denied_publish_leaves_the_rules_reason_on_the_outcome()
-    {
-        var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
-        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "false")), drivers: driver);
-        var (id, _) = await rig.Start("build it");
-
-        var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-
-        var outcome = Rig.Body(read.Single(Rig.Written(ActOutcome, id)));
-        Assert.Equal("refused", outcome["end"]!.GetValue<string>());
-        Assert.Contains("denied by rule", outcome["result"]!["text"]!.GetValue<string>());
     }
 }
