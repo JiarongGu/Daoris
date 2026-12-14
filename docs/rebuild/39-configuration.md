@@ -264,9 +264,9 @@ message is judged by the new set, never by both or neither), and retires the set
 one profile switch together, in one reload. The runtime is told `config.given.changed@1` about the session's consumer,
 what is given now, where the given hash changed: what a harness was started with applies at its next attempt, or live
 where its driver can, and the record says which; a change in what is given registers no rule, and the consumer's
-`provider` and `account` stay as its open set them. A reload honours the attempt's requested cast and exclusions.
-If no eligible account remains, keep the live attempt's cast and environment while switching permissions.
-The next prepare must find a ready account. A change to the role's queues is a given change: it applies at the session's next
+`provider` and `account` stay as its open set them. A reload honours the requested cast and keeps the
+[attempt's account and home](44-limits.md#which-account-runs) while applying ordinary environment and permission changes.
+A change to the role's queues is a given change: it applies at the session's next
 attempt, whose prepare joins the queues then in force, and it never moves a live session between groups, its consumer
 staying in the queues its prepare joined until it ends. Each session switched has its reply rebuilt from what is in force, so a resend
 is answered with it; a session whose switch failed keeps its reply, what it is judged by. `config.changed@1` is told

@@ -51,7 +51,7 @@ static class Plans
         if (profile.Cast.Account is { } account) attrs = attrs.With("account", account);
         var register = Registers(live, profile, rules);
         return new([.. register, new Step.Open(attrs, subject), .. profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused)),
-            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, ForRun(null, profile, revision), requested, except))],
+            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, ForRun(null, profile, revision), requested, profile.Selected))],
             register.OfType<Step.Register>().FirstOrDefault()?.Profile);
     }
 
@@ -61,9 +61,7 @@ static class Plans
     {
         var was = live[key];
         if (was.Given.Revision == revision) return null;
-        var profile = Profile.Resolve(settings, was.Place, was.Role, was.Requested, was.Except);
-        if (!profile.AccountReady)
-            profile = profile with { Cast = was.Given.Cast, Env = was.Given.Env, Pinned = was.Given.Pinned };
+        var profile = Profile.Reload(settings, was);
         var rules = Compiler.Compile(profile);
         var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = ForRun(was.Consumer, profile, revision) };
         var switches = now.Profile != was.Profile;

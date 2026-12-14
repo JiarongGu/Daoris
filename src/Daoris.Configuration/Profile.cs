@@ -34,6 +34,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 {
     internal static readonly ImmutableArray<LimitStep> DefaultOnLimit = [LimitStep.Account, LimitStep.Agent, LimitStep.Wait];
     internal bool AccountReady { get; init; } = true;
+    internal Account? Selected { get; init; }
 
     /// <summary>Over what the gate reads: the harness and the doors.</summary>
     public string ProfileHash => Hashes.Over(new { Harness, Doors });
@@ -47,6 +48,12 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// `env`. A door's narrower declaration replaces a wider one whole, and a queue's says the one kind every file gives it (`SettingsFile.Clash`); a
     /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
     public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested = null, IReadOnlyCollection<string>? except = null)
+        => Resolve(files, place, role, requested, except, null);
+
+    internal static Profile Reload(IEnumerable<SettingsFile> files, Session live) =>
+        Resolve(files, live.Place, live.Role, live.Requested, null, live);
+
+    static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested, IReadOnlyCollection<string>? except, Session? live)
     {
         var scopes = place.Scopes().ToList();
         var chain = files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants).ToList();
@@ -96,8 +103,15 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var profile = new Profile(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
             origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
                 .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next, cast.Account is not null);
-        return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except);
+        if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except);
+
+        // Only the account layer survives a reload. Ordinary settings still resolve from the new files.
+        profile = profile with { Cast = cast with { Provider = live.Given.Cast.Provider, Account = live.Given.Cast.Account }, Pinned = live.Given.Pinned };
+        return live.Selected is { } selected ? profile.WithAccount(selected) : profile;
     }
+
+    Profile WithAccount(Account account) =>
+        this with { Selected = account, Cast = Cast with { Account = account.Name }, Env = Env.SetItems(account.Env) };
 
     Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except)
     {
@@ -111,7 +125,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             var origins = Origins.ToBuilder();
             if (!Pinned) origins["cast.account"] = new(machine.Name, $"{path}.name");
             foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");
-            return this with { Cast = Cast with { Account = account.Name }, Env = Env.SetItems(account.Env), Origins = origins.ToImmutable() };
+            return WithAccount(account) with { Origins = origins.ToImmutable() };
         }
         return this with { AccountReady = false };
     }

@@ -37,7 +37,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that
 /// profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of it was
 /// accepted, after which the consumer is the runtime's to release.</summary>
-sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given, Cast? Requested, IReadOnlyCollection<string>? Except)
+sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given, Cast? Requested, Account? Selected)
 {
     public bool Accepted { get; set; }
     public long Consumer => Given.Consumer!.Value;

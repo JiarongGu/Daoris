@@ -21,6 +21,32 @@ public sealed class ReloadTests
 
     static Message Act => new("door.run@1", "work");
 
+    const string Day = """{"name":"day","env":{"HOME":"/day"}}""", Night = """{"name":"night","env":{"HOME":"/night"}}""";
+
+    [Theory]
+    [InlineData(Night + "," + Day, "night", "/night")]
+    [InlineData("""{"name":"day","enabled":false,"env":{}},""" + Night, "night", "/night")]
+    [InlineData(Night, "night", "/night")]
+    [InlineData(null, null, null)]
+    [InlineData("""{"name":"day","env":{"HOME":"/new"}},""" + Night, "day", "/new")]
+    public async Task Only_the_next_attempt_walks_the_edited_accounts(string? accounts, string? nextAccount, string? nextHome)
+    {
+        static string MachineWith(string? list, string mode) => $$$"""
+            { "version": 1, "defaults": { "cast": { "provider": "p" }, "env": { "MODE": "{{{mode}}}" } },
+              "accounts": { {{{(list is null ? "" : $"\"p\": [{list}]")}}} } }
+            """;
+        await using var rig = await Running(MachineWith(Day + "," + Night, "before"));
+        var first = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        await rig.Edit(Machine, MachineWith(accounts, "after"));
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+
+        var again = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        Assert.Equal((first.Consumer, first.Cast, false, "/day", "after"), (again.Consumer, again.Cast, again.Pinned, again.Env["HOME"], again.Env["MODE"]));
+        Assert.Equal(Value.Of(again.Cast.Account!), Assert.Single(rig.Opened()).Attrs["account"]);
+        var next = Given.FromBody((await rig.Served(Prepare, Builder.Replace("attempt=1", "attempt=2"))).Body);
+        Assert.Equal((nextAccount, nextHome), (next.Cast.Account, next.Env.GetValueOrDefault("HOME")));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
