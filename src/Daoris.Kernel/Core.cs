@@ -210,7 +210,12 @@ public static partial class Core
     {
         var (from, m) = (send.From, send.Message);
         if (!s.Live(from)) return new Sent(0, Verdict.Denied, "the sender is not a live consumer");
-        if (m.Key is { } key && s.Keys.TryGetValue(key, out var earlier)) return earlier;
+        if (m.Key is { } key && s.Keys.TryGetValue(key, out var earlier))
+        {
+            if (Shape(m, now, resend: true) is { } error) return new Sent(0, Verdict.Denied, error);
+            var decision = Judge(s, new Stored(earlier.Seq, from, now, m), now);
+            return decision.Judged == Judged.Denied ? new Sent(0, Verdict.Denied, Why(decision)) : earlier;
+        }
         var wrong = Shape(m, now);
         // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record
         var st = Record(s, x, from, wrong is not null ? new Message(m.Kind ?? "", m.Subject ?? "") { About = m.About, Key = m.Key } : m, now);
@@ -294,7 +299,7 @@ public static partial class Core
     static bool Ambiguous(State s, Message m) => m.About is null && s.Taking(m.Kind).Count() != 1;
 
     /// <summary>What makes a sent message, or an answer, unsendable whatever the rules say.</summary>
-    static string? Shape(Message m, DateTimeOffset now, bool answer = false)
+    static string? Shape(Message m, DateTimeOffset now, bool answer = false, bool resend = false)
     {
         if (m.Kind is null || m.Subject is null || m.Body is null || m.Attrs is null) return "a message has a kind, a subject, a body and attributes";
         if (m.Kind.Length == 0 || m.Subject.Length == 0) return "a message has a kind and a subject";
@@ -302,7 +307,7 @@ public static partial class Core
         if (m.Attrs.All.Any(a => !WellFormed(a.Value))) return "an attribute is a text, a finite number or a list of texts";
         if (Glob.Wild(m.Kind)) return "a kind is a name, never a glob";
         if (answer && (m.Request || m.Due is not null || m.Key is not null)) return "an answer ends its request, opens none and carries no key";
-        if (m.Request && (m.Deadline is not { } d || d <= now)) return "a request carries a deadline still to come";
+        if (m.Request && !resend && (m.Deadline is not { } d || d <= now)) return "a request carries a deadline still to come";
         if (m.Request && m.Due >= m.Deadline) return "a request comes due before its deadline";
         if (m.Kind == Kinds.Ask || m.Kind.StartsWith("kernel.", StringComparison.Ordinal) && (answer || !Kinds.Verbs.Contains(m.Kind)))
             return "the kernel's kinds are the kernel's: a sender sends only its verbs";

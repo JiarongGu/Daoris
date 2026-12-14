@@ -462,7 +462,7 @@ public sealed class Handle : IAsyncDisposable
         return created.Made ?? 0;
     }
 
-    /// <summary>Sends as the consumer and awaits the answer or the kernel's word. Reusing a key joins the original wait or returns its recorded ending.
+    /// <summary>Sends as the consumer and awaits the answer or the kernel's word. A permitted resend joins the original wait or returns its recorded ending.
     /// Cancellation returns `kernel.ended` to this caller alone. Only the maker's last waiting caller cancelling sends a judged `kernel.withdraw`.
     /// An explicit withdrawal still ends the request for everyone. It throws only where a send does.</summary>
     public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default) =>

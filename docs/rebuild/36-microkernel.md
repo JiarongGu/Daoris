@@ -41,7 +41,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   it waited when it would get its read position. The sender is stamped from the handle. The kernel's own kinds start
   with `kernel.` (its ask is `gate.ask`), and a sender sends only its verbs among them; each open first writes its own
   broadcast, `kernel.opened`, so the record says where each run began. The kernel's own messages are judged by no rule.
-  A message may carry a `Key` unique across the record. A resend from any consumer returns the first send's
+  A message may carry a `Key` unique across the record. A permitted resend from any consumer returns the first send's
   sequence and verdict without another append. The writer looks up each key through the unique index as needed
   and keeps only the current batch's keys in memory. An undone send leaves its key free.
 - **The gate** (`Gate.cs`) judges each level of the chain by its rules:
@@ -132,7 +132,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   An act caught in place is a broadcast no group reads, its verdict its permit.
 - **A call** (`Handle.CallAsync` or `Unit.Call`) sends a message and awaits its answer or the kernel's word on it
   (refused, timed out, ended, interrupted, released or refused for a held message that is no request).
-  The core registers callers by the original send's sequence (`State.Calls`). Calling again with the same key
+  The core registers callers by the original send's sequence (`State.Calls`). A permitted call with the same key
   joins that wait. Once the batch commits, the loop (`Waits.cs`) gives every caller the same answer or word.
   The maker's first waiting call gets any live object attached to the answer. If the maker sent without
   calling, its ordinary read still brings the answer and the object. A unit returns the answer task

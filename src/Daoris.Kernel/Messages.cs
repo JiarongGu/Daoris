@@ -21,7 +21,7 @@ public sealed record Message(string Kind, string Subject)
     public DateTimeOffset? Deadline { get; init; }
     /// <summary>A timer: read no earlier than this.</summary>
     public DateTimeOffset? Due { get; init; }
-    /// <summary>A record-wide key. Sending it again returns the first send, even from another consumer or run.</summary>
+    /// <summary>A record-wide key. A permitted resend returns the first send, even from another consumer or run.</summary>
     public string? Key { get; init; }
 }
 

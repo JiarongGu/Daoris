@@ -38,7 +38,7 @@ The kernel stamps `from`, the consumer that appended it (none for the kernel's o
 one consumer's id or none; `re`, the `seq` it follows from (the request an answer or a notice is about); a request's
 `deadline`, its take-by time; and a timer's `due`, before which it gets no read position. Its subject, attributes,
 text and body are as in note 36. An optional key names one append across the whole record. Even a new consumer
-after a restart gets the first send's sequence and verdict when it uses that key.
+after a restart gets the first send's sequence and verdict when the gate permits its resend.
 - **About one consumer.** Only that consumer reads it, whatever its kind, and no group sees it: an answer, the kernel's
   word on a request, a service's notice. One appended about a consumer that has ended is refused `unread` and never
   becomes readable; the record keeps the attempt, and the service learns it may let go of what it held for that one.
@@ -138,7 +138,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   records `kernel.ended` about the taker, but no read takes that notice and no call ends with it: the token is the take's
   word. A request that ends untaken is skipped by every group.
 - **A call** waits for the request's answer or the kernel's word (refused, timed out, ended, interrupted).
-  Another call with its key waits on the same request or returns its recorded ending, even from another
+  Another permitted call with its key waits on the same request or returns its recorded ending, even from another
   consumer after a restart. Ordinary messages with the same `about` and `re` never answer the call.
 - **Notices.** A service that started something for a consumer appends its notices about it, `re` the request
   (`proc.ended@1` about the program's starter, or about the consumer its `tell` names).

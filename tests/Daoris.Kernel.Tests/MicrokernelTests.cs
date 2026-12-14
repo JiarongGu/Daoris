@@ -262,6 +262,40 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_denied_resend_gets_the_gate_reason_instead_of_the_keyed_answer()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, maker, other) = await Callers(kernel);
+        var request = Act(other.Consumer) with { Key = "question" };
+        var call = maker.CallAsync(request);
+        await other.Acknowledge((await Next(other)).Receipt, Answered()).WaitAsync(Patience.Token);
+        var first = await call.WaitAsync(Patience.Token);
+        await Register(tester, Rule(Effect.Deny, request.Kind, new Test("msg.sender", Op.Eq, Value.Of(other.Consumer))));
+        var denied = await other.SendAsync(request with { Key = null }).WaitAsync(Patience.Token);
+        var answer = await other.CallAsync(request).WaitAsync(Patience.Token);
+        Assert.Equal((Kinds.Refused, denied.Reason, null), (answer.Word, answer.Reason, answer.Reply));
+        Assert.Equal(first.Reply!.Seq, (await maker.CallAsync(request).WaitAsync(Patience.Token)).Reply?.Seq);
+        Assert.Equal(denied.Seq, store.Load().LastSeq);
+    }
+
+    [Fact]
+    public async Task A_denied_resend_in_the_same_unit_undoes_the_original_send_and_frees_its_key()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (tester, other, _) = await Callers(kernel);
+        await Register(tester, Rule(Effect.Deny, "fact@1"));
+        var fact = Broadcast("fact@1") with { Key = "fact" };
+        using var unit = tester.BeginUnit();
+        unit.Send(fact);
+        unit.Send(fact, other);
+        var results = await unit.CommitAsync().WaitAsync(Patience.Token);
+        Assert.Equal([Verdict.Undone, Verdict.Denied], results.Select(r => r.Verdict));
+        Assert.Null(store.Find(fact.Key!));
+    }
+
+    [Fact]
     public async Task A_key_ends_inside_the_answering_unit_and_reopens_on_undo()
     {
         using var store = new SqliteStore(":memory:");

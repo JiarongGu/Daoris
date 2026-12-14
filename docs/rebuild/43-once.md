@@ -26,7 +26,7 @@ The record's one writer commits the change set in one SQLite transaction. A deni
 a stale receipt restores the unit's starting state without reading the record. No proposed answer reaches
 its caller and no fact reaches a fold on that path. Only the refusing index returns the refusal and its reason.
 Every other member returns `Undone` with sequence zero, including those after the refusal.
-The unit keeps exactly what the refusing member would keep alone. A denied or unread send keeps its message
+The unit keeps exactly what the refusing member would keep alone. A denied or unread first send keeps its message
 and decision. A late answer keeps both and ends its take if the request had already ended before the unit.
 A withdrawal undone with the unit leaves its request and take open. A stale receipt adds no decision. The loop keeps
 the original judgement without judging again after undo. If the decision names a rule registered in the
@@ -66,10 +66,11 @@ and nothing is sent. Disposing it after `CommitAsync()` starts leaves its calls 
 
 A key is unique across the record, even after the sender's run ends. The writer looks it up by index
 as needed. At open, a waiting message needs only a flag saying whether its key still awaits an ending.
-The writer also sees keys used earlier in the batch. Undo releases
-those keys except the key of a refusal the record keeps. Sending a key again returns the first send's
-sequence and verdict without appending. The record has one current shape (D2). A change of shape requires
-a fresh record. Running an older build over it is unsupported.
+The writer also sees keys used earlier in the batch. Undo releases those keys except the key of a
+refusal the record keeps. The gate judges each resend as a send by the consumer sending it now.
+A denial returns its reason and sequence zero. Otherwise the first send's sequence and verdict stand.
+Neither path appends. The record has one current shape (D2). A change of shape requires a fresh
+record. Running an older build over it is unsupported.
 
 Closing a request records one ending in `endings`, keyed by the request's sequence. Its decisions can
 describe several takes. Only the ending identifies the answer's sequence or the kernel's word, even
@@ -79,7 +80,7 @@ when the maker has gone and there is nobody to notify. An ordinary message may s
 A keyed call held for approval without a request records the word that ends its wait, including any
 refusal text or the `Made` value of a released verb. Release to a timer ends that wait once.
 
-`Handle.CallAsync` and `Unit.Call` return the linked answer or recorded word on a resend. While the
+`Handle.CallAsync` and `Unit.Call` return the linked answer or recorded word on a permitted resend. While the
 request is open each caller waits on that same request. Cancelling a call removes just that wait and
 returns `kernel.ended` to that caller. Only an explicit withdrawal or cancellation of the maker's last
 waiting call sends the maker's `kernel.withdraw` through the gate. If it passes, the request ends for
