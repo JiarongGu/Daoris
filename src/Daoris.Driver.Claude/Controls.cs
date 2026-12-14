@@ -32,6 +32,12 @@ public sealed partial class Codec
         var message = request.GetProperty("message");
         if (message.TryGetProperty("id", out var rpc) && rpc.ValueKind is JsonValueKind.String or JsonValueKind.Number)
             incoming = incoming with { RpcId = rpc };
+        var server = request.Name("server_name");
+        if (server != "daoris")
+        {
+            incoming = incoming with { UnknownServer = server };
+            throw new JsonException();
+        }
         var kind = message.Name("method") switch
         {
             "initialize" => RequestKind.Initialize,
@@ -42,7 +48,7 @@ public sealed partial class Codec
             _ => throw new JsonException()
         };
         incoming = incoming with { Kind = kind };
-        if (request.Name("server_name") != "daoris" || message.Name("jsonrpc") != "2.0") throw new JsonException();
+        if (message.Name("jsonrpc") != "2.0") throw new JsonException();
         if (kind == RequestKind.Notification && rpc.ValueKind == JsonValueKind.Undefined) return;
         if (incoming.RpcId is null || kind == RequestKind.Notification) throw new JsonException();
         if (kind != RequestKind.CallTool) return;

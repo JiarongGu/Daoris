@@ -158,8 +158,9 @@ or the denial's `message`. With a blank reason the denial names the tool (`query
 A control error answers an invalid request. For MCP keep the outer request
 id and the inner string or number id separate. Offer [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
 with just the tools capability. Answer ping with an empty result, list with the offered schemas, and
-a call with one text block and `isError` for a refusal. An unsupported method or bad parameters
-with an id get a JSON-RPC error in `mcp_response`. These MCP exchanges are inferred until capture.
+a call with one text block and `isError` for a refusal. An unknown server or unsupported method
+gets JSON-RPC error `-32601` in `mcp_response`, bad parameters with an id get `-32602`.
+These MCP exchanges are inferred until capture.
 
 ## The recordings and the contract
 Keep the CLI version with every recording. Capture both directions so replay can check what the driver sent,

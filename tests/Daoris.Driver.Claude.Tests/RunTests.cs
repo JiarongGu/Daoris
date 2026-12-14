@@ -181,6 +181,15 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public void A_known_method_on_an_unknown_server_is_unavailable()
+    {
+        var state = new Protocol(4, Mark);
+        var read = Codec.Read(state, List.Wire.Replace("daoris", "elsewhere"));
+        var reply = JsonElement.Parse(Codec.Answer(read.Request!, state.Doors));
+        Assert.Equal(-32601, reply.GetProperty("response").GetProperty("response").GetProperty("mcp_response").GetProperty("error").GetProperty("code").GetInt32());
+    }
+
+    [Fact]
     public async Task A_late_interrupt_receipt_still_names_the_interrupted_input()
     {
         var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init(), Recordings.Ran, Recordings.Interrupt(),

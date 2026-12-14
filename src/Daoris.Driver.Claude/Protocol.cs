@@ -12,7 +12,7 @@ public abstract record Control
 }
 public enum RequestKind { Permission, Initialize, Notification, Ping, ListTools, CallTool, UnsupportedMcp, Unsupported }
 public sealed record Request(string Id, RequestKind Kind = RequestKind.Unsupported, JsonElement? RpcId = null,
-    string? ToolUseId = null, bool MustRefuse = false);
+    string? ToolUseId = null, bool MustRefuse = false, string? UnknownServer = null);
 public sealed record Reply(string RequestId, JsonElement Body, string? Error);
 public sealed record ToolUse(string Name, JsonElement Input, ActClass Class)
 {

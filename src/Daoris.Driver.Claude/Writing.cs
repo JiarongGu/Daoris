@@ -28,15 +28,16 @@ public sealed partial class Codec
     {
         if (request.MustRefuse)
         {
-            if (request.RpcId is not { } id)
+            if (request.RpcId is null && request.UnknownServer is null)
                 return JsonSerializer.Serialize(new
                 {
                     type = "control_response",
                     response = new { subtype = "error", request_id = request.Id, error = "invalid control request" }
                 });
             var error = request.Kind == RequestKind.UnsupportedMcp
-                ? new { code = -32601, message = "unsupported method" } : new { code = -32602, message = "invalid parameters" };
-            return Success(request, new { mcp_response = new { jsonrpc = "2.0", id, error } });
+                ? new { code = -32601, message = request.UnknownServer is { } server ? $"Server '{server}' not found" : "unsupported method" }
+                : new { code = -32602, message = "invalid parameters" };
+            return Success(request, new { mcp_response = new { jsonrpc = "2.0", id = request.RpcId, error } });
         }
         return request.Kind switch
         {
