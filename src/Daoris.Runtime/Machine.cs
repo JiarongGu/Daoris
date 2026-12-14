@@ -97,6 +97,7 @@ public static class Machine
         ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, Input.FromRun { What: Input.Died d }) => Died(at, held, d),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
+        ({ Turning: false }, Input.FromRun { What: SessionFact.TurnEnded }) => Nothing,
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
         ({ } at, Input.FromRun { What: Input.Overdue o }) => Overdue(at, held, o.Ended),
         ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Said, t.Said) with { Tokens = t.Tokens })),

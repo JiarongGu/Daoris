@@ -248,8 +248,9 @@ A driver translates and decides nothing. It holds no session state. There is one
 **Its rules.**
 - Ready comes first unless the run dies opening. `Ran` comes from the first evidence in the provider's
   output and can be refined. A turn cut before that evidence has no `Ran`.
-  There is one `RunEnded` per run. The driver reports one `TurnEnded` per turn unless the runtime
-  supplies the end first, `cut` on a run's death or `interrupted` on an overdue interrupt.
+  There is one `RunEnded` per run. The runtime records one end per turn, taking the driver's
+  `TurnEnded` or supplying `cut` on death or `interrupted` at the interrupt deadline. With no turn
+  running it ignores a late `TurnEnded` and still reads `RunEnded`.
 - A decided act waits for its decision or its result. A seen act never waits.
 - A refused mark starts no run.
 - It shows the provider the given doors and nothing else of Daoris.
