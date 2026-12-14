@@ -40,6 +40,7 @@ public sealed class MachineTests
     [InlineData("Queued cold taking", "take withdrawn", "WaitingOnPerson", "session.state / giveback close leave")]
     [InlineData("Queued cold taking waiting", "take withdrawn", "WaitingOnPerson", "session.state / giveback close leave notify")]
     [InlineData("Queued cold taking lost", "admitted", "WaitingOnPerson", "session.state / giveback close leave")]
+    [InlineData("Starting cold taking withdrawn", "admitted", "WaitingOnPerson", "session.state / close leave")]
     [InlineData("Working taking", "take withdrawn", "Working", "/ giveback interrupt:1")]
     [InlineData("Working helper taking lost", "before turn", "WaitingOnPerson", "turn.ended session.state / giveback")]
     [InlineData("Working taking summary waiting", "take withdrawn", "WaitingOnPerson", "turn.ended context.trimmed run.closed session.state / giveback close leave notify")]

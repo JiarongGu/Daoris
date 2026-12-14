@@ -25,7 +25,8 @@ public static partial class Machine
         }
         if (closing && input is Input.Park or Input.Wake) return Nothing;
         if (input is Input.Wake w) return s.Idle ? Wake(s, w, budget) : Nothing;
-        if (take == WorkTake.Lost && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened }) input = new Input.Withdrawn();
+        if (s.TakenQuestion.HasValue && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
+            input = new Input.Withdrawn();
         if (input is Input.Withdrawn lost)
         {
             if (s.Ended || s.State == Stopped) return Nothing;

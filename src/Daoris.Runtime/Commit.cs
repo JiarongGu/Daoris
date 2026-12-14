@@ -122,7 +122,6 @@ public sealed partial class RuntimeService
                         if (offer.Reserved == true) admission.Leave(life);
                         return;
                     }
-                    if (input is Input.FromRun { What: SessionFact.RunOpened }) input = new Input.Withdrawn();
                 }
                 else if (refused != verb) throw new InvalidOperationException("the session's wake was refused");
                 else if (input is Verb or Input.Prepared or Input.Unprepared)
