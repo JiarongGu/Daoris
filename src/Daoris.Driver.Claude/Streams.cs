@@ -54,7 +54,6 @@ sealed partial class ClaudeRun
             lock (gate)
             {
                 if (!cancelled && !refused) sink.Report(new Report.RunEnded(reason, exit, [.. tail]));
-                opened.TrySetResult();
             }
         }
     }

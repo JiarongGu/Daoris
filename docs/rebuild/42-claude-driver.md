@@ -105,7 +105,9 @@ a broken launch and cancellation during opening share one close. Finish stdin, a
 wait for `IMachine.EndedAsync` and ask for a kill if it still lives. Allow two seconds per shutdown
 step, including the final drain. Release the attachment once. Give Hal's tree name in `Ready` for
 `run.opened`. The reader's end supplies a reason. The run reports one end with that reason, the exit
-when known and the last 16 lines of stdout and stderr together. A cancelled opening reports nothing.
+when known and the last 16 lines of stdout and stderr together. The same lock decides readiness,
+timeout and cancellation. Cancellation that wins before `Ready` reports nothing. Once `Ready`
+wins, `Open` hands over the run and the sink gets one `RunEnded` even if opening was cancelled.
 Recovery ends a lost tree in 6f.
 
 ## The window and its mark

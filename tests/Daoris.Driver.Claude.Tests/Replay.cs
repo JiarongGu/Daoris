@@ -30,6 +30,7 @@ sealed class Replay(Recording recording) : IMachine
     public bool InputClosed { get; init; }
     public bool Stubborn { get; init; }
     public Func<ProgramStreams, ProgramStreams?> Attach { get; init; } = streams => streams;
+    public Func<Line, Task>? Before { get; init; }
     public List<string> Stops { get; } = [];
     public string Session { get; private set; } = "";
 
@@ -111,6 +112,7 @@ sealed class Replay(Recording recording) : IMachine
             var effects = recording.Effects.ToLookup(e => e.After, e => e.Act);
             foreach (var (index, line) in recording.Lines.Index())
             {
+                if (Before != null) await Before(line).WaitAsync(ct);
                 switch (line.Side)
                 {
                     case Side.In:

@@ -37,7 +37,12 @@ public sealed class RunTests : IRunSink
         ImmutableSortedDictionary<string, string>.Empty.Add("SHELL", "given").Add("CLAUDE_CODE_DISABLE_CRON", "0"));
     readonly Channel<object> reports = Channel.CreateUnbounded<object>();
     readonly CancellationToken ct = Patience.Token;
-    void IRunSink.Report(Report report) => reports.Writer.TryWrite(report);
+    Action<Report>? receiving;
+    void IRunSink.Report(Report report)
+    {
+        receiving?.Invoke(report);
+        reports.Writer.TryWrite(report);
+    }
     async Task<T> Next<T>() where T : Report
     {
         var next = await reports.Reader.ReadAsync(ct);
@@ -69,6 +74,20 @@ public sealed class RunTests : IRunSink
         var due = clock.Now.AddSeconds(2);
         await clock.UntilWaiting(due, ct);
         clock.Now = due;
+    }
+
+    [Fact]
+    public async Task Cancellation_at_ready_still_hands_over_a_run_with_one_end()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var send = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var machine = new Replay(Tape(Initialize, Recordings.Ready)) { Before = _ => send.Task };
+        receiving = report => { if (report is Report.Ready) stop.Cancel(); };
+        var opening = Driver.Open(Start, this, machine, stop.Token);
+        await clock.UntilWaiting(clock.Now.AddMinutes(1), ct);
+        send.SetResult();
+        await Next<Report.Ready>();
+        await End(await opening.WaitAsync(ct), machine);
     }
 
     [Fact]

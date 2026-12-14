@@ -18,20 +18,24 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         var id = Guid.NewGuid().ToString();
         state = state with { Awaiting = state.Awaiting.Add(id, new Control.Initialize()) };
         Send(Codec.Initialize(id));
+        using var cancellation = ct.Register(() => AbortOpening(true));
+        using var deadline = clock.CreateTimer(_ => AbortOpening(false), null, TimeSpan.FromMinutes(1), Timeout.InfiniteTimeSpan);
         lifetime = Serve();
-        try { await opened.Task.WaitAsync(TimeSpan.FromMinutes(1), clock, ct).ConfigureAwait(false); }
-        catch (Exception error) when (error is OperationCanceledException or TimeoutException)
-        {
-            lock (gate)
-            {
-                cancelled = ct.IsCancellationRequested;
-                Close("initialize timed out");
-            }
-            await lifetime.ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-        }
+        var first = await Task.WhenAny(opened.Task, lifetime).ConfigureAwait(false);
+        await first.ConfigureAwait(false);
+        if (cancelled) throw new OperationCanceledException(ct);
         if (refused) throw new MarkRefusedException();
         return this;
+    }
+
+    void AbortOpening(bool cancel)
+    {
+        lock (gate)
+        {
+            if (ready || Closing) return;
+            cancelled = cancel;
+            Close(cancel ? "cancelled" : "initialize timed out");
+        }
     }
 
     public Task Turn(int turn, Entry input, CancellationToken ct) => Call(ct, () =>
