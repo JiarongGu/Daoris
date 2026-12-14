@@ -37,6 +37,9 @@ public sealed class MachineTests
     [InlineData("Queued cold taking waiting", "take withdrawn", "WaitingOnPerson", "session.state / giveback close leave notify")]
     [InlineData("Queued cold taking lost", "admitted", "WaitingOnPerson", "session.state / giveback close leave")]
     [InlineData("Working taking", "take withdrawn", "Working", "/ giveback interrupt:1")]
+    [InlineData("Working taking", "lost", "WaitingOnPerson", "turn.ended run.closed session.state /")]
+    [InlineData("WaitingOnPerson cold serves", "stop", "Stopped", "session.state / drain release answer")]
+    [InlineData("Working asking holding-interrupt", "overdue", "WaitingOnPerson", "turn.ended run.closed session.state / answer close leave")]
     [InlineData("Working taking", "turn ended", "WaitingOnPerson", "turn.ended session.state / reply:work.answer@1")]
     [InlineData("Working taking", "overflow", "WaitingOnPerson", "turn.ended session.state / reply:work.interrupted@1")]
     [InlineData("Working taking lost", "turn ended", "WaitingOnPerson", "turn.ended session.state / giveback")]
@@ -206,9 +209,11 @@ public sealed class MachineTests
         if (words.Contains("closed")) session = Session.Fold(session, new SessionFact.Closed("s", "built"), 8);
         if (words.Contains("taking"))
         {
-            session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Question, "check")));
-            if (session.Turning) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 3));
+            session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Said, "old text")));
+            session = Session.Fold(session, new SessionFact.Entered("s", new(4, Entry.Question, "check")));
+            if (session.Turning) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
         }
+        if (words.Contains("serves")) session = Session.Fold(session, new SessionFact.Opened("s", 1, "builder", new(), null, 7, true));
         if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
@@ -268,12 +273,14 @@ public sealed class MachineTests
             }),
         };
 
-        var take = words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
+        var take = what is SessionFact ? WorkTake.None : words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
             : words.Contains("taking") || what is Input.Offer ? WorkTake.Direct : WorkTake.None;
         var step = Machine.On(session, what as Verb ?? held, what, midTurn: happened == "say mid-turn", closing: words.Contains("closing"), take: take);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
-        if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson") Assert.DoesNotContain(3, after!.Waiting);
+        if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
+            Assert.Equal(words.Contains("waiting") ? [2] : Array.Empty<int>(), after!.Waiting);
+        if (take == WorkTake.Direct && happened == "turn ended") Assert.Empty(Assert.Single(step.Then.OfType<Do.Reply>()).Body);
         if (next == "Failed" && happened is "limited" or "providerFailed" or "overflow")
             Assert.Equal(happened, Assert.Single(step.Written.OfType<SessionFact.Closed>()).Failed);
         Assert.Equal((next, written), (after?.State.ToString() ?? "none", $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim()));
@@ -296,6 +303,7 @@ public sealed class MachineTests
     {
         Do.Prepare p => $"prepare:{p.Attempt}",
         Do.GiveBack { Pause: true } => "giveback pause",
+        Do.Release { Drain: true } => "drain release",
         Do.Reply r => $"reply:{r.Kind}",
         Do.Close { DropReports: false } => "close listen",
         Do.Backoff b => $"backoff:{b.Attempt},{b.Run}",

@@ -623,11 +623,13 @@ The kernel gate alone judges publication. The updater is a future caller.
 The tests run the real kernel on an in-memory record, a fake clock, the Hal service over the platform's
 stand-ins and configuration over in-memory settings. The **scripted driver** can die, stall, hit a limit
 or speak out of form. The same rig runs the [Claude Code driver](42-claude-driver.md) over stream-json in `FakeProcesses` (D28).
-- **Tables** cover the pure state machine, assembly and opening without the bus.
+- **Tables** cover the pure state machine, assembly and opening without the bus. They exercise
+  replies, helper outcomes and parent exits, work takes and withdrawals, parking, stale timers,
+  wakes and failed summary openings.
 - **Bus tests** cover permissions, outcomes and recovery. They distinguish an act cut off on restart
   from an open helper and restart on either side of the child's close. They also exercise nested
   closure, a held consumer open, direct work for a helper alongside role work, both question routes with different leases,
-  withdrawals, returns to the queue, reissue of open questions after restart, stale timers and failed parking closes.
+  withdrawals, returns to the queue, reissue of open questions after restart and failed parking closes.
   Compaction cases cover live and estimated pressure, both seed formats, a smaller cast,
   the original and replacement marks, lost and stalled summaries, a summary that saves
   nothing, withdrawal, interruption, stop and expiry during the summary turn.
