@@ -9,7 +9,7 @@ from a purpose brief by two designers of different families, the stronger asked 
 An actor is whoever acts through Daoris. What enters through the window is root,
 judged once at that entry (the surface's), and holds every act. An agent has no window entry. It acts through its
 driver as a consumer and may do what the rules compiled from the settings allow. Configuration opens a top-level
-session's consumer with attributes (`kind`, `role`, `place`, `session`, `provider`, `profile`).
+session's consumer with attributes (`kind`, `role`, `place`, `session`, `provider`, `account`, `profile`).
 Each session opens its own helpers under that level. An agent a person lets operate the machine
 itself holds what root gave it: root granting another root, nothing for Daoris to judge. The kernel and Hal have no
 actors: a consumer there is an id and its attributes, and Daoris's own services are the charter's members, given
@@ -47,13 +47,18 @@ by their attributes.
   holds only its roles' door cells, each `"allow"` (a scope whose name ends `.grants` is refused). Plain JSON with a `version`; another
   version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
   value of the wrong kind with one sentence naming the file, the key's path and what was expected.
-- **Shape**, the same at every scope: `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
-  {...}, "queues": {...} }`. A block (`defaults` or a role's) holds:
+- **Shape.** Every scope takes `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
+  {...}, "queues": {...} }`. Only the machine's own file also takes `accounts` ([note 44](44-limits.md), D30).
+  Each provider names an ordered list of accounts with a distinct nonempty `name`, an `env` object
+  of text values and an optional boolean `enabled` (true by default). A block (`defaults` or a role's) holds:
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
     agent works only through Daoris's doors and is never asked);
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
   - `env`: per variable, a text, or `false` to unset an inherited one;
-  - `cast`: `provider`, `model`, `effort`: who plays the role;
+  - `cast` gives the `provider`, `model`, `effort` and optional `account` pin. Its `next` key gives an ordered
+    list of whole casts, each requiring a provider. The list defaults to empty.
+  - `onLimit` orders the steps `account`, `agent`, `wait` and `stop`. It defaults to `["account","agent","wait"]`.
+    A narrower block replaces each of `onLimit` and `cast.next` independently, each list whole.
   - `compaction` overrides the runtime policy (note 41). Its optional keys are `threshold` (integer percent from 1 to 100),
     `retain` (positive whole turns) and `cast` (provider, optional model and effort). Each wins separately.
     A narrower summary cast replaces a wider one whole so a change of provider leaves no model from another.
@@ -119,13 +124,21 @@ by their attributes.
   prepare refuses a place that names both, as it refuses one that lacks its session, attempt or role, answering
   `config.refused@1` with a sentence). A resend is recognised by the session's id and attempt, opens no second consumer,
   and is answered with what its session is judged by at the resend: what is in force, unless a switch that failed left
-  the session on an older profile (A change while running). Configuration resolves the profile from the files in force,
-  registers its rule set if no live session carries that profile yet, opens the session's consumer as its own child (one
-  per attempt; it lives one run), with `kind=agent`, `role`, `place` (its scopes by name, widest first, the machine's
-  left out: `workspaces/w`, `repositories/r`), `session`, `provider` (from the cast, where it names one) and `profile`
-  (the profile hash), then joins it to each queue the role serves (Queues, below), and replies
-  `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast, compaction, queues),
-  the two hashes and the revision. A step that fails (a scope's name refused, a queue whose declaration the kernel
+  the session on an older profile (A change while running). Optional `provider`, `model`, `effort` and `account`
+  attributes supply a whole cast in place of the role's. The role's `cast.next` still applies.
+  Configuration resolves the profile from the files in force. It selects the first enabled account for
+  the provider outside the `except` list of names. A pin admits only its named account. With no eligible
+  account prepare refuses with “no account ready” before opening anything. With no declaration for this
+  provider and no pin, the driver supplies its usual home. The account's environment wins over ordinary
+  settings. Explain shows the origins of those variables in the machine file.
+  Configuration registers the rule set if no live session carries that profile yet. It opens the session's
+  consumer as its own child, one per attempt, living one run. Its attributes are `kind=agent`, `role`,
+  `place` (the named scopes widest first, omitting the machine), `session`, `profile` (the profile hash)
+  and `provider` and `account` where the resolved cast names them. Configuration joins the consumer to
+  each queue the role serves (Queues, below). The `config.session.prepared@1` reply gives the consumer's
+  id, harness mode, doors, environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
+  compaction, queues, the two hashes and the revision.
+  A step that fails (a scope's name refused, a queue whose declaration the kernel
   refused, a verb the kernel refuses) is answered `config.refused@1` with its sentence. One before the open leaves no
   consumer, and a set the attempt registered stays: it tests a profile no live consumer carries, so it judges no one,
   and the next register of that profile replaces it. One after it, at a queue, ends the new consumer and retires the
@@ -188,8 +201,9 @@ by their attributes.
   all attributes, including the session. The gate judges each parent
   level as usual. For example, if session `17` took work from `queue/reviews`, its next
   consumer can resume it. Session `18` on that same queue cannot.
-- **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
-  is handed (cast, env), the compaction overrides and the queues the role serves. A given change registers no rule.
+- **Two hashes.** The profile hash covers what the gate reads (doors, harness). The given hash covers the
+  selected cast, whether its account is pinned, the merged environment, the two limit lists, the compaction
+  overrides and the queues the role serves. A given change registers no rule.
 
 ## Rules and the charter
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at the
@@ -250,7 +264,9 @@ message is judged by the new set, never by both or neither), and retires the set
 one profile switch together, in one reload. The runtime is told `config.given.changed@1` about the session's consumer,
 what is given now, where the given hash changed: what a harness was started with applies at its next attempt, or live
 where its driver can, and the record says which; a change in what is given registers no rule, and the consumer's
-`provider` stays as its open set it. A change to the role's queues is a given change: it applies at the session's next
+`provider` and `account` stay as its open set them. A reload honours the attempt's requested cast and exclusions.
+If no eligible account remains, keep the live attempt's cast and environment while switching permissions.
+The next prepare must find a ready account. A change to the role's queues is a given change: it applies at the session's next
 attempt, whose prepare joins the queues then in force, and it never moves a live session between groups, its consumer
 staying in the queues its prepare joined until it ends. Each session switched has its reply rebuilt from what is in force, so a resend
 is answered with it; a session whose switch failed keeps its reply, what it is judged by. `config.changed@1` is told

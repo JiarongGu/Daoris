@@ -38,17 +38,21 @@ static class Plans
     /// <summary>A prepare: a resend's attempt kept as it is; otherwise its profile's set registered, its consumer opened with the session's attributes and
     /// joined to each queue its role serves (one the kernel refused refusing it), and the attempt kept, its undo the set it registered.</summary>
     public static Plan Prepare(IReadOnlyDictionary<Key, Session> live, IReadOnlyDictionary<string, (string Kind, string? Refused)> queues, Key key,
-        (string Role, Place Place) at, string subject, IReadOnlyList<SettingsFile> settings, string revision)
+        (string Role, Place Place) at, string subject, IReadOnlyList<SettingsFile> settings, string revision, Cast? requested = null,
+        IReadOnlyCollection<string>? except = null)
     {
         if (live.TryGetValue(key, out var session)) return new([new Step.Keep(session)]);
-        var profile = Profile.Resolve(settings, at.Place, at.Role);
+        var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except);
+        if (!profile.AccountReady) throw new InvalidOperationException($"no account ready for {profile.Cast.Provider}");
         var rules = Compiler.Compile(profile);
         var attrs = Attrs.None.With("kind", "agent").With("role", at.Role).With("place", Value.List(at.Place.Names)).With("session", key.Session)
             .With("profile", profile.ProfileHash);
         if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
+        if (profile.Cast.Account is { } account) attrs = attrs.With("account", account);
         var register = Registers(live, profile, rules);
         return new([.. register, new Step.Open(attrs, subject), .. profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused)),
-            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, ForRun(null, profile, revision)))], register.OfType<Step.Register>().FirstOrDefault()?.Profile);
+            new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, ForRun(null, profile, revision), requested, except))],
+            register.OfType<Step.Register>().FirstOrDefault()?.Profile);
     }
 
     /// <summary>A reload's switch, none for a session resolved from this revision: where its profile changed, the new set registered, its attributes set
@@ -57,7 +61,9 @@ static class Plans
     {
         var was = live[key];
         if (was.Given.Revision == revision) return null;
-        var profile = Profile.Resolve(settings, was.Place, was.Role);
+        var profile = Profile.Resolve(settings, was.Place, was.Role, was.Requested, was.Except);
+        if (!profile.AccountReady)
+            profile = profile with { Cast = was.Given.Cast, Env = was.Given.Env, Pinned = was.Given.Pinned };
         var rules = Compiler.Compile(profile);
         var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = ForRun(was.Consumer, profile, revision) };
         var switches = now.Profile != was.Profile;

@@ -17,14 +17,18 @@ public enum DoorIs { Tool, Mcp, Plugin, Own }
 public sealed record Declaration(string Kind, DoorIs Is);
 
 /// <summary>Who plays the role.</summary>
-public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null);
+public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null, string? Account = null);
+
+public sealed record Account(string Name, ImmutableSortedDictionary<string, string> Env, bool Enabled);
+
+public enum LimitStep { Account, Agent, Wait, Stop }
 
 public sealed record CompactionSettings(int? Threshold = null, int? Retain = null, Cast? Cast = null);
 
 /// <summary>The defaults or a role's block, holding only the keys it sets; a variable of `env` set `false` is null, and a queue is served `true` or not
 /// `false`.</summary>
 public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, Cell> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast,
-    ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction);
+    ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction, ImmutableArray<LimitStep>? OnLimit, ImmutableArray<Cast>? Next);
 
 /// <summary>Where a settings file applies: the machine, or a workspace, a repository or a room by name.</summary>
 public sealed record Scope
@@ -74,7 +78,8 @@ public sealed record Scope
 
 /// <summary>One settings file, read: its doors declared, and its queues, each by its name with the kind it reads, a kind or a glob.</summary>
 public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, ImmutableSortedDictionary<string, Block> Roles,
-    ImmutableSortedDictionary<string, Declaration> Doors, ImmutableSortedDictionary<string, string> Queues)
+    ImmutableSortedDictionary<string, Declaration> Doors, ImmutableSortedDictionary<string, string> Queues,
+    ImmutableSortedDictionary<string, ImmutableArray<Account>> Accounts)
 {
     public string Name => Scope.File(Grants);
 
@@ -135,7 +140,12 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         static readonly (string Json, Cell Value)[] Cells = [("false", Cell.Refused), ("\"ask\"", Cell.Ask), ("\"allow\"", Cell.Allow)];
         static readonly (string Json, Cell Value)[] Granted = [("\"allow\"", Cell.Allow)];
         static readonly (string Json, DoorIs Value)[] Sorts = [("\"tool\"", DoorIs.Tool), ("\"mcp\"", DoorIs.Mcp), ("\"plugin\"", DoorIs.Plugin), ("\"own\"", DoorIs.Own)];
-        static readonly (string Json, bool Value)[] Serves = [("true", true), ("false", false)];
+        static readonly (string Json, bool Value)[] Booleans = [("true", true), ("false", false)];
+        static readonly (string Json, LimitStep Value)[] Steps = [("\"account\"", LimitStep.Account), ("\"agent\"", LimitStep.Agent),
+            ("\"wait\"", LimitStep.Wait), ("\"stop\"", LimitStep.Stop)];
+        static readonly string[] SummaryKeys = ["provider", "model", "effort"];
+        static readonly string[] CastKeys = [.. SummaryKeys, "account"];
+        static readonly string[] ScopeKeys = ["version", "defaults", "roles", "doors", "queues"];
 
         public FormatException Refused(string what, string expected) => new($"{file} is refused: {what}, where {expected} is expected");
 
@@ -143,27 +153,51 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         {
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
-            var top = Fields(root, "", grants ? ["version", "roles"] : ["version", "defaults", "roles", "doors", "queues"]);
+            var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] : ScopeKeys);
             return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
-                Map(top.GetValueOrDefault("doors"), "doors", Declaration), Map(top.GetValueOrDefault("queues"), "queues", Kind));
+                Map(top.GetValueOrDefault("doors"), "doors", Declaration), Map(top.GetValueOrDefault("queues"), "queues", Kind),
+                Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));
+        }
+
+        ImmutableArray<Account> ReadAccounts(JsonElement e, string at)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            return List<Account>(e, at, (item, path) =>
+            {
+                var keys = Fields(item, path, ["name", "env", "enabled"]);
+                var name = Text(keys.GetValueOrDefault("name"), $"{path}.name", "a text");
+                if (string.IsNullOrWhiteSpace(name) || !names.Add(name))
+                    throw Refused($"{path}.name is \"{name}\"", "a distinct nonempty name for this provider");
+                if (!keys.TryGetValue("env", out var env)) throw Refused($"{path}.env is missing", "an object");
+                return new(name, Map(env, $"{path}.env", (v, key) => Text(v, key, "a text")),
+                    !keys.TryGetValue("enabled", out var enabled) || One(Booleans, enabled, $"{path}.enabled"));
+            });
         }
 
         Block Block(JsonElement e, string at)
         {
-            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "env", "cast", "compaction", "queues"]);
+            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "env", "cast", "compaction", "queues", "onLimit"]);
+            var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => One(grants ? Granted : Cells, v, path)),
                 Map(keys.GetValueOrDefault("env"), Join(at, "env"), (v, path) => v.ValueKind == JsonValueKind.False ? null : Text(v, path, "a text or false")),
-                ReadCast(keys.GetValueOrDefault("cast"), Join(at, "cast")),
-                Map(keys.GetValueOrDefault("queues"), Join(at, "queues"), (v, path) => One(Serves, v, path)),
-                Compaction(keys.GetValueOrDefault("compaction"), Join(at, "compaction")));
+                ReadCast(cast, $"{at}.cast"),
+                Map(keys.GetValueOrDefault("queues"), Join(at, "queues"), (v, path) => One(Booleans, v, path)),
+                Compaction(keys.GetValueOrDefault("compaction"), Join(at, "compaction")),
+                keys.TryGetValue("onLimit", out var steps) ? List(steps, $"{at}.onLimit", (v, path) => One(Steps, v, path)) : null,
+                cast.TryGetValue("next", out var next) ? List(next, $"{at}.cast.next", (v, path) => WholeCast(v, path, CastKeys)) : null);
         }
 
-        Cast ReadCast(JsonElement e, string at)
+        Cast ReadCast(Dictionary<string, JsonElement> cast, string at)
         {
-            var cast = Fields(e, at, ["provider", "model", "effort"]);
             string? Field(string key) => cast.TryGetValue(key, out var v) ? Text(v, Join(at, key), "a text") : null;
-            return new(Field("provider"), Field("model"), Field("effort"));
+            return new(Field("provider"), Field("model"), Field("effort"), Field("account"));
+        }
+
+        Cast WholeCast(JsonElement e, string at, string[] keys)
+        {
+            var cast = ReadCast(Fields(e, at, keys), at);
+            return cast.Provider is null ? throw Refused($"{at}.provider is missing", "a text") : cast;
         }
 
         CompactionSettings Compaction(JsonElement e, string at)
@@ -175,8 +209,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
                 if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n > 0 && n <= max) return n;
                 throw Refused($"{Join(at, key)} is {Shown(v)}", $"an integer from 1 to {max}");
             }
-            var cast = keys.TryGetValue("cast", out var c) ? ReadCast(c, Join(at, "cast")) : null;
-            if (cast is { Provider: null }) throw Refused($"{at}.cast.provider is missing", "a text");
+            var cast = keys.TryGetValue("cast", out var c) ? WholeCast(c, Join(at, "cast"), SummaryKeys) : null;
             return new(Positive("threshold", 100), Positive("retain"), cast);
         }
 
@@ -207,6 +240,10 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
         ImmutableSortedDictionary<string, T> Map<T>(JsonElement e, string at, Func<JsonElement, string, T> read) =>
             Fields(e, at).ToImmutableSortedDictionary(f => f.Key, f => read(f.Value, Join(at, f.Key)), StringComparer.Ordinal);
+
+        ImmutableArray<T> List<T>(JsonElement e, string at, Func<JsonElement, string, T> read) =>
+            e.ValueKind == JsonValueKind.Array ? [.. e.EnumerateArray().Select((v, i) => read(v, $"{at}[{i}]"))]
+                : throw Refused($"{at} is {Shown(e)}", "an array");
 
         T One<T>((string Json, T Value)[] words, JsonElement e, string at) =>
             words.FirstOrDefault(w => w.Json == Shown(e)) is { Json: not null } word ? word.Value : throw Refused($"{at} is {Shown(e)}", Listed([.. words.Select(w => w.Json)]));

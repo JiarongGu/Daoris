@@ -18,7 +18,7 @@ public sealed class ConfigurationService
     /// differs whole; and, about a session's consumer, what it is given changed, its body <see cref="Given"/>.</summary>
     public const string Changed = "config.changed@1", GivenChanged = "config.given.changed@1";
     /// <summary>The runtime's requests, each carrying its session's id (`session`, a text) and attempt (`attempt`, a number), a prepare its role and its
-    /// place (`role`, `workspace`, and `repository` or `room`); and their answers: prepared, its body <see cref="Given"/>; released; or refused, its text
+    /// place (`role`, `workspace`, and `repository` or `room`), requested cast and `except` account names. Answers: prepared, its body <see cref="Given"/>; released; or refused, its text
     /// the sentence.</summary>
     public const string Prepare = "config.session.prepare@1", Release = "config.session.release@1", Prepared = "config.session.prepared@1",
         Released = "config.session.released@1", Refused = "config.refused@1";
@@ -33,6 +33,12 @@ public sealed class ConfigurationService
     /// "always" may take, by its name, with what it does (`always`). Its answer's `answer` is `once`, `refuse` or `always`, an always's `scope` one of those
     /// names, and its text the person's sentence.</summary>
     public const string Ask = "config.ask@1";
+
+    public static Cast? RequestedCast(Message m)
+    {
+        var cast = new Cast(Sessions.Text(m, "provider"), Sessions.Text(m, "model"), Sessions.Text(m, "effort"), Sessions.Text(m, "account"));
+        return cast == new Cast() ? null : cast;
+    }
 
     public static async Task EndConsumerAsync(Handle handle, long consumer, string session, string reason)
     {

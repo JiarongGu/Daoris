@@ -25,31 +25,37 @@ public sealed record Origin(string File, string Path);
 public sealed record Door(string Kind, DoorIs Is, Cell Cell);
 
 /// <summary>What a session of a role at a place is given and allowed. Each key a file set keeps its origin under its name here (`harness`,
-/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`, `compaction.&lt;field&gt;`, `queues.&lt;queue&gt;`), a key with none being Daoris's default, and each declaration
+/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`, `onLimit`, `compaction.&lt;field&gt;`, `queues.&lt;queue&gt;`), a key with none being Daoris's default, and each declaration
 /// of a door or a queue here under `declared.doors.&lt;door&gt;` or `declared.queues.&lt;queue&gt;`, whether the role serves the queue or not. The queues are
 /// those the role serves, each with the kind it reads.</summary>
 public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env, Cast Cast,
-    ImmutableSortedDictionary<string, string> Queues, ImmutableSortedDictionary<string, Origin> Origins, CompactionSettings? Compaction = null)
+    ImmutableSortedDictionary<string, string> Queues, ImmutableSortedDictionary<string, Origin> Origins, CompactionSettings? Compaction,
+    ImmutableArray<LimitStep> OnLimit, ImmutableArray<Cast> Next, bool Pinned)
 {
+    internal static readonly ImmutableArray<LimitStep> DefaultOnLimit = [LimitStep.Account, LimitStep.Agent, LimitStep.Wait];
+    internal bool AccountReady { get; init; } = true;
+
     /// <summary>Over what the gate reads: the harness and the doors.</summary>
     public string ProfileHash => Hashes.Over(new { Harness, Doors });
 
-    /// <summary>Hashes the cast, environment, queues and compaction settings handed to the attempt.</summary>
-    public string GivenHash => Hashes.Over(new { Cast, Env, Queues, Compaction });
+    /// <summary>Hashes what the attempt receives, including its account choice and limit policy.</summary>
+    public string GivenHash => Hashes.Over(new { Cast, Env, Queues, Compaction, OnLimit, Next, Pinned });
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
     /// refused; a queue's `false` leaves it unserved. Before all, the full harness, every declared door `"allow"`, no queue served and nothing in
     /// `env`. A door's narrower declaration replaces a wider one whole, and a queue's says the one kind every file gives it (`SettingsFile.Clash`); a
     /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
-    public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role)
+    public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested = null, IReadOnlyCollection<string>? except = null)
     {
         var scopes = place.Scopes().ToList();
         var chain = files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants).ToList();
-        var (harness, cast, declared, cells, env, origins) = (Harness.Full, new Cast(), new Dictionary<string, Declaration>(), new Dictionary<string, Cell>(),
+        var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Declaration>(), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
         var (queued, served) = (new Dictionary<string, string>(), new HashSet<string>());
         var compact = new CompactionSettings();
+        var onLimit = DefaultOnLimit;
+        ImmutableArray<Cast> next = [];
         foreach (var file in chain)
         {
             foreach (var (name, declaration) in file.Doors) (declared[name], origins[$"declared.doors.{name}"]) = (declaration, new(file.Name, $"doors.{name}"));
@@ -65,9 +71,15 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
                 if (value is null) { env.Remove(name); origins.Remove($"env.{name}"); }
                 else { env[name] = value; Set($"env.{name}"); }
             }
-            if (block.Cast.Provider is { } provider) { cast = cast with { Provider = provider }; Set("cast.provider"); }
-            if (block.Cast.Model is { } model) { cast = cast with { Model = model }; Set("cast.model"); }
-            if (block.Cast.Effort is { } effort) { cast = cast with { Effort = effort }; Set("cast.effort"); }
+            if (requested is null)
+            {
+                if (block.Cast.Provider is { } provider) { cast = cast with { Provider = provider }; Set("cast.provider"); }
+                if (block.Cast.Model is { } model) { cast = cast with { Model = model }; Set("cast.model"); }
+                if (block.Cast.Effort is { } effort) { cast = cast with { Effort = effort }; Set("cast.effort"); }
+                if (block.Cast.Account is { } account) { cast = cast with { Account = account }; Set("cast.account"); }
+            }
+            if (block.Next is { } casts) { next = casts; Set("cast.next"); }
+            if (block.OnLimit is { } steps) { onLimit = steps; Set("onLimit"); }
             if (block.Compaction.Threshold is { } threshold) { compact = compact with { Threshold = threshold }; Set("compaction.threshold"); }
             if (block.Compaction.Retain is { } retain) { compact = compact with { Retain = retain }; Set("compaction.retain"); }
             if (block.Compaction.Cast is { } summary) { compact = compact with { Cast = summary }; Set("compaction.cast"); }
@@ -81,9 +93,27 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             StringComparer.Ordinal);
         var queues = served.Where(queued.ContainsKey).ToImmutableSortedDictionary(q => q, q => queued[q], StringComparer.Ordinal);
         static bool Holds(string key, string prefix, Func<string, bool> holds) => !key.StartsWith(prefix, StringComparison.Ordinal) || holds(key[prefix.Length..]);
-        return new(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
+        var profile = new Profile(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
             origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
-                .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact);
+                .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next, cast.Account is not null);
+        return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except);
+    }
+
+    Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except)
+    {
+        if (Cast.Provider is not { } provider || machine is null || !machine.Accounts.TryGetValue(provider, out var accounts))
+            return Pinned ? this with { AccountReady = false } : this;
+        for (var i = 0; i < accounts.Length; i++)
+        {
+            var account = accounts[i];
+            if (!account.Enabled || (Pinned && account.Name != Cast.Account) || except?.Contains(account.Name) == true) continue;
+            var path = $"accounts.{provider}[{i}]";
+            var origins = Origins.ToBuilder();
+            if (!Pinned) origins["cast.account"] = new(machine.Name, $"{path}.name");
+            foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");
+            return this with { Cast = Cast with { Account = account.Name }, Env = Env.SetItems(account.Env), Origins = origins.ToImmutable() };
+        }
+        return this with { AccountReady = false };
     }
 
     /// <summary>The scopes of the place, widest first, where the doors granted to the role in the scope's grants would each resolve to `allow`: a cell set

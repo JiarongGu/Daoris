@@ -73,12 +73,13 @@ time for a long seed after a minute of handshake without holding a place indefin
 
 ## The life of a session
 - **Start.** `session.start@1` takes the role and place as configuration names them, an optional
-  cast (`provider`, `model`, `effort`) and the brief as its body. The runtime writes
+  cast (`provider`, `model`, `effort`, `account`) and the brief as its body. The runtime writes
   `session.requested` and answers `session.started@1` in one unit. Its `session` is the start request's
   sequence number. A denied fact refuses the start. A lapsed take or withdrawn request leaves
   no session to prepare.
 - **Prepare.** For a session without a parent the runtime asks configuration for the next attempt,
-  beginning at 1, with its role and place. It reads the reply with `Given.FromBody`. A helper opens
+  beginning at 1, with its role, place, requested cast and `except` (empty in slice 10a).
+  It reads the reply with `Given.FromBody`. A helper opens
   under its parent's current attempt as described below. The kinds and givens still live in
   configuration pending the protocol split in note 39. `session.opened` records the attempt,
   consumer, role, place, requested cast and whether the attempt serves queues. The first opening adds pinned instructions (empty
@@ -88,8 +89,9 @@ time for a long seed after a minute of handshake without holding a place indefin
   A queued session that stops gives up its place, even if just admitted. Resume queues afresh.
   A parked reader can reserve a place for role work only if one is immediately free.
 - **A run opens.** The wiring passes the drivers to `RuntimeService.OpenAsync`. The runtime indexes them by
-  `Describe().Provider`. Configuration resolves `cast.provider` from the defaults and role settings. A cast on
-  `session.start` replaces that whole cast. Context assembles the window against the selected driver's card.
+  `Describe().Provider`. Configuration takes the start's whole cast if supplied, otherwise the role's,
+  then selects the account. The consumer and the run take their provider and account from that choice.
+  Context assembles the window against the selected driver's card.
   When the driver launches a program, the session's consumer asks Hal so the gate judges the start like
   any other act. At Ready the runtime writes `run.opened` with the run's number, cast, window, how it opened,
   the new mark and Hal's tree name where there is one.
@@ -333,8 +335,8 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
 - **A move.** `session.move` takes a cast, or "as the settings say". The runtime closes the run, releases the attempt,
   prepares attempt n+1, opens a run on the new driver from the same window, and writes a note entry saying what
   changed.
-  - Another agent takes over by a new session started `from:` the other. Its window begins as a copy of the other's,
-    with its own instructions and brief. No one writes a summary.
+  - A hand-off to a listed agent uses the same session's next attempt and opens cold from its entries
+    ([note 44](44-limits.md), D30).
 
 ### Failures
 - **A step fails.** The refusing member's index identifies the action. A failed or denied fact
@@ -535,7 +537,7 @@ The fold keeps each intent with its sequence number until outcome or cut-off.
     The first work run after a rewrite opens cold with the complete compacted window. Its own
     confirmed prefix can then resume warm, including after replay.
     `RunPlan.Decide` chooses warm only if the card takes marks, the last eligible opening has one for the same
-    provider, model and effort, and the covered entries form an exact prefix in delivery order.
+    provider, account, model and effort, and the covered entries form an exact prefix in delivery order.
     The driver receives that mark and the remaining suffix. A driver unable to restore that window refuses the mark
     with `MarkRefusedException` before reporting anything. The life opens cold once with the same run number.
     Other failures take the usual failure path.
@@ -695,9 +697,8 @@ or speak out of form. The same rig runs the [Claude Code driver](42-claude-drive
   A helper writes `act.outcome` with an `answer` entry. Other doors add their result to
   the delivered entries. A refused `hand_back` wakes any input waiting behind it.
 - A future `runtime.drain` will park sessions at turn boundaries before an update.
-- Slice 10 adds waiting on a limit, probing when the reset is unknown, moving accounts, usage
-  folds and `OnLimit`. Prepare will take the requested cast so the consumer's provider matches
-  the driver's even on an override. Today configuration stamps the settings' provider.
+- Slice 10a gives the attempt its account, `onLimit` and `cast.next` through prepare.
+  [Note 44](44-limits.md) leaves the hold, wait, probe and recovery to 10b and moves and usage to 10c.
 - Other drivers, starting with Codex over app-server, and restricted execution follow.
   A malformed-report allowance per turn is planned. The proposed response to exceeding it
   is one reopen, then failure on repetition.

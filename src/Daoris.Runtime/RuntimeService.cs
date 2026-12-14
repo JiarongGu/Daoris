@@ -30,7 +30,7 @@ public sealed partial class RuntimeService
 {
     public const string Requests = "runtime";
     /// <summary>A start carries the role and the place (`role`, `workspace`, and `repository` or `room`, as configuration's prepare takes them), the cast where
-    /// it asks one (`provider`, `model`, `effort`; the settings' otherwise) and the brief as its body; it is answered started, `session` the session's id.
+    /// it asks one (`provider`, `model`, `effort`, `account`; the settings' otherwise) and the brief as its body; it is answered started, `session` the session's id.
     /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
     public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
     public const string Context = "session.context@1", ContextShown = "session.window@1";
@@ -214,8 +214,7 @@ public sealed partial class RuntimeService
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var m = read.Message.Message;
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
-        var cast = new Cast(Text(m, "provider"), Text(m, "model"), Text(m, "effort"));
-        var start = new SessionFact.Requested(id, Text(m, "role")!, place, m.Body, cast == new Cast() ? null : cast);
+        var start = new SessionFact.Requested(id, Text(m, "role")!, place, m.Body, ConfigurationService.RequestedCast(m));
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
@@ -441,7 +440,7 @@ public sealed partial class RuntimeService
         }
     }
 
-    async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, CancellationToken opening)
+    async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening)
     {
         Life.Attempt? attempt = null;
         if (!opening.IsCancellationRequested && living.TryGetValue(parent.Session, out var owner))
@@ -460,7 +459,7 @@ public sealed partial class RuntimeService
         var open = new Message(Kinds.ConsumerOpen, id) { Body = JsonSerializer.Serialize(new { attrs = new { kind = "helper", session = id } }) };
         var answer = await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
         if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
-        var given = attempt.Given with { Consumer = consumer, Queues = attempt.Given.Queues.Clear() };
+        var given = attempt.Given with { Consumer = consumer, Queues = attempt.Given.Queues.Clear(), Cast = asked ?? attempt.Given.Cast };
         return (given, opening.IsCancellationRequested ? null : attach(consumer), null);
     }
 
@@ -472,7 +471,7 @@ public sealed partial class RuntimeService
         Handle agent;
         if (Table()[id].Parent is { } parent)
         {
-            var (opened, stopped) = await life.PrepareAsync(ct => OpenHelperAsync(id, parent, ct)).ConfigureAwait(false);
+            var (opened, stopped) = await life.PrepareAsync(ct => OpenHelperAsync(id, parent, p.Asked, ct)).ConfigureAwait(false);
             if (stopped)
             {
                 if (opened.Agent is { } late) await late.DisposeAsync().ConfigureAwait(false);
@@ -491,7 +490,7 @@ public sealed partial class RuntimeService
         }
         else
         {
-            var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token).ConfigureAwait(false);
+            var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, p.Asked).ConfigureAwait(false);
             if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
             {
                 if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
@@ -509,9 +508,9 @@ public sealed partial class RuntimeService
             var (answer, _) = await life.PrepareAsync(ct => agent.CallAsync(resume, cancel: ct)).ConfigureAwait(false);
             if (answer.Resumed is { } read) Offer(life, read);
         }
-        life.Given = given with { Cast = p.Asked ?? given.Cast };
-        life.Provider = Provider(life.Given.Cast);
-        life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, life.Given, policy) : null;
+        life.Given = given;
+        life.Provider = Provider(given.Cast);
+        life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, given, policy) : null;
         await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)))
             .ConfigureAwait(false);
     }
@@ -553,12 +552,13 @@ public sealed partial class RuntimeService
     }
 
     /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>
-    Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default)
+    Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default, Cast? cast = null)
     {
         var attrs = Attrs.None.With("session", id).With("attempt", attempt);
         foreach (var (name, value) in (ReadOnlySpan<(string, string?)>)[("role", role), ("workspace", place?.Workspace), ("repository", place?.Repository),
-            ("room", place?.Room)])
+            ("room", place?.Room), ("provider", cast?.Provider), ("model", cast?.Model), ("effort", cast?.Effort), ("account", cast?.Account)])
             if (value is not null) attrs = attrs.With(name, value);
+        if (kind == ConfigurationService.Prepare) attrs = attrs.With("except", Value.List());
         return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + leases.Runtime, Attrs = attrs }, cancel: stopped);
     }
 

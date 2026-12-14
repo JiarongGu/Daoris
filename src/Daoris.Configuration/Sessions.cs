@@ -7,7 +7,7 @@ using Key = (string Session, double Attempt);
 
 namespace Daoris.Configuration;
 
-/// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment, cast, compaction and
+/// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment, cast, limit policy, compaction and
 /// queues, the profile's two hashes, and the revision of the settings it was resolved from. Explain opens no consumer and includes the provider's own
 /// classes, each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it replaces.</summary>
 public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env,
@@ -18,6 +18,9 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
+    public bool Pinned { get; init; }
+    public ImmutableArray<LimitStep> OnLimit { get; init; } = Profile.DefaultOnLimit;
+    public ImmutableArray<Cast> Next { get; init; } = [];
     public ImmutableSortedDictionary<string, Origin>? Origins { get; init; }
     public ImmutableSortedDictionary<string, string>? Files { get; init; }
 
@@ -27,13 +30,14 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
 
     internal static Given Of(long? consumer, Profile profile, string revision) =>
-        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision, profile.Compaction);
+        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision, profile.Compaction)
+            { Pinned = profile.Pinned, OnLimit = profile.OnLimit, Next = profile.Next };
 }
 
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that
 /// profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of it was
 /// accepted, after which the consumer is the runtime's to release.</summary>
-sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given)
+sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given, Cast? Requested, IReadOnlyCollection<string>? Except)
 {
     public bool Accepted { get; set; }
     public long Consumer => Given.Consumer!.Value;
@@ -85,7 +89,14 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         try
         {
             key = Attempt(m) ?? throw new ArgumentException("it lacks its session or its attempt");
-            session = (await CarryAsync(key, Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision)).ConfigureAwait(false))!;
+            var plan = Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision, ConfigurationService.RequestedCast(m),
+                m.Attrs["except"] switch
+                {
+                    null => null,
+                    Value.Texts names => names.V,
+                    _ => throw new ArgumentException("except must be a list of account names"),
+                });
+            session = (await CarryAsync(key, plan).ConfigureAwait(false))!;
         }
         catch (Exception e)
         {
