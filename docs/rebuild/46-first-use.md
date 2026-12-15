@@ -101,8 +101,9 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    The receipt settles to **Allowed once**. The action reads **Done**, the
    session moves to **Earlier** and the composer goes away. Check **Output**
    under **Session evidence** for `violet`. Reopen once more and select the same
-   brief to confirm the result and both receipts, the older one under **Session
-   evidence**. Close the window.
+   brief to confirm the result and both receipts. **Allowed once** stays at the
+   foot of the session. Expand **Session evidence** to see **Refused** above the
+   session fields. Scroll within that panel if needed. Close the window.
 
 If a turn's tools fail, check the launch environment first. With the single
 directory above, Windows gives the CLI only `SystemRoot`, `CODEX_HOME` and a

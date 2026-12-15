@@ -24,7 +24,7 @@ sealed partial class Server : Rows
     public Action<System.Text.Json.Nodes.JsonNode>? Mismatch { get; set; }
     public bool LoseExit { get; set; }
     public string Sandbox = "elevated";
-    JsonElement ThreadSettings { get; set; }
+    public JsonElement ThreadSettings { get; private set; }
     public string[] Doors = [];
     public readonly List<ActId> Effects = [];
     public Func<Server, Task>? Turns;

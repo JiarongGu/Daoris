@@ -398,7 +398,7 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(transcript, zh ? /第 1 次尝试.*效果未知.*等待重试/s : /Attempt 1.*Effect unknown.*Waiting to retry/s);
     assert.doesNotMatch(transcript, /views\.|status\.|undefined/);
     const reopened = await gallery("hand-back-allowed");
-    assert.match(reopened, zh ? /会话依据.*已拒绝.*模型上下文.*已允许一次/s : /Session evidence.*Refused.*Model context.*Allowed once/s);
+    assert.match(reopened, zh ? /会话依据.*已拒绝.*输出.*模型上下文.*已允许一次/s : /Session evidence.*Refused.*Output.*Model context.*Allowed once/s);
     assert.doesNotMatch(reopened, /127 \/|undefined|Write a message|输入消息/);
   });
 

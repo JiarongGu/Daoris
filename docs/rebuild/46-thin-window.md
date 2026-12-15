@@ -303,7 +303,9 @@ the reader for that card or its gate ending, including a losing take's late answ
 Views keeps the receipts in ending order and updates only the affected session's tail.
 Closing drains these reads
 under the same lock as opening a place. Receipts travel with the
-live cards in `STATUS`. Replay supplies no buttons for a receipt. The watch's kinds and
+live cards in `STATUS`. The session puts the latest receipt by the composer and older
+ones first under Session evidence, above the session fields. Replay supplies no
+buttons for a receipt. The watch's kinds and
 the charter's publication rules changed. Purge earlier stores before use. Older builds over a purged
 store are unsupported.
 

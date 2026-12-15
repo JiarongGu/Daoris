@@ -1,4 +1,4 @@
-import type { RolePreview, Row } from "../gen/views.ts";
+import type { PermissionReceipt, RolePreview, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import { controls } from "../core/press.ts";
 import { label, say, ui } from "../core/translate.ts";
@@ -80,12 +80,11 @@ function LimitCard({ session }: { session: Row }) {
   </Panel>;
 }
 
-export function Composer({ session, store }: { session: Row; store: Store }) {
+export function Composer({ session, store, receipt }: { session: Row; store: Store; receipt?: PermissionReceipt }) {
   const { actions } = store;
   const row = session.id, id = session.evidence.request?.session;
   const { status } = store.read();
   const asks = status?.asks.filter(card => card.session === id) ?? [];
-  const receipt = status?.receipts?.find(r => r.card.session === id);
   const { composer } = controls(session);
   const send = composer.includes("send") ? () => void actions.run(row, session.version, "send") : undefined;
   if (!send && !asks.length && !receipt && !session.limit &&

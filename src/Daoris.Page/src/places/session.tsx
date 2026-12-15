@@ -45,7 +45,7 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
   const entries = page?.children.flatMap(id => rows.get(id) ?? []) ?? [];
   const e = session.evidence;
   const { header } = controls(session);
-  const receipts = store.read().status?.receipts?.filter(r => r.card.session === e.request?.session) ?? [];
+  const [latest, ...older] = store.read().status?.receipts?.filter(r => r.card.session === e.request?.session) ?? [];
   return <>
     <Box as="header" region="session-head" edge="bottom">
       <Box column="compact">
@@ -58,14 +58,14 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
           {session.detail && <Text tone="muted">{say(session.detail)}</Text>}{session.until && <Time iso={session.until} />}<Age iso={session.at} />
         </Box>
         <Fold summary={ui("evidence")}>
+          {older.map(receipt => <Receipt key={receipt.card.seq} receipt={receipt} />)}
           <Evidence row={session} />
-          {receipts.slice(1).map(receipt => <Receipt key={receipt.card.seq} receipt={receipt} />)}
           {e.request && <Context key={store.read().status?.stream} session={e.request.session} store={store} />}
         </Fold>
         <Feedback actions={store.actions} row={session.id} names={["stop", "resume"]} />
       </Box>
     </Box>
     <Transcript entries={entries} detail={page?.detail} more={store.more} />
-    <Composer session={session} store={store} />
+    <Composer session={session} store={store} receipt={latest} />
   </>;
 }
