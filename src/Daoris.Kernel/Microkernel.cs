@@ -49,7 +49,7 @@ public sealed class Microkernel : IAsyncDisposable
         this.state = state;
         Members = [.. state.Members];
         OpenedThrough = state.LastSeq;
-        Held = state.Takes.Values.Where(t => t.Request).ToLookup(t => t.Group, t => t.Seq);
+        Held = state.Takes.Values.Where(t => t.Request).ToLookup(t => t.Reading, t => t.Seq);
         live = [.. state.Consumers.Values.Where(c => c.Ended is null).Select(c => c.Id)];
         timer = clock.CreateTimer(_ => queue.Writer.TryWrite(new Work.Do(new Command.Tick(), null)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         loop = Task.Run(RunAsync);
@@ -74,7 +74,7 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
     public ImmutableArray<long> Members { get; }
     internal long OpenedThrough { get; }
-    internal ILookup<string?, long> Held { get; }
+    internal ILookup<Reading, long> Held { get; }
 
     internal bool IsTransient(Exception failure) => failedWrites.TryGetValue(failure, out _) && store.IsTransient(failure);
 
@@ -482,8 +482,8 @@ public sealed class Handle : IAsyncDisposable
     /// <summary>Ask this kernel's record whether a write that threw can be retried.</summary>
     public bool IsTransient(Exception failure) => kernel.IsTransient(failure);
 
-    /// <summary>The last sequence and this group's held requests at kernel open. Each resume still goes through the gate.</summary>
-    public (long Through, IEnumerable<long> Held) AtOpen(string group) => (Attached().OpenedThrough, kernel.Held[group]);
+    /// <summary>The last sequence and this reading's held requests at kernel open. Each resume still goes through the gate.</summary>
+    public (long Through, IEnumerable<long> Held) AtOpen(Reading reading) => (Attached().OpenedThrough, kernel.Held[reading]);
 
     /// <summary>Collect sends, calls, starts, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
     public Unit BeginUnit() => new(this);

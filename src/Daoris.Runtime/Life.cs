@@ -101,10 +101,14 @@ sealed class Life(CancellationToken stopping) : IDisposable
             if (session.TakenQuestion is not null) Offer(work, previous.renewal!);
             else (pending, PendingRenewal) = (work, previous.renewal);
         }
-        if (pending is not { Started: true }) return;
-        PendingRenewal ??= previous.PendingRenewal;
-        Reading = Task.FromResult<Read?>(pending);
-        Seed(new FromAttempt(Agent!, pending));
+        if (pending is { Started: true }) SeedRead(pending, PendingRenewal ?? previous.PendingRenewal);
+    }
+
+    public void SeedRead(Read read, ITimer? timer)
+    {
+        PendingRenewal = timer;
+        Reading = Task.FromResult<Read?>(read);
+        Seed(new FromAttempt(Agent!, read));
     }
 
     public void StartWork() => Work = Work! with { Started = true };

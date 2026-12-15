@@ -74,7 +74,9 @@ time in admission, behind a verb, in a summary or parked with work in hand.
   Other final ends reply `work.interrupted`. Withdrawal drops only that input, ends a summary
   holding it or interrupts its running turn. A stale notice cannot interrupt later work.
 - During the kernel's hold at open, `Preparation.cs` calls `kernel.take.resume` with group
-  and sequence from the question entry. The new receipt renews under the new consumer.
+  and sequence from the question entry. A direct take can precede that entry. Replay also
+  checks the previous consumer's held requests and offers the missing read after preparation.
+  The new receipt renews under the new consumer.
   A queued direct input stays queued. A cut turn can continue the same question. A missing
   or refused take drops that input or continuation. An unclaimed hold expires interrupted.
 - `Replay.cs` also reclaims started keyed verbs. It matches the request sequence and key

@@ -34,11 +34,15 @@ public sealed partial class RuntimeService
         life.Summary = null;
         var agent = life.Agent = opened.Agent!;
         var given = life.Given = opened.Given!;
-        if (p.Work is { } work && life.Work is null)
+        foreach (var work in new[] { life.Work is null ? p.Work : null, life.Reading is null ? p.Direct : null }.OfType<WorkItem>())
         {
             var resume = ResumeTake(id, work);
             var (answer, stopped) = await life.PrepareAsync(p, ct => writes.RetryAsync(() => agent.CallAsync(resume, cancel: ct), ct)).ConfigureAwait(false);
-            if (answer?.Resumed is { } read) Offer(life, read);
+            if (answer?.Resumed is { } read)
+            {
+                if (work == p.Direct) life.SeedRead(read, Renewing(agent, read, leases.Direct));
+                else Offer(life, read);
+            }
             if (stopped) return;
         }
         life.Provider = Provider(given.Cast);

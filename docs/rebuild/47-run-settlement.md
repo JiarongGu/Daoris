@@ -164,7 +164,9 @@ recovery reads the parent state and child closes from the table. This also cover
 post that missed both inboxes. Work begins after recovery.
 
 The replacement keeps the consumer and started work with its renewal, including
-a direct question committed as the read was cancelled. Unstarted role work goes back.
+a direct question committed as the read was cancelled. A second offer keeps its receipt
+and renewal through give-back. At restart the kernel's opening snapshot also identifies
+direct takes still awaiting an entry by their previous consumer. Unstarted role work goes back.
 Outstanding consumer lookups and unaccepted verbs reach the new inbox in order.
 A held verb brings its original receipt and renewal.
 Only a restart needs to resume one. The folded sequence and key identify a

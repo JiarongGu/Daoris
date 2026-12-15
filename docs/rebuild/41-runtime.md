@@ -204,8 +204,9 @@ a replacement or records the session's end. An exit code is optional evidence.
 Replay visits parents first to end orphaned children, then supplies missing outcomes from
 descendants up, in close order among siblings. Active sessions reserve places before queued
 sessions, which keep their original queue order. Recovery precedes new verbs in each inbox.
-A listener serving queues, awaiting answers, holding children or waiting for a reset prepares
-a consumer without a run. Other idle sessions prepare on a message or direct question.
+A listener serving queues, awaiting answers, holding children, waiting for a reset or holding
+a direct take without an entry prepares a consumer without a run. Other idle sessions
+prepare on a message or direct question.
 
 ## Context
 

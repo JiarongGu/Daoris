@@ -29,6 +29,7 @@ public sealed record Outcome(Changes Changes, Sent? Sent, Take? Took = null, Ans
 public sealed record Take(long Receipt, long Taker, string? Group, long Pos, long Seq, bool Request, int Attempt, DateTimeOffset Until, bool Started)
 {
     internal bool Recorded => Group is not null || Request;
+    internal Reading Reading => Group is null ? new(null, Taker) : new(Group);
 }
 
 /// <summary>Everything the kernel holds in memory: the consumers, rules and groups, the open requests, the rows each reading holds, the groups each consumer

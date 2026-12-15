@@ -152,8 +152,7 @@ public static partial class Core
         var request = s.Requests.GetValueOrDefault(take.Seq);
         if (take.Request && request is null) return;
 
-        var reading = take.Group is { } group ? new Reading(group) : new Reading(null, take.Taker);
-        Put(s, x, reading, take.Pos, new Row(take.Seq, take.Attempt, at));
+        Put(s, x, take.Reading, take.Pos, new Row(take.Seq, take.Attempt, at));
         if (request is not null && !s.Takes.Values.Any(t => t.Seq == request.Seq))
             Mark(s, x, request with { Taken = false }, now, "given_back");
     }

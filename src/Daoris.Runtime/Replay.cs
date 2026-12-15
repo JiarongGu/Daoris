@@ -14,7 +14,7 @@ public sealed partial class RuntimeService
             var answer = await writes.RetryAsync(() => handle.CallAsync(resume)).ConfigureAwait(false);
             return answer.Resumed is { } read ? (read, Renewing(handle, read, leases.Runtime)) : null;
         }
-        var (boot, held) = handle.AtOpen(Requests);
+        var (boot, held) = handle.AtOpen(new(Requests));
         var verbs = await Task.WhenAll(held.Select(ResumeAsync)).ConfigureAwait(false);
         const string watch = "runtime.facts";
         var through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true)).ConfigureAwait(false);
@@ -66,7 +66,9 @@ public sealed partial class RuntimeService
             var active = !s.Inactive && !s.Listening;
             if (active) admission.Reserve(life, previous: previous);
             else if (previous is not null) admission.Leave(previous);
-            if (active || s.Busy || s.Listening && (s.NeedsConsumer || life.Reading is not null)) life.Seed(Machine.Prepare(s));
+            var direct = previous is null ? handle.AtOpen(new(null, s.Consumer)).Held.FirstOrDefault(seq => seq != s.TakenQuestion?.Work?.Seq) : 0;
+            if (active || s.Busy || s.Listening && (s.NeedsConsumer || life.Reading is not null || direct != 0))
+                life.Seed(Machine.Prepare(s) with { Direct = direct == 0 ? null : new(direct, null) });
             else if (life.Agent is not null && !s.HasChildren) life.Seed(new Do.Release());
         }
     }
