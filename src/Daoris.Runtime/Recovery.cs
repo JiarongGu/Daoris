@@ -67,8 +67,6 @@ public sealed partial class RuntimeService
 
 public static partial class Machine
 {
-    static string ParentFailure(Parent parent) => $"parent session {parent.Session} ended or stopped";
-
     internal static Message Recovered(Session s, Message verb) => s.State == Stopped && (verb.Kind == RuntimeService.Stop
         || verb.Kind == RuntimeService.ChangeLimit && s.Limits.Changed && s.Limits.OnLimit is { } recorded
             && RuntimeService.ReadSteps(verb) is { } requested && recorded.SequenceEqual(requested))
