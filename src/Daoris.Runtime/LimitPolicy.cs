@@ -15,7 +15,7 @@ public sealed partial class RuntimeService
             if (!s.Summarising && !s.Inactive && s.Result is null)
             {
                 var steps = s.Limits.OnLimit ?? life.Given!.OnLimit;
-                var choice = await ChooseAsync(Session.Fold(s, end), life, steps, end.LimitedAt!.Value).ConfigureAwait(false);
+                var choice = await ChooseAsync(Session.Fold(s, end), life, steps, end.LimitedAt.GetValueOrDefault()).ConfigureAwait(false);
                 return (s, new Input.LimitDecided(input, choice, steps));
             }
         }
