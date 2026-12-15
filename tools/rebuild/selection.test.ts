@@ -10,13 +10,13 @@ const units = [
   { id: "kernel", paths: ["src/Daoris.Kernel/"], tests: ["tests/Daoris.Kernel.Tests/"] },
   { id: "drivers", paths: ["src/Daoris.Drivers/"], tests: ["tests/Daoris.Drivers.Tests/", "tests/Daoris.Drivers.Stub/"] },
   { id: "delivery", paths: ["src/Daoris.Delivery/"], tests: ["tests/Daoris.Delivery.Tests/"] },
-  { id: "sessions", paths: ["src/Daoris.Sessions/"], tests: ["tests/Daoris.Sessions.Tests/"] },
+  { id: "host", paths: ["src/Daoris.Host/"], tests: ["tests/Daoris.Host.Tests/"] },
 ];
-const config = { units, onChange: ["delivery", "sessions"] };
+const config = { units, onChange: ["delivery", "host"] };
 const project = (folder: string) => `${folder}/${folder.split("/").at(-1)}.csproj`;
 const projects = ["src/Daoris.Kernel", "tests/Daoris.Kernel.Tests", "src/Daoris.Drivers", "tests/Daoris.Drivers.Stub", "tests/Daoris.Drivers.Tests",
-  "src/Daoris.Delivery", "tests/Daoris.Delivery.Tests", "src/Daoris.Sessions", "tests/Daoris.Sessions.Tests"].map(project);
-const delivery = project("tests/Daoris.Delivery.Tests"), sessions = project("tests/Daoris.Sessions.Tests");
+  "src/Daoris.Delivery", "tests/Daoris.Delivery.Tests", "src/Daoris.Host", "tests/Daoris.Host.Tests"].map(project);
+const delivery = project("tests/Daoris.Delivery.Tests"), host = project("tests/Daoris.Host.Tests");
 
 // Each project's file, with the items a test project builds from (paths as a .csproj writes them, from its own folder).
 function tree(items: Record<string, string[]>) {
@@ -32,36 +32,36 @@ function tree(items: Record<string, string[]>) {
 }
 const inputs = tree({
   [delivery]: ['<ProjectReference Include="..\\..\\src\\Daoris.Delivery\\Daoris.Delivery.csproj" />', '<Compile Include="..\\Daoris.Kernel.Tests\\FakeClock.cs" Link="FakeClock.cs" />'],
-  [sessions]: ['<ProjectReference Include="..\\..\\src\\Daoris.Sessions\\Daoris.Sessions.csproj" />', '<ProjectReference Include="..\\Daoris.Drivers.Stub\\Daoris.Drivers.Stub.csproj" />',
+  [host]: ['<ProjectReference Include="..\\..\\src\\Daoris.Host\\Daoris.Host.csproj" />', '<ProjectReference Include="..\\Daoris.Drivers.Stub\\Daoris.Drivers.Stub.csproj" />',
     '<Compile Include="..\\Daoris.Delivery.Tests\\Support.cs" Link="DeliverySupport.cs" />'],
 });
 
 test("a branch that changes no on-change unit runs every project but those units' tests, each skipped one named with its unit", () => {
   const picked = selection(config, projects, ["src/Daoris.Kernel/Bus.cs", "tests/Daoris.Drivers.Tests/Harness.cs", "docs/README.md"], inputs);
-  assert.deepEqual(picked.run, projects.filter((p) => p !== delivery && p !== sessions));
-  assert.deepEqual(picked.skipped, [{ project: delivery, unit: "delivery" }, { project: sessions, unit: "sessions" }]);
+  assert.deepEqual(picked.run, projects.filter((p) => p !== delivery && p !== host));
+  assert.deepEqual(picked.skipped, [{ project: delivery, unit: "delivery" }, { project: host, unit: "host" }]);
 });
 
 test("a change under an on-change unit's code or under its tests runs that unit's tests, and only that unit's of the on-change ones", () => {
   const code = selection(config, projects, ["src/Daoris.Delivery/Delivery.cs"], inputs);
-  assert.ok(code.run.includes(delivery) && !code.run.includes(sessions));
-  assert.deepEqual(code.skipped.map((s) => s.unit), ["sessions"]);
-  const tests = selection(config, projects, ["tests/Daoris.Sessions.Tests/World.cs"], inputs);
-  assert.ok(tests.run.includes(sessions) && !tests.run.includes(delivery));
+  assert.ok(code.run.includes(delivery) && !code.run.includes(host));
+  assert.deepEqual(code.skipped.map((s) => s.unit), ["host"]);
+  const tests = selection(config, projects, ["tests/Daoris.Host.Tests/Support.cs"], inputs);
+  assert.ok(tests.run.includes(host) && !tests.run.includes(delivery));
 });
 
 test("a test project runs when a file it links or a project it references changed, read from its .csproj, and not for a neighbour of the linked file", () => {
   const linked = selection(config, projects, ["tests/Daoris.Delivery.Tests/Support.cs"], inputs);
-  assert.ok(linked.run.includes(sessions) && linked.run.includes(delivery));
-  assert.ok(selection(config, projects, ["tests/Daoris.Drivers.Stub/Program.cs"], inputs).run.includes(sessions));   // the stub agent it starts
+  assert.ok(linked.run.includes(host) && linked.run.includes(delivery));
+  assert.ok(selection(config, projects, ["tests/Daoris.Drivers.Stub/Program.cs"], inputs).run.includes(host));   // the stub agent it starts
   assert.ok(selection(config, projects, ["tests/Daoris.Kernel.Tests/FakeClock.cs"], inputs).run.includes(delivery));
   const neighbour = selection(config, projects, ["tests/Daoris.Delivery.Tests/LandTests.cs"], inputs);
-  assert.ok(neighbour.run.includes(delivery) && !neighbour.run.includes(sessions));
+  assert.ok(neighbour.run.includes(delivery) && !neighbour.run.includes(host));
 });
 
 test("a ceiling-only change, or a build input every project shares, runs no on-change suite: the censuses read the one, the build step judges the other", () => {
   for (const file of ["tools/units.json", "src/Rebuild.props", "src/Banned.props", "src/BannedSymbols.txt", "Directory.Build.props", "Directory.Build.targets", "global.json"])
-    assert.deepEqual(selection(config, projects, [file], inputs).skipped.map((s) => s.unit), ["delivery", "sessions"], file);
+    assert.deepEqual(selection(config, projects, [file], inputs).skipped.map((s) => s.unit), ["delivery", "host"], file);
 });
 
 test("the test settings, the solution's project list, no list of changes (--all, or no merge base with main) or no on-change units run every project", () => {
