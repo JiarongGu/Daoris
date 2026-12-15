@@ -43,6 +43,98 @@ public sealed class LaunchTests
         return (await rig.Start("build")).Id;
     }
 
+    public static TheoryData<string, bool> Boundaries()
+    {
+        var rows = new TheoryData<string, bool>();
+        foreach (var boundary in new[] { Opened, RuntimeService.RunOpening, HalProtocol.OpenGroup, "opened group", HalProtocol.Start,
+            "started program", RunOpened, TurnRan, "death", Stop, ChangeLimit, TurnEnded, RunWaiting, HalProtocol.EndGroup, "proof", RunClosed })
+            foreach (var crash in new[] { true, false }) rows.Add(boundary, crash);
+        return rows;
+    }
+
+    [Theory, MemberData(nameof(Boundaries))]
+    public async Task Settlement_survives_loss_at_each_boundary(string boundary, bool crash)
+    {
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var script = new Scripted(Rig.Provider, hold.Task);
+        if (boundary == RunWaiting) script.Disposing = () => hold.Task.Wait(Patience.Token);
+        using var driver = new Launching(script);
+        await using var first = await Rig.Open(Policy, driver);
+        var lost = new TaskCompletionSource<Task<Rig>?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string session = "";
+        var stop = boundary is Stop or ChangeLimit or TurnEnded or RunWaiting or HalProtocol.EndGroup or "proof" or RunClosed;
+        first.Store.Wrote = row =>
+        {
+            var m = row.Message;
+            if (m.Kind == Requested) session = m.Subject;
+            var at = m.Kind switch
+            {
+                Became when Rig.Became(session, SessionState.Stopping)(row) => boundary == ChangeLimit ? ChangeLimit : Stop,
+                HalProtocol.Done when m.Re is { } sent => first.Store.Get(sent)!.Message.Kind switch
+                {
+                    HalProtocol.OpenGroup => "opened group", HalProtocol.Start => "started program",
+                    HalProtocol.EndGroup => "proof", _ => "",
+                },
+                HalProtocol.EndGroup when boundary == "death" => "death",
+                Stop or ChangeLimit => "",
+                _ => m.Kind,
+            };
+            if (at != boundary) return;
+            first.Store.Wrote = null;
+            if (!crash) first.Service.LifeOf(session)!.Cancel();
+            lost.SetResult(crash ? first.Restart(new Scripted(Rig.Provider)) : null);
+        };
+        var id = await Start(first, (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token));
+        if (stop || boundary == "death") await first.Ran(id, 1);
+        if (boundary == "death") script.Current.Report(new Report.RunEnded("death"));
+        var request = new Message(Stop, id) { Request = true, Key = "stop", Deadline = first.Clock.Now + FakeClock.Lease };
+        if (boundary == ChangeLimit)
+        {
+            script.Current.End("limited");
+            await first.Until(Rig.Written(Waiting, id));
+            request = request with { Kind = ChangeLimit, Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
+        }
+        if (stop) await first.Window.SendAdmittedAsync(request).WaitAsync(Patience.Token);
+        if (boundary == RunWaiting)
+        {
+            await script.Closing.Task.WaitAsync(Patience.Token);
+            await first.Advance(Policy.Ending);
+        }
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var restart = await lost.Task.WaitAsync(bound.Token);
+        await using var again = restart is null ? null : await restart.WaitAsync(bound.Token);
+        hold.TrySetResult();
+        var active = again ?? first;
+        if (stop) await active.Window.CallAsync(request).WaitAsync(bound.Token);
+        else await active.Until(Rig.Became(id, SessionState.Done)).WaitAsync(bound.Token);
+        Assert.Equal(0, first.Processes.Alive);
+        await using var last = await active.Restart().WaitAsync(bound.Token);
+        await last.Stop().WaitAsync(bound.Token);
+        var facts = last.Record();
+        var closes = facts.Where(Rig.Written(RunClosed, id)).ToList();
+        Assert.Equal(boundary == Opened || stop ? [1] : new[] { 1, 2 }, closes.Select(m => Rig.Body(m)["run"]!.GetValue<int>()));
+        Assert.DoesNotContain(closes, m => Rig.Body(m)["cause"]!.ToString() == "death");
+        Assert.DoesNotContain(facts, Rig.Became(id, SessionState.Failed).Invoke);
+        Assert.Equal(boundary is RunOpened or TurnRan or "death" ? 1 : 0,
+            facts.Count(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.ToString() == Entry.Continue));
+        if (boundary != Opened)
+        {
+            var launch = Rig.Body(facts.First(Rig.Written(RuntimeService.RunOpening, id)))["launch"]!.ToString();
+            if (!crash) Assert.True(Proof(facts, launch) < closes[0].Seq);
+            else if (!stop && boundary != "death") Assert.DoesNotContain(facts, Rig.Written(HalProtocol.EndGroup, launch).Invoke);
+        }
+        if (stop)
+        {
+            var verb = facts.Single(m => m.Message.Key == request.Key);
+            var start = Assert.Single(first.Store.Commits, c => c.Decisions.Any(d => d.Seq == verb.Seq && d.Outcome == "started"));
+            var stopping = start.Messages.Single(Rig.Became(id, SessionState.Stopping));
+            Assert.Equal((verb.Seq, verb.Message.Key), (stopping.Message.Re, Rig.Body(stopping)["stopKey"]?.ToString()));
+            var answer = Assert.Single(facts, m => m.Message.Re == verb.Seq && m.Message.Kind is CarriedOut or Refused);
+            Assert.Equal(CarriedOut, answer.Message.Kind);
+            Assert.True(closes.Single().Seq < answer.Seq);
+        }
+    }
+
     [Fact]
     public async Task Starting_uses_the_card_registered_before_the_inbox_opens()
     {
@@ -170,20 +262,6 @@ public sealed class LaunchTests
     }
 
     [Fact]
-    public async Task An_opening_that_breaks_its_card_closes_after_group_proof_before_session_failure()
-    {
-        using var driver = new Launching(new(Rig.Provider, breaks: Scripted.NotReady));
-        await using var rig = await Rig.Open(Policy, driver);
-        var id = await Start(rig);
-        await rig.Until(Rig.Written(Closed, id));
-        await rig.Until(Rig.Written(RunClosed, id));
-        var record = rig.Record();
-        var name = record.Single(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject;
-        var close = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
-        Assert.InRange(close.Seq, Proof(record, name) + 1, record.Single(Rig.Written(Closed, id)).Seq - 1);
-    }
-
-    [Fact]
     public async Task An_expired_registration_recovers_without_charging_a_launch_death()
     {
         using var driver = new Launching(WaitFixture.Held());
@@ -240,10 +318,12 @@ public sealed class LaunchTests
         return record.Single(m => m.Message.Kind == HalProtocol.Done && m.Message.Re == end.Seq).Seq;
     }
 
-    [Fact]
-    public async Task A_resident_hand_back_settles_every_launch_before_ending_the_session()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Scripted.NotReady)]
+    public async Task Hand_back_and_card_failure_both_require_group_proof_before_session_end(string? breaks)
     {
-        using var driver = new Launching(new(Rig.Provider));
+        using var driver = new Launching(new(Rig.Provider, breaks: breaks));
         await using var rig = await Rig.Open(Policy, driver);
         var id = await Start(rig);
         await rig.Until(Rig.Written(RunClosed, id));
@@ -352,9 +432,8 @@ public sealed class LaunchTests
     }
 
     [Fact]
-    public async Task Live_settlement_retries_keep_the_first_lease()
+    public async Task Exit_notice_retries_keep_the_first_lease()
     {
-        const string kind = RunWaiting;
         var script = WaitFixture.Held();
         var release = new TaskCompletionSource();
         script.Disposing = () => release.Task.Wait(Patience.Token);
@@ -366,7 +445,7 @@ public sealed class LaunchTests
         var attempts = 0;
         rig.Store.Writing = changes =>
         {
-            if (!changes.Messages.Any(m => m.Message.Kind == kind)) return;
+            if (!changes.Messages.Any(Rig.Written(RunWaiting, id))) return;
             attempts++;
             throw new Rig.Recorded.Busy();
         };
@@ -379,7 +458,7 @@ public sealed class LaunchTests
             await rig.Advance(rig.Backoff, ended);
             await rig.Advance(rig.Backoff, ended);
             await Task.WhenAny(ended, rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token)).WaitAsync(Patience.Token);
-            Assert.True(ended.IsCompletedSuccessfully, $"another backoff after {attempts} attempts to write {kind}");
+            Assert.True(ended.IsCompletedSuccessfully, $"another backoff after {attempts} exit notices");
             Assert.Equal(RunClosed, (await ended)[^1].Message.Kind);
             Assert.Equal(3, attempts);
         }
@@ -485,35 +564,31 @@ public sealed class LaunchTests
     }
 
     [Theory]
-    [InlineData(HalProtocol.EndGroup, SQLITE_BUSY)]
-    [InlineData(RunWaiting, SQLITE_LOCKED)]
-    [InlineData(RunClosed, null)]
-    [InlineData(RunWaiting, null)]
-    public async Task A_failed_end_write_retries_transient_errors_and_survives_a_denied_notice(string kind, int? code)
+    [InlineData(HalProtocol.EndGroup)]
+    [InlineData(RunWaiting)]
+    public async Task Death_survives_a_busy_group_end_or_a_denied_exit_notice(string kind)
     {
-        var denied = kind == RunWaiting && code is null;
         var script = WaitFixture.Held();
         var release = new TaskCompletionSource();
-        if (kind == RunWaiting) script.Disposing = () => release.Task.Wait(Patience.Token);
+        var notice = kind == RunWaiting;
+        if (notice) script.Disposing = () => release.Task.Wait(Patience.Token);
         using var driver = new Launching(script);
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = denied ? kind : null }, Rig.Machine(), Policy, [driver]);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = notice ? kind : null }, Rig.Machine(), Policy, [driver]);
         var id = await Start(rig);
         await rig.Ran(id, 1);
-        if (!denied) rig.Store.FailOnce(kind, code is null ? new Rig.Recorded.Busy() : new SqliteException("end not recorded", code.Value));
+        if (!notice) rig.Store.FailOnce(kind, new SqliteException("end not recorded", SQLITE_BUSY));
         script.Current.Report(new Report.RunEnded("death", 1));
         try
         {
-            if (kind == RunWaiting) await rig.Advance(Policy.Ending);
-            var ended = rig.Until(m => m.Message.Kind is Kinds.ConsumerEnded or RunClosed);
-            if (!denied) await rig.Advance(Policy.Backoff, ended);
-            Assert.Equal(RunClosed, (await ended)[^1].Message.Kind);
+            var ended = rig.Until(Rig.Written(RunClosed, id));
+            await rig.Advance(notice ? Policy.Ending : Policy.Backoff, ended);
+            Assert.Equal("death", Rig.Body((await ended)[^1])["cause"]!.ToString());
+            var record = rig.Record();
+            var group = Assert.Single(record, m => m.Message.Kind == HalProtocol.EndGroup);
+            if (notice) Assert.Single(record, Rig.Written(RunWaiting, id).Invoke);
+            else Assert.Equal(group.At - Policy.Backoff + FakeClock.Lease, group.Message.Deadline);
         }
         finally { release.TrySetResult(); }
-        var record = await rig.Until(Rig.Written(RunClosed, id));
-        Assert.Equal("death", Rig.Body(record[^1])["cause"]!.ToString());
-        if (kind == RunWaiting) Assert.Single(rig.Record(), Rig.Written(RunWaiting, id).Invoke);
-        var group = Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
-        if (kind == HalProtocol.EndGroup) Assert.Equal(group.At - Policy.Backoff + FakeClock.Lease, group.Message.Deadline);
         await rig.Advance(Policy.Backoff);
         await rig.Ran(id, 2);
     }
@@ -540,17 +615,9 @@ public sealed class LaunchTests
     public async Task Replay_bounds_an_end_in_flight_by_the_remaining_recovery_lease()
     {
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var armed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var driver = new Launching(new(Rig.Provider, new TaskCompletionSource().Task));
+        using var driver = new Launching(WaitFixture.Held());
         await using var rig = await Rig.Open(Policy, driver);
-        var id = await Start(rig, (_, killed) =>
-        {
-            killed.Register(() => throw new IOException("kill failed"));
-            armed.SetResult();
-            return exit.Task.WaitAsync(Patience.Token);
-        });
-        await armed.Task.WaitAsync(Patience.Token);
-        await rig.Ran(id, 1);
+        var id = await StartWithFailedKill(rig, exit.Task);
         await rig.DropRuntime();
         await rig.RuntimeEnded;
         var lease = Policy.Backoff + TimeSpan.FromMilliseconds(100);
@@ -577,22 +644,28 @@ public sealed class LaunchTests
         }
     }
 
-    [Fact]
-    public async Task A_failed_end_holds_the_retry_even_with_a_root_exit()
+    static async Task<string> StartWithFailedKill(Rig rig, Task<int>? exit = null)
     {
         var armed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
         var id = await Start(rig, (_, killed) =>
         {
             killed.Register(() => throw new IOException("kill failed"));
             armed.SetResult();
-            return new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token);
+            return (exit ?? new TaskCompletionSource<int>().Task.WaitAsync(killed)).WaitAsync(Patience.Token);
         });
-        await rig.Ran(id, 1);
         await armed.Task.WaitAsync(Patience.Token);
+        await rig.Ran(id, 1);
         rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
+        return id;
+    }
+
+    [Fact]
+    public async Task A_failed_end_holds_the_retry_even_with_a_root_exit()
+    {
+        var script = WaitFixture.Held();
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await StartWithFailedKill(rig);
         var other = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
         using var streams = StreamRun.Value(other).Streams;
         script.Current.Report(new Report.RunEnded("death", 1));
@@ -610,61 +683,30 @@ public sealed class LaunchTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Restart_settles_a_launch_lost_before_ready_once_without_spending_a_retry(bool whole)
+    public async Task Replay_dispatches_across_sessions_before_retry_and_shares_one_deadline(bool shortLease)
     {
-        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (_, _) => opening.TrySetResult(), launch: hold.Task);
-        using var driver = new Launching(script);
-        await using var first = await Rig.Open(Policy, driver);
-        var alive = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var id = await Start(first, (_, killed) =>
+        using var driver = new Launching(WaitFixture.Held());
+        await using var rig = await Rig.Open(Policy with { Resident = 2 }, driver);
+        var id = await StartWithFailedKill(rig);
+        await rig.Ran((await rig.Start("other")).Id, 1);
+        var groups = rig.Record().Where(m => m.Message.Kind == HalProtocol.OpenGroup).Select(m => m.Message.Subject).ToArray();
+        await rig.DropRuntime();
+        var recovery = rig.RestartRuntime(shortLease ? Policy.Backoff * 1.5 : null, store =>
+            store.FailOnce(RunClosed, new SqliteException("busy after proof", SQLITE_LOCKED)));
+        await rig.Advance(Policy.Backoff, recovery);
+        if (shortLease)
         {
-            if (!whole) killed.Register(() => throw new IOException("kill failed"));
-            alive.SetResult();
-            return new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token);
-        });
-        await alive.Task.WaitAsync(Patience.Token);
-        await opening.Task.WaitAsync(Patience.Token);
-        // A second registration committed but the runtime died before its group open.
-        await first.Service.WriteAsync(new([new SessionFact.RunOpening(id, 1, 1, "unsent")], [])).WaitAsync(Patience.Token);
-        await first.Service.WriteAsync(new([new SessionFact.Requested("later", "builder", new("w"), "next", null),
-            new SessionFact.RunOpening("later", 1, 1, "other"), new SessionFact.Became("later", SessionState.WaitingOnPerson)], [])).WaitAsync(Patience.Token);
-        await first.DropRuntime();
-        await first.RuntimeEnded;
-        var cut = first.Store.Load().LastSeq;
-        hold.SetResult();
-        if (!whole)
+            var waiting = rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token);
+            await Task.WhenAny(recovery, waiting).WaitAsync(Patience.Token);
+            Assert.True(recovery.IsCompleted, "a retry was scheduled beyond the recovery lease");
+            await Assert.ThrowsAnyAsync<TimeoutException>(() => recovery);
+        }
+        else
         {
-            first.Processes.Register("probe", (_, _) => Task.FromResult(0));
-            var recovery = first.RestartRuntime(beforeReplay: store =>
-                store.FailOnce(RunClosed, new SqliteException("busy after proof", SQLITE_LOCKED)));
-            await first.Advance(Policy.Backoff, recovery);
-            await first.Advance(Policy.Backoff, recovery);
+            await rig.Advance(Policy.Backoff, recovery);
             await recovery.WaitAsync(Patience.Token);
+            Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
         }
-        await using var next = whole ? await first.Restart(script) : null;
-        var rig = next ?? first;
-        await rig.Ran(id, 1);
-        var record = rig.Record();
-        var lost = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
-        if (!whole)
-        {
-            var ends = record.Where(m => m.Seq > cut && m.Message.Kind == HalProtocol.EndGroup).Select(m => m.Message.Subject).ToArray();
-            Assert.Equal([ends[0], "unsent", "other", ends[0]], ends);
-        }
-        Assert.Equal(("lost", 1), (Rig.Body(lost)["reason"]!.ToString(), Rig.Body(lost)["run"]!.GetValue<int>()));
-        Assert.Equal(2, script.Starts.Last().Run);
-        Assert.Equal(Entry.Brief, Assert.Single(script.Turns).Input.Kind);
-        foreach (var launch in record.Where(m => m.Seq <= cut && Rig.Written(RuntimeService.RunOpening, id)(m)))
-        {
-            var name = Rig.Body(launch)["launch"]!.ToString();
-            if (whole) Assert.DoesNotContain(record, Rig.Written(HalProtocol.EndGroup, name).Invoke);
-            else Assert.InRange(Proof(record, name), cut + 1, lost.Seq - 1);
-        }
-        var folded = record.Where(m => m.Seq <= lost.Seq && m.Message.Subject == id && SessionFact.Watched.Contains(m.Message.Kind))
-            .Aggregate((Session?)null, (s, m) => Session.Fold(s, SessionFact.Read(m.Message)));
-        Assert.Equal(0, folded!.Cuts);
-        Assert.Empty(Machine.Recover(folded, new Dictionary<string, Session>()).Written);
+        Assert.Equal([.. groups, groups[0]], rig.Record().Where(m => m.Message.Kind == HalProtocol.EndGroup).Select(m => m.Message.Subject));
     }
 }

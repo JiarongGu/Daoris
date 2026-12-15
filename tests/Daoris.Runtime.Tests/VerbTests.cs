@@ -43,9 +43,12 @@ public sealed class VerbTests
             if (!changes.Messages.Any(m => m.Message.Kind == ConfigurationService.Prepare)) return;
             if (++attempts <= 2) throw new Rig.Recorded.Busy();
         };
-        await rig.Start("build");
+        var (id, _) = await rig.Start("build");
         await rig.RuntimeEnded.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(2, attempts);
+        await rig.DropRuntime();
+        await rig.RestartRuntime();
+        await rig.Ran(id, 1);
     }
 
     [Fact]
@@ -115,36 +118,18 @@ public sealed class VerbTests
         Assert.DoesNotContain(rig.Record(), Rig.Became(id, SessionState.Stopped).Invoke);
     }
 
-    [Theory]
-    [InlineData(Stop, CarriedOut)]
-    [InlineData(ChangeLimit, CarriedOut)]
-    [InlineData(Interrupt, Refused)]
-    public async Task Recovery_answers_a_started_verb_from_the_committed_session_before_the_lease_expires(string kind, string expected)
+    [Fact]
+    public async Task Replay_refuses_an_unfinished_interrupt_under_the_same_key()
     {
         await using var rig = await Rig.Open(drivers: deaf);
         var (id, _) = await rig.Start("build");
-        await rig.Until(Rig.Written(TurnRan, id));
-        var verb = new Message(kind, id) { Key = "verb", Request = true, Deadline = rig.Clock.Now + Rig.Ending };
-        if (kind == ChangeLimit)
-        {
-            deaf.Current.End("limited");
-            await rig.Until(Rig.Written(Waiting, id));
-            verb = verb with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
-            rig.Store.FailOnce(RunClosed, new Rig.Recorded.Busy());
-        }
+        await rig.Ran(id, 1);
+        var verb = new Message(Interrupt, id) { Key = "verb", Request = true, Deadline = rig.Clock.Now + Rig.Ending };
         var sent = await rig.Window.SendAdmittedAsync(verb);
-        if (kind == ChangeLimit) await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
-        else await deaf.Interrupted.WaitAsync(Patience.Token);
+        await deaf.Interrupted.WaitAsync(Patience.Token);
         await using var again = await rig.Restart();
-        if (kind != Interrupt)
-        {
-            var start = Assert.Single(rig.Store.Commits, c => c.Decisions.Any(d => d.Seq == sent.Seq && d.Outcome == "started"));
-            var stop = start.Messages.Single(Rig.Became(id, SessionState.Stopping));
-            Assert.Equal((sent.Seq, verb.Key), (stop.Message.Re, Rig.Body(stop)["stopKey"]?.ToString()));
-        }
-        Assert.Equal(expected, rig.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
         var replay = await again.Window.CallAsync(verb).WaitAsync(Patience.Token);
-        Assert.Equal((sent.Seq, expected), (replay.Seq, replay.Reply?.Message.Kind));
+        Assert.Equal((sent.Seq, Refused), (replay.Seq, replay.Reply?.Message.Kind));
     }
 
     [Fact]

@@ -4,7 +4,7 @@ Design 68 comes after window slice 1 and before slices 2–7. The window's fold,
 verbs and host shutdown will depend on these rules. [Note 37](37-platform.md#the-parts)
 owns trees and groups, [note 38](38-hal-service.md#6-groups-and-programs) their names,
 ordering and drain, and [note 41](41-runtime.md#following-one-session) sessions, attempts,
-runs and turns. These changes take effect in the slices below.
+runs and turns.
 
 ## 0–1. What Hal proves
 
@@ -71,8 +71,9 @@ to an opening. Recovery closes that number and clears the exit notice, including
 Older builds over a purged store are unsupported (D2).
 
 An opening cancelled before residency can leave no driver report. The life keeps
-the opening until settlement even in that case. A lost runtime returns unstarted role work through reader detach,
-including when the consumer stays for recovery. Only started work retains its renewal.
+the opening until settlement even in that case. When a life ends, its reader
+stops taking messages and gives unstarted role work back, even when the
+consumer stays for recovery. Only started work retains its renewal.
 
 The required `cause` on `run.closed` records who initiated the end. Only `death`
 charges one retry. The `runtime` cause covers stop, planned replacement,
@@ -166,5 +167,8 @@ One in-place recovery is allowed per runtime lease. A failed recovery, another
 loss within that lease or another loss without an intervening fact ends the
 runtime for a full restart.
 
-Crash at every opening and closing boundary and restart twice. Check for one close,
-one continuation when eligible and no failure attributed to shutdown.
+The [crash matrix](../../tests/Daoris.Runtime.Tests/LaunchTests.cs) loses the kernel
+or one life at the same opening and closing boundaries. It runs recovery and
+restarts again. Each run closes once, eligible turns continue once, and each
+accepted stop has one answer after its program ends. Losing the runtime or
+one life causes no failure and spends no retry.

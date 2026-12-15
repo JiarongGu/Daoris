@@ -293,12 +293,7 @@ sealed class Rig : IAsyncDisposable
     public sealed class Recorded : CommitStore
     {
         public sealed class Busy : Exception;
-        public ConcurrentQueue<Exception> Classified { get; } = new();
-        public override bool IsTransient(Exception failure)
-        {
-            Classified.Enqueue(failure);
-            return failure is Busy || base.IsTransient(failure);
-        }
+        public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
 
         public void FailOnce(string kind, Exception error) => Writing = changes =>
         {
