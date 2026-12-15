@@ -65,6 +65,8 @@ public sealed record Session(string Id)
         }
     }
     public int Run { get; init; }
+    internal int LogicalRun => Resident ? Run : Run + 1;
+    internal bool OwnsRun => Resident || !Launches.IsEmpty || State == SessionState.Stopping;
     public int Turn { get; init; }
     public bool Turning { get; init; }
     internal SessionFact.Entered? TakenQuestion { get; init; }

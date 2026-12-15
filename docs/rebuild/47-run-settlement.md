@@ -62,7 +62,9 @@ timeout retries that name after `Policy.Backoff`. Each call has a `Policy.Ending
 One runtime service lease (`TakeLeases.Runtime`) covers the entire replay settlement,
 starting before the first end. Its expiry cancels calls in flight and backoff waits.
 Replay then leaves the unmatched openings for another restart. After success, recovery
-closes each lost run once, even one that never became resident.
+closes each lost run once, even one that never became resident. Before the first
+launch registration, `Stopping` alone establishes that the next run number belongs
+to an opening. Recovery settles that number before recording `Stopped`.
 Older builds over a purged store are unsupported (D2).
 
 An opening cancelled before residency can leave no driver report. The life keeps

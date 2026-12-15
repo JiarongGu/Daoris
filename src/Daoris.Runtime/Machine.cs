@@ -44,7 +44,7 @@ public static partial class Machine
         if (input is Input.Settled proof)
             return FinishTake(s, take, Settlement(s, held, proof, budget));
         var step = Plan(s, held, input, midTurn && !closing, attached, budget, closing, take, decision);
-        var owns = opening || s.Resident || !s.Launches.IsEmpty;
+        var owns = opening || s.OwnsRun;
         if (owns && step.Written.LastOrDefault() is SessionFact.Became { State: Stopped } stop)
             return new([.. step.Written.Remove(stop), stop with { State = Stopping }],
                 [.. Answered(held is Verb.Interrupt), !closing && step.Then.OfType<Do.Interrupt>().FirstOrDefault() is { } interrupt
@@ -76,7 +76,7 @@ public static partial class Machine
             input = new Input.Withdrawn();
         if (input is Input.FromRun r)
         {
-            if (r.Run != (s.Resident ? s.Run : s.Run + 1) || r.What is SessionFact.RunClosed or SessionFact.Closed) return Nothing;
+            if (r.Run != s.LogicalRun || r.What is SessionFact.RunClosed or SessionFact.Closed) return Nothing;
             if (r.What is Report.RunEnded && s.Turning && s.TakenQuestion is not null && take == WorkTake.None && !s.Summarising)
                 return new([], [new Do.Close()]);
         }

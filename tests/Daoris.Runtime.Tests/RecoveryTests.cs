@@ -123,6 +123,25 @@ public sealed class RecoveryTests
     }
 
     [Fact]
+    public async Task Restart_closes_the_opening_stopped_before_launch_registration()
+    {
+        var opening = new TaskCompletionSource<RunStart>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var driver = new Scripted(Rig.Provider, opened: (start, _) => opening.SetResult(start), launch: new TaskCompletionSource().Task);
+        await using var first = await Rig.Open(drivers: driver);
+        var (id, _) = await first.Start("build");
+        var run = await opening.Task.WaitAsync(Patience.Token);
+        first.Store.Wrote = m => { if (Rig.Became(id, SessionState.Stopping)(m)) _ = first.DropRuntime(); };
+        await first.Window.SendAdmittedAsync(new Message(Stop, id) { Request = true, Deadline = first.Clock.Now + Rig.Ending }).WaitAsync(Patience.Token);
+        await first.RuntimeEnded;
+        await using var again = await first.Restart();
+        var record = again.Record();
+        var stopped = record.Single(Rig.Became(id, SessionState.Stopped));
+        var close = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        Assert.Equal((run.Run, "lost"), (Rig.Body(close)["run"]!.GetValue<int>(), Rig.Body(close)["cause"]!.ToString()));
+        Assert.True(close.Seq < stopped.Seq);
+    }
+
+    [Fact]
     public async Task Stopping_during_prepare_leaves_the_start_for_recovery()
     {
         await using var first = await Rig.Open();

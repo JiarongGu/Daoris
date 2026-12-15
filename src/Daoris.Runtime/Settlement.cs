@@ -8,7 +8,7 @@ public static partial class Machine
     // The driver supplies evidence. The request that began cleanup determines the charge.
     static Step Settlement(Session s, Verb? held, Input.Settled proof, WindowBudget? budget = null)
     {
-        if (proof.Run != (s.Resident ? s.Run : s.Run + 1)) return Nothing;
+        if (proof.Run != s.LogicalRun) return Nothing;
         var lost = proof.Request is null;
         var death = proof.Request is { Unexpected: true };
         var interrupted = !death && (held is Verb.Interrupt or Verb.Stop ||

@@ -14,10 +14,8 @@ public static partial class Machine
     internal static Step Recover(Session s, IReadOnlyDictionary<string, Session> sessions)
     {
         var interrupted = s.Turning || s.NeedsContinuation;
-        var run = s.Launches.IsEmpty ? s.Run : s.Launches[^1].Fact.Run;
-        var lost = Settlement(s, null, new(run, null));
+        var lost = s.OwnsRun ? Settlement(s, null, new(s.LogicalRun, null)) : Nothing;
         s = lost.After(s);
-        if (s.State == Stopping) return Moved(s, Stopped);
         if (s.Ended) return lost;
         if (HandBack(s) is { } close) return HandedBack(s, null, [.. lost.Written], close);
         if (s.Parent is { } parent)
