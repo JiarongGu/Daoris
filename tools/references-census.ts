@@ -1,8 +1,8 @@
 // Project references as the layering rule: each unit's projects may reference only what its `references` in tools/units.json allow; and one feed publishes
 // rows. See docs/rebuild/07-boundaries.md and docs/rebuild/09-rows.md.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
-import { loadConfig, projectsOf, slnx, type Config, type Unit } from "./size-census.ts";
+import { join, relative } from "node:path";
+import { loadConfig, type Config, type Unit } from "./size-census.ts";
 
 type Scope = Pick<Unit, "id" | "references" | "paths" | "tests">;
 
@@ -38,7 +38,7 @@ export function feeds(root: string, units: Pick<Unit, "paths">[]): string[] {
 }
 
 const referencesOf = (file: string) =>
-  [...readFileSync(file, "utf8").matchAll(/<ProjectReference\s+Include="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/"));
+  [...readFileSync(file, "utf8").matchAll(/<ProjectReference\s+Include="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, ""));
 
 // Each reference a project of a unit holds that the unit may not: one line each, naming both projects. The table is the units' own
 // `references` in tools/units.json: "any" for a unit that composes the others (the host), and a unit without the field fails, so a
@@ -47,7 +47,6 @@ const referencesOf = (file: string) =>
 // it, whatever its row lists.
 export function violations(root: string, config: { units: Scope[]; testStub?: string; core?: string[]; system?: string }): string[] {
   const { units, testStub, core = [], system } = config;
-  const built = existsSync(join(root, slnx)) ? new Set(projectsOf(root)) : null;
   const named = new Map(units.map((u) => [projectOf(u.paths[0]), u.id]));
   const layer = [...named].find(([, id]) => id === system)?.[0];
   const found: string[] = [];
@@ -61,12 +60,8 @@ export function violations(root: string, config: { units: Scope[]; testStub?: st
     const may = new Set(unit.references.flatMap((id) => [...named].filter(([, n]) => n === id).map(([p]) => p)));
     for (const [dir, isTest] of [...unit.paths.map((p) => [p, false] as const), ...unit.tests.map((p) => [p, true] as const)]) {
       for (const file of csprojs(root, dir)) {
-        const name = basename(file, ".csproj");
-        const outside = built && !built.has(relative(root, file).replaceAll("\\", "/"));
-        for (const path of referencesOf(file)) {
-          const ref = basename(path, ".csproj");
-          // A unit waiting outside the solution keeps its links to removed projects until its own rewrite.
-          if (outside && !named.has(ref) && !existsSync(resolve(dirname(file), path))) continue;
+        const name = file.replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, "");
+        for (const ref of referencesOf(file)) {
           if (ref === layer && core.includes(unit.id)) {
             found.push(`${name} references ${ref}, the system layer, which no project or test project of a core unit references (core in tools/units.json)`);
             continue;

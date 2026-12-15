@@ -41,16 +41,12 @@ test("the allowed table passes", () => {
   assert.deepEqual(violations(root, { units, testStub: stub }), []);
 });
 
-test("only a project outside the solution can still name a removed project, and its other references are checked", () => {
-  const root = tree({
-    "Daoris.Kernel": ["Daoris.Gone"], "Daoris.Work": ["Daoris.Kernel", "Daoris.Delivery", "Daoris.Gone"],
-    "Daoris.Delivery": ["Daoris.Kernel"],
-  });
-  writeFileSync(join(root, "Daoris.Rebuild.slnx"), '<Solution><Project Path="src/Daoris.Kernel/Daoris.Kernel.csproj" /></Solution>');
+test("a planted reference from Work to Delivery fails, naming both", () => {
+  const root = tree({ "Daoris.Kernel": [], "Daoris.Work": ["Daoris.Kernel", "Daoris.Delivery"], "Daoris.Delivery": ["Daoris.Kernel"] });
   const found = violations(root, { units, testStub: stub });
-  assert.equal(found.length, 2);
-  assert.match(found.join("\n"), /Daoris\.Kernel references Daoris\.Gone/);
-  assert.match(found.join("\n"), /Daoris\.Work references Daoris\.Delivery/);
+  assert.equal(found.length, 1);
+  assert.match(found[0], /Daoris\.Work/);
+  assert.match(found[0], /Daoris\.Delivery/);
 });
 
 test("a test project may reference its own unit, what that unit references and the stub agent, and nothing more", () => {
