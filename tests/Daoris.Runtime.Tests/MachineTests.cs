@@ -273,7 +273,7 @@ public sealed class MachineTests
         {
             var work = session! with { State = Working, Turning = true, Resident = true };
             session = Machine.On(work, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 1, null, "limited"))).After(work);
-            if (!resident) session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "parked"));
+            if (!resident) session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "parked", RunCause.Replacement));
             if (words.Contains("lost-question"))
                 session = Machine.On(session, null, new Input.Withdrawn(), take: WorkTake.Lost).After(session);
             if (words.Contains("reset")) session = Machine.On(session, null, new Input.Reset(1, 1, "continue")).After(session);
@@ -286,7 +286,8 @@ public sealed class MachineTests
         if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
-        if (words.Contains("after-cut")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "cut"));
+        if (words.Contains("after-cut")) session = Rig.Fold(session!, new SessionFact.TurnEnded("s", 1, 1, null, "cut"),
+            new SessionFact.RunClosed("s", 1, "fell", RunCause.Death));
         if (words.Contains("streaming"))
             foreach (var part in new[] { "still ", "working" }) session = Session.Fold(session, new SessionFact.Streamed("s", part));
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
@@ -314,7 +315,7 @@ public sealed class MachineTests
             "unprepared" => new Input.Unprepared("busy"),
             "backoff ended" => new Input.Retry(1, 1),
             "no summary" or "summary died opening" or "summary exit unconfirmed" => new Input.NoSummary(new(90, 5, 80, null), new("recap"), "missing",
-                happened == "no summary" ? null : new("s", 1, "lost") { Exit = happened == "summary died opening" ? 1 : null }),
+                happened == "no summary" ? null : new("s", 1, "lost", RunCause.Summary) { Exit = happened == "summary died opening" ? 1 : null }),
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
             "admitted" => new Input.Admission(session!.Attempt, Given: true),
             "an earlier attempt's admission" => new Input.Admission(session!.Attempt - 1, Given: true),
@@ -338,7 +339,7 @@ public sealed class MachineTests
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
                 "previous turn overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 0, null, "interrupted")),
-                _ => (object)new Input.Died(new SessionFact.RunClosed("s", 1, "fell") { Exit = happened == "exit unconfirmed" ? null : 0 },
+                _ => (object)new Input.Died(new SessionFact.RunClosed("s", 1, "fell", RunCause.Death) { Exit = happened == "exit unconfirmed" ? null : 0 },
                     happened == "died exhausted" ? 0 : 1, Closing: words.Contains("closing")),
             }),
         };
@@ -422,7 +423,7 @@ public sealed class MachineTests
         var s = new Session("s") { State = WaitingOnPerson, Resident = true, Run = 1 };
         s = Machine.On(s, null, new Input.Offer("check"), take: WorkTake.Direct).After(s);
         s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("limited")), take: WorkTake.Direct).After(s);
-        s = Session.Fold(s, new SessionFact.RunClosed("s", 1, "parked"));
+        s = Session.Fold(s, new SessionFact.RunClosed("s", 1, "parked", RunCause.Replacement));
         var reset = new Input.Reset(1, 1, "continue");
         if (wake is not null)
         {
@@ -458,7 +459,7 @@ public sealed class MachineTests
         s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("limited")), take: take).After(s);
         if (moving) s = Session.Fold(s, s.Limits.Wait! with { OnReset = new("s", new("p"), new("q"), LimitStep.Agent, false, []) });
         s = Session.Fold(s, new SessionFact.Entered("s", new(s.Entries.Count + 1, Entry.Answer, "reply")));
-        s = Session.Fold(s, new SessionFact.RunClosed("s", 1, "parked"));
+        s = Session.Fold(s, new SessionFact.RunClosed("s", 1, "parked", RunCause.Replacement));
         s = Machine.On(s, null, new Input.Reset(1, 1, "continue"), take: take).After(s);
         Assert.Equal(Entry.Reset, s.NextInput?.Kind);
         Assert.Equal(s.TakenQuestion, Session.Fold(s, new SessionFact.TurnStarted("s", 2, 2, s.NextInput!.N)).TakenQuestion);

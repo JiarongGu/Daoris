@@ -160,7 +160,7 @@ public sealed class CompactionTests
             new SessionFact.TurnStarted("s", 1, 1, 1),
             new SessionFact.ActIntended("s", act, ActClass.Door, "inspect", "read", Catch.Decided),
             new SessionFact.TurnEnded("s", 1, 1, Ran, "cut"),
-            new SessionFact.RunClosed("s", 1, "lost"),
+            new SessionFact.RunClosed("s", 1, "lost", RunCause.Lost),
             new SessionFact.RunOpened("s", 2, new(Rig.Provider), null, Opening.Cold, Seeding.Native, [new(1, 1)], 500, 2),
             new SessionFact.Entered("s", new(2, Entry.Continue, "continue")),
             new SessionFact.TurnStarted("s", 2, 2, 2),
@@ -311,7 +311,7 @@ public sealed class CompactionTests
     }
 
     static Session Summarising(Session work, string text) => Rig.Fold(work,
-        new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded"), new SessionFact.RunClosed("s", 1, "compaction"),
+        new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded"), new SessionFact.RunClosed("s", 1, "compaction", RunCause.Replacement),
         new SessionFact.RunOpened("s", 2, new("recap"), null, Opening.Cold, Seeding.Native, [new(2, 2)], 500, 5) { Summary = new(450, 0, 400, null) },
         new SessionFact.Entered("s", new(5, Entry.Summarise, "summarise")),
         new SessionFact.TurnStarted("s", 2, 3, 5), new SessionFact.Entered("s", new(6, Entry.Summary, text)));

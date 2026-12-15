@@ -11,6 +11,9 @@ public enum Opening { Cold, Warm, Refused }
 
 public enum InterruptSource { Person, Withdrawal }
 
+/// <summary>Who initiated a run's end. The driver's reason and exit are evidence only.</summary>
+public enum RunCause { Death, Stop, Shutdown, Replacement, Cancelled, Lost, Summary, Runtime }
+
 public sealed record WorkItem(long Seq, string? Group);
 
 /// <summary>What the runtime writes about a session (note 41), each a broadcast whose subject is the session's id and whose body is the fact: the kinds the
@@ -78,7 +81,7 @@ public abstract record SessionFact(string Session)
     }
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);
-    public sealed record RunClosed(string Session, int Run, string Reason) : SessionFact(Session)
+    public sealed record RunClosed(string Session, int Run, string Reason, [property: JsonRequired] RunCause Cause) : SessionFact(Session)
     {
         public bool Summary { get; init; }
         public int? Exit { get; init; }

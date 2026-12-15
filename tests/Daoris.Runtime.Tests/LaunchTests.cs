@@ -14,6 +14,7 @@ public sealed class LaunchTests
     {
         readonly List<ProgramStreams> streams = [];
         public List<IMachine> Machines { get; } = [];
+        public Task? BeforeReady { get; set; }
         public Card Describe() => script.Describe();
 
         public async Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct)
@@ -21,6 +22,7 @@ public sealed class LaunchTests
             Machines.Add(machine);
             var program = StreamRun.Value(await machine.StartAsync("probe", [], start.Folder, start.Env, ct));
             streams.Add(program.Streams!);
+            if (BeforeReady is { } wait) await wait.WaitAsync(ct).WaitAsync(Patience.Token);
             return await script.Open(start, sink, machine, ct);
         }
 
@@ -35,6 +37,37 @@ public sealed class LaunchTests
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         rig.Processes.Register("probe", probe ?? ((_, _) => Task.FromResult(0)));
         return (await rig.Start("build")).Id;
+    }
+
+    [Fact]
+    public async Task Withdrawing_role_work_during_a_registered_opening_leaves_no_retry_or_continuation()
+    {
+        using var driver = new Launching(new("second", handsBack: false));
+        await using var rig = await Rig.Open(WaitFixture.Settings, Policy, driver);
+        await ParkAndHold(rig, driver);
+        using var withdraw = new CancellationTokenSource();
+        var work = rig.Window.CallAsync(new Message(WaitFixture.Role, "reviewer")
+            { Request = true, Deadline = rig.Clock.Now.AddHours(1), Body = "review" }, cancel: withdraw.Token);
+        var opening = (await rig.Until(SecondOpening))[^1];
+        withdraw.Cancel();
+        Assert.Equal(Kinds.Ended, (await work.WaitAsync(Patience.Token)).Word);
+        var record = await rig.Until(m => m.Seq > opening.Seq && Rig.Written(RunClosed, opening.Message.Subject)(m));
+        var idle = record.Where(m => m.Message.Subject == opening.Message.Subject && SessionFact.Watched.Contains(m.Message.Kind))
+            .Aggregate((Session?)null, (s, m) => Session.Fold(s, SessionFact.Read(m.Message)))!;
+        Assert.Equal(SessionState.WaitingOnPerson, idle.State);
+        Assert.Equal(0, idle.Cuts);
+        Assert.Empty(Machine.Recover(idle, new Dictionary<string, Session>()).Written);
+    }
+
+    static bool SecondOpening(Stored m) => m.Message.Kind == RuntimeService.RunOpening && Rig.Body(m)["run"]!.GetValue<int>() == 2;
+
+    static async Task ParkAndHold(Rig rig, Launching driver)
+    {
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
+        rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
+        var (id, _) = await rig.Start("ready", role: "reviewer");
+        await WaitFixture.Park(rig, id);
+        driver.BeforeReady = new TaskCompletionSource().Task;
     }
 
     [Fact]

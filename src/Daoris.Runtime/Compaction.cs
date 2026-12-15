@@ -87,7 +87,7 @@ public static partial class Machine
         var window = s.Assemble(budget.Seeding);
         var (changes, summary) = budget.Plan(s, window);
         if (summary is not null || !changes.IsEmpty)
-            return Write(s, [.. facts, .. Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "compaction")), .. changes], Starting,
+            return Write(s, [.. facts, .. Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "compaction", RunCause.Replacement)), .. changes], Starting,
                 [.. then, .. s.Resident ? [new Do.Close()] : Array.Empty<Do>(), summary ?? new Do.Open()]);
         if (RunPlan.Excess(window, s.NextInput, budget.Limit, s.Live) is not { } why) return null;
         var failure = Fail(s, null, why, before: facts);
@@ -97,7 +97,7 @@ public static partial class Machine
     static Step? Summary(Session s, Verb? held, object input, WindowBudget? budget)
     {
         if (input is Input.NoSummary missing)
-            return new([.. missing.Closed is { } closed ? new SessionFact[] { closed with { Summary = true } } : [],
+            return new([.. missing.Closed is { } closed ? new SessionFact[] { closed with { Summary = true, Cause = RunCause.Summary } } : [],
                 new SessionFact.Trimmed(s.Id, missing.Closed?.Run, s.Turn, "summary", missing.Pressure, [], Cast: missing.Cast, Failed: missing.Why)],
                 [new Do.Close(), new Do.Open()]);
         if (input is Input.FromRun { What: SessionFact.RunOpened { Summary: not null } opening })
@@ -123,7 +123,8 @@ public static partial class Machine
         var change = budget!.Finish(s, s.Runs[^1], end);
         var partial = Partial(s);
         var atEnd = partial is null ? s : Session.Fold(s, partial);
-        var close = input is Input.FromRun { What: Input.Died death } ? death.Closed : new SessionFact.RunClosed(s.Id, s.Run, "summary");
+        var close = input is Input.FromRun { What: Input.Died death } ? death.Closed with { Cause = RunCause.Summary }
+            : new SessionFact.RunClosed(s.Id, s.Run, "summary", RunCause.Summary);
         SessionFact[] facts = [.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(atEnd, end), change, close with { Summary = true }];
         if (s.Parent is not null)
         {

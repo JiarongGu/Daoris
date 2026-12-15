@@ -88,6 +88,7 @@ public sealed record Session(string Id)
     internal string? PendingBrief { get; init; }
     internal long QueuedAt { get; init; }
     internal int Cuts { get; init; }
+    internal bool NeedsContinuation { get; private init; }
 
     /// <summary>A fact folded into the session it is about, the one before it (none before its start). An attempt's opening takes its attempt and its
     /// consumer onto the session already there, which keeps its entries, its runs and its turns, and no result an earlier attempt left pending. The brief,
@@ -111,7 +112,8 @@ public sealed record Session(string Id)
         ({ Summarising: true } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Summary = null },
         ({ } s, SessionFact.TurnStarted t) => s with
         {
-            Turn = t.Turn, Turning = true, EndReason = null, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
+            Turn = t.Turn, Turning = true, EndReason = null, LastText = "", NeedsContinuation = false,
+            Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
             HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
             TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing || s.Limits.Wait is not null
@@ -151,8 +153,7 @@ public sealed record Session(string Id)
         {
             Resident = false, Run = c.Run, Live = null,
             Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
-            // A restart ends the attempt's retry accounting, including any turn just cut for recovery.
-            Cuts = c is { Reason: "lost", Exit: null } ? 0 : !c.Summary && c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
+            Cuts = c.Cause switch { RunCause.Death => s.Cuts + 1, RunCause.Lost => 0, _ => s.Cuts },
         },
         ({ } s, SessionFact.Became b) => s.Move(b, seq),
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),
@@ -165,7 +166,7 @@ public sealed record Session(string Id)
             State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0,
             OpeningWork = OpeningWork && change.State is SessionState.Starting or SessionState.Queued,
         };
-        if (next.Inactive) next = next with { Limits = next.Limits.Cancel(), RefusedKeys = [] };
+        if (next.Inactive) next = next with { Limits = next.Limits.Cancel(), RefusedKeys = [], NeedsContinuation = false };
         if (next.Limits.Wait is not null && State is SessionState.Working or SessionState.Acting) return next;
         if (change.State == SessionState.Stopped)
             next = next with { Waiting = Waiting.RemoveAll(n => Entries[n - 1].Kind is Entry.Continue or Entry.Reset) };
@@ -173,7 +174,7 @@ public sealed record Session(string Id)
             return next with
             {
                 Waiting = next.Continuing ? next.Waiting.RemoveAt(0) : next.Waiting.Remove(question.Entry.N), TakenQuestion = null, Cuts = 0,
-                Limits = next.Limits.Cancel(keepWake: !Listening || QuestionQueued),
+                Limits = next.Limits.Cancel(keepWake: !Listening || QuestionQueued), NeedsContinuation = false,
             };
         return next;
     }
@@ -255,7 +256,8 @@ public sealed record Session(string Id)
             BeforeDoor = null,
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
             TakenQuestion = (cut || end.Reason == "limited" || QuestionQueued) && !end.QuestionEnded ? TakenQuestion : null,
-            Cuts = cut && !end.QuestionEnded ? Cuts + 1 : 0,
+            NeedsContinuation = cut && !end.QuestionEnded && !Inactive,
+            Cuts = cut && !end.QuestionEnded ? Cuts : 0,
         };
     }
 

@@ -13,6 +13,26 @@ public sealed class SessionTests
     static readonly Opened Reopen = new("s", 2, "builder", new("w"), new("p"), 8);
 
     [Fact]
+    public void A_driver_calling_its_death_lost_still_costs_one_retry()
+    {
+        var work = Running with { State = SessionState.Working, Cuts = 1 };
+        var death = new Input.Died(new RunClosed("s", 1, "lost", RunCause.Death), 2);
+        var step = Machine.On(work, null, new Input.FromRun(1, death));
+        Assert.Equal(work.Cuts + 1, step.After(work).Cuts);
+    }
+
+    [Fact]
+    public void Shutdown_cuts_a_turn_without_charging_it_and_recovery_continues_it_once()
+    {
+        var work = Running with { State = SessionState.Working };
+        var stopped = Machine.On(work, null, new Input.Shutdown()).After(work);
+        Assert.Equal(work.Cuts, stopped.Cuts);
+        var again = Machine.Recover(stopped, new Dictionary<string, Session>()).After(stopped);
+        Assert.True(again.Continuing);
+        Assert.Empty(Machine.Recover(again, new Dictionary<string, Session>()).Written);
+    }
+
+    [Fact]
     public void A_lost_work_turn_continues_once_without_charging_a_death()
     {
         var work = Session.Fold(Running, new Became("s", SessionState.Working));
@@ -35,7 +55,7 @@ public sealed class SessionTests
         var missed = Rig.Fold(offered, reply, end, new Deferred("s", 3));
         Assert.Equal([1, 2, 4], missed.Delivered);
         Assert.Equal([3], missed.Waiting);
-        var lost = Rig.Fold(offered, new Entered("s", new(4, Entry.Message, "land")), Running.EndTurn("cut"), new RunClosed("s", 1, "lost"));
+        var lost = Rig.Fold(offered, new Entered("s", new(4, Entry.Message, "land")), Running.EndTurn("cut"), new RunClosed("s", 1, "lost", RunCause.Lost));
         Assert.Equal([1, 2], lost.Delivered);
         Assert.Equal([3, 4], lost.Waiting);
     }
@@ -50,7 +70,7 @@ public sealed class SessionTests
         Assert.Empty(pending.Open);
         Assert.Null(Session.Fold(pending, Reopen).Result);
 
-        var reopened = Rig.Fold(Running, Running.EndTurn("cut"), new RunClosed("s", 1, "lost"),
+        var reopened = Rig.Fold(Running, Running.EndTurn("cut"), new RunClosed("s", 1, "lost", RunCause.Lost),
             new Entered("s", new(3, Entry.Continue, "continue")), new Became("s", SessionState.Queued), new Became("s", SessionState.Stopped), Reopen);
         Assert.Equal((2, 8L, 1, 1), (reopened.Attempt, reopened.Consumer, reopened.Run, reopened.Turn));
         Assert.Empty(reopened.Waiting);
@@ -64,7 +84,7 @@ public sealed class SessionTests
         var reported = Session.Fold(Running, hit);
         Assert.Equal(("day", 0), (reported.Limits.Current!.Account, reported.Limits.Current.Attempts));
         var limited = Rig.Fold(reported, hit, Running.EndTurn("limited"));
-        Assert.Equal(1, Rig.Fold(limited, new RunClosed("s", 1, "closed"), Reopen).Limits.Current!.Attempts);
+        Assert.Equal(1, Rig.Fold(limited, new RunClosed("s", 1, "closed", RunCause.Replacement), Reopen).Limits.Current!.Attempts);
         var other = Rig.Fold(limited, hit with { Account = "other" }, Running.EndTurn("limited"));
         Assert.Equal(("other", 1), (other.Limits.Current!.Account, other.Limits.Current.Attempts));
         Assert.Null(Session.Fold(limited, Running.EndTurn("yielded")).Limits.Current);

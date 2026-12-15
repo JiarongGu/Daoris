@@ -14,7 +14,7 @@ static class RunReports
             if (sent.What is Life.SummaryDue due && sent.From.Cancelled && end is null)
                 return new Input.NoSummary(pressure, opening.Cast, due.Message);
             var closed = end is not null ? Closed(opening, end)
-                : new SessionFact.RunClosed(s.Id, opening.Run, (sent.What as Exception)?.Message ?? "its run's first report was not Ready");
+                : new SessionFact.RunClosed(s.Id, opening.Run, (sent.What as Exception)?.Message ?? "its run's first report was not Ready", RunCause.Summary);
             return new Input.NoSummary(pressure, opening.Cast, closed.Reason, closed);
         }
         var run = opening.Run;
@@ -50,7 +50,7 @@ static class RunReports
     }
 
     static SessionFact.RunClosed Closed(SessionFact.RunOpened opening, Report.RunEnded end) =>
-        new(opening.Session, opening.Run, end.Reason)
+        new(opening.Session, opening.Run, end.Reason, RunCause.Death)
         {
             Exit = end.Exit,
             LastLines = end.LastLines,

@@ -94,7 +94,7 @@ public static partial class Machine
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached, decision?.Choice),
         // Detaching abandons started takes. Ending a consumer also ends its calls and its children.
-        ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(),
+        ({ } at, Input.Shutdown) => new([.. Closed(at, cause: RunCause.Shutdown)], [new Do.Close(),
             at.TakenQuestion is not null || DoorOpen(at) || at.Withdrawals.Any() ? new Do.Leave() : new Do.Release()]),
         ({ } at, Input.Park p) => p.Matches(at)
             ? new([], [new Do.Close(DropReports: false)]) : Nothing,
@@ -108,7 +108,7 @@ public static partial class Machine
         ({ } at, Input.Returned r) => Returned(at, held, r, attached),
         ({ } at, Input.ParentEnded) => Fail(at, held, ParentFailure(at.Parent!)),
         ({ State: Failed }, _) => Nothing,
-        ({ State: Done, Resident: true } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why)),
+        ({ State: Done, Resident: true } at, Input.CloseFailed f) => Then(at, held, new SessionFact.RunClosed(at.Id, at.Run, f.Why, RunCause.Runtime)),
         ({ } at, Input.CloseFailed f) => Fail(at, held, f.Why),
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
         ({ } at, Input.Retry r) => InBackoff(at) && (at.Attempt, at.Run) == (r.Attempt, r.Run)
@@ -257,23 +257,27 @@ public static partial class Machine
     /// <summary>A death cuts the turn, including its unfinished text and own acts. A retry keeps the attempt for its doors, giving up the run's place.</summary>
     static Step Died(Session s, Verb? held, Input.Died death)
     {
+        var report = death.Closed;
         if (s is { Limits.Moving: not null, Resident: true, State: Starting })
-            return new([death.Closed], [new Do.Leave(), Prepare(s)]);
+            return new([report with { Cause = RunCause.Replacement }], [new Do.Leave(), Prepare(s)]);
         if (s.State == WaitingOnPerson && (death.Closing || s.Limits.Current is not null))
         {
-            var after = Session.Fold(s, death.Closed);
+            report = report with { Cause = RunCause.Replacement, Reason = death.Closing ? "parked" : report.Reason };
+            var after = Session.Fold(s, report);
             Do leave = s.Limits.Current is not null && after.CanRelease ? new Do.Release() : new Do.Leave();
-            return new([death.Closing ? death.Closed with { Reason = "parked" } : death.Closed],
+            return new([report],
                 [.. death.Closing ? [] : new Do[] { new Do.Close() }, leave, .. after.NextInput is null ? [] : new Do[] { new Do.Notify() }]);
         }
-        if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), death.Closed);
+        if (s.State == Stopped) report = report with { Cause = RunCause.Stop };
+        else if (death.Closing || held is Verb.Interrupt || s.State == Done) report = report with { Cause = RunCause.Runtime };
+        if (held is Verb.Interrupt && s.Turning) return InterruptEnded(s, held, s.EndTurn("interrupted"), report);
         if (s.Turning && s.TakenQuestion is not null && s.State != Stopped && s.Result is null)
-            return InterruptEnded(s, held, s.EndTurn("cut") with { QuestionEnded = true }, death.Closed);
+            return InterruptEnded(s, held, s.EndTurn("cut") with { QuestionEnded = true }, report);
         var launchingRetry = !s.Resident && s.State == Starting && s.Continuing;
         if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
-            return Then(s, held, death.Closed);
-        return Write(s, [.. Closed(s, death.Closed)], Starting,
-            [new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, death.Closed.Run)]);
+            return Then(s, held, report);
+        return Write(s, [.. Closed(s, report)], Starting,
+            [new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, report.Run)]);
     }
 
     static Entry Next(Session? s, string kind, string text, int offset = 0) =>
@@ -281,7 +285,7 @@ public static partial class Machine
 
     static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
 
-    static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null)
+    static IEnumerable<SessionFact> Closed(Session s, SessionFact.RunClosed? report = null, RunCause cause = RunCause.Runtime)
     {
         if (s.Turning && Partial(s) is { } partial)
         {
@@ -290,7 +294,7 @@ public static partial class Machine
         }
         if (s.Turning) yield return s.EndTurn("cut");
         if (s.Resident || report?.Run > s.Run)
-            yield return (report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime")) with { Summary = s.Summarising };
+            yield return (report ?? new SessionFact.RunClosed(s.Id, s.Run, "closed by the runtime", cause)) with { Summary = s.Summarising };
         foreach (var cut in Cuts(s)) yield return cut;
     }
 

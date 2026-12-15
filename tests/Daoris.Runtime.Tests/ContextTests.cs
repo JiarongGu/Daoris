@@ -47,7 +47,7 @@ public sealed class ContextTests
         var last = new SessionFact.RunOpened("s", 1, cast, "m", Opening.Cold, card.Seeding, [new(1, 2), new(marked, marked)], 12, 8);
         if (scenario is "late" or "late door") last = last with { Window = session.Assemble().Spans };
         session = Session.Fold(session, last with { Seeded = scenario != "deferred" });
-        if (scenario == "deferred") session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "stopped"));
+        if (scenario == "deferred") session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "stopped", RunCause.Stop));
         if (scenario == "late")
         {
             session = Session.Fold(session, new SessionFact.Entered("s", new Entry(6, Entry.Message, "hi"), 1));
@@ -63,7 +63,7 @@ public sealed class ContextTests
         {
             var act = new ActId(1, 1, "a");
             session = Session.Fold(session, new SessionFact.ActIntended("s", act, ActClass.Door, "build", "", Catch.Decided));
-            session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "lost"));
+            session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "lost", RunCause.Lost));
             session = Session.Fold(session, last with { Run = 2, How = Opening.Warm });
             session = Session.Fold(session, new SessionFact.TurnStarted("s", 2, 2, 5));
             session = Session.Fold(session, new SessionFact.ActEnded("s", act, ActEnd.Done, new(6, Entry.ActResult, "ok")));

@@ -532,7 +532,7 @@ public sealed partial class RuntimeService
         // A cancelled opening can have a group but no Ready or RunEnded to close it.
         var session = Table()[id];
         if (!session.Launches.IsEmpty && !life.Token.IsCancellationRequested)
-            await WriteAsync(new([new SessionFact.RunClosed(id, run.Opened.Run, "closed by the runtime")
+            await WriteAsync(new([new SessionFact.RunClosed(id, run.Opened.Run, "closed by the runtime", RunCause.Cancelled)
                 { Summary = run.Opened.Summary is not null }], [])).ConfigureAwait(false);
     }
 
