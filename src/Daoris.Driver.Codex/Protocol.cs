@@ -24,6 +24,7 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal bool First { get; init; } = true;
     internal TurnState? Turn { get; init; }
     internal ImmutableHashSet<string> EndedTurns { get; init; } = [];
+    internal bool AwaitingEndedTurnId { get; init; }
     internal ImmutableHashSet<string> Requests { get; init; } = [];
     internal Counts? Total { get; init; } = new(0, 0, 0, 0, 0);
     internal ImmutableDictionary<(string Bucket, string Window), Report.Quota> Limits { get; init; }

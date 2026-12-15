@@ -10,6 +10,9 @@ public sealed partial class Codec
     {
         if (p.Optional("threadId") is { } thread && thread != state.Thread) throw new Broken("foreign thread");
         var turnId = method is "turn/started" or "turn/completed" ? p.GetProperty("turn").Name("id") : p.Optional("turnId");
+        // Until the next start, the first unseen id on this thread identifies the rejected turn.
+        if (state.AwaitingEndedTurnId && turnId != null && p.Has("threadId") && !state.EndedTurns.Contains(turnId))
+            state = state with { AwaitingEndedTurnId = false, EndedTurns = state.EndedTurns.Add(turnId) };
         if (turnId != null && state.EndedTurns.Contains(turnId))
         {
             if (request is { } late) lines.Add(Error(late, -32602));

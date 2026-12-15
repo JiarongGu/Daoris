@@ -54,7 +54,7 @@ public sealed partial class Codec
                 threadId = state.Thread, clientUserMessageId = clientId, input = new[] { new { type = "text", text } }
             }
         });
-        return new(state with { Turn = new(number, clientId, state.Model!) }, [], [line]);
+        return new(state with { Turn = new(number, clientId, state.Model!), AwaitingEndedTurnId = false }, [], [line]);
     }
 
     public static Reading Say(Protocol state, Entry message) => new(state, [new SayNotTaken(message.N)], []);
@@ -95,16 +95,17 @@ public sealed partial class Codec
 
     static bool InvalidData(Exception e) => e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException;
 
-    void ReleaseTurn() => state = state with
+    void ReleaseTurn(bool missingId = false) => state = state with
     {
-        Turn = null, EndedTurns = Current.Id is { } id ? state.EndedTurns.Add(id) : state.EndedTurns
+        Turn = null, EndedTurns = Current.Id is { } id ? state.EndedTurns.Add(id) : state.EndedTurns,
+        AwaitingEndedTurnId = missingId && Current.Id == null
     };
 
     Reading RejectTurn(string why, string? raw = null)
     {
         if (raw != null) reports.Add(new Malformed(raw));
         reports.Add(TurnEnded.ProviderFailure(Current.Number, why));
-        ReleaseTurn();
+        ReleaseTurn(missingId: raw != null);
         return Finish();
     }
 

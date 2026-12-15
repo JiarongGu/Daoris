@@ -99,7 +99,11 @@ public sealed class StreamTests : Rows
         var bad = RawReply(sent, new { turn = new { status = "inProgress" } });
         var end = Assert.Single(bad.Reports.OfType<TurnEnded>());
         Assert.Equal((7, "providerFailed"), (end.Turn, end.Reason));
-        var retry = Codec.Turn(bad.State, 8, new(1, Entry.Message, "go"), "retry");
+        var late = Item(bad.State, new { type = "agentMessage", id = "m", text = "late" });
+        Assert.Empty(late.Reports);
+        Assert.IsType<RunEnded>(End(late.State, id: "unrelated").Reports.Last());
+        var retry = Codec.Turn(late.State, 8, new(1, Entry.Message, "go"), "retry");
+        Assert.Empty(End(retry.State).Reports);
         Assert.Equal("seed\n\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
     }
 
@@ -110,6 +114,7 @@ public sealed class StreamTests : Rows
         var id = JsonElement.Parse(Assert.Single(sent.Lines)).GetProperty("id");
         var refused = Codec.Read(sent.State, JsonSerializer.Serialize(new { id, error = new { code = -1, message = "busy" } }));
         Assert.Equal(TurnEnded.ProviderFailure(7, "busy"), Assert.Single(refused.Reports));
+        Assert.IsType<RunEnded>(End(refused.State).Reports.Last());
         var retry = Codec.Turn(refused.State, 8, new(1, Entry.Message, "go"), "retry");
         Assert.Equal("seed\n\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
     }
