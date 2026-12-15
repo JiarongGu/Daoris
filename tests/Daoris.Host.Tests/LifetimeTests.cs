@@ -403,7 +403,10 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.NotEqual(old.Version, card.Version);
         Task<Views.PressReply> Allow(WindowAsk ask) =>
             Press(again, $"ask/{ask.Message.Seq}", "answer", new { answer = "once" }, version: ask.Version);
-        Assert.NotNull((await Allow(old)).Refusal);
+        Assert.Equal("views.stale", (await Allow(old)).Refusal?.Words.Key);
+        var refused = await Press(again, $"ask/{card.Message.Seq}", "answer", new { answer = "missing" }, version: card.Version);
+        Assert.Equal("the ask did not offer that answer", refused.Refusal?.Text);
+        Assert.True(refused.Retryable);
         Assert.Null((await Allow(card)).Refusal);
         await Written(TurnRan);
         replay.Set();

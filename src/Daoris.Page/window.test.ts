@@ -202,7 +202,34 @@ test("retry rejoins the same press after restart and a refused or newer draft su
   assert.equal(actions.draft(id).text, "new");
 });
 
-test("only the folder dialog survives the bridge deadline and applies the choice to the current draft", async t => {
+test("a new fragment cannot submit the busy draft a second time", async () => {
+  const sent = Promise.withResolvers<void>();
+  const keys: string[] = [];
+  const actions = new Actions(async press => {
+    keys.push(press.operationId);
+    await sent.promise;
+    return { retryable: false };
+  }, assert.fail);
+  actions.edit(id, { text: "once" });
+  const first = actions.run(id, 1, "send");
+  actions.reconcile(new Map([[id, { ...session, version: 2, acts: ["send"] }]]));
+  const second = actions.run(id, 2, "send");
+  sent.resolve();
+  await Promise.all([first, second]);
+  assert.equal(keys.length, 1);
+});
+
+test("a withdrawn Stop drops the waiting press and ignores a late error", async () => {
+  const stop = Promise.withResolvers<never>();
+  const actions = new Actions(() => stop.promise, assert.fail);
+  const waiting = actions.run(id, 1, "stop");
+  actions.reconcile(new Map([[id, { ...session, version: 2, acts: ["resume"] }]]));
+  stop.reject(Error("lost"));
+  await waiting;
+  assert.equal(actions.operation(id, "stop"), undefined);
+});
+
+test("settlement and the folder dialog survive the bridge deadline while preview times out", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const dialog = Promise.withResolvers<object>();
   const bridge = configureBridge({ defaultTimeoutMs: 1, fallback: r => r.type === "OPEN" ? { status } : dialog.promise });
@@ -210,11 +237,13 @@ test("only the folder dialog survives the bridge deadline and applies the choice
   t.after(() => { bridge.dispose(); delete globalThis.requestAnimationFrame; });
   const { actions } = await connect();
   const choosing = actions.run("home", 1, "folder");
+  const stopping = actions.run(id, 1, "stop");
   const preview = actions.run("home", 1, "preview");
   t.mock.timers.tick(2);
   actions.edit("home", { text: "keep" });
   dialog.resolve({ folder: "/work", retryable: false });
-  await Promise.all([choosing, preview]);
+  await Promise.all([choosing, preview, stopping]);
+  assert.equal(actions.operation(id, "stop")?.reply?.refusal, undefined);
   assert.equal(actions.operation("home", "preview")?.reply?.refusal?.words.key, "views.unavailable");
   assert.deepEqual(actions.draft("home"), { text: "keep", folder: "/work" });
 });

@@ -224,6 +224,27 @@ public sealed class SnapshotTests
     }
 
     [Fact]
+    public void Closing_refuses_the_outstanding_inputs_and_preserves_the_taken_one()
+    {
+        using var store = new SqliteStore(":memory:");
+        var views = new ViewService(store);
+        views.Watch.CaughtUp(0);
+        SessionFact[] facts = [
+            new Requested("s", "builder", new(), "work", "build", null),
+            new Entered("s", new(1, Entry.Brief, "build")),
+            new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0),
+            new TurnStarted("s", 1, 1, 1), new Entered("s", new(2, Entry.Message, "queued")),
+            new Entered("s", new(3, Entry.Message, "offered"), 1), new TurnEnded("s", 1, 1, null, "yielded"),
+            new RunClosed("s", 1, "finished", RunCause.Runtime), new Closed("s", "built"), new Became("s", SessionState.Done),
+        ];
+        foreach (var (n, fact) in facts.Index())
+            views.Watch.Row(new(new(n + 1, null, default, fact.ToMessage()), n + 1, 0, 0, null, false, default, false));
+        var rows = views.Open(new("session/s")).Rows;
+        Assert.Equal(["status.taken", "status.notDelivered", "status.notDelivered"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
+        Assert.Empty(rows.Single(r => r.Kind == "session").Queue!);
+    }
+
+    [Fact]
     public void Only_protocol_reasons_get_catalogue_words()
     {
         using var store = new SqliteStore(":memory:");
