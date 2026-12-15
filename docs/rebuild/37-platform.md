@@ -71,8 +71,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   (`IGroup`, `Group`) is programs that share a fate: it stands on a place the system gives it (`IGroupPlace`), inside
   its outer group's, so each group knows and counts every program started inside it; its ask to stop asks each of them
   (`IGroup.RequestStop`, design 58's slice 6), its kill ends each of them, and its end ends each group inside it. On
-  Windows its place is a job of its own nested in its outer group's and never ended, since a job that is ending takes no
-  new process until it has ended: a program is made in each job around it, outermost first, its tree's last.
+  Windows each group has a kill-on-close job nested in its outer group's. A program starts in all of them,
+  outermost first, its tree's job last. A group kill leaves the group job open for immediate starts. Only
+  disposal terminates that job. Changing or clearing its process cap preserves kill-on-close.
   The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
   extension is one of PATHEXT, with each of PATHEXT); the environment is exactly the one given; it inherits exactly its
   three pipe ends. `RequiredEnvironment` is what the system needs in every program's environment (on Windows `SystemRoot`,
@@ -86,8 +87,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   that fails returns why, an argument or variable that cannot be carried among the reasons. The behaviour stub, one small script language that the stand-in runs in
   memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. Stopping is two
   acts the caller times (D23): `RequestStop` asks, once (a group's asks each program in it and in its groups), and
-  `Kill` kills; the platform holds no ladder, grace or clock
-  of its own (Orca's stop, the input closed, a wait, `taskkill`, is the caller's timing). The ask never throws, ends no
+  `Kill` kills. The caller chooses the grace between them. The ask never throws, ends no
   input (the caller disposes `Input`, which a program reads as its end; a write after is refused as a disposed stream's)
   and changes nothing after the end or a kill, or where no helper is named. A tree is told stopped when it ended after an
   ask went out (on Windows, once the helper started) and without Daoris's kill, its code carried: after, not by it (a
@@ -106,14 +106,20 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   ask once the root's handle is signalled starts none. Design 56's spike measured the signal; Fable, given that
   evidence, withdrew its process group and helper executable (a custom build target for twenty lines).
 
-  A group's disposal kills every tree, allows one second for their roots to exit, then ends the inner groups
-  and checks the place even when every root had already exited. An occupied place gets ten rechecks with
-  waits doubling from 1 ms to 512 ms, as for a passing file hold. A failure keeps the place for another end
-  and bars starts throughout. Only a drained group releases its place and keeps the final reading.
-  On Windows the job must report zero active processes. Because the [measurement](47-run-settlement.md)
-  also found a gap before the exit signal, the job's existing port opens a wait handle on each new process it
-  hears of, checking job membership in case the id has been reused. Disposal also waits for those handles to
-  signal. Windows can omit a notice or refuse a handle, so these waits supplement the job count.
+  A start holds the group and its ancestors through registration. Disposal bars starts throughout the group
+  from its first attempt. Each attempt terminates the whole place and checks the result, even if all roots
+  exited earlier. One monotonic second covers the kill, root exits, every nested end, verification, release
+  and [cleanup of rejected starts](38-hal-service.md#6-groups-and-programs). A late success fails the attempt.
+  A failed kill or check leaves the place for another attempt. Once verified, the group saves the final reading
+  before release. If release throws, the retry finishes release without measuring a possibly closed job.
+
+  On Windows the [grandchild check](47-run-settlement.md) found a gap between zero active
+  processes and the last exit signal. The job's port opens a wait handle for each join, checks membership
+  in case the id has been reused and releases each handle when it signals, even in a quiet group. After a
+  zero count the single reader must pass a marker behind the queued notices. Hal reads the count again
+  and requires zero. It checks the handles and detaches the watcher under one lock. A vanished process
+  needs no handle. A refused lookup is retried and fails the end if membership or exit remains unknown.
+  Windows can omit a notice, so the count is required even when no handle remains.
   Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). A group holds its programs to the caps a layer above gives it
   (`Caps`, `IGroup.Cap`; the platform has none of its own), each told once until it is set to another value
@@ -136,7 +142,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   `GetActiveProcessorCount` over every group, and a folder's volume `GetDiskFreeSpaceExW` by the path as written (a
   share's name read only with the separator after it); a tree's reading is a job's own accounting, a group's its job's,
   which counts its nested groups' too. A reading and a cap's notice carry no moment, the platform stamping none: time is
-  the kernel's, and the asker knows when it asked by its own (no stop waits on a clock). A folder not there is refused
+  the kernel's, and the asker knows when it asked by its own. A folder not there is refused
   as every place is, a `FileFault` of kind `NotFound`.
 - **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D23): a folder's whole tree, its changes told as the
   system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
@@ -244,9 +250,9 @@ Known limits of the processes, from slice 2's reviews:
 - A start refused for a quota the system spent elsewhere is `System` with no process cap around it, `AtCap` under one.
 - `cmd.exe` drops an environment past its limit (a command line past its own is refused, `Unrepresentable`): a batch
   launcher then cannot find its tools.
-- A wait registration failing after a start, or a refused job termination, can leave a tree to its job's close or hold
-  the tree's disposal. A tree keeps a failed last reading for `Measure`. A group's disposal reports a failed
-  reading and retries it when asked again.
+- A wait registration failing after a start can leave a tree to its job's close. If Windows refuses job
+  termination at root exit, Hal closes the tree's kill-on-close job. A tree's disposal reports a refused
+  kill or an overdue root exit and can be retried. A tree keeps a failed last reading for `Measure`.
 - A tree's end is its program's own: what it started is being ended then, not yet gone, so a reading at the end, and the
   reading a tree's disposal keeps, may still count a descendant being ended and its memory; a group's process cap may count it
   too, and refuse a start just after. A program stuck in a driver's wait that cannot be cut short holds its own end.
@@ -271,8 +277,7 @@ Known limits of the processes, from slice 2's reviews:
   set now; a process cap's from just before may be told as the new caps'.
 - A job's memory now and at peak is read with `JobObjectMemoryUsageInformation`, a class the system answers and the SDK
   lists only as reserved; were a later Windows to refuse it, a reading would fail rather than guess.
-- A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's
-  kill and disposal wait for a start in progress in it or inside it.
+- Starts under one outermost group run one at a time. A group's kill waits for a start in progress inside it.
 - Daoris ends what it started, and only that (owner 12-09: what an agent deliberately puts outside Daoris "就不在daoris
   的周期内 这个得让使用者自己去决定怎么关闭"): what a program has a service of the system start for it (a scheduled
   task, a service, a COM server) is in none of Daoris's jobs, and the other programs on a console a tree's program joins

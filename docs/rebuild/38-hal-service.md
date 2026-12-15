@@ -163,24 +163,28 @@ behind a long one on their path can fill every place, and the rest wait. One act
 end, the service waits for the acts in flight, then ends all it holds (sections 6 and 8).
 
 ## 6. Groups and programs
-- **Names.** A group's name is its opening request's seq (`5120`), a group opened in it `5120/5133`, a tree started there
-  `5120/5133/5140`, a tree started in no group its own seq. Names join section 5's order as a second kind of place beside
-  paths, one order and not a second: two acts overlap where a name of one is the other's or under it, and a program's act
-  never overlaps a file's. An act reaches the thing it names; an open or a start reaches the group it is in, and one in no
-  group reaches nothing.
+- **Names and order.** The caller supplies the full group name. A nested name starts with its parent's name and
+  a slash, as in `session/launch`. A tree's name uses its start's seq, under its group when given
+  (`session/launch/5140`). If a generated name for a tree, lease or watch is held or barred, Hal appends
+  `~` until it is free. The name returned by Hal identifies the resource.
+  Section 5 orders acts whose names coincide or one lies under the other. An open reaches both its new
+  name and its parent, a start its group. An end therefore waits for an earlier open or start through
+  acceptance or rejection of its answer. A program's act never overlaps a file's.
 - **The acts**, each a request with a deadline that Hal's group `hal` reads, whose subject is the name it acts on (`hal`
   where it acts in the machine's place, a start's its program); an attribute of another kind than the act reads is
   refused `BadName`.
   `tell`, a consumer's id, makes an act's events about the consumer the asker names, which a rule reading `msg.tell` on
   the ask limits:
-  - `group.open@1`: `in` (absent: the machine's place), `tell`, `memory_notice`, `processors`, `processes`, each absent
-    unless given. Done: `{group, caps}`, the caps as the platform holds them.
+  - `group.open@1` requires `group`, a nonempty name. A held or barred name answers `Taken`.
+    Optional attributes are `in` (the parent, absent for the machine's place), `tell`, `memory_notice`,
+    `processors` and `processes`. Done carries `{group, caps}`, the caps as the platform holds them.
   - `group.cap@1`: `group` and the three caps, the whole set replacing the last; an invalid cap (at or below zero, a
     count that is no whole number) is `BadName`. Done: the caps as held.
   - Each names its `group`. `group.stop@1` asks every program in the group and its groups to stop.
-    `group.kill@1` ends them and the group goes on. `group.end@1` answers done and drops the name only after
-    [disposal succeeds](37-platform.md#the-parts). A failure leaves the name for another end and starts
-    refused as `GroupEnded`. An unknown name still answers `NotFound` and confirms no exit.
+    `group.kill@1` ends them and the group goes on. `group.end@1` never answers `NotFound`. It answers done
+    for an absent name or after [successful disposal](37-platform.md#the-parts), barring the name for
+    this Hal's lifetime in either case. A name held by anything else, including a tree, answers `BadName`.
+    A failed end keeps the group for another end and starts are refused as `GroupEnded`.
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the
     environment's PATH, or a path in the system's spelling); `args` (a list of texts), `cwd` (a path, as a file act's),
     `env` (a list of `NAME=value` texts, as a process's environment block, which the service splits at the first `=`),
@@ -192,7 +196,8 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     service adds nothing to a start's environment.
   - A start the platform refuses answers its kind (`NotRunnable`, `NoWorkingFolder`, `Unrepresentable`, `GroupEnded`,
     `AtCap`, `System`), which the protocol's faults hold after the files' seven and before the kernel's words, the client
-    reading each by its name; `AtCap` is sent again by its caller as a timer, as `Busy` is. An unknown name is `NotFound`.
+    reading each by its name; `AtCap` is sent again by its caller as a timer, as `Busy` is. Other acts that
+    require an existing group or tree answer `NotFound` for an unknown name.
     A group that ended with the group around it keeps its name until its own end or its opener's, and an open or a start
     in it answers `GroupEnded`.
 - **Events**, Hal's own messages, so judged and kept by the record (one refused is a row all the same, and the service
@@ -210,35 +215,33 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   The protocol references the kernel only, so the service hands the streams what releases the tree. A caller's handle
   disposed before the answer leaves the streams, with the answer, to its consumer's next handle to read; the consumer's
   end ends the program.
-- **The table.** The service holds one, name to the group, tree, lease or watch (section 8) and the consumer that
-  opened or started it, safe under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the wait for its exit. A tree leaves at its end, its event
-  sent; a group at its end; a lease or a watch once its end has released it, or as a sweep (a consumer's end, the stop) takes it
-  out, the sweep then awaiting that same release, so the stop still returns only after each release.
+- **The table.** Each entry holds the group, tree, lease or watch (section 8) and its consumer. An end,
+  a consumer sweep, a rejected answer and shutdown share a release in flight. The table holds the group
+  through disposal even if the caller withdraws the end. Only success replaces the entry with a barred
+  name. An accepted tree leaves at exit, a lease or watch on release.
 - **Each end reaches the programs.** A tree never outlives the Hal that started it.
   - A consumer ends: the kernel broadcasts `kernel.consumer.ended` (attribute `consumer`), which Hal's own group
     `hal.ends` reads, apart from its acts, so an end never waits behind them. The service's reader handles such a
     broadcast itself once it takes it, waiting on no act (only a message with no sender, of that kind, carrying
-    `consumer`): the groups and trees that consumer opened or started leave the table as it is read and are disposed off
-    the reader, each tree's `proc.ended@1` (`Killed`) following, and the take is acknowledged, renewed while the sweep
-    runs as an act's is, so a long release never lets it lapse and be interrupted.
+    `consumer`). Hal starts releasing that consumer's entries off the reader, renews the take while the sweep
+    runs and acknowledges it after the attempts finish. A failed release stays in the table for retry.
   - A start is always answered. When Hal's own handle is disposed, each act it took is interrupted (D26), its asker told
     `kernel.interrupted`, never handed to another, and the take's token fires; a start does not read the token: the
     kernel refuses its answer and disposes its streams, which releases the tree. The tree is held before the answer, so a
     consumer's end or the stop still reaches it; once the answer is sent, the act is told whether it was accepted (an
-    acknowledgement that throws counts as not): a start's tree's exit is then awaited, or the tree forgotten (out of the
-    table, disposed, no end told), and an open's group is forgotten where its answer was not accepted. A whole write, its content's copy included, and a delete are bounded by the take's token, and one it
+    acknowledgement that throws counts as rejection). A rejected open ends its group. For a rejected start,
+    Hal registers tree cleanup before the next overlapping act and tells no exit. The group end waits for
+    that cleanup alongside the kill under [one deadline](37-platform.md#the-parts). A whole write, its
+    content's copy included, and a delete are bounded by the take's token, and one it
     cut answers `Busy`, cut before it finished, and sending it again finishes it: a cut whole write changes nothing
     (`IFiles.WriteWholeAsync`, `37-platform.md`), and a cut tree delete may have removed part of the tree, sending it
     again deleting what is there then. The kernel refuses that answer where the request truly ended; a start is not
     cancelled, and a start whose request ended has its answer refused and its streams dropped by the kernel.
-  - Daoris stops: once its reads end, the service waits for its acts, then drains its table, disposing all in it once,
-    nested groups and trees included (so a tree in a group is disposed, not only killed by its group), and tells no
-    end. If Daoris dies before the drain, Windows closes its last handle on each tree's
-    [kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172) (note 37).
-- **The platform** gains a group's ask to stop (`IGroup.RequestStop`, over the trees `Group` already holds); a start
-  gains no cancel token. Orca stops politely, then kills at graces it fixes; here the grace is the caller's (D23): the
-  service decides no time and holds no number (its clock only renews its takes, section 5), stopping is `proc.stop@1`,
-  then the caller's own `proc.kill@1`, and the consumer's end is the backstop.
+  - Once reads end, Hal waits for its acts and drains the table, including nested groups, trees and failed
+    releases. It tells no end. If any release still fails, `HalService.RunAsync` faults. If Daoris dies,
+    Windows closes the last handles on the [tree and group jobs](37-platform.md#the-parts).
+- **Stopping.** The caller chooses the grace between `proc.stop@1` and `proc.kill@1` (D23).
+  A group's `IGroup.RequestStop` reaches the trees it holds. The consumer's end is the backstop.
 
 ## 8. A service's own leases, and the watch
 A service reads and writes its own files (configuration's, its store's) too often to ask each, and hears a folder's
@@ -247,10 +250,10 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
 - **The acts**, each a request with a deadline that Hal's group `hal` reads, its subject and `path` the folder, and
   `tell`; an attribute of another kind than the act reads is refused `BadName`:
   - `lease.open@1`: `write` the text `true` (absent: the lease only looks; another `BadName`). The folder need not be
-    there: a first run makes it through the lease; a file there is `Taken`. Done: an empty body (its name is the open's
-    seq, which the answer's `Re` carries), and beside the answer the lease (`ILease`).
+    there: a first run makes it through the lease; a file there is `Taken`. Done carries an empty body and the
+    lease (`ILease`) beside it. Section 6 generates its name from the open's seq.
   - `watch.open@1`: `most`, a whole number, one or more: how many changes may wait untaken before one rescan. Done:
-    an empty body, its name the open's seq as a lease's, and beside the reply the watch (`FolderWatch`). A folder not there is
+    an empty body, its name generated as a lease's, and beside the reply the watch (`FolderWatch`). A folder not there is
     `NotFound`, a file `Taken`.
 - **The uses.** A lease reads, looks at and lists, and under `write` writes whole files and makes folders, each at a path
   relative to its folder (empty: the folder) joined by the platform's path, which refuses a rooted path and `..`: no
@@ -291,8 +294,8 @@ A stop and a crash leave the same record, and the next open reads it back; what 
   An act taken and not answered is closed at the open, recorded `interrupted`, its asker told `kernel.interrupted` in
   the record; it is never handed out again, so the platform saw it once. An act asked and not yet taken ends with its
   asker and never runs: it is in Hal's group no more, so the new service never reads it. So nothing a run asked of the
-  platform is carried out in another, and a start is never started again. The table is memory only: an act naming an
-  old tree or group answers `NotFound`, and names are seqs, so no new thing takes an old one. A lease still held
+  platform is carried out in another, and a start is never started again. The new Hal starts with an empty
+  table and no barred names. Section 6 applies to an end naming a group from the previous Hal. A lease still held
   refuses `Ended`, ended by the old run's drain as by a stop: the stop case checks that, not the restart's.
 - **A record that refuses.** A batch the record refuses is undone and its senders told; the kernel's own tick then waits
   no less than the retry span `Microkernel.Open` requires of its opener (no default: configuration will seed it) until a

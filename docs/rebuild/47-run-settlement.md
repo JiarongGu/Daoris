@@ -8,17 +8,22 @@ runs and turns. These changes take effect in the slices below.
 
 ## 0–1. What Hal proves
 
-A launch is over when `group.end@1` answers done for its group. That act kills and waits.
-An end that fails keeps the name and can be asked again. `NotFound` proves nothing.
-The service orders the end behind a start already taken, through acceptance or rejection
-of the reply. The group holds its lock through launch and registration. Once ending, it
-refuses new starts. Thus even a withdrawal during launch leaves either nothing started
-or a tree covered by the end, including when Hal sends no `proc.ended@1`.
+A launch is over when `group.end@1` answers done for its group. This also covers a
+withdrawn start with no `proc.ended@1`. See [note 37](37-platform.md#the-parts) for
+verification, retry and start refusal, and [note 38](38-hal-service.md#6-groups-and-programs)
+for ordering and ownership of the name.
+
+The caller uses the launch's name for `group.open@1`. An end on an unknown name
+answers done and bars the name for Hal's lifetime, one entry per launch. This lets
+recovery settle a launch even if its open never reached Hal. Starting with an empty
+table after Hal dies relies on its death killing everything it started.
 
 On Windows the [grandchild check](../../tests/Daoris.Hal.Windows.Tests/SystemProcessesTests.cs)
 caught two early answers in seven runs. The grandchild's handle was still unsignalled
-even with zero active processes in the group's last reading. [Group disposal](37-platform.md#the-parts)
-now checks both. At the bound Hal answers failed. This keeps the bounded
+even with zero active processes in the group's last reading. In seven runs after
+the fix the handle had signalled and the count was zero at every answer.
+One second covers the whole end across all nesting and rejected starts.
+At the bound Hal answers failed, never done. This keeps the bounded
 verification in [Orca's teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
 and uses the job Hal already holds in place of a process snapshot or a second kill path.
 
@@ -29,17 +34,17 @@ It gives the driver a run-scoped `IMachine`. Its sole start path waits for the p
 run to settle even if the machine requests an early start. It registers each launch
 before dispatch and refuses further launches as soon as closing begins.
 
-Give each launch a fresh group. Before dispatching the start, commit `run.opening` with
-the run, attempt and launch identity from which recovery can derive the Hal group name.
+Before asking Hal to open a fresh group, commit `run.opening` with the run, attempt
+and the exact launch name the caller will give Hal.
 A refused warm opening settles that launch before reseeding cold in a new group under
 the same run number. A move or park already records its destination, so closing needs
 no `run.closing` fact.
 
 Ship recovery with this fact. For each unmatched opening, a runtime restarting under
-the same Hal asks to end its group first. After an application restart the previous Hal's
-drain covers those launches. Recovery then settles the lost run once as `lost`, even
-if it never became resident. A session whose group end never succeeds can be released
-only by Hal's drain at restart.
+the same Hal asks to end its group first. After an application restart the previous
+Hal's successful drain or death covers those launches. Recovery then settles the
+lost run once as `lost`, even if it never became resident. A failed drain alone
+cannot release a session.
 
 ## 3. One settlement input
 
