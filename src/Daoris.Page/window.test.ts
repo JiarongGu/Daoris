@@ -256,6 +256,24 @@ for (const verb of ["folder", "start"]) test("a retired " + verb + " cannot over
   else assert.deepEqual(visits, ["session/new"]);
 });
 
+for (const retry of [false, true]) test("leaving Home during Start cancels navigation, including on Retry: " + retry, async () => {
+  const keys: string[] = [];
+  const store = new Store(async ({ place }) => ({ status, snapshot: { place, seq: 1, rows: [session] } }), f => f(), context,
+    async press => {
+      if (keys.push(press.operationId) === 1 && retry) throw Error("lost");
+      return { retryable: false, session: "7" };
+    });
+  await store.open({ place: "home" });
+  const starting = store.actions.run("home", 1, "start");
+  void store.open({ place: id });
+  await store.open({ place: "home" });
+  await starting;
+  if (retry) await store.actions.retry("home", "start");
+  assert.equal(store.actions.operation("home", "start")?.reply?.session, "7");
+  assert.equal(keys.at(-1), keys[0]);
+  assert.equal(store.read().place, "home");
+});
+
 test("a second Start supersedes a successful Start still waiting for its row", async () => {
   const second = Promise.withResolvers<string>();
   const places: string[] = [];

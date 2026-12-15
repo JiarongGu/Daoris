@@ -9,7 +9,7 @@ export type Draft = {
   room?: string;
 };
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
-type Operation = { request: PressRequest; reply?: PressReply; draft: Draft; destination?: string };
+type Operation = { request: PressRequest; reply?: PressReply; draft: Draft; destination?: string | null };
 
 // Only presentation belongs here. Draw each offered act in its slot, without
 // interpreting session state or deriving the availability of another act.
@@ -88,13 +88,17 @@ export class Actions {
   }
   operation(row: string, verb: string) { return this.presses.get(row)?.get(verb); }
 
-  // A Start can succeed before its session arrives. Leaving Home discards
-  // the destination. A new Start replaces the entire operation.
-  takeDestination(rows?: ReadonlyMap<string, Row>) {
+  // Undefined awaits a Start reply. Null ends this operation's right to
+  // navigate, even if a late reply or Retry supplies a session afterwards.
+  leaveHome() {
     const press = this.operation("home", "start");
-    if (!press?.destination || rows && !rows.has(press.destination)) return;
+    if (press) press.destination = null;
+  }
+  takeDestination(rows: ReadonlyMap<string, Row>) {
+    const press = this.operation("home", "start");
+    if (!press?.destination || !rows.has(press.destination)) return;
     const place = press.destination;
-    delete press.destination;
+    press.destination = null;
     return place;
   }
 
@@ -148,7 +152,7 @@ export class Actions {
 
     // An edit while this call was pending belongs to the next press.
     if (draft === this.draft(row)) this.drafts.set(row, { ...draft, text: "" });
-    if (verb === "start" && reply.session) {
+    if (verb === "start" && reply.session && operation.destination !== null) {
       operation.destination = "session/" + reply.session;
       this.started(operation.destination);
     }

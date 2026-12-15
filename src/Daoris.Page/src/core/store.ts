@@ -37,9 +37,9 @@ export class Store {
   }
 
   private visitStarted() {
-    const home = this.request.place === "home";
-    const place = this.actions.takeDestination(home ? this.screen.rows : undefined);
-    if (home && place) void this.open({ place });
+    if (this.request.place !== "home") return;
+    const place = this.actions.takeDestination(this.screen.rows);
+    if (place) void this.open({ place });
   }
 
   read = () => this.screen;
@@ -78,7 +78,7 @@ export class Store {
   more = (anchor?: Anchor) => this.open({ place: this.screen.place, tail: (this.tail ?? 50) + 50 }, anchor);
 
   open(request: OpenRequest, anchor?: Anchor) {
-    if (request.place !== "home") this.actions.takeDestination();
+    if (request.place !== "home") this.actions.leaveHome();
     this.request = request;
     this.anchor = anchor;
     if (this.screen.refusal) this.show({ refusal: undefined });

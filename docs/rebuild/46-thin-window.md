@@ -310,7 +310,8 @@ overtakes the earlier one, even when replies cross. A row change can clear finis
 feedback. Pending and retryable presses survive version changes, including during restart.
 A removed session row loses its presses. An answer expires with its take.
 If Start succeeds before its session row arrives, the press keeps the destination.
-A new Start replaces it immediately. Leaving Home cancels the deferred visit.
+A new Start replaces it immediately. Leaving Home cancels the visit even before the
+reply arrives. Returning keeps the press and Retry without restoring that visit.
 A successful submission clears only the edit that was sent. Enter submits outside
 IME composition and Shift + Enter inserts a line. The newest permission receipt stays
 beside the draft, with older ones under session evidence. The header keeps Stop or
