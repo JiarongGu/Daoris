@@ -2,8 +2,8 @@ namespace Daoris.Hal;
 
 public enum EntryKind { File, Folder }
 
-/// <summary>A folder's length is 0.</summary>
-public readonly record struct Entry(FilePath Path, EntryKind Kind, long Length, DateTimeOffset Modified);
+/// <summary>A folder's length is 0. A stat can also report its path after following links.</summary>
+public readonly record struct Entry(FilePath Path, EntryKind Kind, long Length, DateTimeOffset Modified, FilePath? Resolved = null);
 
 public enum FileFaultKind { NotFound, Taken, Denied, Busy, NoSpace, BadName, Other }
 

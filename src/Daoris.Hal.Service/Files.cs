@@ -52,7 +52,7 @@ sealed class Files(IFiles files)
     }
 
     /// <summary>An entry as the protocol carries it.</summary>
-    public static FileEntry Of(Entry e) => new(e.Kind == EntryKind.Folder, e.Length, e.Modified);
+    public static FileEntry Of(Entry e) => new(e.Kind == EntryKind.Folder, e.Length, e.Modified, e.Resolved?.Text);
 
     static (FilePath Path, FilePath? Target) Places(Message m) =>
         (PathOf(m, HalProtocol.AttrNames.Path), m.Kind == HalProtocol.Move ? PathOf(m, HalProtocol.AttrNames.Target) : null);

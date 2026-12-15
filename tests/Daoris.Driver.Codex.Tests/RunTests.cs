@@ -47,6 +47,15 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_home_reached_through_a_junction_can_resume_the_same_thread()
+    {
+        var warm = await Marked();
+        var run = await Launch(warm with { Env = Start.Env.SetItem("codex_home", "/alias") });
+        Assert.Equal(warm.Mark, (await Next<Ready>()).Mark);
+        await Ended(run);
+    }
+
+    [Fact]
     public async Task A_checked_launch_seeds_the_turn_and_reports_the_actual_tier_text_and_usage()
     {
         var run = await Turn(async s =>

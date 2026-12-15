@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 
 namespace Daoris.Driver.Codex;
@@ -8,7 +9,31 @@ namespace Daoris.Driver.Codex;
 /// <summary>Read the effective config and every enabled source. The run supplies directory readings through Hal.</summary>
 internal static class Home
 {
-    internal static string PathKey(string path) => path.Replace('\\', '/').TrimEnd('/');
+    // Codex reports canonical paths. Bind both the launch and its resume mark to the folders actually selected.
+    internal static async Task<RunStart> ResolveAsync(RunStart start, IMachine machine, CancellationToken ct)
+    {
+        var home = start.Env.LastOrDefault(p => p.Key.Equals(Launch.AccountHome, StringComparison.OrdinalIgnoreCase));
+        ArgumentException.ThrowIfNullOrWhiteSpace(home.Value);
+        return start with
+        {
+            Env = start.Env.SetItem(home.Key, await Resolve(home.Value).ConfigureAwait(false)),
+            Folder = await Resolve(start.Folder).ConfigureAwait(false)
+        };
+
+        async Task<string> Resolve(string path)
+        {
+            var stat = await machine.StatAsync(path.Replace('\\', '/'), ct).ConfigureAwait(false);
+            if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
+            return stat.Value?.Resolved ?? path;
+        }
+    }
+
+    internal static string PathKey(string path)
+    {
+        var key = path.Replace('\\', '/').TrimEnd('/');
+        if (key.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) return "//" + key[8..];
+        return key.StartsWith("//?/", StringComparison.Ordinal) ? key[4..] : key;
+    }
 
     internal static bool SameFolder(string actual, string expected, bool windows) => windows
         ? StringComparer.OrdinalIgnoreCase.Equals(PathKey(actual), PathKey(expected))

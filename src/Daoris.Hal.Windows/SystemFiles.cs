@@ -88,10 +88,31 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         var native = Native(path);
         Entry? entry = null;
         if (Attributes(path, native) is { } a)
-            try { entry = a.HasFlag(FileAttributes.Directory) ? Of(path, new DirectoryInfo(native)) : Of(path, new FileInfo(native)); }
+            try
+            {
+                entry = a.HasFlag(FileAttributes.Directory)
+                    ? Of(path, new DirectoryInfo(native)) with { Resolved = ResolvedFolder(native) }
+                    : Of(path, new FileInfo(native));
+            }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { }   // gone since: nothing is there
             catch (Exception e) when (Refusal(e)) { throw Fault(path, e); }
         return ValueTask.FromResult(entry);
+    }
+
+    // A link can be anywhere in the path. The opened folder gives its final name in one lookup.
+    // A volume that cannot supply a DOS name still has an ordinary stat.
+    static FilePath? ResolvedFolder(string native)
+    {
+        using var folder = CreateFileW(native, 0, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);
+        if (folder.IsInvalid) return null;
+        var name = new char[260];
+        var length = GetFinalPathNameByHandleW(folder, name, (uint)name.Length, 0);
+        if (length >= name.Length)
+        {
+            name = new char[length];
+            length = GetFinalPathNameByHandleW(folder, name, (uint)name.Length, 0);
+        }
+        return length > 0 && length < name.Length ? new WindowsPaths().FromSystem(new string(name, 0, (int)length)) : null;
     }
 
     public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => List(folder).ToAsyncEnumerable();
@@ -325,4 +346,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool FlushFileBuffers(SafeFileHandle handle);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern uint GetFinalPathNameByHandleW(SafeFileHandle folder, [Out] char[] name, uint size, uint flags);
 }

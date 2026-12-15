@@ -182,8 +182,19 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     static async Task Mklink(string kind, string link, string target)
     {
         using var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/d", "/c", "mklink", kind, link, target]) { UseShellExecute = false, RedirectStandardOutput = true })!;
-        await mklink.WaitForExitAsync();
+        await mklink.WaitForExitAsync().WaitAsync(Bound);
         Assert.Equal(0, mklink.ExitCode);
+    }
+
+    [Fact]
+    public async Task A_folder_stat_resolves_even_an_ancestor_junction_and_keeps_the_requested_path()
+    {
+        var (files, root) = Open();
+        await files.CreateFolderAsync(root / "real" / "home");
+        await Mklink("/J", scratch.Sub("alias"), scratch.Sub("real"));
+        var path = root / "alias" / "home";
+        var entry = (await files.StatAsync(path))!.Value;
+        Assert.Equal((path, root / "real" / "home"), (entry.Path, entry.Resolved));
     }
 
     /// <summary>A folder outside the tree holding one read-only file, for a case to see that nothing of it changes.</summary>

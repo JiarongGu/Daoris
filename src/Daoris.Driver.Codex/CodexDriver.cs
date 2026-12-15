@@ -13,7 +13,8 @@ public sealed class CodexDriver(ImmutableArray<Model> models, TimeProvider clock
         StreamRun.StartAsync(machine, clock, async token =>
         {
             var required = await machine.EnvironmentAsync(token).ConfigureAwait(false);
-            var launch = Launch.For(start, StreamRun.Value(required));
+            var environment = StreamRun.Value(required);
+            var launch = Launch.For(await Home.ResolveAsync(start, machine, token).ConfigureAwait(false), environment);
             return new(launch.Program, launch.Arguments, launch.Folder, launch.Environment,
                 program => new CodexRun(launch, sink, machine, program, clock));
         }, ct);

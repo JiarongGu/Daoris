@@ -49,6 +49,10 @@ sealed partial class Server : Rows
 
     sealed class StandIn(Server server, MemoryFiles files, FakeProcesses processes) : Claude.Machine(files, processes)
     {
+        public override Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
+            path == "/alias" ? Task.FromResult(new CallResult<FileEntry>(null, Value: new(true, 0, default, "/cast")))
+                : base.StatAsync(path, ct);
+
         public override Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct)
         {
             server.Preparing?.Invoke(ct);

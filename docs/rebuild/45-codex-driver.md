@@ -46,8 +46,10 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
 ### Checking a home before the run exists
 
 [Launch.For](../../src/Daoris.Driver.Codex/Launch.cs) overlays the givens on Hal's required
-environment. Only the givens can supply the chosen account's `CODEX_HOME`. Check the home in
-`InitializeResponse` against it. Send the worked folder as `cwd` on `config/read` so the reply
+environment. Only the givens can supply the chosen account's `CODEX_HOME`. Before launch, take
+the resolved home and worked folder from Hal's stat where available. Windows follows junctions
+even in parent directories. The launch, resume mark and checks of the reported home and `cwd`
+use these paths. Send the worked folder as `cwd` on `config/read` so the reply
 includes the project layers. Check the merged config and each enabled layer for instructions,
 hooks, MCP servers and settings that undo the launch overrides. Off Windows, as reported by
 `InitializeResponse.platformOs`, leave the Windows level absent and treat command approvals
