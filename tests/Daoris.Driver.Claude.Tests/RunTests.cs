@@ -209,6 +209,55 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public async Task A_start_that_returns_after_the_opening_deadline_is_killed_and_released()
+    {
+        var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var machine = new Replay(Tape())
+        {
+            HoldStart = release.Task,
+            Attach = streams =>
+            {
+                taken.SetResult();
+                return new(streams.Input, streams.Output, streams.Error, () => { streams.Dispose(); disposed.SetResult(); });
+            }
+        };
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var opening = Driver.Open(Start, this, machine, stop.Token);
+        try
+        {
+            await taken.Task.WaitAsync(ct);
+            var due = clock.Now.AddMinutes(1);
+            Assert.Equal(due, clock.NextDue);
+            clock.Now = due;
+            var timeout = await Assert.ThrowsAsync<TimeoutException>(() => opening.WaitAsync(ct));
+            Assert.Equal("opening timed out", timeout.Message);
+        }
+        finally
+        {
+            stop.Cancel();
+            release.SetResult();
+        }
+        await disposed.Task.WaitAsync(ct);
+        Assert.Equal(["kill " + machine.Tree], machine.Stops);
+        Finished(machine);
+    }
+
+    [Fact]
+    public async Task The_handshake_gets_only_the_time_left_after_start()
+    {
+        var due = clock.Now.AddMinutes(1);
+        var machine = new Replay(Tape(Initialize)) { Attach = streams => { clock.Now = clock.Now.AddSeconds(30); return streams; } };
+        var opening = Driver.Open(Start, this, machine, ct);
+        await machine.Launched.WaitAsync(ct);
+        var armed = clock.NextDue;
+        clock.Now = armed!.Value;
+        await End(await opening.WaitAsync(ct), machine, "initialize timed out");
+        Assert.Equal(due, armed);
+    }
+
+    [Fact]
     public async Task A_tree_without_streams_is_stopped_before_open_fails()
     {
         ProgramStreams? detached = null;

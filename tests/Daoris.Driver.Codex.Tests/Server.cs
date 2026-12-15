@@ -75,11 +75,11 @@ sealed partial class Server : Rows
         io = program;
         io.TakeStopSignal(() => { }); // Observe EOF on stdin even when stop arrives first.
         Interlocked.Increment(ref Launches);
-        Launched.TrySetResult();
         using var reader = input = new StreamReader(io.Input, leaveOpen: true);
         try
         {
             var init = await Request("initialize");
+            Launched.TrySetResult();
             if (!Silent)
             {
                 await Send(ReplyLine(init, new { codexHome = RejectHome ? "/other" : "/cast", platformFamily = "windows",

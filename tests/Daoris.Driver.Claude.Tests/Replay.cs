@@ -49,6 +49,7 @@ sealed class Replay : Machine
     public bool Stubborn { get; init; }
     public bool IgnoreKill { get; init; }
     public Func<ProgramStreams, ProgramStreams?> Attach { get; init; } = streams => streams;
+    public Task? HoldStart { get; init; }
     public Func<Line, Task>? Before { get; init; }
     public List<string> Stops { get; } = [];
     public string Session { get; private set; } = "";
@@ -96,7 +97,9 @@ sealed class Replay : Machine
         var started = result.Value!;
         Tree = started.Tree;
         if (InputClosed) started.Streams!.Input.Dispose();
-        return result with { Value = started with { Streams = Attach(started.Streams!) } };
+        var attached = started with { Streams = Attach(started.Streams!) };
+        if (HoldStart != null) await HoldStart.WaitAsync(Patience.Token);
+        return result with { Value = attached };
     }
 
     public override Task<int> EndedAsync(string name, CancellationToken ct)

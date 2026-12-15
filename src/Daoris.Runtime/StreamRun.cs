@@ -31,7 +31,30 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     public static async Task<IRun> StartAsync(IMachine machine, TimeProvider clock, string name, IReadOnlyList<string> args,
         string folder, IReadOnlyDictionary<string, string> env, Func<ProgramStarted, StreamRun> create, CancellationToken ct)
     {
-        var program = Value(await machine.StartAsync(name, args, folder, env, ct).ConfigureAwait(false));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1), clock);
+        using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
+        var token = opening.Token;
+        var started = new TaskCompletionSource<CallResult<ProgramStarted>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancel = token.Register(() => started.TrySetCanceled(token));
+        // Hal can renew a taken start. Race ownership of its reply, so even an uncooperative
+        // launch cannot hold the caller or leave a successful late tree without an owner.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                var result = await machine.StartAsync(name, args, folder, env, token).ConfigureAwait(false);
+                if (token.IsCancellationRequested) started.TrySetCanceled(token);
+                if (!started.TrySetResult(result) && result.Value is { } late) await End(late).ConfigureAwait(false);
+            }
+            catch (Exception e) { started.TrySetException(e); }
+        });
+        ProgramStarted program;
+        try { program = Value(await started.Task.ConfigureAwait(false)); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException("opening timed out");
+        }
         StreamRun run;
         try
         {
@@ -40,21 +63,26 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         }
         catch
         {
+            await End(program).ConfigureAwait(false);
+            throw;
+        }
+        return await run.Open(ct, deadline.Token).ConfigureAwait(false);
+
+        async Task End(ProgramStarted program)
+        {
             try
             {
                 await Bounded(clock, token => machine.KillAsync(program.Tree, token)).ConfigureAwait(false);
                 await Bounded(clock, token => machine.EndedAsync(program.Tree, token)).ConfigureAwait(false);
             }
             finally { program.Streams?.Dispose(); }
-            throw;
         }
-        return await run.Open(ct).ConfigureAwait(false);
     }
 
-    async Task<IRun> Open(CancellationToken ct)
+    async Task<IRun> Open(CancellationToken ct, CancellationToken deadline)
     {
         using var cancellation = ct.Register(() => AbortOpening(true));
-        using var deadline = clock.CreateTimer(_ => AbortOpening(false), null, TimeSpan.FromMinutes(1), Timeout.InfiniteTimeSpan);
+        using var timeout = deadline.Register(() => AbortOpening(false));
         lifetime = Serve();
         var first = await Task.WhenAny(opened.Task, lifetime).ConfigureAwait(false);
         await first.ConfigureAwait(false);
