@@ -367,25 +367,10 @@ public sealed partial class RuntimeService
             Life.FromRun sent => RunReports.Read(s, sent, policy.Retries, clock.GetUtcNow()),
             _ => item,
         };
-        var transition = input;
-        if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "limited" } end } && s.Turning)
-        {
-            s = BeforeEnd(s);
-            if (!s.Summarising && !s.Inactive && s.Result is null)
-            {
-                var steps = s.Limits.OnLimit ?? life.Given!.OnLimit;
-                var choice = await ChooseAsync(Session.Fold(s, end), life, steps, end.LimitedAt!.Value).ConfigureAwait(false);
-                transition = new Input.LimitDecided(input, choice, steps);
-            }
-        }
-        if (input is Verb.ChangeLimit change && s is { Limits.Wait: not null, Listening: true })
-        {
-            var choice = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow()).ConfigureAwait(false);
-            transition = new Input.LimitDecided(change, choice, change.Steps);
-        }
+        var (before, transition) = await LimitInputAsync(s, life, input).ConfigureAwait(false);
         var step = transition is null ? Machine.Nothing :
-            Machine.On(s, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
-        await ApplyAsync(s, life, step, input, item as Read).ConfigureAwait(false);
+            Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
+        await ApplyAsync(before, life, step, input, item as Read).ConfigureAwait(false);
     }
 
     async Task CarryAsync(string id, Life life, Do action)
