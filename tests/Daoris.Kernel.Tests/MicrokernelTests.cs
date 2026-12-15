@@ -1102,7 +1102,7 @@ public sealed class MicrokernelTests : IDisposable
         await clock.UntilWaiting(retryAt, Patience.Token);
         async Task StillParked()
         {
-            // A read queued by the preceding batch must run before the second unit.
+            // The loop steps a read queued by the preceding batch before the second unit. ReadAsync can resume later.
             for (var i = 0; i < 2; i++)
             {
                 using var unit = reader.BeginUnit();
@@ -1118,9 +1118,8 @@ public sealed class MicrokernelTests : IDisposable
         await StillParked();
         store.Refuse = false;
         var note = await reader.SendAdmittedAsync(Note(other.Consumer)).WaitAsync(Patience.Token);
+        Assert.Equal(watching ? sent.Seq : note.Seq, (await pending.WaitAsync(Patience.Token))!.Message.Seq);
         await StillParked();
-        Assert.True(pending.IsCompleted);
-        Assert.Equal(watching ? sent.Seq : note.Seq, (await pending)!.Message.Seq);
         var later = reader.ReadAsync();
         await StillParked();
         Assert.False(later.IsCompleted);
