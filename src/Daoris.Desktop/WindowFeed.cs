@@ -25,7 +25,7 @@ sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], Pe
     {
         var held = new List<WindowAsk>();
         var available = window.Asks.WaitToReadAsync(token).AsTask();
-        var (_, receipts, changes) = window.Permissions(held);
+        var (cards, receipts, changes) = window.Permissions(held);
         if (receipts.Length > 0) replace([], receipts);
         while (!token.IsCancellationRequested)
         {
@@ -36,13 +36,15 @@ sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], Pe
                 while (window.Asks.TryRead(out var card)) held.Add(card);
                 available = window.Asks.WaitToReadAsync(token).AsTask();
             }
-            var removed = held.RemoveAll(c => c.Closed.IsCompleted);
-            var onlyEndings = signal == changes && removed == 0;
+            held.RemoveAll(c => c.Closed.IsCompleted);
             var next = window.Permissions(held);
             changes = next.Changed;
-            if (onlyEndings && receipts.SequenceEqual(next.Receipts)) continue;
+            // The queue may also have taken an ordinary question. A take
+            // or a close alone does not require a new status revision.
+            if (cards.SequenceEqual(next.Cards) && receipts.SequenceEqual(next.Receipts)) continue;
+            cards = next.Cards;
             receipts = next.Receipts;
-            if (!token.IsCancellationRequested) replace(next.Cards, receipts);
+            if (!token.IsCancellationRequested) replace(cards, receipts);
         }
     }
 

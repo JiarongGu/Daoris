@@ -169,6 +169,8 @@ public sealed class DesktopTests : IDisposable
         Assert.NotEqual(notice.GetProperty("revision").GetInt64(), sent.Last().GetProperty("restart").GetProperty("revision").GetInt64());
         var previous = sent.Last().GetProperty("restart").GetProperty("previous");
         Assert.Equal(detail, Assert.Single(previous.EnumerateArray()).GetProperty("text").GetString());
+        for (int i = 0; i < 40; i++) module.Report(loss, default);
+        Assert.True(sent.Last().GetProperty("restart").GetProperty("previous").GetArrayLength() < 40);
     }
 
     [Fact]

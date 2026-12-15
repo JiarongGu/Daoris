@@ -297,7 +297,8 @@ for the patrolling agents to come.
   runs over rules in memory, indexed by kind; the kind is matched once against each group's kinds, and each group that
   reads it is woken once. A message is one row, however many groups read it.
 - **A take** writes the take and any group cursor. Direct non-requests are taken and acknowledged in memory.
-  The first take of a request records `started` if work
+  Each ending has a record-wide id in commit order. This also orders requests that ended
+  without an answer message. The first take of a request records `started` if work
   starts at take, otherwise `taken`. A group that starts at take also records `started` when it joins
   only unstarted takes. A separate start updates its receipt's row and records `started` for a request.
   **An acknowledgement** removes the take, including a direct request's take whose group is null.

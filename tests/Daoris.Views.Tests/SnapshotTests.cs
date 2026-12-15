@@ -24,35 +24,84 @@ public sealed class SnapshotTests
         Assert.Equal(["session/s"], home.Children);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_shared_queue_kind_and_an_unreadable_body_do_not_make_permission_cards(bool pending)
+    {
+        using var store = new SqliteStore(":memory:");
+        var batch = Cards(pending ? 5 : 13);
+        batch.Messages[2] = batch.Messages[2] with { From = 7 };
+        batch.Messages[3] = batch.Messages[3] with { Message = batch.Messages[3].Message with { Body = "ordinary" } };
+        batch.Messages[4] = batch.Messages[4] with { Message = batch.Messages[4].Message with { Re = 1 } };
+        foreach (var (i, record) in batch.Messages.Index().Skip(6).ToArray())
+            batch.Messages[i] = record with { Message = record.Message with { Body = """{"session":"s","doors":42}""" } };
+        var end = batch.Closed[7];
+        if (pending) batch.Closed.Remove(7);
+        store.Commit(batch);
+        var receipts = new PermissionReceipts(store.History);
+        Assert.Equal(6, Assert.Single(receipts.Read()).Card.Seq);
+        if (pending) store.Commit(new Changes { Closed = { [7] = end } });
+        Assert.False(receipts.Changed.IsCompleted);
+    }
+
+    static Changes Cards(int count)
+    {
+        var batch = new Changes();
+        batch.Consumers.Add(new(2, null, Attrs.None.With(Services.Attr, Services.Config), default));
+        batch.Messages.Add(new(1, 7, default, new("publish", "work") { Body = "held" }));
+        batch.Messages.Add(new(2, null, default, new(Kinds.Ask, "work") { Request = true, Re = 1 }));
+        for (int i = 3; i < count + 3; ++i)
+        {
+            batch.Messages.Add(new(i, 2, default, new(ConfigurationService.Ask, "work") { Re = 2, Request = true,
+                Body = """{"session":"s","kind":"publish","subject":"work","doors":["post"],"refuse":"no","always":{"machine":"yes"}}""" }));
+            batch.Decisions.Add(new(i, default, "allowed", []));
+            batch.Closed.Add(i, new(i, null, Kinds.Interrupted, null, null));
+        }
+        return batch;
+    }
+
+    [Fact]
+    public void The_card_only_names_answers_in_the_ask()
+    {
+        using var store = new SqliteStore(":memory:");
+        var batch = Cards(1);
+        batch.Closed.Clear();
+        store.Commit(batch);
+        var book = new PermissionReceipts(store.History);
+        book.Read();
+        var choices = Assert.Single(book.Live([new(batch.Messages.Last(), 2, new TaskCompletionSource().Task)])).Choices;
+        Assert.Equal(["refuse", "always"], choices.Select(c => c.Key));
+        Assert.Equal("machine", choices.Last().Args!["scope"]);
+    }
+
     [Fact]
     public void A_receipt_waits_for_the_gate_and_a_late_acknowledgement_cannot_replace_the_reduction()
     {
         using var store = new SqliteStore(":memory:");
-        var book = new PermissionReceipts(store);
-        var first = new Changes();
-        first.Messages.Add(new(1, 7, default, new("publish", "work") { Body = "held" }));
-        first.Messages.Add(new(2, null, default, new(Kinds.Ask, "work") { Re = 1 }));
-        first.Messages.Add(new(3, 2, default, new(ConfigurationService.Ask, "work") { Re = 2,
-            Body = """{"session":"s","kind":"publish","subject":"work","doors":["post"],"always":{"machine":"yes"}}""" }));
-        var requested = new Stored(4, 3, default, new(ConfigurationService.Answer, "window")
-            { Re = 3, Attrs = Attrs.None.With("answer", "always").With("scope", "machine") });
+        var book = new PermissionReceipts(store.History);
+        var first = Cards(2);
+        var requested = new Stored(5, 3, default, new(ConfigurationService.Answer, "window")
+            { Re = 4, Attrs = Attrs.None.With("answer", "always").With("scope", "machine") });
         first.Messages.Add(requested);
-        first.Decisions.Add(new(3, default, "allowed", []));
-        first.Closed.Add(3, new(3, requested, null, null, null));
+        first.Closed[4] = new(4, requested, null, null, null);
         store.Commit(first);
-        Assert.Equal("views.pending", Assert.Single(book.Read()).Outcome.Key);
+        var pending = book.Read().First();
+        Assert.Equal("views.pending", pending.Outcome.Key);
+        Assert.Equal(pending, book.Read().First());
         var changed = book.Changed;
         var second = new Changes();
-        var final = new Stored(5, 2, default, new(ConfigurationService.Answer, "work")
+        var final = new Stored(6, 2, default, new(ConfigurationService.Answer, "work")
             { Re = 2, Text = "edited", Attrs = Attrs.None.With("answer", "once") });
         second.Messages.Add(final);
         second.Closed.Add(2, new(2, final, null, null, null));
-        second.Messages.Add(requested with { Seq = 6 });
-        second.Decisions.Add(new(6, default, "late", []));
+        second.Messages.Add(requested with { Seq = 7 });
+        second.Decisions.Add(new(7, default, "late", []));
         store.Commit(second);
         Assert.True(changed.IsCompleted);
-        var receipt = Assert.Single(book.Read());
-        Assert.Equal(("once", "edited", 6L, "held"), (receipt.Outcome.Key, receipt.Text, receipt.Late, receipt.Card.Input));
+        var receipt = book.Read().First();
+        Assert.Equal(("once", "edited", 7L, "held"), (receipt.Outcome.Key, receipt.Text, receipt.Late, receipt.Card.Input));
+        Assert.Equal(Kinds.Interrupted, book.Read().Last().Word);
     }
 
     [Fact]

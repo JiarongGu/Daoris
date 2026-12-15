@@ -87,32 +87,27 @@ public interface IStore : IDisposable
     void Commit(Changes changes);
     Sent? Find(string key);
     Answer? Ending(long seq);
-    /// <summary>Record evidence outside broadcast order. Capture the signal before reading.
-    /// An ending or late answer committed during the read will signal another pass.</summary>
-    Task EndingsChanged { get; }
-    IReadOnlyList<Stored> Decided(string kind, string outcome, long after);
+    IRequestHistory History { get; }
     Stored? Get(long seq);
 }
 
 /// <summary>The record on SQLite (design 52): one database, WAL, every commit synced; messages and decisions append-only (triggers refuse a change), the kernel's
 /// state in tables beside them changed only in the transaction of the message that changes it. One connection, its use serialised, holding the database
 /// exclusively: one record has one kernel. `:memory:` for a test, a file in the home else.</summary>
-public sealed class SqliteStore : IStore
+public sealed partial class SqliteStore : IStore
 {
     public bool IsTransient(Exception failure) => failure is IOException or TimeoutException
         or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
 
-    const int Version = 1;
+    const int Version = 2;
     readonly SqliteConnection db;
     readonly Lock use = new();
-    TaskCompletionSource? endings;
-    public Task EndingsChanged
-    {
-        get { lock (use) return (endings ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task; }
-    }
+    readonly HistoryReader history;
+    public IRequestHistory History => history;
 
     public SqliteStore(string path)
     {
+        history = new(this);
         db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false, DefaultTimeout = 1 }.ToString());
         try
         {
@@ -146,6 +141,7 @@ public sealed class SqliteStore : IStore
         CREATE INDEX IF NOT EXISTS messages_subject ON messages(subject, seq);
         CREATE INDEX IF NOT EXISTS messages_sender ON messages(sender, seq);
         CREATE INDEX IF NOT EXISTS messages_kind ON messages(kind, seq);
+        CREATE INDEX IF NOT EXISTS messages_re ON messages(re, seq) WHERE re IS NOT NULL;
         CREATE INDEX IF NOT EXISTS messages_at ON messages(at);
         CREATE INDEX IF NOT EXISTS decisions_seq ON decisions(seq);
         CREATE UNIQUE INDEX IF NOT EXISTS decisions_pos ON decisions(pos) WHERE pos IS NOT NULL;
@@ -158,7 +154,7 @@ public sealed class SqliteStore : IStore
           lim INTEGER NOT NULL, lease INTEGER NOT NULL, start_at_commit INTEGER NOT NULL, cursor INTEGER);
         CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
           deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS endings (seq INTEGER PRIMARY KEY, reply INTEGER, word TEXT, reason TEXT, made INTEGER,
+        CREATE TABLE IF NOT EXISTS endings (id INTEGER PRIMARY KEY, seq INTEGER NOT NULL UNIQUE, reply INTEGER, word TEXT, reason TEXT, made INTEGER,
           CHECK ((reply IS NULL) <> (word IS NULL)));
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
           taker INTEGER NOT NULL, until INTEGER NOT NULL, started INTEGER NOT NULL);
@@ -261,11 +257,7 @@ public sealed class SqliteStore : IStore
                 else Exec(tx, "INSERT OR REPLACE INTO given_back(grp, pos, seq, attempts, retry) VALUES ($grp,$pos,$seq,$attempts,$retry)",
                     ("$grp", group), ("$pos", pos), ("$seq", row.Seq), ("$attempts", row.Attempts), ("$retry", Ms(row.NextAt)));
             tx.Commit();
-            if (endings is not null && (c.Closed.Count != 0 || c.Decisions.Any(d => d.Outcome == "late")))
-            {
-                endings.TrySetResult();
-                endings = null;
-            }
+            history.Committed(c);
         }
     }
 

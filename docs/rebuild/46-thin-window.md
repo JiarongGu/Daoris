@@ -47,7 +47,7 @@ by detach gets *the window is quitting* or *the window is restarting*. A committ
 If the initial snapshot fails, `Open` throws the original failure. A restart discovered
 during drain still says restarting. An explicit quit prevents another open. A loss
 discovered then goes to the native caller with its cause. A running page receives
-restart notices. Dismissing one follows its revision across streams. A terminal
+the latest eight restart notices. Dismissing one follows its revision across streams. A terminal
 host fault closes the form and reaches one native
 dialog after the listener drains, even if the listener was cancelled.
 Keep Hal reporting exits and the window joined and renewing
@@ -231,20 +231,27 @@ A stale press cannot answer a replacement. Replay supplies evidence alone.
 Follow `Re` from the card to the gate ask and from there to the held input. Show the deadline,
 doors and offered choices. `WindowAsks.AnswerAsync` follows [configuration's answer contract](39-configuration.md#asks-and-always).
 
-For the receipt, Views reads `IStore.Ending(gateAskSeq)` using the card's `Re`. Until that ending
-exists the result is pending. Show the kernel's `Word` if there was no reply. Otherwise
+For the receipt, Views reads the card's own ending first. A kernel word ends that card
+even if a replacement eventually answers the same gate ask. Only an answered card
+waits for the linked gate ending. Show the kernel's `Word` if there was no reply. Otherwise
 `Reply.Message.Text` carries the explanation when an edit reduced Always to Once. The gate
 reply has no broadcast position, so the watch alone cannot supply that sentence.
 
 If an acknowledgement reaches the kernel on a held receipt after its request ended, the kernel
 records a [`late` decision](40-bus.md#requests-answers-and-notices) against the answer's sequence.
 The original ending stands. [PermissionReceipts](../../src/Daoris.Views/PermissionReceipts.cs)
-reads admitted cards and late answers by kind and decision, following the two links
-with `Get`. The configuration card names the session from the level asked, since the
-act can have a different subject. The host takes the store's ending signal before
-reading, then checks outstanding endings on each signal. Closing drains these reads
+uses the read-only request history. An admitted broadcast request must come from the
+configuration charter member of its run and link to a kernel gate ask and its held act.
+An ordinary question of the same kind or an unreadable card supplies no row.
+The configuration card names the session from the level asked, since the act can have
+a different subject. Keep pending cards and the latest eight resolutions per session.
+The store ranks ending ids before Views reads the details. If a body is unreadable,
+Views refills its place from older resolutions. The read arms a signal for
+the outstanding endings and late answers on those links. Closing drains these reads
 under the same lock as opening a place. Receipts travel with the
-live cards in `STATUS`. Replay supplies no buttons for a receipt.
+live cards in `STATUS`. Replay supplies no buttons for a receipt. The ending order
+changes the record shape. Purge earlier stores before use. Older builds over a purged
+store are unsupported.
 
 ## What appears where
 

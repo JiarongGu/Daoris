@@ -103,8 +103,7 @@ public sealed class LifetimeTests : IAsyncLifetime
             return rows;
         }
         public Stored? Get(long seq) => store.Get(seq);
-        public Task EndingsChanged => store.EndingsChanged;
-        public IReadOnlyList<Stored> Decided(string kind, string outcome, long after) => store.Decided(kind, outcome, after);
+        public IRequestHistory History => store.History;
         public void Dispose() { store.Dispose(); Assert.Equal(0, test.programs.Alive); }
     }
 
@@ -352,18 +351,6 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
-    public void The_card_only_names_answers_in_the_ask()
-    {
-        var ask = new Message(ConfigurationService.Ask, "7")
-        {
-            Body = """{"kind":"publish","subject":"7","doors":[],"refuse":"no","always":{"garden":"yes"}}""",
-        };
-        var card = Views.PermissionReceipts.Describe(new(new(1, null, default, ask), 2, Task.CompletedTask));
-        Assert.Equal(["refuse", "always"], card.Choices.Select(c => c.Key));
-        Assert.Equal("garden", card.Choices.Last().Args!["scope"]);
-    }
-
-    [Fact]
     public async Task A_started_question_survives_quit_during_replay_and_again_with_its_permission_card_showing()
     {
         var window = await Open();
@@ -420,8 +407,13 @@ public sealed class LifetimeTests : IAsyncLifetime
         var result = await again.CallAsync(question).WaitAsync(bound.Token);
         Assert.Equal((original.Seq, "checked"), (result.Seq, result.Reply?.Message.Body));
         await Quit();
+        string? word;
+        using (var record = new SqliteStore(Path.Combine(home.Folder, "record.db")))
+            word = record.Ending(old.Message.Seq)!.Word;
         var reopened = await Open();
-        var receipt = reopened.Permissions([]).Receipts.Single(r => r.Card.Seq == card.Message.Seq);
+        var receipts = reopened.Permissions([]).Receipts;
+        Assert.Equal(word, receipts.Single(r => r.Card.Seq == old.Message.Seq).Word);
+        var receipt = receipts.Single(r => r.Card.Seq == card.Message.Seq);
         Assert.Equal(("once", id), (receipt.Outcome.Key, receipt.Card.Session));
         Assert.NotNull(receipt.Card.Input);
     }

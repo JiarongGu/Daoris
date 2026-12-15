@@ -1562,8 +1562,7 @@ public sealed class MicrokernelTests : IDisposable
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public Sent? Find(string key) => Found ?? inner.Find(key);
         public Answer? Ending(long seq) => inner.Ending(seq);
-        public Task EndingsChanged => inner.EndingsChanged;
-        public IReadOnlyList<Stored> Decided(string kind, string outcome, long after) => inner.Decided(kind, outcome, after);
+        public IRequestHistory History => inner.History;
         public Action<long, long>? Scanned { get; set; }
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
         {

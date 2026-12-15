@@ -106,9 +106,11 @@ sealed class ViewsModule
         lock (gate)
         {
             // STATUS replaces the whole picture. Two losses can precede even
-            // one page render. Keep earlier notices flat across stream changes.
-            var previous = status.Restart is { } prior
-                ? new List<RestartNotice>(prior.Previous ?? []) { prior with { Previous = null } } : null;
+            // one page render. Keep the latest eight notices across streams.
+            const int history = 7;
+            RestartNotice[]? previous = status.Restart is { } prior
+                ? [.. (prior.Previous ?? []).TakeLast(history - 1), prior with { Previous = null }]
+                : null;
             Publish(status with { Restart = new(status.Revision + 1, Describe(failure), previous), Asks = [], Ready = false });
         }
     }

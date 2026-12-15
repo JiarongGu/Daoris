@@ -6,6 +6,32 @@ namespace Daoris.Kernel.Tests;
 public sealed class StoreTests
 {
     [Fact]
+    public void A_linked_tail_follows_endings_per_subject_and_only_wakes_for_its_requests()
+    {
+        using var store = new SqliteStore(":memory:");
+        var publisher = Attrs.None.With("member", "reader");
+        var selection = new RequestSelection(publisher, "ask@1", "answer@1", "$.group", Tail: 2);
+        var batch = new Changes();
+        batch.Consumers.Add(new(2, null, publisher, default));
+        batch.Messages.Add(new(1, 7, default, new("publish", "work")));
+        batch.Messages.Add(new(2, null, default, new(Kinds.Ask, "work") { Request = true, Re = 1 }));
+        for (int i = 3; i < 9; ++i)
+        {
+            batch.Messages.Add(new(i, 2, default, new("ask@1", "work") { Re = 2, Request = true,
+                Body = i == 4 ? """{"group":"other"}""" : "{}" }));
+            batch.Decisions.Add(new(i, default, "allowed", []));
+            if (i > 3 && i < 8) batch.Closed.Add(i, new(i, null, Kinds.Interrupted, null, null));
+        }
+        store.Commit(batch);
+        var (_, signal) = store.History.Read(selection);
+        store.Commit(new Changes { Closed = { [9] = new(9, null, Kinds.Ended, null, null) } });
+        Assert.False(signal.IsCompleted);
+        store.Commit(new Changes { Closed = { [3] = new(3, null, Kinds.Interrupted, null, null) } });
+        Assert.True(signal.IsCompleted);
+        Assert.Equal([3L, 7, 4, 8], store.History.Read(selection).Links.Select(l => l.Seq));
+    }
+
+    [Fact]
     public void What_the_core_changed_reads_back_as_the_same_state()
     {
         var b = new Bench();

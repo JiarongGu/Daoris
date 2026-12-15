@@ -54,7 +54,7 @@ public sealed class HostWindow
         this.window = window;
         this.asks = asks;
         views = new(store.Ending);
-        receipts = new(store);
+        receipts = new(store.History);
         this.place = place;
         this.clock = clock;
         this.lease = lease;
@@ -75,16 +75,15 @@ public sealed class HostWindow
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
 
-    /// <summary>Take the signal before reading the linked records. A queued paint
+    /// <summary>The history read arms its signal under the record lock. A queued paint
     /// can outlive its stream, so enter the same gate as Open and the close drain.</summary>
     public (Permission[] Cards, PermissionReceipt[] Receipts, Task Changed) Permissions(IEnumerable<WindowAsk> held)
     {
         lock (gate)
         {
             Closing.ThrowIfCancellationRequested();
-            var changed = receipts.Changed;
-            var live = held.Where(c => !c.Closed.IsCompleted).Select(receipts.Live).OrderBy(c => c.Deadline);
-            return ([.. live], receipts.Read(), changed);
+            var resolved = receipts.Read();
+            return (receipts.Live(held), resolved, receipts.Changed);
         }
     }
 
