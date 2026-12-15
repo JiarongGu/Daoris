@@ -27,8 +27,9 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
 
 1. Send `initialize` with `clientInfo` and `capabilities.experimentalApi: true`. After the
    reply notify `initialized`.
-2. Check `config/read` with `includeLayers: true`. Check effective exec-policy rules separately.
-   The reply omits `rules/*.rules`.
+2. Check `config/read` with `includeLayers: true`. The reply omits exec-policy rules, so
+   inspect them separately in every enabled layer, including `$CODEX_HOME/rules/*.rules`
+   and the worked folder's `.codex/rules/*.rules`. Refuse launch on any effective allow rule.
 3. Send `thread/start` or `thread/resume`. Check the effective policy, the thread's
    `instructionSources` and MCP startup. Refuse a home whose behaviour Daoris cannot control.
    Never rewrite the provider's files. Report `Ready` only after the thread reply and these
