@@ -114,7 +114,7 @@ the record in order, then the rows with a fresh replay at `CaughtUp`, before the
 runtime can write recovery facts. Both use the kernel, in-memory SQLite and the fake clock.
 
 Each row carries its id, kind, version, words, state, wait, times, offered acts, evidence and
-ordered child ids. Generate the page's TypeScript from these .NET records. Translate catalogue
+ordered child ids. Translate catalogue
 keys and arguments for chrome, refusals and receipts in English and Chinese. Keep authored text
 as written. The page owns focus, drafts, scrolling and disclosure. The layers below judge acts.
 
@@ -126,6 +126,22 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 | Conversation | Entries, questions, answers and offers taken or deferred. Completed text replaces fragments. Interrupted work stays partial. Expanding `session.context` shows the current model window. Compaction leaves the conversation intact |
 | Act | Intent and outcome or cut-off by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A seen act offers no approval |
 | Limit | [Account readings, wait and move](44-limits.md#moving-and-measuring), including the reason and destination |
+
+## The page contract
+
+[`Daoris.Views.Generator`](../../src/Daoris.Views.Generator/TypeGenerator.cs) writes
+[`gen/views.ts`](../../src/Daoris.Page/src/gen/views.ts) directly from the
+[Views messages](../../src/Daoris.Views/Messages.cs). It follows `OpenRequest`, `SnapshotMsg`,
+`ChangeMsg`, `PressRequest` and `PressReply` through every row, removal, refusal and nested
+observation. It uses `Messages.Json` for field names, omissions and enum spellings. Use the
+same options at the IPC boundary. A refusal carries catalogue words and any authored text
+separately. Only the verb-specific payload is opaque.
+
+Run `dotnet run --project src/Daoris.Views.Generator -- --write` after changing a record.
+Commit the result. `--check` and the [contract tests](../../tests/Daoris.Views.Generator.Tests/ContractTests.cs)
+compare the bytes without writing them. Neither needs a desktop build. The old page's
+ignored `gen/contract.ts` and `gen/catalogue.ts` belong to the previous shell. Slice 5
+connects the page to `gen/views.ts` and the page's own catalogues.
 
 ## Presses
 
@@ -199,8 +215,7 @@ Views keeps the flat snapshot and versioned change envelopes. The page owns the
 [English](../../src/Daoris.Page/locales/en.json) and [Chinese](../../src/Daoris.Page/locales/zh-Hans.json)
 catalogues, including the exit wait shared by the session and run rows.
 The rebuilt unit has no IPC dependency, actor checks, workflow rows or subscriptions
-to the old units. Keep Host's home and lifetime wiring, Page's subscriptions and Desktop's
-shell and type generation as those units enter the rebuild.
+to the old units. The desktop shell and page subscriptions follow the in-process host.
 
 ## Slices to first use
 
@@ -214,7 +229,8 @@ shell and type generation as those units enter the rebuild.
    Older builds over a purged store are unsupported.
 4. Host now composes the services in process and shuts them down on quit or runtime loss.
    Its Windows factory takes the drivers, policy, leases and retry span from the desktop.
-   The desktop shell, activation and provider registration follow in later slices.
+   The generator supplies the [page contract](#the-page-contract). The desktop shell,
+   activation and provider registration follow in later slices.
 5. Read-only desktop with Home, list and transcript.
 6. Composer, session controls, permission receipts and limit card. Exercise reset races with
    the scripted runtime and fake clock.

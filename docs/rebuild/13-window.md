@@ -1,5 +1,8 @@
 # Wave 4b: the window (D7)
 
+This note records the previous desktop. [Note 46](46-thin-window.md) describes the rebuilt
+Views, Host and page contract. The desktop and React surface here are outside the solution.
+
 Purpose: root sees and answers everything the product puts to them, in one window that judges nothing. C# drives: every
 state, wait, deadline and allowed act comes from the rows; the page only draws them and sends presses. Three units:
 **Views** (`src/Daoris.Views`, .NET; 2,000 / 1,400), **Desktop** (`src/Daoris.Desktop`, the Shenora app; 1,500 / 1,000, its
@@ -64,9 +67,9 @@ The desktop starts the host's runtime and registers Views as its IPC module; Vie
 Working and Waiting, and Finished since you left: Done, Failed and Stopped newer than the seen mark; all chosen from the conversations, below); the page draws a wait as a line with the decision card inside it; pressing
 yes or no on a question answers it as root.
 
-The desktop's build runs the type generator (`gen/contract.ts`, `gen/catalogue.ts`: each language a record of every key, the units' `Words.json`
-and the page's `locales/` merged), then the page's type check and its Vite build (a contract that moved, or a key one language lacks, fails the
-build here), and lays the page beside the app in `page/`. Home is a root row `place/home` whose children are the region rows (slice 2); `Press`
+The previous desktop generated `gen/contract.ts` and `gen/catalogue.ts` before type checking and building the page.
+The [Views generator](46-thin-window.md#the-page-contract) replaces that build step for the thin window.
+Home is a root row `place/home` whose children are the region rows (slice 2); `Press`
 carries the version shown and a unit refuses a row that moved (`work.refused.version`). `OPEN` is answered by a snapshot each time, which is also
 how a gap is answered; a change that arrives before the snapshot it follows is kept and applied after it. An act marked irreversible takes a held
 press. The Shenora packages are the published ones (`ShenoraVersion` in `src/Rebuild.props`, `@shenora/react` in the page's `package.json`).

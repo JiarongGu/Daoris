@@ -9,8 +9,7 @@ using Shenora.Core.Shell;
 using Shenora.Core.WebView;
 using Shenora.Windows;
 
-/// <summary>Root's desktop: a Shenora app that runs the host's composition in process and shows the page. `gen-types <src folder>` writes the page's
-/// contract (the build runs it) and ends.</summary>
+/// <summary>The previous desktop shell, outside the rebuild until the read-only window.</summary>
 static class Program
 {
     /// <summary>Root's *Open folder*: the folder in the machine's file manager. The host reads the path from its own records; no row or press names one.</summary>
@@ -29,11 +28,6 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        if (args is ["gen-types", var src])
-        {
-            TypeGenerator.Write(src);
-            return 0;
-        }
         HostRuntime? host = null;   // started after Shenora's single-instance gate: a second launch never takes the home
         var builder = ShenoraApplication.CreateBuilder(new ShenoraApplicationOptions { Args = args, ApplicationName = "Daoris" });
         // Off the window's thread both ways: the runtime's tasks must not run their continuations on a thread that waits for them.

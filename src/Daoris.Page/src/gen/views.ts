@@ -1,0 +1,381 @@
+// Generated from Daoris.Views by Daoris.Views.Generator. Do not edit.
+
+export interface OpenRequest {
+  place: string;
+  tail?: number;
+}
+
+export interface SnapshotMsg {
+  place: string;
+  rows: Row[];
+  seq: number;
+}
+
+export interface ChangeMsg {
+  remove: Gone[];
+  seq: number;
+  upsert: Row[];
+}
+
+export interface PressRequest {
+  operationId: string;
+  payload?: unknown;
+  row: string;
+  verb: string;
+  version: number;
+}
+
+export interface PressReply {
+  refusal?: Refusal;
+  row?: Row;
+}
+
+export interface Row {
+  acts: string[];
+  at: string;
+  children: string[];
+  detail?: Words;
+  evidence: Evidence;
+  folder?: string;
+  id: string;
+  kind: string;
+  latest?: string;
+  since: string;
+  state?: string;
+  text?: string;
+  until?: string;
+  version: number;
+  wait?: Words;
+  words: Words;
+}
+
+export interface Gone {
+  id: string;
+  version: number;
+}
+
+export interface Refusal {
+  text?: string;
+  words: Words;
+}
+
+export interface Words {
+  args?: Record<string, string>;
+  key: string;
+}
+
+export interface Evidence {
+  answer?: Answered;
+  attempt?: Opened;
+  attemptNumber?: number;
+  child?: string;
+  close?: Closed;
+  compaction?: Compacted;
+  diagnostic?: Malformed;
+  end?: TurnEnded;
+  entry?: Entry;
+  exit?: RunClosed;
+  fill?: Filled;
+  givenHash?: string;
+  hit?: Limited;
+  intent?: ActIntended;
+  intentSeq?: number;
+  launches?: string[];
+  move?: Moved;
+  offeredTo?: number;
+  opening?: RunOpened;
+  policy?: LimitChanged;
+  profileHash?: string;
+  question?: number;
+  ran?: Ran;
+  re?: number;
+  reading?: AccountUsed;
+  request?: Requested;
+  requested?: Cast;
+  run?: number;
+  sent?: QuestionSent;
+  seq: number;
+  trim?: Trimmed;
+  turn?: TurnStarted;
+  usage?: Usage;
+  waiting?: Waiting;
+  why?: string;
+  work?: WorkItem;
+}
+
+export interface Answered {
+  end: string;
+  input: Entry;
+  question: number;
+  session: string;
+}
+
+export interface Opened {
+  asked?: Cast;
+  attempt: number;
+  consumer: number;
+  helperHashes?: AttemptHashes;
+  place: Place;
+  role: string;
+  serves: boolean;
+  session: string;
+}
+
+export interface Closed {
+  failed?: string;
+  result?: string;
+  session: string;
+}
+
+export interface Compacted {
+  run: number;
+  session: string;
+  turn: number;
+}
+
+export interface Malformed {
+  raw: string;
+  run: number;
+  session: string;
+  turn: number;
+}
+
+export interface TurnEnded {
+  detail?: string;
+  interruptedBy?: InterruptSource;
+  limitedAt?: string;
+  questionEnded?: boolean;
+  ran?: Ran;
+  reason: string;
+  run: number;
+  session: string;
+  turn: number;
+}
+
+export interface Entry {
+  act?: ActId;
+  call?: Call;
+  kept?: string;
+  kind: string;
+  n: number;
+  notKept?: string;
+  pinned: boolean;
+  reference?: number;
+  text: string;
+  tokens?: number;
+}
+
+export interface RunClosed {
+  cause: RunCause;
+  exit?: number;
+  lastLines?: string[];
+  reason: string;
+  run: number;
+  session: string;
+}
+
+export interface Filled {
+  live: Fill;
+  run: number;
+  session: string;
+}
+
+export interface Limited {
+  account?: string;
+  resets?: string;
+  run: number;
+  session: string;
+}
+
+export interface ActIntended {
+  act: ActId;
+  caught: Catch;
+  class: ActClass;
+  door?: string;
+  input: string;
+  session: string;
+}
+
+export interface Moved {
+  except: string[];
+  from: Cast;
+  pinned: boolean;
+  session: string;
+  to: Cast;
+  why: LimitStep;
+}
+
+export interface RunOpened {
+  cast: Cast;
+  fill: number;
+  how: Opening;
+  limit: number;
+  mark?: string;
+  next?: number;
+  pinned: boolean;
+  provider: string;
+  run: number;
+  seeded: boolean;
+  seeding: Seeding;
+  sent: EntrySpan[];
+  session: string;
+  summary?: Pressure;
+  tree?: string;
+  window: EntrySpan[];
+}
+
+export interface LimitChanged {
+  onLimit: LimitStep[];
+  session: string;
+}
+
+export interface Ran {
+  account?: string;
+  effort?: string;
+  model?: string;
+  provider: string;
+}
+
+export interface AccountUsed {
+  account?: string;
+  quota: Quota;
+  run: number;
+  session: string;
+}
+
+export interface Requested {
+  asked?: Cast;
+  brief: string;
+  folder: string;
+  onLimit?: LimitStep[];
+  parent?: Parent;
+  place: Place;
+  role: string;
+  session: string;
+}
+
+export interface Cast {
+  account?: string;
+  effort?: string;
+  model?: string;
+  provider?: string;
+}
+
+export interface QuestionSent {
+  key: string;
+  question: number;
+  session: string;
+}
+
+export interface Trimmed {
+  cast?: Cast;
+  dropped: EntrySpan[];
+  failed?: string;
+  head?: number;
+  ran?: Ran;
+  run?: number;
+  session: string;
+  step: string;
+  turn: number;
+  why: Pressure;
+}
+
+export interface TurnStarted {
+  input: number;
+  run: number;
+  session: string;
+  turn: number;
+}
+
+export interface Usage {
+  input: number;
+  output: number;
+}
+
+export interface Waiting {
+  account?: string;
+  attempt: number;
+  next: string;
+  onReset?: Moved;
+  probe: boolean;
+  reason: string;
+  session: string;
+  until?: string;
+}
+
+export interface WorkItem {
+  group?: string;
+  seq: number;
+}
+
+export interface AttemptHashes {
+  givenHash: string;
+  profileHash: string;
+}
+
+export interface Place {
+  names: string[];
+  repository?: string;
+  room?: string;
+  workspace?: string;
+}
+
+export type InterruptSource = "person" | "withdrawal";
+
+export interface ActId {
+  id: string;
+  run: number;
+  turn: number;
+}
+
+export interface Call {
+  class: ActClass;
+  door?: string;
+  end?: ActEnd;
+  input: string;
+}
+
+export type RunCause = "death" | "lost" | "runtime";
+
+export interface Fill {
+  tokens: number;
+  window: number;
+}
+
+export type Catch = "decided" | "seen" | "unseen";
+
+export type ActClass = "read" | "write" | "run" | "fetch" | "door" | "helper" | "other";
+
+export type LimitStep = "account" | "agent" | "wait" | "stop";
+
+export type Opening = "cold" | "warm" | "refused";
+
+export type Seeding = "native" | "plain";
+
+export interface EntrySpan {
+  first: number;
+  last: number;
+  replacement?: number;
+}
+
+export interface Pressure {
+  fill: number;
+  live?: number;
+  next: number;
+  threshold: number;
+}
+
+export interface Quota {
+  overage?: string;
+  resets?: string;
+  status: string;
+  utilization?: number;
+  window?: string;
+}
+
+export interface Parent {
+  act: ActId;
+  session: string;
+}
+
+export type ActEnd = "done" | "refused";
