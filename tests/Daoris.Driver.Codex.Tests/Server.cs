@@ -10,7 +10,7 @@ using Xunit;
 namespace Daoris.Driver.Codex.Tests;
 
 // The provider side of the pipes. The same program runs on the driver's machine and behind the Hal service.
-sealed class Server : Rows
+sealed partial class Server : Rows
 {
     public static IDriver Driver(TimeProvider clock) => new CodexDriver([new("requested", 200_000)], clock);
     public readonly MemoryFiles Files = new();
