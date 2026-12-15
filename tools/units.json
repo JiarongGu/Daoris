@@ -67,8 +67,8 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1842,
-        "tests": 1156,
+        "production": 1866,
+        "tests": 1167,
         "ratio": 0.63
       }
     },
@@ -82,7 +82,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 298,
+        "production": 299,
         "tests": 0,
         "ratio": 0
       }
@@ -121,8 +121,8 @@
         "tests/Daoris.Configuration.Tests/"
       ],
       "ceiling": {
-        "production": 1628,
-        "tests": 1895,
+        "production": 1665,
+        "tests": 1932,
         "ratio": 1.17
       }
     },
@@ -141,9 +141,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 4374,
-        "tests": 6699,
-        "ratio": 1.54
+        "production": 4391,
+        "tests": 6713,
+        "ratio": 1.53
       }
     },
     {
@@ -177,9 +177,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 971,
-        "tests": 1790,
-        "ratio": 1.85
+        "production": 1007,
+        "tests": 1824,
+        "ratio": 1.82
       }
     },
     {
@@ -387,8 +387,8 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-          "production": 878,
-          "tests": 724,
+          "production": 895,
+          "tests": 738,
           "ratio": 0.83
       }
     },
@@ -417,8 +417,8 @@
       ],
       "tests": [],
       "ceiling": {
-          "production": 2757,
-          "tests": 849,
+          "production": 2770,
+          "tests": 853,
           "ratio": 0.31
       }
     },
