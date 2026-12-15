@@ -186,7 +186,8 @@ If recovery fails or a loss exceeds either limit, `RunAsync` faults with
 
 The [crash matrix](../../tests/Daoris.Runtime.Tests/LaunchTests.cs) loses the kernel
 or one life at the same opening and closing boundaries. It also loses a life
-to an exception writing the close and an expired write lease at turn end. It runs recovery and
+to an exception writing the close. [Verb tests](../../tests/Daoris.Runtime.Tests/VerbTests.cs)
+cover write lease expiry while closing. The matrix runs recovery and
 restarts again. Each run closes once, eligible turns continue once, and each
 accepted stop has one answer after its program ends. Losing the runtime or
 one life causes no failure and spends no retry.

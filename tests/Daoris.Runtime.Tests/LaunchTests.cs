@@ -50,7 +50,6 @@ public sealed class LaunchTests
             "started program", RunOpened, TurnRan, "death", Stop, ChangeLimit, TurnEnded, RunWaiting, HalProtocol.EndGroup, "proof", RunClosed })
             foreach (var loss in new[] { "kernel", "cancel" }) rows.Add(boundary, loss);
         rows.Add(RunClosed, "exception");
-        rows.Add(TurnEnded, "expired");
         return rows;
     }
 
@@ -62,8 +61,7 @@ public sealed class LaunchTests
         if (boundary == RunWaiting) script.Disposing = () => hold.Task.Wait(Patience.Token);
         using var driver = new Launching(script);
         var crash = loss == "kernel";
-        await using var first = await Rig.Open(new Rig.Recorded(), Rig.Machine(), Policy, [driver],
-            runtimeLease: loss == "expired" ? Policy.Backoff : null);
+        await using var first = await Rig.Open(Policy, driver);
         var lost = new TaskCompletionSource<Task<Rig>?>(TaskCreationOptions.RunContinuationsAsynchronously);
         string session = "";
         var stop = boundary is Stop or ChangeLimit or TurnEnded or RunWaiting or HalProtocol.EndGroup or "proof" or RunClosed;
@@ -99,8 +97,7 @@ public sealed class LaunchTests
             request = request with { Kind = ChangeLimit, Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
         }
         var original = first.Service.LifeOf(id);
-        if (loss is "exception" or "expired")
-            first.Store.FailOnce(boundary, loss == "exception" ? new InvalidOperationException("close failed") : new Rig.Recorded.Busy());
+        if (loss == "exception") first.Store.FailOnce(boundary, new InvalidOperationException("close failed"));
         if (stop) await first.Window.SendAdmittedAsync(request).WaitAsync(Patience.Token);
         if (boundary == RunWaiting)
         {
@@ -109,7 +106,7 @@ public sealed class LaunchTests
         }
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var restart = await lost.Task.WaitAsync(bound.Token);
-        if (loss is "exception" or "expired") Assert.NotSame(original, first.Service.LifeOf(id));
+        if (loss == "exception") Assert.NotSame(original, first.Service.LifeOf(id));
         await using var again = restart is null ? null : await restart.WaitAsync(bound.Token);
         hold.TrySetResult();
         var active = again ?? first;
