@@ -57,8 +57,7 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
 }
 ```
 
-`item/started` precedes an approval. Keep the item until the first observation below
-settles the class. This settles the late proposal left open in [note 42](42-claude-driver.md).
+`item/started` precedes an approval. Keep the item until the first observation below.
 
 | Act | When to send `ActProposed` |
 |---|---|
@@ -71,11 +70,12 @@ patches and escalations ask. Until promotion the driver reports `ActProposed`, a
 request itself with `accept` and reports `ActDone` on completion. The runtime sends no
 `Decide` for a seen act. After promotion both paths wait for `Decide` on the proposed write.
 
-Track the JSON-RPC request and `approvalId` separately from `itemId`. Several callbacks can
-share a command item. Answer each decision with plain `accept` or `decline` only. Never grant
+Track the JSON-RPC request and `approvalId` separately from `itemId`. If first output already
+proposed a `run`, give the escalation a fresh `write` act id keyed by the item and approval
+request. Keep the original id for the `run` and settle the two acts separately.
+Answer each decision with plain `accept` or `decline` only. Never grant
 reusable permission or accept an exec-policy amendment that writes an allow rule.
-A decline carries no reason. The card says the agent is not told until a capture proves the
-agent receives the reason in a following `turn/steer`.
+A decline carries no reason. Leave reason delivery off on the card until the proof in slice 7.
 
 While `write` is seen, exercise the hold through [Claude's capture hook](42-claude-driver.md#the-card-in-full-mode).
 Promote `write` only for a Windows sandbox level where a person-started capture proves all three.
@@ -127,8 +127,10 @@ deprecated `thread/compacted` for the same event and count it only once.
 
 On `thread/tokenUsage/updated`, `tokenUsage.total` is cumulative. Subtract the total before
 this turn, using the replayed snapshot as the baseline on resume. Report the input delta
-less the cached input delta, and the output delta. Overflow overwrites the total, leaving
-that turn's usage unknown. Pair `last.totalTokens` with `modelContextWindow` for `Fill`.
+less the cached input delta, and the output delta. Reject inconsistent counters as `Malformed`,
+including a backwards total or a cached delta larger than the input delta. Overflow overwrites
+the total, so skip that check and leave usage unknown for the overflow turn.
+Pair `last.totalTokens` with `modelContextWindow` for `Fill`.
 
 Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`
 per window. A `codexErrorInfo` of `usageLimitExceeded`, `apiKeySpendLimitExceeded`,
@@ -154,6 +156,7 @@ window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and
    restarting during a wait.
 6. Keep one person-started capture with its CLI version in
    `tests/Daoris.Driver.Codex.Tests/Captures/`. Apply the evidence test above to the card.
-7. Implement mid-turn `Say` with `turn/steer`.
+7. Implement mid-turn `Say` with `turn/steer`. Only a capture taken after this slice can
+   prove the agent receives the refusal reason sent by steer after a decline.
 
 Allow about 1,200–1,600 production lines. Claude took 1,110.
