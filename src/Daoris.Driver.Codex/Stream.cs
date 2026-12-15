@@ -73,6 +73,11 @@ public sealed partial class Codec
                 switch (method)
                 {
                     case "thread/tokenUsage/updated": Snapshot(p, line); break;
+                    case "turn/moderationMetadata":
+                        // The CLI requires the field but accepts any JSON, including null.
+                        // It carries no defined observation for the runtime.
+                        _ = p.GetProperty("metadata");
+                        break;
                     case "item/started" or "item/completed": Item(p.GetProperty("item"), method == "item/started"); break;
                     case "item/agentMessage/delta":
                         Identify(p.Name("itemId"), "agentMessage");

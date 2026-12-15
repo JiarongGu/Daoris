@@ -175,6 +175,14 @@ whether `turn/started` and then an item can both arrive before the `turn/start` 
 | `item/completed` for `agentMessage` or `reasoning` | `Text` or `Thought` respectively |
 | `turn/completed` | `TurnEnded` for that turn. Map `completed` to `yielded`, `interrupted` to `interrupted` and `contextWindowExceeded` to `overflow`. Apply the limit rule below. Any other failure gives `providerFailed` naming the error. |
 
+Recognise `turn/moderationMetadata` by its exact method as in
+[Orca's notification list](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/app-server/codex-app-server-notification-schema.ts).
+Use the [0.177.4 schema](../../tests/Daoris.Driver.Codex.Tests/Schema/ServerNotification.json)
+for its fields. Apply the usual thread and turn checks and require `metadata`.
+It can be any JSON value, including null. Ignore it because the schema gives it
+no meaning for an action, turn outcome or model report. An absent field or an
+unknown method still produces `Malformed`.
+
 An `error` with `willRetry: true` ends nothing. Never replay the item summaries embedded in
 `turn/completed` as new observations. Unknown methods, unknown items and contradictory ids
 give `Malformed`. Drop late notifications for ended turns and answer their requests with an
