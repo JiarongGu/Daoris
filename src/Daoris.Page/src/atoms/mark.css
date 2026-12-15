@@ -1,1 +1,2 @@
 .mark { width: var(--size-glyph); height: var(--size-glyph); flex: none; fill: currentColor; }
+.mark { color: var(--accent); }

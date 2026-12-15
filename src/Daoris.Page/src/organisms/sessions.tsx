@@ -19,7 +19,7 @@ const SessionItem = memo(function SessionItem({ row, place, visit }: Navigation 
       <Text tone="title">{title}</Text><Time brief iso={row.at} />
       {row.latest && <Text tone="preview">{row.latest}</Text>}
       <Text tone="meta">{row.folder} · {agent}</Text>
-      <Text tone="state">{row.detail && say(row.detail)}</Text>
+      <Text tone={row.section === "needsYou" ? "attention" : "state"}>{row.detail && say(row.detail)}</Text>
     </Button>
   );
 });
@@ -29,11 +29,13 @@ export function Sessions({ sessions, place, visit }: Navigation & { sessions: Ro
     <Box as="nav" className="sessions" label={ui("views.list")}>
       <Button variant="ghost" aria-current={place === "home" ? "page" : undefined}
         onClick={() => visit("home")}><Icon name="home" /><Text tone="strong">{ui("views.home")}</Text></Button>
-      <Heading>{ui("views.list")}</Heading>
+      <Box className="group-title"><Heading>{ui("views.list")}</Heading></Box>
       {sections.map(section => {
         const group = sessions.filter(row => row.section === section);
         return group.length > 0 && <Box as="section" key={section} data-section={section}>
-          <Heading level={3}>{ui(section)} <Text tone="faint">{group.length}</Text></Heading>
+          <Box className="group-title"><Heading level={3} attention={section === "needsYou"}>
+            {ui(section)} <Text tone="faint">{group.length}</Text>
+          </Heading></Box>
           {group.map(row => <SessionItem key={row.id} row={row} place={place} visit={visit} />)}
         </Box>;
       })}

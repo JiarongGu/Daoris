@@ -4,21 +4,18 @@
 .workspace { display: flex; flex: 1; min-height: 0; }
 .main { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .main:focus-visible, .scroll:focus-visible { outline-offset: calc(-1 * var(--size-edge)); }
-.main > .paragraph { margin: var(--space-5); }
 .scroll { height: 100%; overflow: auto; }
 .column { max-width: var(--size-column); margin: auto; padding: var(--space-4) var(--space-5); }
 .sessions { flex: 0 0 var(--size-side); background: var(--page); border-right: 1px solid var(--line-subtle); overflow: auto; padding: var(--space-2); }
 .sessions .button { width: 100%; text-align: left; }
-.sessions .heading { margin: var(--space-3) var(--space-2) var(--space-1); }
-.sessions [data-section="needsYou"] .level-3, .sessions [data-section="needsYou"] .state { color: var(--you-ink); }
+.group-title { padding: var(--space-3) var(--space-2) var(--space-1); }
 .sessions .session-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-0) var(--space-2); align-items: baseline; }
 .session-item .preview { grid-column: 1 / -1; }
 .session-item .state, .session-item .time { text-align: right; }
 .home section { margin-top: var(--space-4); border-top: 1px solid var(--line-subtle); padding-top: var(--space-3); }
-.home .level-2 { margin-bottom: var(--space-2); }
-.home .paragraph { margin-top: var(--space-2); }
+.home section { display: grid; gap: var(--space-2); }
 .ask { padding: var(--space-3) var(--space-4); margin-top: var(--space-2); border-radius: var(--radius-card); background: var(--you-soft); color: var(--you-ink); }
-.ask > .text { display: block; margin-top: var(--space-1); }
+.ask { display: grid; gap: var(--space-1); }
 @media (max-width: 44rem) {
   .column { padding: var(--space-4); }
   .sessions { position: absolute; z-index: var(--z-sheet); width: var(--size-side); height: 100%; box-shadow: var(--shadow-sheet); }

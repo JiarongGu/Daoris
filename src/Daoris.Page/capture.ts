@@ -162,7 +162,7 @@ async function checkHistory(restarting: boolean) {
   await frame();
   const first = area.querySelector<HTMLElement>("[data-row]")!;
   const radius = (selector: string) => getComputedStyle(document.querySelector(selector)!).borderRadius;
-  if (radius(".jump") !== radius(".transcript .column > button")) throw Error("Transcript buttons have different radii.");
+  if (radius(".jump") !== radius(".earlier button")) throw Error("Transcript buttons have different radii.");
   const top = first.getBoundingClientRect().top;
   area.querySelector("button")!.click();
   await frame();

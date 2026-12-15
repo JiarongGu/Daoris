@@ -15,7 +15,7 @@ export function TitleStrip({ shown, toggle }: { shown: boolean; toggle: () => vo
       {caption.hosted && <Box className="title-strip-sizer" aria-hidden="true" onPointerDown={caption.onResize} />}
       <Button size="square" variant="ghost" onClick={toggle} aria-expanded={shown} title={ui("sidebar")} aria-label={ui("sidebar")}><Icon name="side" /></Button>
       <Mark /><Text tone="strong">{ui("views.shell")}</Text>
-      <Text tone="small faint">{ui("readOnly")}</Text>
+      <Text tone="caption">{ui("readOnly")}</Text>
       {caption.hosted && <Box className="title-strip-room" reference={caption.room} aria-hidden="true"><Box /><Box /><Box /></Box>}
     </Box>
   );

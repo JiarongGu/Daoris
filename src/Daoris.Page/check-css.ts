@@ -35,9 +35,28 @@ const reads = /var\(\s*(--[\w-]+)\s*(,)?/g;
 export function violations(src: string): string[] {
   const found: string[] = [];
   const tokens = defined(uncommented(join(src, "tokens.css")));
-  for (const file of sheets(src)) {
+  const files = sheets(src);
+  // Include every modifier a shared sheet defines. A surface can set a grid
+  // column or align a control, but its treatment belongs to the component.
+  const atoms = new Set<string>(), shared = new Set<string>();
+  const classes = (selector: string) => selector.match(/\.[\w-]+/g) ?? [];
+  for (const file of files) {
+    if (!/^(atoms|molecules)[\\/]/.test(relative(src, file))) continue;
+    const into = relative(src, file).startsWith("atoms") ? atoms : shared;
+    for (const [, selector] of uncommented(file).matchAll(/([^{}]+)\{/g))
+      for (const name of classes(selector)) into.add(name);
+  }
+  for (const file of files) {
     const name = relative(src, file).replaceAll("\\", "/");
     const text = uncommented(file);
+    if (/^(organisms|templates|places|molecules)\//.test(name)) {
+      for (const [, selector, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const targets = classes(selector).some(c => atoms.has(c) || !name.startsWith("molecules/") && shared.has(c));
+        if (!targets && !/(?:^|[\s>+~,(])(?:p|h[1-6]|span|button|time|svg|input|textarea|select|\*)(?![\w-])/i.test(selector)) continue;
+        for (const property of body.matchAll(/(?:^|;)\s*((?:(?:border|background|margin|padding|outline)(?:-[\w-]+)?|color|fill|stroke|(?:row-|column-)?gap|letter-spacing|word-spacing))\s*:/gi))
+          found.push(name + " changes " + property[1] + " on a shared component (" + selector.trim() + ")");
+      }
+    }
     const own = defined(text);
     for (const raw of text.split(/[;{}]/)) {
       const declaration = raw.trim().replace(/\s+/g, " ");

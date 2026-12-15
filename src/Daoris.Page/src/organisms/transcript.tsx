@@ -14,7 +14,7 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
   const { entry, intent, ran, end, action } = row.evidence;
   const state = label(row.state, end?.reason);
   const headline = <>
-    <Text tone="strong">{say(row.words)}</Text>
+    <Text tone={row.kind === "stream" ? "live" : entry?.kind === "partial" ? "warning" : "strong"}>{say(row.words)}</Text>
     {intent && <Text>{intent.door ?? label(action)}</Text>}
     {state && <Text tone="soft">{state}</Text>}
     {ran && <Text>{ran.model} {ran.effort}</Text>}
@@ -44,7 +44,7 @@ export function Transcript({ entries, detail, more }: { entries: Row[]; detail?:
         <Box className="column" reference={content}>
           {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
-            <Button key={row.id} onClick={() => earlier(more)}>{say(row.words)}</Button> :
+            <Box className="earlier" key={row.id}><Button onClick={() => earlier(more)}>{say(row.words)}</Button></Box> :
             <Entry key={row.id} row={row} />)}
         </Box>
       </Box>

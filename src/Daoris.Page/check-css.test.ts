@@ -129,6 +129,16 @@ test("every ink holds 4.5:1 on every surface and every edge and mark 3:1, in bot
   }
 });
 
+test("surfaces can space a layout but cannot restyle shared components, even through a state selector", () => {
+  const root = page({
+    "tokens.css": ":root { --ink: #17191c; --space: 0; }",
+    "atoms/text.css": ".text.strong { color: var(--ink); } .paragraph { margin: 0; }",
+    "organisms/feed.css": ".feed { gap: var(--space); } .feed .strong:hover { color: var(--ink); } .feed > p { margin-block: 0; }",
+    "templates/window.css": "@media (width > 40rem) { .side :is(.text, .paragraph) { padding: var(--space); } }",
+  });
+  assert.equal(violations(root).length, 3);
+});
+
 test("the page's stylesheets as they stand hold no value outside tokens.css", () => {
   assert.deepEqual(violations(src), []);
 });
