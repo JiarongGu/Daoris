@@ -91,7 +91,6 @@
   "askBeforeUse": "使用前询问",
   "views.oneScope": "请选择仓库或房间中的一项。",
   "views.badFolder": "无法使用该文件夹。",
-  "views.cancelled": "已取消选择文件夹。",
   "views.attemptAt": "下次尝试",
   "views.probeAt": "下次探测",
   "late": "迟到的答复",

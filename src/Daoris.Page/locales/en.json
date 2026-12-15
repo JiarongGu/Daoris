@@ -91,7 +91,6 @@
   "askBeforeUse": "Ask before use",
   "views.oneScope": "Choose either a repository or a room.",
   "views.badFolder": "That folder is unavailable.",
-  "views.cancelled": "Folder selection cancelled.",
   "views.attemptAt": "Next attempt",
   "views.probeAt": "Next probe",
   "late": "Late answer",

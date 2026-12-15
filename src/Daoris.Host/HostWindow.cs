@@ -104,7 +104,9 @@ public sealed class HostWindow
             if (press is { Row: "home", Verb: "folder" })
             {
                 var path = await picker.Choose(press.OperationId, pick).WaitAsync(Closing).ConfigureAwait(false);
-                if (path is null) return new(Outcome: new("views.cancelled"));
+                // Dismissing a dialog ends the pending press without changing
+                // the draft or leaving a message, including on a keyed retry.
+                if (path is null) return new();
                 var stat = await new HalClient(window).StatAsync(path, clock.GetUtcNow() + lease, cancel: Closing).ConfigureAwait(false);
                 if (Closing.IsCancellationRequested) return Closed();
                 return stat.Value?.Folder == true ? new(Folder: path) : PressReply.Denied("views.badFolder", stat.Reason);

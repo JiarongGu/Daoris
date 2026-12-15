@@ -244,10 +244,14 @@ the transcript tail. Its limit card retires when the fold accepts a wake. Show s
 on full timestamps because the first scheduled attempt can follow a reset by five seconds.
 
 - **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
+  Only this press waits for a person. The page uses Shenora's dialog timeout setting
+  (`Infinity`). The desktop still observes bridge disposal and the host's closing token.
+  Hal's deadline starts after selection. Other presses keep the ordinary request timeout.
   The page has one open dialog across reader replacements. A fresh Choose while it is
   open joins it under a new key. The host keeps only the current key and its dialog.
   Retry returns that key's choice even after the dialog closes and checks it with the current Hal.
-  Cancellation keeps the draft. **Choose role** previews givens, origins and any refusal with
+  Cancellation keeps the draft and clears the pending line silently.
+  **Choose role** previews givens, origins and any refusal with
   `config.explain@1`. A raw folder uses machine settings unless a named scope is selected.
 - **Start** sends `session.start@1` with the brief as its body. Its attributes carry `role`,
   the optional logical scopes (`workspace` and either `repository` or `room`) and the chosen
