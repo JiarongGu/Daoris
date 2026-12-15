@@ -9,7 +9,7 @@ public sealed partial class RuntimeService
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
     {
         var session = Table()[id];
-        (Given? Given, Handle? Agent, string? Why) opened;
+        (Given? Given, Handle? Agent, string? Why, long? Prepare) opened;
         if (session.Parent is { } parent && life.Agent is null)
         {
             var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct),
@@ -23,7 +23,7 @@ public sealed partial class RuntimeService
                 if (life.InHand?.Verb is not Verb.Resume) return;
                 helper.Why = "the open was stopped";
             }
-            opened = helper;
+            opened = (helper.Given, helper.Agent, helper.Why, null);
         }
         else opened = await PrepareAttemptAsync(session, life, p, life.Agent).ConfigureAwait(false);
         if (opened.Why is { } why)
@@ -48,8 +48,13 @@ public sealed partial class RuntimeService
         life.Provider = Provider(given.Cast);
         life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, given, policy) : null;
         life.Token.ThrowIfCancellationRequested();
-        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)))
-            .ConfigureAwait(false);
+        // The reply is addressed to the runtime. Give watchers its request so they
+        // can read this attempt's hashes even when a later move reuses the consumer.
+        var attempt = new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)
+        {
+            Re = opened.Prepare,
+        };
+        await StepAsync(id, life, new Input.Prepared(attempt)).ConfigureAwait(false);
     }
 
     async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening)
@@ -81,7 +86,7 @@ public sealed partial class RuntimeService
     }
 
     // A move reuses the consumer so a held take and the helper tree stay attached.
-    async Task<(Given? Given, Handle? Agent, string? Why)> PrepareAttemptAsync(Session session, Life life, Do.Prepare p, Handle? reuse)
+    async Task<(Given? Given, Handle? Agent, string? Why, long? Prepare)> PrepareAttemptAsync(Session session, Life life, Do.Prepare p, Handle? reuse)
     {
         var id = session.Id;
         var selected = session.Selected;
@@ -90,11 +95,11 @@ public sealed partial class RuntimeService
         if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
         {
             if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
-            return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared));
+            return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null);
         }
         var given = Given.FromBody(reply.Body);
         var agent = reuse ?? attach(given.Consumer!.Value);
-        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null);
+        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq);
     }
 
     async Task<Receipt?> ResumeAsync(Handle reader, string id, WorkItem work, CancellationToken ct = default)

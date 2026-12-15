@@ -315,7 +315,11 @@ public sealed class TurnTests
         Assert.Equal(driver.Ran, Rig.Body(written.Single(m => m.Message.Kind == TurnEnded))["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
         Assert.Equal(Scripted.Result, Rig.Body(written[^1])["result"]!.GetValue<string>());
 
-        var consumer = Rig.Body(written.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
+        var opening = written.Single(Rig.Written(Opened, id));
+        var consumer = Rig.Body(opening)["consumer"]!.GetValue<long>();
+        var prepared = rig.Record().Single(Rig.Written(ConfigurationService.Prepared, id));
+        Assert.Equal(prepared.Message.Re, opening.Message.Re);
+        Assert.Equal(consumer, Given.FromBody(prepared.Message.Body).Consumer);
         var intent = written.Single(Rig.Written(ActIntent, id));
         var act = rig.Record().Single(Rig.Written(HandBack, id));
         var outcome = written.Single(Rig.Written(ActOutcome, id));

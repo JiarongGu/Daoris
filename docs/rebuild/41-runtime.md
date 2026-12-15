@@ -52,7 +52,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    result by that id.
 2. **Prepare.** `Preparation.cs` obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `session.opened` identifies the attempt,
-   role, place, consumer, requested cast and whether it serves queues. The first opening adds
+   role, place, consumer, requested cast and whether it serves queues. When configuration
+   prepared the attempt, `Re` links to its prepare request. A helper opened directly by
+   its parent has no such request. The first opening adds
    instructions and the brief. Later openings keep the entries and continue numbering runs and turns.
 3. **Admit.** `Admission.cs` queues prepared sessions in arrival order once `Policy.Resident`
    places are taken. An admission belongs to one attempt. A stop gives up even a reserved place.
