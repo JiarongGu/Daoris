@@ -349,19 +349,19 @@ for (const lang of ["en", "zh-Hans"]) {
   test(lang + " a live ask replaces the draft and the receipt restores it beside the limit", async () => {
     const current = { ...session, acts: ["send", "stop"], limit: { session: "7", reason: "limit", next: "2026-12-01T04:12:05Z", until: at, attempt: 1, probe: false },
       attemptAt: { key: "views.attemptAt" } };
-    const card = { ...status.asks[0]!, session: "7", input: "publish note" };
+    const card = { ...status.asks[0]!, session: "7", input: "publish note", prompt: { key: "views.handBack" } };
     const store = new Store(async () => ({ status: { ...status, asks: [card] },
       snapshot: { place: id, seq: 1, rows: [current, row(page, "page")] } }), f => f(), context);
     await store.open({ place: id });
     store.actions.edit(id, { text: "my draft" });
     const asking = await render(store, lang);
-    assert.match(asking, /publish note/);
+    assert.match(asking, zh ? /结束会话.*publish note/s : /finish the session.*publish note/s);
     assert.doesNotMatch(asking, /my draft/);
-    store.status({ ...status, revision: 2, asks: [], receipts: [{ card, outcome: { key: "once" }, text: "edited", late: 18 }] });
+    store.status({ ...status, revision: 2, asks: [], receipts: [{ card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18 }] });
     const approved = await render(store, lang);
     assert.match(approved, /:\d\d:00\b.*:\d\d:05\b/s);
     for (const words of ["my draft", "edited", ...zh ? ["允许一次", "迟到", "下次尝试", "停止", "发送"] :
-      ["Allow once", "Late", "Next attempt", "Stop", "Send"]]) assert.ok(approved.includes(words), words);
+      ["Allowed once", "Late", "Next attempt", "Stop", "Send"]]) assert.ok(approved.includes(words), words);
   });
   test(lang + " a limit wait never asks the reader for a reply, and receipts and summary tiers are readable", async () => {
     const limited = { ...session, detail: { key: "views.reset" },

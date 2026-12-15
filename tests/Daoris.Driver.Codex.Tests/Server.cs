@@ -190,6 +190,16 @@ sealed partial class Server : Rows
     public Task Complete(object item) =>
         Send(Event("ItemCompletedNotification", new { threadId, turnId = TurnId, item, completedAtMs = 2 }));
 
+    public async Task<bool> HandBack(string result)
+    {
+        await Send(Event("DynamicToolCallParams", new { threadId, turnId = TurnId, callId = "c", tool = Session.HandBack,
+            arguments = new { result } }, 3));
+        var reply = await Read();
+        Assert.Equal(3, reply.GetProperty("id").GetInt32());
+        Check("DynamicToolCallResponse", reply.GetProperty("result"));
+        return reply.Field("result").Flag("success");
+    }
+
     public async Task<JsonElement> Interrupt()
     {
         var stop = await Request("turn/interrupt");

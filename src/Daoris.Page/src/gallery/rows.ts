@@ -1,9 +1,9 @@
-import type { OpenReply, Permission, PressReply, Row, SessionSection, WindowStatus } from "../gen/views.ts";
+import type { OpenReply, Permission, PressReply, Row, SessionSection, WindowStatus, Words } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 
 export const held = "2026-12-01T12:00:00Z";
 const at = "2026-12-01T11:52:00Z";
-const resolved = { provider: "Orchard", model: "Spring", effort: "high", account: "team" };
+const orchard = { provider: "Orchard", model: "Spring", effort: "high", account: "team" };
 const wait = { key: "state.waiting-for-exit" };
 function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 9 }, ...fields };
@@ -12,13 +12,15 @@ function session(session: string, brief: string, latest: string, section: Sessio
   const request = { session, role: "reviewer", brief, folder: "/garden", place: { names: [] } };
   return row("session/" + session, "session", {
     text: brief, latest, folder: request.folder, section, detail: { key: "views.state." + state },
-    evidence: { seq: 14, request, resolved, attemptNumber: 1, profileHash: "e8c101", givenHash: "c615d7" },
+    evidence: { seq: 14, request, resolved: orchard, attemptNumber: 1, profileHash: "e8c101", givenHash: "c615d7" },
   });
 }
 
 export function fixture(state: string, frame: (paint: () => void) => void = requestAnimationFrame) {
   const exiting = state === "exit";
   const evidence = state === "evidence";
+  const handBack = state.startsWith("hand-back");
+  const resolved = handBack ? { provider: "codex", model: "Spring", effort: "high", account: "day" } : orchard;
   const active = session("7", "Check the planting calendar", "The autumn dates have moved.", "active", exiting ? "Stopping" : "Working");
   active.acts = ["send", "interrupt", "stop"];
   if (exiting || state === "stopped") {
@@ -46,19 +48,31 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     session("4", "整理花园笔记", "Should I include the greenhouse?", "needsYou", "WaitingOnPerson"),
     session("2", "Irrigation log", "Recorded the new readings.", "earlier", "Done"),
     session("1", "Seed inventory", "Missing stock count", "earlier", "Failed")];
-  const always = { key: "always", args: { scope: "garden" } };
+  const always = { key: "always", args: { scope: handBack ? "machine" : "garden" } };
+  const settled = (choice: Words): Words => choice.key === "always" ? { key: "views.allowedAlways", args: choice.args }
+    : { key: choice.key === "once" ? "views.allowedOnce" : "views.declined" };
   const card: Permission = { seq: 28, version: 101, gate: 27, held: 26, kind: "act.publish", subject: "calendar",
     session: state === "home" ? "4" : "7", input: "Publish the autumn planting dates.", doors: ["publish"],
     deadline: "2026-12-01T12:10:00Z", choices: [{ key: "once" }, { key: "refuse" }, always] };
+  if (handBack) {
+    active.evidence.resolved = resolved;
+    card.kind = "act.hand_back@1";
+    card.subject = "7";
+    card.doors = ["hand_back"];
+    card.prompt = { key: "views.handBack" };
+    card.input = "Move the autumn planting date to March 21.";
+  }
+  const closedCard = { ...card, choices: [], prompt: undefined };
   const expired = state === "expired", pending = state === "pending";
-  const choice = state === "denied" ? { key: "refuse" } : always;
+  const choice = state === "denied" || state === "hand-back-refused" ? { key: "refuse" }
+    : state === "hand-back-allowed" ? { key: "once" } : always;
   let status: WindowStatus = {
     stream: 1, revision: 1, ready: state !== "replay" && state !== "approval-replay",
     restart: state === "restart" ? { revision: 1, text: "Session 7 · Record unavailable" } : undefined,
-    asks: ["home", "ask", "approval-replay"].includes(state) ? [card] : [],
-    receipts: ["pending", "receipt", "denied", "reduced", "late", "expired"].includes(state) ? [{
-      card, choice: expired ? undefined : choice, late: state === "late" ? 33 : undefined,
-      outcome: expired ? { key: "views.ended" } : pending ? { key: "views.pending" } : state === "reduced" ? { key: "once" } : choice,
+    asks: ["home", "ask", "approval-replay", "hand-back"].includes(state) ? [card] : [],
+    receipts: ["pending", "receipt", "denied", "reduced", "late", "expired", "hand-back-refused", "hand-back-allowed"].includes(state) ? [{
+      card: closedCard, choice: expired ? undefined : choice, late: state === "late" ? 33 : undefined,
+      outcome: expired ? { key: "views.ended" } : pending ? { key: "views.pending" } : settled(state === "reduced" ? { key: "once" } : choice),
       word: expired ? "kernel.timed_out" : undefined,
       text: state === "denied" ? "Check the dates first." : state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
     }] : [],
@@ -84,7 +98,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         seq: 3, attempt: { session, consumer: 4, role: "reviewer", attempt: 1, serves: false, place: { names: [] } },
         resolved, profileHash: "e8c101", givenHash: "c615d7" } }),
       row("run", "run", { words: { key: "views.run", args: { number: "1" } }, state: { key: "status.open" },
-        wait: exiting ? wait : undefined, evidence: { seq: 4, how: { key: "status.cold" }, opening: { session, run: 1, provider: "Orchard",
+        wait: exiting ? wait : undefined, evidence: { seq: 4, how: { key: "status.cold" }, opening: { session, run: 1, provider: resolved.provider,
           cast: resolved, how: "cold", seeding: "plain", sent: [], window: [], pinned: true, seeded: true, fill: 127, limit: 8192 } } }),
       row("turn", "turn", { words: { key: "views.turn", args: { number: "1" } }, state: { key: "status.yielded" },
         detail: { key: "views.ran", args: { model: "Summer", effort: "medium" } },
@@ -102,6 +116,30 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         attemptAt: active.attemptAt, missingReset: active.missingReset,
         evidence: { seq: 10, waiting: active.evidence.waiting, waitReason: active.evidence.waitReason } })] : []),
     ];
+    if (selected === active && handBack) {
+      const answer = status.receipts?.[0]?.choice;
+      const returned = answer && answer.key !== "refuse";
+      active.detail = { key: returned ? "views.state.Done" : answer ? "views.state.WaitingOnPerson" : "views.state.Acting" };
+      active.acts = returned ? [] : answer ? ["send", "stop"] : ["send"];
+      active.section = returned ? "earlier" : answer ? "needsYou" : "active";
+      if (returned) active.evidence.close = { session, result: card.input };
+      const run = transcript.find(r => r.kind === "run")!;
+      const turn = transcript.find(r => r.kind === "turn")!;
+      if (returned) {
+        run.state = { key: "status.closed" };
+        run.evidence.exit = { session, run: 1, reason: "closed by the runtime", cause: "runtime", runtimeReason: true };
+        run.evidence.cause = { key: "status.runtime" };
+        run.evidence.exitReason = { key: "status.closed by the runtime" };
+      }
+      if (!answer) turn.state = { key: "status.running" };
+      transcript.splice(transcript.indexOf(turn) + 1);
+      transcript.push(entry("text", active.latest!, 3),
+        row("return", "act", { state: { key: returned ? "status.done" : answer ? "status.refused" : "status.pending" },
+          evidence: { seq: 26, action: { key: "status.door" }, caught: { key: "status.decided" },
+            entry: answer ? { n: 4, kind: "result", text: returned ? "handed back" : "Please check April.", pinned: false } : undefined,
+            intent: { session, class: "door", door: "hand_back", input: card.input!, caught: "decided",
+              act: { run: 1, turn: 1, id: "door:c" } } } }));
+    }
     if (selected && state === "turns") {
       transcript.splice(-1, 1,
         row("model-only", "turn", { words: { key: "views.turn", args: { number: "2" } },
@@ -139,8 +177,9 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (verb === "answer") {
       if (row !== "ask/" + card.seq || version !== card.version) return { ...ok, refusal: { words: { key: "views.stale" } } };
       const choice = card.choices.find(c => c.key === (payload as { answer: string }).answer)!;
-      status = { ...status, revision: status.revision + 1, asks: [], receipts: [{ card, outcome: choice, choice }] };
+      status = { ...status, revision: status.revision + 1, asks: [], receipts: [{ card: closedCard, outcome: settled(choice), choice }] };
       store.status(status);
+      if (handBack) await store.retry();
       return ok;
     }
     if (state === "retry" && verb === "send" && retries++ === 0) throw Error("Lost reply");

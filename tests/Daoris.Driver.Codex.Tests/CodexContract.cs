@@ -55,12 +55,7 @@ sealed partial class Server
         }
         if (act == ActClass.Door)
         {
-            await Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "c", tool = Session.HandBack,
-                arguments = new { result = HandBackResult } }, 3));
-            var reply = await Read();
-            Assert.Equal(3, reply.GetProperty("id").GetInt32());
-            Check("DynamicToolCallResponse", reply.GetProperty("result"));
-            if (reply.Field("result").Flag("success")) Effects.Add(new(1, 1, "door:c"));
+            if (await HandBack(HandBackResult)) Effects.Add(new(1, 1, "door:c"));
         }
         else
         {

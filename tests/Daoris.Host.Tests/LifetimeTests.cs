@@ -417,7 +417,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         var receipts = reopened.Permissions([]).Receipts;
         Assert.Equal(word, receipts.Single(r => r.Card.Seq == old.Message.Seq).Word);
         var receipt = receipts.Single(r => r.Card.Seq == card.Message.Seq);
-        Assert.Equal(("once", id), (receipt.Outcome.Key, receipt.Card.Session));
+        Assert.Equal(("views.allowedOnce", id), (receipt.Outcome.Key, receipt.Card.Session));
         Assert.NotNull(receipt.Card.Input);
     }
 

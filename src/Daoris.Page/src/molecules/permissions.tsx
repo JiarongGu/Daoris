@@ -35,7 +35,10 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
       <Details card={card} />
       {card.deadline && <Text tone="small">{ui("deadline")} · <Time iso={card.deadline} /></Text>}
     </Box>
-    <Text tone="warning">{card.doors.join(" · ")}</Text>
+    <Box className="toolbar">
+      <Text tone="warning">{card.doors.join(" · ")}</Text>
+      {card.prompt && <Text tone="strong">{say(card.prompt)}</Text>}
+    </Box>
     {card.input && <Paragraph lines>{card.input}</Paragraph>}
     <Field label={ui("refusalReason")} value={reason} edit={text => actions.edit(row, { text })} />
     <Box className="toolbar">

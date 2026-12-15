@@ -128,6 +128,7 @@ export interface Permission {
   held?: number;
   input?: string;
   kind: string;
+  prompt?: Words;
   seq: number;
   session?: string;
   subject: string;

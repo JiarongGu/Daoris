@@ -267,11 +267,14 @@ A press after detach gets a denial even before the hold sees that signal.
 A stale press cannot answer a replacement. Replay supplies evidence alone.
 
 Follow `Re` from the card to the gate ask and from there to the held input. Show the deadline,
-doors and offered choices. `WindowAsks.AnswerAsync` follows [configuration's answer contract](39-configuration.md#asks-and-always).
+doors and offered choices. The `hand_back` card explains that allowing the result finishes the
+session. Refusal returns a failed tool call to the agent, which can continue.
+`WindowAsks.AnswerAsync` follows [configuration's answer contract](39-configuration.md#asks-and-always).
 
 For the receipt, Views reads the card's own ending first. A kernel word ends that card
 even if a replacement eventually answers the same gate ask. Only an answered card
-waits for the linked gate ending. Show the kernel's `Word` if there was no reply. Otherwise
+waits for the linked gate ending. Its summary names the outcome in the past tense.
+The original choice stays in the details. Show the kernel's `Word` if there was no reply. Otherwise
 `Reply.Message.Text` carries the explanation when an edit reduced Always to Once. The gate
 reply has no broadcast position, so the watch alone cannot supply that sentence.
 

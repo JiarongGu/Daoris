@@ -196,7 +196,7 @@ public sealed class SnapshotTests
         store.Commit(second);
         await changed.WaitAsync(Patience.Token);
         var receipt = book.Read([]).Receipts.First();
-        Assert.Equal(("once", "edited", 7L, "held"), (receipt.Outcome.Key, receipt.Text, receipt.Late, receipt.Card.Input));
+        Assert.Equal(("views.allowedOnce", "edited", 7L, "held"), (receipt.Outcome.Key, receipt.Text, receipt.Late, receipt.Card.Input));
         Assert.Equal(Kinds.Interrupted, book.Read([]).Receipts.Last().Word);
     }
 

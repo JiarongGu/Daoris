@@ -14,7 +14,10 @@ public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows
 // transcript. A status replaces all cards, including on reconnect after page load.
 public sealed record Permission(long Seq, long Version, string Kind, string Subject, IReadOnlyList<string> Doors,
     IReadOnlyList<Words> Choices, DateTimeOffset? Deadline, string? Session = null, long? Gate = null, long? Held = null,
-    string? Input = null);
+    string? Input = null)
+{
+    public Words? Prompt => Kind == RuntimeProtocol.HandBack && Choices.Count > 0 ? new("views.handBack") : null;
+}
 
 public sealed record PermissionReceipt(Permission Card, Words Outcome, string? Text, long? Late, Words? Choice, string? Word);
 

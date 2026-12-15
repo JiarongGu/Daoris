@@ -120,9 +120,14 @@ public sealed class PermissionReceipts(IRequestHistory history, Func<Message, Wi
 
         var ending = history.Ending(card.Gate!.Value)!;
         var reply = ending.Reply;
-        var outcome = Choice(reply) ?? new("views.ended");
-        if (choice is { Key: "always" } && reply?.Message.Text is null && outcome.Key == "once")
-            outcome = choice;
+        // The recorded choice names the button. The gate's reply says what took effect.
+        Words outcome = Choice(reply)?.Key switch
+        {
+            "once" when choice?.Key == "always" && reply?.Message.Text is null => new("views.allowedAlways", choice.Args),
+            "once" => new("views.allowedOnce"),
+            "refuse" => new("views.declined"),
+            _ => new("views.ended"),
+        };
         return new(card, outcome, reply?.Message.Text, late, choice, ending.Word);
     }
 
