@@ -122,7 +122,7 @@ public sealed class ActTests
         var stop = stopping ? rig.Call(Stop, id) : null;
         if (stopping) await driver.Interrupted.WaitAsync(Patience.Token);
 
-        driver.Current.Report(new Report.RunEnded("died"));
+        driver.Current.Report(new Report.RunEnded("died", 1));
 
         await rig.Until(Rig.Written(RunClosed, id));
         var (second, _) = await rig.Start("next");

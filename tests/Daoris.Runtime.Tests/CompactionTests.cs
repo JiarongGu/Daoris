@@ -421,6 +421,31 @@ public sealed class CompactionTests
         return (id, summary.Seq);
     }
 
+    [Theory]
+    [InlineData(false, Scripted.NoExit)]
+    [InlineData(true, Scripted.NoExit)]
+    [InlineData(false, Scripted.CloseThrows)]
+    public async Task Compaction_needs_the_exit_from_disposal_before_switching_runs(bool summary, string failure)
+    {
+        var stall = new TaskCompletionSource().Task;
+        var driver = new Scripted(Rig.Provider, stall, summary ? null : failure);
+        var recap = new Scripted("recap", stall, summary ? failure : null);
+        await using var rig = await Rig.Open(Budget with { CompactionCast = new("recap"), Retain = 1 }, driver, recap);
+        var id = await Begin(rig);
+        driver.Current.Text("old", 380);
+        await Queue(rig, id, driver, "second");
+        driver.Current.Fill(450, 32_000);
+        var next = (await Queue(rig, id, driver, "waiting"))[^1];
+        if (summary)
+        {
+            recap.Current.End("yielded");
+            next = (await Next(rig, id, next.Seq))[^1];
+        }
+        Assert.Equal(Closed, next.Message.Kind);
+        Assert.Single(driver.Starts);
+        Assert.Equal(summary ? 1 : 0, recap.Starts.Count);
+    }
+
     [Fact]
     public async Task Stop_withdraws_a_pending_summary_explain_before_releasing_the_attempt()
     {

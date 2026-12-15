@@ -211,8 +211,9 @@ public sealed class RunTests : IRunSink
     [Theory]
     [InlineData("ended")]
     [InlineData("unconfirmed")]
+    [InlineData("cancelled")]
     [InlineData("outstanding")]
-    public async Task A_start_that_returns_after_the_opening_deadline_is_killed_and_released(string outcome)
+    public async Task A_start_that_returns_after_timeout_or_cancellation_is_killed_and_released(string outcome)
     {
         var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -220,7 +221,7 @@ public sealed class RunTests : IRunSink
         await using var machine = new Replay(Tape())
         {
             HoldStart = release.Task,
-            IgnoreKill = outcome == "unconfirmed",
+            IgnoreKill = outcome is "unconfirmed" or "cancelled",
             Attach = streams =>
             {
                 taken.SetResult();
@@ -234,7 +235,8 @@ public sealed class RunTests : IRunSink
             await taken.Task.WaitAsync(ct);
             var due = clock.Now.AddMinutes(1);
             Assert.Equal(due, clock.NextDue);
-            clock.Now = due;
+            if (outcome == "cancelled") stop.Cancel();
+            else clock.Now = due;
             if (outcome == "outstanding")
             {
                 var bound = due.AddSeconds(6);
@@ -242,7 +244,7 @@ public sealed class RunTests : IRunSink
                 clock.Now = bound;
             }
             else release.SetResult();
-            if (outcome == "unconfirmed")
+            if (machine.IgnoreKill)
             {
                 await AdvanceGrace(); // Kill request.
                 await AdvanceGrace(); // Exit after kill.
@@ -432,27 +434,30 @@ public sealed class RunTests : IRunSink
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task An_unconfirmed_kill_reports_a_warm_timeout_but_never_refuses_the_mark(bool timeout)
+    [InlineData("refusal")]
+    [InlineData("timeout")]
+    [InlineData("cancelled")]
+    public async Task An_unconfirmed_kill_reports_a_timeout_or_fails_the_refusal_or_cancellation(string cause)
     {
         var id = JsonElement.Parse(Initialize.Wire).GetProperty("request_id").GetString();
         var failed = Out($$$"""{"type":"control_response","response":{"request_id":"{{{id}}}","subtype":"error","error":"no history"}}""");
-        await using var machine = new Replay(timeout ? Tape(Initialize) : Tape(Initialize, failed))
+        await using var machine = new Replay(cause == "refusal" ? Tape(Initialize, failed) : Tape(Initialize))
         {
             Transcript = $"/account/projects/-work/{Mark}.jsonl", Stubborn = true, IgnoreKill = true
         };
-        var opening = Driver.Open(Start with { Mark = Mark }, this, machine, ct);
-        if (timeout)
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var opening = Driver.Open(cause == "cancelled" ? Start : Start with { Mark = Mark }, this, machine, stop.Token);
+        if (cause != "refusal")
         {
             await machine.Launched.WaitAsync(ct);
-            clock.Now = clock.Now.AddMinutes(1);
+            if (cause == "cancelled") stop.Cancel();
+            else clock.Now = clock.Now.AddMinutes(1);
         }
         await ExpireExit(machine);
         await AdvanceGrace(); // Kill request.
         await AdvanceGrace(); // Exit after kill.
         await AdvanceGrace(); // Final drain.
-        if (timeout)
+        if (cause == "timeout")
         {
             var run = await opening.WaitAsync(ct);
             await run.DisposeAsync().AsTask().WaitAsync(ct);

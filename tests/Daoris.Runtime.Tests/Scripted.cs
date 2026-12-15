@@ -21,6 +21,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
     public const string CloseThrows = "close throws";
+    public const string NoExit = "exit unconfirmed";
     public const string OpenThrows = "dies before open throws";
     public const string Late = "opens after cancellation";
 
@@ -192,9 +193,9 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         {
             if (breaks == CloseThrows) throw new InvalidOperationException(Fell);
             using var streams = program?.Streams;
-            int? exit = program is null ? null : await machine.EndedAsync(program.Tree, Patience.Token);
+            int? exit = program is null ? 0 : await machine.EndedAsync(program.Tree, Patience.Token);
             driver.Disposed.TrySetResult();
-            if (!Ended) Report(new Report.RunEnded("closed", exit));
+            if (!Ended) Report(new Report.RunEnded("closed", breaks == NoExit ? null : exit));
         }
 
         /// <summary>The turn's reports up to the next act proposed that waits, a door's or one its card calls decided, or to its end; an act it only sees

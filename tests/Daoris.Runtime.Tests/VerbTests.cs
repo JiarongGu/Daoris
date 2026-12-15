@@ -241,7 +241,7 @@ public sealed class VerbTests
         Assert.Equal("interrupted", Rig.Body(ended)["reason"]!.GetValue<string>());
         Assert.True(ended.Seq < answer.Reply!.Seq);
         var closed = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
-        Assert.Equal(refused ? 1 : (int?)null, Rig.Body(closed)["exit"]?.GetValue<int>());
+        Assert.Equal(refused ? 1 : 0, Rig.Body(closed)["exit"]?.GetValue<int>());
         Assert.Contains(record, Rig.Became(id, SessionState.WaitingOnPerson).Invoke);
         Assert.DoesNotContain(record, Rig.Became(id, SessionState.Stopped).Invoke);
 

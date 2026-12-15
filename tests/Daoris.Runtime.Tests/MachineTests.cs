@@ -134,6 +134,7 @@ public sealed class MachineTests
     [InlineData("Starting", "run opened", "WaitingOnPerson", "run.opened session.state /")]
     [InlineData("Starting waiting", "no summary", "Starting", "context.trimmed / close open")]
     [InlineData("Starting waiting", "summary died opening", "Starting", "run.closed context.trimmed / close open")]
+    [InlineData("Starting waiting", "summary exit unconfirmed", "Failed", "run.closed context.trimmed session.closed session.state / close release")]
     [InlineData("Starting", "text", "Failed", "session.closed session.state / close release")]
     [InlineData("Working", "text", "Working", "context.entry /")]
     [InlineData("Working", "intent", "Acting", "act.intent session.state / publish")]
@@ -202,6 +203,13 @@ public sealed class MachineTests
     [InlineData("Working handed-back", "died", "Done", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Working", "died exhausted", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Working", "exit unconfirmed", "Failed", "turn.ended run.closed session.closed session.state / close release")]
+    [InlineData("Working taking summary", "exit unconfirmed", "Failed", "turn.ended context.trimmed run.closed session.closed session.state / reply:work.interrupted@1 close release")]
+    [InlineData("WaitingOnPerson limited moving", "exit unconfirmed", "Failed", "run.closed session.closed session.state / close release")]
+    [InlineData("WaitingOnPerson limited", "exit unconfirmed", "Failed", "run.closed session.closed session.state / close release")]
+    [InlineData("WaitingOnPerson closing", "exit unconfirmed", "Failed", "run.closed session.closed session.state / close release")]
+    [InlineData("Stopped holding-stop", "exit unconfirmed", "Failed", "run.closed session.closed session.state / close release refuse: it failed")]
+    [InlineData("Working waiting holding-interrupt", "exit unconfirmed", "Failed", "turn.ended run.closed session.closed session.state / close release refuse: it failed")]
+    [InlineData("Working taking", "exit unconfirmed", "Failed", "turn.ended run.closed session.closed session.state / reply:work.interrupted@1 close release")]
     [InlineData("Starting after-cut", "backoff ended", "Starting", "context.entry / admit")]
     [InlineData("Starting continuing", "run opened", "Working", "run.opened turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson cold", "say", "WaitingOnPerson", "context.entry / answer prepare:2")]
@@ -305,8 +313,8 @@ public sealed class MachineTests
             "prepared" => new Input.Prepared(new SessionFact.Opened("s", session!.Attempt + 1, "builder", new Place("w"), null, 7)),
             "unprepared" => new Input.Unprepared("busy"),
             "backoff ended" => new Input.Retry(1, 1),
-            "no summary" or "summary died opening" => new Input.NoSummary(new(90, 5, 80, null), new("recap"), "missing",
-                happened == "no summary" ? null : new("s", 1, "lost")),
+            "no summary" or "summary died opening" or "summary exit unconfirmed" => new Input.NoSummary(new(90, 5, 80, null), new("recap"), "missing",
+                happened == "no summary" ? null : new("s", 1, "lost") { Exit = happened == "summary died opening" ? 1 : null }),
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
             "admitted" => new Input.Admission(session!.Attempt, Given: true),
             "an earlier attempt's admission" => new Input.Admission(session!.Attempt - 1, Given: true),
@@ -331,7 +339,7 @@ public sealed class MachineTests
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
                 "previous turn overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 0, null, "interrupted")),
                 _ => (object)new Input.Died(new SessionFact.RunClosed("s", 1, "fell") { Exit = happened == "exit unconfirmed" ? null : 0 },
-                    happened == "died exhausted" ? 0 : 1),
+                    happened == "died exhausted" ? 0 : 1, Closing: words.Contains("closing")),
             }),
         };
 
