@@ -145,6 +145,8 @@ public sealed class MachineTests
     [InlineData("Working taking", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
     [InlineData("Working", "overflow", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working", "providerFailed", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("Working streaming", "limited", "WaitingOnPerson", "context.entry:partial turn.ended session.waiting session.state /")]
+    [InlineData("Acting streaming o-open", "providerFailed", "WaitingOnPerson", "context.entry:partial turn.ended act.cutoff session.state /")]
     [InlineData("Working holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working helper", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
     [InlineData("Working helper message holding-interrupt", "interrupted", "Working", "turn.ended turn.started:3 / turn:3 answer")]
@@ -187,6 +189,7 @@ public sealed class MachineTests
                 .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
+        if (words.Contains("streaming")) session = Session.Fold(session, new SessionFact.Streamed("s", "draft"));
         if (words.Contains("child"))
             session = session! with { Open = session.Open.Add(Intent.Act, new(6, Intent with { Door = Session.HelperStart }, "child")) };
         if (happened == "helper started")
@@ -413,6 +416,7 @@ public sealed class MachineTests
     static string Word(SessionFact fact) => fact.Kind[..fact.Kind.IndexOf('@')] + fact switch
     {
         SessionFact.Entered { Turn: { } turn } => $">{turn}",
+        SessionFact.Entered { Entry.Kind: Entry.Partial } => ":partial",
         SessionFact.TurnStarted t => $":{t.Input}",
         SessionFact.ActEnded o => $":{o.End.ToString().ToLowerInvariant()}",
         _ => "",

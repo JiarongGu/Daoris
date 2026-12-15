@@ -68,8 +68,8 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    arrive in order, even before an error. A cancelled opening disposes any run returned late.
 5. **Work.** The first turn takes the brief. Each later work turn takes the oldest eligible input.
    A working session becomes acting while an act awaits settlement or a helper id. Completed text
-   replaces live fragments. A cut or interruption saves unfinished text as one `partial` before
-   the turn ends, including when the driver acknowledges the interruption in time.
+   replaces live fragments. A cut, interruption, limit or provider failure saves unfinished
+   text as one `partial` before the turn ends and before any cut-off notes.
    `turn.ended` gives the reason and best evidence of what ran. A yield, overflow, interruption or
    provider failure can leave the run ready for more input.
 6. **Finish or wait.** A successful `hand_back(result)` requests close at turn end, or

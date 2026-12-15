@@ -168,7 +168,8 @@ public static partial class Machine
     // the partial in entry number as well as in record order.
     static ImmutableArray<SessionFact> TurnEnd(Session s, SessionFact.TurnEnded end)
     {
-        if ((end.Reason == "interrupted" || s.Summarising) && Partial(s) is { } part)
+        var unfinished = end.Reason is "interrupted" or "limited" or "providerFailed";
+        if ((unfinished || s.Summarising) && Partial(s) is { } part)
             return [part, end, .. Cuts(Session.Fold(s, part), end)];
         return [end, .. Cuts(s, end)];
     }
