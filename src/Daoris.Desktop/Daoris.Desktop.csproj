@@ -15,7 +15,8 @@
   <ItemGroup>
     <!-- The desktop is a Shenora app (D7): the published packages, the version pinned in Rebuild.props. -->
     <PackageReference Include="Shenora.Windows" Version="$(ShenoraVersion)" />
-    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <InternalsVisibleTo Include="Daoris.Desktop.Tests" />
+    <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
     <ProjectReference Include="..\Daoris.Host\Daoris.Host.csproj" />
   </ItemGroup>

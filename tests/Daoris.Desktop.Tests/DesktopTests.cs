@@ -1,0 +1,194 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Daoris.Configuration;
+using Daoris.Host;
+using Daoris.Kernel;
+using Daoris.Runtime;
+using Daoris.Testing;
+using Daoris.Views;
+using Microsoft.Web.WebView2.WinForms;
+using Shenora.Core.Events;
+using Shenora.Core.Ipc;
+using Xunit;
+
+namespace Daoris.Desktop.Tests;
+
+public sealed class DesktopTests : IDisposable
+{
+    readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(40));
+    readonly Home home;
+
+    static string Root()
+    {
+        var at = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(at, "Daoris.Rebuild.slnx"))) at = Path.GetDirectoryName(at)!;
+        return at;
+    }
+
+    public DesktopTests() => home = Home.Resolve(Directory.CreateDirectory(
+        Path.Combine(Root(), "_fixtures", $"desktop-{Guid.NewGuid():N}")).FullName);
+
+    static HostRuntime Fake(Home home)
+    {
+        var files = new MemoryFiles();
+        var clock = new FakeClock();
+        return new(home, files, new FakeProcesses(files) { Clock = clock }, [], new(4, FakeClock.Retry),
+            new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry);
+    }
+
+    async Task Seed()
+    {
+        using var store = new SqliteStore(Path.Combine(home.Folder, "record.db"));
+        await using var kernel = Microkernel.Open(store, new FakeClock(), Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        var writer = kernel.Attach(kernel.Members[2]);
+        SessionFact[] facts = [
+            new SessionFact.Requested("7", "builder", new(), "/garden", "Plant bulbs", null),
+            new SessionFact.RunOpened("7", 1, new("orchard"), null, Opening.Cold, Seeding.Native, [], 100, 0),
+            new SessionFact.RunClosed("7", 1, "done", RunCause.Runtime),
+            new SessionFact.Became("7", SessionState.Done),
+        ];
+        foreach (var fact in facts) await writer.SendAdmittedAsync(fact.ToMessage()).WaitAsync(bound.Token);
+    }
+
+    [Fact]
+    public async Task The_Shenora_reply_with_nested_enums_typechecks_as_the_generated_OpenReply()
+    {
+        await Seed();
+        var dispatcher = new MessageDispatcher();
+        var events = new EventBus();
+        var module = new ViewsModule(dispatcher, events);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var listener = events.Subscribe("VIEWS", "STATUS", e =>
+        {
+            if (e.Payload is JsonElement data && data.GetProperty("ready").GetBoolean()) ready.TrySetResult();
+            return Task.CompletedTask;
+        });
+        using var ipc = new IpcHostBridge(new() { Dispatcher = dispatcher });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
+        var running = module.RunAsync(Fake(home), stop.Token);
+        try
+        {
+            await (await Task.WhenAny(ready.Task, running).WaitAsync(bound.Token));
+            const string request = """{"module":"VIEWS","type":"OPEN","id":"first","payload":{"place":"session/7"}}""";
+            var reply = await ipc.HandleIncomingAsync(request).WaitAsync(bound.Token);
+            var data = JsonSerializer.Deserialize<JsonElement>(reply!).GetProperty("data");
+            var run = data.GetProperty("snapshot").GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("kind").GetString() == "run");
+            Assert.Equal("runtime", run.GetProperty("evidence").GetProperty("exit").GetProperty("cause").GetString());
+            Assert.False(run.TryGetProperty("wait", out _));
+            var file = Path.Combine(home.Folder, "wire.ts");
+            await File.WriteAllTextAsync(file, "import type { OpenReply } from '../../src/Daoris.Page/src/gen/views';\n" +
+                $"const wire: OpenReply = {data.GetRawText()};\n", bound.Token);
+            using var check = Start("node", Path.Combine(Root(), "src/Daoris.Page/node_modules/typescript/bin/tsc"),
+                "--strict", "--noEmit", "--skipLibCheck", "--target", "es2022", file);
+            await Passed(check);
+        }
+        finally { stop.Cancel(); await running.WaitAsync(TimeSpan.FromSeconds(5)); }
+    }
+
+    Process Start(string command, params string[] args)
+    {
+        var start = new ProcessStartInfo(command) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+        start.Environment["DAORIS_HOME"] = home.Folder;
+        start.Environment["DOTNET_ENVIRONMENT"] = "Production";
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        return Process.Start(start)!;
+    }
+
+    async Task Passed(Process process)
+    {
+        try
+        {
+            var output = await process.StandardOutput.ReadToEndAsync(bound.Token);
+            await process.WaitForExitAsync(bound.Token);
+            Assert.True(process.ExitCode == 0, output);
+        }
+        finally { End(process); }
+    }
+
+    static void End(Process process)
+    {
+        if (!process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(3000); }
+    }
+
+    [Fact]
+    public async Task A_second_desktop_restores_the_minimized_reader_and_both_quit()
+    {
+        await Seed();
+        var assembly = typeof(DesktopTests).Assembly.Location;
+        using var first = Start("dotnet", assembly, "first");
+        try
+        {
+            Assert.Equal("minimized", await first.StandardOutput.ReadLineAsync(bound.Token));
+            Assert.True(Directory.Exists(home.WebViewData));
+            using var second = Start("dotnet", assembly, "second");
+            await Passed(second);
+            await Passed(first);
+            Assert.True(File.Exists(home.WindowState));
+            using var released = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        finally { End(first); }
+    }
+
+    // A real Shenora message loop in each process. Only the first may reach a form.
+    [STAThread]
+    static int Main(string[] args)
+    {
+        var profile = Home.Resolve();
+        if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return 2;
+        bool restored = false, opened = false;
+        Process? browser = null;
+        Application.Idle += Inspect;
+        Program.Run(profile, Fake(profile), args);
+        using (browser)
+            if (browser is not null && !browser.WaitForExit(8000)) return 3;
+        return args is ["second"] ? opened ? 1 : 0 : restored ? 0 : 1;
+
+        async void Inspect(object? sender, EventArgs e)
+        {
+            if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is not { } form) return;
+            Application.Idle -= Inspect;
+            opened = true;
+            if (args is not ["first"]) { form.Close(); return; }
+            using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var view = form.Controls.OfType<WebView2>().Single();
+            var loaded = new TaskCompletionSource();
+            view.NavigationCompleted += (_, e) => { if (e.IsSuccess) loaded.TrySetResult(); };
+            if (view.CoreWebView2?.Source.StartsWith("https://daoris.page/", StringComparison.Ordinal) == true)
+                loaded.TrySetResult();
+            const string drawn = """
+                function check() {
+                  if (!document.querySelector('.session-item')?.innerText.includes('Plant bulbs')) return;
+                  observer.disconnect();
+                  document.title = 'drawn';
+                }
+                const observer = new MutationObserver(check);
+                observer.observe(document, { childList: true, subtree: true });
+                check();
+                """;
+            try
+            {
+                await loaded.Task.WaitAsync(until.Token);
+                var core = view.CoreWebView2!;
+                browser = Process.GetProcessById((int)core.BrowserProcessId);
+                var visible = new TaskCompletionSource();
+                core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "drawn") visible.TrySetResult(); };
+                await view.ExecuteScriptAsync(drawn).WaitAsync(until.Token);
+                await visible.Task.WaitAsync(until.Token);
+                form.WindowState = FormWindowState.Minimized;
+                var activated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                form.Resize += (_, _) => { if (form.WindowState != FormWindowState.Minimized) activated.TrySetResult(); };
+                Console.WriteLine("minimized");
+                await activated.Task.WaitAsync(until.Token);
+                restored = true;
+            }
+            catch (OperationCanceledException) { }
+            finally { form.Close(); }
+        }
+    }
+
+    public void Dispose()
+    {
+        bound.Dispose();
+        Directory.Delete(home.Folder, recursive: true);
+    }
+}

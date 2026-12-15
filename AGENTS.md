@@ -83,8 +83,9 @@ Declared in `daoris.json`; look here before searching.
   per slice in `docs/rebuild/`). A unit whose layer is not built yet stays in the tree outside the solution. New code
   lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D18). The old
   product is in the reference area, `local/reference/` (read-only, `INDEX.md`): never built on, never imported.
-- Node 26 and the .NET 10 SDK. Start worktrees with `node tools/worktree-setup.mjs`. The desktop cannot build until
-  slice 5 (note 46). Its build compiles the page and needs `npm ci` in `src/Daoris.Page` (included in setup).
+- Node 26 and the .NET 10 SDK. Start worktrees with `node tools/worktree-setup.mjs`. The rebuild solution includes
+  the read-only Windows desktop (note 46). Its build compiles the page and needs `npm ci` in `src/Daoris.Page`
+  (included in setup).
 - While working: build and test the project you change (`dotnet build <its project>`, `dotnet test <its tests>`). Before done: `node tools/rebuild-checks.ts`,
   which runs `daoris check` from the solution's build, once at a time on the machine, and leaves a green receipt for the tree
   that the land reuses when the branch is a fast-forward of main (`--recheck` runs the checks again).

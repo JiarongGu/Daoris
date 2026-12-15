@@ -75,8 +75,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 
 - **One instance per profile.** `src/main/startup/profile-startup/single-instance-lock.ts`. Taken after the dev profile
   override, so dev and packaged instances lock distinct profiles; bypass switches exist for diagnostics and disposable
-  test profiles. Daoris: to take (the development desktop cannot yet run beside the owner's: key Shenora's gate and the web view data by `DAORIS_HOME`; fix in
-  Shenora if its gate takes no key); the same switches serve walkthrough captures.
+  test profiles. Daoris took the per-profile scope after resolving `DAORIS_HOME`. Shenora's gate,
+  web view data and window state use that home even in tests. There is no bypass.
 - **A dev instance names itself apart.** `src/main/startup/profile-startup/dev-instance-identity.ts`. App name and
   AppUserModelId hashed from the worktree or branch. Daoris: to take with the lock above.
 - **A lock file fences writers of one profile, desktop and daemon alike.**
@@ -158,7 +158,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Agents feed.** `src/renderer/src/components/activity/thread-list/activity-thread-row.tsx`,
   `src/renderer/src/components/activity/thread-list/activity-thread-grouping.ts`,
   `src/shared/agent-status/presentation/agents-view-thread-filters.ts`. Rows with the last message, a meta line, hover
-  actions, grouping by status, project or agent. Daoris: to take (the session row).
+  actions, grouping by status, project or agent. Daoris took the title, latest words, metadata,
+  keyboard selection and status grouping for the session row. Hover actions wait for controls.
 - **Attention policy.** `src/renderer/src/attention/agent-attention-policy.ts`, `src/renderer/src/attention/agent-attention-contract.ts`.
   Typed unread reasons, auto-acknowledge on screen, mute a workspace, a worker's finish goes to its asker. Daoris: to
   take, judged in C#.
@@ -166,7 +167,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   `src/shared/agent-status/contracts/agent-status-types.ts`. Daoris: taken as its own states (Lines facts).
 - **A tool run as one sentence; a turn's line; a changed-files roll-up.**
   `src/shared/native-chat/tools/native-chat-tool-run-sentence.ts`, `src/renderer/src/components/native-chat/conversation/turns/NativeChatWorkingStatus.tsx`,
-  `src/renderer/src/components/native-chat/tools/diffs/NativeChatTurnDiffRollup.tsx`. Daoris: to take (the session transcript), the sentence worded in C# with plural catalogue keys.
+  `src/renderer/src/components/native-chat/tools/diffs/NativeChatTurnDiffRollup.tsx`. Daoris took the compact
+  status and expandable evidence for individual actions and turns. Changed files wait for delivery.
 - **The wait takes the composer's place, then a receipt.** `src/renderer/src/components/native-chat/prompts/NativeChatApprovalCard.tsx`,
   `src/renderer/src/components/native-chat/prompts/NativeChatResolutionReceipt.tsx`. Daoris: to take (the session transcript).
 - **Composer controls by priority; queued messages and Steer.** `src/renderer/src/components/native-chat/composer/controls/NativeChatComposerToolbar.tsx`,

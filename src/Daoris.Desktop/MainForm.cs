@@ -1,4 +1,3 @@
-using Daoris.Views;
 using Shenora.Core.Events;
 using Shenora.Core.Ipc;
 using Shenora.Core.Shell;
@@ -8,8 +7,8 @@ using WebView2Control = Microsoft.Web.WebView2.WinForms.WebView2;
 
 namespace Daoris.Desktop;
 
-/// <summary>The window: a web view on the page, joined to the app's IPC dispatcher and event bus by Shenora's bridge. The page's calls reach Views' module
-/// through the bridge and nothing else reaches it, which is why a press through it is root's. The view is pinned to the page's own origin: a navigation
+/// <summary>The window: a web view on the page, joined to the app's IPC dispatcher and event bus by Shenora's bridge.
+/// The view is pinned to the page's own origin: a navigation
 /// or a frame that leaves it is cancelled and a new window is denied, so no other page holds the bridge. A failed renderer ends the app: the Host never runs behind
 /// a dead window.
 /// The frame is Shenora's frameless chrome: the page's title strip is the caption (it drags, maximizes and opens the system menu through Shenora's window commands),
@@ -19,7 +18,6 @@ sealed class MainForm : OptimizedForm
     readonly WebView2Control view = new() { Dock = DockStyle.Fill };
     readonly WebViewIpcBridge bridge;
     readonly WebViewHost host;
-    readonly ViewService views;
     readonly WebViewHostOptions options;
     bool placed;   // the page has said where its caption room is; the window's own estimate stops
 
@@ -30,11 +28,10 @@ sealed class MainForm : OptimizedForm
     /// <summary>Whether the system's apps are dark, for the first paint; the page says its own theme as soon as it is drawn.</summary>
     static bool SystemDark() => Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
-    public MainForm(WebViewHostOptions options, IMessageDispatcher dispatcher, IEventBus events, OwnerSurface surface)
+    public MainForm(WebViewHostOptions options, IMessageDispatcher dispatcher, IEventBus events, ViewsModule views)
         : base(new OptimizedFormOptions { FramelessChrome = true, NativeCaptionButtons = true, BackColor = Palette(SystemDark()).Ground, DwmBorderColor = Palette(SystemDark()).Edge, ImmersiveDarkMode = SystemDark() })
     {
         this.options = options;
-        views = surface.Views;
         Text = "Daoris";
         WndProcHook = KeepKeyboard;
         Width = 1180;
@@ -55,19 +52,12 @@ sealed class MainForm : OptimizedForm
         {
             Dispatcher = dispatcher,
             EventBus = events,
-            // The frame the page draws, and the one dialog it uses: choosing a repository's folder.
-            Shell = new ShellInfo { Name = "winforms", Capabilities = [ShellCapability.WindowChrome, ShellCapability.FolderPicker] },
+            Shell = new ShellInfo { Name = "winforms", Capabilities = [ShellCapability.WindowChrome] },
         });
         host = new WebViewHost(view, options);
         Resize += (_, _) => Estimate();
-        Load += async (_, _) => { Estimate(); await StartAsync(); };
+        Load += async (_, _) => { Estimate(); await StartAsync(views); };
     }
-
-    /// <summary>Whether the window is in front is the desktop's to know: Views is told when the window is activated or deactivated, and judges
-    /// from it whether a wait is noticed outside the window.</summary>
-    protected override void OnActivated(EventArgs e) { base.OnActivated(e); views.Front(WindowState != FormWindowState.Minimized); }
-
-    protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); views.Front(false); }
 
     /// <summary>Interim, remove once Shenora's `OptimizedForm` handles it: a lone Alt (or F10) reaches the frameless window as `SC_KEYMENU` and would put the
     /// keyboard into the system menu, which the strip does not draw, so every key goes to it until two Escs. Answered here with nothing, as Chromium's frame does;
@@ -90,17 +80,20 @@ sealed class MainForm : OptimizedForm
         ]);
     }
 
-    async Task StartAsync()
+    async Task StartAsync(ViewsModule views)
     {
         try
         {
             await host.InitializeAsync();
+            if (IsDisposed) return;
             Pin(view.CoreWebView2, Origin(host.IsDevelopment ? options.DevUrl! : "https://" + options.VirtualHost + "/"));
             bridge.Attach();   // after the core exists, before the page is navigated to
             host.Navigate();
+            await views.Running;
         }
         catch (Exception e)
         {
+            if (IsDisposed) return;
             MessageBox.Show(e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
         }

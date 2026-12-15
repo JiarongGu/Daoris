@@ -10,18 +10,20 @@ Keep [D7](../decisions/D7.md)'s single desktop process. `Daoris.Desktop` runs a 
 (Windows first) with `Daoris.Host` as a library. The React page reaches `Daoris.Views` through
 Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP server or CLI.
 
-The old [shell](../../src/Daoris.Desktop/Program.cs) still calls removed Host APIs.
-The rebuild solution leaves the desktop out.
+The [shell](../../src/Daoris.Desktop/Program.cs) builds in `Daoris.Rebuild.slnx`. Install
+the page packages with `npm ci` in `src/Daoris.Page` before building. The Windows desktop
+registers no provider yet. Its host uses four resident slots, a five-second ending bound,
+thirty-second leases and a 100 ms retry interval.
 
 Keep the lifetime in Host so a test can open the desktop's actual services with fake programs
-and a clock it controls. Shenora supplies activation and presentation in slice 5. Follow
+and a clock it controls. Shenora supplies activation and presentation. Follow
 [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks) after the home
 override. Hold the home's lock across runtime restarts, including the gap between stores.
 There is no diagnostic bypass or second writer.
 
 1. [`Home.Resolve`](../../src/Daoris.Host/Home.cs) resolves `DAORIS_HOME` or the fresh
    `Daoris-Rebuild` folder under local application data. It gives the desktop a single-instance
-   name, webview folder and window-state path. Slice 5 uses them to activate the first window
+   name, webview folder and window-state path. The shell uses them to activate the first window
    on a second launch. [`HostRuntime.RunAsync`](../../src/Daoris.Host/HostRuntime.cs) takes
    `host.lock` before opening `record.db`. It excludes other writers even between stores.
    On Windows a second host can read the holder's process id for its error message.
@@ -42,7 +44,8 @@ There is no diagnostic bypass or second writer.
 On quit or restart, stop accepting presses. A press on a card still shown or a call interrupted
 by detach gets *the window is quitting* or *the window is restarting*. A committed reply stands.
 `HostWindow.Open` returns a snapshot or a catalogue refusal for replay, restart or quit.
-If the initial snapshot fails, `Open` throws the original failure.
+If the initial snapshot fails, `Open` throws the original failure. A restart discovered
+during drain still says restarting. An explicit quit prevents another open.
 Keep Hal reporting exits and the window joined and renewing
 until the [runtime has closed](41-runtime.md#failures). Detaching early can interrupt a pending
 ask and leave its replacement unread. Then detach the window, configuration and Hal
@@ -66,6 +69,10 @@ Views supplies the kinds it follows in `WindowWatch`. The reader declares `windo
 passes replay rows to `Row` through the declaration's position with `ReadThroughAsync`, then calls
 `CaughtUp` with that position. It then feeds live watch rows to the same callback.
 A separate read on the same handle takes and offers cards throughout replay and live work.
+The desktop's [feed](../../src/Daoris.Desktop/WindowFeed.cs) listens for cards independently
+of the first complete snapshot. Each change signal starts one 16 ms paint interval. The
+[module](../../src/Daoris.Desktop/ViewsModule.cs) maps only `OPEN` and `CONTEXT`. It sends
+`STATUS` and `CHANGE` through Shenora with the same `Messages.Json` as the replies.
 If any callback fails, the reader detaches the
 handle and waits for all holds to end before reporting the failure.
 
@@ -253,9 +260,12 @@ the same generated types. Run `npm run dev` in `src/Daoris.Page` and open
    Older builds over a purged store are unsupported.
 4. Host now composes the services in process and shuts them down on quit or runtime loss.
    Its Windows factory takes the drivers, policy, leases and retry span from the desktop.
-   The generator supplies the [page contract](#the-page-contract). The desktop shell,
-   activation and provider registration follow in later slices.
-5. Read-only desktop with Home, list and transcript.
+   The generator supplies the [page contract](#the-page-contract).
+5. The read-only desktop shows Home, the grouped list and a live transcript. The
+   [desktop tests](../../tests/Daoris.Desktop.Tests/DesktopTests.cs) check a Shenora reply
+   against the generated TypeScript, render a seeded record with fake programs, restore
+   the minimized reader from a second process on the same home and check the lock is free
+   after quit. The [page tests](../../src/Daoris.Page/window.test.ts) render both languages.
 6. Composer, session controls, permission receipts and limit card. Exercise reset races with
    the scripted runtime and fake clock.
 7. Register Codex. On an already signed-in home, pick a folder, ask, see actual model evidence,

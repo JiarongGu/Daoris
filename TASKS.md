@@ -28,7 +28,7 @@ been rebuilt or removed and which still wait outside the build for their layer (
 | 5 | Delivery | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
 | 5 | Map, Plugins | In the tree | `33-map.md` |
 | 6 | Host | The thin window's in-process library owns one home, opens the services, recovers sessions and drains them in order. The old executable, pipe and console seat have been removed | `46-thin-window.md` |
-| 6 | Window | The thin window (D32) has a joined reader, session rows, offered verbs, a host and a generated TypeScript contract. Next comes the read-only desktop on Shenora (D7). The earlier window and its seat (D8) are recorded in note 13 | `46-thin-window.md`, `13-window.md` |
+| 6 | Window | The thin window (D32) shows Home, the session list and a live read-only transcript on Shenora (D7). Next come the composer, session controls, permission receipts and limit card. The earlier window and its seat (D8) are recorded in note 13 | `46-thin-window.md`, `13-window.md` |
 | 6 | Shell and install | Not started | |
 | beside | Doctrine | Rebuilt 2026-12-01 in C# (D6): `daoris apply` and `daoris check`, a canon of ten rules and eight entries, one declaration `daoris.json` (501 / 281, from 5,930 / 2,889); the TypeScript CLI, the devkit, the packs and every copied entry left for the reference area | `12-doctrine.md` |
 | beside | Tools | The kit landed (land, the check set, the census); the old tools, gates and CI are deleted | `00-loop-kit.md` |

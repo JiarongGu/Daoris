@@ -1,0 +1,121 @@
+using System.Text.Json;
+using Daoris.Host;
+using Daoris.Runtime;
+using Daoris.Views;
+using Shenora.Core.Events;
+using Shenora.Core.Ipc;
+
+namespace Daoris.Desktop;
+
+/// <summary>One page, one subscription per host lifetime. The dispatcher and event
+/// bus transport JSON elements, so Shenora never reinterprets a Views enum or null.</summary>
+sealed class ViewsModule
+{
+    const string Name = "VIEWS";
+    readonly IEventBus events;
+    readonly Lock gate = new();
+    HostWindow? current;
+    WindowStatus status = new(0, 0, false, [], null);
+
+    public ViewsModule(IMessageDispatcher dispatcher, IEventBus events)
+    {
+        this.events = events;
+        dispatcher.MapModule(Name, routes =>
+        {
+            routes.Route("OPEN", request => Wire(Open(Read<OpenRequest>(request))));
+            routes.RouteAsync("CONTEXT", async (request, cancel) =>
+            {
+                HostWindow? window;
+                lock (gate) window = current;
+                if (window is null) return Wire(new ContextReply([], [], 0, null, new(new("views.replaying"))));
+                return Wire(await window.ContextAsync(Read<ContextRequest>(request)).WaitAsync(cancel).ConfigureAwait(false));
+            });
+        });
+    }
+
+    static T Read<T>(IpcRequest request) =>
+        request.Payload is JsonElement data && data.Deserialize<T>(Messages.Json) is { } message
+            ? message : throw new JsonException("Missing Views payload.");
+    static JsonElement Wire<T>(T message) => JsonSerializer.SerializeToElement(message, Messages.Json);
+
+    OpenReply Open(OpenRequest request)
+    {
+        lock (gate)
+        {
+            if (current is null) return new(status, null, new(new("views.replaying")));
+            var (snapshot, refusal) = current.Open(request);
+            return new(status, snapshot, refusal);
+        }
+    }
+
+    public Task Running { get; private set; } = Task.CompletedTask;
+    public void Start(HostRuntime host, CancellationToken quit) => Running = Task.Run(() => RunAsync(host, quit));
+
+    internal async Task RunAsync(HostRuntime host, CancellationToken quit)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(quit);
+        Task listener = Task.CompletedTask;
+
+        // A replacement must not inherit a single buffered change, even if the
+        // previous listener was in the middle of a paint during the drain.
+        async Task Listen(HostWindow window, Task previous)
+        {
+            try
+            {
+                await previous.ConfigureAwait(false);
+                await Follow(window).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (window.Closing.IsCancellationRequested) { }
+            catch { stop.Cancel(); throw; }
+        }
+
+        try
+        {
+            await host.RunAsync(window => listener = Listen(window, listener), Report, stop.Token).ConfigureAwait(false);
+        }
+        finally { await listener.ConfigureAwait(false); }
+    }
+
+    void Publish(WindowStatus next)
+    {
+        status = next with { Revision = status.Revision + 1 };
+        events.Emit(Name, "STATUS", Wire(status));
+    }
+
+    void Report(RuntimeService.RestartRequired failure)
+    {
+        var detail = failure.InnerException is { } cause ? $"{failure.Message} · {cause.Message}" : failure.Message;
+        lock (gate) Publish(status with { Restart = detail, Asks = [], Ready = false });
+    }
+
+    Task Follow(HostWindow window)
+    {
+        long stream;
+        lock (gate)
+        {
+            current = window;
+            stream = status.Stream + 1;
+            Publish(status with { Stream = stream, Ready = false, Asks = [] });
+        }
+
+        void Ready()
+        {
+            lock (gate)
+                if (!window.Closing.IsCancellationRequested) Publish(status with { Ready = true });
+        }
+
+        void Replace(Permission[] cards)
+        {
+            lock (gate)
+                if (!window.Closing.IsCancellationRequested) Publish(status with { Asks = cards });
+        }
+
+        void Send(ChangeMsg change)
+        {
+            if (!window.Closing.IsCancellationRequested)
+                events.Emit(Name, "CHANGE", Wire(new WindowChange(stream, change)));
+        }
+
+        return new WindowFeed(window, Ready, Replace, Send).ListenAsync();
+    }
+}
