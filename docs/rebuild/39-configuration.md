@@ -230,21 +230,19 @@ by their attributes.
   ends with its setter, at the open too, so the last run's sets ended with configuration's consumer of that run. At a
   start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
   no live session carries.
-- **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
-  (`service`: `hal`, `config`, then `runtime`). Each has a firm wildcard allow. The charter also gives every
+- **The charter is fixed**, built from no file. Each member has a `service` attribute and a firm
+  wildcard allow. The charter also gives every
   consumer a standing allow for `kernel.withdraw`. The kernel limits it to the sender's own waits.
   A profile cannot block a stop by asking for approval or denying that withdrawal. Only the runtime
   can withdraw for another maker in a unit (`kernel.withdraw.for`, note 43), and the maker's stored
   session must match the session being stopped. A firm deny reserves
   attribute replacement for configuration among the services. Each open makes them afresh, with new ids the surface
   attaches in the charter's order (`Microkernel.Members`); it has no fallback, since every ask is one `gate.ask`, which
-  configuration's group `config.asks` reads. They are the Hal service, configuration and, since layer 3 began, the
-  runtime (`41-runtime.md`); the window's entry (the surface) joins the same way when it is built, where root is judged:
-  what comes through it is root and passes. Until the window is built, slices 7 and 8 test with a stand-in entry, a
-  member of a test charter after the fixed ones; configuration's tests stand in for the runtime on the charter's own
-  member. The charter names no actor (Actors, above). The kernel's retry span is a default the surface gives at the open.
-- **Start.** The surface opens the kernel with the charter (`kernel.opened` first), which makes the Hal service's
-  consumer, then configuration's, then the runtime's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
+  configuration's group `config.asks` reads. The charter names no actor (Actors, above).
+  The kernel's retry span is a default the surface gives at the open.
+- **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The kernel creates
+  `hal`, `config`, `runtime` and [`window`](46-thin-window.md#opening-and-quitting) in that order.
+  Each member declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration
   (`ConfigurationService.OpenAsync`) registers the standing rules for helpers and continuing sessions, takes its write lease on `settings`
@@ -300,9 +298,8 @@ at the first failure, which leaves every later session on its old set for one se
 ## Asks and "always"
 Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once
 with a sentence, the session found by a level the ask names (a rule asked there, or none allowing there), so a helper's
-is found by its session's level. Otherwise configuration makes the request `config.ask@1`, `re` the ask, which the
-window's group reads: `window.asks`, a taking group on `config.ask@1` that the window's entry declares and joins at its
-start, as each service declares its own (until the window is built, the stand-in entry of the tests' charter does).
+is found by its session's level. Otherwise configuration sends `config.ask@1` with `re` pointing to the ask.
+The [window's entry](46-thin-window.md#permission-answers) takes it through `window.asks`.
 Its body says what the act is (the held message's `kind` and `subject`, and the `doors` its rules reached),
 what yes and no do (`once` and `refuse`, a sentence each), and the scopes "always" may take (`always`, each by its name
 with what it does): this role at the machine, this role in this workspace, or this role in this repository or room, each

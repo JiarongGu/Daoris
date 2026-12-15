@@ -11,10 +11,8 @@ using Xunit.Sdk;
 
 namespace Daoris.Configuration.Tests;
 
-/// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the window's entry (the
-/// surface, not built), whose messages pass as a member's do; its members attached by their ids in the charter's order, as the surface attaches them: the Hal
-/// service over the platform's stand-ins, then configuration over Daoris's home in them, then the charter's runtime, on which no runtime runs, so the tests
-/// stand in for it, then the window's stand-in.</summary>
+/// <summary>The kernel on an in-memory record with the fake clock and the fixed charter. Hal and configuration run on the
+/// platform's stand-ins. The tests make the runtime's calls and answer at the window.</summary>
 sealed class Rig : IAsyncDisposable
 {
     public const string Home = "/daoris";
@@ -22,18 +20,13 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The window's group, which reads configuration's asks.</summary>
     public const string Asks = "window.asks";
 
-    static readonly string[] Standing = ["window"];
-
-    static readonly Charter Charter = new([.. Services.Charter.Members, .. Standing.Select(s => Attrs.None.With(Services.Attr, s))],
-        [.. Services.Charter.Rules, .. Standing.Select(s => new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of(s))])))]);
-
     readonly List<Task> runs = [];
     HashSet<string?> started = [];
 
     Rig(MemoryFiles files)
     {
         (Files, Platform) = (files, new Platform(files));
-        Kernel = Microkernel.Open(Store, Clock, Charter, FakeClock.Retry, FakeClock.Lease);
+        Kernel = Microkernel.Open(Store, Clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         (Hal, Config, Runtime, Window) = (Kernel.Attach(Kernel.Members[0]), Kernel.Attach(Kernel.Members[1]), Kernel.Attach(Kernel.Members[2]),
             Kernel.Attach(Kernel.Members[3]));
     }
@@ -49,7 +42,7 @@ sealed class Rig : IAsyncDisposable
     public Handle Config { get; }
     public Handle Runtime { get; }
 
-    /// <summary>The stand-in for the window's entry, where root comes in: what it answers is the person's answer.</summary>
+    /// <summary>The window's entry, where root comes in.</summary>
     public Handle Window { get; private set; }
 
     /// <summary>The rig, its members started; then the runtime's stand-in joins a group watching what configuration tells while it runs, and the window's,

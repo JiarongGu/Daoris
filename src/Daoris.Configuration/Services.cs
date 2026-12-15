@@ -6,13 +6,13 @@ namespace Daoris.Configuration;
 /// attributes, in this order. Only configuration replaces consumer attributes.</summary>
 public static class Services
 {
-    /// <summary>The attribute a service is given by, and the services in the charter's order: the Hal service, configuration, then the runtime.</summary>
-    public const string Attr = "service", Hal = "hal", Config = "config", Runtime = "runtime";
+    /// <summary>The attribute a service is given by, and the services in the charter's order.</summary>
+    public const string Attr = "service", Hal = "hal", Config = "config", Runtime = "runtime", Window = "window";
 
-    public static Charter Charter { get; } = Of([Attrs.None.With(Attr, Hal), Attrs.None.With(Attr, Config), Attrs.None.With(Attr, Runtime)]);
+    public static Charter Charter { get; } = Of([Hal, Config, Runtime, Window]);
 
-    static Charter Of(Attrs[] members) => new([.. members], [
-        .. members.Select(m => new Condition(0, Effect.Allow, new Match("*", [.. m.All.Select(a => new Test($"consumer.{a.Key}", Op.Eq, a.Value))]))),
+    static Charter Of(string[] services) => new([.. services.Select(name => Attrs.None.With(Attr, name))], [
+        .. services.Select(name => new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Attr}", Op.Eq, Value.Of(name))]))),
         new(0, Effect.Deny, new(Kinds.ConsumerAttrs, [new($"consumer.{Attr}", Op.Ne, Value.Of(Config))])),
         .. NotRuntime("consumer").Select(test => new Condition(0, Effect.Deny,
             new(ConfigurationService.Prepare, [new("msg.reuse", Op.Exists), test]))),

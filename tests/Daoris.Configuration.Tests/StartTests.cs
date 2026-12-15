@@ -8,6 +8,16 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class StartTests
 {
+    [Fact]
+    public async Task The_fourth_charter_member_is_the_window_and_can_publish_without_settings()
+    {
+        Assert.Equal(["hal", "config", "runtime", "window"],
+            Services.Charter.Members.Select(m => (m["service"] as Value.Text)?.V));
+        await using var rig = await Rig.Open();
+        var sent = await rig.Window.SendAsync(new Message("session.say@1", "work")).WaitAsync(Patience.Token);
+        Assert.Equal(Verdict.Admitted, sent.Verdict);
+    }
+
     [Theory]
     [InlineData(null, "", "")]
     [InlineData("machine.json machine.grants.json workspaces/w.json repositories/r.grants.json rooms/m.json notes.txt",

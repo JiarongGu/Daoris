@@ -424,6 +424,9 @@ public sealed class QuestionTests
         }
         await using var again = await rig.Restart();
         var approval = await again.Asked();
+        var joins = again.Record().Where(m => m.Message.Kind == Kinds.GroupJoin);
+        var window = joins.Single(m => m.From == again.Window.Consumer && m.Message.Subject == "window.asks");
+        Assert.True(window.Seq < joins.First(m => m.From == again.Runtime).Seq);
         Assert.Equal(Kinds.TakeResume, Rig.Body(approval.Message)["kind"]!.GetValue<string>());
         if (shutdown)
         {

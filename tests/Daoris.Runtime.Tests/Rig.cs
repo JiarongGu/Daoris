@@ -10,10 +10,8 @@ using Xunit.Sdk;
 
 namespace Daoris.Runtime.Tests;
 
-/// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the window's entry (the
-/// surface, not built), whose messages pass as a member's do; the members attached in the charter's order, as the surface attaches them: the Hal service over
-/// the platform's stand-ins, configuration over Daoris's home in them, whose default settings cast the scripted provider, and the runtime with the drivers
-/// given. The window watches what the runtime writes, the acts and the consumers' ends, and reads the asks configuration puts to it.</summary>
+/// <summary>The kernel on an in-memory record with the fake clock and the fixed charter. Hal and configuration run on the
+/// platform's stand-ins. The window watches the runtime, acts and consumers' ends and takes configuration's asks.</summary>
 sealed class Rig : IAsyncDisposable
 {
     public const string Provider = "scripted";
@@ -29,9 +27,6 @@ sealed class Rig : IAsyncDisposable
     public static readonly TimeSpan QueueLease = FakeClock.Lease / 4, DirectLease = FakeClock.Lease / 2;
     public const string Home = "/daoris";
     const string Watching = "window.watch", Asks = "window.asks";
-
-    static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "window").With("session", "window")],
-        [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("window"))]))]);
 
     readonly List<Task> runs = [];
     readonly CancellationTokenSource stopping = new();
@@ -54,13 +49,14 @@ sealed class Rig : IAsyncDisposable
         Store = store;
         Files = files;
         Processes = new(Files);
-        var charter = store.Deny is { } kind ? Charter with { Rules = Charter.Rules.Add(new(0, Effect.Deny, new(kind, [.. store.DenyWhen]))) } : Charter;
+        var charter = Services.Charter;
+        if (store.Deny is { } kind) charter = charter with { Rules = charter.Rules.Add(new(0, Effect.Deny, new(kind, [.. store.DenyWhen]))) };
         kernel = Microkernel.Open(Store, clock, charter, FakeClock.Retry, DirectLease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
             kernel.Attach(kernel.Members[3]));
     }
 
-    /// <summary>The stand-in for the window's entry, which starts sessions and watches.</summary>
+    /// <summary>The window's entry, which starts sessions and watches.</summary>
     public Handle Window { get; }
 
     public long Runtime => runtime.Consumer;
@@ -97,7 +93,7 @@ sealed class Rig : IAsyncDisposable
     public FakeProcesses Processes { get; }
 
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
-    /// policy given; then the window joins its watching group and its group of asks.</summary>
+    /// policy given. The window takes asks before recovery and joins its watch afterwards.</summary>
     public static Task<Rig> Open(Policy? policy = null, params IDriver[] drivers) => Open(Machine(), policy, drivers);
 
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
@@ -125,10 +121,10 @@ sealed class Rig : IAsyncDisposable
         }
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
+        await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], int.MaxValue, FakeClock.Lease);
         opening?.Invoke(this);
         await RunRuntime(runtimeLease);
         await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
-        await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
         return this;
     }
 
