@@ -105,6 +105,34 @@ async function openWindow(browser: Devtools): Promise<string> {
   return sessionId;
 }
 
+// Run in the page after saving the still. Only a laid-out transcript can
+// tell us whether Earlier and a growing last entry moved the reader.
+async function checkHistory() {
+  const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const area = document.querySelector<HTMLElement>(".transcript .scroll")!;
+  const foot = () => Math.abs(area.scrollTop + area.clientHeight - area.scrollHeight) <= 2;
+  if (area.scrollHeight <= area.clientHeight || !foot()) throw Error("History did not open at the foot.");
+  area.scrollTop = 0;
+  await frame();
+  const first = area.querySelector<HTMLElement>("[data-row]")!;
+  const top = first.getBoundingClientRect().top;
+  area.querySelector("button")!.click();
+  await frame();
+  if (area.querySelector("[data-row]") === first || Math.abs(first.getBoundingClientRect().top - top) > 4)
+    throw Error("Earlier lost the reading position.");
+  const old = area.scrollTop;
+  const last = area.querySelector<HTMLElement>("article:last-child")!;
+  last.style.paddingBottom = "220px";
+  await frame();
+  if (Math.abs(area.scrollTop - old) > 1) throw Error("Pulled to the foot after scrolling away.");
+  document.querySelector<HTMLButtonElement>(".jump")!.click();
+  await frame();
+  last.style.paddingBottom = "440px";
+  await frame();
+  if (!foot()) throw Error("The reader did not resume following the foot.");
+  return true;
+}
+
 async function shoot(browser: Devtools, sessionId: string, url: string, frame: Frame, file: string): Promise<void> {
   await browser.send("Emulation.setDeviceMetricsOverride", { width: frame.width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
   const loaded = browser.once("Page.loadEventFired", sessionId);
@@ -114,6 +142,10 @@ async function shoot(browser: Devtools, sessionId: string, url: string, frame: F
   if (result.value !== "ready") throw new Error(`the page said ${result.value}`);
   const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(file, Buffer.from(data, "base64"));
+  if (new URL(url).searchParams.get("id") === "history") {
+    const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkHistory.toString() + ")()", awaitPromise: true }, sessionId);
+    if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? "History check failed.");
+  }
 }
 
 const shots = ids.flatMap((id) => frames.map((frame) => ({ id, frame, file: join(out, id, `${frame.name}.png`) })));

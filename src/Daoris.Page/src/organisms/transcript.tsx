@@ -36,14 +36,14 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
 });
 
 export function Transcript({ entries, more }: { entries: Row[]; more: () => void }) {
-  const { ref, content, onScroll, behind, toFoot } = useFollow();
+  const { ref, content, onScroll, behind, toFoot, earlier } = useFollow();
   return (
     <Box className="transcript">
       <Box className="scroll" reference={ref} onScroll={onScroll} tabIndex={0} label={ui("views.session")}>
         <Box className="column" reference={content}>
           {!entries.length && <Paragraph tone="soft">{ui("emptyTranscript")}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
-            <Button key={row.id} onClick={more}>{say(row.words)}</Button> :
+            <Button key={row.id} onClick={() => earlier(more)}>{say(row.words)}</Button> :
             <Entry key={row.id} row={row} />)}
         </Box>
       </Box>
