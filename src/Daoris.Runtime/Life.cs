@@ -189,7 +189,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     }
 
     /// <summary>What is still asked of the session at its life's end, the verb in hand first; nothing can be asked of it after.</summary>
-    public Asked[] Left(Session session, Life? replacement = null)
+    public Asked[] Left(Session? session = null, Life? replacement = null)
     {
         inbox.Writer.TryComplete();
         if (lookup is { Task.IsCompleted: false }) deferred.AddFirst(lookup);
@@ -197,7 +197,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         while (inbox.Reader.TryRead(out var incoming)) deferred.AddLast(incoming);
         var left = new List<Asked>();
         foreach (var item in deferred)
-            if (item is Asked ask && (replacement is null || session.Accepted(ask.Read.Message))) left.Add(ask);
+            if (item is Asked ask && (replacement is null || session?.Accepted(ask.Read.Message) == true)) left.Add(ask);
             else if (replacement is not null && item is Lookup or Asked)
                 replacement.Post(item is Asked verb ? verb with { Interrupted = null } : item);
             else if (item is Lookup pending) pending.TrySetResult(null);

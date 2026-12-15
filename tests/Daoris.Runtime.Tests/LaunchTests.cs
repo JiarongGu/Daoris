@@ -216,8 +216,7 @@ public sealed class LaunchTests
         withdraw.Cancel();
         Assert.Equal(Kinds.Ended, (await work.WaitAsync(Patience.Token)).Word);
         var record = await rig.Until(m => m.Seq > opening.Seq && Rig.Written(RunClosed, opening.Message.Subject)(m));
-        var idle = record.Where(m => m.Message.Subject == opening.Message.Subject && SessionFact.Watched.Contains(m.Message.Kind))
-            .Aggregate((Session?)null, (s, m) => Session.Fold(s, SessionFact.Read(m.Message)))!;
+        var idle = Fold(record, opening.Message.Subject);
         Assert.Equal(SessionState.WaitingOnPerson, idle.State);
         Assert.Equal(0, idle.Cuts);
         Assert.Empty(Machine.Recover(idle, new Dictionary<string, Session>()).Written);
@@ -360,8 +359,12 @@ public sealed class LaunchTests
         Assert.Equal("cut", Rig.Body(record.Single(Rig.Written(TurnEnded, id)))["reason"]!.ToString());
     }
 
+    static Session Fold(IEnumerable<Stored> record, string id) =>
+        record.Where(m => m.Message.Subject == id && SessionFact.Watched.Contains(m.Message.Kind))
+            .Aggregate((Session?)null, (s, m) => Session.Fold(s, SessionFact.Read(m.Message)))!;
+
     [Fact]
-    public async Task A_late_group_answer_clears_the_windows_wait_and_releases_the_next_run()
+    public async Task A_late_group_answer_clears_the_windows_wait_and_releases_the_offered_resume()
     {
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var script = WaitFixture.Held();
@@ -382,7 +385,9 @@ public sealed class LaunchTests
             await rig.Until(Rig.Written(Say, id));
             Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
             await rig.Advance(Policy.Ending);
-            await rig.Until(Rig.Written(RunWaiting, id));
+            var stopping = Fold(await rig.Until(Rig.Written(RunWaiting, id)), id);
+            Assert.Equal(SessionState.Stopping, stopping.State);
+            Assert.Null(Machine.Refusal(stopping, new Verb.Resume()));
             Assert.True(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]!.GetValue<bool>());
             Assert.False(stopped.IsCompleted);
             Assert.Single(driver.Machines);
@@ -392,13 +397,16 @@ public sealed class LaunchTests
             exit.TrySetResult(0);
             release.TrySetResult();
         }
-        Assert.Equal(CarriedOut, (await stopped).Reply?.Message.Kind);
-        Assert.Equal(CarriedOut, (await resumed).Reply?.Message.Kind);
+        var stopReply = (await stopped).Reply!;
+        var resumeReply = (await resumed).Reply!;
+        Assert.Equal(CarriedOut, stopReply.Message.Kind);
+        Assert.Equal(CarriedOut, resumeReply.Message.Kind);
         Assert.Equal(CarriedOut, (await message).Reply?.Message.Kind);
         Assert.False(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]!.GetValue<bool>());
         var record = rig.Record();
         var close = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
         Assert.True(record.Single(Rig.Written(RunWaiting, id)).Seq < close.Seq);
+        Assert.True(close.Seq < stopReply.Seq && stopReply.Seq < resumeReply.Seq);
         Assert.Null(Rig.Body(close)["exit"]);
     }
 

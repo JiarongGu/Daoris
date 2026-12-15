@@ -182,7 +182,10 @@ public sealed partial class RuntimeService
                         : stopping.IsCancellationRequested ? ReturnAsync(read)
                         : m.Kind switch
                         {
-                            Start or ChangeLimit => WithPolicyAsync(read),
+                            Start when m.Attrs["onLimit"] is null => StartAsync(read, null),
+                            Start or ChangeLimit when ReadSteps(m) is { } steps =>
+                                m.Kind == Start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps)),
+                            Start or ChangeLimit => AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps")),
                             Context => AnswerAsync(read, ContextOf(m)),
                             Say => AskAsync(read, new Verb.Say(m.Body)),
                             Stop => AskAsync(read, new Verb.Stop()),
@@ -229,21 +232,9 @@ public sealed partial class RuntimeService
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
         {
-            if (await WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask)).ConfigureAwait(false))
-                StartLife(id, step.Then.Single());
+            await WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask)).ConfigureAwait(false);
         }
         catch (FactRefused e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); }
-    }
-
-    void StartLife(string id, Do action)
-    {
-        lock (gate)
-        {
-            if (stop.IsCancellationRequested) return;
-            var life = living[id] = new Life(stop.Token);
-            life.Seed(action);
-            Begin(id, life);
-        }
     }
 
     void Begin(string id, Life life) => life.Ended = Task.Run(() => SuperviseAsync(id, life));
@@ -451,9 +442,6 @@ public sealed partial class RuntimeService
         {
             case Do.Prepare p:
                 await PrepareAsync(id, life, p).ConfigureAwait(false);
-                break;
-            case Do.Start start:
-                StartLife(start.Child, Machine.Prepare(Table()[start.Child]));
                 break;
             case Do.Admit:
                 life.Token.ThrowIfCancellationRequested();

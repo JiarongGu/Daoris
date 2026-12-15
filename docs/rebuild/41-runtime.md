@@ -72,7 +72,7 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
 5. **Work.** The first turn takes the brief. Each later work turn takes the oldest eligible input.
    A working session becomes acting while an act awaits settlement or a helper id. Completed text
    replaces live fragments. A cut, interruption, limit or provider failure saves unfinished
-   text as one `partial` before the turn ends and before any cut-off notes.
+   work as one `partial` before the turn ends and before any cut-off notes.
    `turn.ended` gives the reason and best evidence of what ran. A yield, overflow, interruption or
    provider failure can leave the run ready for more input.
 6. **Finish or wait.** A successful `hand_back(result)` requests close at turn end, or
@@ -115,8 +115,8 @@ Closing frees the place. The attempt can keep listening and seek admission again
 Send a broadcast request with the session as subject so replay can see it. The runtime answers
 `runtime.done@1` or `runtime.refused@1` with a reason. For a known session, `Machine.Refusal`
 gives the state reason or null. Both `Asked` and the [session row](46-thin-window.md#presses)
-use that guard. The runtime checks again when it takes the verb. Unknown, done, failed and
-stopping sessions refuse verbs. Only a stopped session accepts resume, and it accepts only that verb.
+use that guard. The runtime checks again when it takes the verb. Unknown, done and failed
+sessions refuse verbs. Stopping and stopped sessions can offer only Resume.
 
 - **Interrupt** requires a running turn. A timely end can leave the work run warm. On expiry
   the runtime records the interruption and closes the run before answering the person.
@@ -127,8 +127,10 @@ stopping sessions refuse verbs. Only a stopped session accepts resume, and it ac
   Resending the key joins that wait or retrieves its answer, even after a later state change.
   The turn, close and queue read can each take `Policy.Ending` before forced cleanup. Group proof
   can take longer. An open hand-back bars stop and interrupt. Success bars stop too.
-- **Resume** is refused while a door remains open. Otherwise it prepares the next
-  attempt and answers at opening. Refusal leaves the session stopped. Resume adds no input.
+- **Resume** can queue behind Stop. An open door or a stop that already records a failure
+  bars it. The life holds it through settlement and checks again before preparing the next
+  attempt from `Stopped`. It answers at opening. A preparation refusal leaves the session
+  stopped. Resume adds no input.
 - **Send** uses `Verb.Say` (`session.say@1`). During a limit wait the message itself wakes the
   session and supplies the next input. Only the runtime supplies a reset or continuation.
 - **Change limit policy** (`Verb.ChangeLimit`, `session.limit@1`) replaces
@@ -148,6 +150,9 @@ characters) through Hal at `results/<session>/<intent-seq>.txt`. The entry retai
 and a path or write error. Live door calls receive the whole result.
 
 `Helper.cs` accepts `helper.start` with a brief and optional cast. The caller gets the child id.
+For every start, including a helper's, `WriteAsync` reserves the inbox before publishing
+`session.requested`. A press can queue there as soon as the request appears. The life begins
+with preparation after commit. A failed write releases the inbox and answers pending callers.
 The parent opens the child under its own consumer, so the gate sees the entire chain. The child
 inherits place, folder, harness and doors, serves no role queues and can take direct work. Its
 own `session.requested` keeps the inherited folder across moves and restarts. It starts
@@ -273,8 +278,9 @@ question in hand and cut-off warnings. Leave waiting inputs queued.
    resolved for the attempt. `Policy.SummaryTimeout` allows five minutes for launch and one turn.
 
 Only a shorter, nonempty final text from a confirmed yield replaces the stretch.
-The summary handler keeps unfinished fragments as a partial even on yield. Once the
-session is stopping, the ordinary turn-end rules apply. Summary partials stay out of the seed.
+A summary keeps unfinished fragments as a partial even on yield. A summary ending in
+`Stopping` discards those fragments, including on interruption or recovery. Summary partials
+stay out of the seed.
 `context.trimmed` records the cause, dropped spans and replacements, or a failure with no drops.
 The record retains every entry. After a summary try work once with the resulting window,
 including any earlier trims. This pending opening survives restart. Only exceeding the hard

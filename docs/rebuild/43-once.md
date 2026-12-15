@@ -20,7 +20,8 @@ describes commit and undo. A watch advances at read. Storing its cursor with out
 
 In [the runtime](41-runtime.md), `Machine.Step` projects the transition.
 [`Commit.cs`](../../src/Daoris.Runtime/Commit.cs) adds the bus operations in `ApplyAsync`
-and commits in `WriteAsync`. Only success updates the live fold, using each returned sequence.
+and reserves new inboxes in `WriteAsync`. Only a successful `CommitAsync` updates the
+live fold, using each returned sequence, and lets a new life start.
 Driver actions follow. A step with nothing to write acts directly.
 
 | Boundary | What commits together |

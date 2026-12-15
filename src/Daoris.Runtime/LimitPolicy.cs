@@ -55,14 +55,4 @@ public sealed partial class RuntimeService
     static ImmutableArray<LimitStep>? ReadSteps(Message m) =>
         m.Attrs["onLimit"] is Value.Texts { V.IsEmpty: false } list && list.V.All(Steps.ContainsKey)
             ? list.V.Select(name => Steps[name]).ToImmutableArray() : null;
-
-    Task WithPolicyAsync(Read read)
-    {
-        var m = read.Message.Message;
-        var start = m.Kind == Start;
-        if (start && m.Attrs["onLimit"] is null) return StartAsync(read, null);
-        if (ReadSteps(m) is not { } steps)
-            return AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps"));
-        return start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps));
-    }
 }

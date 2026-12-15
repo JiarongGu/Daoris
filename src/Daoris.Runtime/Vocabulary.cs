@@ -56,7 +56,6 @@ public abstract record Do
     public sealed record Publish(SessionFact.ActIntended Intent, int? Index = null) : Do;
     public sealed record Ask(long Question) : Do;
     public sealed record Send(Input.Routed Route) : Do;
-    public sealed record Start(string Child) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
     public sealed record Close(string? Failure = null, bool Unexpected = false) : Do;

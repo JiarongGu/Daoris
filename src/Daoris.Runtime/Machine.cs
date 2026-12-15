@@ -92,7 +92,7 @@ public static partial class Machine
 
     static Step Decide(Session? s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget, Input.LimitDecided? decision = null) => (s, input) switch
     {
-        (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
+        (null, SessionFact.Requested start) => new([start], []),
         ({ } at, Input.Prepared p) => Prepared(at, held, p.Opened),
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
@@ -139,7 +139,8 @@ public static partial class Machine
     {
         (Done, _) => "it is done",
         (Failed, _) => "it failed",
-        (Stopped, Verb.Resume) => DoorOpen(s) ? "a door of its last attempt is still open" : null,
+        (Stopping, Verb.Resume) when s.Why is not null => s.Why,
+        (Stopping or Stopped, Verb.Resume) => DoorOpen(s) ? "a door of its last attempt is still open" : null,
         (_, Verb.Resume) => "it is not stopped",
         (Stopped or Stopping, _) => "it is stopped",
         (_, Verb.Stop) when s.Result is not null => "it has already handed back",
@@ -156,7 +157,7 @@ public static partial class Machine
         if (Refusal(s, verb) is { } why) return Refused(why);
         return verb switch
         {
-            Verb.Resume => new([], [Prepare(s)]),
+            Verb.Resume => s.State == Stopping ? Nothing : new([], [Prepare(s)]),
             Verb.ChangeLimit change => ChangeLimit(s, change, choice),
             Verb.Say say => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text),
                 midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
@@ -181,13 +182,10 @@ public static partial class Machine
 
     // Keep unfinished text before the end clears it. Any cut-off notes follow
     // the partial in entry number as well as in record order.
-    static ImmutableArray<SessionFact> TurnEnd(Session s, SessionFact.TurnEnded end, bool activeSummary = false)
-    {
-        var unfinished = end.Reason is "interrupted" or "limited" or "providerFailed";
-        if ((unfinished || activeSummary) && Partial(s) is { } part)
-            return [part, end, .. Cuts(Session.Fold(s, part), end)];
-        return [end, .. Cuts(s, end)];
-    }
+    static ImmutableArray<SessionFact> TurnEnd(Session s, SessionFact.TurnEnded end) =>
+        (s.Summarising || end.Reason is "interrupted" or "limited" or "providerFailed") && Partial(s) is { } part
+            ? [part, end, .. Cuts(Session.Fold(s, part), end)]
+            : [end, .. Cuts(s, end)];
 
     /// <summary>Project the fact before deciding what follows in the same unit.</summary>
     static Step Then(Session s, Verb? held, SessionFact fact, bool attached = false, WindowBudget? budget = null, Input.LimitDecided? decision = null)
@@ -263,7 +261,8 @@ public static partial class Machine
     static Entry Next(Session? s, string kind, string text, int offset = 0) =>
         new((s?.Entries.Count ?? 0) + 1 + offset, kind, text);
 
-    static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
+    static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty || s.Summarising && s.State == Stopping
+        ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
 
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
     static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(s.Serves && (s.State is Stopped or Stopping || held is Verb.Stop or Verb.ChangeLimit)),

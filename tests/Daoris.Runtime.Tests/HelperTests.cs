@@ -61,6 +61,51 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_failed_helper_request_releases_its_reserved_inbox_and_pending_lookup()
+    {
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        string helper = "";
+        Task<Life.Attempt?>? lookup = null;
+        var pending = false;
+        rig.Store.FailOnce(changes =>
+        {
+            if (changes.Messages.FirstOrDefault(m => m.Message.Kind == Requested) is not { } start) return false;
+            helper = start.Message.Subject;
+            lookup = rig.Service.AttemptAsync(helper);
+            pending = !lookup.IsCompleted;
+            return true;
+        }, new InvalidOperationException("write failed"));
+        parent.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Door, """{"brief":"review","provider":"second"}"""));
+        await rig.Until(Rig.Written(Closed, id));
+        Assert.True(pending);
+        Assert.Null(rig.Service.LifeOf(helper));
+        Assert.Null(await lookup!.WaitAsync(Patience.Token));
+        Assert.Empty(child.Starts);
+    }
+
+    [Theory]
+    [InlineData(Say)]
+    [InlineData(Stop)]
+    public async Task A_press_at_publication_reaches_the_helpers_original_inbox(string verb)
+    {
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, _) = await rig.Start("build");
+        Life? inbox = null;
+        Task<Answer>? press = null;
+        rig.Store.Wrote = row =>
+        {
+            if (row.Message.Kind != Requested) return;
+            inbox = rig.Service.LifeOf(row.Message.Subject);
+            press = rig.Call(verb, row.Message.Subject, "also test");
+        };
+        var helper = await Spawn(rig, id, parent);
+        Assert.Same(rig.Service.LifeOf(helper), inbox);
+        Assert.Equal(CarriedOut, (await press!).Reply?.Message.Kind);
+    }
+
+    [Fact]
     public async Task Losing_the_parent_during_a_lookup_carries_both_the_active_and_queued_lookup()
     {
         await using var rig = await Rig.Open(Settings, drivers: parent);

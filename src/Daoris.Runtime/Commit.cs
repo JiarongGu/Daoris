@@ -20,6 +20,32 @@ public sealed partial class RuntimeService
     internal async Task<bool> WriteAsync(Machine.Step step, Append? append = null, Handle? agent = null,
         CancellationToken? until = null, Life.FromRun? retry = null, DateTimeOffset? deadline = null)
     {
+        // A watcher can press as soon as the request commits, before the writer resumes.
+        var reserved = step.Written.OfType<SessionFact.Requested>().SingleOrDefault()?.Session;
+        if (reserved is not null) living[reserved] = new Life(stop.Token);
+        try
+        {
+            var committed = await CommitAsync(step, append, agent, until, retry, deadline).ConfigureAwait(false);
+            if (!committed || reserved is null) return committed;
+            lock (gate)
+            {
+                if (stop.IsCancellationRequested) return true;
+                var life = living[reserved];
+                life.Seed(Machine.Prepare(table.Sessions[reserved]));
+                Begin(reserved, life);
+                reserved = null;
+            }
+            return true;
+        }
+        finally
+        {
+            if (reserved is not null && living.TryRemove(reserved, out var unused))
+                using (unused) await Task.WhenAll(unused.Left().Select(a => Refuse(a, stop.IsCancellationRequested))).ConfigureAwait(false);
+        }
+    }
+
+    async Task<bool> CommitAsync(Machine.Step step, Append? append, Handle? agent, CancellationToken? until, Life.FromRun? retry, DateTimeOffset? deadline)
+    {
         var facts = step.Written.ToArray();
         for (var i = 0; i < facts.Length; i++) facts[i] = await Kept(facts[i]).ConfigureAwait(false);
         var terminal = step.Terminal;

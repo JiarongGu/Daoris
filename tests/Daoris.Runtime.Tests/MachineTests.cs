@@ -61,6 +61,8 @@ public sealed class MachineTests
     [InlineData("Working helper taking lost", "before turn", "WaitingOnPerson", "turn.ended session.state / giveback")]
     [InlineData("Working taking summary", "stop", "Stopping", "session.state / interrupt:1")]
     [InlineData("Stopping summary turning streaming holding-stop", "turn ended", "Stopping", "turn.ended / close")]
+    [InlineData("Stopping summary turning streaming holding-stop", "interrupted", "Stopping", "turn.ended / close")]
+    [InlineData("Stopping summary turning streaming holding-stop", "settled", "Stopped", "turn.ended run.closed session.state / release answer")]
     [InlineData("WaitingOnPerson cold serves limited", "stop at limit", "Stopped", "session.limit.changed session.state / drain release answer")]
     [InlineData("Working cold opening", "stop", "Stopping", "session.state / close")]
     [InlineData("WaitingOnPerson cold serves", "stop", "Stopped", "session.state / drain release answer")]
@@ -103,6 +105,7 @@ public sealed class MachineTests
     [InlineData("Acting a-open waiting", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("WaitingOnPerson a-open waiting", "door refused", "WaitingOnPerson", "act.outcome:refused / notify")]
     [InlineData("Stopped", "resume", "Stopped", "/ prepare:2")]
+    [InlineData("Stopping holding-stop", "resume", "Stopping", "/")]
     [InlineData("Stopped a-open", "resume", "Stopped", "/ refuse: a door of its last attempt is still open")]
     [InlineData("WaitingOnPerson", "resume", "WaitingOnPerson", "/ refuse: it is not stopped")]
     [InlineData("Stopped", "say", "Stopped", "/ refuse: it is stopped")]
@@ -166,7 +169,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson cold a-open other-door", "say", "Starting", "context.entry session.state / answer admit")]
     [InlineData("WaitingOnPerson cold a-open", "say", "WaitingOnPerson", "context.entry / answer")]
     [InlineData("WaitingOnPerson cold a-open waiting", "door refused", "Starting", "act.outcome:refused session.state / admit")]
-    [InlineData("WaitingOnPerson cold waiting", "helper started", "Starting", "session.requested session.state / start admit")]
+    [InlineData("WaitingOnPerson cold waiting", "helper started", "Starting", "session.requested session.state / admit")]
     [InlineData("WaitingOnPerson cold a-open", "door refused", "WaitingOnPerson", "act.outcome:refused / release")]
     [InlineData("Working second-run", "fault", "Working", "/")]
     [InlineData("Working holding-interrupt", "previous turn overdue", "Working", "/")]
@@ -245,6 +248,7 @@ public sealed class MachineTests
             "stop at limit" => new Verb.ChangeLimit([LimitStep.Stop]),
             "move at limit" => decision,
             "resume" => new Verb.Resume(),
+            "settled" => new Input.Settled(1, new()),
             "prepared" => new Input.Prepared(new SessionFact.Opened("s", session!.Attempt + 1, "builder", new Place("w"), null, 7)),
             "unprepared" => new Input.Unprepared("busy"),
             "backoff ended" => new Input.Retry(1, 1),

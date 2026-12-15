@@ -68,10 +68,10 @@ Delivery changes an input to *taken*. A returned offer reads *queued* again and 
 turn it was offered to. An input dropped before delivery loses its queue mark. Later
 compaction leaves those receipts intact.
 
-On a cut, interruption, limit or provider failure the runtime commits any unfinished fragments
+On a cut, interruption, limit or provider failure the runtime commits unfinished work fragments
 as one `partial` entry before `turn.ended`, even when the driver acknowledges an interruption
 in time. The same entry replaces the stream live and on replay. Completed text has already
-cleared its fragments.
+cleared its fragments. A summary ending in `Stopping` drops its stream without a partial.
 
 `Open(place, tail)` returns shell, list and current page together. The tail defaults to 50
 transcript rows. *Earlier* gives the omitted count and a new open can request a longer tail.
@@ -103,7 +103,7 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 | Session | Brief, folder, parent, latest entry and [runtime state](41-runtime.md#following-one-session) |
 | Attempt and run | Effective hashes from `config.session.prepared` or the helper move's `session.opened`, cast and pin from `run.opened`, opening and exit |
 | Turn | Requested model and effort beside what actually ran from `turn.ran`, usage and end. Missing evidence reads *Unreported* |
-| Conversation | Entries, questions, answers and offers taken or deferred. Completed text replaces fragments. Interrupted text stays partial. Expanding `session.context` shows the current model window. Compaction leaves the conversation intact |
+| Conversation | Entries, questions, answers and offers taken or deferred. Completed text replaces fragments. Interrupted work stays partial. Expanding `session.context` shows the current model window. Compaction leaves the conversation intact |
 | Act | Intent and outcome or cut-off by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A seen act offers no approval |
 | Limit | [Account readings, wait and move](44-limits.md#moving-and-measuring), including the reason and destination |
 
@@ -128,6 +128,8 @@ pending row and complete through the stream.
 - **Send, Interrupt, Stop and Resume** use [the runtime's verbs](41-runtime.md#the-persons-verbs).
   At open or paint [the session header](../../src/Daoris.Views/SessionHeader.cs) builds `Acts`
   from `send`, `interrupt`, `stop` and `resume` using `Machine.Refusal` on the latest fold.
+  Resume can queue during `Stopping` and prepares the next attempt only after `Stopped`.
+  A helper's inbox can take Send or Stop from the first appearance of its row.
   A press can still get a refusal if the session has changed or preparation fails.
   Send uses `session.say@1`. Show the person's message as offered, taken or queued.
   During a [limit wait](44-limits.md#hold-and-wake-once) Send stays available and the
