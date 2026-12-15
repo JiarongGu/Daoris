@@ -388,8 +388,8 @@ the Claude Code 2.1.346 documentation and the captured lines above.
 Every driver runs `DriverContract`. Its fixture supplies the driver, a machine and the provider's side of
 each case. Observe the launch and registered doors at the provider. Cancel a stalled launch after it
 starts and check the program is gone when the call ends. For a decided class of the provider's own,
-refuse the first proposal and allow the second. Match completions to outstanding proposals in order
-and check the effects independently. The runtime's
+refuse the first proposal and allow the second. Match each completion to its outstanding proposal
+by act id. Parallel reads can finish in either order. Check the effects independently. The runtime's
 bus tests cover the publish, its judgement, the record and recovery. No account is needed for either suite.
 
 In the Claude tests, `Recordings` gives each recording a CLI version, launch arguments and an

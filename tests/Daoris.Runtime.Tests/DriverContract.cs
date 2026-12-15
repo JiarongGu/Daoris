@@ -94,15 +94,14 @@ public abstract class DriverContract : IRunSink
         var door = of == ActClass.Door;
         if (door) Assert.Equal(Catch.Decided, caught);
         var ids = new List<ActId>();
-        var outstanding = new Queue<ActId>();
+        var outstanding = new HashSet<ActId>();
         var done = new List<ActId>();
         while (await reports.Reader.ReadAsync(ct) is { } report && report is not Report.TurnEnded)
         {
             if (report is Report.Text or Report.Thought or Report.Partial or Report.Ran or Report.Usage or Report.Fill) continue;
             if (report is Report.ActDone end)
             {
-                Assert.True(outstanding.TryDequeue(out var proposed), $"done without an outstanding proposal for {end.Act}");
-                Assert.Equal(proposed, end.Act);
+                Assert.True(outstanding.Remove(end.Act), $"done without an outstanding proposal for {end.Act}");
                 done.Add(end.Act);
                 continue;
             }
@@ -111,7 +110,7 @@ public abstract class DriverContract : IRunSink
             Assert.Equal((of, 1, 1, door ? Session.HandBack : null), (act.Class, act.Act.Run, act.Act.Turn, act.Door));
             ids.Add(act.Act);
             var allow = !door && ids.Count == 2;
-            if (caught == Catch.Seen || allow) outstanding.Enqueue(act.Act);
+            if (caught == Catch.Seen || allow) outstanding.Add(act.Act);
             if (caught == Catch.Seen) continue;
             Assert.Empty(trial.Happened());
             Assert.False(reports.Reader.TryPeek(out var pending) && pending is Report.TurnEnded);
@@ -121,7 +120,7 @@ public abstract class DriverContract : IRunSink
         Assert.Distinct(ids);
         Assert.Empty(outstanding);
         Assert.Equal(caught == Catch.Unseen ? 0 : door ? 1 : 2, ids.Count);
-        if (caught != Catch.Unseen || restricted) Assert.Equal(done, trial.Happened());
+        if (caught != Catch.Unseen || restricted) Assert.Equivalent(done, trial.Happened().ToList(), strict: true);
         if (caught == Catch.Decided) Assert.Equal(why, trial.Refusal());
     }
 }

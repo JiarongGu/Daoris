@@ -71,6 +71,14 @@ static partial class Recordings
             ActClass.Read => "Read", ActClass.Run => "Bash", ActClass.Fetch => "WebFetch",
             ActClass.Helper => "Agent", ActClass.Other => "TodoWrite", _ => throw new ArgumentException()
         };
+        if (act == ActClass.Read)
+            return Tape([.. open, Init("\"Read\""), Ran,
+                Ask("first", "a", tool, """{"file_path":"one"}"""),
+                Reply("first", """{"behavior":"allow","updatedInput":{"file_path":"one"}}"""),
+                Ask("second", "b", tool, """{"file_path":"two"}"""),
+                Reply("second", """{"behavior":"allow","updatedInput":{"file_path":"two"}}"""),
+                Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"two"},{"type":"tool_result","tool_use_id":"a","content":"one"}]}}""", Sdk), Yield])
+                with { Effects = [new(open.Length + 4, new(1, 1, "a")), new(open.Length + 6, new(1, 1, "b"))] };
         return Tape([.. open, Init($"\"{tool}\""),
             Out($$$"""{"type":"assistant","message":{"model":"actual","content":[{"type":"tool_use","id":"a","name":"{{{tool}}}","input":{}},{"type":"tool_use","id":"b","name":"{{{tool}}}","input":{}}]}}""", Sdk),
             Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"one"},{"type":"tool_result","tool_use_id":"b","content":"two"}]}}""", Sdk), Yield])
