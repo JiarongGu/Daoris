@@ -1026,6 +1026,24 @@ public sealed class MicrokernelTests : IDisposable
     }
 
     [Fact]
+    public async Task Cancelling_a_read_while_dropping_a_detached_send_still_completes_the_read()
+    {
+        using var stop = new CancellationTokenSource();
+        await using var kernel = Open(store);
+        var (reader, sender, _) = await Callers(kernel);
+        Task<Read?> read = null!;
+        Task<Sent> dropped = null!;
+        await reader.SendAsync(new Message(null!, "shapeless"), new Probe(then: () =>
+        {
+            read = reader.ReadAsync(stop.Token);
+            dropped = sender.SendAsync(Note(reader.Consumer), new Probe(then: stop.Cancel));
+            _ = sender.DisposeAsync();
+        })).WaitAsync(Patience.Token);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => dropped.WaitAsync(Patience.Token));
+        Assert.Null(await read.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public async Task A_take_cut_as_its_handle_detaches_is_cut_again_until_the_record_takes_a_batch()
     {
         await using var kernel = Open(store);

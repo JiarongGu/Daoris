@@ -294,13 +294,14 @@ public sealed class Microkernel : IAsyncDisposable
                 Work.Commit c => !handles.Contains(c.By) || c.Members.Any(m => !handles.Contains(m.By)),
                 _ => false,
             };
-            void DropDetached(List<Work> work)
+            bool DropDetached(Work work)
             {
-                Fail(work.Where(Detached), new ObjectDisposedException(nameof(Handle)));
-                work.RemoveAll(Detached);
+                if (!Detached(work)) return false;
+                Fail([work], new ObjectDisposedException(nameof(Handle)));
+                return true;
             }
-            DropDetached(batch);
-            if (retries.Count > 0 && batch.Any(w => w is Work.Leave or Work.Wake)) DropDetached(retries);
+            batch.RemoveAll(DropDetached);
+            if (retries.Count > 0 && batch.Any(w => w is Work.Leave or Work.Wake)) retries.RemoveAll(DropDetached);
             if (batch.Any(w => w is Work.Wake)) Serve(now);
             var committed = false;
             try
