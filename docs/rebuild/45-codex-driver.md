@@ -75,7 +75,7 @@ proposed a `run`, give the escalation a fresh `write` act id keyed by the item a
 request. Keep the original id for the `run` and settle the two acts separately.
 Answer each decision with plain `accept` or `decline` only. Never grant
 reusable permission or accept an exec-policy amendment that writes an allow rule.
-A decline carries no reason. Leave reason delivery off on the card until the proof in slice 7.
+A decline carries no reason. Leave reason delivery off on the card until the proof after slice 6.
 
 While `write` is seen, exercise the hold through [Claude's capture hook](42-claude-driver.md#the-card-in-full-mode).
 Promote `write` only for a Windows sandbox level where a person-started capture proves all three.
@@ -141,22 +141,25 @@ window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and
 
 ## Slices and proof
 
-1. Write this note and correct the shared contract for parallel acts, turn identity and
+To reach the thin window early ([D32](../decisions/D32.md)), share each piece of Claude's
+driver only when Codex becomes its second user.
+
+1. Landed this note and the shared contract corrections for parallel acts, turn identity and
    refusal after launch.
-2. Share stream lifetime and the capture tool's `Machine`, recording, scrub and findings
-   across providers. Replay Claude's tapes unchanged.
-3. Extend the [driver contract](41-runtime.md#the-driver-interface) with the effective Windows
+2. Extend the [driver contract](41-runtime.md#the-driver-interface) with the effective Windows
    sandbox level on `Ready` and a card capability saying whether a refusal reason reaches
    the agent. In [DriverContract.Acts](../../tests/Daoris.Runtime.Tests/DriverContract.cs#L132)
    check the reason only when the card promises delivery. Build the codec and launch from
    schema rows for opening, text, usage, turn ends, limits, malformed input and death.
-4. Exercise the run through fake processes, including doors, interrupt, close and held
-   writes on the wire. Run `DriverContract` for Codex.
-5. Test resume and refusal. Move one session from Claude to Codex and back at limits,
-   restarting during a wait.
-6. Keep one person-started capture with its CLI version in
+3. Exercise the run through fake processes, including doors, interrupt, close and held
+   writes on the wire. Give both drivers one stream lifetime and replay Claude's tapes
+   unchanged. Run `DriverContract` for Codex.
+4. Test resume and refusal. Move one session from Claude to Codex and back at limits,
+   restarting during a wait. Then build the thin window (D32).
+5. Make the capture tool's `Machine`, recording, scrub and findings provider-neutral.
+   Keep one person-started capture with its CLI version in
    `tests/Daoris.Driver.Codex.Tests/Captures/`. Apply the evidence test above to the card.
-7. Implement mid-turn `Say` with `turn/steer`. Only a capture taken after this slice can
+6. Implement mid-turn `Say` with `turn/steer`. Only a capture taken after this slice can
    prove the agent receives the refusal reason sent by steer after a decline.
 
 Allow about 1,200–1,600 production lines. Claude took 1,110.
