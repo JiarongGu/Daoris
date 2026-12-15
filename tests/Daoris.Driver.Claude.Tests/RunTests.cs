@@ -21,7 +21,7 @@ public sealed class ClaudeContract : DriverContract, IDisposable
 
     protected override Trial Arrange(Scene scene, ActClass? act)
     {
-        replay = new Replay(Contract(scene, act)) { Transcript = $"/account/projects/-work/{Mark}.jsonl" };
+        replay = new Replay(Contract(scene, act));
         return new(RunTests.CreateDriver(new()), replay, () => replay.Offered, () => replay.Effects, () => replay.Refusal,
             () => replay.Starts.Count, replay.Launched, replay.Live, Mark);
     }
@@ -319,11 +319,30 @@ public sealed class RunTests : IRunSink
     [InlineData(false)]
     public async Task A_missing_transcript_or_death_before_the_warm_handshake_refuses_without_reporting(bool exists)
     {
-        var machine = new Replay(Tape(Initialize, Error("no history"), Exit(1)))
+        var machine = new Replay(Tape(Initialize, Out("{?"), Error("no history"), Exit(1)))
             { Transcript = exists ? $"/account/projects/-work/{Mark}.jsonl" : null };
         await Assert.ThrowsAsync<MarkRefusedException>(() => Driver.Open(Start with { Mark = Mark }, this, machine, ct).WaitAsync(ct));
         Assert.Equal(exists ? 1 : 0, machine.Starts.Count);
         Finished(machine);
+    }
+
+    [Fact]
+    public async Task An_unconfirmed_kill_fails_the_warm_opening_without_permitting_a_cold_retry()
+    {
+        var id = JsonElement.Parse(Initialize.Wire).GetProperty("request_id").GetString();
+        var failed = Out($$$"""{"type":"control_response","response":{"request_id":"{{{id}}}","subtype":"error","error":"no history"}}""");
+        await using var machine = new Replay(Tape(Initialize, failed))
+        {
+            Transcript = $"/account/projects/-work/{Mark}.jsonl", Stubborn = true, IgnoreKill = true
+        };
+        var opening = Driver.Open(Start with { Mark = Mark }, this, machine, ct);
+        await ExpireExit(machine);
+        await AdvanceGrace(); // Kill request.
+        await AdvanceGrace(); // Exit after kill.
+        await AdvanceGrace(); // Final drain.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => opening.WaitAsync(ct));
+        Assert.Contains("kill " + machine.Tree, machine.Stops);
+        Assert.False(reports.Reader.TryRead(out _));
     }
 
     [Fact]

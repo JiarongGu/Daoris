@@ -147,7 +147,7 @@ window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and
    across providers. Replay Claude's tapes unchanged.
 3. Extend the [driver contract](41-runtime.md#the-driver-interface) with the effective Windows
    sandbox level on `Ready` and a card capability saying whether a refusal reason reaches
-   the agent. In [DriverContract.Acts](../../tests/Daoris.Runtime.Tests/DriverContract.cs#L133)
+   the agent. In [DriverContract.Acts](../../tests/Daoris.Runtime.Tests/DriverContract.cs#L132)
    check the reason only when the card promises delivery. Build the codec and launch from
    schema rows for opening, text, usage, turn ends, limits, malformed input and death.
 4. Exercise the run through fake processes, including doors, interrupt, close and held

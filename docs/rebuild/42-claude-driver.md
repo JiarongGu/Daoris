@@ -291,10 +291,13 @@ past 200 Unicode code points. Capture tests the supplied folder. Whether the CLI
 realpath and NFC for a linked folder or a decomposed name remains open. The driver uses the supplied spelling
 because `IMachine` cannot resolve links. A missing transcript refuses the mark.
 A warm launch that loses stdout before the `initialize` reply or receives an initialization error
-also refuses the mark, without reporting a death or spending a retry. If stdin breaks first, stop
+can also refuse the mark, without reporting a death or spending a retry. If stdin breaks first, stop
 taking calls and give stdout two seconds to deliver buffered reports, including a possible `Ready`.
 At EOF or the bound, report any unasked acts and settle the loss. A warm opening can refuse
-the mark only before `Ready` and before close begins. The runtime opens cold once on refusal.
+the mark only for a loss detected before `Ready` and before close begins. Wait for Hal to
+confirm the tree's exit before throwing `MarkRefusedException`. If the exit remains unknown
+after the kill and final wait, fail the opening. Only a refusal permits the
+[runtime's cold reopening](41-runtime.md#context).
 An initialize timeout fails the opening. A successful `--resume <uuid>` gets just the suffix.
 Advance coverage on `Ran` from provider output confirming the turn input and any seed sent with it.
 The first capture confirms delivery of the combined frame. Recall of the seed and the warm path

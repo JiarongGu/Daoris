@@ -25,7 +25,6 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         var first = await Task.WhenAny(opened.Task, lifetime).ConfigureAwait(false);
         await first.ConfigureAwait(false);
         if (cancelled) throw new OperationCanceledException(ct);
-        if (refused) throw new MarkRefusedException();
         return this;
     }
 

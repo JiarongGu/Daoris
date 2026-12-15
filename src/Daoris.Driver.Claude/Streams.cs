@@ -58,6 +58,11 @@ sealed partial class ClaudeRun
                 if (!cancelled && !refused) sink.Report(new Report.RunEnded(reason, exit, [.. tail]));
             }
         }
+        if (refused)
+        {
+            if (exit is null) throw new InvalidOperationException($"Claude could not resume ({reason}) and its tree's exit was not confirmed");
+            throw new MarkRefusedException();
+        }
     }
 
     internal static async Task Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)

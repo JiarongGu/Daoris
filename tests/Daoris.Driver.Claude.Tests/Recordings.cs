@@ -40,8 +40,7 @@ static partial class Recordings
     public static Recording Contract(DriverContract.Scene scene, ActClass? act)
     {
         if (scene == DriverContract.Scene.Cancel) return Tape(Initialize);
-        if (scene == DriverContract.Scene.RefusedMark) return Tape(Initialize, Out("{?"), Exit(1));
-        if (scene == DriverContract.Scene.Restricted) return Tape();
+        if (scene is DriverContract.Scene.RefusedMark or DriverContract.Scene.Restricted) return Tape();
         Line[] open = [Initialize, .. McpInitialize, Ready, User(), .. Initialized, List, act == ActClass.Door ? Doors : Empty];
         if (scene == DriverContract.Scene.Broken) return Tape([.. open, Init(), Ran, Out("{?"), Exit(17)]);
         if (scene == DriverContract.Scene.Interrupt)

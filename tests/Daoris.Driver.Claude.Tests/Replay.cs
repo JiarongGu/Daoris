@@ -47,6 +47,7 @@ sealed class Replay : Machine
     public string? Transcript { get; init; }
     public bool InputClosed { get; init; }
     public bool Stubborn { get; init; }
+    public bool IgnoreKill { get; init; }
     public Func<ProgramStreams, ProgramStreams?> Attach { get; init; } = streams => streams;
     public Func<Line, Task>? Before { get; init; }
     public List<string> Stops { get; } = [];
@@ -114,6 +115,7 @@ sealed class Replay : Machine
     public override Task<CallResult> KillAsync(string name, CancellationToken ct)
     {
         Stops.Add("kill " + name);
+        if (IgnoreKill) return new TaskCompletionSource<CallResult>().Task.WaitAsync(ct);
         return base.KillAsync(name, ct);
     }
 

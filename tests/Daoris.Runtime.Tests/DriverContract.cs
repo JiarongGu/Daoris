@@ -81,11 +81,10 @@ public abstract class DriverContract : IRunSink
             finally { await run.DisposeAsync().AsTask().WaitAsync(ct); }
             if (scene != Scene.Broken) await Next<Report.RunEnded>();
         }
-        if (!refuse)
-        {
-            Assert.Equal(1, trial.Launches());
-            if (scene != Scene.Cancel) Assert.Equal(doors.Keys, trial.Doors());
-        }
+        // RefusedMark supplies a mark the driver can reject locally.
+        // A refusal discovered after launch needs the provider's own exit test.
+        Assert.Equal(refuse ? 0 : 1, trial.Launches());
+        if (!refuse && scene != Scene.Cancel) Assert.Equal(doors.Keys, trial.Doors());
         Assert.False(trial.Live());
         Assert.False(reports.Reader.TryRead(out _));
     }
