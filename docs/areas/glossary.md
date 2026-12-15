@@ -11,7 +11,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 
 |Was|Now|OS twin|Where it differs
 |---|---|---|---|
-|`Line` (a session)|`Session`, `StandingSession`, `SessionKind`, `SessionFact`, `SessionState`, `SessionRows`, `SessionDelivery`, `ISessionDeeds`, `SessionManager`|session, task|a session lasts across restarts and holds parts (conversations); it is not a login
+|`Line` (a session)|`Session`, `SessionFact`, `SessionState`, `RuntimeService` (D27)|session, task|one agent on one piece of work across restarts. Each run is one provider conversation.
 |`Rows.Act` (a row's button)|`RowAction`|menu action|it carries no arguments: a verb, its label, and what it opens or asks
 |`Shape.Line`|`Shape.Inline`|inline element|one row in a flow, not a block
 |the kernel's platform code (`Child`, `JobObject`, `HeldProcesses`, `ProgramResolution`, `WindowsMachine`)|`Daoris.Hal`, the contract, and `Daoris.Hal.Windows`, its implementation (D22)|HAL, the system layer|it abstracts the system's processes, files, load and watching, not hardware; the Hal service references the contract and every other layer asks it through Hal's protocol (D24); only the surface composes an implementation
@@ -25,7 +25,6 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 |the kernel's asker of a request (`OpenRequest.Asker`, `TellAsker`)|its **maker** (`OpenRequest.Maker`, `TellMaker`; note 40's word)|a bus's producer|whoever made a request, told of its end; the requests table's stored column `asker` keeps its word (D19), and the Hal service and its note still call the one who asked Hal an act its asker
 |scheduler `Place`, `Ask`, private `Verdict`|`AdmissionLease`, `AdmissionRequest`, `AdmissionDecision`|scheduler admission|an exclusive key (a landing's) waits for its holder whatever the headroom; the rest is admitted on measured headroom, not a fixed quota
 |`AcpDoor`, `CodexDoor`, `ProcessDoor`, `IDoor`, `DoorStart`|`AcpTransport`, `CodexTransport`, `ProcessTransport`, `ITransport`, `TransportStart`|device transport|the connection a driver speaks over
-|Access `Verdict`|`Decided`|access decision|the stored property `PolicyFact.Verdict` keeps its key
 |`PermissionVerdict`, `VerdictKind`|`PermissionReply`, `ReplyKind`|reply|the answer to an agent's permission request
 |`SignInVerdict`|`SignInResult`|login result|a provider account's sign-in, never an OS user
 |`Views.Seat`, `HostRuntime.Seat`|`OwnerSurface`|shell|the window's: its views and root's actor. The headless host's console (`--seat console`, its standard input) has a seat of its own that presses as that root; the command line's pipe is anonymous and holds none. Not `Console`, which shadows `System.Console`
@@ -35,17 +34,15 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 ## Kept words, one line each
 
 - **line**: the configured integration branch (`daoris.json` `delivery.line`, `Land.Line`, `Started.Line`, the route's
-  `RouteCall.Line`), and a line of text (a log line, a map's text line). Also the row kind value `"line"` and ids
-  `line/<id>` that the window compares, and the stored `Said.By = "lines"`.
-  Notes written before R3 (`docs/rebuild/`) say *line* for a session.
-- **part**: one conversation of a session. `PartAsk` and the act `ask.part` stay: the act is in the owner's rules and
-  `ask_part` in stored facts.
+  `RouteCall.Line`), and a line of text (a log line, a map's text line). The old Views code still reads session rows
+  of kind `"line"` with ids `line/<id>`. Notes written before R3 (`docs/rebuild/`) say *line* for a session.
+- **part**: the old Sessions unit's word for a conversation. Work still calls a request to open a session at a
+  repository `PartAsk` and the act `ask.part`.
 - **seat**: a window word, and the headless host's console seat (`--seat console`); the kernel's is a handle.
 - **place**: the policy's scope (machine, group, repository) and the window's places; the old scheduler's slot is an `AdmissionLease` (not yet rebuilt), not Hal's lease.
 - **door**: an entrance into Daoris (the pipe, the window, a served tool), and Get Started's row class `door`.
-- **verdict**: a check's or a reviewer's judged answer (Doctrine `Verdict`, the reviewer patterns). The stored
-  `Called.Verdict` keeps its name but holds who a permission ask was put to (`root` or `role:<r>`); its answer is the
-  call's `Outcome`.
+- **verdict**: a check's or a reviewer's judged answer (Doctrine `Verdict`, the reviewer patterns). In the kernel,
+  `Sent.Verdict` reports the outcome of a send or acknowledgement.
 - **act**: what a consumer asks to happen: a message the microkernel's gate decides; one with an effect is a request, whose start and end
   the kernel records (D20, `docs/rebuild/36-microkernel.md`).
 - **machine**: the machine's reading is the system layer's (`WindowsMachine`); the "machine" place, `WorkOptions.Machine`.
@@ -56,14 +53,9 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 
 ## Names taken where the first choice was used
 
-- `SessionManager` is the unit's manager (not `Sessions`, which is the namespace). Its words and options are
-  `SessionManagerWords` and `SessionManagerOptions`: `SessionWords` is Work's.
-- The session's own id is `Session.Key`: `Id` is already the string form.
-- The row-kind constant `"line"` is `SessionRows.SessionRowKind`; the value stays for the window.
+- `RuntimeService` handles session requests on the bus. `Session.Fold` builds a session from its `SessionFact` records.
+  `Session.Id` is its string id and `Session.State` holds its `SessionState`.
 - A scheduler's `Standing.Position` is a place in a queue; `AdmissionLease` is what a granted request holds.
-- Where a session meets Work's session of the same id, Work's is the *ledger session* (a test holding both names it
-  `ledger`). A held `SessionManager` is `manager`; the row a session is drawn as is its row (a test's `SessionRow`);
-  `SessionOf` (Views', Sessions') answers the session id a row is about, not the row.
-- Work's fold of the ledger is `LedgerState` (it folds the ledger session), so `SessionState` is Sessions' alone.
-- `Decided` is the gate's record of a decision; the methods `Gate.Decided(Rule?)` and `AuditRows.Decided` keep their
-  names: a method beside a type, not a second meaning of the word.
+- Work folds each ledger session into `LedgerState`. Its `SessionWords` holds the title, brief and original words.
+- In Views, `SessionOf` finds the session id a row is about.
+- The kernel's `Gate.Decide` returns a `Decision`. Its `Judged` value is `Allowed`, `Asked` or `Denied`.
