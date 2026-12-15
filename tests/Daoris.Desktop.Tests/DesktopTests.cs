@@ -52,7 +52,7 @@ public sealed class DesktopTests : IDisposable
     }
 
     [Fact]
-    public async Task Both_Shenora_replies_and_both_events_typecheck_against_the_generated_contract()
+    public async Task Shenora_replies_and_both_events_typecheck_against_the_generated_contract()
     {
         await Seed();
         var dispatcher = new MessageDispatcher();
@@ -90,9 +90,13 @@ public sealed class DesktopTests : IDisposable
             var context = JsonSerializer.Deserialize<JsonElement>((await ipc.HandleIncomingAsync(expand).WaitAsync(bound.Token))!).GetProperty("data");
             Assert.False(context.TryGetProperty("refusal", out _));
             Assert.NotEmpty(context.GetProperty("waiting").EnumerateArray());
+            const string send = """{"module":"VIEWS","type":"PRESS","id":"third","payload":{"row":"session/7","version":1,"verb":"send","payload":{"text":"more"},"operationId":"op"}}""";
+            var press = JsonSerializer.Deserialize<JsonElement>((await ipc.HandleIncomingAsync(send).WaitAsync(bound.Token))!).GetProperty("data");
+            Assert.Equal("views.denied", press.GetProperty("refusal").GetProperty("words").GetProperty("key").GetString());
             var file = Path.Combine(home.Folder, "wire.ts");
             await File.WriteAllTextAsync(file, $$"""
-                import type { OpenReply, WindowStatus, WindowChange, ContextReply } from '../../src/Daoris.Page/src/gen/views';
+                import type { OpenReply, WindowStatus, WindowChange, ContextReply, PressReply } from '../../src/Daoris.Page/src/gen/views';
+                const press: PressReply = {{press.GetRawText()}};
                 const open: OpenReply = {{data.GetRawText()}};
                 const status: WindowStatus = {{status.GetRawText()}};
                 const change: WindowChange = {{update.GetRawText()}};

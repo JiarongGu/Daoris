@@ -4,6 +4,7 @@ using Daoris.Runtime;
 using Daoris.Views;
 using Shenora.Core.Events;
 using Shenora.Core.Ipc;
+using Shenora.Modules.FileDialog;
 
 namespace Daoris.Desktop;
 
@@ -17,12 +18,24 @@ sealed class ViewsModule
     HostWindow? current;
     WindowStatus status = new(0, 0, false, [], null);
 
-    public ViewsModule(IMessageDispatcher dispatcher, IEventBus events)
+    public ViewsModule(IMessageDispatcher dispatcher, IEventBus events, IFileDialogs? dialogs = null)
     {
         this.events = events;
+        async Task<string?> Pick()
+        {
+            var result = await (dialogs ?? new Shenora.Windows.FileDialogs()).OpenFolderAsync(new()).ConfigureAwait(false);
+            return result.Success && result.FilePath is { } path ? new Hal.Windows.WindowsPaths().FromSystem(path).Text : null;
+        }
         dispatcher.MapModule(Name, routes =>
         {
             routes.Route("OPEN", request => Wire(Open(Read<OpenRequest>(request))));
+            routes.RouteAsync("PRESS", async (request, cancel) =>
+            {
+                HostWindow? window;
+                lock (gate) window = current;
+                if (window is null) return Wire(PressReply.Denied("views.replaying", retryable: true));
+                return Wire(await window.PressAsync(Read<PressRequest>(request), Pick).WaitAsync(cancel).ConfigureAwait(false));
+            });
             routes.RouteAsync("CONTEXT", async (request, cancel) =>
             {
                 HostWindow? window;

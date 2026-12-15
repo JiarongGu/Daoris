@@ -84,6 +84,9 @@ public sealed record Session(string Id)
     internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && Offered.IsEmpty;
     internal bool Parkable => Idle && Resident && NextInput is null;
     internal bool Listening => State == SessionState.WaitingOnPerson && NextInput is null;
+    /// <summary>A retained wait after a wake is evidence only. Stop offering its
+    /// time as soon as a message or timer owns the next attempt.</summary>
+    public SessionFact.Waiting? LimitWait => Listening ? Limits.Wait : null;
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Limits.Wait is not null;
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     public Report.Ran? Ran { get; init; }

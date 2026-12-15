@@ -8,13 +8,6 @@ namespace Daoris.Views;
 sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
 {
     // The window names the presses. Only the machine judges the state of the session.
-    static readonly (string Name, Verb Verb)[] Presses =
-    [
-        ("send", new Verb.Say("")),
-        ("interrupt", new Verb.Interrupt()),
-        ("stop", new Verb.Stop()),
-        ("resume", new Verb.Resume()),
-    ];
 
     (Session Session, long Version, DateTimeOffset At, Evidence Evidence) latest;
     SessionFact.Closed? close;
@@ -39,14 +32,14 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
 
     static IEnumerable<string> Offered(Session session)
     {
-        foreach (var (name, verb) in Presses)
+        foreach (var (name, verb, _) in Presses.Session)
             if (Machine.Refusal(session, verb) is null) yield return name;
     }
 
     Row Compose()
     {
         var (session, version, at, source) = latest;
-        var wait = session.State == SessionState.WaitingOnPerson && !session.ExitWait ? session.Limits.Wait : null;
+        var wait = session.ExitWait ? null : session.LimitWait;
         var evidence = source with
         {
             Request = start, Close = close, Why = session.Why, Waiting = session.Limits.Wait,
@@ -66,6 +59,13 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
             },
             Detail = session.ExitWait ? Words.ExitWait : wait is not null ? Words.Waiting(wait) : new($"views.state.{session.State}"),
             Until = wait?.Next,
+            Limit = session.LimitWait,
+            Queue = [.. session.Waiting.Concat(session.Offered).Select(n =>
+            {
+                var entry = session.Entries[n - 1];
+                return new PendingInput(n, entry.Text, new($"views.entry.{entry.Kind}"),
+                    new(session.Offered.Contains(n) ? "status.offered" : "status.queued"));
+            })],
             Acts = [.. Offered(session)],
         };
     }

@@ -75,7 +75,7 @@ passes replay rows to `Row` through the declaration's position with `ReadThrough
 A separate read on the same handle takes and offers cards throughout replay and live work.
 The desktop's [feed](../../src/Daoris.Desktop/WindowFeed.cs) listens for cards independently
 of the first complete snapshot. Each change signal starts one 16 ms paint interval. The
-[module](../../src/Daoris.Desktop/ViewsModule.cs) maps only `OPEN` and `CONTEXT`. It sends
+[module](../../src/Daoris.Desktop/ViewsModule.cs) maps `OPEN`, `CONTEXT` and `PRESS`. It sends
 `STATUS` and `CHANGE` through Shenora with the same `Messages.Json` as the replies.
 If any callback fails, the reader detaches the
 handle and waits for all holds to end before reporting the failure.
@@ -188,6 +188,12 @@ The gate judges their publications under the session consumer. Use the operation
 retry with the same key to rejoin the window's open request or read its recorded ending.
 Return a changed row or refusal words inline, preserving a refused draft. Long operations return a
 pending row and complete through the stream.
+
+The [request builder](../../src/Daoris.Views/Presses.cs) pairs each session act with its
+runtime message. It leaves state checks to the runtime so a retry can still reach an
+ending after the act disappears. Preview returns the effective givens and origins.
+Start returns the new session id. The header carries waiting and offered inputs outside
+the transcript tail. Its limit card retires when the fold accepts a wake.
 
 - **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
   Cancellation keeps the draft. **Choose role** previews givens, origins and any refusal with

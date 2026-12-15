@@ -37,8 +37,14 @@ export interface PressRequest {
 }
 
 export interface PressReply {
+  folder?: string;
+  outcome?: Words;
+  preview?: RolePreview;
   refusal?: Refusal;
+  retryable: boolean;
   row?: Row;
+  sequence?: number;
+  session?: string;
 }
 
 export interface Refusal {
@@ -76,9 +82,22 @@ export interface ContextEntry {
   words: Words;
 }
 
+export interface Words {
+  args?: Record<string, string>;
+  key: string;
+}
+
+export interface RolePreview {
+  cast: Cast;
+  givens: string;
+  missing?: Words;
+  origins: Record<string, Origin>;
+}
+
 export interface Row {
   acts: string[];
   at: string;
+  attemptAt?: Words;
   children: string[];
   detail?: Words;
   evidence: Evidence;
@@ -86,6 +105,9 @@ export interface Row {
   id: string;
   kind: string;
   latest?: string;
+  limit?: Waiting;
+  missingReset?: Words;
+  queue?: PendingInput[];
   section?: SessionSection;
   since: string;
   state?: Words;
@@ -95,11 +117,6 @@ export interface Row {
   version: number;
   wait?: Words;
   words: Words;
-}
-
-export interface Words {
-  args?: Record<string, string>;
-  key: string;
 }
 
 export interface Permission {
@@ -121,6 +138,18 @@ export interface RestartNotice {
 export interface Gone {
   id: string;
   version: number;
+}
+
+export interface Cast {
+  account?: string;
+  effort?: string;
+  model?: string;
+  provider?: string;
+}
+
+export interface Origin {
+  file: string;
+  path: string;
 }
 
 export interface Evidence {
@@ -175,6 +204,24 @@ export interface Evidence {
   waiting?: Waiting;
   why?: string;
   work?: WorkItem;
+}
+
+export interface Waiting {
+  account?: string;
+  attempt: number;
+  next: string;
+  onReset?: Moved;
+  probe: boolean;
+  reason: string;
+  session: string;
+  until?: string;
+}
+
+export interface PendingInput {
+  author: Words;
+  number: number;
+  state: Words;
+  text: string;
 }
 
 export type SessionSection = "needsYou" | "active" | "earlier";
@@ -331,13 +378,6 @@ export interface Requested {
   session: string;
 }
 
-export interface Cast {
-  account?: string;
-  effort?: string;
-  model?: string;
-  provider?: string;
-}
-
 export interface QuestionSent {
   key: string;
   question: number;
@@ -367,17 +407,6 @@ export interface TurnStarted {
 export interface Usage {
   input: number;
   output: number;
-}
-
-export interface Waiting {
-  account?: string;
-  attempt: number;
-  next: string;
-  onReset?: Moved;
-  probe: boolean;
-  reason: string;
-  session: string;
-  until?: string;
 }
 
 export interface WorkItem {

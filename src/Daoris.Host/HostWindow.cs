@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Runtime;
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Views;
 using OpenRequest = Daoris.Views.OpenRequest;
@@ -50,6 +51,36 @@ public sealed class HostWindow
 
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
+
+    public async Task<PressReply> PressAsync(PressRequest press, Func<Task<string?>> pick)
+    {
+        PressReply Closed() => PressReply.Denied($"views.{ClosingAction}", retryable: Restarting);
+        if (Closing.IsCancellationRequested) return Closed();
+        if (!Initial.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
+        try
+        {
+            if (press is { Row: "home", Verb: "folder" })
+            {
+                var path = await pick().WaitAsync(Closing).ConfigureAwait(false);
+                if (path is null) return new(Outcome: new("views.cancelled"));
+                var stat = await new HalClient(window).StatAsync(path, clock.GetUtcNow() + lease, cancel: Closing).ConfigureAwait(false);
+                if (Closing.IsCancellationRequested) return Closed();
+                return stat.Value?.Folder == true ? new(Folder: path) : PressReply.Denied("views.badFolder", stat.Reason);
+            }
+            var (request, error) = Presses.Request(press, clock.GetUtcNow() + lease);
+            if (error is not null) return error;
+            var answer = await CallAsync(request!).ConfigureAwait(false);
+            return answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
+        }
+        catch (Exception e) when (Closing.IsCancellationRequested && e is ObjectDisposedException or OperationCanceledException)
+        {
+            return Closed();
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or InvalidOperationException)
+        {
+            return PressReply.Denied("views.unavailable", e.Message, retryable: true);
+        }
+    }
 
     sealed record Choices(string Kind, string Subject, string[] Doors, string? Once, string? Refuse, Dictionary<string, string>? Always);
 

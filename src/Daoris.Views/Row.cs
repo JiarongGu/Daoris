@@ -5,6 +5,7 @@ using Daoris.Runtime;
 namespace Daoris.Views;
 
 public enum SessionSection { NeedsYou, Active, Earlier }
+public sealed record PendingInput(int Number, string Text, Words Author, Words State);
 
 /// <summary>Only catalogue words are translated. Authored text travels separately, including braces and line breaks.</summary>
 public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null)
@@ -31,6 +32,10 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public Words? Wait { get; init; }
     public DateTimeOffset? Until { get; init; }
     public IReadOnlyList<string> Acts { get; init; } = [];
+    public IReadOnlyList<PendingInput>? Queue { get; init; }
+    public SessionFact.Waiting? Limit { get; init; }
+    public Words? AttemptAt => Limit is null ? null : new(Limit.Probe ? "views.probeAt" : "views.attemptAt");
+    public Words? MissingReset => Limit is { Until: null } ? new("views.unreported") : null;
     public IReadOnlyList<string> Children { get; init; } = [];
 }
 

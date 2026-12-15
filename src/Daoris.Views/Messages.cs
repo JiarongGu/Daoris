@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Daoris.Configuration;
 
 namespace Daoris.Views;
 
@@ -49,7 +50,14 @@ public sealed record PressRequest(string Row, long Version, string Verb, JsonEle
 /// <summary>The catalogue names the refusal. Keep any authored explanation separate.</summary>
 public sealed record Refusal(Words Words, string? Text = null);
 
-public sealed record PressReply(Row? Row = null, Refusal? Refusal = null);
+public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, Origin> Origins, string Givens, Words? Missing);
+
+public sealed record PressReply(Row? Row = null, Refusal? Refusal = null, Words? Outcome = null, long? Sequence = null,
+    string? Session = null, string? Folder = null, RolePreview? Preview = null, bool Retryable = false)
+{
+    public static PressReply Denied(string key, string? text = null, bool retryable = false) =>
+        new(Refusal: new(new(key), text), Retryable: retryable);
+}
 
 public static class Messages
 {
