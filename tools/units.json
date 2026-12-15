@@ -380,8 +380,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 1129,
-        "tests": 1014,
+        "production": 1124,
+        "tests": 1010,
         "ratio": 0.9
       }
     }
