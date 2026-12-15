@@ -27,7 +27,6 @@ sealed class Rig : IAsyncDisposable
     public static readonly TimeSpan Ending = FakeClock.Retry;
     public static readonly TimeSpan QueueLease = FakeClock.Lease / 4, DirectLease = FakeClock.Lease / 2;
     public const string Home = "/daoris";
-    const string Watching = "window.watch";
 
     readonly List<Task> runs = [];
     readonly CancellationTokenSource stopping = new();
@@ -97,7 +96,7 @@ sealed class Rig : IAsyncDisposable
     public FakeProcesses Processes { get; }
 
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
-    /// policy given. The window takes asks before recovery and joins its watch afterwards.</summary>
+    /// policy given. The window takes asks before recovery. A restarted test waits for this run's rows alone.</summary>
     public static Task<Rig> Open(Policy? policy = null, params IDriver[] drivers) => Open(Machine(), policy, drivers);
 
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
@@ -126,11 +125,15 @@ sealed class Rig : IAsyncDisposable
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
-        runs.Add(asks.RunAsync(ask => incoming.Writer.TryWrite(new(ask.Message, ask)),
-            read => incoming.Writer.TryWrite(new(read.Message, Other: read))));
+        var live = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void SeenNow(Read read) => incoming.Writer.TryWrite(new(read.Message, Other: read));
+        var reading = asks.RunAsync(ask => incoming.Writer.TryWrite(new(ask.Message, ask)), SeenNow,
+            new(["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded],
+                row => { if (live.Task.IsCompleted) SeenNow(row); }, _ => live.SetResult()));
+        runs.Add(reading);
+        await (await Task.WhenAny(live.Task, reading).WaitAsync(Patience.Token));
         opening?.Invoke(this);
         await RunRuntime(runtimeLease);
-        await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
         return this;
     }
 

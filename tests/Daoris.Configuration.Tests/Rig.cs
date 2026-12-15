@@ -61,14 +61,14 @@ sealed class Rig : IAsyncDisposable
             Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { ConfigurationService.Changed, ConfigurationService.Rejected }, watches = true }),
         });
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Runtime.Consumer }) });
-        if (window) await rig.OpenWindow(lease ?? FakeClock.Lease);
+        if (window) rig.ReadWindow(await WindowAsks.OpenAsync(rig.Window, lease ?? FakeClock.Lease, rig.Clock));
         return rig;
     }
 
-    async Task OpenWindow(TimeSpan lease)
+    public void ReadWindow(WindowAsks reader, WindowWatch? watch = null)
     {
-        asks = await WindowAsks.OpenAsync(Window, lease, Clock);
-        runs.Add(asks.RunAsync(ask => offered.Writer.TryWrite(ask), _ => { }));
+        asks = reader;
+        runs.Add(asks.RunAsync(ask => offered.Writer.TryWrite(ask), _ => { }, watch));
     }
 
     /// <summary>The window's entry goes, holding what it took, and comes back: a new handle on its consumer, still in its group.</summary>
@@ -76,7 +76,7 @@ sealed class Rig : IAsyncDisposable
     {
         await Window.DisposeAsync();
         Window = Kernel.Attach(Window.Consumer);
-        await OpenWindow(FakeClock.Lease);
+        ReadWindow(await WindowAsks.OpenAsync(Window, FakeClock.Lease, Clock));
     }
 
     /// <summary>The next ask configuration puts to the window, as the window's group takes it.</summary>

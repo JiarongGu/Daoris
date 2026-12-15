@@ -62,11 +62,17 @@ public sealed class AskTests
     [Fact]
     public async Task A_replayed_ask_is_evidence_only_and_a_second_answer_is_refused()
     {
-        await using var rig = await Running();
+        await using var rig = await Running(window: false);
+        var reader = await WindowAsks.OpenAsync(rig.Window, FakeClock.Lease, rig.Clock);
+        await rig.Runtime.DeclareAndJoinAsync("sent", [Ask], fromStart: false);
         await using var agent = await Session(rig);
         await agent.SendAsync(Act);
+        await rig.Told();   // The ask is in the record before the window starts replay.
+        var replayed = new List<long>();
+        var live = false;
+        rig.ReadWindow(reader, new([Ask], row => { if (!live) replayed.Add(row.Message.Seq); }, _ => live = true));
         var ask = await rig.Asked();
-        await rig.Window.DeclareAndJoinAsync("history", [Ask], fromStart: true);
+        Assert.Equal(ask.Message.Seq, Assert.Single(replayed));
         await agent.SendAsync(Act);
         var next = await rig.Asked();
         Assert.True(next.Message.Seq > ask.Message.Seq);

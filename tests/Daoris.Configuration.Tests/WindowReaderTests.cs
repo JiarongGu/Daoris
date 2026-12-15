@@ -1,0 +1,113 @@
+using Daoris.Kernel;
+using Daoris.Testing;
+using Xunit;
+
+namespace Daoris.Configuration.Tests;
+
+public sealed class WindowReaderTests : IAsyncLifetime
+{
+    readonly FakeClock clock = new();
+    readonly Record store = new();
+    readonly Microkernel kernel;
+    readonly Handle window, config;
+    WindowAsks reader = null!;
+
+    public WindowReaderTests()
+    {
+        kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        (window, config) = (kernel.Attach(kernel.Members[3]), kernel.Attach(kernel.Members[1]));
+    }
+
+    public async Task InitializeAsync() => reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(Patience.Token);
+
+    public async Task DisposeAsync()
+    {
+        await window.DisposeAsync();
+        await config.DisposeAsync();
+        await kernel.DisposeAsync().AsTask().WaitAsync(Patience.Token);
+        store.Dispose();
+    }
+
+    Task<Sent> Ask() => config.SendAdmittedAsync(new Message(ConfigurationService.Ask, "work")
+        { Request = true, Deadline = clock.Now + FakeClock.Lease }).WaitAsync(Patience.Token);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_throwing_callback_releases_every_held_ask(bool offer)
+    {
+        var held = new List<WindowAsk>();
+        var failure = new InvalidOperationException("view failed");
+        var run = reader.RunAsync(card =>
+        {
+            held.Add(card);
+            if (offer && held.Count == 2) throw failure;
+        }, _ => throw failure);
+        await Ask();
+        await Ask();
+        if (!offer) await config.SendAdmittedAsync(new Message("note@1", "work") { About = window.Consumer });
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(Patience.Token)));
+        Assert.Equal(2, held.Count);
+        Assert.All(held, card => Assert.True(card.Closed.IsCompletedSuccessfully));
+        await config.SendAdmittedAsync(new Message("after@1", "work"));
+        Assert.DoesNotContain(store.Load().Takes, t => t.Taker == window.Consumer);
+    }
+
+    [Fact]
+    public async Task A_second_run_cannot_compete_for_the_windows_reads()
+    {
+        var first = reader.RunAsync(_ => { }, _ => { });
+        var second = reader.RunAsync(_ => { }, _ => { });
+        await reader.CloseAsync(Task.CompletedTask);
+        await first.WaitAsync(Patience.Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => second.WaitAsync(Patience.Token));
+    }
+
+    [Fact]
+    public async Task Replay_precedes_live_takes_and_follows_every_row_once_in_order()
+    {
+        Task<Sent> Row(string subject) => config.SendAdmittedAsync(new Message("row@1", subject));
+        await Row("first");
+        await Ask();
+        await Row("second");
+        var through = store.Load().LastPos;
+        var seen = new List<string>();
+        var caught = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var last = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = reader.RunAsync(_ => seen.Add("card"), _ => Assert.Fail("unexpected ordinary read"), new(["row@1"], read =>
+        {
+            seen.Add(read.Message.Message.Subject);
+            if (read.Message.Message.Subject == "third") last.TrySetResult();
+        }, pos =>
+        {
+            seen.Add("caught up");
+            caught.SetResult(pos);
+        }));
+        Assert.Equal(through, await caught.Task.WaitAsync(Patience.Token));
+        await Row("third");
+        await last.Task.WaitAsync(Patience.Token);
+        await reader.CloseAsync(Task.CompletedTask);
+        await run.WaitAsync(Patience.Token);
+        Assert.Equal(["first", "second", "caught up", "card", "third"], seen);
+    }
+
+    [Fact]
+    public async Task A_stopped_kernel_closes_the_card_successfully()
+    {
+        var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = reader.RunAsync(card => shown.SetResult(card), _ => { });
+        await Ask();
+        var card = await shown.Task.WaitAsync(Patience.Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            config.SendAsync(new Message("work@1", "work") { Key = "lost" }).WaitAsync(Patience.Token));
+        await card.Closed.WaitAsync(Patience.Token);
+        await run.WaitAsync(Patience.Token);
+    }
+
+    // A failed lookup outside the commit stops the kernel, leaving the window attached.
+    sealed class Record : CommitStore, IStore
+    {
+        Sent? IStore.Find(string key) => throw new IOException("record unavailable");
+    }
+}

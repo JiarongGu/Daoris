@@ -7,16 +7,22 @@ namespace Daoris.Configuration;
 /// <summary>A live card (note 46). Its version is unique to this take. Remove it when Closed completes.</summary>
 public sealed record WindowAsk(Stored Message, long Version, Task Closed);
 
-/// <summary>The window end of configuration's ask protocol. The single window handle also reads the record.</summary>
+/// <summary>What Views follows. Row receives the same watch in replay and live order. CaughtUp marks the last
+/// position covered by replay, even when no row of these kinds was at that position.</summary>
+public sealed record WindowWatch(IEnumerable<string> Kinds, Action<Read> Row, Action<long> CaughtUp);
+
+/// <summary>The sole reader of the window handle. It follows the record and holds configuration's live asks.</summary>
 public sealed class WindowAsks
 {
     public const string Group = "window.asks";
+    const string Watch = "window.watch";
 
     sealed record Pending(Read Take, TaskCompletionSource Done);
     readonly ConcurrentDictionary<(long Seq, long Version), Pending> live = new();
     readonly Handle window;
     readonly TimeProvider clock;
     readonly TimeSpan renewal;
+    int started;
     volatile bool closing;
 
     WindowAsks(Handle window, TimeSpan lease, TimeProvider clock) =>
@@ -29,26 +35,43 @@ public sealed class WindowAsks
         return new(window, lease, clock);
     }
 
-    /// <summary>Offer only live requests. Pass watches, including replay of the very same message, to the ordinary reader.</summary>
-    public async Task RunAsync(Action<WindowAsk> offer, Action<Read> other)
+    /// <summary>Finish replay before the first ordinary read can advance its cursor. Only the taking group offers
+    /// cards. Any other reading, such as a request about the window, goes to the caller.</summary>
+    public async Task RunAsync(Action<WindowAsk> offer, Action<Read> other, WindowWatch? watch = null)
     {
+        if (Interlocked.Exchange(ref started, 1) != 0) throw new InvalidOperationException("the window reader has already started");
         var holding = new List<Task>();
-        while (await window.ReadAsync().ConfigureAwait(false) is { } read)
+        try
         {
-            if (read is not { Group: Group, Request: true, Message.Message.Kind: ConfigurationService.Ask })
+            if (watch is not null)
             {
-                other(read);
-                continue;
+                var through = await window.DeclareAndJoinAsync(Watch, watch.Kinds, fromStart: true).ConfigureAwait(false);
+                while (await window.ReadThroughAsync(Watch, through).ConfigureAwait(false) is { } row) watch.Row(row);
+                watch.CaughtUp(through);
             }
+            while (await window.ReadAsync().ConfigureAwait(false) is { } read)
+            {
+                if (read is not { Group: Group, Request: true, Message.Message.Kind: ConfigurationService.Ask })
+                {
+                    if (read.Group == Watch && watch is not null) watch.Row(read);
+                    else other(read);
+                    continue;
+                }
 
-            var pending = new Pending(read, new(TaskCreationOptions.RunContinuationsAsynchronously));
-            live[(read.Message.Seq, read.Receipt)] = pending;
-            var closed = HoldAsync(pending);
-            holding.RemoveAll(t => t.IsCompletedSuccessfully);
-            holding.Add(closed);
-            if (!closing && !read.Ended.IsCancellationRequested) offer(new(read.Message, read.Receipt, closed));
+                var pending = new Pending(read, new(TaskCreationOptions.RunContinuationsAsynchronously));
+                live[(read.Message.Seq, read.Receipt)] = pending;
+                var closed = HoldAsync(pending);
+                holding.RemoveAll(t => t.IsCompletedSuccessfully);
+                holding.Add(closed);
+                if (!closing && !read.Ended.IsCancellationRequested) offer(new(read.Message, read.Receipt, closed));
+            }
         }
-        await Task.WhenAll(holding).ConfigureAwait(false);
+        finally
+        {
+            // Detach first so even a failing callback ends every outstanding take and wakes its renewal.
+            await window.DisposeAsync().ConfigureAwait(false);
+            await Task.WhenAll(holding).ConfigureAwait(false);
+        }
     }
 
     async Task HoldAsync(Pending pending)
@@ -68,7 +91,7 @@ public sealed class WindowAsks
             // Withdrawal ends the request but its reader still holds the take.
             if (take.Ended.IsCancellationRequested) await window.Acknowledge(take.Receipt).ConfigureAwait(false);
         }
-        catch (ObjectDisposedException) { }   // detaching also ends every take
+        catch (InvalidOperationException) { }   // detached handle or stopped kernel, both end the take
         finally { live.TryRemove((take.Message.Seq, take.Receipt), out _); }
     }
 
