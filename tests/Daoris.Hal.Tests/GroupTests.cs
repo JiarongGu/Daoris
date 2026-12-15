@@ -10,6 +10,26 @@ public sealed class GroupTests
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
     readonly FakeClock clock = new();
 
+    sealed class LateTimer(FakeClock time) : TimeProvider
+    {
+        public override long TimestampFrequency => time.TimestampFrequency;
+        public override long GetTimestamp() => time.GetTimestamp();
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan period)
+        {
+            time.Now += due;
+            return time.CreateTimer(callback, state, due, period);
+        }
+    }
+
+    [Fact]
+    public async Task Expiry_while_arming_the_group_wait_leaves_no_timer_behind()
+    {
+        var deadline = new GroupDeadline(new LateTimer(clock));
+        var pending = new TaskCompletionSource();
+        await Assert.ThrowsAsync<TimeoutException>(() => deadline.WaitAsync(pending.Task).WaitAsync(Bound));
+        Assert.Null(clock.NextDue);
+    }
+
     async Task AdvancePoll(int milliseconds)
     {
         using var until = new CancellationTokenSource(Bound);

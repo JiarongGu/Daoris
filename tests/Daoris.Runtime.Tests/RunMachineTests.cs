@@ -7,21 +7,30 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class RunMachineTests
 {
-    [Fact]
-    public async Task Sealing_an_in_flight_registration_cancels_the_opening_before_its_caller_cancels()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Sealing_an_in_flight_registration_preserves_an_early_end(bool ended)
     {
         await using var rig = await Rig.Open();
         RunMachine machine = null!;
-        machine = new(rig.Window, rig.Runtime, new(), default, rig.Clock, Rig.Ending, _ => machine.Seal(), _ => Task.CompletedTask);
+        RunOpening opening = null!;
+        var death = new Report.RunEnded("gone", 7);
+        machine = new(rig.Window, rig.Runtime, new(), default, rig.Clock, Rig.Ending, _ =>
+        {
+            if (ended) opening.Report(death);
+            else machine.Seal();
+        }, _ => Task.CompletedTask);
         var cast = new Cast(Rig.Provider);
         var start = new RunStart("s", 1, cast, Harness.Full, ImmutableSortedDictionary<string, RunDoor>.Empty,
             [], null, null, "/work", ImmutableSortedDictionary<string, string>.Empty);
         var seed = new RunPlan.Seed(new Session("s").Assemble(), new("s", 1, cast, null, Opening.Cold, Seeding.Native, [], 100, 0), start);
         var sent = new List<object>();
-        var opening = new RunOpening(seed.Opened, sent.Add, machine);
-        await opening.StartAsync(seed, new Scripted(Rig.Provider, probe: true), Patience.Token).WaitAsync(Patience.Token);
-        Assert.Empty(sent);
-        Assert.True(opening.Cancelled);
+        opening = new RunOpening(seed.Opened, sent.Add, machine);
+        var token = Patience.Token;
+        await opening.StartAsync(seed, new Scripted(Rig.Provider, probe: true), token).WaitAsync(token);
+        Assert.Equal(ended ? [death] : Array.Empty<object>(), sent);
+        Assert.False(token.IsCancellationRequested);
     }
 
     [Fact]

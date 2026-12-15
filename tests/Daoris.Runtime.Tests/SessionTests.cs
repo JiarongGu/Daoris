@@ -12,6 +12,43 @@ public sealed class SessionTests
         new TurnStarted("s", 1, 1, 2));
     static readonly Opened Reopen = new("s", 2, "builder", new("w"), new("p"), 8);
 
+    [Theory]
+    [InlineData(WorkTake.Direct)]
+    [InlineData(WorkTake.None)]
+    public void Only_a_death_during_a_taken_question_charges_and_arms_backoff(WorkTake take)
+    {
+        var work = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Question, "check")),
+            new TurnStarted("s", 1, 2, 3), new Became("s", SessionState.Working));
+        if (take == WorkTake.None)
+            Assert.Contains(new Do.Interrupt(2), Machine.On(work, null, new Input.Withdrawn(), take: WorkTake.Lost).Then);
+        var died = new Input.Died(new RunClosed("s", 1, "fell", RunCause.Death) { Exit = 1 }, 2);
+        var step = Machine.On(work, null, new Input.FromRun(1, died), take: take);
+        var after = step.After(work);
+        if (take == WorkTake.Direct)
+        {
+            Assert.Equal(1, after.Cuts);
+            Assert.Contains(new Do.Backoff(work.Attempt, work.Run), step.Then);
+            Assert.Contains(new Do.Reply(RuntimeService.WorkInterrupted), step.Then);
+        }
+        else
+        {
+            Assert.Equal(0, after.Cuts);
+            Assert.DoesNotContain(step.Then, a => a is Do.Backoff);
+        }
+    }
+
+    [Fact]
+    public void Neither_a_resident_fault_nor_an_opening_fault_can_write_a_close_before_proof()
+    {
+        var opening = Session.Fold(new Session("s"), new SessionFact.RunOpening("s", 1, 1, "launch"));
+        foreach (var run in new[] { opening, Running })
+        {
+            var step = Machine.On(run, null, new Input.Failed("fault"));
+            Assert.DoesNotContain(step.Written, f => f is RunClosed or Closed);
+            Assert.Contains(step.Then, a => a is Do.Close);
+        }
+    }
+
     [Fact]
     public void A_driver_calling_its_death_lost_still_costs_one_retry()
     {

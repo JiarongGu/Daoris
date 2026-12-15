@@ -63,6 +63,7 @@ public sealed class LaunchTests
             Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, tree).With(HalProtocol.AttrNames.For, owner).With(HalProtocol.AttrNames.Code, 17),
         }).WaitAsync(Patience.Token);
         Assert.Equal(17, await exit.WaitAsync(Patience.Token));
+        Assert.Equal(17, await driver.Machines[0].EndedAsync(tree, waiting.Token));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => driver.Machines[1].EndedAsync(tree, waiting.Token));
     }
 
@@ -177,6 +178,39 @@ public sealed class LaunchTests
     }
 
     [Fact]
+    public async Task A_resident_hand_back_settles_every_launch_before_ending_the_session()
+    {
+        using var driver = new Launching(new(Rig.Provider));
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await rig.Until(Rig.Written(RunClosed, id));
+        await rig.Until(Rig.Written(Closed, id));
+        var record = rig.Record();
+        var name = record.Single(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject;
+        var close = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        Assert.InRange(close.Seq, Proof(record, name) + 1, record.Single(Rig.Written(Closed, id)).Seq - 1);
+    }
+
+    [Fact]
+    public async Task Shutdown_asks_once_for_a_failing_group_and_leaves_it_for_replay()
+    {
+        using var driver = new Launching(WaitFixture.Held());
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await rig.Ran(id, 1);
+        var calls = 0;
+        rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup)) return;
+            calls++;
+            throw new IOException("unavailable");
+        };
+        await rig.Stop();
+        Assert.Equal(1, calls);
+        Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+    }
+
+    [Fact]
     public async Task An_end_reported_inside_open_bars_starts_even_before_the_reports_are_delivered()
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -218,8 +252,10 @@ public sealed class LaunchTests
         Assert.Equal(2, rig.Record().Count(m => m.Message.Kind == HalProtocol.Start));
     }
 
-    [Fact]
-    public async Task A_failed_end_write_retries_after_backoff_without_failing_the_session()
+    [Theory]
+    [InlineData(HalProtocol.EndGroup)]
+    [InlineData(RunClosed)]
+    public async Task A_failed_end_write_retries_after_backoff_without_failing_the_session(string kind)
     {
         var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         using var driver = new Launching(script);
@@ -230,7 +266,7 @@ public sealed class LaunchTests
         var first = true;
         rig.Store.Writing = changes =>
         {
-            if (!changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup)) return;
+            if (!changes.Messages.Any(m => m.Message.Kind == kind)) return;
             if (!first) { second.TrySetResult(rig.Clock.Now); return; }
             first = false;
             throw new IOException("end not recorded");
@@ -242,6 +278,7 @@ public sealed class LaunchTests
         Assert.Equal(retry, await second.Task.WaitAsync(Patience.Token));
         var record = await rig.Until(Rig.Written(RunClosed, id));
         Assert.DoesNotContain(record, Rig.Written(Closed, id).Invoke);
+        Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
         await rig.Advance(Policy.Backoff);
         await rig.Ran(id, 2);
     }
