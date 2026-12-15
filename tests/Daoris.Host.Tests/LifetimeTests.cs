@@ -162,6 +162,8 @@ public sealed class LifetimeTests : IAsyncLifetime
     {
         var window = await Interactive();
         var folder = (await Press(window, "home", "folder")).Folder;
+        var cancel = window.PressAsync(new("home", 1, "folder", null, "cancel"), () => Task.FromResult<string?>(null));
+        Assert.Equal(new Views.PressReply(), await cancel.WaitAsync(bound.Token));
         var draft = new { role = "builder", folder, text = "build", workspace = "garden" };
         var preview = (await Press(window, "home", "preview", draft)).Preview!;
         Assert.Contains("cast.provider", preview.Origins.Keys);

@@ -159,7 +159,11 @@ public sealed class StreamTests : Rows
     public void A_bad_line_leaves_the_turn_live_but_EOF_ends_routing()
     {
         var state = Begin().State;
+        var metadata = Event("TurnModerationMetadataNotification", new { threadId, turnId, metadata = (object?)null });
+        Assert.Empty(Codec.Read(state, metadata).Reports);
         foreach (var raw in new[] { "{?", """{"method":"new","params":{}}""", """{"id":999,"result":{}}""",
+            """{"method":"turn/moderationMetadata","params":{"threadId":"thread","turnId":"turn"}}""",
+            metadata.Replace("turn/moderationMetadata", "turn/unknown"),
             """{"method":"item/started","params":{"threadId":"thread","turnId":"turn","startedAtMs":3,"item":{"type":"unknown","id":"i"}}}""" })
         {
             var bad = Codec.Read(state, raw);

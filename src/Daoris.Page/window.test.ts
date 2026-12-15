@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { configureBridge } from "@shenora/react";
+import { connect } from "./src/core/host.ts";
 import { Store } from "./src/core/store.ts";
 import { Actions } from "./src/core/press.ts";
 import { fixture } from "./src/gallery/rows.ts";
@@ -200,6 +202,23 @@ test("retry rejoins the same press after restart and a refused or newer draft su
   assert.equal(actions.draft(id).text, "new");
 });
 
+test("only the folder dialog survives the bridge deadline and applies the choice to the current draft", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const dialog = Promise.withResolvers<object>();
+  const bridge = configureBridge({ defaultTimeoutMs: 1, fallback: r => r.type === "OPEN" ? { status } : dialog.promise });
+  globalThis.requestAnimationFrame = frame => frame(0);
+  t.after(() => { bridge.dispose(); delete globalThis.requestAnimationFrame; });
+  const { actions } = await connect();
+  const choosing = actions.run("home", 1, "folder");
+  const preview = actions.run("home", 1, "preview");
+  t.mock.timers.tick(2);
+  actions.edit("home", { text: "keep" });
+  dialog.resolve({ folder: "/work", retryable: false });
+  await Promise.all([choosing, preview]);
+  assert.equal(actions.operation("home", "preview")?.reply?.refusal?.words.key, "views.unavailable");
+  assert.deepEqual(actions.draft("home"), { text: "keep", folder: "/work" });
+});
+
 test("Home keeps Choose folder and its Retry across a higher version on restart", async () => {
   let current = status;
   const keys: string[] = [];
@@ -351,6 +370,8 @@ for (const lang of ["en", "zh-Hans"]) {
     await codex.open({ place: "home" });
     await codex.actions.run("home", 1, "preview");
     const configured = (await render(codex, lang)).replace(/\s+/g, " ");
+    assert.doesNotMatch(configured, /act\.hand_back@1|&quot;doors&quot;/);
+    assert.match(configured, zh ? /300 秒.*切换账号/ : /300 seconds.*Switch account/);
     for (const text of [zh ? "使用前询问" : "Ask before use", "hand_back", "CODEX_HOME", "/cast · machine.json", "ask · machine.json"])
       assert.ok(configured.includes(text), text);
   });
@@ -398,6 +419,10 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(transcript, zh ? /第 1 次尝试.*效果未知.*等待重试/s : /Attempt 1.*Effect unknown.*Waiting to retry/s);
     assert.doesNotMatch(transcript, /views\.|status\.|undefined/);
     const reopened = await gallery("hand-back-allowed");
+    const heading = zh ? "提交结果" : "Hand back";
+    assert.ok((await gallery("hand-back")).includes(heading + " #28"));
+    for (const n of [18, 28]) assert.ok(reopened.includes(heading + " #" + n));
+    assert.match(reopened, /act\.hand_back@1/);
     assert.match(reopened, zh ? /会话依据.*已拒绝.*输出.*模型上下文.*已允许一次/s : /Session evidence.*Refused.*Output.*Model context.*Allowed once/s);
     assert.doesNotMatch(reopened, /127 \/|undefined|Write a message|输入消息/);
   });
