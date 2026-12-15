@@ -17,6 +17,7 @@
     "configuration",
     "runtime",
     "views",
+    "views-generator",
     "driver-claude",
     "driver-codex",
     "driver-cross"
@@ -378,6 +379,23 @@
         "production": 576,
         "tests": 527,
         "ratio": 0.92
+      }
+    },
+    {
+      "id": "views-generator",
+      "references": [
+        "views"
+      ],
+      "paths": [
+        "src/Daoris.Views.Generator/"
+      ],
+      "tests": [
+        "tests/Daoris.Views.Generator.Tests/"
+      ],
+      "ceiling": {
+        "production": 94,
+        "tests": 43,
+        "ratio": 0.46
       }
     },
     {
