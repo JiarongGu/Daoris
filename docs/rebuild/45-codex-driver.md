@@ -121,6 +121,9 @@ Promote `write` only for a Windows sandbox level where a person-started capture 
 2. Each refusal leaves its target untouched.
 3. The Windows sandbox itself blocks a shell write attempted without escalation.
 
+Only the slice 5 capture can confirm that the built-in read-only profile reports `:read-only`
+in `activePermissionProfile.id`. The schema allows any string.
+
 ### Doors
 
 Offer one `type: function` in `thread/start.dynamicTools` per `RunStart` door. Keep a reversible
