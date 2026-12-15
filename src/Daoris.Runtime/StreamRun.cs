@@ -42,21 +42,28 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         using var cancel = token.Register(() => started.TrySetCanceled(token));
         // Hal can renew a taken start. Race ownership of its reply, so even an uncooperative
         // launch cannot hold the caller or leave a successful late tree without an owner.
-        _ = Task.Run(async () =>
+        var launching = Task.Run(async () =>
         {
+            CallResult<ProgramStarted> result;
             try
             {
                 token.ThrowIfCancellationRequested();
-                var result = await machine.StartAsync(name, args, folder, env, token).ConfigureAwait(false);
-                if (token.IsCancellationRequested) started.TrySetCanceled(token);
-                if (!started.TrySetResult(result) && result.Value is { } late) await End(late).ConfigureAwait(false);
+                result = await machine.StartAsync(name, args, folder, env, token).ConfigureAwait(false);
             }
-            catch (Exception e) { started.TrySetException(e); }
+            catch (Exception e) { started.TrySetException(e); return true; }
+            if (token.IsCancellationRequested) started.TrySetCanceled(token);
+            if (started.TrySetResult(result) || result.Value is not { } late) return true;
+            return await End(late).ConfigureAwait(false);
         });
         ProgramStarted program;
         try { program = Value(await started.Task.ConfigureAwait(false)); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
         {
+            // Allow for withdrawal, kill and exit. Beyond that bound the worker still owns any late tree.
+            bool ended;
+            try { ended = await launching.WaitAsync(3 * Grace, clock).ConfigureAwait(false); }
+            catch (TimeoutException) { ended = false; }
+            if (!ended) throw new InvalidOperationException($"{TimedOut} and the tree's exit was not confirmed");
             throw new TimeoutException(TimedOut);
         }
         StreamRun run;
@@ -67,19 +74,20 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
             run.openingStarted = since;
             run.Initialize();
         }
-        catch
+        catch (Exception error)
         {
-            await End(program).ConfigureAwait(false);
+            if (!await End(program).ConfigureAwait(false))
+                throw new InvalidOperationException($"{error.Message} and the tree's exit was not confirmed", error);
             throw;
         }
         return await run.Open(ct, deadline.Token).ConfigureAwait(false);
 
-        async Task End(ProgramStarted program)
+        async Task<bool> End(ProgramStarted program)
         {
             try
             {
                 await Bounded(clock, token => machine.KillAsync(program.Tree, token)).ConfigureAwait(false);
-                await Bounded(clock, token => machine.EndedAsync(program.Tree, token)).ConfigureAwait(false);
+                return await Bounded(clock, token => machine.EndedAsync(program.Tree, token)).ConfigureAwait(false);
             }
             finally { program.Streams?.Dispose(); }
         }

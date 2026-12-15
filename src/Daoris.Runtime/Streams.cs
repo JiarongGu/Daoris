@@ -70,11 +70,11 @@ public abstract partial class StreamRun
         if (refused) throw new MarkRefusedException();
     }
 
-    static async Task Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
+    static async Task<bool> Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
     {
         using var bound = new CancellationTokenSource(Grace, clock);
-        try { await wait(bound.Token).WaitAsync(bound.Token).ConfigureAwait(false); }
-        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException or HalFault) { }
+        try { await wait(bound.Token).WaitAsync(bound.Token).ConfigureAwait(false); return true; }
+        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException or HalFault) { return false; }
     }
 
     async Task WriteLines(Task output, CancellationToken ct)

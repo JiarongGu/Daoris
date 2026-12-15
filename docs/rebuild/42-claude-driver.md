@@ -203,6 +203,9 @@ Calls and reads change the protocol under one lock. One writer sends their queue
 to Input in order, with LF and no BOM. One minute on the driver's clock covers Hal's start
 and the opening handshake together. On timeout or cancellation withdraw an outstanding start.
 If it still returns a tree, use the same bounded kill, exit check and release as a failed construction.
+On timeout allow six seconds in all for the outstanding reply, kill and exit. Report an unconfirmed
+exit if the reply is still outstanding or the exit check fails. The starter still owns cleanup
+of a tree returned later.
 
 An accepted interrupt ends a turn and keeps the run. On disposal interrupt work still going on,
 except when capture closes on a rejected limit. Disposal, EOF,

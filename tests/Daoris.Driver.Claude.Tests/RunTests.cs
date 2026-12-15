@@ -208,8 +208,11 @@ public sealed class RunTests : IRunSink
         await End(await opening.WaitAsync(ct), machine);
     }
 
-    [Fact]
-    public async Task A_start_that_returns_after_the_opening_deadline_is_killed_and_released()
+    [Theory]
+    [InlineData("ended")]
+    [InlineData("unconfirmed")]
+    [InlineData("outstanding")]
+    public async Task A_start_that_returns_after_the_opening_deadline_is_killed_and_released(string outcome)
     {
         var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -217,6 +220,7 @@ public sealed class RunTests : IRunSink
         await using var machine = new Replay(Tape())
         {
             HoldStart = release.Task,
+            IgnoreKill = outcome == "unconfirmed",
             Attach = streams =>
             {
                 taken.SetResult();
@@ -231,15 +235,37 @@ public sealed class RunTests : IRunSink
             var due = clock.Now.AddMinutes(1);
             Assert.Equal(due, clock.NextDue);
             clock.Now = due;
-            var timeout = await Assert.ThrowsAsync<TimeoutException>(() => opening.WaitAsync(ct));
-            Assert.Equal("opening timed out", timeout.Message);
+            if (outcome == "outstanding")
+            {
+                var bound = due.AddSeconds(6);
+                await clock.UntilWaiting(bound, ct);
+                clock.Now = bound;
+            }
+            else release.SetResult();
+            if (outcome == "unconfirmed")
+            {
+                await AdvanceGrace(); // Kill request.
+                await AdvanceGrace(); // Exit after kill.
+            }
+            if (outcome == "ended")
+            {
+                var timeout = await Assert.ThrowsAsync<TimeoutException>(() => opening.WaitAsync(ct));
+                Assert.Equal("opening timed out", timeout.Message);
+            }
+            else
+            {
+                var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => opening.WaitAsync(ct));
+                Assert.Contains("not confirmed", failure.Message);
+            }
+            if (outcome != "outstanding") Assert.True(disposed.Task.IsCompleted);
         }
         finally
         {
             stop.Cancel();
-            release.SetResult();
+            release.TrySetResult();
         }
         await disposed.Task.WaitAsync(ct);
+        await machine.DisposeAsync();
         Assert.Equal(["kill " + machine.Tree], machine.Stops);
         Finished(machine);
     }
