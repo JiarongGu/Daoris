@@ -25,6 +25,7 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal bool First { get; init; } = true;
     internal TurnState? Turn { get; init; }
     internal ImmutableHashSet<string> EndedTurns { get; init; } = [];
+    internal ImmutableHashSet<string>? ReplayTurns { get; init; } = [];
     internal bool AwaitingEndedTurnId { get; init; }
     internal ImmutableHashSet<string> Requests { get; init; } = [];
     internal ImmutableHashSet<string> Interrupts { get; init; } = [];

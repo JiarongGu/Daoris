@@ -31,18 +31,60 @@ public sealed class UsageTests : Rows
         Assert.Empty(End(ended.State).Reports);
     }
 
-    [Fact]
-    public void Replay_sets_the_baseline_and_only_the_final_delta_counts_for_each_turn()
+    static Protocol Resume()
     {
-        var replay = Snapshot(Open().State, Counts(50, 20, 12), "earlier");
-        Assert.Empty(replay.Reports);
-        var first = Snapshot(Begin(replay.State).State, Counts(60, 23, 14));
+        var mark = Assert.IsType<Ready>(Assert.Single(Open().Reports)).Mark;
+        var start = Checked(launch: Launch.For(Start with { Mark = mark }, Launching.Environment));
+        var thread = Reply(start, ThreadResult("user", null, "readOnly", "/work", "/work", null, [],
+            WireTurn("completed", id: "earlier"), WireTurn("completed", id: "previous")));
+        return Reply(thread, new { data = Array.Empty<object>() }).State;
+    }
+
+    [Theory]
+    [InlineData("idle")]
+    [InlineData("before")]
+    [InlineData("after")]
+    [InlineData("missing")]
+    public void Replay_sets_the_baseline_and_only_the_final_delta_counts_for_each_turn(string replay)
+    {
+        Protocol Replayed(Protocol state)
+        {
+            var history = Snapshot(state, Counts(50, 20, 12), "previous");
+            Assert.Empty(history.Reports);
+            return history.State;
+        }
+        var ready = replay == "idle" ? Replayed(Open().State) : Resume();
+        var sent = Codec.Turn(ready, 7, new(1, Entry.Message, "go"), "client");
+        if (replay == "before") sent = sent with { State = Replayed(sent.State) };
+        var active = Reply(sent, new { turn = WireTurn("inProgress") }).State;
+        if (replay == "after") active = Replayed(active);
+        var first = Snapshot(active, Counts(60, 23, 14));
         Assert.Equal(new Fill(7, 10, 99), Assert.Single(first.Reports));
         var last = Snapshot(first.State, Counts(80, 30, 20));
         var ended = End(last.State);
-        Assert.Equal<Report>([new Usage(7, 20, 8), new TurnEnded(7, "yielded")], ended.Reports);
-        var again = Snapshot(Begin(ended.State, 8, "next").State, Counts(92, 31, 25), "next");
+        if (replay == "missing") Assert.Equal(new TurnEnded(7, "yielded"), Assert.Single(ended.Reports));
+        else Assert.Equal<Report>([new Usage(7, 20, 8), new TurnEnded(7, "yielded")], ended.Reports);
+        var again = Snapshot(Begin(replay == "idle" ? ended.State : Replayed(ended.State), 8, "next").State, Counts(92, 31, 25), "next");
         Assert.Equal(new Usage(8, 11, 5), End(again.State, id: "next").Reports.First());
+    }
+
+    [Fact]
+    public void A_replay_arriving_after_live_usage_cannot_make_the_delta_negative()
+    {
+        var live = Snapshot(Begin(Resume()).State, Counts(30, 10, 6));
+        var history = Snapshot(live.State, Counts(50, 20, 12), "previous");
+        Assert.Collection(End(history.State).Reports, x => Assert.IsType<Malformed>(x), x => Assert.IsType<TurnEnded>(x));
+    }
+
+    [Fact]
+    public void An_inconsistent_replay_loses_the_baseline_without_losing_the_live_turn()
+    {
+        var earlier = Snapshot(Resume(), Counts(50, 20, 12), "earlier");
+        var bad = Snapshot(earlier.State, Counts(55, 26, 14), "previous");
+        Assert.IsType<Malformed>(Assert.Single(bad.Reports));
+        var live = Snapshot(Begin(bad.State).State, Counts(80, 30, 20));
+        Assert.Equal(new TurnEnded(7, "yielded"), Assert.Single(End(live.State).Reports));
+        Assert.IsType<RunEnded>(Snapshot(live.State, Counts(90, 31, 22), "foreign").Reports.Last());
     }
 
     [Theory]

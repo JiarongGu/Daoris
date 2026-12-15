@@ -184,6 +184,11 @@ public sealed partial class Codec
                 Policy(result, "sandbox");
                 if (result.TryGetProperty("instructionSources", out var sources) && sources.GetArrayLength() != 0)
                     throw new Broken("unexpected instructions");
+                if (id == "thread/resume")
+                {
+                    var history = started.GetProperty("turns").EnumerateArray().Select(t => t.Name("id")).ToImmutableHashSet();
+                    state = state with { EndedTurns = history, ReplayTurns = state.ReplayTurns == null ? null : history };
+                }
                 return new(state with { Stage = Stage.Mcp, Thread = thread, Model = result.Name("model"), Effort = result.Optional("reasoningEffort") },
                     [], [Call("mcpServerStatus/list", new { threadId = thread })]);
             case "mcpServerStatus/list" when state.Stage == Stage.Mcp:

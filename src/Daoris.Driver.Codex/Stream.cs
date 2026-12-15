@@ -10,6 +10,14 @@ public sealed partial class Codec
     {
         if (p.Optional("threadId") is { } thread && thread != state.Thread) throw new Broken("foreign thread");
         var turnId = method is "turn/started" or "turn/completed" ? p.GetProperty("turn").Name("id") : p.Optional("turnId");
+        // The server can replay before it sends the thread, or while our first turn is already in flight.
+        if (request == null && method == "thread/tokenUsage/updated" && turnId != null && state.ReplayTurns is { } history
+            && (state.Stage == Stage.Thread || history.Contains(turnId) || state.Launch.ResumeThread == null && state.Turn == null))
+        {
+            p.Name("threadId");
+            Snapshot(p, line, replay: true);
+            return;
+        }
         // Until the next start, the first unseen id on this thread identifies the rejected turn.
         if (state.AwaitingEndedTurnId && turnId != null && p.Has("threadId") && !state.EndedTurns.Contains(turnId))
             state = state with { AwaitingEndedTurnId = false, EndedTurns = state.EndedTurns.Add(turnId) };
@@ -18,8 +26,7 @@ public sealed partial class Codec
             if (request is { } late) lines.Add(Error(late, -32602));
             return;
         }
-        if (turnId != null && method is not ("turn/started" or "turn/completed")
-            && !(method == "thread/tokenUsage/updated" && state.First && state.Turn == null))
+        if (turnId != null && method is not ("turn/started" or "turn/completed"))
         {
             if (!Current.Accepted) throw new Broken("event before turn/start reply");
             Bind(turnId);
@@ -179,6 +186,7 @@ public sealed partial class Codec
         });
         Flush();
         Account(end.Reason == "overflow");
+        state = state with { ReplayTurns = null };
         if (end.Reason == "limited") reports.Add(new LimitHit(Resets: Reset()));
         reports.Add(end);
         ReleaseTurn();

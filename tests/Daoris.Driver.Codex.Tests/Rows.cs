@@ -144,14 +144,15 @@ public abstract class Rows
         string cwd = "/work", string threadCwd = "/work", object? profile = null, params string[] sources) =>
         Reply(start, ThreadResult(reviewer, policy, sandbox, cwd, threadCwd, profile, sources));
 
-    protected static object ThreadResult(string reviewer, object? policy, string sandbox, string cwd, string threadCwd, object? profile, string[] sources) => new
+    protected static object ThreadResult(string reviewer, object? policy, string sandbox, string cwd, string threadCwd, object? profile,
+        string[] sources, params object[] turns) => new
     {
         model = "actual", reasoningEffort = "medium", modelProvider = "provider", cwd, approvalPolicy = policy ?? Policy,
         approvalsReviewer = reviewer, sandbox = new { type = sandbox }, activePermissionProfile = profile, instructionSources = sources,
         thread = new
         {
             id = threadId, sessionId = "s", cliVersion = "0.177.4", createdAt = 1, updatedAt = 2, cwd = threadCwd, ephemeral = false,
-            modelProvider = "provider", preview = "", projectId = (string?)null, source = "appServer", status = new { type = "idle" }, turns = Array.Empty<object>()
+            modelProvider = "provider", preview = "", projectId = (string?)null, source = "appServer", status = new { type = "idle" }, turns
         }
     };
     protected static Reading Open(string? level = "elevated", Launch? launch = null, string os = "windows") =>

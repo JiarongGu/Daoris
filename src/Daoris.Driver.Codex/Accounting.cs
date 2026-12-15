@@ -12,31 +12,36 @@ public sealed partial class Codec
     static bool Consistent(Counts c) => c.Cached >= 0 && c.Cached <= c.Input && c.Reasoning >= 0 && c.Reasoning <= c.Output
         && c.Total >= 0 && c.Total - c.Input == c.Output;
 
-    static bool Advances(Counts prior, Counts next) => Consistent(next) && next.Input >= prior.Input && next.Output >= prior.Output
+    static bool Advances(Counts? prior, Counts next) => Consistent(next) && (prior == null || next.Input >= prior.Input && next.Output >= prior.Output
         && next.Cached >= prior.Cached && next.Cached - prior.Cached <= next.Input - prior.Input
-        && next.Reasoning >= prior.Reasoning && next.Reasoning - prior.Reasoning <= next.Output - prior.Output;
+        && next.Reasoning >= prior.Reasoning && next.Reasoning - prior.Reasoning <= next.Output - prior.Output);
 
-    void Snapshot(JsonElement parameters, string line)
+    void Snapshot(JsonElement parameters, string line, bool replay = false)
     {
-        try { ReadSnapshot(parameters.GetProperty("tokenUsage"), line); }
+        try
+        {
+            var usage = parameters.GetProperty("tokenUsage");
+            var total = ReadCounts(usage.GetProperty("total"));
+            if (replay)
+            {
+                if (!Advances(state.Total, total)) throw new JsonException();
+                if (state.Turn?.Latest is { } live && !Advances(total, live))
+                    Current = Current with { BadCounts = Current.BadCounts ?? line };
+                state = state with { Total = total };
+            }
+            else ReadSnapshot(usage, total, line);
+        }
         catch (Exception e) when (InvalidData(e))
         {
             // The old total no longer describes the boundary, even if an earlier snapshot was sound.
-            state = state with { Total = null };
-            if (state.Turn != null) Current = Current with { Latest = null };
+            state = state with { Total = null, ReplayTurns = null };
+            if (!replay) Current = Current with { Latest = null };
             reports.Add(new Malformed(line));
         }
     }
 
-    void ReadSnapshot(JsonElement usage, string line)
+    void ReadSnapshot(JsonElement usage, Counts total, string line)
     {
-        var total = ReadCounts(usage.GetProperty("total"));
-        if (state.First)
-        {
-            if (!Consistent(total)) throw new JsonException();
-            state = state with { Total = total };
-            return;
-        }
         var last = ReadCounts(usage.GetProperty("last"));
         if (usage.Has("modelContextWindow"))
         {
@@ -45,7 +50,7 @@ public sealed partial class Codec
             reports.Add(new Fill(Current.Number, last.Total, window));
         }
         // Overflow can overwrite even an earlier good snapshot. Only the end tells us whether to charge or diagnose.
-        var valid = Consistent(last) && ((Current.Latest ?? state.Total) is { } prior ? Advances(prior, total) : Consistent(total));
+        var valid = Consistent(last) && Advances(Current.Latest ?? state.Total, total);
         Current = Current with { Latest = total, BadCounts = Current.BadCounts ?? (valid ? null : line) };
     }
 

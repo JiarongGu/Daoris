@@ -198,8 +198,11 @@ deprecated `thread/compacted` for the same event and count it only once.
 ## Usage and limits
 
 On `thread/tokenUsage/updated`, `tokenUsage.total` is cumulative. Subtract the total before
-this turn, using the replayed snapshot as the baseline on resume. Without a replay, leave the
-first turn's usage unknown and use its final snapshot for the next turn. Report the input delta
+this turn, using the replayed snapshot as the baseline on resume. Accept replay during
+`thread/resume`. Once its reply arrives, recognise history by the ids in `thread.turns`, even
+on either side of the first `turn/start` reply. Ignore history after the first turn ends.
+Successive replay totals must advance consistently. A bad replay invalidates the baseline.
+Without a baseline, leave the first turn's usage unknown and use its final snapshot for the next turn. Report the input delta
 less the cached input delta, and the output delta. Reject inconsistent counters as `Malformed`,
 including a backwards total or a cached delta larger than the input delta. Overflow overwrites
 the total, so defer charging and diagnosing the cumulative counters until turn end.
