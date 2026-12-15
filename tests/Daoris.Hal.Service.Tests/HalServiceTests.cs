@@ -489,6 +489,24 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task The_group_end_counts_release_against_the_service_clock()
+    {
+        FakeClock? clock = null;
+        await using var rig = await Rig.Open(around: processes => new Loose(processes)
+        {
+            Releasing = () =>
+            {
+                if (clock is not null) clock.Now += TimeSpan.FromSeconds(1);
+                clock = null;
+                return Task.CompletedTask;
+            },
+        });
+        clock = rig.Clock;
+        Assert.True((await rig.Hal.OpenGroupAsync("launch", rig.Until)).Done);
+        Assert.Equal(Fault.Other, (await rig.Hal.EndGroupAsync("launch", rig.Until).WaitAsync(Patience.Token)).Fault);
+    }
+
+    [Fact]
     public async Task A_failed_group_end_keeps_its_name_for_another_end_but_refuses_new_starts()
     {
         await using var rig = await Rig.Open(around: processes =>
@@ -598,10 +616,14 @@ public sealed class HalServiceTests
     {
         Loose loose = null!;
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var rig = await Rig.Open(many: 2, around: processes =>
         {
             ((FakeProcesses)processes).Register(Stub, (_, _) => exit.Task.WaitAsync(Patience.Token));
-            return loose = new Loose(processes, hold: true);
+            return loose = new Loose(processes, hold: true)
+            {
+                Releasing = () => { releasing.TrySetResult(); return Task.CompletedTask; },
+            };
         });
         var group = (await rig.Hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var withdraw = new CancellationTokenSource();
@@ -613,7 +635,9 @@ public sealed class HalServiceTests
             Assert.Equal(Fault.Ended, (await start.WaitAsync(Patience.Token)).Fault);
             var end = rig.Hal.EndGroupAsync(group, rig.Until);
             loose.LetGo();
-            Assert.Equal(Fault.Other, (await end.WaitAsync(TimeSpan.FromSeconds(5))).Fault);
+            await releasing.Task.WaitAsync(Patience.Token);
+            rig.Clock.Now += TimeSpan.FromSeconds(1);
+            Assert.Equal(Fault.Other, (await end.WaitAsync(Patience.Token)).Fault);
         }
         finally { exit.TrySetResult(0); }
         Assert.True((await rig.Hal.EndGroupAsync(group, rig.Until).WaitAsync(Patience.Token)).Done);
@@ -1053,7 +1077,7 @@ public sealed class HalServiceTests
             static Condition[] Allow(params string[] kinds) => [.. kinds.Select(kind => new Condition(0, Effect.Allow, new Match(kind, [])))];
             await Policy("caller", Allow("file.*", "group.*", "proc.*", "lease.*", "watch.*", Kinds.Withdraw));
             await Policy("hal", Allow(HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded, Kinds.GroupCreate, Kinds.GroupJoin));
-            var processes = new FakeProcesses(Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
+            var processes = new FakeProcesses(Files) { Clock = Clock, RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
             processes.Register(Stub, Behaviour.Run);
             HalHandle = kernel.Attach(hal);
             var service = await HalService.OpenAsync(HalHandle, Files, around?.Invoke(processes) ?? processes, many, FakeClock.Lease, Clock);

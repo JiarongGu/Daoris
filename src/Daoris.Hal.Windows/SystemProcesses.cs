@@ -23,13 +23,14 @@ namespace Daoris.Hal.Windows;
 /// A group's caps are its job's limits: a memory notice its notification limit (the one the system promises to tell), a
 /// process cap its hard limit, a processor share its hard rate (<see cref="JobRates"/>); the groups' jobs' notices come
 /// to one completion port, read by one thread.</summary>
-public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcesses
+public sealed partial class SystemProcesses(StartSpec? helper = null, TimeProvider? clock = null) : IProcesses
 {
     readonly StartSpec? helper = helper;
+    readonly TimeProvider clock = clock ?? TimeProvider.System;
 
     /// <summary>A job of its own that only disposal ends, each program in it in its own as well: a kill ends a tree's job, never one
     /// a start goes into next (a job ending, or one above it, takes no new process until it has ended).</summary>
-    public IGroup OpenGroup() => new Group(new JobPlace(this, null), this);
+    public IGroup OpenGroup() => new Group(new JobPlace(this, null), this, clock);
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment => Required;
 
@@ -311,7 +312,7 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
         async Task Disposing()
         {
             Kill();
-            await new GroupDeadline().WaitAsync(Exited);
+            await new GroupDeadline(processes.clock).WaitAsync(Exited);
             ITree? sending;
             lock (gate)
             {

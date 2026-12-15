@@ -4,7 +4,7 @@ namespace Daoris.Hal.Service;
 
 /// <summary>What the Hal service holds by name, a group, a tree, a lease or a watch, each under the consumer that opened or started it (`38-hal-service.md`,
 /// sections 6 and 8). A group stays held through every attempt to end it. Only its name remains after success.</summary>
-sealed class Table(Handle handle)
+sealed class Table(Handle handle, TimeProvider clock)
 {
     readonly Dictionary<string, Held> held = new(StringComparer.Ordinal);
     readonly HashSet<string> barred = new(StringComparer.Ordinal);
@@ -107,7 +107,7 @@ sealed class Table(Handle handle)
 
     async Task DisposeHeld(Held h)
     {
-        var deadline = new GroupDeadline();
+        var deadline = new GroupDeadline(clock);
         await Task.Yield();   // off the reader and outside the table lock
         if (h.Thing is IGroup group)
         {

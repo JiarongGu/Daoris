@@ -50,7 +50,8 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment { get; set; } = new Dictionary<string, string>();
 
-    public IGroup OpenGroup() => new Group(new FakePlace(this, null), this);
+    public TimeProvider Clock { get; init; } = new FakeClock();
+    public IGroup OpenGroup() => new Group(new FakePlace(this, null), this, Clock);
 
     /// <summary>A group's place in memory: it counts what its programs and its places' programs use, and holds them to its caps.</summary>
     sealed class FakePlace(FakeProcesses processes, FakePlace? around) : IGroupPlace

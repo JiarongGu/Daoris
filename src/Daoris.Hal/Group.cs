@@ -6,7 +6,6 @@ namespace Daoris.Hal;
 public sealed class GroupDeadline(TimeProvider clock)
 {
     readonly long began = clock.GetTimestamp();
-    public GroupDeadline() : this(TimeProvider.System) { }
 
     internal TimeSpan Remaining()
     {
@@ -16,7 +15,9 @@ public sealed class GroupDeadline(TimeProvider clock)
 
     public async Task WaitAsync(Task work)
     {
-        await work.WaitAsync(Remaining(), clock);
+        var waiting = work.WaitAsync(Remaining(), clock);
+        if (!waiting.IsCompleted) Remaining();   // the clock can advance between reading it and arming the timer
+        await waiting;
         Remaining();   // a completed task wins WaitAsync even if the deadline has already passed
     }
 
@@ -39,13 +40,16 @@ public sealed class Group : IGroup
     readonly IGroupPlace place;
     readonly Group? around;
     readonly IProcesses origin;
+    readonly TimeProvider clock;
+    Task worker = Task.CompletedTask;
     Task? ending;
     Usage? last;
     bool released;
 
-    public Group(IGroupPlace place, IProcesses origin) : this(place, null, origin) { }
+    public Group(IGroupPlace place, IProcesses origin, TimeProvider clock) : this(place, null, origin, clock) { }
 
-    Group(IGroupPlace place, Group? around, IProcesses origin) => (this.place, this.around, this.origin) = (place, around, origin);
+    Group(IGroupPlace place, Group? around, IProcesses origin, TimeProvider clock) =>
+        (this.place, this.around, this.origin, this.clock) = (place, around, origin, clock);
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment => origin.RequiredEnvironment;
 
@@ -70,8 +74,8 @@ public sealed class Group : IGroup
     {
         lock (gate)
         {
-            if (ending is not null) return new Group(Nowhere.Place, this, origin) { ending = Task.CompletedTask, last = default(Usage) };
-            var group = new Group(place.Open(), this, origin);
+            if (ending is not null) return new Group(Nowhere.Place, this, origin, clock) { ending = Task.CompletedTask, last = default(Usage) };
+            var group = new Group(place.Open(), this, origin, clock);
             inside.Add(group);
             return group;
         }
@@ -129,15 +133,22 @@ public sealed class Group : IGroup
         if (failed is not null) ExceptionDispatchInfo.Throw(failed);
     }
 
-    public ValueTask DisposeAsync() => new(EndAsync(new GroupDeadline()));
+    public ValueTask DisposeAsync() => new(EndAsync(new GroupDeadline(clock)));
 
     public Task EndAsync(GroupDeadline deadline)
     {
         lock (gate)
         {
-            // Share an end in flight. A failed end leaves starts barred and the same place available to check again.
-            if (ending is null or { IsFaulted: true } or { IsCanceled: true }) ending = Task.Run(() => End(deadline));
-            return deadline.WaitAsync(ending);
+            if (ending is { IsFaulted: false, IsCanceled: false }) return deadline.WaitAsync(ending);
+            // A timeout can beat the worker unwinding. Share the bounded answer but serialize work on the place.
+            var previous = worker;
+            worker = Task.Run(async () =>
+            {
+                await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                deadline.Remaining();
+                await End(deadline);
+            });
+            return ending = deadline.WaitAsync(worker);
         }
     }
 
