@@ -34,7 +34,10 @@ Start in [Machine.cs](../../src/Daoris.Runtime/Machine.cs). `On` routes group pr
 of ordered facts and actions. `Vocabulary.cs` defines `Verb`, `Input` and `Do`.
 
 `Life.cs` gives each session one inbox across attempts. It orders admissions, calls, driver reports,
-timers and the person's verbs. While a verb awaits its answer other verbs queue behind it.
+timers and the person's verbs. One list holds deferred inputs in arrival order.
+The life takes the oldest eligible item. A verb in hand holds later verbs, a close
+holds replacement and a pending exit notice holds proof. Messages and outcomes
+can still reach the fold during cleanup.
 The runtime reads each driver's card at registration. Run calls start in order off
 the inbox, with an interrupt's deadline armed before dispatch. A fault comes back
 as an input for that run.

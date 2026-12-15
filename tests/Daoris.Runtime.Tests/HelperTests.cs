@@ -80,15 +80,16 @@ public sealed class HelperTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_helper_stopping_at_its_limit_returns_failure_after_closing_the_run(bool change)
+    [InlineData("providerFailed", false)]
+    [InlineData("limited", false)]
+    [InlineData("limited", true)]
+    public async Task An_unsuccessful_helper_turn_returns_its_reason_to_the_parent_after_run_close(string reason, bool change)
     {
         var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "onLimit": ["stop"],""");
-        await using var rig = await Rig.Open(change ? Settings : settings, null, parent, child);
+        await using var rig = await Rig.Open(reason == "limited" && !change ? settings : Settings, null, parent, child);
         var (id, helper) = await StartHelper(rig);
         await rig.Ran(helper, 1);
-        child.Current.End("limited");
+        child.Current.End(reason);
         Stored? answer = null;
         if (change)
         {
@@ -102,7 +103,7 @@ public sealed class HelperTests
         if (change) Assert.True(close.Seq < answer!.Seq);
         Assert.True(rig.Record().Single(Rig.Written(RunClosed, helper)).Seq < close.Seq);
         await rig.Ran(id, 2);
-        Assert.Equal($"Helper {helper}\nlimited", parent.Turns.Last().Input.Text);
+        Assert.Equal($"Helper {helper}\n{reason}", parent.Turns.Last().Input.Text);
     }
 
     [Fact]
@@ -268,17 +269,6 @@ public sealed class HelperTests
         Assert.Equal([helper, nested, helper, id], facts.Select(m => m.Message.Subject));
         Assert.Equal(facts[1].Seq, facts[2].Message.Re);
         Assert.Equal(facts[0].Seq, facts[3].Message.Re);
-    }
-
-    [Fact]
-    public async Task An_unsuccessful_helper_turn_returns_its_reason_to_the_parent()
-    {
-        await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, helper) = await StartHelper(rig);
-        await rig.Ran(helper, 1);
-        child.Current.End("providerFailed");
-        await rig.Ran(id, 2);
-        Assert.Equal($"Helper {helper}\nproviderFailed", parent.Turns.Last().Input.Text);
     }
 
     [Fact]
@@ -576,18 +566,24 @@ public sealed class HelperTests
         Assert.Equal($"Helper {helper}\nparent session {id} ended or stopped", parent.Turns.Last().Input.Text);
     }
 
+    async Task<(string Id, string Helper)> DisposingHelper(Rig rig, Task release)
+    {
+        child.Disposing = () => release.Wait(Patience.Token);
+        var (id, helper) = await StartHelper(rig);
+        await rig.Ran(helper, 1);
+        child.Current.Report(new Report.RunEnded("fell"));
+        await child.Closing.Task.WaitAsync(Patience.Token);
+        return (id, helper);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Stopping_a_helper_during_disposal_then_its_parent_answers_both_after_their_runs_close(bool restart)
     {
         var release = new TaskCompletionSource();
-        child.Disposing = () => release.Task.Wait(Patience.Token);
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, helper) = await StartHelper(rig);
-        await rig.Ran(helper, 1);
-        child.Current.Report(new Report.RunEnded("fell"));
-        await child.Closing.Task.WaitAsync(Patience.Token);
+        var (id, helper) = await DisposingHelper(rig, release.Task);
         var stop = new Message(Stop, helper) { Request = true, Key = "child", Deadline = rig.Clock.Now + Rig.Ending };
         var first = rig.Window.CallAsync(stop);
         await rig.Until(Rig.Became(helper, SessionState.Stopping));
@@ -617,12 +613,8 @@ public sealed class HelperTests
     public async Task A_parent_finishing_during_cleanup_ends_the_helper_without_rewriting_its_death()
     {
         var release = new TaskCompletionSource();
-        child.Disposing = () => release.Task.Wait(Patience.Token);
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, helper) = await StartHelper(rig);
-        await rig.Ran(helper, 1);
-        child.Current.Report(new Report.RunEnded("fell"));
-        await child.Closing.Task.WaitAsync(Patience.Token);
+        var (id, helper) = await DisposingHelper(rig, release.Task);
         try
         {
             await rig.Call(Say, id, "finish");

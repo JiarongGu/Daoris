@@ -108,7 +108,9 @@ write failures through the kernel handle. SQLite includes busy and locked.
 write after `Policy.Backoff` within the service lease. The life schedules live
 settlement retries in its inbox so it can still fold incoming facts.
 
-Proof waits behind a pending notice. A permanent refusal of the notice lets
+The [life](../../src/Daoris.Runtime/Life.cs) keeps blocked verbs, admissions,
+retries and proof in one list. A notice keeps its place ahead of proof during
+backoff, even on a repeated failure. A permanent refusal of the notice lets
 settlement proceed. Retrying a close reuses the proof, including during replay.
 A permanent refusal of an end or close leaves any unmatched opening for recovery.
 Once the close commits, a failure in the next action reaches the session as

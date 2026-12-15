@@ -321,7 +321,7 @@ public sealed partial class RuntimeService
                     // The close commit detaches this run. Its following actions are ordinary steps again.
                     if (item is Life.FromRun { What: Life.Proved or SessionFact.RunWaiting } end && end.From == life.Current)
                     {
-                        if (handle.IsTransient(e)) life.RetryEnd(end, policy.Backoff, clock);
+                        if (handle.IsTransient(e)) life.Backoff(end, policy.Backoff, clock);
                         else if (end.What is Life.Proved) throw;
                         // A permanently refused notice cannot invalidate proof or strand the session.
                         continue;

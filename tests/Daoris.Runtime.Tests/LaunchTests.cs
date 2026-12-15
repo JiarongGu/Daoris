@@ -266,35 +266,37 @@ public sealed class LaunchTests
         Assert.Null(Rig.Body(close)["exit"]);
     }
 
-    [Fact]
-    public async Task A_park_folds_messages_while_Hal_is_retrying_and_discards_late_reports()
+    [Theory]
+    [InlineData(HalProtocol.EndGroup)]
+    [InlineData(RunWaiting)]
+    [InlineData(RunClosed)]
+    public async Task A_park_folds_messages_during_backoff_and_discards_late_reports(string retry)
     {
         var script = new Scripted(Rig.Provider, handsBack: false);
+        var release = new TaskCompletionSource();
+        if (retry == RunWaiting) script.Disposing = () => release.Task.Wait(Patience.Token);
         using var driver = new Launching(script);
         await using var rig = await Rig.Open(Policy, driver);
         var id = await Start(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.Store.Writing = changes =>
-        {
-            if (changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup) && failed.TrySetResult())
-                throw new SqliteException("busy", SQLITE_BUSY);
-        };
+        rig.Store.FailOnce(retry, new Rig.Recorded.Busy());
         await rig.Call(Interrupt, id);
         rig.Clock.Now += rig.Park;
-        await failed.Task.WaitAsync(Patience.Token);
-        var say = rig.Call(Say, id, "during close");
         try
         {
+            if (retry == RunWaiting) await rig.Advance(Policy.Ending);
             await rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token);
             script.Current.Report(new Report.Malformed("late"));
-            Assert.Equal(CarriedOut, (await say.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Kind);
+            var say = await rig.Call(Say, id, "during close").WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(CarriedOut, say.Reply?.Message.Kind);
             Assert.Single(driver.Machines);
         }
-        finally { rig.Clock.Now += Policy.Backoff; }
+        finally { release.TrySetResult(); rig.Clock.Now += Policy.Backoff; }
         await rig.Ran(id, 2);
         var record = rig.Record();
-        Assert.True((await say).Reply!.Seq < record.Single(Rig.Written(RunClosed, id)).Seq);
+        var closed = record.Single(Rig.Written(RunClosed, id));
+        Assert.True(record.Single(Rig.Written(CarriedOut, id)).Seq < closed.Seq);
+        if (retry == RunWaiting) Assert.True(record.Single(Rig.Written(RunWaiting, id)).Seq < closed.Seq);
         Assert.DoesNotContain(record, Rig.Written(Malformed, id).Invoke);
         Assert.Equal("during close", script.Turns.Last().Input.Text);
     }

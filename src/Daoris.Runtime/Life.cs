@@ -11,8 +11,7 @@ namespace Daoris.Runtime;
 sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDisposable
 {
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
-    readonly Queue<Asked> behind = [];
-    readonly Queue<object> deferred = new(first);
+    readonly LinkedList<object> deferred = new(first);
 
     public CancellationToken Token { get; } = stopping;
 
@@ -50,13 +49,13 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     {
         static bool Stops(object item) => item is Asked { Verb: Verb.Stop } or Input.ParentEnded;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        if (behind.Any(Stops) || deferred.Any(Stops)) stop.Cancel();
+        if (deferred.Any(Stops)) stop.Cancel();
         var pending = open(stop.Token);
         while (!stop.IsCancellationRequested)
         {
             for (var left = inbox.Reader.Count; left > 0 && inbox.Reader.TryRead(out var item); left--)
             {
-                deferred.Enqueue(item);
+                deferred.AddLast(item);
                 if (Stops(item)) { stop.Cancel(); break; }
             }
             if (pending.IsCompleted || stop.IsCancellationRequested) break;
@@ -128,15 +127,15 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);
     }
 
-    public void Backoff(object retry, TimeSpan span, TimeProvider clock) => _ = AfterAsync(retry, Task.Delay(span, clock, Token));
+    sealed record Retrying(FromRun Notice);
 
-    bool retryingWait;
-    FromRun? pendingProof;
-
-    public void RetryEnd(FromRun end, TimeSpan span, TimeProvider clock)
+    public void Backoff(object retry, TimeSpan span, TimeProvider clock)
     {
-        retryingWait = end.What is SessionFact.RunWaiting;
-        Backoff(end, span, clock);
+        // Keep the failed notice in front of its proof, including on a second
+        // failure when the proof may already be waiting in the list.
+        if (retry is FromRun { What: SessionFact.RunWaiting } notice)
+            deferred.AddFirst(new Retrying(notice));
+        _ = AfterAsync(retry, Task.Delay(span, clock, Token));
     }
 
     async Task AfterAsync(object input, Task delay)
@@ -167,27 +166,58 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         Current.Start(seed);
     }
 
-    /// <summary>What comes next: a verb, unless one is in hand, an admission, or what a run made.</summary>
+    // Take the oldest eligible item. A blocked verb holds later verbs, a notice
+    // holds proof, and a closing run holds replacement. Other inputs can pass.
+    async Task<object> ReadyAsync()
+    {
+        var closing = Current?.Closing is not null;
+        var holdVerbs = InHand is not null;
+        var holdProof = false;
+
+        bool Blocked(object item)
+        {
+            switch (item)
+            {
+                case Retrying:
+                    holdProof = true;
+                    return true;
+                case FromRun { What: Proved }:
+                    return holdProof;
+                case Asked asked:
+                    if (closing && asked.Verb is Verb.Resume or Verb.Interrupt) holdVerbs = true;
+                    return holdVerbs;
+                case Input.Admission or Input.Retry:
+                    return closing;
+                default:
+                    return false;
+            }
+        }
+
+        for (var node = deferred.First; node is not null; node = node.Next)
+        {
+            if (Blocked(node.Value)) continue;
+            deferred.Remove(node);
+            return node.Value;
+        }
+        while (true)
+        {
+            var next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
+            if (!Blocked(next)) return next;
+            deferred.AddLast(next);
+        }
+    }
+
+    /// <summary>Drop stale deliveries before handing the next input to the machine.</summary>
     public async Task<object> Next()
     {
         while (true)
         {
-            // Only proof must stay behind a failed wait notice. The inbox still serves verbs.
-            if (!retryingWait && pendingProof is { } proof)
-            {
-                pendingProof = null;
-                return proof;
-            }
-            if (InHand is null && Current?.Closing is null && behind.TryDequeue(out var waited)) return waited;
-            var next = Current?.Closing is null && deferred.TryDequeue(out var earlier) ? earlier : await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
+            var next = await ReadyAsync().ConfigureAwait(false);
+            // The timer posts the original item. Preparation may already have
+            // buffered it, so release its place only when it is actually taken.
+            if (deferred.First?.Value is Retrying due && ReferenceEquals(next, due.Notice))
+                deferred.RemoveFirst();
             if (next is FromRun sent && (sent.From != Current || sent.From.Closing is not null && sent.What is not (Proved or SessionFact.RunWaiting))) continue;
-            if (retryingWait && next is FromRun { What: Proved } early) { pendingProof = early; continue; }
-            if (next is FromRun { What: SessionFact.RunWaiting }) retryingWait = false;
-            if (Current?.Closing is not null && next is Input.Admission or Input.Retry)
-            {
-                deferred.Enqueue(next);
-                continue;
-            }
             if (next is RetryRead retry)
             {
                 if (retry != paused) continue;
@@ -201,9 +231,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
                 next = attempt.What;
                 if (next is Read) Reading = null;
             }
-            if (next is Asked asked && (InHand is not null || behind.Count != 0 ||
-                Current?.Closing is not null && asked.Verb is Verb.Resume or Verb.Interrupt)) behind.Enqueue(asked);
-            else return next;
+            return next;
         }
     }
 
@@ -212,10 +240,13 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     {
         inbox.Writer.TryComplete();
         if (Answered() is { } held) yield return held;
-        while (behind.TryDequeue(out var waited)) yield return waited;
-        while (deferred.TryDequeue(out var next) || inbox.Reader.TryRead(out next))
+        while (inbox.Reader.TryRead(out var incoming)) deferred.AddLast(incoming);
+        while (deferred.First is { Value: var next })
+        {
+            deferred.RemoveFirst();
             if (next is Asked asked) yield return asked;
             else if (next is Lookup ready) ready.TrySetResult(null);
+        }
     }
 
     public void Dispose()
