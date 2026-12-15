@@ -61,9 +61,14 @@ public sealed partial class RuntimeService
             var active = !s.Inactive && !s.Listening;
             if (active) admission.Reserve(s.Id);
             else if (previous is not null) admission.Leave(s.Id);
-            var direct = previous is null ? handle.AtOpen(new(null), s.Id).Held.FirstOrDefault(seq => seq != s.TakenQuestion?.Work?.Seq) : 0;
-            if (active || s.Busy || s.Listening && (s.NeedsConsumer || life.Reading is not null || direct != 0))
-                life.Seed(Machine.Prepare(s) with { Direct = direct == 0 ? null : new(direct, null) });
+            if (previous is null)
+            {
+                var direct = handle.AtOpen(new(null), attrs => attrs["session"] == Value.Of(s.Id)).Held
+                    .FirstOrDefault(seq => seq != s.TakenQuestion?.Work?.Seq);
+                if (direct != 0) life.PendingDirect = new(direct, null);
+            }
+            if (active || s.Busy || s.Listening && (s.NeedsConsumer || life.Reading is not null || life.PendingDirect is not null))
+                life.Seed(Machine.Prepare(s));
             else if (life.Agent is not null && !s.HasChildren) life.Seed(new Do.Release());
         }
     }

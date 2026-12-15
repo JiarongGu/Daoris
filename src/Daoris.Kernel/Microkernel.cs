@@ -49,7 +49,8 @@ public sealed class Microkernel : IAsyncDisposable
         this.state = state;
         Members = [.. state.Members];
         OpenedThrough = state.LastSeq;
-        Held = state.Takes.Values.Where(t => t.Request).ToLookup(t => t.Group, t => state.Requests[t.Seq]);
+        Held = state.Takes.Values.Where(t => t.Request)
+            .ToLookup(t => t.Group, t => (state.Requests[t.Seq], state.Consumers[t.Taker].Attrs));
         live = [.. state.Consumers.Values.Where(c => c.Ended is null).Select(c => c.Id)];
         timer = clock.CreateTimer(_ => queue.Writer.TryWrite(new Work.Do(new Command.Tick(), null)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         loop = Task.Run(RunAsync);
@@ -74,7 +75,7 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
     public ImmutableArray<long> Members { get; }
     internal long OpenedThrough { get; }
-    internal ILookup<string?, OpenRequest> Held { get; }
+    internal ILookup<string?, (OpenRequest Request, Attrs Taker)> Held { get; }
 
     internal bool IsTransient(Exception failure) => failedWrites.TryGetValue(failure, out _) && store.IsTransient(failure);
 
@@ -492,9 +493,11 @@ public sealed class Handle : IAsyncDisposable
     public bool IsTransient(Exception failure) => kernel.IsTransient(failure);
 
     /// <summary>The last sequence and held requests at open. A direct reading with no consumer spans all takers.
-    /// A subject follows a request across changes of taker. Each resume still goes through the gate.</summary>
-    public (long Through, IEnumerable<long> Held) AtOpen(Reading reading, string? subject = null) => (Attached().OpenedThrough,
-        kernel.Held[reading.Group].Where(r => (reading.About == 0 || r.About == reading.About) && (subject is null || r.Subject == subject)).Select(r => r.Seq));
+    /// Match the last taker's recorded attributes across changes of consumer.
+    /// Each resume still goes through the gate.</summary>
+    public (long Through, IEnumerable<long> Held) AtOpen(Reading reading, Predicate<Attrs>? taker = null) => (Attached().OpenedThrough,
+        kernel.Held[reading.Group].Where(r => (reading.About == 0 || r.Request.About == reading.About)
+            && (taker is null || taker(r.Taker))).Select(r => r.Request.Seq));
 
     /// <summary>Collect sends, calls, starts, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
     public Unit BeginUnit() => new(this);

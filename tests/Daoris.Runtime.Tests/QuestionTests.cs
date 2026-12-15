@@ -75,10 +75,10 @@ public sealed class QuestionTests
         return retry.Message.Seq;
     }
 
-    static async Task<(Message Ask, long Seq)> BeforeEntry(Rig rig, string id)
+    static async Task<(Message Ask, long Seq)> BeforeEntry(Rig rig, string id, string? subject = null)
     {
         rig.Store.FailOnce(Entered, new Rig.Recorded.Busy());
-        var ask = new Message(Direct, id) { About = Consumer(rig, id), Request = true, Key = "review",
+        var ask = new Message(Direct, subject ?? id) { About = Consumer(rig, id), Request = true, Key = "review",
             Deadline = rig.Clock.Now + Rig.Ending, Body = "check" };
         var sent = await rig.Window.SendAdmittedAsync(ask);
         await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
@@ -90,10 +90,10 @@ public sealed class QuestionTests
     {
         await using var rig = await Rig.Open(Settings, drivers: reviewer);
         var id = await Reviewer(rig, subscribe: false);
-        var (ask, seq) = await BeforeEntry(rig, id);
+        var (ask, seq) = await BeforeEntry(rig, id, "unrelated");
         rig.Store.FailOnce(Opened, new Rig.Recorded.Busy());
         await using var middle = await rig.Restart(quit: true);
-        await middle.Clock.UntilWaiting(middle.Clock.Now + middle.Backoff, Patience.Token);
+        await middle.Clock.UntilWaiting(middle.Clock.Now + middle.Backoff, Patience.Token).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.NotEqual(ask.About, Assert.Single(middle.Store.Load().Takes, t => t.Seq == seq).Taker);
         await using var again = await middle.Restart(quit: true);
         await again.Ran(id, 2).WaitAsync(TimeSpan.FromSeconds(10));
@@ -101,6 +101,38 @@ public sealed class QuestionTests
         Checked();
         var answer = await again.Window.CallAsync(ask).WaitAsync(Patience.Token);
         Assert.Equal((seq, "checked"), (answer.Seq, answer.Reply?.Message.Body));
+    }
+
+    [Fact]
+    public async Task A_stop_already_in_the_inbox_precedes_a_successfully_resumed_direct_read()
+    {
+        await using var rig = await Rig.Open(Settings, drivers: reviewer);
+        var id = await Reviewer(rig, subscribe: false);
+        var (_, seq) = await BeforeEntry(rig, id);
+        using var release = new ManualResetEventSlim();
+        await using var again = await rig.Restart(quit: true, attached: _ => release.Wait(Patience.Token));
+        var stop = again.Call(Stop, id);
+        try { await again.Call(Context, id); }
+        finally { release.Set(); }
+        Assert.Equal(CarriedOut, (await stop.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Kind);
+        Assert.True(again.Store.Commits.Count(c => c.Taken.Any(t => t.Seq == seq)) > 1);
+        Assert.DoesNotContain(again.Record(), m => Rig.Written(Entered, id)(m) && Rig.Body(m)["work"] is not null);
+    }
+
+    [Fact]
+    public async Task A_replacement_life_retries_the_direct_resume_still_waiting_for_approval()
+    {
+        await using var rig = await Rig.Open(ResumeApproval, drivers: reviewer);
+        var id = await Reviewer(rig, subscribe: false);
+        await BeforeEntry(rig, id);
+        await using var again = await rig.Restart(quit: true);
+        var first = await again.Asked();
+        again.Service.LifeOf(id)!.Cancel();
+        await first.Closed.WaitAsync(Patience.Token);
+        var retry = await again.Asked(first.Message.Seq).WaitAsync(TimeSpan.FromSeconds(10));
+        await again.Answer(retry, "once");
+        await again.Ran(id, 2);
+        Assert.Equal(Entry.Question, reviewer.Turns.Last().Input.Kind);
     }
 
     [Fact]

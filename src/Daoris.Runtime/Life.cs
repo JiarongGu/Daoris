@@ -26,6 +26,9 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     public Handle? Agent { get; set; } = previous?.Agent;
     public int Prepared { get; set; } = previous?.Prepared ?? 0;
     public Task<Receipt?>? Reading { get; set; }
+    // Keep the sequence until approval resolves. A replacement can inherit
+    // either this obligation or a committed read with its renewal.
+    public WorkItem? PendingDirect { get; set; } = previous?.PendingDirect;
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
     Input.Wake? paused;
     public Receipt? HeldWork { get; private set; }
@@ -84,10 +87,15 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
     }
 
-    public void SeedRead(Receipt pending)
+    public void SeedRead(Receipt pending, bool interrupted = false)
     {
+        PendingDirect = null;
         Reading = Task.FromResult<Receipt?>(pending);
-        Seed(new FromAttempt(Agent!, pending));
+        var delivery = new FromAttempt(Agent!, pending);
+        // A successful take can race cancellation. Keep it behind the Stop
+        // that interrupted preparation, including while Stop can be withdrawn.
+        if (interrupted) deferred.AddLast(delivery);
+        else Seed(delivery);
     }
 
     public void StartWork() => HeldWork = HeldWork! with { Read = Work! with { Started = true } };
@@ -120,6 +128,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     public void Release()
     {
         EndWork();
+        PendingDirect = null;
         Reading = null;
         paused = null;
         (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);

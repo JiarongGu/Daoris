@@ -47,7 +47,7 @@ public abstract record Input
 /// <summary>Ordered effects of a step. The bus effects commit with the facts.</summary>
 public abstract record Do
 {
-    public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked, WorkItem? Work, WorkItem? Direct = null) : Do;
+    public sealed record Prepare(int Attempt, string Role, Place Place, Cast? Asked, WorkItem? Work) : Do;
     public sealed record Admit : Do;
     public sealed record Open(Pressure? Summary = null, ImmutableArray<EntrySpan> Source = default) : Do;
     public sealed record Turn(int Number, Entry Input) : Do;

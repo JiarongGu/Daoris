@@ -492,7 +492,8 @@ public sealed partial class RuntimeService
             case Do.Leave or Do.Release:
                 admission.Leave(id);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
-                if (action is Do.Release { Drain: true } && life.Reading is { } reading && !life.Token.IsCancellationRequested
+                if (life.Reading is { } reading && (action is Do.Release { Drain: true } || reading.IsCompletedSuccessfully)
+                    && !life.Token.IsCancellationRequested
                     && await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)
                     await StepAsync(id, life, last).ConfigureAwait(false);
                 life.Release();
