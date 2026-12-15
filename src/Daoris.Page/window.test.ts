@@ -214,6 +214,13 @@ test("an older Stop reply cannot describe a session that has already resumed", a
 
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
+  test(lang + " a replay answer remains visible until the gate settles, even before the first snapshot", async () => {
+    const store = new Store(async () => ({ status: { ...status, ready: false } }), f => f(), context);
+    await store.open({ place: "home" });
+    store.status({ ...status, ready: false, revision: 2, asks: [],
+      receipts: [{ card: status.asks[0]!, outcome: { key: "views.pending" } }] });
+    assert.match(await render(store, lang), zh ? /等待确认/ : /Pending/);
+  });
   test(lang + " a preview identifies the missing setting and a changed role retires the preview", async () => {
     const { fixture } = await vite.ssrLoadModule("/src/gallery/rows.ts");
     const store: Store = fixture("missing", (f: () => void) => f());

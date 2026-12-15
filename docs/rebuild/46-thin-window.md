@@ -272,7 +272,8 @@ Views keeps the flat snapshot and versioned change envelopes. The page owns the
 catalogues, including the exit wait shared by the session and run rows.
 Views has no IPC dependency. The [page receiver](../../src/Daoris.Page/src/core/store.ts)
 buffers changes during every open and schedules a single render per animation frame.
-Home shows live cards with the choices each ask offered, even during replay. Its page row
+Home shows live cards with the choices each ask offered, even during replay. A receipt
+stays visible when the card closes before the first snapshot. Its page row
 names the latest session or supplies the empty message after replay. The latest session
 shows its recorded choices. Preview resolves the draft's role and optional named scopes
 independently. The desktop still registers no live driver.
@@ -313,7 +314,8 @@ Run `npm run capture` there to refresh `_fixtures/gallery/captures/`.
    press through the window handle with a scripted runtime and fake clock across restarts,
    stops, resumes and reset races. Runtime tests cover the ordering of pinned entries
    and direct takes. Both languages exercise the composer and receipts. Headless Edge
-   checks that a refused draft survives IME Enter and submits on the next Enter.
+   checks that answering restores a draft, that IME Enter preserves a refused draft
+   and that the next Enter submits it.
 7. Register Codex. On an already signed-in home, pick a folder, ask, see actual model evidence,
    answer a configured `hand_back` door ask, say, interrupt, stop, resume and reopen.
    Repeat on Claude when quota permits.

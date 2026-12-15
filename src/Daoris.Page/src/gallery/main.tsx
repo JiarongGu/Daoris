@@ -45,10 +45,10 @@ async function draw(id: string, theme: string, lang: string) {
     store.actions.edit("home", { role: "reviewer", folder: "/garden", text: "Check the planting calendar" });
     await store.actions.run("home", 1, "preview");
   }
-  if (["queued", "ask", "refused", "receipt"].includes(id))
+  if (["queued", "ask", "refused", "retry", "receipt"].includes(id))
     store.actions.edit("session/7", { text: "Also check the dates in the greenhouse log." });
-  if (id === "refused") await store.actions.run("session/7", 1, "send");
-  if (id !== "replay" && store.read().refusal) throw new Error("Could not open the fixture.");
+  if (id === "refused" || id === "retry") await store.actions.run("session/7", 1, "send");
+  if (store.read().status?.ready && store.read().refusal) throw new Error("Could not open the fixture.");
   root.render(<Window store={store} />);
   await document.fonts.ready;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));

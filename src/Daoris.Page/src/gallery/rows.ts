@@ -51,15 +51,16 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     session: state === "home" ? "4" : "7", input: "Publish the autumn planting dates.", doors: ["publish"],
     deadline: "2026-12-01T12:10:00Z", choices: [{ key: "once" }, { key: "refuse" }, always] };
   const expired = state === "expired", pending = state === "pending";
+  const choice = state === "denied" ? { key: "refuse" } : always;
   let status: WindowStatus = {
-    stream: 1, revision: 1, ready: state !== "replay",
+    stream: 1, revision: 1, ready: state !== "replay" && state !== "approval-replay",
     restart: state === "restart" ? { revision: 1, text: "Session 7 · Record unavailable" } : undefined,
-    asks: state === "home" || state === "ask" ? [card] : [],
-    receipts: ["pending", "receipt", "reduced", "late", "expired"].includes(state) ? [{
-      card, choice: expired ? undefined : always, late: state === "late" ? 33 : undefined,
-      outcome: expired ? { key: "views.ended" } : pending ? { key: "views.pending" } : state === "reduced" ? { key: "once" } : always,
-      word: expired ? "expired" : pending ? undefined : "answered",
-      text: state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
+    asks: ["home", "ask", "approval-replay"].includes(state) ? [card] : [],
+    receipts: ["pending", "receipt", "denied", "reduced", "late", "expired"].includes(state) ? [{
+      card, choice: expired ? undefined : choice, late: state === "late" ? 33 : undefined,
+      outcome: expired ? { key: "views.ended" } : pending ? { key: "views.pending" } : state === "reduced" ? { key: "once" } : choice,
+      word: expired ? "kernel.timed_out" : undefined,
+      text: state === "denied" ? "Check the dates first." : state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
     }] : [],
   };
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
@@ -113,7 +114,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     return { status, snapshot: { place, seq: 1, rows } };
   }, frame, async () => ({
     fill: 127, limit: 8192, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
-  }), async ({ verb, payload }): Promise<PressReply> => {
+  }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
     if (verb === "folder") return { ...ok, folder: "/garden" };
     if (verb === "preview") return { ...ok, preview: {
@@ -123,11 +124,13 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     } };
     if (verb === "start") return { ...ok, session: "7", outcome: { key: "views.started" } };
     if (verb === "answer") {
+      if (row !== "ask/" + card.seq || version !== card.version) return { ...ok, refusal: { words: { key: "views.stale" } } };
       const choice = card.choices.find(c => c.key === (payload as { answer: string }).answer)!;
       status = { ...status, revision: status.revision + 1, asks: [], receipts: [{ card, outcome: choice, choice }] };
       store.status(status);
       return ok;
     }
+    if (state === "retry" && verb === "send" && retries++ === 0) throw Error("Lost reply");
     if (state === "refused" && verb === "send" && retries++ === 0)
       return { ...ok, refusal: { words: { key: "views.denied" } } };
     return { ...ok, outcome: { key: "views.done." + verb } };

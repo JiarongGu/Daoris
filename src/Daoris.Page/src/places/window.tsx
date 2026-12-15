@@ -15,7 +15,7 @@ export function Window({ store }: { store: Store }) {
   const session = rows.get(place);
   return (
     <Shell screen={screen} store={store}>
-      {place === "home" || !place && status?.asks.length
+      {place === "home" || !place && (status?.asks.length || status?.receipts?.length)
         ? <Home page={home} latest={latest ? rows.get(latest) : undefined} store={store}
             visit={place => void store.open({ place })} />
         : session ? <Session key={place} session={session} rows={rows} store={store} />

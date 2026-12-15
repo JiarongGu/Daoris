@@ -107,8 +107,14 @@ async function openWindow(browser: Devtools): Promise<string> {
 
 // Run in the page after saving the still. Only a laid-out transcript can
 // tell us whether Earlier and a growing last entry moved the reader.
-async function checkDraft() {
+async function checkDraft(ask: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  if (ask) {
+    if (document.querySelector("textarea")) throw Error("The live ask did not replace the composer");
+    document.querySelector<HTMLButtonElement>(".prompt button.primary")!.click();
+    await frame();
+    if (document.querySelector(".prompt") || !document.querySelector(".dock .disclosure")) throw Error("Missing receipt");
+  }
   const draft = document.querySelector("textarea")!;
   if (!draft?.value) throw Error("Missing refused draft");
   const enter = (isComposing: boolean) => draft.dispatchEvent(new KeyboardEvent("keydown", {
@@ -218,8 +224,8 @@ async function shoot(browser: Devtools, sessionId: string, url: string, frame: F
   const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(file, Buffer.from(data, "base64"));
   const id = new URL(url).searchParams.get("id");
-  if (id === "refused") {
-    const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkDraft.toString() + ")()", awaitPromise: true }, sessionId);
+  if (id === "refused" || id === "ask") {
+    const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkDraft.toString() + ")(" + (id === "ask") + ")", awaitPromise: true }, sessionId);
     if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? "Draft check failed.");
   }
   if (id === "history" || id === "restart") {
