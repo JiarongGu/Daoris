@@ -12,7 +12,7 @@ Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP 
 
 The [shell](../../src/Daoris.Desktop/Program.cs) builds in `Daoris.Rebuild.slnx`. Install
 the page packages with `npm ci` in `src/Daoris.Page` before building. The Windows desktop
-registers no provider yet. Its host uses four resident slots, a five-second ending bound,
+registers [Codex](45-codex-driver.md). Its host uses four resident slots, a five-second ending bound,
 thirty-second leases and a 100 ms retry interval.
 
 Keep the lifetime in Host so a test can open the desktop's actual services with fake programs
@@ -68,6 +68,40 @@ lease during replay and check its recorded reply. They answer a question's resum
 the window's prepare lookup is still blocked. Quitting
 with that card still showing leaves the original question for the next open. A fresh
 take gives it a fresh card. The expired card cannot answer it.
+
+## First Codex turn
+
+On a fresh Daoris home, make one edit to `settings/machine.json` under `DAORIS_HOME`
+(by default `%LOCALAPPDATA%\Daoris-Rebuild`). Replace the three angle-bracketed values.
+Use absolute paths with forward slashes. Give `CODEX_HOME` the directory of an already
+signed-in, dedicated account meeting [the launch checks](45-codex-driver.md#the-launch).
+Give `PATH` the directory containing the native `codex.exe`. Separate additional
+tool directories with semicolons. Hal searches this launch path for `codex`.
+It supplies `SystemRoot` on Windows. It does not copy the desktop's environment.
+
+```json
+{
+  "version": 1,
+  "accounts": {
+    "codex": [{ "name": "day", "env": { "CODEX_HOME": "<signed-in home>" } }]
+  },
+  "doors": { "hand_back": { "kind": "act.hand_back@1", "is": "tool" } },
+  "roles": {
+    "builder": {
+      "cast": { "provider": "codex", "model": "<available model id>", "effort": "high" },
+      "env": { "PATH": "<tool directories>" },
+      "doors": { "hand_back": "ask" }
+    }
+  }
+}
+```
+
+Pick a folder, enter `builder`, preview the role and start with a brief. Configuration
+reloads saved edits. Preview again to see them. A prepared attempt keeps its account
+and cast ([note 44](44-limits.md#which-account-runs)). The desktop gives explicitly
+named models a planning budget of 32,768 tokens before the runtime reserve. This
+keeps first use independent of an installed model catalogue. The provider checks the
+name and reports the actual model, effort and any measured capacity.
 
 ## One stream of rows
 
@@ -301,7 +335,7 @@ Home shows live cards with the choices each ask offered, even during replay. A r
 stays visible when the card closes before the first snapshot. Its page row
 names the latest session or supplies the empty message after replay. The latest session
 shows its recorded choices. Preview resolves the draft's role and optional named scopes
-independently. The desktop still registers no live driver.
+independently.
 
 The [page](../../src/Daoris.Page/src/core/press.ts) keeps drafts and pending presses
 by row across navigation and host replacement. Each new press has a fresh key. Only Retry
@@ -333,7 +367,8 @@ Run `npm run capture` there to refresh `_fixtures/gallery/captures/`.
    The request record requires the folder. Purge stores from earlier builds before use.
    Older builds over a purged store are unsupported.
 4. Host now composes the services in process and shuts them down on quit or runtime loss.
-   Its Windows factory takes the drivers, policy, leases and retry span from the desktop.
+   The desktop's `Program.CreateHost` supplies drivers, policy, leases and retry span
+   for Windows and for the scripted platform.
    The generator supplies the [page contract](#the-page-contract).
 5. The desktop shows Home, the grouped list and a live transcript. The
    [desktop tests](../../tests/Daoris.Desktop.Tests/DesktopTests.cs) check all three Shenora replies and both events
@@ -350,7 +385,7 @@ Run `npm run capture` there to refresh `_fixtures/gallery/captures/`.
    exercise the composer and receipts. Headless Edge
    checks that answering restores a draft, that IME Enter preserves a refused draft
    and that the next Enter submits it.
-7. Register Codex. On an already signed-in home, pick a folder, ask, see actual model evidence,
+7. Codex is registered. On an already signed-in home, pick a folder, ask, see actual model evidence,
    answer a configured `hand_back` door ask, say, interrupt, stop, resume and reopen.
    Repeat on Claude when quota permits.
 

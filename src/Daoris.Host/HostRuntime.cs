@@ -1,7 +1,6 @@
 using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Hal.Service;
-using Daoris.Hal.Windows;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using OpenRequest = Daoris.Views.OpenRequest;
@@ -14,9 +13,6 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
     Policy policy, TakeLeases leases, TimeProvider clock, TimeSpan retry)
 {
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
-
-    public static HostRuntime Windows(Home home, IReadOnlyList<IDriver> drivers, Policy policy, TakeLeases leases, TimeSpan retry) =>
-        new(home, new SystemFiles(), new SystemProcesses(), drivers, policy, leases, TimeProvider.System, retry);
 
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
     /// original cause. A failed open or failed drain ends the host instead of racing a retry.</summary>

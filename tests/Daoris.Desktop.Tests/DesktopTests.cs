@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Daoris.Desktop.Tests;
 
-public sealed class DesktopTests : IDisposable
+public sealed partial class DesktopTests : IDisposable
 {
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(40));
     readonly Home home;
@@ -28,12 +28,11 @@ public sealed class DesktopTests : IDisposable
     public DesktopTests() => home = Home.Resolve(Directory.CreateDirectory(
         Path.Combine(Root(), "_fixtures", $"desktop-{Guid.NewGuid():N}")).FullName);
 
-    static HostRuntime Fake(Home home)
+    static HostRuntime Fake(Home home, Driver.Codex.Tests.Server? server = null)
     {
-        var files = new MemoryFiles();
-        var clock = new FakeClock();
-        return new(home, files, new FakeProcesses(files) { Clock = clock }, [], new(4, FakeClock.Retry),
-            new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry);
+        var files = server?.Files ?? new MemoryFiles();
+        var programs = server?.Processes ?? new FakeProcesses(files);
+        return Program.CreateHost(home, files, programs, programs.Clock);
     }
 
     async Task Seed()

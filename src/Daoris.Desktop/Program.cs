@@ -1,4 +1,7 @@
 using System.Runtime.ExceptionServices;
+using Daoris.Driver.Codex;
+using Daoris.Hal;
+using Daoris.Hal.Windows;
 using Daoris.Host;
 using Microsoft.Extensions.DependencyInjection;
 using Shenora;
@@ -16,9 +19,7 @@ static class Program
         try
         {
             var home = Home.Resolve();
-            var lease = TimeSpan.FromSeconds(30);
-            Run(home, HostRuntime.Windows(home, [], new(4, TimeSpan.FromSeconds(5)),
-                new(lease, lease, lease), TimeSpan.FromMilliseconds(100)), args);
+            Run(home, CreateHost(home, new SystemFiles(), new SystemProcesses(), TimeProvider.System), args);
             return 0;
         }
         catch (Exception e)
@@ -26,6 +27,16 @@ static class Program
             MessageBox.Show(ViewsModule.Describe(e), "Daoris", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    // The desktop supplies the deployment. Only the platform and clock change
+    // for the scripted app-server. Configuration resolves the cast per attempt.
+    internal static HostRuntime CreateHost(Home home, IFiles files, IProcesses programs, TimeProvider clock)
+    {
+        var lease = TimeSpan.FromSeconds(30);
+        var codex = new CodexDriver([], clock, namedModelWindow: 32_768);
+        return new(home, files, programs, [codex], new(4, TimeSpan.FromSeconds(5)),
+            new(lease, lease, lease), clock, TimeSpan.FromMilliseconds(100));
     }
 
     internal static void Run(Home home, HostRuntime host, string[] args)

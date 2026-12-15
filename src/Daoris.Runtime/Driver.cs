@@ -44,6 +44,9 @@ public interface IRunSink
 public sealed record Card(string Provider)
 {
     public required ImmutableArray<Model> Models { get; init; }
+    /// <summary>Optional planning budget for an explicit name outside the catalogue.
+    /// The provider decides whether it serves that name. There is no implicit default.</summary>
+    public int? NamedModelWindow { get; init; }
     public required Seeding Seeding { get; init; }
     public bool Resumes { get; init; }
     public bool MidTurn { get; init; }
@@ -52,7 +55,8 @@ public sealed record Card(string Provider)
     public ImmutableDictionary<ActClass, Catch> Catches { get; init; } = ImmutableDictionary<ActClass, Catch>.Empty;
 
     /// <summary>The requested model, or the first on the card when the cast leaves it open.</summary>
-    public Model? Resolve(string? name) => Models.FirstOrDefault(m => name is null || name == m.Name);
+    public Model? Resolve(string? name) => Models.FirstOrDefault(m => name is null || name == m.Name)
+        ?? (NamedModelWindow is int budget && budget > 0 && !string.IsNullOrWhiteSpace(name) ? new(name, budget) : null);
 
     /// <summary>How far an act of the class is caught: a door's always decided, a class the card does not name unseen.</summary>
     public Catch Caught(ActClass of) => of == ActClass.Door ? Catch.Decided : Catches.GetValueOrDefault(of, Catch.Unseen);
