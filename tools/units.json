@@ -8,20 +8,18 @@
     "host",
     "hal-windows"
   ],
-  "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route); Host is a whole-stack suite until the route's slice 3 rewrites it; Sessions left the list in 1b, its tests on folder copies and the in-memory process, a core suite of seconds. hal-windows's tests run the real system (owner 12-09: dependency tests apart, skipped by a full run unless what they build from changed); the platform's contract and stand-ins are tested on every landing. The whole set runs with --all at a layer's end.",
+  "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route). Host is a whole-stack suite until its rewrite. hal-windows's tests run the real system (owner 12-09: dependency tests apart, skipped by a full run unless what they build from changed). The platform's contract and stand-ins are tested on every landing. The whole set runs with --all at a layer's end.",
   "system": "hal-windows",
   "core": [
     "kernel",
-    "access",
     "work",
-    "sessions",
     "hal-protocol",
     "hal-service",
     "configuration",
     "runtime",
     "driver-claude"
   ],
-  "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census). Sessions joined in 1b, once its tests ran the stub agent in memory (docs/rebuild/35-core-and-hal.md).",
+  "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census).",
   "units": [
     {
       "id": "kernel",
@@ -237,28 +235,6 @@
       }
     },
     {
-      "id": "sessions",
-      "references": [
-        "kernel",
-        "drivers",
-        "copies",
-        "delivery",
-        "work",
-        "access"
-      ],
-      "paths": [
-        "src/Daoris.Sessions/"
-      ],
-      "tests": [
-        "tests/Daoris.Sessions.Tests/"
-      ],
-      "ceiling": {
-        "production": 3244,
-        "tests": 3430,
-        "ratio": 1.06
-      }
-    },
-    {
       "id": "map",
       "references": [
         "kernel",
@@ -277,27 +253,9 @@
       }
     },
     {
-      "id": "access",
-      "references": [
-        "kernel"
-      ],
-      "paths": [
-        "src/Daoris.Access/"
-      ],
-      "tests": [
-        "tests/Daoris.Access.Tests/"
-      ],
-      "ceiling": {
-        "production": 511,
-        "tests": 984,
-        "ratio": 1.93
-      }
-    },
-    {
       "id": "work",
       "references": [
-        "kernel",
-        "access"
+        "kernel"
       ],
       "paths": [
         "src/Daoris.Work/"
@@ -428,7 +386,7 @@
       }
     }
   ],
-  "sleeps": 3,
+  "sleeps": 2,
   "cutOvers": [
     {
       "unit": "baseline",

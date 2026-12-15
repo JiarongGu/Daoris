@@ -4,10 +4,9 @@ import { spawnTimed } from "./timed.mjs";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { acquireLock, checksVersion, isClean, treeOf, writeReceipt } from "./receipt.ts";
-import { loadConfig, under, type Config, type Unit } from "./size-census.ts";
+import { loadConfig, projectsOf, slnx, under, type Config, type Unit } from "./size-census.ts";
 
 const kitDir = import.meta.dirname;
-const slnx = "Daoris.Rebuild.slnx";
 /** The doctrine executable the solution's build makes, from a tree's root. */
 export const doctrineDll = join("src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");
 const hasTests = (dir: string) => /\.Tests\b/.test(readFileSync(join(dir, slnx), "utf8"));
@@ -58,8 +57,6 @@ export function selection(config: Pick<Config, "onChange"> & { units: Pick<Unit,
 /** The time account's lines for the test projects the selection left out, each with its unit and why. */
 export const skippedLines = (skipped: Skipped[]) =>
   skipped.map((s) => `  skipped ${basename(s.project, ".csproj")}: ${s.unit} is onChange (tools/units.json) and the branch changes nothing under it`);
-
-const projectsOf = (dir: string) => [...readFileSync(join(dir, slnx), "utf8").matchAll(/<Project\s+Path="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/"));
 
 /** The files the branch changed since its merge base with main, uncommitted and untracked ones included, a rename as both its names; null where
  *  there is no merge base or git could not say. */

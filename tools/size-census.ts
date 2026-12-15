@@ -14,6 +14,9 @@ export type Row = { id: string; production: number; tests: number; over: boolean
 const codeFile = /\.(cs|ts|tsx|mjs)$/;
 const testFile = /\.test\.(ts|tsx|mjs)$/;
 
+export const slnx = "Daoris.Rebuild.slnx";
+export const projectsOf = (dir: string) => [...readFileSync(join(dir, slnx), "utf8").matchAll(/<Project\s+Path="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/"));
+
 // Only files git tracks count: untracked files and build output never do. The one listing the tools share: `keep` picks files by name, `paths` limits git's search.
 export function tracked(root: string, keep: RegExp = codeFile, paths: string[] = []): string[] {
   const r = spawnSync("git", ["ls-files", "-z", ...(paths.length ? ["--", ...paths] : [])], { cwd: root, encoding: "utf8", timeout: 60000, maxBuffer: 256 * 1024 * 1024 });

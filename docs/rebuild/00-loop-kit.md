@@ -6,9 +6,8 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 
 ## Where new code grows
 
-- New .NET projects live in `src/Daoris.<Unit>/` (`Daoris.Kernel`, `Daoris.Drivers`, `Daoris.Copies`, `Daoris.Delivery`,
-  `Daoris.Sessions`, `Daoris.Work`, `Daoris.Knowledge`, `Daoris.Desktop`, `Daoris.Views`), each with its tests apart in
-  `tests/Daoris.<Unit>.Tests/` (D18), all in one solution, `Daoris.Rebuild.slnx`, at the root. The page is `src/Daoris.Page/`.
+- New .NET projects live in `src/Daoris.<Unit>/`, each with its tests apart in `tests/Daoris.<Unit>.Tests/` (D18).
+  Each joins `Daoris.Rebuild.slnx` at the root when its layer is built. The page is `src/Daoris.Page/`.
 - New projects reference no old project and import nothing from `src/Daoris.Desktop`, `src/Daoris.Service`,
   `src/Daoris.Web`, `src/Daoris.Contracts`, `src/Daoris.Ports` or `src/Daoris.Adapters`. They use the root
   `Directory.Build.props` only if it holds nothing an old project needs; otherwise `src/Rebuild.props` is theirs.
@@ -31,6 +30,11 @@ paths, production and tests apart. Prints one row a unit (lines against ceiling)
 grow with the code, never faster), is printed `OVER` and stops nothing: the ceilings are the look-back's signal (12-07:
 no hard limits). With `--cut-over <unit>` it fails when the repository total is not below the last recorded cut-over's
 total, and on success appends the new cut-over to `tools/units.json`.
+
+## `tools/references-census.ts`
+
+The census checks project references against each unit's list in `tools/units.json`. A project outside the solution
+may still name a project removed from both the tree and the unit list until its layer rewrites it (D20).
 
 ## `tools/sleeps-census.ts`
 
