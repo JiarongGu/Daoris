@@ -62,8 +62,10 @@ snapshot. No difference consumes no sequence. The next read can signal during de
 
 Watch positions are sparse. They version rows, including a row returning after removal from
 the tail. The kernel sequence in the evidence identifies the original message. Opens and
-changes have their own consecutive sequence. Buffer early events, ignore old versions and
-reopen on a gap.
+changes have their own consecutive sequence. The receiving end,
+[`WindowRows`](../../src/Daoris.Views/WindowRows.cs), buffers changes during every open
+and applies them in sequence after the reply. It ignores superseded replies and old versions,
+including a removed row's version. A gap reopens the same place and tail.
 
 Each row carries its id, kind, version, words, state, wait, times, offered acts, evidence and
 ordered child ids. Generate the page's TypeScript from these .NET records. Translate catalogue

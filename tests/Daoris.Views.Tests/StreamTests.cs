@@ -40,6 +40,14 @@ public sealed class StreamTests : IAsyncLifetime
 
     async Task<long> Send(SessionFact fact) => (await runtime.SendAdmittedAsync(fact.ToMessage()).WaitAsync(until)).Seq;
 
+    async Task<ChangeMsg> Change(SessionFact fact)
+    {
+        var seq = await Send(fact);
+        await views.Changed.WaitAsync(until);
+        Assert.Equal(seq, await live.Reader.ReadAsync(until));
+        return Assert.IsType<ChangeMsg>(views.Paint());
+    }
+
     async Task<SnapshotMsg> OpenDuringReplay(SessionFact racing, int tail = 50)
     {
         await Send(new Requested("s", "builder", new(), "brief", null));
@@ -72,6 +80,58 @@ public sealed class StreamTests : IAsyncLifetime
         Assert.Equal(through, await views.Ready.WaitAsync(until));
         Assert.Equal(seq, await live.Reader.ReadAsync(until));
         return opened;
+    }
+
+    [Fact]
+    public async Task A_gap_reopens_the_same_tail_and_early_changes_survive_both_opens()
+    {
+        var initial = await OpenDuringReplay(new Entered("s", new(2, Entry.Message, "two")), 2);
+        var requests = new Queue<(OpenRequest Place, Action<SnapshotMsg> Reply)>();
+        var client = new WindowRows((place, reply) => requests.Enqueue((place, reply)));
+        var request = new OpenRequest(initial.Place, 2);
+        client.Open(request);
+        var second = views.Paint()!;
+        var third = await Change(new Entered("s", new(3, Entry.Message, "three")));
+        client.Receive(third);
+        client.Receive(second);
+        requests.Dequeue().Reply(initial);
+        string[] Visible() => client.Rows["place/session/s"].Children.Select(id => client.Rows[id].Text).OfType<string>().ToArray();
+        Assert.Equal(["two", "three"], Visible());
+        Assert.Empty(requests);
+
+        var dropped = await Change(new Entered("s", new(4, Entry.Message, "four")));
+        client.Receive(await Change(new Entered("s", new(5, Entry.Message, "five"))));
+        Assert.Equal(["two", "three"], Visible());
+        var (again, reply) = requests.Dequeue();
+        Assert.Equal(request, again);
+        var reopened = views.Open(again);
+        client.Receive(dropped);
+        var last = await Change(new Entered("s", new(6, Entry.Message, "six")));
+        client.Receive(last);
+        reply(reopened);
+        client.Receive(last);
+        Assert.Equal(["five", "six"], Visible());
+        Assert.Equal(last.Seq, client.Seq);
+        Assert.Empty(requests);
+    }
+
+    [Fact]
+    public async Task Old_versions_cannot_undo_a_replacement_remove_it_or_revive_a_removed_row()
+    {
+        var initial = await OpenDuringReplay(new Streamed("s", "writing"));
+        var client = new WindowRows((_, reply) => reply(initial));
+        client.Open(new(initial.Place));
+        var first = views.Paint()!;
+        client.Receive(first);
+        var stale = first.Upsert.Single(r => r.Kind == "stream");
+        client.Receive(await Change(new Streamed("s", " more")));
+        client.Receive(new(client.Seq + 1, [stale], [new(stale.Id, stale.Version)]));
+        Assert.Equal("writing more", client.Rows[stale.Id].Text);
+        var done = await Change(new Entered("s", new(2, Entry.Partial, "writing more")));
+        client.Receive(done with { Seq = client.Seq + 1 });
+        client.Receive(new(client.Seq + 1, [stale], []));
+        Assert.DoesNotContain(stale.Id, client.Rows.Keys);
+        Assert.Single(client.Rows.Values, r => r.Evidence.Entry?.Kind == Entry.Partial);
     }
 
     [Fact]
