@@ -77,6 +77,17 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public void A_driver_cannot_supply_a_close_fact_and_a_duplicate_settlement_does_nothing()
+    {
+        var work = Running with { State = SessionState.Working };
+        var falseClose = new RunClosed("s", 1, "early", RunCause.Runtime);
+        Assert.Empty(Machine.On(work, null, new Input.FromRun(1, falseClose)).Written);
+        var proof = new Input.Settled(1, new(Unexpected: true), new("gone"), 2);
+        var settled = Machine.On(work, null, proof).After(work);
+        Assert.Empty(Machine.On(settled, null, proof).Written);
+    }
+
+    [Fact]
     public void A_driver_calling_its_death_lost_still_costs_one_retry()
     {
         var work = Running with { State = SessionState.Working, Cuts = 1 };

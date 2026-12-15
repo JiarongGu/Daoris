@@ -74,8 +74,12 @@ public static partial class Machine
         }
         if (s.TakenQuestion is not null && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
             input = new Input.Withdrawn();
-        if (input is Input.FromRun { What: Report.RunEnded } && s.Turning && s.TakenQuestion is not null && take == WorkTake.None && !s.Summarising)
-            return new([], [new Do.Close()]);
+        if (input is Input.FromRun r)
+        {
+            if (r.Run != (s.Resident ? s.Run : s.Run + 1) || r.What is SessionFact.RunClosed or SessionFact.Closed) return Nothing;
+            if (r.What is Report.RunEnded && s.Turning && s.TakenQuestion is not null && take == WorkTake.None && !s.Summarising)
+                return new([], [new Do.Close()]);
+        }
         if (input is Input.Withdrawn lost) return Withdrawn(s, held, lost, take, budget);
         if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
             input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion is not null && take == WorkTake.None) };
@@ -94,7 +98,6 @@ public static partial class Machine
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached, decision?.Choice),
         ({ } at, Input.Park p) => p.Matches(at)
             ? new([], [new Do.Close()]) : Nothing,
-        ({ } at, Input.FromRun r) when r.Run != (at.Resident ? at.Run : at.Run + 1) => Nothing,
         ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
         ({ } at, Input.Published p) => Published(at, held, p).Following(p.Answer.Seq),
         ({ } at, Input.Routed r) => at.Inactive || !at.Questions.ContainsKey(r.Question) ? Nothing
