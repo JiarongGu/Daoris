@@ -34,6 +34,25 @@ public sealed class RunMachineTests
     }
 
     [Fact]
+    public async Task A_settled_machine_retires_unclaimed_exit_routes()
+    {
+        await using var rig = await Rig.Open();
+        var routes = new RunExits();
+        RunMachine.Registration request = null!;
+        var machine = new RunMachine(rig.Window, rig.Runtime, routes, default, rig.Clock, Rig.Ending,
+            item => request = (RunMachine.Registration)item, _ => Task.CompletedTask);
+        rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work"));
+        var start = machine.StartAsync("probe", [], "/work", new Dictionary<string, string>(), Patience.Token);
+        await machine.RegisterAsync(request, new Session("s"), 1, _ => Task.CompletedTask);
+        var tree = StreamRun.Value(await start.WaitAsync(Patience.Token));
+        using var streams = tree.Streams;
+        await machine.SettleAsync().WaitAsync(Patience.Token);
+        routes.Ended(rig.Window.Consumer, tree.Tree, 99);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => machine.EndedAsync(tree.Tree, Patience.Token));
+    }
+
+    [Fact]
     public async Task Cancellation_drains_the_current_read_and_starts_no_next_file()
     {
         using var stop = new CancellationTokenSource();

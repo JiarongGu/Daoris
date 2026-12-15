@@ -31,20 +31,41 @@ public interface IMachine
 /// the session has changed machines. The route holds only that start's promise.</summary>
 sealed class RunExits
 {
-    readonly ConcurrentDictionary<(long, string), TaskCompletionSource<int>> pending = new();
+    readonly ConcurrentDictionary<(long, string), Exit> pending = new();
 
-    public Task<int> Expect(long owner, string launch)
+    public sealed class Exit(Action remove) : TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously)
     {
-        var exit = pending[(owner, launch)] = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        return exit.Task;
+        int readers;
+        bool retired;
+
+        public void Retire()
+        {
+            lock (this)
+            {
+                retired = true;
+                if (readers != 0) return;
+                remove();
+                TrySetCanceled();
+            }
+        }
+
+        public async Task<int> Read(CancellationToken ct)
+        {
+            lock (this) readers++;
+            try { return await Task.WaitAsync(ct).ConfigureAwait(false); }
+            finally { lock (this) if (--readers == 0 && retired) Retire(); }
+        }
     }
 
-    public void Forget(long owner, string launch) => pending.TryRemove((owner, launch), out _);
+    public Exit Expect(long owner, string launch) =>
+        pending[(owner, launch)] = new(() => pending.TryRemove((owner, launch), out _));
+
+    public void Forget(long owner, string launch) => pending.GetValueOrDefault((owner, launch))?.Retire();
 
     public void Ended(long owner, string tree, int code)
     {
         var slash = tree.LastIndexOf('/');
-        if (slash > 0 && pending.TryRemove((owner, tree[..slash]), out var exit)) exit.SetResult(code);
+        if (slash > 0 && pending.TryRemove((owner, tree[..slash]), out var exit)) exit.TrySetResult(code);
     }
 }
 
@@ -52,7 +73,7 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
     Action<object> send, Func<string, Task> end) : IMachine
 {
     readonly HalClient hal = new(agent);
-    readonly ConcurrentDictionary<string, Task<int>> exits = new();
+    readonly ConcurrentDictionary<string, RunExits.Exit> exits = new();
     readonly CancellationTokenSource retired = new();
     readonly List<string> launches = [];
 
@@ -79,13 +100,8 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
     public async Task SettleAsync()
     {
         Seal();
-        await Task.WhenAll(launches.ToArray().Select(Settle)).ConfigureAwait(false);
-
-        async Task Settle(string name)
-        {
-            await end(name).ConfigureAwait(false);
-            lock (launches) launches.Remove(name);
-        }
+        try { await Task.WhenAll(launches.Select(end)).ConfigureAwait(false); }
+        finally { foreach (var name in launches) routes.Forget(agent.Consumer, name); }
     }
 
     DateTimeOffset Deadline => clock.GetUtcNow() + lease;
@@ -137,6 +153,7 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
         ProgramStarted? started = null;
         try
         {
+            token.ThrowIfCancellationRequested();
             var start = await hal.StartAsync(program, args, folder, env, Deadline, group: name, tell: runtime, cancel: token).ConfigureAwait(false);
             started = start.Value;
             if (started is null) token.ThrowIfCancellationRequested();
@@ -152,9 +169,7 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
     public async Task<int> EndedAsync(string tree, CancellationToken ct)
     {
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct, detached);
-        var code = await exits[tree].WaitAsync(waiting.Token).ConfigureAwait(false);
-        exits.TryRemove(tree, out _);
-        return code;
+        return await exits[tree].Read(waiting.Token).ConfigureAwait(false);
     }
 
     public Task<CallResult> StopAsync(string tree, CancellationToken ct) => hal.StopAsync(tree, Deadline, ct);
