@@ -5,10 +5,9 @@
     "delivery",
     "map",
     "plugins",
-    "host",
     "hal-windows"
   ],
-  "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route). Host is a whole-stack suite until its rewrite. hal-windows's tests run the real system (owner 12-09: dependency tests apart, skipped by a full run unless what they build from changed). The platform's contract and stand-ins are tested on every landing. The whole set runs with --all at a layer's end.",
+  "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route). hal-windows's tests run the real system (owner 12-09: dependency tests apart, skipped by a full run unless what they build from changed). The platform's contract and stand-ins are tested on every landing. The whole set runs with --all at a layer's end.",
   "system": "hal-windows",
   "core": [
     "kernel",
@@ -327,7 +326,15 @@
     },
     {
       "id": "host",
-      "references": "any",
+      "references": [
+        "kernel",
+        "hal",
+        "hal-windows",
+        "hal-service",
+        "configuration",
+        "runtime",
+        "views"
+      ],
       "paths": [
         "src/Daoris.Host/"
       ],
@@ -335,9 +342,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1573,
-        "tests": 1075,
-        "ratio": 0.69
+        "production": 279,
+        "tests": 231,
+        "ratio": 0.83
       }
     },
     {
