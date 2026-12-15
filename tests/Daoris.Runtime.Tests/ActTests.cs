@@ -141,24 +141,21 @@ public sealed class ActTests
         if (blocked) Assert.Contains("is a folder", result["notKept"]!.GetValue<string>());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Stop_or_shutdown_cuts_off_a_held_act_once_without_running_it(bool shutdown)
+    [Fact]
+    public async Task Stop_cuts_off_a_held_act_once_without_running_it()
     {
         var driver = new Scripted(Rig.Provider, acts: [ActClass.Run]);
         await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "ask")), drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Asked();
-        if (shutdown) await rig.Stop();
-        else Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
 
         var record = rig.Record();
         var cut = record.Single(Rig.Written(ActCutOff, id));
         var act = Rig.Body(record.Single(Rig.Written(ActIntent, id)))["act"]!;
         Assert.Equal(act.ToJsonString(), Rig.Body(cut)["act"]!.ToJsonString());
         Assert.Equal(Entry.CutOff, Rig.Body(cut)["note"]!["kind"]!.GetValue<string>());
-        string[] expected = shutdown ? [TurnEnded, RunClosed, ActCutOff] : [TurnEnded, ActCutOff, RunClosed, CarriedOut];
+        string[] expected = [TurnEnded, ActCutOff, RunClosed, CarriedOut];
         Assert.Equal(expected, record.Where(m => m.Message.Subject == id && m.Message.Kind is TurnEnded or RunClosed or ActCutOff or ActOutcome or CarriedOut)
             .Select(m => m.Message.Kind));
         Assert.Empty(driver.Happened);

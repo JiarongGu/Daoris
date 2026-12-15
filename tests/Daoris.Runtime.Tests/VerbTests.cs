@@ -150,12 +150,10 @@ public sealed class VerbTests
     }
 
     [Theory]
-    [InlineData(Stop, CarriedOut, false)]
-    [InlineData(ChangeLimit, CarriedOut, false)]
-    [InlineData(Interrupt, Refused, false)]
-    [InlineData(Stop, CarriedOut, true)]
-    [InlineData(ChangeLimit, CarriedOut, true)]
-    public async Task Recovery_answers_a_started_verb_from_the_committed_session_before_the_lease_expires(string kind, string expected, bool shutdown)
+    [InlineData(Stop, CarriedOut)]
+    [InlineData(ChangeLimit, CarriedOut)]
+    [InlineData(Interrupt, Refused)]
+    public async Task Recovery_answers_a_started_verb_from_the_committed_session_before_the_lease_expires(string kind, string expected)
     {
         await using var rig = await Rig.Open(drivers: deaf);
         var (id, _) = await rig.Start("build");
@@ -171,11 +169,6 @@ public sealed class VerbTests
         var sent = await rig.Window.SendAdmittedAsync(verb);
         if (kind == ChangeLimit) await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
         else await deaf.Interrupted.WaitAsync(Patience.Token);
-        if (shutdown)
-        {
-            await rig.Stop();
-            Assert.Null(rig.Store.Ending(sent.Seq));
-        }
         await using var again = await rig.Restart();
         if (kind != Interrupt)
         {

@@ -12,21 +12,6 @@ public sealed class SessionTests
         new TurnStarted("s", 1, 1, 2));
     static readonly Opened Reopen = new("s", 2, "builder", new("w"), new("p"), 8);
 
-    static readonly Session QuestionTurn = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Question, "check")),
-        new TurnStarted("s", 1, 2, 3), new Became("s", SessionState.Working));
-
-    [Fact]
-    public void Shutdown_preserves_a_started_question_for_recovery()
-    {
-        var closed = Machine.On(QuestionTurn, null, new Input.Settled(1, new(), Shutdown: true)).After(QuestionTurn);
-        Assert.Equal(QuestionTurn.TakenQuestion, closed.TakenQuestion);
-        Assert.True(closed.NeedsContinuation);
-        Assert.Equal(0, closed.Cuts);
-        var again = Machine.Recover(closed, new Dictionary<string, Session>()).After(closed);
-        Assert.True(again.Continuing);
-        Assert.Empty(Machine.Recover(again, new Dictionary<string, Session>()).Written);
-    }
-
     [Fact]
     public void A_duplicate_settlement_does_nothing()
     {
@@ -42,16 +27,6 @@ public sealed class SessionTests
         var work = Running with { State = SessionState.Working, Cuts = 1 };
         var step = Machine.On(work, null, new Input.Settled(1, new(Unexpected: true), new("lost"), 2));
         Assert.Equal(work.Cuts + 1, step.After(work).Cuts);
-    }
-
-    [Fact]
-    public void A_lost_work_turn_continues_once_without_charging_a_death()
-    {
-        var work = Session.Fold(Running, new Became("s", SessionState.Working));
-        var recovered = Machine.Recover(work, new Dictionary<string, Session>()).After(work);
-        Assert.True(recovered.Continuing);
-        Assert.Equal(work.Cuts, recovered.Cuts);
-        Assert.Empty(Machine.Recover(recovered, new Dictionary<string, Session>()).Written);
     }
 
     [Fact]

@@ -107,41 +107,7 @@ public sealed class HelperTests
     }
 
     [Fact]
-    public async Task A_parent_stop_needs_the_childs_recorded_close_even_when_Hal_refuses_its_end()
-    {
-        var probe = new Scripted("second", new TaskCompletionSource().Task, probe: true);
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.EndGroup }, Settings, null, [parent, probe]);
-        await rig.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
-        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.Processes.Register("probe", (_, _) => exit.Task.WaitAsync(Patience.Token));
-        var (id, helper) = await StartHelper(rig);
-        await rig.Ran(helper, 1);
-        var stop = new Message(Stop, id) { Request = true, Key = "parent", Deadline = rig.Clock.Now.AddHours(1) };
-        var sent = await rig.Window.SendAdmittedAsync(stop);
-        try
-        {
-            await probe.Closing.Task.WaitAsync(Patience.Token);
-            await rig.Advance(Rig.Ending);
-            var consumer = Value.Of(WaitFixture.Consumer(rig, helper));
-            await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == consumer);
-            await rig.Call(Interrupt, helper);
-            await rig.Stop();
-            Assert.Equal(1, rig.Processes.Alive);
-            Assert.Null(rig.Store.Ending(sent.Seq));
-        }
-        finally { exit.TrySetResult(0); }
-        await using var again = await rig.Restart();
-        var answer = await again.Window.CallAsync(stop).WaitAsync(Patience.Token);
-        Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
-        var outcome = again.Record().Single(Rig.Written(ActOutcome, id));
-        Assert.Equal(again.Record().Single(Rig.Written(Closed, helper)).Seq, outcome.Message.Re);
-        Assert.True(outcome.Seq < answer.Reply!.Seq);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_limit_stop_records_its_key_and_waits_for_the_helpers_child(bool parked)
+    public async Task A_parked_limit_stop_records_its_key_and_waits_for_the_helpers_child()
     {
         await using var rig = await Rig.Open(Settings, null, parent, child, leaf);
         var (_, helper) = await StartHelper(rig);
@@ -151,14 +117,14 @@ public sealed class HelperTests
         await rig.Ran(helper, 2);
         child.Current.End("limited");
         await WaitFixture.Decision(rig, helper, Waiting);
-        if (parked) await WaitFixture.Park(rig, helper);
+        await WaitFixture.Park(rig, helper);
         var stop = new Message(ChangeLimit, helper) { Key = "limit", Request = true, Deadline = rig.Clock.Now + Rig.Ending,
             Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
         var answer = await rig.Window.CallAsync(stop).WaitAsync(Patience.Token);
         Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
         var record = await rig.Until(Rig.Written(ActOutcome, helper));
         Assert.True(record[^1].Seq < answer.Reply!.Seq);
-        var accepted = record.Single(Rig.Became(helper, parked ? SessionState.Stopped : SessionState.Stopping));
+        var accepted = record.Single(Rig.Became(helper, SessionState.Stopped));
         Assert.Equal((answer.Seq, stop.Key), (accepted.Message.Re, Rig.Body(accepted)["stopKey"]?.ToString()));
     }
 

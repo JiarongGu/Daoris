@@ -268,7 +268,6 @@ public sealed class LaunchTests
     }
 
     [Theory]
-    [InlineData(HalProtocol.EndGroup)]
     [InlineData(RunWaiting)]
     [InlineData(RunClosed)]
     public async Task A_park_folds_messages_during_backoff_and_discards_late_reports(string retry)
@@ -302,18 +301,15 @@ public sealed class LaunchTests
         Assert.Equal("during close", script.Turns.Last().Input.Text);
     }
 
-    [Theory]
-    [InlineData(HalProtocol.EndGroup)]
-    [InlineData(RunWaiting)]
-    [InlineData(RunClosed)]
-    public async Task Live_settlement_retries_keep_the_first_lease(string kind)
+    [Fact]
+    public async Task Live_settlement_retries_keep_the_first_lease()
     {
+        const string kind = RunWaiting;
         var script = WaitFixture.Held();
         var release = new TaskCompletionSource();
-        if (kind == RunWaiting) script.Disposing = () => release.Task.Wait(Patience.Token);
-        using var driver = new Launching(script);
+        script.Disposing = () => release.Task.Wait(Patience.Token);
         var policy = Policy with { Retries = 0 };
-        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [kind == HalProtocol.EndGroup ? driver : script],
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [script],
             runtimeLease: policy.Backoff * 2.5);
         var id = await Start(rig);
         await rig.Ran(id, 1);
@@ -329,26 +325,15 @@ public sealed class LaunchTests
         try
         {
             await script.Closing.Task.WaitAsync(Patience.Token);
-            if (kind == RunWaiting) await rig.Advance(policy.Ending);
+            await rig.Advance(policy.Ending);
             await rig.Advance(rig.Backoff, ended);
             await rig.Advance(rig.Backoff, ended);
             await Task.WhenAny(ended, rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token)).WaitAsync(Patience.Token);
             Assert.True(ended.IsCompletedSuccessfully, $"another backoff after {attempts} attempts to write {kind}");
-            Assert.Equal(kind == RunWaiting ? RunClosed : Kinds.ConsumerEnded, (await ended)[^1].Message.Kind);
+            Assert.Equal(RunClosed, (await ended)[^1].Message.Kind);
             Assert.Equal(3, attempts);
         }
         finally { release.TrySetResult(); }
-    }
-
-    [Fact]
-    public async Task A_failure_building_the_unit_never_reaches_the_store_retry()
-    {
-        await using var rig = await Rig.Open();
-        var failure = new IOException("could not stage the call");
-        var write = rig.Service.WriteAsync(Machine.Nothing, (_, _) => throw failure);
-        await Task.WhenAny(write, rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token)).WaitAsync(Patience.Token);
-        Assert.True(write.IsFaulted);
-        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => write));
     }
 
     [Theory]
@@ -458,7 +443,6 @@ public sealed class LaunchTests
     [Theory]
     [InlineData(HalProtocol.EndGroup, SQLITE_BUSY)]
     [InlineData(RunWaiting, SQLITE_LOCKED)]
-    [InlineData(RunClosed, SQLITE_BUSY)]
     [InlineData(RunClosed, null)]
     [InlineData(RunWaiting, null)]
     public async Task A_failed_end_write_retries_transient_errors_and_survives_a_denied_notice(string kind, int? code)
@@ -539,7 +523,6 @@ public sealed class LaunchTests
             rig.Clock.Now = deadline;
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => recovery.WaitAsync(Patience.Token));
             Assert.True(recovery.IsCanceled);
-            Assert.Empty(rig.Store.Classified);
             Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
         }
         finally

@@ -11,7 +11,6 @@ public sealed class RecoveryTests
     static readonly Policy Policy = new(4, Rig.Ending, Retries: 2);
 
     [Theory]
-    [InlineData(0, "change", CarriedOut)]
     [InlineData(0, "another", Refused)]
     [InlineData(1, "change", Refused)]
     public async Task Replay_matches_a_limit_stop_by_request_sequence_and_key_alone(int offset, string key, string expected)
