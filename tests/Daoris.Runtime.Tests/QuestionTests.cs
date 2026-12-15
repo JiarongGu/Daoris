@@ -483,8 +483,10 @@ public sealed class QuestionTests
     [Fact]
     public async Task A_cut_turn_write_leaves_the_question_for_the_next_runtime()
     {
-        var driver = new Scripted("second", handsBack: false);
+        var driver = new Scripted("second", handsBack: false, probe: true);
         await using var rig = await Rig.Open(Settings, drivers: driver);
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
+        rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
         var (id, _) = await rig.Start("review", role: "reviewer");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         rig.Store.Writing = changes =>
@@ -494,6 +496,10 @@ public sealed class QuestionTests
             throw new IOException("turn cut");
         };
         var answer = rig.Call(Role, "reviewer", "check");
+        await rig.RuntimeEnded;
+        await rig.Window.SendAdmittedAsync(new Message("tick", id)).WaitAsync(Patience.Token);
+        var previous = Consumer(rig, id);
+        Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Taker == previous && t.Request);
         await rig.RestartRuntime();
         Assert.Equal(WorkAnswer, (await answer).Reply?.Message.Kind);
         Assert.Equal(["review", "check"], driver.Turns.Select(t => t.Input.Text));

@@ -48,10 +48,12 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    instructions and the brief. Later openings keep the entries and continue numbering runs and turns.
 3. **Admit.** `Admission.cs` queues prepared sessions in arrival order once `Policy.Resident`
    places are taken. An admission belongs to one attempt. A stop gives up even a reserved place.
-4. **Open.** `RunPlan.cs` assembles the window for the selected driver. `RunOpening.cs` buffers
-   opening reports while the life can still take a stop. `Ready` establishes the run number, cast, seed,
-   mark and any Hal tree. Reports made inside the opening arrive in order, even before an error.
-   A cancelled opening owns disposal of any run returned late.
+4. **Open.** `RunPlan.cs` assembles the window for the selected driver. The life holds the
+   [logical run](47-run-settlement.md#2-one-owner-and-one-way-to-start) (D33) before calling the driver.
+   Each launch commits `run.opening` with the run number, attempt and Hal group name before dispatch.
+   `RunOpening.cs` buffers reports while the life can still take a stop. `Ready` makes the run
+   resident and records its cast, seed, mark and any Hal tree. Reports made inside the opening
+   arrive in order, even before an error. A cancelled opening disposes any run returned late.
 5. **Work.** The first turn takes the brief. Each later work turn takes the oldest eligible input.
    A working session becomes acting while an act awaits settlement or a helper id. Completed text
    replaces live fragments. A cut or forced interruption saves unfinished text as one `partial`.
@@ -135,8 +137,10 @@ unfinished descendants. A recorded child close suffices to supply a missing retu
 
 ## Failures
 
-**A run is replaced only after its exit is confirmed.** If the driver reports a close without
-an exit code, the attempt fails even when the next run would wait for a message, reset or resume.
+**The life waits for Hal to prove every launch over before replacing a run.** A failed
+group end holds the place through another attempt at `Policy.Backoff`. Until settlement
+slice 3 the machine also checks the driver's exit code. A missing code can still fail the
+attempt even when the next run would wait for a message, reset or resume.
 
 - **Step or call failure.** The life feeds `Input.Failed` to the machine. A failed initial
   prepare, missing driver, broken card or unexpected call failure ends the session with a reason.
@@ -151,9 +155,11 @@ an exit code, the attempt fails even when the next run would wait for a message,
 - **Shutdown.** `RuntimeService.cs` leaves the request group and returns racing requests.
   It keeps routing Hal exits while lives close their runs and refuse pending verbs. Consumers
   holding calls, children or work stay attached until kernel stop. Other attempts release.
-- **Restart.** The previous [Hal instance drains its trees](38-hal-service.md#6-groups-and-programs).
-  `Replay.cs` folds broadcasts through the position at open. `Recovery.cs` closes lost runs
-  without calling Hal, cuts running turns and honours recorded hand-backs. Stopped,
+- **Restart.** `Replay.cs` folds broadcasts through the position at open. For each launch
+  still unmatched since the kernel last opened, it asks the same Hal to end the named group.
+  Earlier launches are covered by the previous [Hal's drain or death](38-hal-service.md#6-groups-and-programs).
+  `Recovery.cs` closes a lost run once, including one that never reached `Ready`, cuts running
+  turns and honours recorded hand-backs. A lost turn can need a continuation without spending a retry. Stopped,
   done and failed sessions stay so. An interrupted work session normally needs one continuation.
   A queued session keeps its input. A lost summary adds none. [Note 43](43-once.md) covers
   recovering keys and receipts, including unstarted role work and a committed move.
@@ -185,8 +191,8 @@ extend coverage through the entries the run received. Coverage stops at a gap su
 door result or a cut-off. A cut cannot confirm delivery of its door results. A warm open
 requires mark support, the same provider, account, model and effort, and an exact covered
 prefix. It sends the suffix. A driver may have to launch to discover a refused mark.
-When it throws `MarkRefusedException`, it has ended anything it launched, no run remains
-and it has reported nothing. The runtime opens cold once under the same number.
+When it throws `MarkRefusedException`, it has reported nothing. The life settles the warm
+launch before opening cold once with a fresh machine and group under the same run number.
 Rewriting the window or provider compaction retires the mark.
 
 ### Compaction
@@ -232,8 +238,11 @@ the driver reports `ProviderCompacted` and the runtime retires the mark. The run
 
 `Open` receives `RunStart` with cast, harness, folder, environment, seed, mark and offered
 doors. `RunDoor.cs` extracts `result` for hand-back, the argument object for questions and
-helpers, and `input` for other text doors. `RunMachine.cs` asks Hal through the consumer.
-Program streams stay off the record. `proc.ended@1` routes by starter and tree.
+helpers, and `input` for other text doors. The driver's only route to Hal is the machine
+the life supplies for this opening. `RunMachine.cs` opens each registered group and starts
+in it through the consumer. Closing bars more starts. The runtime can end the group
+through its own handle even when the consumer is gone. Program streams stay off the
+record. `proc.ended@1` routes by starter and tree.
 
 `Turn`, `Say` and `Interrupt` name the turn. `Decide` and `Result` name the act. The driver
 uses an act id once per turn. `Policy.Ending` bounds each interruption and close and must
@@ -274,7 +283,7 @@ use `@1`. The planned `session.move` and `runtime.drain` currently receive a ref
 |---|---|---|
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
-| `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opened`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
+| `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opening`, `opened`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
 | `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited`, `account.usage` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |

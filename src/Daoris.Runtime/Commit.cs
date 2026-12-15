@@ -143,6 +143,8 @@ public sealed partial class RuntimeService
                 }), NoWake);
         }
 
+        if (life.Current is { } run && step.Written.Any(f => f is SessionFact.RunClosed))
+            await run.Machine.SettleAsync().ConfigureAwait(false);
         if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;

@@ -11,17 +11,31 @@ public sealed partial class RuntimeService
         const string watch = "runtime.facts";
         var verbs = new List<Stored>();
         string[] recoverable = [Stop, Interrupt, Resume, ChangeLimit];
-        var through = await handle.DeclareAndJoinAsync(watch, [.. SessionFact.Watched, .. recoverable], fromStart: true).ConfigureAwait(false);
+        long boot = 0;
+        var through = await handle.DeclareAndJoinAsync(watch, [Kinds.Opened, .. SessionFact.Watched, .. recoverable], fromStart: true).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
         {
             var m = read.Message.Message;
-            if (!recoverable.Contains(m.Kind)) Fold(SessionFact.Read(m), read.Message.Seq);
+            if (m.Kind == Kinds.Opened)
+            {
+                if (read.Message.From is null) boot = read.Message.Seq;
+            }
+            else if (!recoverable.Contains(m.Kind)) Fold(SessionFact.Read(m), read.Message.Seq);
             else if (m.Request && m.Key is not null) verbs.Add(read.Message);
         }
         await LeaveAsync(watch).ConfigureAwait(false);
         var parentsFirst = table.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
         foreach (var id in parentsFirst)
+        {
+            // A new kernel follows the old Hal's drain or death. A new handle alone proves neither.
+            foreach (var (opening, seq) in table[id].Launches)
+            {
+                if (seq <= boot) continue;
+                using var recovery = new CancellationTokenSource(leases.Runtime, clock);
+                await EndLaunchAsync(opening.Launch, recovery.Token).ConfigureAwait(false);
+            }
             await WriteAsync(Machine.Recover(table[id], table)).ConfigureAwait(false);
+        }
         foreach (var id in parentsFirst.Reverse())
         {
             var returns = table[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(table[a.Child!]));

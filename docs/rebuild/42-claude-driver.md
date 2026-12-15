@@ -229,8 +229,9 @@ interrupt forces a close, the life collects that report during disposal before c
 At shutdown the life writes a synthetic `run.closed` for a resident run before disposal. That
 close has no exit code. A later exit can finish disposal but cannot change the record.
 
-On restart the runtime writes `run.closed` with reason `lost` for a resident run without calling Hal
-(note 41). The old Hal [drains its table](38-hal-service.md#6-groups-and-programs) on stop and
+On a runtime restart [the life](41-runtime.md#failures) needs proof from Hal for each unmatched
+`run.opening` before the runtime writes `run.closed` with reason `lost`, even before residency.
+On an application restart the old Hal [drains its table](38-hal-service.md#6-groups-and-programs) on stop and
 disposes every tree. If Daoris dies, Windows ends the tree through its
 [kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172). The new Hal has no
 entry for the tree named in `run.opened`.

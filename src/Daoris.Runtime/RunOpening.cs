@@ -2,13 +2,13 @@ namespace Daoris.Runtime;
 
 /// <summary>A driver can report Ready from inside Open. Hold the reports in order until the life can call
 /// the run. An opening cancelled before hand-over still owns any run the driver returns.</summary>
-sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRunSink
+sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send, RunMachine machine) : IRunSink
 {
     readonly Lock gate = new();
     readonly Queue<Report> early = [];
     Action<object>? forward = send;
 
-    public SessionFact.RunOpened Opened { get; private set; } = opened;
+    public SessionFact.RunOpened Opened { get; } = opened;
     public IRun? Run { get; private set; }
     public Report.RunEnded? End { get; private set; }
     public bool Cancelled { get; private set; }
@@ -22,16 +22,25 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
         }
     }
 
-    public async Task StartAsync(RunPlan.Seed seed, IDriver driver, IMachine machine, CancellationToken ct)
+    public async Task StartAsync(RunPlan.Seed seed, IDriver driver, CancellationToken ct)
     {
         try
         {
             ct.ThrowIfCancellationRequested();
-            var run = await StartOrReseedAsync(seed, driver, machine, ct).ConfigureAwait(false);
+            var run = await driver.Open(seed.Start, this, machine, ct).ConfigureAwait(false);
             Complete(run, null);
         }
+        catch (MarkRefusedException) when (seed.Start.Mark is not null)
+        {
+            machine.Seal();
+            lock (gate) forward?.Invoke(seed.Refused());
+        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { Cancelled = true; }
-        catch (Exception error) { Complete(null, error); }
+        catch (Exception error)
+        {
+            machine.Seal();
+            Complete(null, error);
+        }
     }
 
     void Complete(IRun? run, Exception? error)
@@ -45,23 +54,9 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
         }
     }
 
-    async Task<IRun> StartOrReseedAsync(RunPlan.Seed seed, IDriver driver, IMachine machine, CancellationToken ct)
-    {
-        try
-        {
-            return await driver.Open(seed.Start, this, machine, ct).ConfigureAwait(false);
-        }
-        catch (MarkRefusedException) when (seed.Start.Mark is not null)
-        {
-            ct.ThrowIfCancellationRequested();
-            var retry = seed.Refused();
-            Opened = retry.Opened;
-            return await driver.Open(retry.Start, this, machine, ct).ConfigureAwait(false);
-        }
-    }
-
     public void Report(Report report)
     {
+        if (report is Report.RunEnded) machine.Seal();
         lock (gate)
         {
             if (forward is null) return;

@@ -7,7 +7,6 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class LaunchTests
 {
-    const string Opening = "run.opening@1";
     static readonly Policy Policy = new(1, Rig.Ending);
 
     // The driver can report an exit or refuse a mark while Hal still holds a live program.
@@ -42,11 +41,11 @@ public sealed class LaunchTests
     public async Task A_refused_opening_fact_prevents_dispatch()
     {
         using var driver = new Launching(new(Rig.Provider));
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = Opening }, Rig.Machine(), Policy, [driver]);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = RuntimeService.RunOpening }, Rig.Machine(), Policy, [driver]);
         var id = await Start(rig);
         await rig.Until(Rig.Written(Closed, id));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is HalProtocol.OpenGroup or HalProtocol.Start);
-        Assert.Contains(Opening, Rig.Body(rig.Record().Single(Rig.Written(Closed, id)))["failed"]!.ToString());
+        Assert.Contains(RuntimeService.RunOpening, Rig.Body(rig.Record().Single(Rig.Written(Closed, id)))["failed"]!.ToString());
     }
 
     [Fact]
@@ -61,7 +60,7 @@ public sealed class LaunchTests
         await rig.Until(m => m.Seq > resumed.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
 
         var record = rig.Record();
-        var openings = record.Where(Rig.Written(Opening, id)).ToList();
+        var openings = record.Where(Rig.Written(RuntimeService.RunOpening, id)).ToList();
         Assert.Equal([(1, 1), (2, 2), (2, 2)], openings.Select(m =>
             (Rig.Body(m)["attempt"]!.GetValue<int>(), Rig.Body(m)["run"]!.GetValue<int>())));
         var names = openings.Select(m => Rig.Body(m)["launch"]!.ToString()).ToArray();
@@ -72,7 +71,7 @@ public sealed class LaunchTests
         {
             var open = record.Single(Rig.Written(HalProtocol.OpenGroup, name));
             Assert.True(openings[i].Seq < open.Seq && open.Seq < starts[i].Seq);
-            if (i < 2) Assert.True(Proof(record, name) < openings[i + 1].Seq);
+            if (i + 1 < openings.Count) Assert.True(Proof(record, name) < openings[i + 1].Seq);
         }
         Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
     }
@@ -81,6 +80,30 @@ public sealed class LaunchTests
     {
         var end = record.Last(Rig.Written(HalProtocol.EndGroup, name));
         return record.Single(m => m.Message.Kind == HalProtocol.Done && m.Message.Re == end.Seq).Seq;
+    }
+
+    [Fact]
+    public async Task An_end_reported_inside_open_bars_starts_even_before_the_reports_are_delivered()
+    {
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var driver = new Launching(new(Rig.Provider, launch: hold.Task, opened: (_, sink) =>
+        {
+            sink.Report(new Report.RunEnded("death", 1));
+            ending.SetResult();
+        }));
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await ending.Task.WaitAsync(Patience.Token);
+        try
+        {
+            var late = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
+            using var streams = late.Value?.Streams;
+            Assert.False(late.Done);
+        }
+        finally { hold.SetResult(); }
+        await rig.Until(Rig.Written(RunClosed, id));
+        Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.Start);
     }
 
     [Fact]
@@ -136,13 +159,28 @@ public sealed class LaunchTests
         var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (_, _) => opening.TrySetResult(), launch: hold.Task);
         using var driver = new Launching(script);
         await using var first = await Rig.Open(Policy, driver);
-        var id = await Start(first);
+        var alive = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var id = await Start(first, (_, killed) =>
+        {
+            if (!whole) killed.Register(() => throw new IOException("kill failed"));
+            alive.SetResult();
+            return new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token);
+        });
+        await alive.Task.WaitAsync(Patience.Token);
         await opening.Task.WaitAsync(Patience.Token);
+        // A second registration committed but the runtime died before its group open.
+        await first.Service.WriteAsync(new([new SessionFact.RunOpening(id, 1, 1, "unsent")], [])).WaitAsync(Patience.Token);
         await first.DropRuntime();
         await first.RuntimeEnded;
         var cut = first.Store.Load().LastSeq;
         hold.SetResult();
-        if (!whole) await first.RestartRuntime();
+        if (!whole)
+        {
+            first.Processes.Register("probe", (_, _) => Task.FromResult(0));
+            var recovery = first.RestartRuntime();
+            await first.Advance(Policy.Backoff);
+            await recovery.WaitAsync(Patience.Token);
+        }
         await using var next = whole ? await first.Restart(script) : null;
         var rig = next ?? first;
         await rig.Ran(id, 1);
@@ -151,9 +189,12 @@ public sealed class LaunchTests
         Assert.Equal(("lost", 1), (Rig.Body(lost)["reason"]!.ToString(), Rig.Body(lost)["run"]!.GetValue<int>()));
         Assert.Equal(2, script.Starts.Last().Run);
         Assert.Equal(Entry.Brief, Assert.Single(script.Turns).Input.Kind);
-        var name = Rig.Body(record.First(Rig.Written(Opening, id)))["launch"]!.ToString();
-        if (whole) Assert.DoesNotContain(record, Rig.Written(HalProtocol.EndGroup, name).Invoke);
-        else Assert.InRange(Proof(record, name), cut + 1, lost.Seq - 1);
+        foreach (var launch in record.Where(m => m.Seq <= cut && Rig.Written(RuntimeService.RunOpening, id)(m)))
+        {
+            var name = Rig.Body(launch)["launch"]!.ToString();
+            if (whole) Assert.DoesNotContain(record, Rig.Written(HalProtocol.EndGroup, name).Invoke);
+            else Assert.InRange(Proof(record, name), cut + 1, lost.Seq - 1);
+        }
         var folded = record.Where(m => m.Seq <= lost.Seq && m.Message.Subject == id && SessionFact.Watched.Contains(m.Message.Kind))
             .Aggregate((Session?)null, (s, m) => Session.Fold(s, SessionFact.Read(m.Message)));
         Assert.Equal(0, folded!.Cuts);

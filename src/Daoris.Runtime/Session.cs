@@ -37,6 +37,7 @@ public sealed record Session(string Id)
     public LimitState Limits { get; init; } = new();
     public SessionState State { get; init; }
     public bool Resident { get; init; }
+    internal ImmutableList<(SessionFact.RunOpening Fact, long Seq)> Launches { get; init; } = [];
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
     public ImmutableList<SessionFact.Trimmed> Compactions { get; init; } = [];
     internal SessionFact.RunOpened? Resume { get; init; }
@@ -105,6 +106,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn) with { TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion },
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
+        ({ } s, SessionFact.RunOpening r) => s with { Launches = s.Launches.Add((r, seq)) },
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
         ({ Summarising: true } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Summary = null },
         ({ } s, SessionFact.TurnStarted t) => s with
@@ -148,7 +150,9 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
         {
             Resident = false, Run = c.Run, Live = null,
-            Cuts = !c.Summary && c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
+            Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
+            // A restart ends the attempt's retry accounting, including any turn just cut for recovery.
+            Cuts = c is { Reason: "lost", Exit: null } ? 0 : !c.Summary && c.Run > s.Run ? s.Cuts + 1 : s.Cuts,
         },
         ({ } s, SessionFact.Became b) => s.Move(b, seq),
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),

@@ -15,6 +15,7 @@ public interface IMachine
 
     Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct);
 
+    /// <summary>Start in a fresh group registered to this run. Closing bars further starts.</summary>
     Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct);
 
@@ -26,12 +27,42 @@ public interface IMachine
     Task<CallResult> KillAsync(string tree, CancellationToken ct);
 }
 
-sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, TimeProvider clock, TimeSpan lease) : IMachine
+sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, TimeProvider clock, TimeSpan lease,
+    Action<object> send, Func<string, Task> end) : IMachine
 {
     readonly HalClient hal = new(agent);
     readonly ConcurrentDictionary<string, TaskCompletionSource<int>> exits = new();
+    readonly CancellationTokenSource retired = new();
+    readonly Queue<string> launches = [];
 
-    public Handle Agent => agent;
+    // Only the life commits a registration or settles the queue. A cancelled waiter cannot
+    // take its name out of the queue, even if it withdraws before Hal answers the start.
+    public sealed class Registration(RunMachine scope) : TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously)
+    {
+        public bool Active(RunMachine current) => scope == current && !scope.retired.IsCancellationRequested;
+    }
+
+    public async Task RegisterAsync(Registration request, Session session, int run, Func<SessionFact.RunOpening, Task> commit)
+    {
+        if (!request.Active(this)) return;
+        var name = $"launch-{Guid.NewGuid():N}";
+        try { await commit(new(session.Id, run, session.Attempt, name)).ConfigureAwait(false); }
+        catch (Exception error) { request.SetException(error); return; }
+        launches.Enqueue(name);
+        request.SetResult(name);
+    }
+
+    public void Seal() => retired.Cancel();
+
+    public async Task SettleAsync()
+    {
+        Seal();
+        while (launches.TryPeek(out var name))
+        {
+            await end(name).ConfigureAwait(false);
+            launches.Dequeue();
+        }
+    }
 
     DateTimeOffset Deadline => clock.GetUtcNow() + lease;
 
@@ -64,9 +95,22 @@ sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, 
     public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
         hal.EnvironmentAsync(Deadline, ct);
 
-    public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
-        IReadOnlyDictionary<string, string> env, CancellationToken ct) =>
-        hal.StartAsync(program, args, folder, env, Deadline, tell: runtime, cancel: ct);
+    public async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
+        IReadOnlyDictionary<string, string> env, CancellationToken ct)
+    {
+        if (retired.IsCancellationRequested) return new(Fault.GroupEnded, "the run is closing");
+        using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct, retired.Token);
+        var token = opening.Token;
+        token.ThrowIfCancellationRequested();
+        var request = new Registration(this);
+        send(request);
+        var name = await request.Task.WaitAsync(lease, clock, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        var group = await hal.OpenGroupAsync(name, Deadline, cancel: token).ConfigureAwait(false);
+        if (!group.Done) return new(group.Fault, group.Reason);
+        token.ThrowIfCancellationRequested();
+        return await hal.StartAsync(program, args, folder, env, Deadline, group: name, tell: runtime, cancel: token).ConfigureAwait(false);
+    }
 
     TaskCompletionSource<int> Exit(string tree) => exits.GetOrAdd(tree, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
 

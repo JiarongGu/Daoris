@@ -23,9 +23,8 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public Asked? InHand { get; private set; }
 
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
-    public RunMachine? Machine { get; set; }
+    public Handle? Agent { get; set; }
     public int Prepared { get; set; }
-    public Handle? Agent => Machine?.Agent;
     public Task<Read?>? Reading { get; private set; }
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
     RetryRead? paused;
@@ -130,7 +129,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         EndWork();
         Reading = null;
         paused = null;
-        (Machine, Given, Summary, Provider, Budget) = (null, null, null, default, null);
+        (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);
     }
 
     public void Backoff(Input.Retry retry, TimeSpan span, TimeProvider clock) => _ = AfterAsync(retry, Task.Delay(span, clock, Token));
@@ -155,10 +154,12 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         return asked;
     }
 
-    public void Open(RunPlan.Seed seed, IDriver driver, Card card)
+    public void Open(RunPlan.Seed seed, IDriver driver, Card card, Func<Action<object>, RunMachine> machine)
     {
         Token.ThrowIfCancellationRequested();
-        Current = new Running(this, seed, Machine!, driver, card);
+        if (Current is not null) throw new InvalidOperationException("the previous run is still held");
+        Current = new Running(this, driver, card, machine);
+        Current.Start(seed);
     }
 
     /// <summary>What comes next: a verb, unless one is in hand, an admission, or what a run made.</summary>
@@ -213,25 +214,33 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it or for its acts and an interrupt's wait for its
     /// turn's end, each read as its own, so a report, a call's answer or failure, a wait run out or a cancel of a run gone never reaches another; what ran in
     /// its turn goes through the same inbox. Its calls and wait take a token cancelled once it is closed.</summary>
-    public sealed class Running
+    public sealed class Running(Life life, IDriver driver, Card card, Func<Action<object>, RunMachine> machine)
     {
-        readonly Life life;
-        readonly CancellationTokenSource closed;
-        readonly RunOpening opening;
-        readonly Task launched;
+        readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
+        RunOpening opening = null!;
+        Task launched = Task.CompletedTask;
         Task? closing;
 
-        public Running(Life life, RunPlan.Seed seed, IMachine machine, IDriver driver, Card card)
+        public RunMachine Machine { get; private set; } = null!;
+
+        public void Start(RunPlan.Seed seed)
         {
-            this.life = life;
-            closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
-            opening = new RunOpening(seed.Opened, Send);
-            Card = card;
-            launched = Task.Run(() => opening.StartAsync(seed, driver, machine, closed.Token));
+            Machine = machine(Send);
+            var next = opening = new RunOpening(seed.Opened, Send, Machine);
+            launched = Task.Run(() => next.StartAsync(seed, driver, closed.Token));
+        }
+
+        public async Task ReseedAsync(RunPlan.Seed seed)
+        {
+            if (Closing) return;
+            opening.Detach();
+            await Machine.SettleAsync().ConfigureAwait(false);
+            life.Token.ThrowIfCancellationRequested();
+            Start(seed);
         }
 
         public SessionFact.RunOpened Opened => opening.Opened;
-        public Card Card { get; }
+        public Card Card { get; } = card;
         public CancellationToken Token => closed.Token;
         public bool Closing => closing is not null;
         public Report.RunEnded? End => opening.End;
@@ -256,6 +265,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
         public async Task CloseAsync(TimeSpan span, TimeProvider clock)
         {
+            Machine.Seal();
             closing ??= EndAsync();
             try { await closing.WaitAsync(span, clock).ConfigureAwait(false); }
             catch (TimeoutException)

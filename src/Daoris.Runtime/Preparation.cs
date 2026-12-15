@@ -20,7 +20,7 @@ public sealed partial class RuntimeService
         life.Summary = null;
         if (reuse is null)
         {
-            life.Machine = new RunMachine(agent, handle.Consumer, detached.Token, clock, leases.Runtime);
+            life.Agent = agent;
             if (p.Work is { } work) await ResumeWorkAsync(id, life, agent, work).ConfigureAwait(false);
         }
         life.Given = given;

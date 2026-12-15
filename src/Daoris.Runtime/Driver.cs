@@ -10,6 +10,7 @@ public interface IDriver
 {
     Card Describe();
 
+    /// <summary>Use only this opening's machine for Hal calls. The life retires it on close or mark refusal.</summary>
     Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct);
 }
 
@@ -74,8 +75,8 @@ public enum Catch { Decided, Seen, Unseen }
 public sealed record RunStart(string Session, int Run, Cast Cast, Harness Harness, ImmutableSortedDictionary<string, RunDoor> Doors,
     ImmutableArray<Entry> Window, string? Plain, string? Mark, string Folder, ImmutableSortedDictionary<string, string> Env);
 
-/// <summary>Open could not restore the marked window. The driver has ended anything it launched.
-/// No run remains and nothing was reported.</summary>
+/// <summary>Open could not restore the marked window. Nothing was reported. The life proves the
+/// launch has ended before handing a cold opening a fresh machine.</summary>
 public sealed class MarkRefusedException : Exception;
 
 /// <summary>An act's run, turn and the driver's id within that turn. The driver may reuse the id in another turn.</summary>

@@ -29,22 +29,33 @@ and uses the job Hal already holds in place of a process snapshot or a second ki
 
 ## 2. One owner and one way to start
 
-The session's life owns a logical run from before the driver opens through settlement.
-It gives the driver a run-scoped `IMachine`. Its sole start path waits for the previous
-run to settle even if the machine requests an early start. It registers each launch
-before dispatch and refuses further launches as soon as closing begins.
+The session's [life](../../src/Daoris.Runtime/Life.cs) owns a logical run from before
+the driver opens through settlement. Even an early `Do.Open` waits for the previous
+run to settle. Claude and Codex both start through `StreamRun` and the run's
+[`IMachine`](../../src/Daoris.Runtime/RunMachine.cs). This follows Orca's
+[single spawn path](../entries/orca-index.md#processes-supervision-and-shutdown).
+The life orders registration with close in its inbox. Closing bars further starts,
+including from a retained machine or after an end reported inside the driver's open.
 
-Before asking Hal to open a fresh group, commit `run.opening` with the run, attempt
-and the exact launch name the caller will give Hal.
-A refused warm opening settles that launch before reseeding cold in a new group under
-the same run number. A move or park already records its destination, so closing needs
-no `run.closing` fact.
+Before asking Hal to open a fresh group the life commits `run.opening@1` with the
+session, run, attempt and exact launch name. Only then may the driver machine open
+the group and start in it. Withdrawing either call leaves the name with the life.
+A refused warm opening settles its launches before the life gives a cold opening
+a fresh machine under the same run number. A move or park already records its
+destination, so closing needs no `run.closing` fact.
 
-Ship recovery with this fact. For each unmatched opening, a runtime restarting under
-the same Hal asks to end its group first. After an application restart the previous
-Hal's successful drain or death covers those launches. Recovery then settles the
-lost run once as `lost`, even if it never became resident. A failed drain alone
-cannot release a session.
+`run.closed` matches all openings of that run. [Replay](../../src/Daoris.Runtime/Replay.cs)
+asks Hal to end each unmatched launch since the kernel's last `kernel.opened`,
+including a refused warm launch whose end may already have succeeded. Earlier launches
+are covered by the previous Hal's successful drain or death on application restart.
+Recovery then closes the run once as `lost`, even if it never became resident.
+A lost run costs no retry. A failed end keeps the name pending. The runtime retries
+at `Policy.Backoff`. If replay runs out of its service lease it leaves the opening
+for another restart. Older builds over a purged store are unsupported (D2).
+
+Until slice 3 the life waits for group proof alongside the existing exit checks.
+An opening cancelled before residency can leave no driver report. The life closes
+that recorded opening after proof and before letting another run take its place.
 
 ## 3. One settlement input
 

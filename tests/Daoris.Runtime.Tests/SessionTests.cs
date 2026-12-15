@@ -13,6 +13,16 @@ public sealed class SessionTests
     static readonly Opened Reopen = new("s", 2, "builder", new("w"), new("p"), 8);
 
     [Fact]
+    public void A_lost_work_turn_continues_once_without_charging_a_death()
+    {
+        var work = Session.Fold(Running, new Became("s", SessionState.Working));
+        var recovered = Machine.Recover(work, new Dictionary<string, Session>()).After(work);
+        Assert.True(recovered.Continuing);
+        Assert.Equal(work.Cuts, recovered.Cuts);
+        Assert.Empty(Machine.Recover(recovered, new Dictionary<string, Session>()).Written);
+    }
+
+    [Fact]
     public void The_window_follows_delivery_order_and_a_missed_offer_returns_ahead_of_later_input()
     {
         var message = new Entered("s", new(3, Entry.Message, "test"));
