@@ -41,6 +41,14 @@ test("the allowed table passes", () => {
   assert.deepEqual(violations(root, { units, testStub: stub }), []);
 });
 
+test("a test-only unit can combine its listed projects while other references still fail", () => {
+  const cross = { id: "cross", references: ["drivers", "copies"], paths: [], tests: ["tests/Daoris.Cross.Tests/"] };
+  const root = tree({ "Daoris.Cross.Tests": ["Daoris.Drivers", "Daoris.Copies", stub, "Daoris.Work"] });
+  const found = violations(root, { units: [...units, cross], testStub: stub });
+  assert.equal(found.length, 1);
+  assert.match(found[0], /Daoris\.Cross\.Tests references Daoris\.Work/);
+});
+
 test("a planted reference from Work to Delivery fails, naming both", () => {
   const root = tree({ "Daoris.Kernel": [], "Daoris.Work": ["Daoris.Kernel", "Daoris.Delivery"], "Daoris.Delivery": ["Daoris.Kernel"] });
   const found = violations(root, { units, testStub: stub });
