@@ -91,6 +91,7 @@
   --size-scrollbar: 10px; --size-scrollbar-edge: 3px;
   /* The window draws the native caption buttons in the space reserved by the strip. */
   --size-strip: 2.5rem; --size-caption: 2.875rem;
+  --close: #c42b1c; --close-pressed: #a3241a; --on-close: #ffffff;
 
   --radius-control: 6px; --radius-card: 8px; --radius-overlay: 12px; --radius-pill: 999px;
   --duration-quick: 120ms;

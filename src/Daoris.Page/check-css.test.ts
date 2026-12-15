@@ -110,7 +110,12 @@ test("each theme twin holds the same colours as the palette it copies", () => {
 });
 
 test("every ink holds 4.5:1 on every surface and every edge and mark 3:1, in both themes", () => {
-  const { light, dark } = palettes(readFileSync(join(src, "tokens.css"), "utf8"));
+  const css = readFileSync(join(src, "tokens.css"), "utf8");
+  const { light, dark } = palettes(css);
+  // Shenora reads the native close colours by name, outside CSS var().
+  const close = Object.fromEntries(Array.from(css.matchAll(/--([\w-]*close[\w-]*): (#[\da-f]+);/g), m => [m[1], m[2]]));
+  for (const field of ["close", "close-pressed"])
+    assert.ok(close["on-close"] && close[field] && contrast(close["on-close"], close[field]) >= 4.5, field);
   for (const [name, p] of Object.entries({ light, dark })) {
     for (const surface of ["page", "raised", "sunken"]) {
       for (const ink of ["ink", "ink-soft", "ink-faint", "accent-ink", "you-ink", "fail-ink", "ok-ink"])
