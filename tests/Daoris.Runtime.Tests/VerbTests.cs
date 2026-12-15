@@ -203,9 +203,18 @@ public sealed class VerbTests
         await rig.Call(Context, id);
         rig.Store.FailOnce(Refused, new Rig.Recorded.Busy());
         var stopped = rig.Stop();
-        await rig.Advance(rig.Backoff, stopped);
+        // The kernel can batch the group leave with the refusal. Each writer arms its own retry.
+        for (var i = 0; i < 2; i++)
+        {
+            var due = rig.Clock.Now + rig.Backoff;
+            if (await Task.WhenAny(stopped, rig.Clock.UntilWaiting(due, Patience.Token)).WaitAsync(Patience.Token) == stopped) break;
+            rig.Clock.Now = due;
+        }
         await stopped;
-        Assert.Equal(Refused, rig.Store.Ending(left.Seq)?.Reply?.Message.Kind);
+        var reply = rig.Store.Ending(left.Seq)?.Reply?.Message;
+        Assert.NotNull(reply);
+        Assert.Equal(Refused, reply.Kind);
+        Assert.Contains("the runtime is stopping", reply.Text);
     }
 
     [Fact]
