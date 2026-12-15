@@ -234,8 +234,8 @@ sealed class SessionRows
         var offered = session.Offered.ToHashSet();
         foreach (var n in before.Waiting.Concat(before.Offered).Union(queued).Union(offered))
         {
+            if (!rows.TryGetValue($"{id}/entry/{n}", out var row)) continue;
             var state = queued.Contains(n) ? "queued" : offered.Contains(n) ? "offered" : session.Delivered.Contains(n) ? "taken" : null;
-            var row = rows[$"{id}/entry/{n}"];
             if (row.State != state) Put(Touch(row) with { State = state });
         }
     }

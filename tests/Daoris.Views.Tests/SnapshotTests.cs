@@ -38,12 +38,13 @@ public sealed class SnapshotTests
             new Entered("a", new(4, Entry.Message, "next"), 1), new Deferred("a", 4),
             new Trimmed("a", 1, 1, "thoughts", new(90, 0, 80, null), [new(3, 3)]),
             new Trimmed("a", 1, 1, "heads", new(90, 0, 80, null), [new(2, 2, 5)], Head: 3),
+            new Deferred("a", 5), // Exercise a pending number with no transcript row.
             new Requested("b", "reviewer", new(), "review", null),
         ];
         foreach (var fact in facts) await runtime.SendAdmittedAsync(fact.ToMessage()).WaitAsync(Patience.Token);
         Assert.Throws<InvalidOperationException>(() => views.Open(new("home")));
         var run = reader.RunAsync(_ => Assert.Fail(), _ => Assert.Fail(), views.Watch);
-        await views.Ready.WaitAsync(Patience.Token);
+        await (await Task.WhenAny(views.Ready, run).WaitAsync(Patience.Token));
         await reader.CloseAsync(Task.CompletedTask);
         await run.WaitAsync(Patience.Token);
 
@@ -62,6 +63,7 @@ public sealed class SnapshotTests
         Assert.Empty(Only("act").Acts);
         Assert.Equal("next", rows.Single(r => r.Id == "session/a").Latest);
         Assert.Equal("queued", rows.Single(r => r.Text == "next").State);
+        Assert.DoesNotContain(rows, r => r.Evidence.Entry?.N == 5);
         Assert.Contains(rows, r => r.Text == "thinking");
         Assert.Contains(rows, r => r.Evidence.Trim?.Step == "thoughts");
         var shortPage = views.Open(new("session/a", 2));
