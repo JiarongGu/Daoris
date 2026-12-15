@@ -15,7 +15,9 @@ public sealed class HostWindow
     readonly ViewService views;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
     readonly Lock gate = new();
-    const string Quitting = "the window is quitting";
+    internal bool Restarting { private get; set; }
+    string ClosingAction => Restarting ? "restarting" : "quitting";
+    string CloseReason => $"the window is {ClosingAction}";
 
     OpenRequest place;
 
@@ -52,14 +54,15 @@ public sealed class HostWindow
         get { lock (gate) return place; }
     }
 
-    public SnapshotMsg Open(OpenRequest request)
+    public (SnapshotMsg? Snapshot, Refusal? Refusal) Open(OpenRequest request)
     {
         lock (gate)
         {
-            Closing.ThrowIfCancellationRequested();
+            if (Closing.IsCancellationRequested) return (null, new(new($"views.{ClosingAction}")));
+            if (!Initial.IsCompletedSuccessfully) return (null, new(new("views.replaying")));
             var snapshot = views.Open(request);
             place = request;
-            return snapshot;
+            return (snapshot, null);
         }
     }
 
@@ -76,16 +79,22 @@ public sealed class HostWindow
     async Task<SnapshotMsg> SnapshotAsync()
     {
         await views.Ready.WaitAsync(Closing).ConfigureAwait(false);
-        return Open(Place);
+        return views.Open(Place);
     }
 
     internal Task CloseAsync(Task runtimeClosed) => asks.CloseAsync(runtimeClosed);
 
-    /// <summary>Only the displayed receipt can be spent. Quitting takes priority even when
+    /// <summary>Only the displayed receipt can be spent. Closing takes priority even when
     /// the last card has closed but the desktop has yet to remove it.</summary>
-    public Task<Sent> AnswerAsync(WindowAsk card, string answer, string? scope = null, string? text = null) =>
-        Closing.IsCancellationRequested ? Task.FromResult(new Sent(card.Message.Seq, Verdict.Denied, Quitting))
-            : asks.AnswerAsync(card.Message.Seq, card.Version, answer, scope, text);
+    public async Task<Sent> AnswerAsync(WindowAsk card, string answer, string? scope = null, string? text = null)
+    {
+        if (!Closing.IsCancellationRequested)
+        {
+            var sent = await asks.AnswerAsync(card.Message.Seq, card.Version, answer, scope, text).ConfigureAwait(false);
+            if (sent.Verdict == Verdict.Admitted || !Closing.IsCancellationRequested) return sent;
+        }
+        return new Sent(card.Message.Seq, Verdict.Denied, CloseReason);
+    }
 
     // A committed request belongs to its key. Cancelling the caller here would withdraw it
     // from the kernel, even when the next window should be able to rejoin it.
@@ -93,9 +102,13 @@ public sealed class HostWindow
     {
         if (!Closing.IsCancellationRequested)
         {
-            try { return await window.CallAsync(request).ConfigureAwait(false); }
+            try
+            {
+                var answer = await window.CallAsync(request).ConfigureAwait(false);
+                return answer.Word == Kinds.Interrupted && Closing.IsCancellationRequested ? answer with { Reason = CloseReason } : answer;
+            }
             catch (ObjectDisposedException) when (Closing.IsCancellationRequested) { }
         }
-        return new Answer(0, null, Kinds.Refused, Quitting, null);
+        return new Answer(0, null, Kinds.Refused, CloseReason, null);
     }
 }

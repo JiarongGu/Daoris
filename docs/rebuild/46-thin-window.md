@@ -20,7 +20,9 @@ There is no diagnostic bypass or second writer.
    `Daoris-Rebuild` folder under local application data. It gives the desktop a single-instance
    name, webview folder and window-state path. Slice 5 uses them to activate the first window
    on a second launch. [`HostRuntime.RunAsync`](../../src/Daoris.Host/HostRuntime.cs) takes
-   `host.lock` before opening `record.db`. The lock file carries the holder's process id.
+   `host.lock` before opening `record.db`. It excludes other writers even between stores.
+   On Windows a second host can read the holder's process id for its error message.
+   On Unix the exclusive lock also excludes readers.
 2. Open `SqliteStore` and `Microkernel` with [configuration's charter](39-configuration.md#rules-and-the-charter).
    Attach its members in order. The fourth, `service=window`, has the same firm allow.
 3. Start Hal on the platform, then configuration. `WindowAsks.OpenAsync` declares and joins
@@ -30,9 +32,12 @@ There is no diagnostic bypass or second writer.
    [loads a batch of positions per turn](40-bus.md) so the runtime can renew between batches.
    Run the recovered sessions, start the window reader and give the desktop its window immediately.
    If `RunAsync` faults with `RuntimeService.RestartRequired`, report the session
-   and cause to the owner and use the quit order below before reopening.
+   and cause to the owner and use the quit order below before reopening. A service loop that
+   returns successfully before quit faults the host and identifies the service that stopped.
 
-On quit, stop accepting presses. A press on a card still shown gets *the window is quitting*.
+On quit or restart, stop accepting presses. A press on a card still shown or a call interrupted
+by detach gets *the window is quitting* or *the window is restarting*. A committed reply stands.
+`HostWindow.Open` returns a snapshot or a catalogue refusal for replay, restart or quit.
 Keep Hal reporting exits and the window joined and renewing
 until the [runtime has closed](41-runtime.md#failures). Detaching early can interrupt a pending
 ask and leave its replacement unread. Then detach the window, configuration and Hal

@@ -78,7 +78,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         }
         public bool IsTransient(Exception e) => store.IsTransient(e);
         public Loaded Load() => store.Load();
-        public Sent? Find(string key) => store.Find(key);
+        public Sent? Find(string key) => key == "lost" ? throw new IOException("record unavailable") : store.Find(key);
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
         {
             var rows = store.Broadcasts(after, through);
@@ -149,16 +149,38 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public void The_home_excludes_another_writer_even_between_stores()
+    {
+        using (home.TakeLock())
+            Assert.Throws<IOException>(() => { using var other = Home.Resolve(home.Folder).TakeLock(); });
+        using var again = home.TakeLock();
+    }
+
+    [Fact]
+    public async Task Losing_the_service_reads_without_quitting_faults_the_host()
+    {
+        var window = await Open();
+        // A lookup failure stops the kernel. Its ordinary reads end without throwing.
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            window.CallAsync(Request(Start, "work") with { Key = "lost" }).WaitAsync(bound.Token));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => running.WaitAsync(bound.Token));
+        running = Task.CompletedTask;
+        Assert.Contains("stopped", failure.Message);
+        Assert.True(window.Closing.IsCancellationRequested);
+    }
+
+    [Fact]
     public async Task One_writer_quits_mid_turn_and_the_next_open_continues_it()
     {
         var window = await Open();
         var held = await Assert.ThrowsAsync<IOException>(() => host.RunAsync(_ => { }, faults.Add, quit.Token).WaitAsync(bound.Token));
-        Assert.Contains(Environment.ProcessId.ToString(), held.Message);
+        if (OperatingSystem.IsWindows()) Assert.Contains(Environment.ProcessId.ToString(), held.Message);
         var id = await StartSession(window);
         await Written(TurnRan);
         Assert.Equal(1, programs.Alive);
         await Quit();
         Assert.Equal("the window is quitting", (await window.CallAsync(Request(Stop, id)).WaitAsync(bound.Token)).Reason);
+        Assert.Equal("views.quitting", window.Open(new("home")).Refusal?.Words.Key);
         var again = await Open();
         Assert.Equal(id, (await Written(TurnRan)).Message.Subject);
         Assert.Equal(Runtime.Entry.Continue, driver.Turns.Last().Input.Kind);
@@ -232,6 +254,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         clock.Now += policy.Backoff / 4;
         var again = await arriving;
         Assert.False(again.Initial.IsCompleted);
+        Assert.Equal("views.replaying", again.Open(new("home")).Refusal?.Words.Key);
         var card = await again.Asks.ReadAsync(bound.Token);
         Assert.NotEqual(old.Version, card.Version);
         Assert.Equal(Verdict.Denied, (await again.AnswerAsync(old, "once").WaitAsync(bound.Token)).Verdict);
@@ -250,9 +273,13 @@ public sealed class LifetimeTests : IAsyncLifetime
         var first = await Open();
         var id = await StartSession(first);
         await Written(TurnRan);
-        while (!first.Open(new("home")).Rows.Any(r => r.Id == $"session/{id}")) await first.Changed.WaitAsync(bound.Token);
+        while (!first.Open(new("home")).Snapshot!.Rows.Any(r => r.Id == $"session/{id}")) await first.Changed.WaitAsync(bound.Token);
         var place = new Views.OpenRequest($"session/{id}", 1);
-        var before = first.Open(place);
+        var before = first.Open(place).Snapshot!;
+        var waiting = first.CallAsync(Request(ConfigurationService.Ask, id));
+        var card = await first.Asks.ReadAsync(bound.Token);
+        Task<Sent>? press = null;
+        using var listener = first.Closing.Register(() => press = first.AnswerAsync(card, "once"));
         failures = 2;
         var lost = await StartSession(first);
         var next = await windows.Reader.ReadAsync(bound.Token);
@@ -260,6 +287,11 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Contains(lost, fault.Message);
         Assert.IsAssignableFrom<TimeoutException>(fault.InnerException);
         Assert.True(first.Closing.IsCancellationRequested);
+        var interrupted = await waiting.WaitAsync(bound.Token);
+        var denied = await press!.WaitAsync(bound.Token);
+        Assert.Equal("the window is restarting", interrupted.Reason);
+        Assert.Equal("the window is restarting", denied.Reason);
+        Assert.Equal("views.restarting", first.Open(place).Refusal?.Words.Key);
         var initial = await next.Initial.WaitAsync(bound.Token);
         Assert.Equal((before.Place, 1L), (initial.Place, initial.Seq));
         Assert.Contains(initial.Rows, r => r.Kind == "earlier");

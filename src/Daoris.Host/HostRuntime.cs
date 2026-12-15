@@ -58,9 +58,11 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
         try
         {
             var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock).ConfigureAwait(false);
-            readers.Add(platform.RunAsync());
+            var serving = platform.RunAsync();
+            readers.Add(serving);
             var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock).ConfigureAwait(false);
-            readers.Add(configuration.RunAsync());
+            var configuring = configuration.RunAsync();
+            readers.Add(configuring);
             stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store.Ending, place, closing.Token).ConfigureAwait(false);
             // Join before recovery can ask, but let the runtime claim its receipts
             // before the window loads any history.
@@ -69,7 +71,15 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             readers.Add(stream.ReadAsync());
             var ended = Task.WhenAny([running, .. readers]);
             if (!ended.IsCompleted && !quit.IsCancellationRequested) opened(stream);
-            await ended.WaitAsync(quit).ConfigureAwait(false);
+            var finished = await ended.WaitAsync(quit).ConfigureAwait(false);
+            if (finished.IsCompletedSuccessfully && !quit.IsCancellationRequested)
+            {
+                var name = finished == serving ? Services.Hal : finished == configuring ? Services.Config
+                    : finished == running ? Services.Runtime : Services.Window;
+                throw new InvalidOperationException($"{name} stopped before quit");
+            }
+            // Closing callbacks can press the old window before the drain reports the loss.
+            stream.Restarting = running.Exception?.InnerException is RuntimeService.RestartRequired;
         }
         catch (OperationCanceledException) when (quit.IsCancellationRequested) { }
         finally

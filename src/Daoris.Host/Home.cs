@@ -45,8 +45,11 @@ public sealed class Home
         Directory.CreateDirectory(Folder);
         var path = IOPath.Combine(Folder, "host.lock");
         FileStream held;
-        try { held = new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read); }
-        catch (IOException failure) when (Holder(path) is { } pid)
+        // Windows can allow a diagnostic reader while excluding writers. Unix
+        // requests a shared lock for any sharing, so hold an exclusive one there.
+        var share = OperatingSystem.IsWindows() ? FileShare.Read : FileShare.None;
+        try { held = new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, share); }
+        catch (IOException failure) when (OperatingSystem.IsWindows() && Holder(path) is { } pid)
         {
             throw new IOException($"Another host holds this home (pid {pid}).", failure);
         }

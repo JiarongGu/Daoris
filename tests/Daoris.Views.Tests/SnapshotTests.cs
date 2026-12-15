@@ -111,7 +111,7 @@ public sealed class SnapshotTests
         {
             var file = Path.Combine(AppContext.BaseDirectory, "locales", $"{language}.json");
             var catalogue = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
-            Assert.All(keys, key => Assert.NotEmpty(catalogue[key]));
+            Assert.All(keys.Concat(["views.replaying", "views.restarting", "views.quitting"]), key => Assert.NotEmpty(catalogue[key]));
         }
     }
 }
