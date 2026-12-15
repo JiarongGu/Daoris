@@ -47,7 +47,7 @@ const referencesOf = (file: string) =>
 // it, whatever its row lists.
 export function violations(root: string, config: { units: Scope[]; testStub?: string; core?: string[]; system?: string }): string[] {
   const { units, testStub, core = [], system } = config;
-  const named = new Map(units.map((u) => [projectOf(u.paths[0]), u.id]));
+  const named = new Map(units.filter((u) => u.paths.length).map((u) => [projectOf(u.paths[0]), u.id]));
   const layer = [...named].find(([, id]) => id === system)?.[0];
   const found: string[] = [];
   for (const unit of units) {
@@ -56,7 +56,7 @@ export function violations(root: string, config: { units: Scope[]; testStub?: st
       found.push(`the ${unit.id} unit declares no references in tools/units.json: list the units it may reference, or "any" for one that composes the others`);
       continue;
     }
-    const mine = projectOf(unit.paths[0]);
+    const mine = unit.paths.length ? projectOf(unit.paths[0]) : undefined;
     const may = new Set(unit.references.flatMap((id) => [...named].filter(([, n]) => n === id).map(([p]) => p)));
     for (const [dir, isTest] of [...unit.paths.map((p) => [p, false] as const), ...unit.tests.map((p) => [p, true] as const)]) {
       for (const file of csprojs(root, dir)) {
