@@ -2,42 +2,70 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Runtime;
+using Json.Schema;
 using Xunit;
 
 namespace Daoris.Driver.Codex.Tests;
 
-// Synthetic rows from codex-cli 0.177.4, app-server generate-json-schema --experimental --out Schema.
-// Use the schema's discriminator for each named type and check its required fields on both sides.
+// Validate complete synthetic frames, including nested items, against the CLI version in Schema/VERSION.
 public abstract class Rows
 {
-    static JsonElement Schema(string name) => JsonElement.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Schema", name + ".json")));
-    static readonly JsonElement Notifications = Schema("ServerNotification"), Requests = Schema("ServerRequest"), Client = Schema("ClientRequest");
-
-    static string Method(JsonElement schema, string type, JsonElement data)
+    static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "Schema");
+    static readonly Dictionary<string, JsonSchema> Schemas = Directory.EnumerateFiles(Folder, "*.json", SearchOption.AllDirectories)
+        .ToDictionary(path => Path.GetFileNameWithoutExtension(path), path => JsonSchema.FromFile(path));
+    static void Check(string name, JsonElement data)
     {
-        var row = schema.GetProperty("oneOf").EnumerateArray().Select(x => x.GetProperty("properties"))
-            .Single(x => x.TryGetProperty("params", out var p) && p.TryGetProperty("$ref", out var r) && r.GetString() == "#/definitions/" + type);
-        if (schema.GetProperty("definitions").GetProperty(type).TryGetProperty("required", out var keys))
-            foreach (var key in keys.EnumerateArray()) Assert.True(data.TryGetProperty(key.GetString()!, out _), type + "." + key);
-        return row.GetProperty("method").GetProperty("enum")[0].GetString()!;
+        Assert.True(Schemas[name].Evaluate(data).IsValid, $"Invalid {name} row {data}");
     }
+
+    static readonly ILookup<string, string> Methods = new[] { "ServerNotification", "ServerRequest", "ClientRequest" }
+        .SelectMany(name => JsonElement.Parse(File.ReadAllText(Path.Combine(Folder, name + ".json"))).GetProperty("oneOf").EnumerateArray())
+        .Select(x => x.GetProperty("properties"))
+        .Where(x => x.TryGetProperty("params", out var p) && p.TryGetProperty("$ref", out _))
+        .ToLookup(x => x.GetProperty("params").GetProperty("$ref").GetString()!,
+            x => x.GetProperty("method").GetProperty("enum")[0].GetString()!);
 
     protected static string Event(string type, object fields, object? id = null)
     {
-        var data = JsonSerializer.SerializeToElement(fields);
-        var method = Method(id is null ? Notifications : Requests, type, data);
-        return id is null ? JsonSerializer.Serialize(new { method, @params = data }) : JsonSerializer.Serialize(new { id, method, @params = data });
+        var method = Methods["#/definitions/" + type].Single();
+        var frame = id is null ? JsonSerializer.SerializeToElement(new { method, @params = fields })
+            : JsonSerializer.SerializeToElement(new { id, method, @params = fields });
+        Check(id is null ? "ServerNotification" : "ServerRequest", frame);
+        return frame.GetRawText();
     }
 
     protected static JsonElement Request(Reading read, string type)
     {
         var line = JsonElement.Parse(read.Lines.Last());
-        var data = line.GetProperty("params");
-        Assert.Equal(Method(Client, type, data), line.GetProperty("method").GetString());
-        return data;
+        Assert.Equal(Methods["#/definitions/" + type].Single(), line.GetProperty("method").GetString());
+        Check("ClientRequest", line);
+        return line.GetProperty("params");
     }
 
-    protected static Reading Reply(Reading request, object result) => Codec.Read(request.State,
+    protected static JsonElement Answer(Reading read, string type)
+    {
+        var reply = JsonElement.Parse(Assert.Single(read.Lines));
+        Check(type, reply.GetProperty("result"));
+        return reply;
+    }
+
+    protected static Reading Reply(Reading request, object result)
+    {
+        var method = JsonElement.Parse(request.Lines.Last()).GetProperty("method").GetString();
+        Check(method switch
+        {
+            "initialize" => "InitializeResponse",
+            "config/read" => "ConfigReadResponse",
+            "thread/start" => "ThreadStartResponse",
+            "mcpServerStatus/list" => "ListMcpServerStatusResponse",
+            "account/rateLimits/read" => "GetAccountRateLimitsResponse",
+            "turn/start" => "TurnStartResponse",
+            _ => throw new InvalidOperationException(method)
+        }, JsonSerializer.SerializeToElement(result));
+        return RawReply(request, result);
+    }
+
+    protected static Reading RawReply(Reading request, object result) => Codec.Read(request.State,
         JsonSerializer.Serialize(new { id = JsonElement.Parse(request.Lines.Last()).GetProperty("id"), result }));
 
     protected static readonly RunStart Start = new("session", 4, new("codex", "requested", "high"), Harness.Full,
@@ -46,7 +74,6 @@ public abstract class Rows
         ImmutableSortedDictionary<string, string>.Empty.Add("codex_home", "/cast").Add("PATH", "given"));
     protected static readonly Launch Launching = Launch.For(Start, new Dictionary<string, string> { ["SystemRoot"] = "required", ["Path"] = "base" });
 
-    // InitializeResponse, ConfigReadResponse / ConfigLayerSource
     protected static Reading Initialized(Launch? launch = null) => Reply(Codec.Open(launch ?? Launching, "tree"),
         new { codexHome = "/cast", platformFamily = "windows", platformOs = "windows", userAgent = "codex" });
     protected static object Layer(object name, object? config = null, string? disabledReason = null) =>
@@ -66,7 +93,6 @@ public abstract class Rows
         granular = new { sandbox_approval = true, rules = true, request_permissions = false, mcp_elicitations = false, skill_approval = false }
     };
     protected const string threadId = "thread", turnId = "turn";
-    // ThreadStartResponse, ListMcpServerStatusResponse
     protected static Reading Thread(Reading start, string reviewer = "user", object? policy = null, string sandbox = "readOnly",
         params string[] sources) => Reply(start, new
     {
@@ -81,7 +107,7 @@ public abstract class Rows
     protected static Reading Open(string? level = "elevated", Launch? launch = null) =>
         Reply(Thread(Checked(level, launch)), new { data = Array.Empty<object>() });
 
-    // TurnStartResponse and TurnCompletedNotification. Turn summaries are deliberately populated.
+    // Turn summaries are deliberately populated.
     protected static object WireTurn(string status, object? error = null, string id = turnId) =>
         new { id, status, error, items = new[] { new { type = "agentMessage", id = "old", text = "already delivered" } } };
     protected static Reading Begin(Protocol? prior = null, int number = 7, string id = turnId) =>

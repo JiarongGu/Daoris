@@ -96,7 +96,7 @@ public sealed class StreamTests : Rows
     {
         var state = Begin().State;
         foreach (var raw in new[] { "{?", """{"method":"new","params":{}}""", """{"id":999,"result":{}}""",
-            Event("ItemStartedNotification", new { threadId, turnId, startedAtMs = 3, item = new { type = "unknown", id = "i" } }) })
+            """{"method":"item/started","params":{"threadId":"thread","turnId":"turn","startedAtMs":3,"item":{"type":"unknown","id":"i"}}}""" })
         {
             var bad = Codec.Read(state, raw);
             Assert.Equal(new Malformed(raw), Assert.Single(bad.Reports));

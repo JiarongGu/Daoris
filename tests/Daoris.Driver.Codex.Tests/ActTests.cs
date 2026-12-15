@@ -26,8 +26,7 @@ public sealed class ActTests : Rows
         Assert.Equal((ActClass.Door, "hand.back", "done", 4, 7), (act.Class, act.Door, act.Input, act.Act.Run, act.Act.Turn));
         Assert.Empty(call.Lines);
         var answered = Codec.Result(call.State, act.Act, outcome, "answer");
-        // DynamicToolCallResponse
-        var reply = JsonElement.Parse(Assert.Single(answered.Lines));
+        var reply = Answer(answered, "DynamicToolCallResponse");
         Assert.Equal(42, reply.GetProperty("id").GetInt32());
         var result = reply.GetProperty("result");
         Assert.Equal(outcome == ActEnd.Done, result.GetProperty("success").GetBoolean());
@@ -74,13 +73,12 @@ public sealed class ActTests : Rows
         new { threadId, turnId, itemId = "shell", approvalId = "callback", startedAtMs = 1, command = "list",
             additionalPermissions = escalation ? new { network = new { enabled = true } } : null }, id));
 
-    // CommandExecutionRequestApprovalResponse and FileChangeRequestApprovalResponse
-    static ActProposed Accepted(Reading read, object id, ActClass expected)
+    static ActProposed Accepted(Reading read, object id, ActClass expected, string type = "CommandExecutionRequestApprovalResponse")
     {
         var act = Assert.IsType<ActProposed>(Assert.Single(read.Reports));
         Assert.Equal(expected, act.Class);
         var expectedLine = JsonSerializer.SerializeToElement(new { id, result = new { decision = "accept" } });
-        Assert.True(JsonElement.DeepEquals(expectedLine, JsonElement.Parse(Assert.Single(read.Lines))));
+        Assert.True(JsonElement.DeepEquals(expectedLine, Answer(read, type)));
         return act;
     }
 
@@ -137,7 +135,7 @@ public sealed class ActTests : Rows
         var updated = Codec.Read(first.State, Event("FileChangePatchUpdatedNotification", new { threadId, turnId, itemId = "p", changes }));
         Assert.Empty(updated.Reports);
         var request = Event("FileChangeRequestApprovalParams", new { threadId, turnId, itemId = "p", startedAtMs = 2 }, 6);
-        Assert.Equal(JsonSerializer.Serialize(changes), Accepted(Codec.Read(updated.State, request), 6, ActClass.Write).Input);
+        Assert.Equal(JsonSerializer.Serialize(changes), Accepted(Codec.Read(updated.State, request), 6, ActClass.Write, "FileChangeRequestApprovalResponse").Input);
     }
 
     [Fact]
@@ -149,7 +147,7 @@ public sealed class ActTests : Rows
         Assert.Empty(started.Reports);
         var ask = Event("FileChangeRequestApprovalParams", new { threadId, turnId, itemId = "patch", startedAtMs = 2 }, 5);
         var allowed = Codec.Read(started.State, ask);
-        var write = Accepted(allowed, 5, ActClass.Write);
+        var write = Accepted(allowed, 5, ActClass.Write, "FileChangeRequestApprovalResponse");
         Assert.Contains("note", write.Input);
         var completed = Item(allowed.State, Patch("failed"));
         Assert.Equal(write.Act, Assert.IsType<ActDone>(Assert.Single(completed.Reports)).Act);

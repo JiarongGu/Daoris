@@ -16,9 +16,10 @@ Take Orca's [handshake](https://github.com/stablyai/orca/blob/94436098b37/src/ma
 and [handling of blocking requests](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/structured/prompts/codex-server-request-disposition.ts).
 Leave its prompt UI and guesses from error text out. The wire names here come from the
 toolchain's Codex CLI 0.177.4. Regenerate the fixtures from the repository root with
-`codex app-server generate-json-schema --experimental --out tests/Daoris.Driver.Codex.Tests/Schema`.
-[Rows](../../tests/Daoris.Driver.Codex.Tests/Rows.cs) looks up each method by its schema type
-and checks the required parameter names. These rows are synthetic. Live evidence waits for capture.
+`codex app-server generate-json-schema --experimental --out _fixtures/schema`. Copy only the
+schemas used by [Rows](../../tests/Daoris.Driver.Codex.Tests/Rows.cs) and record the CLI version
+in [Schema/VERSION](../../tests/Daoris.Driver.Codex.Tests/Schema/VERSION). The tests check
+synthetic requests, notifications and replies including their nested values. Live evidence waits for capture.
 
 ## The launch
 

@@ -1,0 +1,2 @@
+codex-cli 0.177.4
+codex app-server generate-json-schema --experimental --out _fixtures/schema

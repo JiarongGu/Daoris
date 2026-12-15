@@ -6,7 +6,6 @@ namespace Daoris.Driver.Codex.Tests;
 
 public sealed class UsageTests : Rows
 {
-    // ThreadTokenUsage / TokenUsageBreakdown
     static object Counts(long input, long cached, long output, long? total = null) => new
     {
         inputTokens = input, cachedInputTokens = cached, outputTokens = output, reasoningOutputTokens = 0, totalTokens = total ?? input + output
@@ -66,7 +65,6 @@ public sealed class UsageTests : Rows
         Assert.Equal(new TurnEnded(7, "overflow"), Assert.Single(end.Reports));
     }
 
-    // GetAccountRateLimitsResponse / RateLimitSnapshot / RateLimitWindow
     static object Window(int usedPercent, int? resetsAt, int windowDurationMins) => new { usedPercent, resetsAt, windowDurationMins };
     static DateTimeOffset At(int n) => DateTimeOffset.FromUnixTimeSeconds(n);
 

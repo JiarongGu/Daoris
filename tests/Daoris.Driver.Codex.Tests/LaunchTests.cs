@@ -130,8 +130,8 @@ public sealed class LaunchTests : Rows
     public void A_missing_or_ill_typed_home_check_ends_the_open_instead_of_waiting_for_another_reply()
     {
         Broken(Config(new { windows = "unexpected" }));
-        Broken(Config(new { }, Layer(new { type = "project" })));
-        Broken(Reply(Thread(Checked()), new { }));
+        Broken(RawReply(Initialized(), new { config = new { }, origins = new { }, layers = new[] { Layer(new { type = "project" }) } }));
+        Broken(RawReply(Thread(Checked()), new { }));
     }
 
     [Fact]
