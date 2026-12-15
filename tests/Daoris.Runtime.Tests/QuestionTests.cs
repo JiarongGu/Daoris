@@ -555,6 +555,20 @@ public sealed class QuestionTests
     }
 
     [Theory]
+    [InlineData(Direct)]
+    [InlineData(Role)]
+    public async Task Withdrawing_stop_restores_approval_and_continues_the_question_in_the_same_life(string kind)
+    {
+        await using var rig = await Rig.Open(ResumeApproval, null, builder, reviewer);
+        var target = kind == Direct ? await Reviewer(rig, subscribe: false) : (await Reviewing(rig)).Target;
+        if (kind == Direct) await BeforeEntry(rig, target);
+        await using var again = await rig.Restart(quit: true);
+        await ResumeAfterWithdrawal(again, target);
+        await again.Ran(target, kind == Direct ? 2 : 3);
+        Assert.Equal(kind == Direct ? Entry.Question : Entry.Continue, reviewer.Turns.Last().Input.Kind);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task A_stop_withdraws_a_resume_waiting_for_approval_and_shutdown_preserves_the_take(bool shutdown)

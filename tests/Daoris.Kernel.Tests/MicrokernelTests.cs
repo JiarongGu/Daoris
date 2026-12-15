@@ -144,6 +144,25 @@ public sealed class MicrokernelTests : IDisposable
     }
 
     [Fact]
+    public async Task AtOpen_separates_held_direct_requests_by_their_reading()
+    {
+        long first, second, left, right;
+        await using (var kernel = Open(store))
+        {
+            var (_, a, b) = await Callers(kernel);
+            (first, second) = (a.Consumer, b.Consumer);
+            await a.SendAdmittedAsync(Act(second) with { Key = "right" });
+            await b.SendAdmittedAsync(Act(first) with { Key = "left" });
+            left = (await Next(a)).Message.Seq;
+            right = (await Next(b)).Message.Seq;
+        }
+        await using var again = Open(store);
+        var handle = again.Attach(again.Members[0]);
+        Assert.Equal([left], handle.AtOpen(new(null, first)).Held);
+        Assert.Equal([right], handle.AtOpen(new(null, second)).Held);
+    }
+
+    [Fact]
     public async Task Rejoining_a_direct_request_changes_the_maker_only_at_commit_and_the_reply_and_attachment_follow_it()
     {
         Message request;

@@ -135,6 +135,20 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public async Task An_exit_signalling_before_the_deadline_lets_the_original_end_release_the_place()
+    {
+        var place = new CountingPlace { ExitsPending = true };
+        using var until = new CancellationTokenSource(Bound);
+        var ending = new Group(place, Origin, clock).DisposeAsync().AsTask();
+        await clock.UntilWaiting(clock.Now.AddMilliseconds(1), until.Token);
+        Assert.False(place.Released);
+        place.ExitsPending = false;
+        clock.Now = clock.NextDue!.Value;
+        await ending.WaitAsync(until.Token);
+        Assert.True(place.Released);
+    }
+
+    [Fact]
     public async Task A_retry_waits_out_a_timed_out_kill_then_checks_again()
     {
         using var until = new CancellationTokenSource(Bound);
