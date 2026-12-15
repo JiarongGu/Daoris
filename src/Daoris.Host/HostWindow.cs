@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Threading.Channels;
+using Daoris.Runtime;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Views;
@@ -13,6 +15,8 @@ public sealed class HostWindow
     readonly Handle window;
     readonly WindowAsks asks;
     readonly ViewService views;
+    readonly TimeProvider clock;
+    readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
     readonly Lock gate = new();
     internal volatile bool Restarting;
@@ -21,12 +25,15 @@ public sealed class HostWindow
 
     OpenRequest place;
 
-    HostWindow(Handle window, WindowAsks asks, ViewService views, OpenRequest place, CancellationToken closing)
+    HostWindow(Handle window, WindowAsks asks, ViewService views, OpenRequest place, CancellationToken closing,
+        TimeProvider clock, TimeSpan lease)
     {
         this.window = window;
         this.asks = asks;
         this.views = views;
         this.place = place;
+        this.clock = clock;
+        this.lease = lease;
         Closing = closing;
         Initial = SnapshotAsync();
     }
@@ -35,7 +42,7 @@ public sealed class HostWindow
         Func<long, Answer?> ending, OpenRequest place, CancellationToken closing)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock).ConfigureAwait(false);
-        return new HostWindow(window, asks, new ViewService(ending), place, closing);
+        return new HostWindow(window, asks, new ViewService(ending), place, closing, clock, lease);
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -43,6 +50,32 @@ public sealed class HostWindow
 
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
+
+    // The choice labels belong to the page. Only the recorded act and the offered
+    // scope names cross the bridge, never a take, a handle or a caller-supplied verb.
+    sealed record Choices(string Kind, string Subject, string[] Doors, Dictionary<string, string> Always);
+
+    public static Permission Describe(WindowAsk card)
+    {
+        var message = card.Message.Message;
+        var asked = JsonSerializer.Deserialize<Choices>(message.Body, Messages.Json)!;
+        return new(card.Message.Seq, card.Version, asked.Kind, asked.Subject, asked.Doors, [.. asked.Always.Keys], message.Deadline);
+    }
+
+    /// <summary>Read the runtime's current model window only on disclosure. A trim
+    /// can change it without changing any of the person's conversation entries.</summary>
+    public async Task<ContextReply> ContextAsync(ContextRequest request)
+    {
+        var answer = await CallAsync(new Message(RuntimeService.Context, request.Session)
+        {
+            Request = true, Deadline = clock.GetUtcNow() + lease,
+        }).ConfigureAwait(false);
+        if (answer.Reply?.Message is { Kind: RuntimeService.ContextShown } reply)
+            return JsonSerializer.Deserialize<ContextReply>(reply.Body, Messages.Json)!;
+        return new([], [], 0, null, Closing.IsCancellationRequested
+            ? new(new($"views.{ClosingAction}"))
+            : new(new("views.refused"), answer.Reply?.Message.Text ?? answer.Reason));
+    }
 
     /// <summary>Listen for cards immediately. The first complete snapshot follows replay.</summary>
     public Task<SnapshotMsg> Initial { get; }

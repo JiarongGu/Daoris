@@ -180,6 +180,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         var id = await StartSession(window);
         await Written(TurnRan);
         Assert.Equal(1, programs.Alive);
+        var context = await window.ContextAsync(new(id)).WaitAsync(bound.Token);
+        Assert.Contains(context.Entries, entry => entry.Source == Runtime.Entry.Brief && entry.Text == "build");
         await Quit();
         Assert.Equal("the window is quitting", (await window.CallAsync(Request(Stop, id)).WaitAsync(bound.Token)).Reason);
         Assert.Equal("views.quitting", window.Open(new("home")).Refusal?.Words.Key);
@@ -296,6 +298,10 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.False(again.Initial.IsCompleted);
         Assert.Equal("views.replaying", again.Open(new("home")).Refusal?.Words.Key);
         var card = await again.Asks.ReadAsync(bound.Token);
+        var permission = HostWindow.Describe(card);
+        Assert.Equal(["resume"], permission.Doors);
+        Assert.Equal(card.Message.Message.Deadline, permission.Deadline);
+        Assert.Equal(card.Version, permission.Version);
         Assert.NotEqual(old.Version, card.Version);
         Assert.Equal(Verdict.Denied, (await again.AnswerAsync(old, "once").WaitAsync(bound.Token)).Verdict);
         Assert.Equal(Verdict.Admitted, (await again.AnswerAsync(card, "once").WaitAsync(bound.Token)).Verdict);
