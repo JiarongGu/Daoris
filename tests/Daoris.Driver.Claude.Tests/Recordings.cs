@@ -9,6 +9,7 @@ static partial class Recordings
     const string Query = "claude-agent-sdk-python@fbab8c5abe4a _internal/query.py";
     const string Sdk = "@anthropic-ai/claude-agent-sdk@0.3.346 sdk.d.ts";
     const string Inferred = "inferred from note 42";
+    public const string Mark = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
     public static Recording Tape(params Line[] lines) => new("2.1.346", lines);
     public static Line In(string wire, string source = Inferred) => new(Side.In, wire, source);
     public static Line Out(string wire, string source = Inferred) => new(Side.Out, wire, source);
@@ -39,7 +40,8 @@ static partial class Recordings
     public static Recording Contract(DriverContract.Scene scene, ActClass? act)
     {
         if (scene == DriverContract.Scene.Cancel) return Tape(Initialize);
-        if (scene is DriverContract.Scene.RefusedMark or DriverContract.Scene.Restricted) return Tape();
+        if (scene == DriverContract.Scene.RefusedMark) return Tape(Initialize, Out("{?"), Exit(1));
+        if (scene == DriverContract.Scene.Restricted) return Tape();
         Line[] open = [Initialize, .. McpInitialize, Ready, User(), .. Initialized, List, act == ActClass.Door ? Doors : Empty];
         if (scene == DriverContract.Scene.Broken) return Tape([.. open, Init(), Ran, Out("{?"), Exit(17)]);
         if (scene == DriverContract.Scene.Interrupt)

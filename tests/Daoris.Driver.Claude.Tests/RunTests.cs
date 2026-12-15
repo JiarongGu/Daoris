@@ -21,9 +21,9 @@ public sealed class ClaudeContract : DriverContract, IDisposable
 
     protected override Trial Arrange(Scene scene, ActClass? act)
     {
-        replay = new Replay(Contract(scene, act));
+        replay = new Replay(Contract(scene, act)) { Transcript = $"/account/projects/-work/{Mark}.jsonl" };
         return new(RunTests.CreateDriver(new()), replay, () => replay.Offered, () => replay.Effects, () => replay.Refusal,
-            () => replay.Starts.Count, replay.Launched, replay.Live);
+            () => replay.Starts.Count, replay.Launched, replay.Live, Mark);
     }
 }
 
@@ -32,7 +32,6 @@ public sealed class RunTests : IRunSink
     readonly FakeClock clock = new();
     internal static IDriver CreateDriver(FakeClock clock) => new ClaudeDriver("/account", [new("requested", 200_000)], clock);
     IDriver Driver => CreateDriver(clock);
-    const string Mark = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
     static readonly RunStart Start = new("s", 4, new("claude", "requested", "high"), Harness.Full,
         ImmutableSortedDictionary<string, RunDoor>.Empty, [], "", null, "/work",
         ImmutableSortedDictionary<string, string>.Empty.Add("SHELL", "given").Add("CLAUDE_CODE_DISABLE_CRON", "0")

@@ -11,7 +11,7 @@ public abstract class DriverContract : IRunSink
     public const string HandBackResult = "built, and the checks pass";
     public enum Scene { Acts, Interrupt, Broken, RefusedMark, Restricted, Cancel }
     protected sealed record Trial(IDriver Driver, IMachine Machine, Func<IEnumerable<string>> Doors, Func<IEnumerable<ActId>> Happened,
-        Func<string?> Refusal, Func<int> Launches, Task Launched, Func<bool> Live);
+        Func<string?> Refusal, Func<int> Launches, Task Launched, Func<bool> Live, string RefusedMark = "missing");
     protected abstract Trial Arrange(Scene scene, ActClass? act);
 
     readonly Channel<Report> reports = Channel.CreateUnbounded<Report>();
@@ -40,7 +40,7 @@ public abstract class DriverContract : IRunSink
         var doors = ImmutableSortedDictionary<string, RunDoor>.Empty;
         if (of == ActClass.Door) doors = doors.Add(Session.HandBack, RunDoor.Of(Session.HandBack, new(RuntimeService.HandBack, DoorIs.Tool, Cell.Allow)));
         var start = new RunStart("s", 1, new Cast(card.Provider, card.Models[0].Name), restricted ? Harness.Restricted : Harness.Full, doors,
-            [], card.Seeding == Seeding.Plain ? "" : null, refuse ? "missing" : null, "/work", ImmutableSortedDictionary<string, string>.Empty);
+            [], card.Seeding == Seeding.Plain ? "" : null, refuse ? trial.RefusedMark : null, "/work", ImmutableSortedDictionary<string, string>.Empty);
         using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var call = trial.Driver.Open(start, this, trial.Machine, opening.Token);
         if (scene == Scene.Cancel)
@@ -81,8 +81,11 @@ public abstract class DriverContract : IRunSink
             finally { await run.DisposeAsync().AsTask().WaitAsync(ct); }
             if (scene != Scene.Broken) await Next<Report.RunEnded>();
         }
-        Assert.Equal(refuse ? 0 : 1, trial.Launches());
-        if (!refuse && scene != Scene.Cancel) Assert.Equal(doors.Keys, trial.Doors());
+        if (!refuse)
+        {
+            Assert.Equal(1, trial.Launches());
+            if (scene != Scene.Cancel) Assert.Equal(doors.Keys, trial.Doors());
+        }
         Assert.False(trial.Live());
         Assert.False(reports.Reader.TryRead(out _));
     }

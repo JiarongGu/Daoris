@@ -179,8 +179,10 @@ A cold open sends the whole window. `Ready.Seeded` confirms it. At work turn end
 extend coverage through the entries the run received. Coverage stops at a gap such as a late
 door result or a cut-off. A cut cannot confirm delivery of its door results. A warm open
 requires mark support, the same provider, account, model and effort, and an exact covered
-prefix. It sends the suffix. Refusing a mark before any report gets one cold opening under
-the same number. Rewriting the window or provider compaction retires the mark.
+prefix. It sends the suffix. A driver may have to launch to discover a refused mark.
+When it throws `MarkRefusedException`, it has ended anything it launched, no run remains
+and it has reported nothing. The runtime opens cold once under the same number.
+Rewriting the window or provider compaction retires the mark.
 
 ### Compaction
 
