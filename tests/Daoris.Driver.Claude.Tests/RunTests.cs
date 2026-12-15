@@ -237,29 +237,16 @@ public sealed class RunTests : IRunSink
             Assert.Equal(due, clock.NextDue);
             if (outcome == "cancelled") stop.Cancel();
             else clock.Now = due;
-            if (outcome == "outstanding")
-            {
-                var bound = due.AddSeconds(6);
-                await clock.UntilWaiting(bound, ct);
-                clock.Now = bound;
-            }
-            else release.SetResult();
-            if (machine.IgnoreKill)
-            {
-                await AdvanceGrace(); // Kill request.
-                await AdvanceGrace(); // Exit after kill.
-            }
-            if (outcome == "ended")
+            if (outcome != "outstanding") release.SetResult();
+            if (machine.IgnoreKill) await AdvanceGrace();
+            if (outcome == "cancelled")
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening.WaitAsync(ct));
+            else
             {
                 var timeout = await Assert.ThrowsAsync<TimeoutException>(() => opening.WaitAsync(ct));
                 Assert.Equal("opening timed out", timeout.Message);
             }
-            else
-            {
-                var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => opening.WaitAsync(ct));
-                Assert.Contains("not confirmed", failure.Message);
-            }
-            if (outcome != "outstanding") Assert.True(disposed.Task.IsCompleted);
+            if (outcome == "outstanding") Assert.False(disposed.Task.IsCompleted);
         }
         finally
         {
@@ -437,7 +424,7 @@ public sealed class RunTests : IRunSink
     [InlineData("refusal")]
     [InlineData("timeout")]
     [InlineData("cancelled")]
-    public async Task An_unconfirmed_kill_reports_a_timeout_or_fails_the_refusal_or_cancellation(string cause)
+    public async Task A_missing_exit_code_preserves_the_timeout_refusal_or_cancellation(string cause)
     {
         var id = JsonElement.Parse(Initialize.Wire).GetProperty("request_id").GetString();
         var failed = Out($$$"""{"type":"control_response","response":{"request_id":"{{{id}}}","subtype":"error","error":"no history"}}""");
@@ -465,7 +452,8 @@ public sealed class RunTests : IRunSink
             Assert.Equal("opening timed out", end.Reason);
             Assert.Null(end.Exit);
         }
-        else await Assert.ThrowsAsync<InvalidOperationException>(() => opening.WaitAsync(ct));
+        else if (cause == "cancelled") await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening.WaitAsync(ct));
+        else await Assert.ThrowsAsync<MarkRefusedException>(() => opening.WaitAsync(ct));
         Assert.Contains("kill " + machine.Tree, machine.Stops);
         Assert.False(reports.Reader.TryRead(out _));
     }

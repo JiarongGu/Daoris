@@ -12,8 +12,6 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     readonly List<Report> early = [];
     static readonly TimeSpan OpeningTimeout = TimeSpan.FromMinutes(1);
     const string TimedOut = "opening timed out";
-    static InvalidOperationException Unconfirmed(string reason, Exception? cause = null) =>
-        new($"{reason} and the tree's exit was not confirmed", cause);
 
     long openingStarted;
     bool ready, cancelled, refused;
@@ -50,58 +48,48 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         {
             throw new TimeoutException(TimedOut);
         }
-        var started = new TaskCompletionSource<CallResult<ProgramStarted>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var cancel = token.Register(() => started.TrySetCanceled(token));
-        // Hal can renew a taken start. Race ownership of its reply, so even an uncooperative
-        // launch cannot hold the caller or leave a successful late tree without an owner.
+        // A late successful reply still owns streams. The life already owns the group.
         var launching = Task.Run(async () =>
         {
-            CallResult<ProgramStarted> result;
-            try
-            {
-                token.ThrowIfCancellationRequested();
-                if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
-                result = await machine.StartAsync(plan.Program, plan.Arguments, plan.Folder, plan.Environment, token).ConfigureAwait(false);
-            }
-            catch (Exception e) { started.TrySetException(e); return true; }
-            if (token.IsCancellationRequested) started.TrySetCanceled(token);
-            if (started.TrySetResult(result) || result.Value is not { } late) return true;
-            return await End(late).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
+            return await machine.StartAsync(plan.Program, plan.Arguments, plan.Folder, plan.Environment, token).ConfigureAwait(false);
         });
         ProgramStarted program;
-        try { program = Value(await started.Task.ConfigureAwait(false)); }
-        catch (OperationCanceledException) when (RunMachine.Cancelled(machine, token))
+        try { program = Value(await launching.WaitAsync(token).ConfigureAwait(false)); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            // Allow for withdrawal, kill and exit. Beyond that bound the worker still owns any late tree.
-            bool ended;
-            try { ended = await launching.WaitAsync(3 * Grace, clock).ConfigureAwait(false); }
-            catch (TimeoutException) { ended = false; }
-            var cancelled = RunMachine.Cancelled(machine, ct);
-            if (!ended) throw Unconfirmed(cancelled ? "opening cancelled" : TimedOut);
-            if (cancelled) throw;
+            _ = ReleaseLate();
+            if (ct.IsCancellationRequested) throw;
             throw new TimeoutException(TimedOut);
         }
         StreamRun run;
         try
         {
+            ct.ThrowIfCancellationRequested();
             if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
             run = plan.Create(program);
             run.openingStarted = since;
             run.Initialize();
         }
-        catch (Exception error)
+        catch
         {
-            if (!await End(program).ConfigureAwait(false)) throw Unconfirmed(error.Message, error);
+            await End(program).ConfigureAwait(false);
             throw;
         }
         return await run.Open(ct, deadline.Token).ConfigureAwait(false);
 
-        async Task<bool> End(ProgramStarted program)
+        async Task ReleaseLate()
+        {
+            await ((Task)launching).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (launching.IsCompletedSuccessfully && launching.Result.Value is { } late) await End(late).ConfigureAwait(false);
+        }
+
+        async Task End(ProgramStarted program)
         {
             try
             {
                 await Bounded(clock, token => machine.KillAsync(program.Tree, token)).ConfigureAwait(false);
-                return await Bounded(clock, token => machine.EndedAsync(program.Tree, token)).ConfigureAwait(false);
             }
             finally { program.Streams?.Dispose(); }
         }

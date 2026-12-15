@@ -195,7 +195,7 @@ protocol, including the interrupt, and translates replies under the run's lock.
 
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
 pid and carries a `ProgramStreams` attachment. If the run cannot be built, the driver asks Hal
-to kill the tree, waits for its exit under a bound and releases any attachment before failing.
+to kill the tree under a bound and releases any attachment before failing.
 The run splits Output and Error on LF before decoding each line as UTF-8. During routing, bad UTF-8 on stdout
 becomes one `Malformed` with the line's bytes in hexadecimal (`0x…`). Reading continues so
 the runtime can decide what to do. Losing stderr only ends diagnostics on that stream.
@@ -203,10 +203,8 @@ Calls and reads change the protocol under one lock. One writer sends their queue
 to Input in order, with LF and no BOM. One minute on the driver's clock covers mark validation,
 environment and transcript reads, Hal's start and the opening handshake together.
 On timeout or cancellation withdraw an outstanding start.
-If it still returns a tree, use the same bounded kill, exit check and release as a failed construction.
-Allow six seconds in all for the outstanding reply, kill and exit. Report an unconfirmed
-exit if the reply is still outstanding or the exit check fails. The starter still owns cleanup
-of a tree returned later.
+If it still returns a tree, the starter makes the same bounded kill and releases the attachment.
+The [life](47-run-settlement.md#3-one-settlement-input) owns the group even while the reply is outstanding.
 
 An accepted interrupt ends a turn and keeps the run. On disposal interrupt work still going on,
 except when capture closes on a rejected limit. Disposal, EOF,
@@ -217,7 +215,7 @@ step, including the final drain. Release the attachment once. Give Hal's tree na
 writing stdin ends the run with its reason. The run reports one end with the reason, the exit
 when known and the last 16 lines of stdout and stderr together. The same lock decides readiness,
 timeout and cancellation. Cancellation that wins before `Ready` sends nothing to the sink.
-If the tree's exit remains unknown, `Open` fails with that reason. Once `Ready` wins, `Open`
+Once `Ready` wins, `Open`
 hands over the run and the sink gets one `RunEnded` even if opening was cancelled.
 Before readiness the run holds reports for delivery after `Ready`. If it dies first, the
 last lines go on `RunEnded`. Once close begins, `StreamRun.Route` stops decoding. Drained lines
@@ -305,12 +303,11 @@ A warm launch that loses stdout before the `initialize` reply or receives an ini
 can also refuse the mark, without reporting a death or spending a retry. If stdin breaks first, stop
 taking calls and give stdout two seconds to deliver buffered reports, including a possible `Ready`.
 At EOF or the bound, report any unasked acts and settle the loss. A warm opening can refuse
-the mark only for a loss detected before `Ready` and before close begins. Wait for Hal to
-confirm the tree's exit before throwing `MarkRefusedException`. If the exit remains unknown
-after the kill and final wait, fail the opening. Only a refusal permits the
-[runtime's cold reopening](41-runtime.md#context).
-An initialize timeout gives `RunEnded`. Without a confirmed exit the
-[runtime rules out a retry](41-runtime.md#failures) even for a continuing session.
+the mark only for a loss detected before `Ready` and before close begins. Throw
+`MarkRefusedException` after the bounded close. Only a refusal permits the
+[runtime's cold reopening](41-runtime.md#context), after Hal proves the group empty.
+An initialize timeout gives `RunEnded`. The [retry policy](41-runtime.md#failures)
+applies even when the tree's exit code is missing.
 A successful `--resume <uuid>` gets just the suffix.
 Advance coverage on `Ran` from provider output confirming the turn input and any seed sent with it.
 The first capture confirms delivery of the combined frame. Recall of the seed and the warm path

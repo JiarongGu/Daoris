@@ -107,19 +107,14 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     [InlineData("eof")]
     [InlineData("sandbox")]
     [InlineData("unconfirmed")]
-    public async Task Refusal_after_launch_requires_a_confirmed_exit_and_reports_nothing(string failure)
+    public async Task Refusal_after_launch_reports_nothing_even_without_an_exit_code(string failure)
     {
         var warm = await Marked();
         server.LoseExit = failure == "unconfirmed";
         server.MissingRollout = failure is "missing" or "unconfirmed";
         if (failure == "eof") server.Exit = 17;
         if (failure == "sandbox") server.Sandbox = "disabled";
-        if (server.LoseExit)
-        {
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Launch(warm));
-            Assert.Contains("not confirmed", error.Message);
-        }
-        else await Assert.ThrowsAsync<MarkRefusedException>(() => Launch(warm));
+        await Assert.ThrowsAsync<MarkRefusedException>(() => Launch(warm));
         Assert.Equal(2, server.Launches);
         Assert.Equal(failure == "sandbox" ? 0 : 1, server.Resumes);
         Assert.False(reports.Reader.TryRead(out _));

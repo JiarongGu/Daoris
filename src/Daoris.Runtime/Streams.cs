@@ -64,17 +64,14 @@ public abstract partial class StreamRun
                 if (!cancelled && !refused) sink.Report(new Report.RunEnded(reason, exit, [.. tail]));
             }
         }
-        if (!refused && !cancelled) return;
-        // These openings report no RunEnded. Their caller can immediately try another run.
-        if (!Runtime.Machine.Reopenable(exit)) throw Unconfirmed(refused ? $"could not resume ({reason})" : reason);
         if (refused) throw new MarkRefusedException();
     }
 
-    static async Task<bool> Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
+    static async Task Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
     {
         using var bound = new CancellationTokenSource(Grace, clock);
-        try { await wait(bound.Token).WaitAsync(bound.Token).ConfigureAwait(false); return true; }
-        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException or HalFault) { return false; }
+        try { await wait(bound.Token).WaitAsync(bound.Token).ConfigureAwait(false); }
+        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException or HalFault) { }
     }
 
     async Task WriteLines(Task output, CancellationToken ct)

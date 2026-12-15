@@ -187,9 +187,8 @@ settings. Only the current mark shape is read (D2). Older builds over a purged s
 A resume error (including a missing rollout), end of stream during resume or a resume reply
 with a different thread, working folder, policy or instruction sources also refuses the mark
 under [note 41's exit and reopening rules](41-runtime.md#context).
-After launch the driver must confirm the tree's exit before refusing the mark. An unconfirmed
-exit fails the opening. A refusal reports nothing and lets the runtime open cold once under
-the same run number. Only the runtime can reseed because the driver has just the suffix.
+A refusal reports nothing. Once Hal proves the launch over, the runtime can open cold
+once under the same run number, even without an exit code. Only the runtime can reseed because the driver has just the suffix.
 
 CLI 0.177.4 caps the automatic compaction threshold at 90% of the window and cannot disable
 it. A completed `contextCompaction` gives `ProviderCompacted`, retiring the mark. Accept the
@@ -239,7 +238,7 @@ driver only when Codex becomes its second user.
 4. The card now offers resume. The shared contract checks local refusal. The fake app-server
    recalls a thread with its original doors and replays usage. The session tests stop and
    restart, then check the suffix on a warm turn and the full window after a changed door
-   offer or missing rollout. EOF during resume also requires exit confirmation.
+   offer or missing rollout. EOF during resume follows the same group settlement rule.
    [The cross-driver limit test](../../tests/Daoris.Driver.Cross.Tests/LimitTests.cs) replays
    a recorded rejection, moves to Codex through `cast.next` and carries Codex's progress
    back to Claude. The runtime restarts while both accounts are spent. One replacement
