@@ -106,6 +106,8 @@
   "status.yielded": "Finished",
   "status.interrupted": "Interrupted",
   "status.limited": "Limit reached",
+  "status.limit": "Usage limit",
+  "status.closed by the runtime": "Closed by the runtime",
   "status.providerFailed": "Provider failed",
   "status.cut": "Cut short",
   "status.pending": "Pending",

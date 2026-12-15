@@ -64,6 +64,16 @@ test("the browser frame callback receives no store as its window", async () => {
 
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
+  test(lang + " the gallery shows all three groups, limit resets, the attempt and unknown effects", async () => {
+    const { fixture } = await vite.ssrLoadModule("/src/gallery/rows.ts");
+    const store = fixture("evidence", (f: () => void) => f());
+    await store.open({ place: id });
+    const transcript = await render(store, lang);
+    assert.match(transcript, zh ? /需要你处理.*进行中.*更早的会话/s : /Needs you.*Active.*Earlier/s);
+    assert.match(transcript, zh ? /第 1 次尝试.*效果未知.*等待重试/s : /Attempt 1.*Effect unknown.*Waiting to retry/s);
+    assert.doesNotMatch(transcript, /views\.|status\.|undefined/);
+  });
+
   test(lang + " Home shows live permissions, then the latest recorded choices and a grouped session", async () => {
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("sessions", "list")] } }), f => f(), context);
     await store.open({ place: "home" });

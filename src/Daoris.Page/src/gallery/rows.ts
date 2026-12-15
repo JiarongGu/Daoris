@@ -16,10 +16,17 @@ function session(session: string, brief: string, latest: string, section: Sessio
   });
 }
 
-export function fixture(state: string) {
+export function fixture(state: string, frame: (paint: () => void) => void = requestAnimationFrame) {
   const exiting = state === "exit";
+  const evidence = state === "evidence";
   const active = session("7", "Check the planting calendar", "The autumn dates have moved.", "active", exiting ? "Stopping" : "Working");
   if (exiting) active.wait = wait;
+  const next = "2026-12-01T13:00:00Z";
+  if (evidence) {
+    active.wait = { key: "views.reset" };
+    active.until = next;
+    active.evidence.waiting = { session: "7", reason: "limit", next, until: next, attempt: 1, probe: false };
+  }
   const sessions = state === "empty" ? [] : [active,
     session("4", "整理花园笔记", "Should I include the greenhouse?", "needsYou", "WaitingOnPerson"),
     session("2", "Irrigation log", "Recorded the new readings.", "earlier", "Done"),
@@ -35,27 +42,43 @@ export function fixture(state: string) {
   });
   const store = new Store(async ({ place, tail }): Promise<OpenReply> => {
     if (!status.ready) return { status, refusal: { words: { key: "views.replaying" } } };
-    const transcript = place === "home" ? [] : [
+    const selected = sessions.find(s => s.id === place);
+    const session = selected?.evidence.request?.session ?? "";
+    const transcript = !selected ? [] : [
       ...(!tail ? [row("earlier", "earlier", { words: { key: "views.earlier", args: { number: "1" } } })]
         : [entry("instructions", "Read the garden log first.", 1)]),
-      entry("brief", sessions.find(s => s.id === place)!.text!, 2),
+      entry("brief", selected.text!, 2),
+      row("attempt", "attempt", { words: { key: "views.attempt", args: { number: "1" } }, evidence: {
+        seq: 3, attempt: { session, consumer: 4, role: "reviewer", attempt: 1, serves: false, place: { names: [] } },
+        resolved, profileHash: "e8c101", givenHash: "c615d7" } }),
       row("run", "run", { words: { key: "views.run", args: { number: "1" } }, state: "open",
-        wait: exiting ? wait : undefined, evidence: { seq: 4, opening: { session: "7", run: 1, provider: "Orchard",
+        wait: exiting ? wait : undefined, evidence: { seq: 4, opening: { session, run: 1, provider: "Orchard",
           cast: resolved, how: "cold", seeding: "plain", sent: [], window: [], pinned: true, seeded: true, fill: 127, limit: 8192 } } }),
       row("turn", "turn", { words: { key: "views.turn", args: { number: "1" } }, state: "running",
         evidence: { seq: 5, requested: resolved, ran: { ...resolved, model: "Summer" }, usage: { input: 213, output: 87 } } }),
       entry("thought", "Compare both sides of the equinox.", 3),
-      row("act", "act", { state: "Done", evidence: { seq: 7, intent: { session: "7", class: "read", caught: "seen",
+      row("act", "act", { state: evidence ? "cutoff" : "Done", detail: evidence ? { key: "views.unknown" } : undefined,
+        evidence: { seq: 7, intent: { session, class: "read", caught: "seen",
         act: { id: "check", run: 1, turn: 1 }, input: "calendar.txt" }, entry: { n: 4, kind: "result", text: "March 21", pinned: false } } }),
-      entry("text", sessions.find(s => s.id === place)!.latest!, 5),
+      entry("text", selected.latest!, 5),
       { ...entry("message", "Check the notes for March too.", 6), state: "taken" },
       state === "stream" ? row("stream", "stream", { text: "I found the first frost date in…" }) :
         entry("partial", "The two dates differ by", 7),
+      ...(evidence ? [row("limit", "limit", { words: { key: "views.limit.waiting" }, wait: active.wait, until: next,
+        evidence: { seq: 10, waiting: active.evidence.waiting } })] : []),
     ];
+    if (selected && state === "history") {
+      const history = Array.from({ length: 82 }, (_, n) => entry("text", `Observation ${n + 1} · March log`, n + 8));
+      transcript.shift();
+      transcript.push(...history);
+      const omitted = transcript.length - (tail ?? 50);
+      if (omitted > 0) transcript.splice(0, omitted, row("earlier", "earlier",
+        { words: { key: "views.earlier", args: { number: String(omitted) } } }));
+    }
     const rows = [row("sessions", "list", { children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: transcript.map(r => r.id) })];
     return { status, snapshot: { place, seq: 1, rows } };
-  }, requestAnimationFrame, async () => ({
+  }, frame, async () => ({
     fill: 127, limit: 8192, waiting: [], entries: [{ n: 2, source: "brief", text: active.text!, size: 17 }],
   }));
   return store;

@@ -18,9 +18,11 @@ export function Evidence({ row }: { row: Row }) {
   );
   if (e.requested || e.turn || e.attempt) facts.push([ui("requested"), cast(e.requested ?? e.attempt?.asked)]);
   if (e.launches) facts.push([ui("launch"), e.launches.join("\n")]);
-  if (o) facts.push([ui("run"), o.run], [ui("views.run", { number: String(o.run) }), status(o.how)],
-    [ui("agent"), cast(o.cast)], [ui("pinned"), o.pinned && o.cast.account], [ui("fill"), `${o.fill} / ${o.limit}`]);
-  if (e.exit) facts.push([ui("exit"), [status(e.exit.cause), status(e.exit.reason), e.exit.exit, ...e.exit.lastLines ?? []].join(" · ")]);
+  if (o) facts.push([ui("views.run", { number: String(o.run) }), status(o.how)],
+    [ui("agent"), cast(o.cast)], [ui("pinned"), o.pinned && (o.cast.account ?? ui("views.unreported"))],
+    [ui("fill"), `${e.fill?.live.tokens ?? o.fill} / ${e.fill?.live.window ?? o.limit}`]);
+  if (e.exit) facts.push([ui("exit"), [status(e.exit.cause), status(e.exit.reason), e.exit.exit, ...e.exit.lastLines ?? []]
+    .filter(value => value != null).join(" · ")]);
   if (e.turn || e.ran) {
     const missing = ui("views.unreported");
     facts.push([ui("actual"), [e.ran?.provider, e.ran?.account, e.ran?.model ?? missing, e.ran?.effort ?? missing].filter(Boolean).join(" · ")],
@@ -37,7 +39,7 @@ export function Evidence({ row }: { row: Row }) {
     facts.push([ui("account"), account], [ui("state"), [quota.window, quota.status, quota.utilization, quota.overage].filter(x => x != null).join(" · ")],
       [ui("reset"), quota.resets && instant(quota.resets)]);
   }
-  if (e.hit || w) facts.push([ui("account"), e.hit?.account ?? w?.account], [ui("reason"), w?.reason],
+  if (e.hit || w) facts.push([ui("account"), e.hit?.account ?? w?.account], [ui("reason"), w && status(w.reason)],
     [ui("reset"), e.hit?.resets ? instant(e.hit.resets) : w?.until && instant(w.until)], [ui("next"), w && instant(w.next)]);
   if (move) facts.push([ui("from"), cast(move.from)], [ui("to"), cast(move.to)], [ui("policy"), status(move.why)]);
   if (e.policy) facts.push([ui("policy"), e.policy.onLimit.map(status).join(" → ")]);

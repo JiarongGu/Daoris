@@ -45,6 +45,11 @@ async function draw(id: string, theme: string, lang: string) {
   root.render(<Window store={store} />);
   await document.fonts.ready;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  if (id === "evidence") {
+    for (const details of document.querySelectorAll<HTMLDetailsElement>(".session-head details, [data-row=act] details"))
+      details.open = true;
+    await new Promise(done => requestAnimationFrame(done));
+  }
 }
 
 const theme = query.get("theme"), lang = query.get("lang");
