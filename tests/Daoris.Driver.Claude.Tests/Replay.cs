@@ -45,6 +45,7 @@ sealed class Replay : Machine
     public string[] Offered { get; private set; } = [];
     public string? Refusal { get; private set; }
     public string? Transcript { get; init; }
+    public Action? CheckingTranscript { get; init; }
     public bool InputClosed { get; init; }
     public bool Stubborn { get; init; }
     public bool IgnoreKill { get; init; }
@@ -85,8 +86,11 @@ sealed class Replay : Machine
         return LiveTree;
     }
 
-    public override Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
-        Task.FromResult(new CallResult<FileEntry>(null, Value: path == Transcript ? new(false, 10, default) : null));
+    public override Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct)
+    {
+        CheckingTranscript?.Invoke();
+        return Task.FromResult(new CallResult<FileEntry>(null, Value: path == Transcript ? new(false, 10, default) : null));
+    }
 
     public override async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct)

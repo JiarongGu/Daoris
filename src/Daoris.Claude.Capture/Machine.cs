@@ -28,7 +28,7 @@ class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
         return contents;
     }
 
-    public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
+    public virtual Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
         Task.FromResult(new CallResult<IReadOnlyDictionary<string, string>>(null, Value: processes.RequiredEnvironment));
 
     public virtual Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,

@@ -25,20 +25,20 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
 
     public Card Describe() => card;
 
-    public async Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        if (start.Mark != null && !Guid.TryParseExact(start.Mark, "D", out _)) throw new MarkRefusedException();
-        var required = await machine.EnvironmentAsync(ct).ConfigureAwait(false);
-        var launch = Launch.For(start, accountHome, StreamRun.Value(required));
-        if (start.Mark != null)
+    public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) =>
+        StreamRun.StartAsync(machine, clock, async token =>
         {
-            var stat = await machine.StatAsync(launch.Transcript, ct).ConfigureAwait(false);
-            if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
-            if (stat.Value is not { Folder: false }) throw new MarkRefusedException();
-        }
-        var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
-        return await StreamRun.StartAsync(machine, clock, launch.Program, launch.Arguments, launch.Folder, launch.Environment,
-            program => new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock, Capture), ct).ConfigureAwait(false);
-    }
+            if (start.Mark != null && !Guid.TryParseExact(start.Mark, "D", out _)) throw new MarkRefusedException();
+            var required = await machine.EnvironmentAsync(token).ConfigureAwait(false);
+            var launch = Launch.For(start, accountHome, StreamRun.Value(required));
+            if (start.Mark != null)
+            {
+                var stat = await machine.StatAsync(launch.Transcript, token).ConfigureAwait(false);
+                if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
+                if (stat.Value is not { Folder: false }) throw new MarkRefusedException();
+            }
+            var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
+            return new(launch.Program, launch.Arguments, launch.Folder, launch.Environment,
+                program => new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock, Capture));
+        }, ct);
 }

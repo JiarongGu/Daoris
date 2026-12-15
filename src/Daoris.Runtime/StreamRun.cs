@@ -31,13 +31,22 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     public static T Value<T>(CallResult<T> result) where T : class => result.Fault is { } fault
         ? throw new HalFault(fault, result.Reason) : result.Value ?? throw new InvalidOperationException("missing Hal reply");
 
-    public static async Task<IRun> StartAsync(IMachine machine, TimeProvider clock, string name, IReadOnlyList<string> args,
-        string folder, IReadOnlyDictionary<string, string> env, Func<ProgramStarted, StreamRun> create, CancellationToken ct)
+    public sealed record Prepared(string Program, IReadOnlyList<string> Arguments, string Folder,
+        IReadOnlyDictionary<string, string> Environment, Func<ProgramStarted, StreamRun> Create);
+
+    public static async Task<IRun> StartAsync(IMachine machine, TimeProvider clock, Func<CancellationToken, Task<Prepared>> prepare,
+        CancellationToken ct)
     {
         var since = clock.GetTimestamp();
         using var deadline = new CancellationTokenSource(OpeningTimeout, clock);
         using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         var token = opening.Token;
+        Prepared plan;
+        try { plan = await Task.Run(() => prepare(token), token).WaitAsync(token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException(TimedOut);
+        }
         var started = new TaskCompletionSource<CallResult<ProgramStarted>>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cancel = token.Register(() => started.TrySetCanceled(token));
         // Hal can renew a taken start. Race ownership of its reply, so even an uncooperative
@@ -48,7 +57,8 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
             try
             {
                 token.ThrowIfCancellationRequested();
-                result = await machine.StartAsync(name, args, folder, env, token).ConfigureAwait(false);
+                if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
+                result = await machine.StartAsync(plan.Program, plan.Arguments, plan.Folder, plan.Environment, token).ConfigureAwait(false);
             }
             catch (Exception e) { started.TrySetException(e); return true; }
             if (token.IsCancellationRequested) started.TrySetCanceled(token);
@@ -70,7 +80,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         try
         {
             if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
-            run = create(program);
+            run = plan.Create(program);
             run.openingStarted = since;
             run.Initialize();
         }

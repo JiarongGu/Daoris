@@ -216,6 +216,16 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_opening_deadline_cancels_environment_preparation_before_launch()
+    {
+        CancellationToken environment = default;
+        server.Preparing = token => { environment = token; clock.Now = clock.Now.AddMinutes(1); };
+        await Assert.ThrowsAsync<TimeoutException>(() => Launch());
+        Assert.True(environment.IsCancellationRequested);
+        Assert.Equal(0, server.Launches);
+    }
+
+    [Fact]
     public async Task A_rules_read_cannot_outlive_the_opening_deadline()
     {
         var reading = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);

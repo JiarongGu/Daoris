@@ -29,6 +29,7 @@ sealed partial class Server : Rows
     public bool Silent { get; set; }
     public bool RejectHome { get; set; }
     public Func<CancellationToken, Task>? Reading { get; set; }
+    public Action<CancellationToken>? Preparing { get; set; }
     public int? Exit { get; set; }
     public string TurnId = turnId;
     ExceptionDispatchInfo? failure;
@@ -45,6 +46,12 @@ sealed partial class Server : Rows
 
     sealed class StandIn(Server server, MemoryFiles files, FakeProcesses processes) : Claude.Machine(files, processes)
     {
+        public override Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct)
+        {
+            server.Preparing?.Invoke(ct);
+            return base.EnvironmentAsync(ct);
+        }
+
         public override Task<int> EndedAsync(string name, CancellationToken ct) =>
             server.LoseExit ? Task.FromCanceled<int>(new(true)) : base.EndedAsync(name, ct);
 

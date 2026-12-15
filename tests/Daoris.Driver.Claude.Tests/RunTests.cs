@@ -271,6 +271,19 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public async Task A_transcript_check_that_spends_the_opening_budget_cannot_launch()
+    {
+        var time = new ManualClock();
+        await using var machine = new Replay(Tape())
+        {
+            Transcript = $"/account/projects/-work/{Mark}.jsonl",
+            CheckingTranscript = () => time.Advance(TimeSpan.FromMinutes(1))
+        };
+        await Assert.ThrowsAsync<TimeoutException>(() => CreateDriver(time).Open(Start with { Mark = Mark }, this, machine, ct).WaitAsync(ct));
+        Assert.Empty(machine.Starts);
+    }
+
+    [Fact]
     public async Task An_overdue_start_never_initializes_even_before_the_timer_fires()
     {
         var time = new ManualClock();

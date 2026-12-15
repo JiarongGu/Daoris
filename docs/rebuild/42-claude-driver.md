@@ -200,8 +200,9 @@ The run splits Output and Error on LF before decoding each line as UTF-8. During
 becomes one `Malformed` with the line's bytes in hexadecimal (`0x…`). Reading continues so
 the runtime can decide what to do. Losing stderr only ends diagnostics on that stream.
 Calls and reads change the protocol under one lock. One writer sends their queued lines
-to Input in order, with LF and no BOM. One minute on the driver's clock covers Hal's start
-and the opening handshake together. On timeout or cancellation withdraw an outstanding start.
+to Input in order, with LF and no BOM. One minute on the driver's clock covers mark validation,
+environment and transcript reads, Hal's start and the opening handshake together.
+On timeout or cancellation withdraw an outstanding start.
 If it still returns a tree, use the same bounded kill, exit check and release as a failed construction.
 On timeout allow six seconds in all for the outstanding reply, kill and exit. Report an unconfirmed
 exit if the reply is still outstanding or the exit check fails. The starter still owns cleanup

@@ -9,12 +9,12 @@ public sealed class CodexDriver(ImmutableArray<Model> models, TimeProvider clock
 
     public Card Describe() => card;
 
-    public async Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        var required = await machine.EnvironmentAsync(ct).ConfigureAwait(false);
-        var launch = Launch.For(start, StreamRun.Value(required));
-        return await StreamRun.StartAsync(machine, clock, launch.Program, launch.Arguments, launch.Folder, launch.Environment,
-            program => new CodexRun(launch, sink, machine, program, clock), ct).ConfigureAwait(false);
-    }
+    public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) =>
+        StreamRun.StartAsync(machine, clock, async token =>
+        {
+            var required = await machine.EnvironmentAsync(token).ConfigureAwait(false);
+            var launch = Launch.For(start, StreamRun.Value(required));
+            return new(launch.Program, launch.Arguments, launch.Folder, launch.Environment,
+                program => new CodexRun(launch, sink, machine, program, clock));
+        }, ct);
 }
