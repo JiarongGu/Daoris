@@ -46,7 +46,9 @@ The record is the only session database.
 
 [`ViewService.Watch`](../../src/Daoris.Views/ViewService.cs) goes to the sole reader.
 `Ready` gives the caught-up position. Before then an open would show a partial list and is refused.
-Each session has one list row and a transcript in order of first appearance. The list shows
+Each session has one list row and a transcript in order of first appearance. Completed text
+takes the first fragment's place and time even if a message arrived in between. The list
+previews the latest entry, skipping shortened copies a trim adds to the model window. It shows
 an opening while the run is resident. Parking clears it there and leaves the opening and
 close together on the run row. A helper start
 changes the parent's act and adds the child in the same step. The attempt uses the
@@ -54,6 +56,11 @@ changes the parent's act and adds the child in the same step. The attempt uses t
 `IStore.Ending`. A helper opened by its parent has no separate hashes. Expanding context uses
 `SessionContext.Of` on the folded session. A trim changes this answer and leaves earlier entries
 in the transcript.
+
+After each fact the fold's waiting and offered inputs read *queued* and *offered*.
+Delivery changes an input to *taken*. A returned offer reads *queued* again and keeps the
+turn it was offered to. An input dropped before delivery loses its queue mark. Later
+compaction leaves those receipts intact.
 
 `Open(place, tail)` returns shell, list and current page together. The tail defaults to 50
 transcript rows. *Earlier* gives the omitted count and a new open can request a longer tail.

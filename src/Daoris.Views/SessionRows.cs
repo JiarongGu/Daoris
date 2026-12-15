@@ -65,7 +65,7 @@ sealed class SessionRows
         Header = Header with
         {
             Version = read.Pos, At = at, Detail = new($"views.state.{session.State}"),
-            Latest = session.Entries.LastOrDefault()?.Text,
+            Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
             State = session.State.ToString(),
             Wait = session.ExitWait ? new("views.exit") : wait is not null ? Waiting(wait) : null,
             Until = session.ExitWait ? null : wait?.Next,
@@ -78,27 +78,22 @@ sealed class SessionRows
             },
         };
 
-        void EntryRow(Entry entry, string? state = null, Evidence? source = null)
+        void EntryRow(Entry entry, Evidence? source = null)
         {
-            var row = Item("entry", $"{entry.N}", new($"views.entry.{entry.Kind}"));
-            Put(row with
+            var row = Item("entry", $"{entry.N}", new($"views.entry.{entry.Kind}")) with
             {
-                Text = entry.Text, State = state ?? (session.Waiting.Contains(entry.N) ? "queued" : null),
-                Evidence = (source ?? evidence) with { Entry = entry },
-            });
-        }
-        void Delivery(int n, string state)
-        {
-            var row = Item("entry", $"{n}");
-            if (rows.ContainsKey(row.Id)) Put(row with { State = state });
+                Text = entry.Text, Evidence = (source ?? evidence) with { Entry = entry },
+            };
+            if (stream is not null && session.Fragments.IsEmpty)
+            {
+                order[order.LastIndexOf(stream)] = row.Id;
+                rows[row.Id] = row with { Since = rows[stream].Since };
+                rows.Remove(stream);
+                stream = null;
+            }
+            else Put(row);
         }
 
-        if (stream is not null && session.Fragments.IsEmpty)
-        {
-            order.Remove(stream);
-            rows.Remove(stream);
-            stream = null;
-        }
         switch (fact)
         {
             case F.Requested { Parent: { } parent } start when parent.Session == session.Id:
@@ -138,7 +133,6 @@ sealed class SessionRows
                     State = "running", Detail = Unreported(null),
                     Evidence = evidence with { Turn = turn, Requested = session.Runs[^1].Cast },
                 });
-                if (before!.Waiting.Contains(turn.Input)) Delivery(turn.Input, "taken");
                 break;
             case F.TurnRan observed:
                 var ran = Turn(observed.Turn);
@@ -161,13 +155,7 @@ sealed class SessionRows
                 Put(rows.TryGetValue(stream, out var previous) ? Touch(previous) : fragment);
                 break;
             case F.Entered e:
-                EntryRow(e.Entry, e.Turn is null ? null : "offered", evidence with { OfferedTo = e.Turn, Work = e.Work });
-                break;
-            case F.Taken taken:
-                Delivery(taken.Entry, "taken");
-                break;
-            case F.Deferred deferred:
-                Delivery(deferred.Entry, "deferred");
+                EntryRow(e.Entry, evidence with { OfferedTo = e.Turn, Work = e.Work });
                 break;
             case F.ActIntended intent:
                 Put(Act(intent.Act) with { State = "pending", Evidence = evidence with { Intent = intent, IntentSeq = seq } });
@@ -194,7 +182,7 @@ sealed class SessionRows
                 Put(asked with { Evidence = asked.Evidence with { Sent = sent } });
                 break;
             case F.Answered answer:
-                EntryRow(answer.Input, source: evidence with { Answer = answer, Question = answer.Question });
+                EntryRow(answer.Input, evidence with { Answer = answer, Question = answer.Question });
                 break;
             case F.AccountUsed reading:
                 Put(Limit("reading") with { Evidence = evidence with { Reading = reading } });
@@ -226,9 +214,24 @@ sealed class SessionRows
                 break;
         }
 
-        // Cuts and closes can return several outstanding offers with no individual deferred facts.
-        if (before is not null && fact is F.TurnEnded or F.RunClosed)
-            foreach (var n in before.Offered.Except(session.Offered)) Delivery(n, "deferred");
+        if (stream is not null && session.Fragments.IsEmpty)
+        {
+            order.Remove(stream);
+            rows.Remove(stream);
+            stream = null;
+        }
+
+        // Only inputs pending on either side can change delivery. A trim can rewrite
+        // Delivered later, but it cannot undo the original receipt.
+        if (before is null || before.Waiting == session.Waiting && before.Offered == session.Offered) return;
+        var queued = session.Waiting.ToHashSet();
+        var offered = session.Offered.ToHashSet();
+        foreach (var n in before.Waiting.Concat(before.Offered).Union(queued).Union(offered))
+        {
+            var state = queued.Contains(n) ? "queued" : offered.Contains(n) ? "offered" : session.Delivered.Contains(n) ? "taken" : null;
+            var row = rows[$"{id}/entry/{n}"];
+            if (row.State != state) Put(Touch(row) with { State = state });
+        }
     }
 
     static Words? Unreported(Report.Ran? ran) => ran is { Model: not null, Effort: not null } ? null : new("views.unreported");

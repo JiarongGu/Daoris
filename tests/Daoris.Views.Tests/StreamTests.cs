@@ -102,7 +102,35 @@ public sealed class StreamTests : IAsyncLifetime
         Assert.Null(cold.Evidence.Opening);
         var transcript = views.Open(new("session/s")).Rows;
         Assert.Single(transcript, r => r.Evidence.Opening?.Run == 1);
-        Assert.Equal(["taken", "deferred"], transcript.Where(r => r.Evidence.OfferedTo == 1).Select(r => r.State));
+        Assert.Equal(["taken", "queued"], transcript.Where(r => r.Evidence.OfferedTo == 1).Select(r => r.State));
+    }
+
+    [Theory]
+    [InlineData(Entry.Continue, SessionState.Stopped)]
+    [InlineData(Entry.Reset, SessionState.Stopped)]
+    [InlineData(Entry.Question, SessionState.WaitingOnPerson)]
+    public async Task Dropping_an_undelivered_input_clears_only_its_queue_mark(string kind, SessionState state)
+    {
+        await OpenDuringReplay(new Entered("s", new(2, kind, "pending")));
+        var queued = views.Paint()!.Upsert.Single(r => r.Text == "pending");
+        Assert.Equal("queued", queued.State);
+        var change = await Change(new Became("s", state));
+        Assert.Null(Assert.Single(change.Upsert, r => r.Id == queued.Id).State);
+        Assert.Equal(["queued", null], views.Open(new("session/s")).Rows.Where(r => r.Kind == "entry").Select(r => r.State));
+    }
+
+    [Fact]
+    public async Task Completed_text_keeps_its_place_ahead_of_an_intervening_message()
+    {
+        await OpenDuringReplay(new Streamed("s", "draft"));
+        var stream = views.Paint()!.Upsert.Single(r => r.Kind == "stream");
+        clock.Now = clock.Now.AddSeconds(1);
+        var message = await Change(new Entered("s", new(2, Entry.Message, "also")));
+        var done = await Change(new Entered("s", new(3, Entry.Said, "finished")));
+        var text = done.Upsert.Single(r => r.Text == "finished");
+        var order = message.Upsert.Single(r => r.Kind == "page").Children;
+        Assert.Equal(order.Select(id => id == stream.Id ? text.Id : id), done.Upsert.Single(r => r.Kind == "page").Children);
+        Assert.Equal(stream.Since, text.Since);
     }
 
     [Fact]

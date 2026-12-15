@@ -37,6 +37,7 @@ public sealed class SnapshotTests
             new Entered("a", new(3, Entry.Thought, "thinking")),
             new Entered("a", new(4, Entry.Message, "next"), 1), new Deferred("a", 4),
             new Trimmed("a", 1, 1, "thoughts", new(90, 0, 80, null), [new(3, 3)]),
+            new Trimmed("a", 1, 1, "heads", new(90, 0, 80, null), [new(2, 2, 5)], Head: 3),
             new Requested("b", "reviewer", new(), "review", null),
         ];
         foreach (var fact in facts) await runtime.SendAdmittedAsync(fact.ToMessage()).WaitAsync(Patience.Token);
@@ -58,7 +59,8 @@ public sealed class SnapshotTests
         Assert.Equal((ask, "actual", "high", 20L), (turn.Requested, turn.Ran!.Model, turn.Ran.Effort, turn.Usage!.Output));
         Assert.Equal(("input", "kept"), (Only("act").Evidence.Intent!.Input, Only("act").Evidence.Entry!.Kept));
         Assert.Empty(Only("act").Acts);
-        Assert.Equal("deferred", rows.Single(r => r.Text == "next").State);
+        Assert.Equal("next", rows.Single(r => r.Id == "session/a").Latest);
+        Assert.Equal("queued", rows.Single(r => r.Text == "next").State);
         Assert.Contains(rows, r => r.Text == "thinking");
         Assert.DoesNotContain("thinking", views.Context("a"));
         var shortPage = views.Open(new("session/a", 2));
