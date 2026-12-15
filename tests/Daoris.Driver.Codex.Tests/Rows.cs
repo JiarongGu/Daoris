@@ -94,13 +94,13 @@ public abstract class Rows
     };
     protected const string threadId = "thread", turnId = "turn";
     protected static Reading Thread(Reading start, string reviewer = "user", object? policy = null, string sandbox = "readOnly",
-        params string[] sources) => Reply(start, new
+        string cwd = "/work", string threadCwd = "/work", params string[] sources) => Reply(start, new
     {
-        model = "actual", reasoningEffort = "medium", modelProvider = "provider", cwd = "/work", approvalPolicy = policy ?? Policy,
+        model = "actual", reasoningEffort = "medium", modelProvider = "provider", cwd, approvalPolicy = policy ?? Policy,
         approvalsReviewer = reviewer, sandbox = new { type = sandbox }, instructionSources = sources,
         thread = new
         {
-            id = threadId, sessionId = "s", cliVersion = "0.177.4", createdAt = 1, updatedAt = 2, cwd = "/work", ephemeral = false,
+            id = threadId, sessionId = "s", cliVersion = "0.177.4", createdAt = 1, updatedAt = 2, cwd = threadCwd, ephemeral = false,
             modelProvider = "provider", preview = "", projectId = (string?)null, source = "appServer", status = new { type = "idle" }, turns = Array.Empty<object>()
         }
     });

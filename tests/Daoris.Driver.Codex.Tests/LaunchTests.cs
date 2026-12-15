@@ -86,6 +86,15 @@ public sealed class LaunchTests : Rows
     }
 
     [Fact]
+    public void The_thread_must_use_the_folder_whose_rules_were_checked()
+    {
+        var start = Checked();
+        Broken(Thread(start, cwd: "/other"));
+        Broken(Thread(start, threadCwd: "/other"));
+        Request(Thread(start, cwd: "/WORK/"), "ListMcpServerStatusParams");
+    }
+
+    [Fact]
     public void Behaviour_in_config_or_sources_or_a_weaker_thread_policy_refuses_opening()
     {
         Broken(Config(new { developer_instructions = "change" }));

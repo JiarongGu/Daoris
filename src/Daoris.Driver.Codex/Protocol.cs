@@ -16,6 +16,7 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal Stage Stage { get; init; }
     internal ImmutableArray<string> RuleFolders { get; init; } = [];
     internal string? Sandbox { get; init; }
+    internal bool Windows { get; init; }
     internal string? Thread { get; init; }
     internal string? Model { get; init; }
     internal string? Effort { get; init; }

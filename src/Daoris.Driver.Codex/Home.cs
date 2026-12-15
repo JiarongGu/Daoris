@@ -10,6 +10,10 @@ internal static class Home
 {
     internal static string PathKey(string path) => path.Replace('\\', '/').TrimEnd('/');
 
+    internal static bool SameFolder(string actual, string expected, bool windows) => windows
+        ? StringComparer.OrdinalIgnoreCase.Equals(PathKey(actual), PathKey(expected))
+        : actual.TrimEnd('/') == expected.TrimEnd('/');
+
     internal static (string Level, ImmutableArray<string> Folders) Inspect(Launch launch, JsonElement reply)
     {
         var config = reply.GetProperty("config");

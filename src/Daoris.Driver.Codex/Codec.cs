@@ -127,15 +127,20 @@ public sealed partial class Codec
         switch (id)
         {
             case "initialize" when state.Stage == Stage.Initialize:
-                if (!StringComparer.OrdinalIgnoreCase.Equals(Home.PathKey(result.Name("codexHome")), Home.PathKey(launch.Environment["CODEX_HOME"])))
+                var windows = result.Name("platformOs") == "windows";
+                if (!Home.SameFolder(result.Name("codexHome"), launch.Environment["CODEX_HOME"], windows))
                     throw new Broken("unexpected account home");
-                return new(state with { Stage = Stage.Config }, [],
+                return new(state with { Stage = Stage.Config, Windows = windows }, [],
                     ["""{"method":"initialized"}""", Call("config/read", new { includeLayers = true, cwd = launch.Folder })]);
             case "config/read" when state.Stage == Stage.Config:
                 var (level, folders) = Home.Inspect(launch, result);
                 return new(state with { Stage = Stage.Rules, Sandbox = level, RuleFolders = folders }, [], []) { RuleFolders = folders };
             case "thread/start" when state.Stage == Stage.Thread:
-                var thread = result.GetProperty("thread").Name("id");
+                var started = result.GetProperty("thread");
+                if (!Home.SameFolder(result.Name("cwd"), launch.Folder, state.Windows)
+                    || !Home.SameFolder(started.Name("cwd"), launch.Folder, state.Windows))
+                    throw new Broken("unexpected working directory");
+                var thread = started.Name("id");
                 if (state.Thread != null && state.Thread != thread) throw new Broken("foreign thread");
                 Policy(result, "sandbox");
                 if (result.GetProperty("instructionSources").GetArrayLength() != 0) throw new Broken("unexpected instructions");
