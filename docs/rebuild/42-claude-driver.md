@@ -189,6 +189,10 @@ on Windows. The existing start attachment carries both directions of the convers
 driver needs to know how to frame the lines.
 
 ### The process
+Claude and Codex share [StreamRun](../../src/Daoris.Runtime/StreamRun.cs) and its
+[stream loops](../../src/Daoris.Runtime/Streams.cs). Each driver supplies the lines for its
+protocol, including the interrupt, and translates replies under the run's lock.
+
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and
 pid and carries a `ProgramStreams` attachment. If the run cannot be built, the driver asks Hal
 to kill the tree, waits for its exit under a bound and releases any attachment before failing.
@@ -209,7 +213,7 @@ when known and the last 16 lines of stdout and stderr together. The same lock de
 timeout and cancellation. Cancellation that wins before `Ready` reports nothing. Once `Ready`
 wins, `Open` hands over the run and the sink gets one `RunEnded` even if opening was cancelled.
 Before readiness the run holds reports for delivery after `Ready`. If it dies first, the
-last lines go on `RunEnded`. Once close begins, `Streams.Route` stops decoding. Drained lines
+last lines go on `RunEnded`. Once close begins, `StreamRun.Route` stops decoding. Drained lines
 still reach the capture hook and diagnostic tail. They produce no new codec reports.
 
 The runtime routes `proc.ended@1` to the starter's `RunMachine` even during shutdown.

@@ -30,7 +30,7 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
         ct.ThrowIfCancellationRequested();
         if (start.Mark != null && !Guid.TryParseExact(start.Mark, "D", out _)) throw new MarkRefusedException();
         var required = await machine.EnvironmentAsync(ct).ConfigureAwait(false);
-        var launch = Launch.For(start, accountHome, Value(required));
+        var launch = Launch.For(start, accountHome, StreamRun.Value(required));
         if (start.Mark != null)
         {
             var stat = await machine.StatAsync(launch.Transcript, ct).ConfigureAwait(false);
@@ -38,22 +38,7 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
             if (stat.Value is not { Folder: false }) throw new MarkRefusedException();
         }
         var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
-        var program = Value(await machine.StartAsync(launch.Program, launch.Arguments, launch.Folder, launch.Environment, ct).ConfigureAwait(false));
-        ClaudeRun run;
-        try { run = new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock, Capture); }
-        catch
-        {
-            try
-            {
-                await ClaudeRun.Bounded(clock, token => machine.KillAsync(program.Tree, token)).ConfigureAwait(false);
-                await ClaudeRun.Bounded(clock, token => machine.EndedAsync(program.Tree, token)).ConfigureAwait(false);
-            }
-            finally { program.Streams?.Dispose(); }
-            throw;
-        }
-        return await run.Open(ct).ConfigureAwait(false);
+        return await StreamRun.StartAsync(machine, clock, launch.Program, launch.Arguments, launch.Folder, launch.Environment,
+            program => new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock, Capture), ct).ConfigureAwait(false);
     }
-
-    static T Value<T>(CallResult<T> result) where T : class => result.Fault is { } fault
-        ? throw new HalFault(fault, result.Reason) : result.Value ?? throw new InvalidOperationException("missing Hal reply");
 }

@@ -2,14 +2,12 @@ using System.Buffers;
 using System.Text;
 using System.Threading.Channels;
 using Daoris.Hal.Protocol;
-using Daoris.Runtime;
 
-namespace Daoris.Driver.Claude;
+namespace Daoris.Runtime;
 
-sealed partial class ClaudeRun
+public abstract partial class StreamRun
 {
     static readonly TimeSpan Grace = TimeSpan.FromSeconds(2);
-    readonly ProgramStreams streams = program.Streams ?? throw new InvalidOperationException("the program has no streams");
     readonly Channel<string> input = Channel.CreateUnbounded<string>();
     readonly Queue<string> tail = [];
     readonly TaskCompletionSource<string> closing = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -17,15 +15,18 @@ sealed partial class ClaudeRun
     Task lifetime = Task.CompletedTask;
 
     bool Closing => closing.Task.IsCompleted;
-    void Send(string line) => input.Writer.TryWrite(line);
+    protected void Send(string line) => input.Writer.TryWrite(line);
 
-    void Close(string reason)
+    protected void Close(string reason)
     {
-        if (closing.TrySetResult(reason)) input.Writer.TryComplete();
+        lock (gate)
+            if (closing.TrySetResult(reason)) input.Writer.TryComplete();
     }
 
     async Task Serve()
     {
+        using var stopping = new CancellationTokenSource();
+        Stopping = stopping.Token;
         using var reading = new CancellationTokenSource();
         var errors = ReadLines(streams.Error, false, reading.Token);
         var output = ReadLines(streams.Output, true, reading.Token);
@@ -34,15 +35,16 @@ sealed partial class ClaudeRun
         int? exit = null;
         try
         {
+            stopping.Cancel();
             await Bounded(clock, _ => writes).ConfigureAwait(false);
             streams.Input.Dispose();
-            await Bounded(clock, ct => machine.StopAsync(program.Tree, ct)).ConfigureAwait(false);
+            await Bounded(clock, ct => machine.StopAsync(Tree, ct)).ConfigureAwait(false);
             using var waiting = new CancellationTokenSource();
-            var ended = machine.EndedAsync(program.Tree, waiting.Token);
+            var ended = machine.EndedAsync(Tree, waiting.Token);
             await Bounded(clock, _ => ended).ConfigureAwait(false);
             if (!ended.IsCompletedSuccessfully)
             {
-                await Bounded(clock, ct => machine.KillAsync(program.Tree, ct)).ConfigureAwait(false);
+                await Bounded(clock, ct => machine.KillAsync(Tree, ct)).ConfigureAwait(false);
                 await Bounded(clock, _ => ended).ConfigureAwait(false);
             }
             if (ended.IsCompletedSuccessfully) exit = await ended.ConfigureAwait(false);
@@ -60,12 +62,12 @@ sealed partial class ClaudeRun
         }
         if (refused)
         {
-            if (exit is null) throw new InvalidOperationException($"Claude could not resume ({reason}) and its tree's exit was not confirmed");
+            if (exit is null) throw new InvalidOperationException($"could not resume ({reason}) and the tree's exit was not confirmed");
             throw new MarkRefusedException();
         }
     }
 
-    internal static async Task Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
+    static async Task Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
     {
         using var bound = new CancellationTokenSource(Grace, clock);
         try { await wait(bound.Token).WaitAsync(bound.Token).ConfigureAwait(false); }
@@ -78,7 +80,7 @@ sealed partial class ClaudeRun
         {
             await foreach (var line in input.Reader.ReadAllAsync(ct).ConfigureAwait(false))
             {
-                if (capture != null) lock (gate) capture.Sending(line);
+                lock (gate) Sending(line);
                 await streams.Input.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct).ConfigureAwait(false);
                 await streams.Input.FlushAsync(ct).ConfigureAwait(false);
             }
@@ -99,7 +101,7 @@ sealed partial class ClaudeRun
     void Route(string? line, string? loss = null)
     {
         if (Closing) return;
-        try { Read(line, loss); }
+        try { Read(line, writeFailure ?? loss ?? "end of stream"); }
         catch (Exception e) { Close(e.Message); }
     }
 
@@ -113,7 +115,7 @@ sealed partial class ClaudeRun
         catch (DecoderFallbackException) { line = "0x" + Convert.ToHexString(bytes); }
         lock (gate)
         {
-            capture?.Received(line, stdout);
+            Received(line, stdout);
             if (tail.Count == 16) tail.Dequeue();
             tail.Enqueue(line);
             if (stdout) Route(line);

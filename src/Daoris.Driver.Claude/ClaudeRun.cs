@@ -4,41 +4,24 @@ using static Daoris.Runtime.Report;
 
 namespace Daoris.Driver.Claude;
 
-sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
-    ProgramStarted program, TimeProvider clock, ICapture? capture) : IRun
+sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
+    ProgramStarted program, TimeProvider clock, ICapture? capture) : StreamRun(sink, machine, program, clock)
 {
-    readonly Lock gate = new();
-    readonly TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    readonly List<Report> early = [];
     Protocol state = initial;
-    bool ready, interrupted, cancelled, refused;
+    bool interrupted;
 
-    public async Task<IRun> Open(CancellationToken ct)
+    protected override void Sending(string line) => capture?.Sending(line);
+    protected override void Received(string line, bool stdout) => capture?.Received(line, stdout);
+
+    protected override void Initialize()
     {
         capture?.Close = Close;
         var id = Guid.NewGuid().ToString();
         state = state with { Awaiting = state.Awaiting.Add(id, new Control.Initialize()) };
         Send(Codec.Initialize(id));
-        using var cancellation = ct.Register(() => AbortOpening(true));
-        using var deadline = clock.CreateTimer(_ => AbortOpening(false), null, TimeSpan.FromMinutes(1), Timeout.InfiniteTimeSpan);
-        lifetime = Serve();
-        var first = await Task.WhenAny(opened.Task, lifetime).ConfigureAwait(false);
-        await first.ConfigureAwait(false);
-        if (cancelled) throw new OperationCanceledException(ct);
-        return this;
     }
 
-    void AbortOpening(bool cancel)
-    {
-        lock (gate)
-        {
-            if (ready || Closing) return;
-            cancelled = cancel;
-            Close(cancel ? "cancelled" : "initialize timed out");
-        }
-    }
-
-    public Task Turn(int turn, Entry input, CancellationToken ct) => Call(ct, () =>
+    protected override void Turn(int turn, Entry input)
     {
         if (state.Turn != null) throw new InvalidOperationException("a turn is already open");
         var uuid = Guid.NewGuid().ToString();
@@ -46,46 +29,31 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         interrupted = false;
         Send(Codec.User(state.SessionId, uuid, string.IsNullOrEmpty(seed) ? input.Text : seed + "\n\n" + input.Text));
         seed = null;
-    });
+    }
 
-    public Task Say(int turn, Entry message, CancellationToken ct) => Call(ct, () => sink.Report(new SayNotTaken(message.N)));
+    protected override void Say(int turn, Entry message) => Publish(new SayNotTaken(message.N));
 
-    public Task Interrupt(int turn, CancellationToken ct) => Call(ct, () =>
+    protected override void Interrupt(int? number)
     {
-        if (state.Turn?.Number == turn) Interrupt();
-    });
-
-    void Interrupt()
-    {
-        if (interrupted || state.Turn is not { } turn) return;
+        if (interrupted || state.Turn is not { } turn || number != null && number != turn.Number) return;
         interrupted = true;
         var id = Guid.NewGuid().ToString();
         state = state with { Awaiting = state.Awaiting.Add(id, new Control.Interrupt(turn.InputUuid)) };
         Send(Codec.Interrupt(id));
     }
 
-    public Task Decide(ActId act, bool allow, string? reason, CancellationToken ct) => Call(ct, () =>
+    protected override void Decide(ActId act, bool allow, string? reason)
     {
         if (Pending(act, RequestKind.Permission) is not { } request) return;
         var turn = state.Turn!;
         var use = turn.Open[act.Id];
         if (!allow) state = state with { Turn = turn with { Open = turn.Open.SetItem(act.Id, use with { Refused = true }) } };
         Answer(request, Codec.Permission(request, use, allow, reason));
-    });
+    }
 
-    public Task Result(ActId act, ActEnd end, string text, CancellationToken ct) => Call(ct, () =>
+    protected override void Result(ActId act, ActEnd end, string text)
     {
         if (Pending(act, RequestKind.CallTool) is { } request) Answer(request, Codec.Result(request, end, text));
-    });
-
-    Task Call(CancellationToken ct, Action call)
-    {
-        lock (gate)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (!Closing && writeFailure is null) call();
-        }
-        return Task.CompletedTask;
     }
 
     Request? Pending(ActId act, RequestKind kind) => act.Run == state.Run && act.Turn == state.Turn?.Number
@@ -112,42 +80,13 @@ sealed partial class ClaudeRun(Protocol initial, string? seed, bool warm, Card c
         Answer(request, Codec.Answer(request, state.Doors));
     }
 
-    void Read(string? line, string? loss)
+    protected override void Read(string? line, string loss)
     {
         var read = Codec.Read(state, line);
         state = read.State;
-        if (read.Initialized is { } session)
-        {
-            ready = true;
-            sink.Report(new Ready(session, program.Tree));
-            foreach (var held in early) sink.Report(held);
-            early.Clear();
-            opened.TrySetResult();
-        }
+        if (read.Initialized is { } session) Publish(new Ready(session, Tree));
         if (read.Request is { } request) Request(request);
-        foreach (var report in read.Reports)
-        {
-            if (report is RunEnded end) Close(end.Reason);
-            else if (ready) sink.Report(report);
-            else early.Add(report);
-        }
-        if (read.EndOfStream || read.ControlError != null)
-        {
-            refused = !Closing && !ready && warm;
-            Close(read.ControlError ?? writeFailure ?? loss ?? "end of stream");
-        }
-    }
-
-    public ValueTask DisposeAsync()
-    {
-        lock (gate)
-        {
-            if (!Closing && writeFailure is null)
-            {
-                Interrupt();
-                Close("closed");
-            }
-        }
-        return new(lifetime);
+        foreach (var report in read.Reports) Publish(report);
+        if (read.EndOfStream || read.ControlError != null) Lost(read.ControlError ?? loss, warm);
     }
 }
