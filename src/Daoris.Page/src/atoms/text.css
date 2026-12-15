@@ -2,7 +2,6 @@
 .text.faint, .paragraph.faint, .time { color: var(--ink-faint); }
 .text.strong { font-weight: var(--weight-strong); }
 .text.title { font-weight: var(--weight-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.text.mono { font-family: var(--font-mono); font-size: var(--text-caption); line-height: var(--leading-caption); }
 .text.small { font-size: var(--text-caption); line-height: var(--leading-caption); }
 .paragraph { margin: 0; }
 .paragraph.lines { white-space: pre-wrap; overflow-wrap: anywhere; }

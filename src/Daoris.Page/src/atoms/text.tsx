@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import "./text.css";
 
-/// A run of text. `tone` names a role (`soft`, `faint`, `strong`, `mono`, `title`), never a colour. `lang` marks authored content that carries its own.
+/// A run of text. `tone` names a role (`soft`, `faint`, `strong`, `title`), never a colour. `lang` marks authored content that carries its own.
 export function Text({ children, tone = "", lang }: { children: ReactNode; tone?: string; lang?: string }) {
   return <span className={tone ? `text ${tone}` : "text"} lang={lang}>{children}</span>;
 }

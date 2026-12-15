@@ -70,7 +70,6 @@
      and numerals in a Chinese line keep it; under Chinese the punctuation alias leads it, so curly quotes, the ellipsis, the middle dot and
      the em dash are set full width by the Han face. */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
-  --font-mono: "Cascadia Mono", Consolas, "Sarasa Mono SC", "Microsoft YaHei UI", ui-monospace, monospace;
   --text-caption: 0.75rem;
   --text-small: 0.8125rem;
   --text-body: 0.875rem;
@@ -78,43 +77,29 @@
   --text-heading: 1rem;
   --text-display: 1.25rem;
   --leading-caption: 1rem;
-  --leading-small: 1.125rem;
   --leading-body: 1.25rem;
   --leading-read: 1.7;
   --leading-heading: 1.375rem;
   --leading-display: 1.75rem;
   --weight-regular: 400; --weight-strong: 600;
 
-  --space-0: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
-  --size-control: 2rem; --size-control-sm: 1.75rem; --size-row: 2rem; --size-row-2: 2.75rem; --size-statusbar: 1.5rem;
+  --space-0: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --size-control: 2rem; --size-control-sm: 1.75rem;
   --size-side: 280px; --size-column: 46rem; --size-icon: 1rem;
   --size-facts-label: 10rem;
-  --size-edge: 2px; --size-action: 2.25rem; --size-glyph: 1.125rem; --size-badge: 0.9375rem; --size-bar: 3rem; --size-toast: 28rem; --size-shortcuts: 28rem; --size-dock-max: 24rem; --size-well: 24rem; --size-label: 6rem; --size-meter: 0.375rem; --size-ring: 1.5rem;
-  --size-scrollbar: 10px; --size-scrollbar-edge: 3px; --indent-list: 1.4em; --leading-field: 1.6;
-  /* The title strip: its height, one caption button's width as Windows draws it (the window paints them in the room the strip keeps), the command centre's widest. */
-  --size-strip: 2.5rem; --size-caption: 2.875rem; --size-command: 30rem; --size-menu: 14rem; --size-menu-max: 28rem; --size-menu-height: 24rem; --size-field: 12rem; --size-board: 88rem; --size-tile: 18rem; --size-facts: 18rem; --size-glance-meter: 6rem; --size-glance-title: 6.5rem; --size-glance-row: 1.25rem; --size-account-name: 14rem; --size-account-standing: 14rem; --size-account-row: 3.5rem;
-  /* The close button under the pointer, Windows' red in both themes, and its glyph; the window paints it, the page only names the colours. */
-  --close: #c42b1c; --close-pressed: #a3241a; --on-close: #ffffff;
-  /* A growing text box: at least one line and a half, at most eight lines (em: the box's own size). */
-  --field-min: calc((var(--leading-field) + 1) * 1em); --field-max: calc(8 * var(--leading-field) * 1em + var(--space-4));
+  --size-edge: 2px; --size-glyph: 1.125rem;
+  --size-scrollbar: 10px; --size-scrollbar-edge: 3px;
+  /* The window draws the native caption buttons in the space reserved by the strip. */
+  --size-strip: 2.5rem; --size-caption: 2.875rem;
 
   --radius-control: 6px; --radius-card: 8px; --radius-overlay: 12px; --radius-pill: 999px;
-
-  --duration-quick: 120ms; --duration-move: 180ms; --duration-sheet: 240ms; --duration-hold: 1000ms;
-  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  /* A mark at rest is still: it pulses three times as it arrives, then settles; the word beside it says the rest. */
-  --pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 3;
-  /* What an act just made is marked for a moment: a ring that fades. */
-  --made: made 2.4s ease-out;
-
-  --z-sticky: 1; --z-sheet: 10; --z-palette: 20; --z-popover: 30; --z-toast: 40; --z-tooltip: 50;
+  --duration-quick: 120ms;
+  --z-sticky: 1; --z-sheet: 10;
 }
 
 :lang(zh) {
   --font-ui: "Daoris Han Punct", "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
   --leading-caption: 1.125rem;
-  --leading-small: 1.25rem;
   --leading-body: 1.375rem;
   --leading-heading: 1.5rem;
   --leading-display: 1.875rem;
@@ -128,5 +113,5 @@
 
 /* Reduced motion: every duration 0. */
 @media (prefers-reduced-motion: reduce) {
-  :root { --duration-quick: 0ms; --duration-move: 0ms; --duration-sheet: 0ms; --pulse: none; --made: none; }
+  :root { --duration-quick: 0ms; }
 }
