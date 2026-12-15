@@ -173,5 +173,6 @@ A review's question is keyed by the candidate and what is asked of it (`run/comm
 ## Not yet
 
 - The run as the session's `land` act and one `SessionId` (slice 6). `HeavyPlaces` (slice 8).
-- A window act that rewrites a declaration; READERWORDS1 (`TASKS.md:46`); the remaining window words (slice 11).
+- A window act that rewrites a declaration and the remaining window words (slice 11).
+- What to tell the reader about completed checks is in the [Delivery harvest](04-delivery-harvest.md) (READERWORDS1).
 - A verdict reused across runs: the subject allows it, but it needs the check's command in the key.

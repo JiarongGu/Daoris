@@ -5,6 +5,8 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **Layer 3 closed (2026-12-15).** The runtime and driver interface are built. Sessions and Access left the tree in `7f10425` and `9efbf5e`. Four repair rows retired with their evidence in the harvest sheets for [Host](rebuild/08-host-harvest.md) (HOSTROWSFLAKE1), [Views](rebuild/13-window-harvest.md) (RUNJOIN1), [Work](rebuild/06-work-harvest.md) (STOPTITLE1) and [Delivery](rebuild/04-delivery-harvest.md) (READERWORDS1).
+
 - **The checks bus (2026-12-03, delivery, work, kernel, `docs/rebuild/26-checks.md`):** every check is one bus request of kind `check` bound to its tree or change, `Requested` is the run's one record of it, `IReviews` replaces `IAnswerers` (the class is `Work.Reviews`) with Work opening and ending the request of a question, a check not given is root's at once, separation holds where a check ends, an open check is ended broken at the start, a superseded candidate's requests are withdrawn, and the receipts are gone. A no on a check is red, mapped once in `Work.AnswerAsync`; a review the bus times out stays timed out.
 
 - **The window's second slice: Sessions, Asks and the Studio (2026-12-01, views, page, host, agents, lines):** a line's panel shows
