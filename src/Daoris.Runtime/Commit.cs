@@ -70,7 +70,7 @@ public sealed partial class RuntimeService
         return true;
     }
 
-    async Task ApplyAsync(Session s, Life life, Machine.Step step, object? input, Read? read, Life.FromRun? proof)
+    async Task ApplyAsync(Session s, Life life, Machine.Step step, object? input, Receipt? delivery, Life.FromRun? proof)
     {
         var agent = life.Agent;
         var start = step.StartsWork && life.Work is { Started: false } ? life.Work : null;
@@ -96,11 +96,11 @@ public sealed partial class RuntimeService
                 on(index, async () =>
                 {
                     var resolved = step.Resolved(s, action, await answer.ConfigureAwait(false));
-                    await ApplyAsync(s, life, resolved, input, read, proof).ConfigureAwait(false);
+                    await ApplyAsync(s, life, resolved, input, delivery, proof).ConfigureAwait(false);
                 });
             }
 
-            if (read is { Request: false }) on(unit.Acknowledge(read.Receipt, by: agent), () => Retry(false));
+            if (delivery?.Read is { Request: false } read) on(unit.Acknowledge(read.Receipt, by: agent), () => Retry(false));
             if (start is not null) on(unit.Start(start.Receipt, agent), LostWork);
             foreach (var action in step.Then)
                 switch (action)
@@ -114,7 +114,7 @@ public sealed partial class RuntimeService
                         var now = clock.GetUtcNow();
                         var next = offer.NextPull(s, life.Park, now);
                         pause = next > now ? next : null;
-                        on(unit.GiveBack(read!.Receipt, next <= now ? now + policy.Backoff : now, agent), () => Retry(false));
+                        on(unit.GiveBack(delivery!.Read.Receipt, next <= now ? now + policy.Backoff : now, agent), () => Retry(false));
                         break;
                     case Do.GiveBack:
                         var receipt = life.Work!.Receipt;
@@ -166,7 +166,10 @@ public sealed partial class RuntimeService
 
         try
         {
-            if (!await WriteAsync(step, Add, agent, life.Token, proof).ConfigureAwait(false)) return;
+            var committed = await WriteAsync(step, Add, agent, life.Token, proof).ConfigureAwait(false);
+            if (delivery is not null) life.Reading = null;
+            if (input is Input.Offer { Work: null }) delivery?.Renewal?.Dispose();
+            if (!committed) return;
         }
         catch (Exception e) when (e is not OperationCanceledException && step.VerbAnswer is Do.Refuse && step.Written.IsEmpty)
         {

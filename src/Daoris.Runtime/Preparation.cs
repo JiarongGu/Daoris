@@ -41,8 +41,9 @@ public sealed partial class RuntimeService
             var (answer, stopped) = await life.PrepareAsync(p, ct => writes.RetryAsync(() => agent.CallAsync(resume, cancel: ct), ct)).ConfigureAwait(false);
             if (answer?.Resumed is { } read)
             {
-                if (work == p.Direct) life.SeedRead(read, Renewing(agent, read, leases.Direct));
-                else Offer(life, read);
+                var receipt = Hold(agent, read);
+                if (work == p.Direct) life.SeedRead(receipt);
+                else life.Offer(receipt);
             }
             if (stopped) return;
         }

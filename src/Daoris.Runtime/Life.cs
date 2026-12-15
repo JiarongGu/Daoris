@@ -25,14 +25,13 @@ sealed class Life(CancellationToken stopping) : IDisposable
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
     public Handle? Agent { get; set; }
     public int Prepared { get; set; }
-    public Task<Read?>? Reading { get; private set; }
-    public ITimer? PendingRenewal { get; set; }
+    public Task<Receipt?>? Reading { get; set; }
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
     Input.Wake? paused;
-    public Read? Work { get; private set; }
+    Receipt? work;
+    public Read? Work => work?.Read;
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
         : Work.Started ? WorkTake.Direct : WorkTake.Role;
-    ITimer? renewal;
     CancellationTokenRegistration withdrawn;
     public Given? Given { get; set; }
     public Given? Summary { get; set; }
@@ -85,55 +84,37 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     sealed record FromAttempt(Handle From, object What);
 
-    public Input.Offer Offer(Read read, ITimer timer, bool returning = false)
+    public Input.Offer Offer(Receipt receipt)
     {
-        if (returning)
-        {
-            PendingRenewal = timer;
-            return new(read.Message.Message.Body);
-        }
-        Reading = null;
-        PendingRenewal = null;
-        Work = read;
-        renewal = timer;
+        work = receipt;
+        var read = receipt.Read;
         withdrawn = read.Ended.Register(() => Post(new Input.Withdrawn(read.Receipt)));
         return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
     }
 
-    public void Inherit(Life previous, Session session, Read? pending)
+    public void Inherit(Life previous, Session session, Receipt? pending)
     {
         (Agent, Given, Prepared) = (previous.Agent, previous.Given, previous.Prepared);
-        if (previous.Work is { Started: true } work)
-        {
-            if (session.TakenQuestion is not null) Offer(work, previous.renewal!);
-            else (pending, PendingRenewal) = (work, previous.renewal);
-        }
-        if (pending is { Started: true }) SeedRead(pending, PendingRenewal ?? previous.PendingRenewal);
+        if (previous.work is { Read.Started: true } held && session.TakenQuestion is not null) Offer(held);
+        if (pending is { Read.Started: true }) SeedRead(pending);
     }
 
-    public void SeedRead(Read read, ITimer? timer)
+    public void SeedRead(Receipt pending)
     {
-        PendingRenewal = timer;
-        Reading = Task.FromResult<Read?>(read);
-        Seed(new FromAttempt(Agent!, read));
+        Reading = Task.FromResult<Receipt?>(pending);
+        Seed(new FromAttempt(Agent!, pending));
     }
 
-    public void StartWork() => Work = Work! with { Started = true };
+    public void StartWork() => work = work! with { Read = Work! with { Started = true } };
 
     public void EndWork()
     {
         withdrawn.Dispose();
-        renewal?.Dispose();
-        renewal = null;
-        Work = null;
+        work?.Renewal?.Dispose();
+        work = null;
     }
 
-    public void Pull()
-    {
-        if (paused is not null || Reading is not null || Agent is not { } agent) return;
-        Reading = agent.ReadAsync(Token);
-        _ = AwaitAsync(agent, Reading);
-    }
+    public bool CanPull => paused is null && Reading is null;
 
     public void PausePull(TimeSpan span, TimeProvider clock) =>
         After(paused = new Input.Wake(), Task.Delay(span, clock, Token));
@@ -150,17 +131,10 @@ sealed class Life(CancellationToken stopping) : IDisposable
         catch (Exception e) { inbox.Writer.TryWrite(new FromAttempt(agent, new Input.Failed(e.Message))); }
     }
 
-    public void FinishRead()
-    {
-        PendingRenewal?.Dispose();
-        PendingRenewal = null;
-        Reading = null;
-    }
-
     public void Release()
     {
         EndWork();
-        FinishRead();
+        Reading = null;
         paused = null;
         (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);
     }
@@ -182,7 +156,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
             preempted = null;
             if (lost && !held.Started) Seed(p.Action);
         }
-        InHand?.Renewal.Dispose();
+        InHand?.Renewal?.Dispose();
         InHand = null;
     }
 
@@ -218,7 +192,8 @@ sealed class Life(CancellationToken stopping) : IDisposable
                 while (Blocked(next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false)))
                     deferred.AddLast(next);
             lookup = next as Lookup;
-            if (next is not Asked) Token.ThrowIfCancellationRequested();
+            if (next is Asked ask) return Hold(ask);
+            Token.ThrowIfCancellationRequested();
             // The timer posts the original item. Preparation may already have
             // buffered it, so release its place only when it is actually taken.
             if (ReferenceEquals(next, retryingNotice)) retryingNotice = null;
@@ -226,13 +201,8 @@ sealed class Life(CancellationToken stopping) : IDisposable
             if (next is Input.Wake && !ReferenceEquals(next, paused)) continue;
             if (next is Input.Wake) ResumePull();
             if (next is Input.Withdrawn lost && lost.Receipt != Work?.Receipt) continue;
-            if (next is FromAttempt attempt)
-            {
-                if (attempt.From != Agent) continue;
-                next = attempt.What;
-                if (next is Read { Request: false }) Reading = null;
-            }
-            return next;
+            if (next is not FromAttempt attempt) return next;
+            if (attempt.From == Agent) return attempt.What;
         }
     }
 
@@ -254,8 +224,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public void Dispose()
     {
         withdrawn.Dispose();
-        if (Work is not { Started: true }) renewal?.Dispose();
-        if (Reading is { IsCompletedSuccessfully: true, Result.Started: false }) PendingRenewal?.Dispose();
+        if (Work is not { Started: true }) work?.Renewal?.Dispose();
         ended.Dispose();
     }
 
@@ -374,5 +343,5 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public sealed class SummaryDue() : TimeoutException("the summary timed out");
 }
 
-record Receipt(Read Read, ITimer Renewal);
+record Receipt(Read Read, ITimer? Renewal);
 sealed record Asked(Read Read, Verb Verb, ITimer Renewal) : Receipt(Read, Renewal);

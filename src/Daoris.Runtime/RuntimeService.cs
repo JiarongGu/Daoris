@@ -315,10 +315,10 @@ public sealed partial class RuntimeService
                 if (next is not null) living[id] = next;
             }
             var pending = old.Reading is { } reading ? await reading.ConfigureAwait(false) : null;
-            if (pending is { Request: true, Started: true }) old.PendingRenewal ??= Renewing(old.Agent!, pending, leases.Direct);
+            using var returning = pending is { Read.Started: false } ? pending.Renewal : null;
             try
             {
-                if ((pending ?? old.Work) is { Started: false } take && old.Agent is { } reader)
+                if ((pending?.Read ?? old.Work) is { Started: false } take && old.Agent is { } reader)
                     await writes.RetryAsync(() => reader.GiveBack(take.Receipt, clock.GetUtcNow()), stop.Token).ConfigureAwait(false);
                 if (next is not null)
                 {
@@ -339,7 +339,7 @@ public sealed partial class RuntimeService
                 Interlocked.CompareExchange(ref restart, new RestartRequired(id, failure), null);
                 await stop.CancelAsync().ConfigureAwait(false);
             }
-            if (old.Agent is { } agent && old.Work is not { Started: true } && pending is not { Started: true, Request: true })
+            if (old.Agent is { } agent && old.Work is not { Started: true } && pending is not { Read: { Started: true, Request: true } })
                 await agent.DisposeAsync().ConfigureAwait(false);
             foreach (var ask in left)
                 if (!s.Accepted(ask.Read.Message)) try { await Refuse(ask, stop.IsCancellationRequested ? "the runtime is stopping" : null).ConfigureAwait(false); }
@@ -357,7 +357,8 @@ public sealed partial class RuntimeService
             try
             {
                 await StepAsync(id, life, item).ConfigureAwait(false);
-                if (Table()[id].Idle && life.Current?.Closing is null) life.Pull();
+                if (life.CanPull && life.Agent is { } agent && Table()[id].Idle && life.Current?.Closing is null)
+                    _ = life.AwaitAsync(agent, life.Reading = ReadAsync(agent, life.Token));
             }
             catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended)
             {
@@ -415,21 +416,20 @@ public sealed partial class RuntimeService
         }
         var input = item switch
         {
-            Asked asked => life.Hold(asked),
-            Read { Request: true } read => Offer(life, read, s.Limits.Wait is not null || life.Work is not null),
-            Read { Message.Message: { Kind: Park } m } => JsonSerializer.Deserialize<Input.Park>(m.Body),
-            Read { Message.Message.Kind: WorkReady } => new Input.Wake(),
-            Read { Message.Message: { Kind: Reset } m } when m.Subject == id && s.Limits.Wait is { } wait
+            Receipt { Read.Request: true } offer when s.Limits.Wait is null && life.Work is null => life.Offer(offer),
+            Receipt { Read.Request: true } offer => new Input.Offer(offer.Read.Message.Message.Body),
+            Receipt { Read.Message.Message: { Kind: Park } m } => JsonSerializer.Deserialize<Input.Park>(m.Body),
+            Receipt { Read.Message.Message.Kind: WorkReady } => new Input.Wake(),
+            Receipt { Read.Message.Message: { Kind: Reset } m } when m.Subject == id && s.Limits.Wait is { } wait
                 && m.Due?.ToUnixTimeMilliseconds() == wait.Next.ToUnixTimeMilliseconds() => ReadReset(m.Body),
-            Read => null,
+            Receipt => null,
             Life.FromRun sent => RunReports.Read(s, sent, clock.GetUtcNow()),
             _ => item,
         };
         var (before, transition) = await LimitInputAsync(s, life, input).ConfigureAwait(false);
         var step = transition is null ? Machine.Nothing :
             Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing is not null, life.Take, life.Current is not null);
-        await ApplyAsync(before, life, step, input, item as Read, input is Input.Settled ? proof : null).ConfigureAwait(false);
-        if (item is Read && life.PendingRenewal is not null) life.FinishRead();
+        await ApplyAsync(before, life, step, input, item as Receipt, input is Input.Settled ? proof : null).ConfigureAwait(false);
     }
 
     async Task CarryAsync(string id, Life life, Do action)
@@ -502,8 +502,10 @@ public sealed partial class RuntimeService
         }
     }
 
-    Input.Offer Offer(Life life, Read read, bool returning = false) =>
-        life.Offer(read, life.PendingRenewal ?? Renewing(life.Agent!, read, read.Group is null ? leases.Direct : leases.Queue), returning);
+    async Task<Receipt?> ReadAsync(Handle agent, CancellationToken token) =>
+        await agent.ReadAsync(token).ConfigureAwait(false) is { } read ? Hold(agent, read) : null;
+
+    Receipt Hold(Handle agent, Read read) => new(read, read.Request ? Renewing(agent, read, read.Group is null ? leases.Direct : leases.Queue) : null);
 
     (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name ? drivers.GetValueOrDefault(name) : default;
 
