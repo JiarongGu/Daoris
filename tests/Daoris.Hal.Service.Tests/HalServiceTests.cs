@@ -232,7 +232,7 @@ public sealed class HalServiceTests
         await using var rig = await Rig.Open();
         var hal = rig.Hal;
         await rig.Files.CreateFolderAsync(FilePath.Parse("/secret"));
-        var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        var group = (await hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         static Condition Deny(string name, Op op, string value) =>
             new(0, Effect.Deny, new Match(HalProtocol.Start, [new Test($"msg.{name}", op, Value.Of(value))]));
         await rig.Policy("guard", Deny(HalProtocol.AttrNames.Program, Op.Eq, "/tools/tool"), Deny(HalProtocol.AttrNames.Cwd, Op.Eq, "/secret"), Deny(HalProtocol.AttrNames.Env, Op.Has, "TOKEN=x"),
@@ -299,13 +299,14 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open();
         var hal = rig.Hal;
-        var opened = (await hal.OpenGroupAsync(rig.Until, caps: new GroupCaps(Processes: 1))).Value!;
+        var opened = (await hal.OpenGroupAsync("launch", rig.Until, caps: new GroupCaps(Processes: 1))).Value!;
         Assert.Equal(new GroupCaps(Processes: 1), opened.Caps);
         using var first = (await hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until, group: opened.Group)).Value!.Streams!;
         var second = await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: opened.Group);
         Assert.Equal(Fault.AtCap, second.Fault);
         var reached = await rig.Told();
-        Assert.Equal((HalProtocol.GroupReached, opened.Group, "Processes", long.Parse(opened.Group)),
+        var opening = rig.Record().FindIndex(m => m.Kind == HalProtocol.OpenGroup) + 1L;
+        Assert.Equal((HalProtocol.GroupReached, opened.Group, "Processes", opening),
             (reached.Kind, Text(reached, HalProtocol.AttrNames.Group), Text(reached, HalProtocol.AttrNames.Cap), reached.Re));
         await Echoes(first, "still");
     }
@@ -315,8 +316,8 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open();
         var hal = rig.Hal;
-        var outer = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
-        var inner = (await hal.OpenGroupAsync(rig.Until, within: outer)).Value!.Group;
+        var outer = (await hal.OpenGroupAsync("session", rig.Until)).Value!.Group;
+        var inner = (await hal.OpenGroupAsync("session/launch", rig.Until, within: outer)).Value!.Group;
         var program = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: inner)).Value!;
         Assert.StartsWith($"{inner}/", program.Tree);
         Assert.True((await hal.KillGroupAsync(outer, rig.Until)).Done);
@@ -324,6 +325,127 @@ public sealed class HalServiceTests
         Assert.Equal((program.Tree, "Killed"), (Text(ended, HalProtocol.AttrNames.Tree), Text(ended, HalProtocol.AttrNames.End)));
         Assert.True((await hal.EndGroupAsync(outer, rig.Until)).Done);
         Assert.Equal(Fault.GroupEnded, (await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: inner)).Fault);
+    }
+
+    [Fact]
+    public async Task A_group_has_its_callers_name_and_another_open_cannot_replace_it()
+    {
+        await using var rig = await Rig.Open();
+        Assert.Equal("launch", (await rig.Hal.OpenGroupAsync("launch", rig.Until)).Value!.Group);
+        Assert.Equal(Fault.Taken, (await rig.Hal.OpenGroupAsync("launch", rig.Until)).Fault);
+    }
+
+    [Fact]
+    public async Task An_end_before_the_open_is_done_and_bars_the_name_only_for_this_hal()
+    {
+        await using var rig = await Rig.Open();
+        Assert.True((await rig.Hal.EndGroupAsync("lost", rig.Until)).Done);
+        Assert.Equal(Fault.Taken, (await rig.Hal.OpenGroupAsync("lost", rig.Until)).Fault);
+        await rig.Restart();
+        Assert.True((await rig.Hal.OpenGroupAsync("lost", rig.Until)).Done);
+    }
+
+    [Fact]
+    public async Task A_tree_name_is_neither_an_absent_group_nor_free_to_open()
+    {
+        await using var rig = await Rig.Open();
+        var program = (await rig.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!;
+        using var streams = program.Streams!;
+        Assert.Equal(Fault.BadName, (await rig.Hal.EndGroupAsync(program.Tree, rig.Until)).Fault);
+        Assert.Equal(Fault.Taken, (await rig.Hal.OpenGroupAsync(program.Tree, rig.Until)).Fault);
+        await Echoes(streams, "still");
+    }
+
+    [Fact]
+    public async Task A_generated_tree_name_cannot_take_an_existing_group_name()
+    {
+        await using var rig = await Rig.Open();
+        var group = $"{rig.Record().Count + 3}";   // the next start after the open and its answer
+        Assert.True((await rig.Hal.OpenGroupAsync(group, rig.Until)).Done);
+        var program = (await rig.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!;
+        using var streams = program.Streams!;
+        Assert.Equal(group, $"{rig.Record().FindIndex(m => m.Kind == HalProtocol.Start) + 1}");
+        Assert.NotEqual(group, program.Tree);
+        Assert.True((await rig.Hal.EndGroupAsync(group, rig.Until)).Done);
+        await Echoes(streams, "still");
+    }
+
+    [Fact]
+    public async Task An_end_cannot_overtake_the_open_on_its_own_name()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        await using var rig = await Rig.Open(many: 3, around: p => new Loose(p)
+        {
+            Opening = () => { entered.SetResult(); resume.Wait(Patience.Token); },
+        });
+        var open = rig.Hal.OpenGroupAsync("launch", rig.Until);
+        await entered.Task.WaitAsync(Patience.Token);
+        var end = rig.Hal.EndGroupAsync("launch", rig.Until);
+        try
+        {
+            Assert.True((await rig.Hal.StatAsync("/work", rig.Until).WaitAsync(Patience.Token)).Done);
+            Assert.False(end.IsCompleted);
+        }
+        finally { resume.Set(); }
+        Assert.True((await open.WaitAsync(Patience.Token)).Done);
+        Assert.True((await end.WaitAsync(Patience.Token)).Done);
+        Assert.Equal(Fault.NotFound, (await rig.Hal.KillGroupAsync("launch", rig.Until)).Fault);
+    }
+
+    [Theory]
+    [InlineData("consumer")]
+    [InlineData("open")]
+    [InlineData("end")]
+    public async Task A_failed_disposal_keeps_the_name_through_a_sweep_or_withdrawal(string cause)
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempts = 0;
+        await using var rig = await Rig.Open(around: p => new Loose(p)
+        {
+            Opening = () => { if (cause == "open") { entered.TrySetResult(); resume.Task.Wait(Patience.Token); } },
+            Releasing = async () =>
+            {
+                if (Interlocked.Increment(ref attempts) != 1) return;
+                if (cause == "end") { entered.SetResult(); await resume.Task.WaitAsync(Patience.Token); }
+                throw new IOException("release failed");
+            },
+        });
+        var caller = await rig.Caller("opener");
+        using var cancel = new CancellationTokenSource();
+        var open = caller.Hal.OpenGroupAsync("launch", rig.Until, cancel: cancel.Token);
+        if (cause != "open") Assert.True((await open.WaitAsync(Patience.Token)).Done);
+        if (cause == "consumer")
+        {
+            var swept = rig.Store.Until(c => c.Untaken.Exists(t => t.Group == HalService.Ends));
+            await rig.End(caller.Id);
+            await swept;
+        }
+        else
+        {
+            async Task<CallResult> Answer() => cause == "end"
+                ? await caller.Hal.EndGroupAsync((await open).Value!.Group, rig.Until, cancel.Token) : await open;
+            var pending = Answer();
+            try
+            {
+                Assert.Same(entered.Task, await Task.WhenAny(entered.Task, pending).WaitAsync(Patience.Token));
+                cancel.Cancel();
+                Assert.Equal(Fault.Ended, (await pending.WaitAsync(Patience.Token)).Fault);
+            }
+            finally { resume.SetResult(); }
+        }
+        Assert.Equal(Fault.Taken, (await rig.Hal.OpenGroupAsync("launch", rig.Until)).Fault);
+        Assert.True((await rig.Hal.EndGroupAsync("launch", rig.Until)).Done);
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task Shutdown_reports_a_group_it_cannot_drain()
+    {
+        await using var rig = await Rig.Open(around: p => new Loose(p) { Releasing = () => throw new IOException("release failed") });
+        Assert.True((await rig.Hal.OpenGroupAsync("launch", rig.Until)).Done);
+        await Assert.ThrowsAsync<IOException>(rig.StopHal);
     }
 
     [Fact]
@@ -339,14 +461,15 @@ public sealed class HalServiceTests
             return processes;
         });
         var hal = rig.Hal;
-        var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        var group = (await hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var streams = (await hal.StartAsync(Stub, ["print ready; hang"], "/work", NoVariables, rig.Until, group: group)).Value!.Streams!;
         Assert.Equal("ready", await Line(streams.Output));
         Assert.Equal(Fault.Other, (await hal.EndGroupAsync(group, rig.Until).WaitAsync(Patience.Token)).Fault);
         var late = await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: group).WaitAsync(Patience.Token);
         var retry = await hal.EndGroupAsync(group, rig.Until).WaitAsync(Patience.Token);
         Assert.Equal((Fault.GroupEnded, null), (late.Fault, retry.Fault));
-        Assert.Equal(Fault.NotFound, (await hal.EndGroupAsync(group, rig.Until)).Fault);
+        Assert.True((await hal.EndGroupAsync(group, rig.Until)).Done);
+        Assert.Equal(Fault.Taken, (await hal.OpenGroupAsync(group, rig.Until)).Fault);
     }
 
     [Fact]
@@ -355,15 +478,17 @@ public sealed class HalServiceTests
         await using var rig = await Rig.Open();
         var (a, b) = (await rig.Caller("a"), await rig.Caller("b"));
         var alone = (await a.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, tell: rig.CallerId)).Value!;
-        var group = (await a.Hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        var group = (await a.Hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         var inGroup = (await a.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, tell: rig.CallerId)).Value!;
         var theirs = (await b.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, tell: rig.CallerId)).Value!;
         using var other = (await b.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!.Streams!;
+        var swept = rig.Store.Until(c => c.Untaken.Exists(t => t.Group == HalService.Ends));
         await rig.End(a.Id);
         Message[] ended = [await rig.Told(), await rig.Told(), await rig.Told()];
         Assert.Equal(new Dictionary<string, double?> { [alone.Tree] = a.Id, [inGroup.Tree] = a.Id, [theirs.Tree] = b.Id },
             ended.ToDictionary(m => Text(m, HalProtocol.AttrNames.Tree)!, m => Number(m, HalProtocol.AttrNames.For)));   // another's program in its group too
         Assert.All(ended, m => Assert.Equal("Killed", Text(m, HalProtocol.AttrNames.End)));
+        await swept;
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillGroupAsync(group, rig.Until)).Fault);   // its group left with it
         await Echoes(other, "still");
     }
@@ -399,7 +524,7 @@ public sealed class HalServiceTests
         Loose loose = null!;
         await using var rig = await Rig.Open(many: 3, around: processes => loose = new Loose(processes, hold: true));
         var hal = rig.Hal;
-        var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        var group = (await hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var withdraw = new CancellationTokenSource();
         var start = hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, cancel: withdraw.Token);
         Task<CallResult> end;
@@ -438,7 +563,7 @@ public sealed class HalServiceTests
             ((FakeProcesses)processes).Register(Stub, (_, _) => exit.Task.WaitAsync(Patience.Token));
             return loose = new Loose(processes, hold: true);
         });
-        var group = (await rig.Hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        var group = (await rig.Hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var withdraw = new CancellationTokenSource();
         var start = rig.Hal.StartAsync(Stub, [], "/work", NoVariables, rig.Until, group, cancel: withdraw.Token);
         try
@@ -490,7 +615,7 @@ public sealed class HalServiceTests
         Loose loose = null!;
         await using var rig = await Rig.Open(around: processes => loose = new Loose(processes));
         var hal = rig.Hal;
-        var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        var group = (await hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var inGroup = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group)).Value!.Streams!;
         using var alone = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!.Streams!;
         using var lease = (await hal.OpenLeaseAsync("/work", rig.Until)).Value!;
@@ -784,6 +909,8 @@ public sealed class HalServiceTests
         readonly TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously), go = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Func<StartSpec, bool> EndsFirst { get; init; } = _ => false;
+        public Action? Opening { get; init; }
+        public Func<Task>? Releasing { get; init; }
 
         public Task Began => began.Task;
 
@@ -808,7 +935,11 @@ public sealed class HalServiceTests
 
         public IReadOnlyDictionary<string, string> RequiredEnvironment => inner.RequiredEnvironment;
 
-        public IGroup OpenGroup() => new Handing(inner.OpenGroup(), this);
+        public IGroup OpenGroup()
+        {
+            Opening?.Invoke();
+            return new Handing(inner.OpenGroup(), this);
+        }
 
         /// <summary>A group as it is, handing the test each tree started in it and in its groups.</summary>
         sealed class Handing(IGroup group, Loose owner) : IGroup
@@ -821,7 +952,11 @@ public sealed class HalServiceTests
             public void Kill() => group.Kill();
             public Usage Measure() => group.Measure();
             public Caps Cap(Caps caps) => group.Cap(caps);
-            public ValueTask DisposeAsync() => group.DisposeAsync();
+            public async ValueTask DisposeAsync()
+            {
+                if (owner.Releasing is { } release) await release();
+                await group.DisposeAsync();
+            }
 
             public event Action<CapReached>? Reached
             {
@@ -918,7 +1053,8 @@ public sealed class HalServiceTests
         public async Task StopHal()
         {
             await HalHandle.DisposeAsync();
-            await loops[0].Loop.WaitAsync(Patience.Token);
+            try { await loops[0].Loop.WaitAsync(Patience.Token); }
+            finally { if (loops[0].Loop.IsCompleted) loops[0] = (HalHandle, Task.CompletedTask); }
         }
 
         /// <summary>The next message Hal told the caller, or the handle given, acknowledged.</summary>

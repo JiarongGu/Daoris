@@ -1,58 +1,116 @@
-using System.Collections.Concurrent;
 using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
 /// <summary>What the Hal service holds by name, a group, a tree, a lease or a watch, each under the consumer that opened or started it (`38-hal-service.md`,
-/// sections 6 and 8), and each end that reaches them: forgotten where its answer reached no one, swept with its consumer, drained when Daoris stops.</summary>
+/// sections 6 and 8). A group stays held through every attempt to end it. Only its name remains after success.</summary>
 sealed class Table(Handle handle)
 {
-    readonly ConcurrentDictionary<string, Held> held = new(StringComparer.Ordinal);
+    readonly Dictionary<string, Held> held = new(StringComparer.Ordinal);
+    readonly HashSet<string> barred = new(StringComparer.Ordinal);
     volatile bool stopping;
 
-    sealed record Held(long Holder, IAsyncDisposable Thing)
+    sealed record Held(string Name, long Holder, IAsyncDisposable Thing)
     {
-        public volatile bool Rejected;
+        public bool Rejected;
+        public Task? Releasing;
     }
 
-    public void Hold(string name, long holder, IAsyncDisposable thing) => held[name] = new Held(holder, thing);
-
-    /// <summary>A group or tree by its name: one unknown is NotFound.</summary>
-    public T Find<T>(string name) where T : class =>
-        held.TryGetValue(name, out var h) && h.Thing is T thing ? thing : throw new KeyNotFoundException($"Hal holds no such thing as '{name}'");
-
-    public void Leave(string name) => held.TryRemove(name, out _);
-
-    public Task Forget(string name) => held.TryRemove(name, out var h) ? Quietly(h.Thing) : Task.CompletedTask;
-
-    // The reply is rejected. Register cleanup before the next act, without holding up the group's own kill.
-    public void RejectTree(string name)
+    // The open owns the name in read order. Reserve it against generated names too, without holding the table across a system call.
+    public IGroup? Open(string name, long holder, Func<IGroup> open)
     {
-        if (!held.TryGetValue(name, out var h)) return;
-        h.Rejected = true;
-        _ = Release();
-
-        async Task Release()
+        lock (held) if (held.ContainsKey(name) || !barred.Add(name)) return null;
+        try
         {
-            try { await new GroupDeadline().WaitAsync(ReleaseTree(name, h)).ConfigureAwait(false); }
-            catch (Exception) { }   // still held for the group or shutdown
+            var group = open();
+            lock (held)
+            {
+                barred.Remove(name);
+                held.Add(name, new(name, holder, group));
+            }
+            return group;
+        }
+        catch { lock (held) barred.Remove(name); throw; }
+    }
+
+    public string Hold(string name, long holder, IAsyncDisposable thing, Action<string>? rename = null)
+    {
+        lock (held)
+        {
+            var proposed = name;
+            while (held.ContainsKey(name) || barred.Contains(name)) name += "~";
+            if (proposed != name) rename?.Invoke(name);
+            held.Add(name, new(name, holder, thing));
+            return name;
         }
     }
 
-    async Task ReleaseTree(string name, Held h)
+    /// <summary>A group or tree by its name: one unknown is NotFound.</summary>
+    public T Find<T>(string name) where T : class
     {
-        await h.Thing.DisposeAsync().ConfigureAwait(false);
-        held.TryRemove(new(name, h));
+        lock (held)
+        {
+            if (!held.TryGetValue(name, out var h) || h.Thing is not T thing) throw new KeyNotFoundException($"Hal holds no such thing as '{name}'");
+            ObjectDisposedException.ThrowIf(h.Releasing is not null, thing);
+            return thing;
+        }
     }
 
-    public async Task EndGroup(string name)
+    public void Leave(string name, IAsyncDisposable thing)
     {
-        var group = Find<IGroup>(name);
+        lock (held)
+            if (held.TryGetValue(name, out var h) && ReferenceEquals(thing, h.Thing))
+            {
+                held.Remove(name);
+                if (thing is IGroup) barred.Add(name);
+            }
+    }
+
+    // The reply is rejected. Register cleanup before the next act, without holding up the group's own kill.
+    public void RejectTree(string name, ITree tree)
+    {
+        lock (held)
+        {
+            if (!held.TryGetValue(name, out var h) || h.Thing != tree) return;
+            h.Rejected = true;
+            _ = Release(h);
+        }
+    }
+
+    public Task EndGroup(string name)
+    {
+        lock (held)
+        {
+            if (!held.TryGetValue(name, out var h))
+            {
+                barred.Add(name);
+                return Task.CompletedTask;
+            }
+            if (h.Thing is not IGroup) throw new ArgumentException($"'{name}' is not a group");
+            return Release(h);
+        }
+    }
+
+    // Under the table lock, share a release in flight. A fault stays with its name for the next end or shutdown.
+    Task Release(Held h)
+    {
+        if (h.Releasing is null or { IsFaulted: true } or { IsCanceled: true }) h.Releasing = DisposeHeld(h);
+        return h.Releasing;
+    }
+
+    async Task DisposeHeld(Held h)
+    {
         var deadline = new GroupDeadline();
-        var ending = group.EndAsync(deadline);
-        var rejected = held.Where(p => p.Value.Rejected && Programs.Within(p.Key, name)).Select(p => ReleaseTree(p.Key, p.Value));
-        await deadline.WaitAsync(Task.WhenAll(rejected.Append(ending))).ConfigureAwait(false);
-        Leave(name);
+        await Task.Yield();   // off the reader and outside the table lock
+        if (h.Thing is IGroup group)
+        {
+            var ending = group.EndAsync(deadline);
+            var rejected = Sweep(other => other.Rejected && Programs.Within(other.Name, h.Name));
+            await deadline.WaitAsync(Task.WhenAll(rejected.Append(ending))).ConfigureAwait(false);
+        }
+        else if (h.Thing is ITree tree) await deadline.WaitAsync(tree.DisposeAsync().AsTask()).ConfigureAwait(false);
+        else await h.Thing.DisposeAsync().ConfigureAwait(false);
+        Leave(h.Name, h.Thing);
     }
 
     /// <summary>An event, Hal's own message, judged and kept by the record (one refused is a row as well); none once Daoris stops.</summary>
@@ -63,30 +121,31 @@ sealed class Table(Handle handle)
         catch (Exception) { }   // the kernel stopped
     }
 
-    /// <summary>A consumer ended: what it holds leaves the table as the note is read, and is disposed off the reader, each end told; then the note is
-    /// acknowledged.</summary>
+    /// <summary>Take the consumer's things for release as the note is read. A failed release remains held.</summary>
     public async Task Ended(long holder, Func<Task> acknowledge)
     {
         var theirs = Sweep(h => h.Holder == holder);
-        await Task.Yield();
-        await Task.WhenAll(theirs.Select(Quietly)).ConfigureAwait(false);
+        try { await Task.WhenAll(theirs).ConfigureAwait(false); }
+        catch (Exception) { }   // the notification is consumed even when an end needs another attempt
         try { await acknowledge().ConfigureAwait(false); }
         catch (Exception) { }   // the kernel stopped
     }
 
-    /// <summary>Daoris stops: everything the table holds, nested groups and trees included, leaves it and is disposed once, and no end is told.</summary>
+    /// <summary>Wait for every release, including retries. A failed drain faults the service.</summary>
     public Task Stop()
     {
         stopping = true;
-        return Task.WhenAll(Sweep(_ => true).Select(Quietly));
+        return Task.WhenAll(Sweep(_ => true));
     }
 
-    IAsyncDisposable[] Sweep(Func<Held, bool> which) =>
-        [.. held.Where(p => which(p.Value) && held.TryRemove(p.Key, out _)).Select(p => p.Value.Thing)];
-
-    public static async Task Quietly(IAsyncDisposable thing)
+    Task[] Sweep(Func<Held, bool> which)
     {
-        try { await thing.DisposeAsync().ConfigureAwait(false); }
-        catch (Exception) { }   // one failed disposal (a group's kill, a lease's or a watch's end) is its own; the rest go on
+        lock (held) return [.. held.Values.Where(which).Select(Release)];
+    }
+
+    public static async Task DropStreams(ITree tree)
+    {
+        try { await new GroupDeadline().WaitAsync(tree.DisposeAsync().AsTask()).ConfigureAwait(false); }
+        catch (Exception) { }   // the tree is still held until exit or a successful release
     }
 }

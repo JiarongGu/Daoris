@@ -8,6 +8,8 @@ namespace Daoris.Hal.Windows;
 
 public sealed partial class SystemProcesses
 {
+    internal static uint GroupFlags(int? processes) => KillOnJobClose | (processes is null ? 0 : ActiveProcess);
+
     /// <summary>A group's place is a nested job. A kill leaves it open for starts. Only an end terminates the job
     /// itself, which covers descendants even after their root has gone.</summary>
     sealed class JobPlace : IGroupPlace
@@ -31,7 +33,12 @@ public sealed partial class SystemProcesses
             job = CreateJobObjectW(IntPtr.Zero, null);
             if (job.IsInvalid) throw new Win32Exception();
             exits = new JobExits(OpenMember);
-            watch = JobEvents.Watch(job, Notice);
+            try
+            {
+                LimitProcesses(null);
+                watch = JobEvents.Watch(job, Notice);
+            }
+            catch { job.Dispose(); throw; }
             if (around is not null) lock (Shares) around.inside.Add(this);
         }
 
@@ -122,20 +129,22 @@ public sealed partial class SystemProcesses
         void Limit(Caps was, Caps caps)
         {
             lock (armed) CapReached.Arm(armed, was, caps);
-            if (unsure || caps.Processes != was.Processes)
-            {
-                var limits = new ExtendedLimits
-                {
-                    Basic = new BasicLimits { LimitFlags = caps.Processes is null ? 0 : ActiveProcess, ActiveProcessLimit = (uint)(caps.Processes ?? 0) },
-                };
-                if (!Set(job, ExtendedLimitInformation, limits)) throw new Win32Exception();
-            }
+            if (unsure || caps.Processes != was.Processes) LimitProcesses(caps.Processes);
             if (unsure || caps.MemoryNotice != was.MemoryNotice)
             {
                 var notice = new NotificationLimits { JobMemoryLimit = (ulong)(caps.MemoryNotice ?? 0), LimitFlags = caps.MemoryNotice is null ? 0 : JobMemory };
                 if (!Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();
                 if (caps.MemoryNotice is not null) ReadViolation();
             }
+        }
+
+        void LimitProcesses(int? limit)
+        {
+            var limits = new ExtendedLimits
+            {
+                Basic = new BasicLimits { LimitFlags = GroupFlags(limit), ActiveProcessLimit = (uint)(limit ?? 0) },
+            };
+            if (!Set(job, ExtendedLimitInformation, limits)) throw new Win32Exception();
         }
 
         /// <summary>Its own rate, or none, given the share around it, then each job's inside it, whose share is of this one. A
@@ -209,17 +218,11 @@ public sealed partial class SystemProcesses
 
     internal sealed class JobExits(Func<int, WaitHandle?> open) : IDisposable
     {
-        readonly List<WaitHandle> exits = [];
+        readonly Dictionary<WaitHandle, RegisteredWaitHandle> exits = [];
         readonly HashSet<int> unverified = [];
 
         public void Joined(int id)
         {
-            exits.RemoveAll(exit =>
-            {
-                if (!exit.WaitOne(0)) return false;
-                exit.Dispose();
-                return true;
-            });
             unverified.Add(id);
             try { Verify(id); }
             catch (Exception e) when (e is Win32Exception or IOException) { }   // retry at the end, off the pump
@@ -227,20 +230,39 @@ public sealed partial class SystemProcesses
 
         void Verify(int id)
         {
-            try { if (open(id) is { } exit) exits.Add(exit); }
-            catch (Win32Exception e) when (e.NativeErrorCode == InvalidParameter) { }   // the process is gone
+            WaitHandle? exit;
+            try { exit = open(id); }
+            catch (Win32Exception e) when (e.NativeErrorCode == InvalidParameter) { exit = null; }   // the process is gone
+            if (exit is not null)
+            {
+                try
+                {
+                    lock (exits) exits[exit] = ThreadPool.RegisterWaitForSingleObject(exit, (_, _) => Release(exit), null, Timeout.Infinite, executeOnlyOnce: true);
+                }
+                catch { exit.Dispose(); throw; }
+            }
             unverified.Remove(id);
+        }
+
+        void Release(WaitHandle exit)
+        {
+            lock (exits)
+            {
+                if (!exits.Remove(exit, out var wait)) return;
+                wait.Unregister(null);
+                exit.Dispose();
+            }
         }
 
         public bool Empty()
         {
             while (unverified.Count != 0) Verify(unverified.First());
-            return exits.All(exit => exit.WaitOne(0));
+            lock (exits) return exits.Keys.All(exit => exit.WaitOne(0));
         }
 
         public void Dispose()
         {
-            foreach (var exit in exits) exit.Dispose();
+            lock (exits) foreach (var exit in exits.Keys.ToArray()) Release(exit);
         }
     }
 

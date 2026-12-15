@@ -24,11 +24,11 @@ public sealed class HalClient(Handle handle)
     public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool recursive = false, DateTimeOffset? due = null, CancellationToken cancel = default) =>
         Plain(File(HalProtocol.Delete, path, (HalProtocol.AttrNames.Recursive, recursive ? Value.Of("true") : null)), deadline, due, null, cancel);
 
-    /// <summary>A group in the group named, or in the machine's place, held to the caps given; a cap it reaches is told the consumer `tell` names, or the
-    /// caller.</summary>
-    public Task<CallResult<GroupOpened>> OpenGroupAsync(DateTimeOffset deadline, string? within = null, GroupCaps? caps = null, long? tell = null,
+    /// <summary>Open the caller's name once in this Hal. A nested name includes its parent and slash. A cap reached
+    /// is told the consumer `tell` names, or the caller.</summary>
+    public Task<CallResult<GroupOpened>> OpenGroupAsync(string group, DateTimeOffset deadline, string? within = null, GroupCaps? caps = null, long? tell = null,
         CancellationToken cancel = default) =>
-        Call(Act(HalProtocol.OpenGroup, within ?? HalProtocol.Machine, [(HalProtocol.AttrNames.In, Of(within)), (HalProtocol.AttrNames.Tell, Of(tell)), .. Capped(caps ?? new())]),
+        Call(On(HalProtocol.OpenGroup, HalProtocol.AttrNames.Group, group, [(HalProtocol.AttrNames.In, Of(within)), (HalProtocol.AttrNames.Tell, Of(tell)), .. Capped(caps ?? new())]),
             deadline, null, null, cancel, HalProtocol.FromBody<GroupOpened>);
 
     /// <summary>The group's caps from now on, the whole set in place of the last.</summary>
@@ -43,7 +43,7 @@ public sealed class HalClient(Handle handle)
     public Task<CallResult> KillGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
         Plain(On(HalProtocol.KillGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel);
 
-    /// <summary>Ends the group, its groups and every program in them, answered once all have ended.</summary>
+    /// <summary>Prove the group gone and bar its name for this Hal. An absent group is already gone.</summary>
     public Task<CallResult> EndGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
         Plain(On(HalProtocol.EndGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel);
 

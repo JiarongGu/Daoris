@@ -11,9 +11,12 @@ sealed class Programs(Table table, IProcesses processes)
 {
     public static bool Within(string name, string around) => name == around || name.StartsWith(around + "/", StringComparison.Ordinal);
 
-    public static object[] Reach(Message m) =>
-        m.Attrs[m.Kind switch { HalProtocol.OpenGroup => HalProtocol.AttrNames.In, HalProtocol.StopTree or HalProtocol.KillTree => HalProtocol.AttrNames.Tree, _ => HalProtocol.AttrNames.Group }]
-            is Value.Text name ? [name.V] : [];
+    public static object[] Reach(Message m)
+    {
+        var key = m.Kind is HalProtocol.StopTree or HalProtocol.KillTree ? HalProtocol.AttrNames.Tree : HalProtocol.AttrNames.Group;
+        if (m.Attrs[key] is not Value.Text name) return [];
+        return m.Kind == HalProtocol.OpenGroup && m.Attrs[HalProtocol.AttrNames.In] is Value.Text parent ? [name.V, parent.V] : [name.V];
+    }
 
     public async Task<Reply> Act(Read taken, long asker)
     {
@@ -29,7 +32,7 @@ sealed class Programs(Table table, IProcesses processes)
                 case HalProtocol.StopGroup: Named<IGroup>(m, HalProtocol.AttrNames.Group).RequestStop(); break;
                 case HalProtocol.KillGroup: Named<IGroup>(m, HalProtocol.AttrNames.Group).Kill(); break;
                 case HalProtocol.EndGroup:
-                    await table.EndGroup(Text(m, HalProtocol.AttrNames.Group) ?? throw new ArgumentException("the act names no group")).ConfigureAwait(false);
+                    await table.EndGroup(GroupName(m)).ConfigureAwait(false);
                     break;
                 case HalProtocol.Start: return Start(m, seq, asker);
                 case HalProtocol.StopTree: Named<ITree>(m, HalProtocol.AttrNames.Tree).RequestStop(); break;
@@ -39,31 +42,35 @@ sealed class Programs(Table table, IProcesses processes)
             }
             return new(null, "");
         }
-        catch (KeyNotFoundException e) { return Reply.Failed(FileFaultKind.NotFound, e.Message); }
+        catch (KeyNotFoundException e) when (m.Kind != HalProtocol.EndGroup) { return Reply.Failed(FileFaultKind.NotFound, e.Message); }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
         catch (ObjectDisposedException e) { return Reply.Failed(StartFailure.GroupEnded, e.Message); }
         catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
     }
 
+    static string GroupName(Message m) => Text(m, HalProtocol.AttrNames.Group) is { Length: > 0 } name
+        ? name : throw new ArgumentException("the act names no group");
+
     async Task<Reply> Open(Message m, long seq, long asker)
     {
+        var name = GroupName(m);
         var within = Text(m, HalProtocol.AttrNames.In);
+        if (within is not null && (name == within || !Within(name, within))) throw new ArgumentException("the name must be under its parent");
         var (caps, tell) = (CapsOf(m), Told(m, asker));
-        var group = Place(within).OpenGroup();
-        var name = within is null ? $"{seq}" : $"{within}/{seq}";
-        group.Reached += reached => _ = table.Say(new Message(HalProtocol.GroupReached, name)
-        {
-            About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Group, name).With(HalProtocol.AttrNames.Cap, reached.Kind.ToString()).With(HalProtocol.AttrNames.For, asker),
-        });
+        if (table.Open(name, asker, () => Place(within).OpenGroup()) is not { } group)
+            return Reply.Failed(FileFaultKind.Taken, $"'{name}' is held or barred");
         try
         {
+            group.Reached += reached => _ = table.Say(new Message(HalProtocol.GroupReached, name)
+            {
+                About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Group, name).With(HalProtocol.AttrNames.Cap, reached.Kind.ToString()).With(HalProtocol.AttrNames.For, asker),
+            });
             var held = group.Cap(caps);
-            table.Hold(name, asker, group);
-            return new(null, HalProtocol.ToBody(new GroupOpened(name, Answered(held))), After: accepted => accepted ? Task.CompletedTask : table.Forget(name));
+            return new(null, HalProtocol.ToBody(new GroupOpened(name, Answered(held))), After: accepted => accepted ? Task.CompletedTask : table.EndGroup(name));
         }
         catch (Exception)
         {
-            await Table.Quietly(group).ConfigureAwait(false);
+            await table.EndGroup(name).ConfigureAwait(false);
             throw;
         }
     }
@@ -79,14 +86,13 @@ sealed class Programs(Table table, IProcesses processes)
         var started = place.Start(new StartSpec(program, args, variables, cwd));
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
-        var name = group is null ? $"{seq}" : $"{group}/{seq}";
-        table.Hold(name, asker, tree);
-        return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Table.Quietly(tree)),
+        var name = table.Hold(group is null ? $"{seq}" : $"{group}/{seq}", asker, tree);
+        return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Table.DropStreams(tree)),
             accepted =>
             {
                 if (!accepted)
                 {
-                    table.RejectTree(name);
+                    table.RejectTree(name, tree);
                     return Task.CompletedTask;
                 }
                 _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, name)
@@ -101,7 +107,7 @@ sealed class Programs(Table table, IProcesses processes)
     async Task TellExit(string name, ITree tree, Message ended)
     {
         var exit = await tree.Exited.ConfigureAwait(false);
-        table.Leave(name);
+        table.Leave(name, tree);
         await table.Say(ended with { Attrs = ended.Attrs.With(HalProtocol.AttrNames.End, exit.Kind.ToString()).With(HalProtocol.AttrNames.Code, exit.Code) }).ConfigureAwait(false);
     }
 

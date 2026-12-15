@@ -22,7 +22,7 @@ sealed class Leases(IFiles files, Table table)
                 About = Told(m, asker), Re = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.AttrNames.Path, path.Text).With(HalProtocol.AttrNames.For, asker),
             };
             var kept = lease ? await Lease(m, path, ended).ConfigureAwait(false) : Watch(m, path, ended);
-            table.Hold(name, asker, kept);
+            table.Hold(name, asker, kept, replacement => kept.Rename(named, replacement));
             return new(null, "", kept.Hand(), kept.Answered);
         }
         catch (FileFault f) { return Reply.Failed(f.Kind, f.Message); }
@@ -58,6 +58,8 @@ sealed class Leases(IFiles files, Table table)
 
         public string Name => ended.Subject;
 
+        public void Rename(string attribute, string name) => ended = ended with { Subject = name, Attrs = ended.Attrs.With(attribute, name) };
+
         protected bool Over
         {
             get { lock (gate) return end is not null; }
@@ -80,7 +82,7 @@ sealed class Leases(IFiles files, Table table)
         {
             try { await Close().ConfigureAwait(false); }
             catch (Exception) { }   // a watch's failed release is its own
-            table.Leave(Name);
+            table.Leave(Name, this);
             if (tell) await Tell(how, why).ConfigureAwait(false);
         }
 
@@ -89,7 +91,7 @@ sealed class Leases(IFiles files, Table table)
             (LeaseOrWatchEnd How, string? Why)? over;
             Task? closing;
             lock (gate) (this.accepted, over, closing) = (accepted, end, ending);
-            if (!accepted) await table.Forget(Name).ConfigureAwait(false);
+            if (!accepted) await End(LeaseOrWatchEnd.HolderEnded).ConfigureAwait(false);
             else if (over is { } e)
             {
                 await closing!.ConfigureAwait(false);   // told after its release, as an end after the answer is

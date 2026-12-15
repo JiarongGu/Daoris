@@ -152,6 +152,26 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
+    public void A_quiet_job_releases_a_signalled_handle_without_another_join()
+    {
+        using var signal = new ManualResetEvent(false);
+        var handle = signal.SafeWaitHandle;
+        using var exits = new SystemProcesses.JobExits(_ => signal);
+        exits.Joined(1);
+        Assert.False(handle.IsClosed);
+        signal.Set();
+        Assert.True(SpinWait.SpinUntil(() => handle.IsClosed, TimeSpan.FromSeconds(3)));
+    }
+
+    [Fact]
+    public void Every_group_limit_keeps_kill_on_close()
+    {
+        const uint killOnClose = 0x2000;
+        Assert.Equal(killOnClose, SystemProcesses.GroupFlags(null) & killOnClose);
+        Assert.Equal(killOnClose, SystemProcesses.GroupFlags(2) & killOnClose);
+    }
+
+    [Fact]
     public void A_refused_job_termination_is_reported()
     {
         using var invalid = new Microsoft.Win32.SafeHandles.SafeFileHandle(IntPtr.Zero, false);

@@ -71,7 +71,7 @@ public sealed class HalService
         catch (Exception) { }   // one act's failure (a commit refused, an attachment failing as it closes) is its own; the others go on
     }
 
-    /// <summary>A consumer's end, read: what it held swept from the table, the note's take renewed while the sweep runs, then acknowledged.</summary>
+    /// <summary>A consumer's end starts a sweep. Renew the note's take while the sweep runs, then acknowledge it.</summary>
     async Task End(long holder, Read read)
     {
         using var renewing = Renewing(read.Receipt);
