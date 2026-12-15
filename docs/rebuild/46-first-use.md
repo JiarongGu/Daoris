@@ -29,7 +29,8 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    dotnet run --project src/Daoris.Desktop
    ```
 
-3. Wait for **Home** and **New session**. In an editor create the printed
+3. Wait for **Home** and **New session**. Create the printed file's `settings`
+   folder if it is missing. In an editor create the printed
    `settings/machine.json` using [the complete JSON in note 46](46-thin-window.md#first-codex-turn).
    Replace `<signed-in home>` with the account directory, `<available model id>`
    with the exact model ID and `<tool directories>` with the directory containing
@@ -53,11 +54,14 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    evidence** to note the **Session ID**. A turn summary updates when the
    provider confirms the input. The permission card can arrive first.
 2. When `hand_back` replaces the composer, check that it shows `violet` and
-   click **Refuse** before the displayed deadline (about 30 seconds). Leave
-   **Always allow** untouched so the next call also asks. The receipt should
+   click **Refuse** before the displayed deadline (five minutes by default).
+   To change the wait, set `askSeconds` inside `roles.builder` before the ask.
+   Leave **Always allow** untouched so the next call also asks. The receipt should
    settle to **Refused**. The action should also read **Refused**. Look for
    the reply and **Waiting for you**. If the card expired, send the same prompt again.
-3. Expand **Turn 1**. Compare **Requested** with **Actually ran**, **Model** and
+3. Expand the turn containing the **Refused** action. This is **Turn 1** if
+   the first card was answered in time. Each retry has its own turn.
+   Compare **Requested** with **Actually ran**, **Model** and
    **Effort**. Record the observed values even if they differ from your request.
    A missing field reads **Unreported**. With neither field the summary says
    **Model and effort unreported**. The session header shows the cast.

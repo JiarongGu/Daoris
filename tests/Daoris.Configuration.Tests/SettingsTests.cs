@@ -177,7 +177,7 @@ public sealed class SettingsTests
     [InlineData("""{ "version": 1, "defaults": { "harness": "full", "harness": "restricted" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
-        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env, cast, compaction, queues or onLimit is expected")]
+        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, askSeconds, env, cast, compaction, queues or onLimit is expected")]
     [InlineData("""{ "version": 1, "accounts": { "p": [] } }""", false,
         "settings/workspaces/w.json is refused: it holds accounts, where version, defaults, roles, doors or queues is expected")]
     [InlineData("""{ "version": 1, "defaults": { "onLimit": ["wait", "retry"] } }""", false,
@@ -188,6 +188,8 @@ public sealed class SettingsTests
         "settings/workspaces/w.json is refused: defaults.cast.next[0].provider is missing, where a text is expected")]
     [InlineData("""{ "version": 1, "defaults": { "compaction": { "threshold": 101 } } }""", false,
         "settings/workspaces/w.json is refused: defaults.compaction.threshold is 101, where an integer from 1 to 100 is expected")]
+    [InlineData("""{ "version": 1, "defaults": { "askSeconds": 0 } }""", false,
+        "settings/workspaces/w.json is refused: defaults.askSeconds is 0, where an integer from 1 to 86400 is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "compaction": { "cast": { "model": "small" } } } } }""", false,
         "settings/workspaces/w.json is refused: roles.builder.compaction.cast.provider is missing, where a text is expected")]
     [InlineData("""{ "version": 1, "defaults": { "compaction": { "cast": { "provider": "p", "account": "other" } } } }""", false,

@@ -82,6 +82,7 @@ public sealed partial class DesktopTests
             await Until("home", r => r.Id == id);
             var take = await window.Asks.ReadAsync(bound.Token);
             var card = Assert.Single(window.Permissions([take]).Cards);
+            Assert.Equal(server.Processes.Clock.GetUtcNow().AddMinutes(5), card.Deadline);
             Assert.Equal("views.handBack", card.Prompt?.Key);
             Assert.Equal((id, "hand_back", "violet"), ("session/" + card.Session, Assert.Single(card.Doors), card.Input));
             await Press($"ask/{card.Seq}", "answer", new { answer }, card.Version);

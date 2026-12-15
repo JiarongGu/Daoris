@@ -13,7 +13,8 @@ Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP 
 The [shell](../../src/Daoris.Desktop/Program.cs) builds in `Daoris.Rebuild.slnx`. Install
 the page packages with `npm ci` in `src/Daoris.Page` before building. The Windows desktop
 registers [Codex](45-codex-driver.md). Its host uses four resident slots, a five-second ending bound,
-thirty-second leases and a 100 ms retry interval.
+thirty-second service leases and a 100 ms retry interval. The separate
+[answer time](39-configuration.md#asks-and-always) defaults to five minutes.
 
 Keep the lifetime in Host so a test can open the desktop's actual services with fake programs
 and a clock it controls. Shenora supplies activation and presentation. Follow

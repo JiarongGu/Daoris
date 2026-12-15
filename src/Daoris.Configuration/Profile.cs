@@ -36,8 +36,11 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     internal string? Refusal { get; init; }
     internal Account? Selected { get; init; }
 
-    /// <summary>Over what the gate reads: the harness and the doors.</summary>
-    public string ProfileHash => Hashes.Over(new { Harness, Doors });
+    public const int DefaultAskSeconds = 300;
+    public int AskSeconds { get; init; } = DefaultAskSeconds;
+
+    /// <summary>Over what the gate reads, including the wait on each asking rule.</summary>
+    public string ProfileHash => Hashes.Over(new { Harness, Doors, AskSeconds });
 
     /// <summary>Hashes what the attempt receives, including its account choice and limit policy.</summary>
     public string GivenHash => Hashes.Given(Cast, Env, Queues, Compaction, OnLimit, Next, Pinned);
@@ -66,6 +69,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
         var (queued, served) = (new Dictionary<string, string>(), new HashSet<string>());
         var compact = new CompactionSettings();
+        var askSeconds = DefaultAskSeconds;
         var onLimit = DefaultOnLimit;
         ImmutableArray<Cast> next = [];
         foreach (var file in chain)
@@ -77,6 +81,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         {
             void Set(string key) => origins[key] = new(file.Name, $"{at}.{key}");
             if (block.Harness is { } h) { harness = h; Set("harness"); }
+            if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
             foreach (var (door, cell) in block.Doors) { cells[door] = cell; Set($"doors.{door}"); }
             foreach (var (name, value) in block.Env)
             {
@@ -108,7 +113,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var profile = new Profile(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
             origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
                 .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
-            live?.Given.Pinned ?? cast.Account is not null);
+            live?.Given.Pinned ?? cast.Account is not null) { AskSeconds = askSeconds };
         if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except);
 
         // Reapply the live cast's home over the new ordinary environment.

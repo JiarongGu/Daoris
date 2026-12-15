@@ -243,7 +243,7 @@ public sealed class SessionTests
             { "harness": "{{harness}}", "doors": { "a": { "kind": "act.*", "is": "tool", "cell": "allow" },
               "k": { "kind": "act.k@1", "is": "mcp", "cell": "ask" }, "n": { "kind": "act.n@1", "is": "plugin", "cell": "refused" } },
               "env": { "A": "1" }, "cast": { "provider": "p" }, "pinned": false, "onLimit": ["account", "agent", "wait"], "next": [],
-              "queues": { "q": "work.q@1" }, "consumer": {{consumer.Id}}, "profileHash": "{{profile.ProfileHash}}",
+              "queues": { "q": "work.q@1" }, "consumer": {{consumer.Id}}, "profileHash": "{{profile.ProfileHash}}", "askSeconds": {{profile.AskSeconds}},
               "givenHash": "{{profile.GivenHash}}", "revision": "{{JsonNode.Parse(rig.Record().Single(m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!["revision"]!.GetValue<string>()}}" }
             """);
         Assert.Equal(Prepared, reply.Kind);

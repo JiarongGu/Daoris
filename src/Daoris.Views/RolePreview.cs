@@ -16,7 +16,7 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
     {
         var fields = JsonSerializer.Serialize(new
         {
-            given.Harness, given.Doors, given.Queues, given.Pinned, given.OnLimit, given.Next, given.Compaction,
+            given.Harness, given.Doors, given.AskSeconds, given.Queues, given.Pinned, given.OnLimit, given.Next, given.Compaction,
         }, Messages.Json);
         return new(given.Cast, Settings(given), Questions(given), fields, Guidance(given, driver));
     }
@@ -50,6 +50,7 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
             ["cast.model"] = given.Cast.Model,
             ["cast.effort"] = given.Cast.Effort,
             ["cast.account"] = given.Cast.Account,
+            ["askSeconds"] = given.AskSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
         foreach (var (name, value) in given.Env) values[$"env.{name}"] = value;
         foreach (var (name, door) in given.Doors)

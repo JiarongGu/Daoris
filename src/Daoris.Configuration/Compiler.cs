@@ -10,15 +10,18 @@ namespace Daoris.Configuration;
 public static class Compiler
 {
     public static ImmutableArray<Condition> Compile(Profile profile) =>
-        Compile(profile.ProfileHash, profile.Harness, profile.Doors.Values);
+        Compile(profile.ProfileHash, profile.Harness, profile.Doors.Values, profile.AskSeconds);
 
     public static ImmutableArray<Condition> Compile(Given explanation) =>
-        Compile(explanation.ProfileHash, explanation.Harness, explanation.Doors.Values);
+        Compile(explanation.ProfileHash, explanation.Harness, explanation.Doors.Values, explanation.AskSeconds);
 
-    static ImmutableArray<Condition> Compile(string hash, Harness harness, IEnumerable<Door> declarations)
+    static ImmutableArray<Condition> Compile(string hash, Harness harness, IEnumerable<Door> declarations, int askSeconds)
     {
         var carries = new Test("consumer.profile", Op.Eq, Value.Of(hash));
-        Condition Rule(Effect effect, string kind) => new(0, effect, new Match(kind, [carries]));
+        Condition Rule(Effect effect, string kind) => new(0, effect, new Match(kind, [carries]))
+        {
+            AskFor = effect == Effect.Ask ? TimeSpan.FromSeconds(askSeconds) : null,
+        };
         var doors = declarations.Select(d => Rule(d.Cell switch { Cell.Allow => Effect.Allow, Cell.Ask => Effect.Ask, _ => Effect.Deny }, d.Kind));
         return harness == Harness.Full ? [.. doors, Rule(Effect.Allow, "*")] : [.. doors];
     }

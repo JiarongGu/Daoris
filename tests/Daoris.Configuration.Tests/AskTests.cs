@@ -12,8 +12,8 @@ public sealed class AskTests
 {
     const string Machine = $"{Scope.Folder}/machine.json";
 
-    /// <summary>The machine's settings: one door, `k`, whose cell is "ask".</summary>
-    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""";
+    // Leave room for the renewal tests to advance past the fake platform's hour-long lease.
+    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "askSeconds": 86400, "doors": { "k": "ask" } } }""";
 
     static Message Act => new("act.k@1", "work");
 
@@ -41,6 +41,27 @@ public sealed class AskTests
         var released = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
         Assert.Equal((Kinds.Refused, (long?)second.Seq), (refused.Kind, refused.Re));
         Assert.Equal((Kinds.Released, (long?)first.Seq), (released.Kind, released.Re));
+    }
+
+    [Fact]
+    public async Task A_roles_answer_time_overrides_defaults_and_changes_with_its_rules()
+    {
+        const string file = "settings/workspaces/w.json";
+        const string text = """{"version":1,"defaults":{"askSeconds":90},"roles":{"builder":{"askSeconds":420}}}""";
+        await using var rig = await Running([(file, text)]);
+        await using var agent = await Session(rig);
+        foreach (var seconds in new[] { 420, 90 })
+        {
+            if (seconds == 90)
+            {
+                await rig.Edit(file, """{"version":1,"defaults":{"askSeconds":90}}""");
+                Assert.Equal(Changed, (await rig.Told()).Kind);
+            }
+            await agent.SendAsync(Act);
+            var card = await rig.Asked();
+            Assert.Equal(rig.Clock.Now.AddSeconds(seconds), card.Message.Message.Deadline);
+            await rig.Answer(card, "refuse");
+        }
     }
 
     [Theory]

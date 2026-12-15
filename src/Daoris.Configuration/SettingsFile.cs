@@ -31,7 +31,8 @@ public sealed record CompactionSettings(int? Threshold = null, int? Retain = nul
 /// <summary>The defaults or a role's block, holding only the keys it sets; a variable of `env` set `false` is null, and a queue is served `true` or not
 /// `false`.</summary>
 public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, Cell> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast,
-    ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction, ImmutableArray<LimitStep>? OnLimit, ImmutableArray<Cast>? Next);
+    ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction, ImmutableArray<LimitStep>? OnLimit, ImmutableArray<Cast>? Next,
+    int? AskSeconds);
 
 /// <summary>Where a settings file applies: the machine, or a workspace, a repository or a room by name.</summary>
 public sealed record Scope
@@ -179,7 +180,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
         Block Block(JsonElement e, string at)
         {
-            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "env", "cast", "compaction", "queues", "onLimit"]);
+            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit"]);
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => One(grants ? Granted : Cells, v, path)),
@@ -188,7 +189,8 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
                 Map(keys.GetValueOrDefault("queues"), Join(at, "queues"), (v, path) => One(Booleans, v, path)),
                 Compaction(keys.GetValueOrDefault("compaction"), Join(at, "compaction")),
                 keys.TryGetValue("onLimit", out var steps) ? OnLimit(steps, $"{at}.onLimit") : null,
-                cast.TryGetValue("next", out var next) ? List(next, $"{at}.cast.next", (v, path) => WholeCast(v, path, CastKeys)) : null);
+                cast.TryGetValue("next", out var next) ? List(next, $"{at}.cast.next", (v, path) => WholeCast(v, path, CastKeys)) : null,
+                Positive(keys, at, "askSeconds", (int)Kernel.Core.AskWait.TotalSeconds));
         }
 
         ImmutableArray<LimitStep> OnLimit(JsonElement e, string at)
@@ -209,17 +211,18 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             return cast.Provider is null ? throw Refused($"{at}.provider is missing", "a text") : cast;
         }
 
+        int? Positive(Dictionary<string, JsonElement> keys, string at, string key, int max = int.MaxValue)
+        {
+            if (!keys.TryGetValue(key, out var v)) return null;
+            if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n > 0 && n <= max) return n;
+            throw Refused($"{Join(at, key)} is {Shown(v)}", $"an integer from 1 to {max}");
+        }
+
         CompactionSettings Compaction(JsonElement e, string at)
         {
             var keys = Fields(e, at, ["threshold", "retain", "cast"]);
-            int? Positive(string key, int max = int.MaxValue)
-            {
-                if (!keys.TryGetValue(key, out var v)) return null;
-                if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n > 0 && n <= max) return n;
-                throw Refused($"{Join(at, key)} is {Shown(v)}", $"an integer from 1 to {max}");
-            }
             var cast = keys.TryGetValue("cast", out var c) ? WholeCast(c, Join(at, "cast"), SummaryKeys) : null;
-            return new(Positive("threshold", 100), Positive("retain"), cast);
+            return new(Positive(keys, at, "threshold", 100), Positive(keys, at, "retain"), cast);
         }
 
         /// <summary>A door's declaration: its kind and what it is.</summary>

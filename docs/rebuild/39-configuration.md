@@ -54,6 +54,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
     agent works only through Daoris's doors and is never asked);
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
+  - `askSeconds` gives a person 1 to 86,400 whole seconds to answer. It defaults to
+    300. A narrower block replaces the wait for all the profile's asking rules.
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast` gives the `provider`, `model`, `effort` and optional `account` pin. Its `next` key gives an ordered
     list of whole casts, each requiring a provider. The list defaults to empty.
@@ -144,7 +146,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `place` (the named scopes widest first, omitting the machine), `session`, `profile` (the profile hash)
   and `provider` and `account` where the resolved cast names them. Configuration joins the consumer to
   each queue the role serves (Queues, below). The `config.session.prepared@1` reply gives the consumer's
-  id, harness mode, doors, environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
+  id, harness mode, doors, `askSeconds`, environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
   compaction, queues, the two hashes and the revision.
 
   A [move](44-limits.md#moving-and-measuring) names the consumer in `reuse`. The charter reserves
@@ -225,7 +227,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   all attributes, including the session. The gate judges each parent
   level as usual. For example, if session `17` took work from `queue/reviews`, its next
   consumer can resume it. Session `18` on that same queue cannot.
-- **Two hashes.** The profile hash covers what the gate reads (doors, harness). The given hash covers the
+- **Two hashes.** The profile hash covers what the gate reads (doors, harness and answer time). The given hash covers the
   selected cast, whether its account is pinned, the merged environment, the two limit lists, the compaction
   overrides and the queues the role serves. `Given` computes this hash from its current
   fields so a helper or summary with a different cast has its own hash. A given change
@@ -346,7 +348,10 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   `config.asks` takes as many asks at once as the kernel lets a group hold: each taken waits only on a person, and one
   left untaken would wait behind them, a restricted session's among them, which would then not be refused at once. How
   many acts are held at once is bounded where sessions are admitted, not here.
-- **How long an ask waits.** The `gate.ask`'s deadline bounds it: the asking rule's wait, a day where it names none,
+- **How long an ask waits.** The compiler sets each asking rule's `AskFor` from `askSeconds`.
+  A reload changes future asks. An open card keeps its deadline. The runtime leaves a
+  door request a day plus a service lease to be taken, so even a reloaded rule can
+  use the whole range. The `gate.ask` deadline uses the shortest rule wait, a day where none is set,
   never past a held request's own deadline (the kernel's). `config.ask@1` carries it as its take-by time, and at it
   configuration withdraws the request. What the request ended with decides the ask. One no window reads ends `unread`,
   and the ask is refused at once with a sentence saying so, as the kernel refuses a held act when no group reads
