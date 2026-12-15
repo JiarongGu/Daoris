@@ -317,7 +317,7 @@ public sealed partial class RuntimeService
                 {
                     await run.Close(policy, clock).ConfigureAwait(false);
                     if (stopping && e is ObjectDisposedException or OperationCanceledException)
-                        await WriteAsync(Machine.On(session, null, new Input.Settled(run.Opened.Run, new(), Shutdown: true))).ConfigureAwait(false);
+                        await WriteAsync(Machine.On(session, null, new Input.Settled(run.Opened.Run, run.Request ?? new(), Shutdown: true))).ConfigureAwait(false);
                 }
                 catch (Exception) { } // An unproved opening stays for replay.
                 life.Detach();

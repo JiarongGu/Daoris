@@ -90,7 +90,9 @@ program exit” through the two catalogues. A late successful answer wakes the l
 Elapsed time neither permits replacement nor fails a session.
 
 After every launch has proof, [`Input.Settled`](../../src/Daoris.Runtime/Settlement.cs)
-alone writes `run.closed`. It sets the cause once and keeps any driver evidence.
+alone writes `run.closed`. It keeps the cause set when cleanup began and any driver
+evidence. A later stop cannot change a death. An account move closes the departing
+run by request. Its destination can die even before reporting `Ready`.
 The close covers every launch of that run and precedes `session.closed` even for a
 resident hand-back. A stop with a run records `Stopping` until settlement can write
 `run.closed` before `Stopped`. The opening already says whether the run was a summary.

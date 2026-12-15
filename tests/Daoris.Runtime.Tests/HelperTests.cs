@@ -485,6 +485,31 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_parent_finishing_during_cleanup_ends_the_helper_without_rewriting_its_death()
+    {
+        var release = new TaskCompletionSource();
+        child.Disposing = () => release.Task.Wait(Patience.Token);
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, helper) = await StartHelper(rig);
+        await rig.Ran(helper, 1);
+        child.Current.Report(new Report.RunEnded("fell"));
+        await child.Closing.Task.WaitAsync(Patience.Token);
+        try
+        {
+            await rig.Call(Say, id, "finish");
+            await rig.Ran(id, 2);
+            Finish(parent, 2);
+            await rig.Until(Rig.Became(id, SessionState.Done));
+            await rig.Call(Interrupt, id); // The parent has notified its children.
+        }
+        finally { release.TrySetResult(); }
+        var close = (await rig.Until(Rig.Written(RunClosed, helper)))[^1];
+        Assert.Equal("death", Rig.Body(close)["cause"]!.ToString());
+        var failed = Assert.Single(rig.Record(), Rig.Written(Closed, helper).Invoke);
+        Assert.Contains($"parent session {id}", Rig.Body(failed)["failed"]!.ToString());
+    }
+
+    [Fact]
     public async Task Resuming_a_direct_question_leaves_the_parent_free_to_open_its_helper()
     {
         await using var rig = await Rig.Open(Settings, null, parent, child);

@@ -256,7 +256,10 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
         public Task Close(Policy policy, TimeProvider clock, Do.Close? request = null, RunPlan.Seed? cold = null)
         {
-            if (request is not null && (Request is null || request.Failure is not null)) Request = request;
+            // A later session failure (such as losing a parent) still ends the session.
+            // It cannot change who started the run's cleanup.
+            if (Request is null) Request = request;
+            else if (Request.Failure is null && request?.Failure is { } why) Request = Request with { Failure = why };
             if (Closing is not null) return Closing;
             Cold = cold;
             Machine.Seal();

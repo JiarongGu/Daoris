@@ -192,6 +192,27 @@ public sealed class LaunchTests
     }
 
     [Fact]
+    public async Task A_stop_during_cleanup_cannot_turn_a_death_into_an_interrupt()
+    {
+        var script = WaitFixture.Held();
+        var release = new TaskCompletionSource();
+        script.Disposing = () => release.Task.Wait(Patience.Token);
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await rig.Ran(id, 1);
+        script.Current.Report(new Report.RunEnded("death", 1));
+        await script.Closing.Task.WaitAsync(Patience.Token);
+        var stop = rig.Call(Stop, id);
+        try { await rig.Until(Rig.Became(id, SessionState.Stopping)); }
+        finally { release.TrySetResult(); }
+        Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
+        var record = rig.Record();
+        Assert.Equal("death", Rig.Body(record.Single(Rig.Written(RunClosed, id)))["cause"]!.ToString());
+        Assert.Equal("cut", Rig.Body(record.Single(Rig.Written(TurnEnded, id)))["reason"]!.ToString());
+    }
+
+    [Fact]
     public async Task A_late_group_answer_clears_the_windows_wait_and_releases_the_next_run()
     {
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);

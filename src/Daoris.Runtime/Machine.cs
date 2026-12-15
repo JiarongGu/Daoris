@@ -113,7 +113,9 @@ public static partial class Machine
         ({ } at, Input.Admission a) when a.Attempt != at.Attempt || at.State is not (Starting or Queued) => Nothing,
         ({ } at, Input.Admission { Given: false }) => Moved(at, Queued),
         ({ } at, Input.Admission) => Between(at, [], [], budget, admitted: true),
-        ({ } at, Input.FromRun { What: Report.RunEnded }) => new([], [new Do.Close(Unexpected: true)]),
+        ({ } at, Input.FromRun { What: Report.RunEnded }) => new([], [new Do.Close(Unexpected:
+            !at.Inactive && held is not (Verb.Interrupt or Verb.Stop) && !(at.Resident && at.Limits.Moving is not null)
+            && !(at.State == WaitingOnPerson && at.Limits.Current is not null))]),
         ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
         ({ Turning: false }, Input.FromRun { What: SessionFact.TurnEnded }) => Nothing,
         ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),

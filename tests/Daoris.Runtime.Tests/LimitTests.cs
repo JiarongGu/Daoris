@@ -77,6 +77,22 @@ public sealed class LimitTests
     }
 
     [Fact]
+    public async Task A_move_only_exempts_the_departing_run_from_the_retry_limit()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>
+        {
+            if (start.Run == 2) sink.Report(new Report.RunEnded("died opening"));
+        });
+        await using var rig = await Rig.Open(Accounts, new Policy(1, Rig.Ending, Retries: 0), driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        Limit(driver, null);
+        var record = await rig.Until(m => Rig.Written(RunClosed, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == 2);
+        Assert.Equal(["runtime", "death"], record.Where(Rig.Written(RunClosed, id)).Select(m => Rig.Body(m)["cause"]!.ToString()));
+        await rig.Until(Rig.Became(id, SessionState.Failed));
+    }
+
+    [Fact]
     public async Task Alternating_accounts_keep_their_own_probe_delays_and_second_limit_floor()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
