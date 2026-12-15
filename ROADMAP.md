@@ -127,8 +127,8 @@ with arguments (authored text as written), its judged state with what it waits o
 it offers, its evidence (how it is known, as of when, the tier that ran) and its children in served order. One stream
 sends a snapshot and then changed rows; a press is a row, a verb and a payload, answered by a new row or a refusal with
 its words. The page's types are generated from the .NET records, so no parity test exists, and a census holds that no
-page file names a rule. It is built in layer 6,
-against the rows the layers inside it serve.
+page file names a rule. The [thin window](docs/rebuild/46-thin-window.md) runs on layers 0-4 before layer 5
+(D32). Layer 6 completes the surface with the rows and acts layer 5 adds.
 
 ## Replanning
 

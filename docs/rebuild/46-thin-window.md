@@ -1,0 +1,132 @@
+# 46. The thin window (D32)
+
+Design 67 gives a person one session list and one conversation per session. They can work with
+an agent in a folder before Daoris knows how to deliver that work. Layer 5 adds the copy,
+changes, checks, reviews and delivery as children and acts of the same session.
+
+## Opening and quitting
+
+Keep [D7](../decisions/D7.md)'s single desktop process. `Daoris.Desktop` runs a Shenora app
+(Windows first) with `Daoris.Host` as a library. The React page reaches `Daoris.Views` through
+Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP server or CLI.
+
+1. Resolve `DAORIS_HOME` before Shenora's single-instance check. Scope the lock, webview data
+   and window state to that home. The rebuild has a fresh home beside the old installation.
+   Another launch on the same home activates the first window.
+2. Open `SqliteStore` and `Microkernel` with [configuration's charter](39-configuration.md#rules-and-the-charter).
+   Attach its members in order. The fourth, `service=window`, has the same firm allow.
+3. Start Hal on the platform, then configuration. Declare and join the taking group
+   `window.asks` on `config.ask@1` **before opening the runtime**. Recovery can itself cause an ask.
+   Give the runtime its drivers, clock, policy, leases and folder resolver.
+4. Start the ordered watch, serve the window and run the recovered sessions.
+
+On quit, stop accepting presses. Keep Hal reporting exits and the window joined and renewing
+until the [runtime has closed](41-runtime.md#failures). Detaching early can interrupt a pending
+ask and leave its replacement unread. Then detach the services and close the kernel and store.
+Leave sessions to recovery. Quitting sends no Stop.
+
+## One stream of rows
+
+Views keeps the rows in memory. Like [Replay.cs](../../src/Daoris.Runtime/Replay.cs), declare
+an ordered kernel watch with `DeclareAndJoinAsync(fromStart: true)`. Read through the returned
+position with `ReadThroughAsync`, then follow the same watch with `ReadAsync`. Decode and fold
+with layer 3's public pure `SessionFact.Read` and `RuntimeService.Fold`. A second reader needing
+this service would justify moving it to layer 2. The record is the only session database.
+
+`OPEN(place, tail)` returns the shell, list and current page together. Serialize that snapshot
+with consecutive `CHANGE(seq, upsert, remove)` events. Buffer early events, ignore old versions
+and reopen on a gap. Coalesce changes to a streaming row between paints. Keep a bounded tail
+with *Earlier* to read further back.
+
+Each row carries its id, kind, version, words, state, wait, times, offered acts, evidence and
+ordered child ids. Generate the page's TypeScript from these .NET records. Translate catalogue
+keys and arguments for chrome, refusals and receipts in English and Chinese. Keep authored text
+as written. The page owns focus, drafts, scrolling and disclosure. The layers below judge acts.
+
+| Row | What the person can inspect |
+|---|---|
+| Session | Brief, folder, parent, latest entry and [runtime state](41-runtime.md#following-one-session) |
+| Attempt and run | Hashes from `config.session.prepared`, cast and pin from `run.opened`, opening and exit |
+| Turn | Requested model and effort beside what actually ran from `turn.ran`, usage and end. Missing evidence reads *Unreported* |
+| Conversation | Entries, questions, answers and offers taken or deferred. Completed text replaces fragments. Interrupted text stays partial. Expanding `session.context` shows the current model window. Compaction leaves the conversation intact |
+| Act | Intent and outcome or cut-off by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A seen act offers no approval |
+| Limit | [Account readings, wait and move](44-limits.md#moving-and-measuring), including the reason and destination |
+
+## Presses
+
+Only the window's IPC entry carries root. `PRESS(row, verb, payload, operationId)` crosses it
+once and its handle makes the bus call. The page supplies no actor. Agents have no such entry.
+The gate judges their publications under the session consumer. Use the operation id as the
+[request key](43-once.md#one-key-for-the-life-of-a-request) for retryable presses. Return a
+changed row or refusal words inline, preserving a refused draft. Long operations return a
+pending row and complete through the stream.
+
+- **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
+  Cancellation keeps the draft. **Choose role** previews givens, origins and any refusal with
+  `config.explain@1`. A raw folder uses machine settings unless a named scope is selected.
+- **Start** sends `session.start@1` with role, logical place, folder and brief. Omit the cast
+  to inherit it. `session.started` supplies the id before preparation can fail. Record the
+  folder separately in `session.requested` and feed it to `folderOf` for recovery and helpers too.
+- **Send, Interrupt, Stop and Resume** use [the runtime's verbs](41-runtime.md#the-persons-verbs).
+  Offer them from the machine's own guards. The runtime can still refuse with words. Show the
+  person's message as offered, taken or queued. During a [limit wait](44-limits.md#hold-and-wake-once)
+  a message wakes the session. The window never writes a continuation for the person.
+
+### Permission answers
+
+Only an ask checks the pressed version. Follow Orca's
+[approval prompt](https://github.com/stablyai/orca/blob/94436098b37/src/main/runtime/orchestration/workers/approvals/chat-worker-approval-prompt.ts#L133)
+and bind the answer to the exact sequence and version shown. Only a live take supplies an
+answerable card. Keep each receipt while taking other asks, renew at half lease and observe
+`Ended` to drop withdrawn cards. A stale press cannot answer a replacement. Replay supplies
+evidence alone.
+
+Follow `Re` through the gate's ask to the held input. Show the deadline, doors and
+[choices configuration offered](39-configuration.md#asks-and-always). Acknowledge that receipt
+with `config.answer@1`, `answer=once|refuse|always`, the optional sentence and, for Always,
+one offered `scope`. Show the result from configuration's answer to the gate. Its sentence
+already says when an edit reduced Always to Once.
+
+## What appears where
+
+Follow Claude Desktop's collapsible 280 px sidebar and single conversation column. Use
+Shenora tokens and shared controls for compact density and keyboard focus. Keep the
+session compositions here. Take these behaviours from [Orca](../entries/orca-index.md#sessions-feeds-and-in-chat-switching)
+at `94436098b37`, leaving its worktree cards, tabs and panes out.
+
+| Place | Behaviour | Orca reference |
+|---|---|---|
+| Home | Outstanding asks above the new session composer, folder and role picks, resolved cast beneath. Point to the first missing setting | `SetupGuideSidebarEntryBody` |
+| Sessions | Needs you, Active, Earlier. First brief as title, latest words, folder, agent, state and time | `activity-thread-row` |
+| Session | Folder, cast, Stop and expandable evidence in the header. Follow the foot in record order until the reader scrolls away | `NativeChatWorkingStatus`, `NativeChatReasoningRow` |
+| Acts and asks | One sentence expands to evidence. An ask takes the composer's place, keeps its draft and becomes a receipt | `native-chat-tool-run-sentence`, `NativeChatApprovalCard`, `NativeChatResolutionReceipt` |
+| Composer | Queue above the draft. Separate Send and Interrupt. Preserve IME composition | `NativeChatQueuedMessageList`, `NativeChatComposerToolbar` |
+| Limit | Dock the card with the provider reset and the runtime's actual next attempt or probe. Keep Send and Stop available | `NativeChatUsageLimitCard` |
+
+Keep Host's home and lifetime wiring, Views' envelopes, Page's subscriptions and Desktop's
+shell and type generation. Rewrite their dependencies inward. Retire the pipe, actor checks,
+scheduler, old unit composition and workflow-specific rows as their replacements arrive.
+
+## Slices to first use
+
+1. Window member and renewable ask reader against configuration in memory.
+2. Ordered reader and public fold, proving continuity from snapshot to live changes.
+3. Recorded folder and offered verbs.
+4. Host composition and shutdown, then the generated Views contract.
+5. Read-only desktop with Home, list and transcript.
+6. Composer, session controls, permission receipts and limit card. Exercise reset races with
+   the scripted runtime and fake clock.
+7. Register Codex. On an already signed-in home, pick a folder, ask, see actual model evidence,
+   answer a configured `hand_back` door ask, say, interrupt, stop, resume and reopen.
+   Repeat on Claude when quota permits.
+
+The [Codex driver's shared stream and in-memory work](45-codex-driver.md#slices-and-proof)
+precede these slices. Moving the capture tool waits for the capture. Capture and `turn/steer`
+follow first use.
+
+Until then hand edits reload. Later Settings at the sidebar foot (`SettingsSidebar`) adds
+`config.read` and editing for Accounts, Roles and Permissions. Sign-in belongs to the drivers
+([note 44](44-limits.md#which-account-runs)). Defer the machine line on Home, changing limit
+order, permission history and coverage, and thought fragments with block identity. Installation,
+updates, console, palette, notifications, repositories, plugins and wider usage reporting
+belong to the full surface.
