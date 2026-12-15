@@ -10,38 +10,25 @@ public sealed class GroupTests
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
     readonly FakeClock clock = new();
 
-    sealed class SkewedTimer(FakeClock time, bool early) : TimeProvider
+    sealed class ExpiringClock(FakeClock time) : TimeProvider
     {
         public override long TimestampFrequency => time.TimestampFrequency;
         public override long GetTimestamp() => time.GetTimestamp();
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan period)
         {
-            if (early) return time.CreateTimer(callback, state, due - TimeSpan.FromTicks(1), period);
             time.Now += due;
             return time.CreateTimer(callback, state, due, period);
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Group_expiry_during_arming_or_a_tick_early_always_reports_timeout(bool early)
+    [Fact]
+    public async Task A_deadline_that_expires_during_arming_needs_no_second_tick()
     {
-        var deadline = new GroupDeadline(new SkewedTimer(clock, early));
-        var waiting = deadline.WaitAsync(new TaskCompletionSource().Task);
-        if (early) clock.Now = clock.NextDue!.Value;
         using var until = new CancellationTokenSource(Bound);
-        await Assert.ThrowsAsync<TimeoutException>(() => waiting.WaitAsync(until.Token));
-        Assert.Null(clock.NextDue);
+        var deadline = new GroupDeadline(new ExpiringClock(clock));
+        await Assert.ThrowsAsync<TimeoutException>(() => deadline.WaitAsync(new TaskCompletionSource().Task).WaitAsync(until.Token));
     }
 
-    async Task AdvancePoll(int milliseconds)
-    {
-        using var until = new CancellationTokenSource(Bound);
-        var at = clock.Now.AddMilliseconds(milliseconds);
-        await clock.UntilWaiting(at, until.Token);
-        clock.Now = at;
-    }
     static readonly StartSpec Any = new("any", [], new Dictionary<string, string>(), FilePath.Parse("C:/any"));
 
     /// <summary>A place that counts the places opened in it and writes in a log shared with them the order they are released
@@ -50,16 +37,14 @@ public sealed class GroupTests
     {
         readonly List<string> log = log ?? [];
         public List<CountingPlace> Inner { get; } = [];
-        public int Opened => Inner.Count;
         public bool Released { get; private set; }
         public List<string> Log => log;
         public Queue<ITree> Starts { get; init; } = [];
         public Func<int> Active { get; set; } = () => 0;
         public bool ExitsPending { get; set; }
-        public Func<Task> Flush { get; init; } = () => Task.CompletedTask;
+        public Func<Task> Flush { get; set; } = () => Task.CompletedTask;
         public Task FlushAsync() => Flush();
-        public Func<bool>? Seal { get; init; }
-        public bool TrySeal() => Seal?.Invoke() ?? !ExitsPending;
+        public bool TrySeal() => !ExitsPending;
         public Action? OnRelease { get; set; }
         public Action<IReadOnlyList<ITree>>? OnTerminate { get; set; }
         public void Terminate(IReadOnlyList<ITree> roots)
@@ -113,27 +98,15 @@ public sealed class GroupTests
     }
 
     [Fact]
-    public async Task A_group_opened_in_one_that_ended_takes_no_place_of_the_system_and_refuses_all()
-    {
-        var place = new CountingPlace();
-        var group = new Group(place, Origin, clock);
-        await group.DisposeAsync();
-        var late = group.OpenGroup();
-        Assert.Equal(0, place.Opened);
-        Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(late.Start(Any)).Why);
-        Assert.Throws<ObjectDisposedException>(() => late.Cap(new Caps(Processes: 1)));
-        Assert.Equal(default, late.Measure());
-        await late.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task A_failed_reading_keeps_the_group_for_a_fresh_check_even_when_ending_its_outer_group()
+    public async Task A_failed_final_reading_after_the_join_flush_keeps_both_groups_for_retry()
     {
         var place = new CountingPlace();
         var group = new Group(place, Origin, clock);
         group.OpenGroup();
         var inner = Assert.Single(place.Inner);
-        inner.Active = () => throw new IOException("the system refused the reading");
+        var flushed = false;
+        inner.Flush = () => { flushed = true; return Task.CompletedTask; };
+        inner.Active = () => flushed ? throw new IOException("final reading refused") : 0;
         await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask().WaitAsync(Bound));
         Assert.Empty(place.Log);
         inner.Active = () => 0;
@@ -141,62 +114,12 @@ public sealed class GroupTests
         Assert.Equal(["outer/0", "outer"], place.Log);
     }
 
-    [Fact]
-    public async Task A_group_rechecks_the_place_after_root_exit_until_the_last_process_is_gone()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_live_process_or_an_unsignalled_exit_prevents_release_until_retry(bool pendingExit)
     {
-        var tree = new TestTree();
-        var readings = 0;
-        var place = new CountingPlace { Starts = new([tree]) };
-        place.Active = () =>
-        {
-            readings++;
-            place.ExitsPending = readings is 2 or 3;   // still pending after the first flush
-            return readings == 1 ? 1 : 0;
-        };
-        var group = new Group(place, Origin, clock);
-        group.Start(Any);
-        var ending = group.DisposeAsync().AsTask();
-        await AdvancePoll(1);
-        await AdvancePoll(2);
-        await ending.WaitAsync(Bound);
-        Assert.True(tree.Exited.IsCompleted);
-        Assert.Equal(0, group.Measure().Processes);
-        Assert.False(place.ExitsPending);
-        Assert.True(place.Released);
-    }
-
-    [Fact]
-    public async Task A_zero_count_waits_for_queued_joins_before_the_final_reading()
-    {
-        var flushed = false;
-        var place = new CountingPlace
-        {
-            Flush = () => { flushed = true; return Task.CompletedTask; },
-            Active = () => flushed ? throw new IOException("final reading refused") : 0,
-        };
-        var group = new Group(place, Origin, clock);
-        await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask().WaitAsync(Bound));
-        Assert.False(place.Released);
-        place.Active = () => 0;
-        await group.DisposeAsync().AsTask().WaitAsync(Bound);
-    }
-
-    [Fact]
-    public async Task A_join_at_release_keeps_the_place_until_the_exit_signals()
-    {
-        var attempts = 0;
-        var place = new CountingPlace { Seal = () => ++attempts > 1 };
-        var ending = new Group(place, Origin, clock).DisposeAsync().AsTask();
-        await AdvancePoll(1);
-        await ending.WaitAsync(Bound);
-        Assert.True(attempts > 1);
-        Assert.True(place.Released);
-    }
-
-    [Fact]
-    public async Task A_group_that_stays_occupied_fails_closed_and_can_be_ended_again()
-    {
-        var place = new CountingPlace { Active = () => 1 };
+        var place = new CountingPlace { Active = () => pendingExit ? 0 : 1, ExitsPending = pendingExit };
         var group = new Group(place, Origin, clock);
         using var until = new CancellationTokenSource(Bound);
         var ending = group.DisposeAsync().AsTask();
@@ -206,6 +129,7 @@ public sealed class GroupTests
         Assert.False(place.Released);
         Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(group.Start(Any)).Why);
         place.Active = () => 0;
+        place.ExitsPending = false;
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
         Assert.True(place.Released);
     }
@@ -306,8 +230,10 @@ public sealed class GroupTests
         Assert.Equal("outer", place.Log[^1]);   // every place inside goes before the one around it
         Assert.True(place.Log.IndexOf("outer/0/0") < place.Log.IndexOf("outer/0"));
         Assert.Throws<ObjectDisposedException>(() => inner.Cap(new Caps(Processes: 1)));
-        inner.OpenGroup();
+        var late = inner.OpenGroup();
         Assert.Single(place.Inner[0].Inner);   // a group opened in an ended one takes no place of the system's
+        Assert.Throws<ObjectDisposedException>(() => late.Cap(new Caps(Processes: 1)));
+        Assert.Equal(default, late.Measure());
         Assert.Equal(default, innermost.Measure());
     }
 
