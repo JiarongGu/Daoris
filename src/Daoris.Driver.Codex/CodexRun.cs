@@ -1,4 +1,3 @@
-using System.Text;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 
@@ -23,8 +22,6 @@ sealed class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramSta
         if (read.EndOfStream || read.Refusal != null) Lost(read.Refusal ?? loss, launch.ResumeThread != null);
         if (!read.RuleFolders.IsEmpty) OpeningCheck = Task.Run(() => CheckRules(read), Stopping);
     }
-
-    static readonly UTF8Encoding Utf8 = new(false, true);
 
     async Task CheckRules(Reading check)
     {

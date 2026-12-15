@@ -109,7 +109,7 @@ public abstract partial class StreamRun
         catch (Exception e) { Close(e.Message); }
     }
 
-    static readonly UTF8Encoding Utf8 = new(false, true);
+    protected static readonly UTF8Encoding Utf8 = new(false, true);
 
     void Line(ReadOnlySpan<byte> bytes, bool stdout)
     {

@@ -11,6 +11,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     readonly TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly List<Report> early = [];
     static readonly TimeSpan OpeningTimeout = TimeSpan.FromMinutes(1);
+    const string TimedOut = "opening timed out";
     long openingStarted;
     bool ready, cancelled, refused;
 
@@ -56,7 +57,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         try { program = Value(await started.Task.ConfigureAwait(false)); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
         {
-            throw new TimeoutException("opening timed out");
+            throw new TimeoutException(TimedOut);
         }
         StreamRun run;
         try
@@ -100,7 +101,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         {
             if (ready || Closing) return;
             cancelled = cancel;
-            Close(cancel ? "cancelled" : "initialize timed out");
+            Close(cancel ? "cancelled" : TimedOut);
         }
     }
 

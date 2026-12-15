@@ -253,7 +253,7 @@ public sealed class RunTests : IRunSink
         await machine.Launched.WaitAsync(ct);
         var armed = clock.NextDue;
         clock.Now = armed!.Value;
-        await End(await opening.WaitAsync(ct), machine, "initialize timed out");
+        await End(await opening.WaitAsync(ct), machine, "opening timed out");
         Assert.Equal(due, armed);
     }
 
@@ -283,7 +283,7 @@ public sealed class RunTests : IRunSink
         var due = clock.Now.AddMinutes(1);
         await clock.UntilWaiting(due, ct);
         clock.Now = due;
-        await End(await opening.WaitAsync(ct), machine, "initialize timed out");
+        await End(await opening.WaitAsync(ct), machine, "opening timed out");
     }
 
     void Finished(Replay machine)

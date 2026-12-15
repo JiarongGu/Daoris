@@ -80,13 +80,16 @@ that of the selected account. [CodexRun](../../src/Daoris.Driver.Codex/CodexRun.
 Hal's start through the MCP status reply, including reads of the requested rules folders.
 The session's [machine](../../src/Daoris.Runtime/RunMachine.cs) opens one read-only Hal lease
 per folder. The run decodes the matching files as UTF-8. Losing a listed file or failing to read
-it ends the opening. A check in progress leaves stdout free to report a death. Closing cancels
-the check and drains it with the streams.
+it ends the opening. Validate the files outside the run lock so stdout can still report a death.
+Under the lock check the deadline and stage before applying the result. Closing cancels the
+check between operations and drains the pending read with the streams. A timeout at any
+opening stage says `opening timed out`.
 
 Keep an interrupt requested before the `turn/start` reply until that reply supplies the turn id.
 Send `turn/interrupt` once for the active thread and turn. An acknowledgement leaves the turn
-open for `turn/completed`. A rejection ends the run with its reason only if the turn is still
-active. Consume a late receipt even after the next turn starts.
+open for `turn/completed`. Until a capture shows what app-server does, a rejected interrupt
+of the active turn ends the run with its reason. Consume a late receipt even after the next
+turn starts. After a write fails, drop further calls while stdout drains until close.
 
 ## When an act is proposed
 

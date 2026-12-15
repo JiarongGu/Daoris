@@ -227,7 +227,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         var opening = Launch();
         var token = await reading.Task.WaitAsync(ct);
         clock.Now = clock.Now.AddMinutes(1);
-        await Ended(await opening, "initialize timed out");
+        await Ended(await opening, "opening timed out");
         Assert.True(token.IsCancellationRequested);
     }
 
@@ -237,7 +237,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         var due = clock.Now.AddMinutes(1);
         server.Reading = _ => { clock.Now = due; return Task.CompletedTask; };
         var run = await Server.Driver(new QueuedTimers(clock)).Open(Start, this, server.Machine, ct).WaitAsync(ct);
-        await Ended(run, "initialize timed out");
+        await Ended(run, "opening timed out");
         Assert.Empty(server.Doors);
     }
 
@@ -270,6 +270,6 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         var due = clock.Now.AddMinutes(1);
         await clock.UntilWaiting(due, ct);
         clock.Now = due;
-        await Ended(await opening, "initialize timed out");
+        await Ended(await opening, "opening timed out");
     }
 }
