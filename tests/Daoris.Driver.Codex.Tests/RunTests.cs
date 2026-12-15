@@ -122,14 +122,16 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         if (!server.LoseExit) Assert.Equal(0, server.Processes.Alive);
     }
 
+    static Task Ask(Server s) => s.Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "call",
+        tool = "hand_back", arguments = new { input = "question" } }, 42));
+
     [Fact]
     public async Task Only_the_matching_result_answers_the_door_but_a_seen_write_gets_accept_without_a_decision()
     {
         var run = await Turn(async s =>
         {
             await s.BeginTurn("seed\n\ngo");
-            await s.Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "call", tool = "hand_back",
-                arguments = new { input = "question" } }, 42));
+            await Ask(s);
             var result = await s.Read();
             Assert.Equal(42, result.GetProperty("id").GetInt32());
             Assert.True(result.Field("result").Flag("success"));
@@ -176,15 +178,19 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         await Ended(run);
     }
 
-    [Fact]
-    public async Task Closing_an_active_turn_interrupts_it_before_finishing_stdin_once()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Closing_an_active_turn_interrupts_it_before_finishing_stdin_once(bool pendingDoor)
     {
         var run = await Turn(async s =>
         {
             await s.BeginTurn("seed\n\ngo");
+            if (pendingDoor) await Ask(s);
             await s.Interrupt();
         });
         await Next<Ran>();
+        if (pendingDoor) Assert.Equal(ActClass.Door, (await Next<ActProposed>()).Class);
         await Ended(run);
         await run.DisposeAsync().AsTask().WaitAsync(ct);
         Assert.False(reports.Reader.TryRead(out _));
