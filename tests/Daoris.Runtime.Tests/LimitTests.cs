@@ -38,6 +38,8 @@ public sealed class LimitTests
     [Theory]
     [InlineData(null)]
     [InlineData(Moved)]
+    [InlineData(RunClosed)]
+    [InlineData(Opened)]
     public async Task An_account_move_commits_once_and_reopens_cold_even_across_a_restart(string? cut)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, resumes: true);
