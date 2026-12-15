@@ -170,7 +170,11 @@ sealed class Life(CancellationToken stopping) : IDisposable
     /// <summary>The verb in hand, let go to be answered.</summary>
     public void Answered(bool lost = false)
     {
-        if (lost && preempted is { } p && InHand?.Read is { Started: false } held && held.Receipt == p.Receipt) Seed(p.Action);
+        if (preempted is { } p && InHand?.Read is { } held && held.Receipt == p.Receipt)
+        {
+            preempted = null;
+            if (lost && !held.Started) Seed(p.Action);
+        }
         InHand?.Renewal.Dispose();
         InHand = null;
     }
