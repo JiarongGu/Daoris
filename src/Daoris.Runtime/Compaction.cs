@@ -120,7 +120,7 @@ public static partial class Machine
         var withdrawn = input is Input.Withdrawn;
         end = MarkInterrupt(end, held, withdrawn);
         var change = budget!.Finish(s, s.Runs[^1], end);
-        SessionFact[] facts = [.. TurnEnd(s, end), change];
+        SessionFact[] facts = [.. TurnEnd(s, end, activeSummary: true), change];
         if (s.Parent is not null)
         {
             var after = facts.Aggregate(s, (at, fact) => Session.Fold(at, fact));

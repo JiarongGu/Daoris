@@ -166,10 +166,10 @@ public static partial class Machine
 
     // Keep unfinished text before the end clears it. Any cut-off notes follow
     // the partial in entry number as well as in record order.
-    static ImmutableArray<SessionFact> TurnEnd(Session s, SessionFact.TurnEnded end)
+    static ImmutableArray<SessionFact> TurnEnd(Session s, SessionFact.TurnEnded end, bool activeSummary = false)
     {
         var unfinished = end.Reason is "interrupted" or "limited" or "providerFailed";
-        if ((unfinished || s.Summarising) && Partial(s) is { } part)
+        if ((unfinished || activeSummary) && Partial(s) is { } part)
             return [part, end, .. Cuts(Session.Fold(s, part), end)];
         return [end, .. Cuts(s, end)];
     }

@@ -266,6 +266,8 @@ question in hand and cut-off warnings. Leave waiting inputs queued.
    resolved for the attempt. `Policy.SummaryTimeout` allows five minutes for launch and one turn.
 
 Only a shorter, nonempty final text from a confirmed yield replaces the stretch.
+The summary handler keeps unfinished fragments as a partial even on yield. Once the
+session is stopping, the ordinary turn-end rules apply. Summary partials stay out of the seed.
 `context.trimmed` records the cause, dropped spans and replacements, or a failure with no drops.
 The record retains every entry. After a summary try work once with the resulting window,
 including any earlier trims. This pending opening survives restart. Only exceeding the hard

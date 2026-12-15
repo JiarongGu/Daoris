@@ -60,6 +60,7 @@ public sealed class MachineTests
     [InlineData("Working taking", "take withdrawn", "Working", "/ giveback interrupt:1")]
     [InlineData("Working helper taking lost", "before turn", "WaitingOnPerson", "turn.ended session.state / giveback")]
     [InlineData("Working taking summary", "stop", "Stopping", "session.state / interrupt:1")]
+    [InlineData("Stopping summary turning streaming holding-stop", "turn ended", "Stopping", "turn.ended / close")]
     [InlineData("WaitingOnPerson cold serves limited", "stop at limit", "Stopped", "session.limit.changed session.state / drain release answer")]
     [InlineData("Working cold opening", "stop", "Stopping", "session.state / close")]
     [InlineData("WaitingOnPerson cold serves", "stop", "Stopped", "session.state / drain release answer")]
@@ -203,10 +204,11 @@ public sealed class MachineTests
         {
             session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Said, "old text")));
             session = Session.Fold(session, new SessionFact.Entered("s", new(4, Entry.Question, "check")));
-            if (words.Contains("summary"))
-                session = Session.Fold(session, new SessionFact.RunOpened("s", 1, new("recap"), null, Opening.Cold, Seeding.Native, [], 100, 0) { Summary = new(90, 0, 80, null) });
-            else if (session.Turning || words.Contains("limited")) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
+            if (!words.Contains("summary") && (session.Turning || words.Contains("limited")))
+                session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
         }
+        if (words.Contains("summary"))
+            session = Session.Fold(session, new SessionFact.RunOpened("s", 1, new("recap"), null, Opening.Cold, Seeding.Native, [], 100, 0) { Summary = new(90, 0, 80, null) });
         var change = new Verb.ChangeLimit([LimitStep.Agent]);
         var decision = new Input.LimitDecided(change, new(new("s", new("p"), new("q"), LimitStep.Agent, false, []), null));
         if (words.Contains("limited"))
