@@ -15,23 +15,29 @@ Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP 
    Another launch on the same home activates the first window.
 2. Open `SqliteStore` and `Microkernel` with [configuration's charter](39-configuration.md#rules-and-the-charter).
    Attach its members in order. The fourth, `service=window`, has the same firm allow.
-3. Start Hal on the platform, then configuration. Declare and join the taking group
-   `window.asks` on `config.ask@1` **before opening the runtime**. Recovery can itself cause an ask.
-   Give the runtime its drivers, clock, policy, leases and folder resolver.
-4. Start the ordered watch, serve the window and run the recovered sessions.
+3. Start Hal on the platform, then configuration. `WindowAsks.OpenAsync` declares and joins
+   `window.asks` on `config.ask@1` **before opening the runtime**. Start the window reader.
+   Recovery can itself cause an ask.
+4. Give the runtime its drivers, clock, policy, leases and folder resolver and run the recovered sessions.
 
-On quit, stop accepting presses. Keep Hal reporting exits and the window joined and renewing
+On quit, stop accepting presses. A press on a card still shown gets *the window is quitting*.
+Keep Hal reporting exits and the window joined and renewing
 until the [runtime has closed](41-runtime.md#failures). Detaching early can interrupt a pending
 ask and leave its replacement unread. Then detach the services and close the kernel and store.
 Leave sessions to recovery. Quitting sends no Stop.
 
 ## One stream of rows
 
-Views keeps the rows in memory. Like [Replay.cs](../../src/Daoris.Runtime/Replay.cs), declare
-an ordered kernel watch with `DeclareAndJoinAsync(fromStart: true)`. Read through the returned
-position with `ReadThroughAsync`, then follow the same watch with `ReadAsync`. Decode and fold
-with layer 3's public pure `SessionFact.Read` and `RuntimeService.Fold`. A second reader needing
-this service would justify moving it to layer 2. The record is the only session database.
+[`WindowAsks.RunAsync`](../../src/Daoris.Configuration/WindowAsks.cs) alone reads the window handle.
+Views supplies the kinds it follows in `WindowWatch`. The reader declares `window.watch` from the start,
+passes replay rows to `Row` through the declaration's position with `ReadThroughAsync`, then calls
+`CaughtUp` with that position. Only then does `ReadAsync` start. It feeds live rows to the same
+callback and offers cards from the taking group. If any callback fails, the reader detaches the
+handle and waits for all holds to end before reporting the failure.
+
+Views keeps the rows in memory. The next slice will expose the pure decoding and folding that
+[`Replay.cs`](../../src/Daoris.Runtime/Replay.cs) uses so Views can build a snapshot and apply
+live changes. The record is the only session database.
 
 `OPEN(place, tail)` returns the shell, list and current page together. Serialize that snapshot
 with consecutive `CHANGE(seq, upsert, remove)` events. Buffer early events, ignore old versions
@@ -57,8 +63,9 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 Only the window's IPC entry carries root. `PRESS(row, version, verb, payload, operationId)` crosses it
 once and its handle makes the bus call. The page supplies no actor. Agents have no such entry.
 The gate judges their publications under the session consumer. Use the operation id as the
-[request key](43-once.md#one-key-for-the-life-of-a-request) for retryable presses. Return a
-changed row or refusal words inline, preserving a refused draft. Long operations return a
+[request key](43-once.md#one-key-for-the-life-of-a-request) for retryable presses. After a restart,
+retry with the same key to rejoin the window's open request or read its recorded ending.
+Return a changed row or refusal words inline, preserving a refused draft. Long operations return a
 pending row and complete through the stream.
 
 - **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
@@ -77,16 +84,22 @@ pending row and complete through the stream.
 Only an ask checks the pressed version. Follow Orca's
 [approval prompt](https://github.com/stablyai/orca/blob/94436098b37/src/main/runtime/orchestration/workers/approvals/chat-worker-approval-prompt.ts#L133)
 and bind the answer to the exact sequence and version shown.
-[`WindowAsks`](../../src/Daoris.Configuration/WindowAsks.cs) uses the live take's unique
-receipt as that version. It takes other asks while renewing each at half lease. When `Ended`
-signals withdrawal the reader releases the take and `WindowAsk.Closed` tells Views to drop
-the card. A stale press cannot answer a replacement. Replay supplies evidence alone.
+`WindowAsks` uses the live take's unique receipt as that version. It takes other asks while
+renewing each at half lease. When `Ended` signals withdrawal the reader releases the take.
+`WindowAsk.Closed` tells Views to drop the card, even if the kernel stops. A stale press cannot
+answer a replacement. Replay supplies evidence alone.
 
-Follow `Re` through the gate's ask to the held input. Show the deadline, doors and
-[choices configuration offered](39-configuration.md#asks-and-always). Acknowledge that receipt
-with `config.answer@1`, `answer=once|refuse|always`, the optional sentence and, for Always,
-one offered `scope`. Show the result from configuration's answer to the gate. Its sentence
-already says when an edit reduced Always to Once.
+Follow `Re` from the card to the gate ask and from there to the held input. Show the deadline,
+doors and offered choices. `WindowAsks.AnswerAsync` follows [configuration's answer contract](39-configuration.md#asks-and-always).
+
+For the receipt, Views reads `IStore.Ending(gateAskSeq)` using the card's `Re`. Until that ending
+exists the result is pending. Show the kernel's `Word` if there was no reply. Otherwise
+`Reply.Message.Text` carries the explanation when an edit reduced Always to Once. The gate
+reply has no broadcast position, so the watch alone cannot supply that sentence.
+
+If an acknowledgement reaches the kernel on a held receipt after its request ended, the kernel
+records a [`late` decision](40-bus.md#requests-answers-and-notices) against the answer's sequence.
+The Views fold must read that decision separately as evidence. The original ending stands.
 
 ## What appears where
 
@@ -110,8 +123,8 @@ scheduler, old unit composition and workflow-specific rows as their replacements
 
 ## Slices to first use
 
-1. Window member and renewable ask reader against configuration in memory.
-2. Ordered reader and public fold, proving continuity from snapshot to live changes.
+1. Window member, ordered reader and renewable asks against configuration in memory.
+2. Public fold, proving continuity from snapshot to live changes.
 3. Recorded folder and offered verbs.
 4. Host composition and shutdown, then the generated Views contract.
 5. Read-only desktop with Home, list and transcript.

@@ -90,9 +90,9 @@ A consumer reads what is about it without joining anything: that is its default.
 through the groups it joins; it may be in several. Members compete for a taking group's next message, with no
 rebalancing. A taking group with no members keeps its cursor, so work for a role waits for the role's next session.
 
-The charter lists its members by their attributes. Each open makes one consumer for each (Daoris's own services: the
-Hal service, configuration and the runtime) and gives the opener their ids in the charter's order. The window is a
-consumer like any other; what enters there is judged root once, at the window's entry, outside the kernel (note 39).
+Each open makes a parentless consumer for each charter member and gives the opener their ids in order.
+[Daoris's charter](39-configuration.md#rules-and-the-charter) lists Hal, configuration, the runtime and the window.
+Only the [window's entry](46-thin-window.md#presses) carries root.
 
 ## Where the gate sits
 A consumer appends and reads under one id, the one the kernel issued. Permissions govern these operations.
@@ -103,7 +103,9 @@ A consumer appends and reads under one id, the one the kernel issued. Permission
   is about the taker. Taking requires no further judgement.
 - **continuing after an open** requires permission to resume the take or become the maker of the
   request. Both judgements expose the previous consumer's attributes as `msg.previous.<attr>`
-  ([note 43](43-once.md#one-key-for-the-life-of-a-request)).
+  ([note 43](43-once.md#one-key-for-the-life-of-a-request)). The kernel derives `consumer.charter` and
+  `msg.previous.charter` from each consumer's recorded parent. Only a parentless consumer gets `true`.
+  These facts take precedence over attributes of the same name.
 
 The kernel issued every id and judges every act, so it already holds what it needs to match an answer, a take or an
 acknowledgement to the right consumer, and nothing else is needed. The person: "权限有没有 和自己发出去的Id就能对上

@@ -110,7 +110,9 @@ public sealed class AskTests
         {
             await rig.Served(Explain, "role=builder");
             Assert.Null(rig.Store.Ending(ask.Message.Seq));
-            Assert.Equal(Verdict.Denied, (await rig.Answer(ask, "once")).Verdict);
+            var refused = await rig.Answer(ask, "once");
+            Assert.Equal(Verdict.Denied, refused.Verdict);
+            Assert.Contains("quitting", refused.Reason);
             await PastLease(rig, ask);
         }
         finally

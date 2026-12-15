@@ -12,8 +12,7 @@ driver as a consumer and may do what the rules compiled from the settings allow.
 session's consumer with attributes (`kind`, `role`, `place`, `session`, `provider`, `account`, `profile`).
 Each session opens its own helpers under that level. An agent a person lets operate the machine
 itself holds what root gave it: root granting another root, nothing for Daoris to judge. The kernel and Hal have no
-actors: a consumer there is an id and its attributes, and Daoris's own services are the charter's members, given
-by their attributes.
+actors. The kernel gives each consumer an id and records its parent and attributes.
 
 ## Its shape
 - **One service.** A charter member, configuration's consumer, reads the kinds it serves through a group of its own,
@@ -209,9 +208,10 @@ by their attributes.
   by which a session would take `service=config`.
 - **Continuing a session.** For `kernel.take.resume` and `kernel.request.rehome` (note 43)
   the charter denies a missing or different session at the sending level (`consumer.id = msg.sender`).
-  Two services can continue their own work across a restart. The runtime can resume its previous
-  takes to settle unfinished verbs (note 41). The [window](46-thin-window.md#presses) can reclaim
-  its previous keyed requests. A standing allow when `consumer.session = msg.previous.session` leaves
+  Two exceptions require [charter membership](40-bus.md#where-the-gate-sits) for the same service
+  on both sides of a restart. The runtime can resume its previous takes to settle unfinished verbs
+  (note 41). The window can reclaim its previous keyed requests when it [retries a press](46-thin-window.md#presses).
+  A standing allow when `consumer.session = msg.previous.session` leaves
   the profile's asks and denials in force.
   Configuration reserves `kernel.consumer.attrs` for its own consumer because it replaces
   all attributes, including the session. The gate judges each parent
@@ -231,8 +231,8 @@ by their attributes.
   ends with its setter, at the open too, so the last run's sets ended with configuration's consumer of that run. At a
   start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
   no live session carries.
-- **The charter is fixed**, built from no file. Each member has a `service` attribute and a firm
-  wildcard allow. The charter also gives every
+- **The charter is fixed**, built from no file. A service's firm wildcard allow requires both membership
+  and the matching `service` attribute. The charter also gives every
   consumer a standing allow for `kernel.withdraw`. The kernel limits it to the sender's own waits.
   A profile cannot block a stop by asking for approval or denying that withdrawal. Only the runtime
   can withdraw for another maker in a unit (`kernel.withdraw.for`, note 43), and the maker's stored
@@ -306,8 +306,8 @@ what yes and no do (`once` and `refuse`, a sentence each), and the scopes "alway
 with what it does): this role at the machine, this role in this workspace, or this role in this repository or room, each
 offered only where the session's cell resolves to `allow` with the grant written there, since a cell set after it, in a
 narrower file, overrides it. An ask that names no session configuration prepared is offered no scope. The window
-answers with `answer` `once`, `refuse` or `always`, an always with `scope`, one of those offered, and its text the
-person's sentence.
+acknowledges its take with `config.answer@1`. Its `answer` is `once`, `refuse` or `always`. Only `always` carries
+`scope`, one of those offered. The optional text is the person's sentence.
 - **From a rule to its door.** The compiler puts the doors' rules first, in the profile's order of its doors, and
   `Sessions` keeps the id the kernel gave each registered set's first rule, so an asked rule's place in its session's
   set names its door.
@@ -324,6 +324,8 @@ person's sentence.
   prepares, reloads and other asks are served while a person thinks; what the answer calls for is carried out in the
   loop. Meanwhile configuration renews its take of the ask each half of its group's lease, and withdraws its request
   once the ask ends first (its held act withdrawn, or its maker ended), so the window's take of it ends too.
+  Before applying a reply the loop checks the gate take's `Ended` token. If the ask has ended, configuration
+  discards the reply and acknowledges the take without an answer. It writes no grant.
   `config.asks` takes as many asks at once as the kernel lets a group hold: each taken waits only on a person, and one
   left untaken would wait behind them, a restricted session's among them, which would then not be refused at once. How
   many acts are held at once is bounded where sessions are admitted, not here.
@@ -332,9 +334,9 @@ person's sentence.
   configuration withdraws the request. What the request ended with decides the ask. One no window reads ends `unread`,
   and the ask is refused at once with a sentence saying so, as the kernel refuses a held act when no group reads
   `gate.ask`. One whose take by the window went ends `interrupted`, and the ask is given back at once, so configuration
-  puts it to the window again and a window that comes back sees it. Any other end (the deadline came, or the ask ended
-  first) gives the ask back at its deadline, where the kernel ends it as it ends any ask no one took: the held act ends,
-  its maker told `kernel.timed_out`. Rejected: waiting until the deadline for a request no one reads; and letting the
+  puts it to the window again and a window that comes back sees it. At the deadline configuration gives back a
+  still-open gate ask. The kernel ends the held act and tells its maker `kernel.timed_out`.
+  Rejected: waiting until the deadline for a request no one reads; and letting the
   take lapse at the deadline, which ends the act interrupted a lease later.
 
 ## What the record shows

@@ -98,8 +98,9 @@ public sealed class WindowAsks
     /// <summary>Only the displayed choice can spend this receipt. Configuration rechecks a grant against settings in force now.</summary>
     public async Task<Sent> AnswerAsync(long seq, long version, string answer, string? scope = null, string? text = null)
     {
-        if (closing || !live.TryGetValue((seq, version), out var pending) || pending.Take.Ended.IsCancellationRequested)
+        if (!live.TryGetValue((seq, version), out var pending) || pending.Take.Ended.IsCancellationRequested)
             return new(seq, Verdict.Denied, "the ask is no longer open");
+        if (closing) return new(seq, Verdict.Denied, "the window is quitting");
         var attrs = Attrs.None.With("answer", answer);
         if (answer == "always" && scope is not null)
         {
