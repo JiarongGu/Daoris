@@ -145,7 +145,8 @@ public sealed partial class Codec
                 var thread = started.Name("id");
                 if (state.Thread != null && state.Thread != thread) throw new Broken("foreign thread");
                 Policy(result, "sandbox");
-                if (result.GetProperty("instructionSources").GetArrayLength() != 0) throw new Broken("unexpected instructions");
+                if (result.TryGetProperty("instructionSources", out var sources) && sources.GetArrayLength() != 0)
+                    throw new Broken("unexpected instructions");
                 return new(state with { Stage = Stage.Mcp, Thread = thread, Model = result.Name("model"), Effort = result.Optional("reasoningEffort") },
                     [], [Call("mcpServerStatus/list", new { threadId = thread })]);
             case "mcpServerStatus/list" when state.Stage == Stage.Mcp:

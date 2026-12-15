@@ -97,6 +97,17 @@ public sealed class LaunchTests : Rows
     }
 
     [Fact]
+    public void Omitted_instruction_sources_default_to_an_empty_list()
+    {
+        var result = JsonSerializer.SerializeToNode(ThreadResult("user", null, "readOnly", "/work", "/work", null, []))!.AsObject();
+        result.Remove("instructionSources");
+        result.Remove("activePermissionProfile");
+        Request(Reply(Checked(), result), "ListMcpServerStatusParams");
+        result["instructionSources"] = null;
+        Broken(RawReply(Checked(), result));
+    }
+
+    [Fact]
     public void Only_the_builtin_read_only_profile_can_accompany_the_legacy_sandbox()
     {
         var start = Checked();
