@@ -11,7 +11,6 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send, RunMa
     public SessionFact.RunOpened Opened { get; } = opened;
     public IRun? Run { get; private set; }
     public Report.RunEnded? End { get; private set; }
-    public bool Cancelled { get; private set; }
 
     public void Detach()
     {
@@ -35,7 +34,7 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send, RunMa
             machine.Seal();
             lock (gate) forward?.Invoke(seed.Refused());
         }
-        catch (OperationCanceledException) when (RunMachine.Cancelled(machine, ct)) { Cancelled = true; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested || machine.Sealed) { Complete(null, null); }
         catch (Exception error)
         {
             machine.Seal();
@@ -56,11 +55,14 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send, RunMa
 
     public void Report(Report report)
     {
-        if (report is Report.RunEnded) machine.Seal();
         lock (gate)
         {
-            if (forward is null) return;
-            if (report is Report.RunEnded end) End = end;
+            if (forward is null || End is not null) return;
+            if (report is Report.RunEnded end)
+            {
+                End = end;
+                machine.Seal();
+            }
             if (Run is null) early.Enqueue(report);
             else forward(report);
         }

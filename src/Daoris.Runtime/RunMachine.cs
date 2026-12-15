@@ -74,6 +74,7 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
     }
 
     public void Seal() => retired.Cancel();
+    public bool Sealed => retired.IsCancellationRequested;
 
     internal static bool Cancelled(IMachine machine, CancellationToken ct) =>
         ct.IsCancellationRequested || machine is RunMachine run && run.retired.IsCancellationRequested;

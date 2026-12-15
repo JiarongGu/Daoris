@@ -244,7 +244,6 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         public CancellationToken Token => closed.Token;
         public bool Closing => closing is not null;
         public Report.RunEnded? End => opening.End;
-        public bool Cancelled => opening.Cancelled;
 
         public void Detach() => opening.Detach();
 
