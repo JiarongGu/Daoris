@@ -83,6 +83,53 @@ public sealed class StreamTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_exit_wait_hides_the_limit_timer_until_settlement_and_a_move_clears_it()
+    {
+        var reset = clock.Now.AddMinutes(10);
+        var retry = reset.AddSeconds(5);
+        var move = new Moved("s", new("p", Account: "day"), new("p", Account: "night"), LimitStep.Account, false, ["day"]);
+        await OpenDuringReplay(new Waiting("s", "day", reset, false, 1, retry) { OnReset = move });
+        var waiting = views.Paint()!.Upsert.Single(r => r.Kind == "limit");
+        Assert.Equal((reset, retry), (waiting.Evidence.Waiting!.Until, waiting.Until));
+        var closing = await Change(new RunWaiting("s", 1));
+        var header = closing.Upsert.Single(r => r.Kind == "session");
+        Assert.Equal("views.exit", header.Wait?.Key);
+        Assert.Null(header.Until);
+        clock.Now = retry;
+        var closed = await Change(new RunClosed("s", 1, "lost", RunCause.Lost));
+        Assert.Equal(retry, closed.Upsert.Single(r => r.Kind == "session").Until);
+        var run = closed.Upsert.Single(r => r.Kind == "run");
+        Assert.Equal((1, retry, null), (run.Evidence.Run, run.At, run.Wait));
+        var moved = await Change(move);
+        Assert.Null(moved.Upsert.Single(r => r.Kind == "session").Wait);
+        Assert.Equal(move.To, moved.Upsert.Single(r => r.Kind == "limit").Evidence.Move!.To);
+    }
+
+    [Fact]
+    public async Task A_helper_changes_both_sessions_and_its_answer_keeps_the_start_result_apart_from_a_later_cutoff()
+    {
+        var act = new ActId(1, 1, "call");
+        var intent = new ActIntended("s", act, ActClass.Door, Session.HelperStart, "review", Catch.Decided);
+        await OpenDuringReplay(intent);
+        views.Paint();
+        var start = await Change(new Requested("child", "reviewer", new(), "review", null, new("s", act)));
+        Assert.Equal(2, start.Upsert.Count(r => r.Kind == "session"));
+        Assert.Equal("child", start.Upsert.Single(r => r.Kind == "act").Evidence.Child);
+        await Change(new Closed("child", "passed"));
+        await Change(new ActEnded("s", act, ActEnd.Done, new(3, Entry.Answer, "passed", Act: act)));
+        var later = act with { Turn = 2 };
+        await Change(intent with { Act = later, Door = null, Caught = Catch.Seen, Class = ActClass.Other });
+        await Change(new CutOff("s", later, new(4, Entry.CutOff, "check")));
+        var rows = views.Open(new("session/s")).Rows;
+        var acts = rows.Where(r => r.Kind == "act").ToList();
+        Assert.Equal([act, later], acts.Select(r => r.Evidence.Intent!.Act));
+        Assert.Equal("child", acts[0].Evidence.Entry?.Text);
+        Assert.Single(rows, r => r.Evidence.Entry?.Text == "passed");
+        Assert.Equal("views.unknown", acts[1].Detail?.Key);
+        Assert.Empty(acts[1].Acts);
+    }
+
+    [Fact]
     public async Task Messages_between_paints_keep_their_individual_versions_and_record_order()
     {
         var before = await OpenDuringReplay(new Entered("s", new(2, Entry.Message, "two")));

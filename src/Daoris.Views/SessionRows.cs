@@ -47,7 +47,11 @@ sealed class SessionRows
             if (!rows.ContainsKey(row.Id)) order.Add(row.Id);
             rows[row.Id] = row;
         }
-        Row Run(int n) => Item("run", $"{n}", Words.Number("views.run", n));
+        Row Run(int n)
+        {
+            var row = Item("run", $"{n}", Words.Number("views.run", n));
+            return row with { Evidence = row.Evidence with { Run = n } };
+        }
         Row Turn(int n) => Item("turn", $"{n}", Words.Number("views.turn", n));
         Row Act(ActId act) => Item("act", $"{act.Run}/{act.Turn}/{act.Id}");
         Row Limit(string key) => Item("limit", $"{seq}", new($"views.limit.{key}"));
@@ -64,7 +68,7 @@ sealed class SessionRows
             Latest = session.Entries.LastOrDefault()?.Text,
             State = session.State.ToString(),
             Wait = session.ExitWait ? new("views.exit") : wait is not null ? Waiting(wait) : null,
-            Until = wait?.Next,
+            Until = session.ExitWait ? null : wait?.Next,
             Evidence = Header.Evidence with
             {
                 Seq = seq, Re = message.Re, Why = session.Why, Waiting = wait,
@@ -168,13 +172,16 @@ sealed class SessionRows
                 break;
             case F.ActEnded outcome:
                 var act = Act(outcome.Act);
+                // Starting a helper already delivered the child id. Its eventual return
+                // is a separate input, and must appear just once in the conversation.
+                var result = session.Entries[^1];
+                if (result.Kind == Entry.Answer) EntryRow(result);
                 Put(act with
                 {
                     State = outcome.End.ToString(),
-                    Evidence = act.Evidence with { Entry = session.Entries[^1], Question = outcome.Question },
+                    Evidence = act.Evidence with { Entry = act.Evidence.Entry ?? result, Question = outcome.Question },
                 });
                 if (outcome.Question is { } question) questions[question] = act.Id;
-                if (outcome.Result.Kind == Entry.Answer) EntryRow(outcome.Result);
                 break;
             case F.CutOff cut:
                 var lost = Act(cut.Act);
