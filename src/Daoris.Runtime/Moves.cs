@@ -3,28 +3,18 @@ using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
-public sealed partial class RuntimeService
+/// <summary>Walk the allowed casts in order. Each explain answer either settles the choice
+/// or gives the next question, with the earliest usable reset found so far.</summary>
+internal abstract record MovePlan
 {
-    sealed record Spent(string? Account, AccountUsage.Reset Reset);
-
-    IEnumerable<Spent> Excluded(Cast cast, DateTimeOffset now)
-    {
-        foreach (var ((provider, account), usage) in Accounts)
-            if (provider == cast.Provider && usage.Limit is { } reset && reset.Next > now)
-                yield return new(account, reset);
-    }
-
-    async Task<(Given? Choice, string? Error)> ExplainAsync(Session s, Cast cast, IEnumerable<string>? except, CancellationToken ct, bool automatic = false)
-    {
-        var answer = await Configured(ConfigurationService.Explain, s.Id, s.Attempt, s.Role, s.Place, ct, cast, except, automatic: automatic).ConfigureAwait(false);
-        if (answer.Reply?.Message is { Kind: ConfigurationService.Explained } reply) return (Given.FromBody(reply.Body), null);
-        return (null, answer.Reply?.Message.Text ?? Machine.Why(answer));
-    }
+    internal sealed record Explain(Cast Cast, ImmutableArray<string> Except, Func<Given?, MovePlan> Answer) : MovePlan;
+    internal sealed record Decision(SessionFact.Moved? Move, SessionFact.Waiting? Earlier) : MovePlan;
 
     static IEnumerable<(Cast Cast, LimitStep Why)> Candidates(Given given, Cast current, ImmutableArray<LimitStep> steps)
     {
-        foreach (var step in Limit.Moves(steps))
+        foreach (var step in steps)
         {
+            if (step is LimitStep.Stop or LimitStep.Wait) yield break;
             if (step == LimitStep.Account && current.Account is null) continue;
             var choices = step == LimitStep.Agent ? given.Next : [current with { Account = null }];
             foreach (var cast in choices)
@@ -35,42 +25,55 @@ public sealed partial class RuntimeService
         }
     }
 
-    async Task<(SessionFact.Moved? Move, SessionFact.Waiting? Earlier)> ChooseAsync(Session s, Life life,
-        ImmutableArray<LimitStep> steps, DateTimeOffset now)
+    internal static MovePlan Choose(Session s, Cast current, AccountUsage.Reset wait, ImmutableArray<LimitStep> steps, Given given,
+        IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> accounts, DateTimeOffset now, int reserve, Func<Cast, Card?> describe)
     {
-        var current = s.Runs[^1].Cast;
-        var wait = s.Limit!.Wait(s.LimitedAt);
-        SessionFact.Waiting? earlier = null;
-        foreach (var (cast, why) in Candidates(life.Given!, current, steps))
+        var candidates = Candidates(given, current, steps).ToArray();
+        return Next(0, null);
+
+        MovePlan Next(int index, SessionFact.Waiting? earlier)
         {
-            if (Provider(cast).Item2 is not { } card || RunPlan.Resolve(card, cast, policy.Reserve) is not { Limit: > 0 } resolved) continue;
-            var pinned = Window.Assemble(s.Entries, s.Delivered.Where(n => s.Entries[n - 1].Pinned), card.Seeding);
-            if (RunPlan.Excess(pinned, Machine.Continue(s).Entry, resolved.Limit) is not null) continue;
-            var target = resolved.Cast;
-            var spent = Excluded(target, now).ToList();
+            for (; index < candidates.Length; index++)
+            {
+                var (cast, why) = candidates[index];
+                if (describe(cast) is not { } card || RunPlan.Resolve(card, cast, reserve) is not { Limit: > 0 } resolved) continue;
+                var pinned = Window.Assemble(s.Entries, s.Delivered.Where(n => s.Entries[n - 1].Pinned), card.Seeding);
+                if (RunPlan.Excess(pinned, Machine.Continue(s).Entry, resolved.Limit) is not null) continue;
+                return Check(resolved.Cast, card, why, index + 1, earlier);
+            }
+            return new Decision(null, earlier);
+        }
+
+        MovePlan Check(Cast target, Card card, LimitStep why, int next, SessionFact.Waiting? earlier)
+        {
+            var spent = accounts.Where(a => a.Key.Provider == target.Provider && a.Value.Limit?.Next > now)
+                .Select(a => (a.Key.Account, Reset: a.Value.Limit!)).ToList();
             if (current.Provider == target.Provider)
             {
                 spent.RemoveAll(a => a.Account == current.Account);
-                spent.Add(new(current.Account, wait));
+                spent.Add((current.Account, wait));
             }
-            var times = spent.Select(a => a.Reset.Next).Where(t => t < (earlier?.Next ?? wait.Next)).Distinct().Order().Prepend(now);
-            foreach (var time in times)
+
+            // A future choice is useful only if it beats the best reset already found.
+            var times = spent.Select(a => a.Reset.Next).Where(t => t < (earlier?.Next ?? wait.Next)).Distinct().Order().Prepend(now).ToArray();
+            return At(0);
+
+            MovePlan At(int i)
             {
-                var blocked = spent.Where(a => a.Reset.Next > time).Select(a => a.Account).ToArray();
+                if (i == times.Length) return Next(next, earlier);
+                var blocked = spent.Where(a => a.Reset.Next > times[i]).Select(a => a.Account).ToArray();
                 ImmutableArray<string> except = [.. blocked.OfType<string>()];
-                var (choice, _) = await ExplainAsync(s, target, except, life.Token).ConfigureAwait(false);
-                life.Token.ThrowIfCancellationRequested();
-                if (choice is null) break;
-                if (Unavailable(choice, card) is not null || blocked.Contains(choice.Cast.Account)) continue;
-                var to = choice.Cast;
-                if (to == current) break;
-                var move = new SessionFact.Moved(s.Id, current, to, why, choice.Pinned, except);
-                if (time == now) return (move, null);
-                var reset = spent.Single(a => a.Account == to.Account).Reset;
-                earlier = reset.Waiting(s.Id, move);
-                break;
+                return new Explain(target, except, choice =>
+                {
+                    if (choice is null) return Next(next, earlier);
+                    if (RunPlan.Unavailable(choice, card) is not null || blocked.Contains(choice.Cast.Account)) return At(i + 1);
+                    if (choice.Cast == current) return Next(next, earlier);
+                    var move = new SessionFact.Moved(s.Id, current, choice.Cast, why, choice.Pinned, except);
+                    if (times[i] == now) return new Decision(move, null);
+                    var reset = spent.Single(a => a.Account == choice.Cast.Account).Reset;
+                    return Next(next, reset.Waiting(s.Id, move));
+                });
             }
         }
-        return (null, earlier);
     }
 }

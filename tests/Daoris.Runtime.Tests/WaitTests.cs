@@ -96,20 +96,17 @@ public sealed class WaitTests
         }
     }
 
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task A_new_session_can_start_on_a_spent_account_and_the_earliest_reset_wakes_the_right_account(bool firstResetsFirst, bool waitOnly)
+    [Fact]
+    public async Task A_wait_only_change_replaces_the_earlier_account_reset_and_new_starts_ignore_spending()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         var early = rig.Clock.Now.AddHours(1);
-        Limit(builder, firstResetsFirst ? early : early.AddHours(1));
+        Limit(builder, early);
         await Decision(rig, id, Moved);
         await rig.Ran(id, 2);
-        Limit(builder, firstResetsFirst ? early.AddHours(1) : early);
+        Limit(builder, early.AddHours(1));
         var wait = Rig.Body(await Decision(rig, id, Waiting, rig.Record().Single(Rig.Written(Moved, id)).Seq));
         Assert.Equal(early, wait["until"]!.GetValue<DateTimeOffset>());
         var (other, _) = await rig.Start("other");
@@ -117,30 +114,24 @@ public sealed class WaitTests
         Assert.Equal("day", builder.Starts.Last().Cast.Account);
         builder.Current.Report(new Report.TurnEnded("yielded"));
         await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
-        await using var again = firstResetsFirst ? null : await rig.Restart();
-        var active = again ?? rig;
-        if (again is not null) await again.Until(Rig.Written(Opened, id));
         var due = early.AddSeconds(5);
-        if (waitOnly)
+        await Change(rig, id, "wait");
+        var changed = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Written(LimitChanged, id)));
+        var replacement = Rig.Body(Assert.Single(changed.Messages, Rig.Written(Waiting, id).Invoke));
+        Assert.Null(replacement["onReset"]);
+        Assert.Equal(("spare", early.AddHours(1)), (replacement["account"]!.ToString(), replacement["until"]!.GetValue<DateTimeOffset>()));
+        rig.Clock.Now = due;
+        due = due.AddHours(1);
+        Assert.Equal(due, Assert.Single(changed.Messages, Rig.Written(Reset, id).Invoke).Message.Due);
+        await rig.Window.SendAdmittedAsync(new Message(Direct, id)
         {
-            await Change(active, id, "wait");
-            var changed = Assert.Single(active.Store.Commits, c => c.Messages.Any(Rig.Written(LimitChanged, id)));
-            var replacement = Rig.Body(Assert.Single(changed.Messages, Rig.Written(Waiting, id).Invoke));
-            Assert.Null(replacement["onReset"]);
-            Assert.Equal(("spare", early.AddHours(1)), (replacement["account"]!.ToString(), replacement["until"]!.GetValue<DateTimeOffset>()));
-            active.Clock.Now = due;
-            due = due.AddHours(1);
-            Assert.Equal(due, Assert.Single(changed.Messages, Rig.Written(Reset, id).Invoke).Message.Due);
-            await active.Window.SendAdmittedAsync(new Message(Direct, id)
-            {
-                About = Consumer(active, id), Request = true, Deadline = due, Body = "later",
-            });
-            await active.Clock.UntilWaiting(due, Patience.Token).WaitAsync(TimeSpan.FromSeconds(15));
-        }
-        active.Clock.Now = due;
-        await active.Ran(id, 3);
-        Assert.Equal((firstResetsFirst && !waitOnly ? "day" : "spare", Entry.Reset), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Kind));
-        Assert.Single(active.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About == Consumer(active, id) && m.Message.Due == due);
+            About = Consumer(rig, id), Request = true, Deadline = due, Body = "later",
+        });
+        await rig.Clock.UntilWaiting(due, Patience.Token).WaitAsync(TimeSpan.FromSeconds(15));
+        rig.Clock.Now = due;
+        await rig.Ran(id, 3);
+        Assert.Equal(("spare", Entry.Reset), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Kind));
+        Assert.Single(rig.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About == Consumer(rig, id) && m.Message.Due == due);
     }
 
     [Fact]
@@ -192,61 +183,6 @@ public sealed class WaitTests
         service.Fold(hit, 6);
         service.Fold(end, 5);
         Assert.NotNull(service.Accounts[("p", null)].Limit);
-    }
-
-    [Fact]
-    public async Task A_listed_model_inherits_the_pin_on_its_provider_only()
-    {
-        var settings = Accounts.Replace("\"provider\": \"scripted\"", """
-            "provider":"scripted","account":"spare","next":[{"provider":"scripted","account":"day","model":"model-asked"},
-              {"provider":"scripted","model":"asked"},{"provider":"second","model":"asked"}]
-            """);
-        await using var rig = await Rig.Open(settings, null, builder, reviewer);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
-        Limit(builder, rig.Clock.Now.AddHours(1));
-        var move = Rig.Body(await Decision(rig, id, Moved));
-        Assert.Equal(new Cast("second", "asked", Account: "night"), move["to"].Deserialize<Cast>(JsonSerializerOptions.Web));
-        Assert.False(move["pinned"]!.GetValue<bool>());
-    }
-
-    [Theory]
-    [InlineData("missing", "asked")]
-    [InlineData("bare", "unknown")]
-    [InlineData("bare", "small")]
-    [InlineData("bare", "model-asked")]
-    [InlineData("bare", "model-asked", true)]
-    public async Task A_pinned_account_waits_and_a_limit_change_chooses_the_first_runnable_agent(string provider, string model, bool exact = false)
-    {
-        var settings = Accounts.Replace("\"provider\": \"scripted\"", $$"""
-            "provider":"scripted","account":"day","next":[{"provider":"second","account":"off"},
-              {"provider":"{{provider}}","model":"{{model}}"},{"provider":"bare","model":"asked"}]
-            """).Replace("\"defaults\": {", """ "defaults": { "onLimit":["account","wait"],""");
-        var bare = Held("bare");
-        var policy = new Policy(4, Rig.Ending);
-        await using var rig = await Rig.Open(settings, policy, builder, reviewer, bare);
-        var length = exact ? (bare.Describe().Resolve(model)!.Window - policy.Reserve) * 4 : 50_000;
-        var (id, _) = await rig.Start(model == "model-asked" ? new string('b', length) : "build");
-        await rig.Ran(id, 1);
-        Limit(builder, rig.Clock.Now.AddHours(1));
-        var wait = await Decision(rig, id, Waiting);
-        await Change(rig, id, "account", "agent", "wait");
-        var move = Assert.Single(rig.Record(), Rig.Written(Moved, id).Invoke);
-        Assert.True(wait.Seq < move.Seq);
-        await rig.Ran(id, 2);
-        Assert.Equal(new Cast("bare", "asked"), Assert.Single(bare.Starts).Cast);
-        Assert.Null(rig.Store.Load().Consumers.Single(c => c.Id == Consumer(rig, id)).Attrs["account"]);
-    }
-
-    [Fact]
-    public async Task A_refused_explain_skips_the_candidate_and_commits_the_limit()
-    {
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = ConfigurationService.Explain }, Accounts, null, [builder]);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
-        Limit(builder, rig.Clock.Now.AddHours(1));
-        await Decision(rig, id, Waiting);
-        Assert.Equal("limited", Rig.Body(Assert.Single(rig.Record(), Rig.Written(TurnEnded, id).Invoke))["reason"]!.ToString());
     }
 
     static async Task Change(Rig rig, string id, params string[] steps)

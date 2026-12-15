@@ -10,8 +10,6 @@ public sealed record Limit(string? Provider, string? Account, bool Summary, Date
 {
     internal (string? Provider, string? Account) Scope => (Provider, Account);
 
-    internal static IEnumerable<LimitStep> Moves(ImmutableArray<LimitStep> steps) => steps.TakeWhile(step => step is LimitStep.Account or LimitStep.Agent);
-
     internal static Limit From(Limit? previous, SessionFact.Limited? hit, SessionFact.RunOpened? run)
     {
         var account = hit?.Account ?? run?.Cast.Account;
@@ -81,6 +79,26 @@ public static partial class Machine
 
 public sealed partial class RuntimeService
 {
+    async Task<(Given? Choice, string? Error)> ExplainAsync(Session s, Cast cast, IEnumerable<string>? except, CancellationToken ct, bool automatic = false)
+    {
+        var answer = await Configured(ConfigurationService.Explain, s.Id, s.Attempt, s.Role, s.Place, ct, cast, except, automatic: automatic).ConfigureAwait(false);
+        if (answer.Reply?.Message is { Kind: ConfigurationService.Explained } reply) return (Given.FromBody(reply.Body), null);
+        return (null, answer.Reply?.Message.Text ?? Machine.Why(answer));
+    }
+
+    async Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now)
+    {
+        var plan = MovePlan.Choose(s, s.Runs[^1].Cast, s.Limit!.Wait(s.LimitedAt), steps, life.Given!, Accounts, now, policy.Reserve,
+            cast => Provider(cast).Item2);
+        while (plan is MovePlan.Explain check)
+        {
+            var (choice, _) = await ExplainAsync(s, check.Cast, check.Except, life.Token).ConfigureAwait(false);
+            life.Token.ThrowIfCancellationRequested();
+            plan = check.Answer(choice);
+        }
+        return (MovePlan.Decision)plan;
+    }
+
     static Input.Reset? ReadReset(string body)
     {
         try { return JsonSerializer.Deserialize<Input.Reset>(body, SessionFact.Wire); }

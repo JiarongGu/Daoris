@@ -12,6 +12,12 @@ public abstract record RunPlan
         internal Seed Refused() => Send(Window, Opened with { How = Opening.Refused }, Start);
     }
 
+    internal static string? Unavailable(Given given, Card? card) => given.Refusal is { } why ? why
+        : given.Cast.Provider is not { } provider ? "no provider is cast for it"
+        : card is null ? $"no driver serves the provider {provider}"
+        : given.Harness == Harness.Restricted && !card.Restrictable
+            ? $"it is restricted, and the driver of {provider} cannot switch its provider's own tools off" : null;
+
     internal static string? Excess(Window window, Entry? next, int limit, Report.Fill? live = null)
     {
         var (fill, input) = window.Cost(next, live);
