@@ -17,6 +17,7 @@
     "hal-service",
     "configuration",
     "runtime",
+    "views",
     "driver-claude",
     "driver-codex",
     "driver-cross"
@@ -355,7 +356,10 @@
     {
       "id": "views",
       "references": [
-        "kernel"
+        "kernel",
+        "configuration",
+        "runtime",
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Views/"
@@ -364,9 +368,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 1428,
-        "tests": 1920,
-        "ratio": 1.35
+          "production": 544,
+          "tests": 410,
+          "ratio": 0.76
       }
     },
     {
