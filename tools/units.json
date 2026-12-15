@@ -160,7 +160,7 @@
       ],
       "ceiling": {
         "production": 877,
-        "tests": 1505,
+        "tests": 1506,
         "ratio": 1.72
       }
     },
