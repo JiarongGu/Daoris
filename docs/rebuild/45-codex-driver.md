@@ -57,17 +57,20 @@ gives the override names.
 [Home](../../src/Daoris.Driver.Codex/Home.cs) requests the rules directory beside each enabled
 config file and under each enabled project layer's `dotCodexFolder`. Include the account home
 even if its config file is absent. Include the worked folder's `.codex` unless disabled.
-Session flags have no directory. Refuse an unknown layer or a missing reading. Pass
+Session flags have no directory. Refuse launch for managed layers (`mdm`, `enterpriseManaged`
+and legacy MDM, `legacyManagedConfigTomlFromMdm`), an unknown layer or a missing reading. Pass
 `Codec.Rules` one array of file contents per directory, empty for a confirmed absence.
 Accept empty files, comments and simple literal `prefix_rule` calls with an explicit `prompt`
 or `forbidden` decision. Refuse other forms because the codec cannot establish what they allow.
 
-Check both the legacy read-only sandbox and the active permission profile at thread start
+Require the reply's `cwd` and `thread.cwd` to match the folder checked for rules. An omitted
+`instructionSources` means an empty list. Check the legacy read-only sandbox and the active permission profile at thread start
 and on settings updates. Accept an absent profile or the built-in `:read-only` without a parent.
 After checking the thread reply, request `mcpServerStatus/list` for that thread. Require an
 empty result with no next page. An MCP startup notification also breaks the launch. The
 [launch tests](../../tests/Daoris.Driver.Codex.Tests/LaunchTests.cs) supply the replies and file
-contents. Slice 3 will do the reads through Hal and send the lines to a process.
+contents. The run in slice 3 owns the opening deadline, reads through Hal and sends the
+lines to a process.
 
 ## When an act is proposed
 
@@ -133,6 +136,9 @@ Bind the turn id from `turn/start` to the runtime's turn number. `turn/started` 
 local acceptance. A `userMessage` item whose `clientId` matches our `clientUserMessageId`
 establishes `Ran`. Take the model from the thread reply and refine it on `model/rerouted`.
 Request effort once in the thread settings and report the thread's confirmed `reasoningEffort`.
+A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec currently
+refuses an item before the reply, even after `turn/started`. The slice 5 capture checks
+whether `turn/started` and then an item can both arrive before the `turn/start` reply.
 
 | Observation | Report |
 |---|---|
