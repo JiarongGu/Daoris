@@ -30,7 +30,7 @@ public sealed partial class RuntimeService
     async Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now)
     {
         var plan = MovePlan.Choose(s, s.Runs[^1].Cast, s.Limits.Reset, steps, life.Given!, now, policy.Reserve,
-            cast => Provider(cast).Item2);
+            Describe);
         while (plan is MovePlan.Candidate candidate)
         {
             plan = candidate.Check(Accounts);

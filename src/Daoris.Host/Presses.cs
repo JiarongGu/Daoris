@@ -3,7 +3,6 @@ using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Views;
-using Messages = Daoris.Views.Messages;
 
 namespace Daoris.Host;
 
@@ -51,18 +50,13 @@ static class Presses
         }, null);
     }
 
-    public static PressReply Reply(PressRequest press, Answer answer)
+    public static PressReply Reply(PressRequest press, Answer answer, Func<Cast, Card?> describe)
     {
         var reply = answer.Reply?.Message;
         if (reply?.Kind == ConfigurationService.Explained)
         {
             var given = Given.FromBody(reply.Body);
-            var fields = JsonSerializer.Serialize(new
-            {
-                given.Harness, given.Doors, given.Env, given.Queues, given.Pinned, given.OnLimit, given.Next, given.Compaction,
-            }, Messages.Json);
-            var preview = new RolePreview(given.Cast, given.Origins!, fields,
-                string.IsNullOrWhiteSpace(given.Cast.Provider) ? new("views.needProvider") : null);
+            var preview = RolePreview.From(given, describe(given.Cast));
             return new(Preview: preview, Sequence: answer.Seq,
                 Refusal: given.Refusal is { } why ? new(new("views.denied"), why) : null);
         }

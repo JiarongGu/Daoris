@@ -166,7 +166,7 @@ public sealed partial class Codec
         {
             case "initialize" when state.Stage == Stage.Initialize:
                 var windows = result.Name("platformOs") == "windows";
-                if (!Home.SameFolder(result.Name("codexHome"), launch.Environment["CODEX_HOME"], windows))
+                if (!Home.SameFolder(result.Name("codexHome"), launch.Environment[Launch.AccountHome], windows))
                     throw new Broken("unexpected account home");
                 return new(state with { Stage = Stage.Config, Windows = windows }, [],
                     ["""{"method":"initialized"}""", Call("config/read", new { includeLayers = true, cwd = launch.Folder })]);

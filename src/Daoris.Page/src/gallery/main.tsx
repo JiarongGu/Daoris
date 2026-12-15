@@ -42,8 +42,10 @@ async function draw(id: string, theme: string, lang: string) {
   configureBridge({ fallback: () => ({}) });
   const store = fixture(id);
   await store.open({ place: homes.includes(id) ? "home" : "session/7" });
-  if (id === "preview" || id === "missing") {
-    store.actions.edit("home", { role: "reviewer", folder: "/garden", text: "Check the planting calendar" });
+  if (id === "preview" || id === "missing" || id.startsWith("codex-")) {
+    store.actions.edit("home", id.startsWith("codex-")
+      ? { role: "builder", folder: "/garden", text: "Remember the word violet. Call hand_back once with the result violet." }
+      : { role: "reviewer", folder: "/garden", text: "Check the planting calendar" });
     await store.actions.run("home", 1, "preview");
   }
   if (["queued", "ask", "refused", "retry", "receipt"].includes(id))

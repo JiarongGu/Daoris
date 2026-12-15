@@ -16,9 +16,12 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
         granular = new { sandbox_approval = true, rules = true, request_permissions = false, mcp_elicitations = false, skill_approval = false }
     });
 
+    internal const string AccountHome = "CODEX_HOME";
+
     public static Card Describe(ImmutableArray<Model> models) => new("codex")
     {
         Models = models, Seeding = Seeding.Plain, Resumes = true,
+        LaunchVariables = [AccountHome, "PATH"],
         Catches = Enum.GetValues<ActClass>().ToImmutableDictionary(c => c, c => c == ActClass.Door ? Catch.Decided : Catch.Seen)
     };
 
@@ -26,9 +29,9 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
     {
         var env = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
         env.AddRange(required);
-        env.Remove("CODEX_HOME");
+        env.Remove(AccountHome);
         foreach (var pair in start.Env) env[pair.Key] = pair.Value;
-        ArgumentException.ThrowIfNullOrWhiteSpace(env.GetValueOrDefault("CODEX_HOME"));
+        ArgumentException.ThrowIfNullOrWhiteSpace(env.GetValueOrDefault(AccountHome));
         ArgumentException.ThrowIfNullOrWhiteSpace(start.Cast.Model);
         string[] settings = ["project_doc_max_bytes=0", "history.persistence=\"none\"", "hooks.PermissionRequest=[]",
             "hooks.PreToolUse=[]", "tools.experimental_request_user_input.enabled=false", .. Disabled.Select(f => $"features.{f}=false")];

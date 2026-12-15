@@ -41,6 +41,7 @@ public sealed class HostWindow
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
     readonly Lock gate = new();
     internal volatile bool Restarting;
+    internal Func<Cast, Card?> Describe { private get; set; } = _ => null;
     string ClosingAction => Restarting ? "restarting" : "quitting";
     string CloseReason => $"the window is {ClosingAction}";
 
@@ -111,7 +112,7 @@ public sealed class HostWindow
             var (request, error) = Presses.Request(press, clock.GetUtcNow() + lease);
             if (error is not null) return error;
             var answer = await CallAsync(request!).ConfigureAwait(false);
-            return answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
+            return answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer, Describe);
         }
         catch (Exception e) when (Closing.IsCancellationRequested && e is ObjectDisposedException or OperationCanceledException)
         {

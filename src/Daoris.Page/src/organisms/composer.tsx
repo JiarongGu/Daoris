@@ -1,4 +1,4 @@
-import type { Row } from "../gen/views.ts";
+import type { RolePreview, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import { controls } from "../core/press.ts";
 import { label, say, ui } from "../core/translate.ts";
@@ -10,6 +10,28 @@ import { cast, Facts, Fold } from "../molecules/facts.tsx";
 import { Ask, Receipt } from "../molecules/permissions.tsx";
 import { Control, Feedback, Panel } from "../molecules/press.tsx";
 import "./composer.css";
+
+function Preview({ preview }: { preview: RolePreview }) {
+  const { cast: resolved, asking, missing, origins } = preview;
+  return <Panel>
+    <Box className="toolbar">
+      <Text tone="soft">{ui("resolved")}</Text>
+      <Text tone="strong">{cast(resolved)}</Text>
+      {missing && <Text tone="warning">{say(missing)}</Text>}
+    </Box>
+    {!!asking.length && <Box className="toolbar">
+      <Text tone="soft">{ui("askBeforeUse")}</Text>
+      <Text>{asking.join(" · ")}</Text>
+    </Box>}
+    <Fold summary={ui("origins")}>
+      <Facts items={Object.entries(origins).map(([key, setting]) => [key, <>
+        {setting.value !== undefined && <><Text tone="strong">{setting.value}</Text>{" · "}</>}
+        <Text tone="soft">{setting.file} · {setting.path}</Text>
+      </>])} />
+      <Paragraph lines>{preview.givens}</Paragraph>
+    </Fold>
+  </Panel>;
+}
 
 export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { actions } = store;
@@ -32,17 +54,7 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
           <Field key={key} label={ui(key)} value={draft[key]} edit={text => actions.edit("home", { [key]: text })} />)}
       </Box>
     </Fold>
-    {preview && <Panel>
-      <Box className="toolbar">
-        <Text tone="soft">{ui("resolved")}</Text>
-        <Text tone="strong">{cast(preview.cast)}</Text>
-        {preview.missing && <Text tone="warning">{say(preview.missing)}</Text>}
-      </Box>
-      <Fold summary={ui("origins")}>
-        <Facts items={Object.entries(preview.origins).map(([key, origin]) => [key, origin.file + " · " + origin.path])} />
-        <Paragraph lines>{preview.givens}</Paragraph>
-      </Fold>
-    </Panel>}
+    {preview && <Preview preview={preview} />}
     <Feedback actions={actions} row="home" names={["folder", "preview"]} />
     <DraftField label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={submit("start")} />
     <Box className="split">

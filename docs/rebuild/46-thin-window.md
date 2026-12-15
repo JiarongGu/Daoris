@@ -97,7 +97,10 @@ It supplies `SystemRoot` on Windows. It does not copy the desktop's environment.
 ```
 
 Pick a folder, enter `builder`, preview the role and start with a brief. Configuration
-reloads saved edits. Preview again to see them. A prepared attempt keeps its account
+reloads saved edits. Preview again to see them. Views lists doors set to ask and
+checks the resolved model and environment against the runtime's driver card. It can
+flag a missing setting without opening a run or checking the account's credentials.
+A prepared attempt keeps its account
 and cast ([note 44](44-limits.md#which-account-runs)). The desktop gives explicitly
 named models a planning budget of 32,768 tokens before the runtime reserve. This
 keeps first use independent of an installed model catalogue. The provider checks the

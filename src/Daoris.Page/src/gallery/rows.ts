@@ -20,7 +20,8 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const exiting = state === "exit";
   const evidence = state === "evidence";
   const handBack = state.startsWith("hand-back");
-  const resolved = handBack ? { provider: "codex", model: "Spring", effort: "high", account: "day" } : orchard;
+  const codex = handBack || state.startsWith("codex-");
+  const resolved = codex ? { provider: "codex", model: "Spring", effort: "high", account: "day" } : orchard;
   const active = session("7", "Check the planting calendar", "The autumn dates have moved.", "active", exiting ? "Stopping" : "Working");
   active.acts = ["send", "interrupt", "stop"];
   if (exiting || state === "stopped") {
@@ -168,7 +169,24 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
     if (verb === "folder") return { ...ok, folder: "/garden" };
+    if (verb === "preview" && codex) {
+      const complete = state !== "codex-incomplete";
+      const file = "machine.json";
+      return { ...ok, preview: {
+        cast: resolved, asking: ["hand_back"],
+        origins: {
+          "cast.account": { file, path: "accounts.codex[0].name", value: "day" },
+          "cast.model": { file, path: "roles.builder.cast.model", value: resolved.model },
+          "doors.hand_back": { file, path: "roles.builder.doors.hand_back", value: "ask" },
+          "env.CODEX_HOME": { file, path: "accounts.codex[0].env.CODEX_HOME", value: "/cast" },
+          ...(complete && { "env.PATH": { file, path: "roles.builder.env.PATH", value: "/tools" } }),
+        },
+        givens: '{"doors":{"hand_back":{"kind":"act.hand_back@1","is":"tool","cell":"ask"}}}',
+        missing: complete ? undefined : { key: "views.needEnvironment", args: { variables: "PATH" } },
+      } };
+    }
     if (verb === "preview") return { ...ok, preview: {
+      asking: [],
       cast: state === "missing" ? {} : resolved, givens: '{"queues":["garden"]}',
       origins: { role: { file: "garden.json", path: "roles.reviewer" } },
       missing: state === "missing" ? { key: "views.needProvider" } : undefined,

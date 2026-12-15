@@ -473,6 +473,9 @@ public sealed partial class RuntimeService
 
     (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name ? drivers.GetValueOrDefault(name) : default;
 
+    /// <summary>The same immutable card for preview, run planning and limit moves.</summary>
+    public Card? Describe(Cast cast) => Provider(cast).Item2;
+
     async Task OpenRunAsync(string id, Life life, Do.Open opening)
     {
         var session = Table()[id];

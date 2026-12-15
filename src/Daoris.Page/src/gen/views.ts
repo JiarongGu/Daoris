@@ -89,10 +89,11 @@ export interface Words {
 }
 
 export interface RolePreview {
+  asking: string[];
   cast: Cast;
   givens: string;
   missing?: Words;
-  origins: Record<string, Origin>;
+  origins: Record<string, RoleSetting>;
 }
 
 export interface Row {
@@ -162,9 +163,10 @@ export interface Cast {
   provider?: string;
 }
 
-export interface Origin {
+export interface RoleSetting {
   file: string;
   path: string;
+  value?: string;
 }
 
 export interface Evidence {

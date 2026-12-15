@@ -346,6 +346,15 @@ for (const lang of ["en", "zh-Hans"]) {
     await store.actions.run("home", 1, "start");
     assert.equal(store.read().place, id);
   });
+  test(lang + " preview pairs the account and door settings with their source", async () => {
+    const { fixture } = await vite.ssrLoadModule("/src/gallery/rows.ts");
+    const codex = fixture("codex-preview", (paint: () => void) => paint());
+    await codex.open({ place: "home" });
+    await codex.actions.run("home", 1, "preview");
+    const configured = (await render(codex, lang)).replace(/\s+/g, " ");
+    for (const text of [zh ? "使用前询问" : "Ask before use", "hand_back", "CODEX_HOME", "/cast · machine.json", "ask · machine.json"])
+      assert.ok(configured.includes(text), text);
+  });
   test(lang + " a live ask replaces the draft and the receipt restores it beside the limit", async () => {
     const current = { ...session, acts: ["send", "stop"], limit: { session: "7", reason: "limit", next: "2026-12-01T04:12:05Z", until: at, attempt: 1, probe: false },
       attemptAt: { key: "views.attemptAt" } };

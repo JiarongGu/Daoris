@@ -57,8 +57,6 @@ public sealed record PressRequest(string Row, long Version, string Verb, JsonEle
 /// <summary>The catalogue names the refusal. Keep any authored explanation separate.</summary>
 public sealed record Refusal(Words Words, string? Text = null);
 
-public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, Origin> Origins, string Givens, Words? Missing);
-
 public sealed record PressReply(Row? Row = null, Refusal? Refusal = null, Words? Outcome = null, long? Sequence = null,
     string? Session = null, string? Folder = null, RolePreview? Preview = null, bool Retryable = false)
 {

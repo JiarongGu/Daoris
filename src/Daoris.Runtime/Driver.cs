@@ -47,6 +47,9 @@ public sealed record Card(string Provider)
     /// <summary>Optional planning budget for an explicit name outside the catalogue.
     /// The provider decides whether it serves that name. There is no implicit default.</summary>
     public int? NamedModelWindow { get; init; }
+    /// <summary>Environment names to check in a role preview. The driver and Hal
+    /// still resolve the actual launch when the attempt opens.</summary>
+    public ImmutableArray<string> LaunchVariables { get; init; } = [];
     public required Seeding Seeding { get; init; }
     public bool Resumes { get; init; }
     public bool MidTurn { get; init; }

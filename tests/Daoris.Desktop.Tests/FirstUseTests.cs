@@ -23,7 +23,8 @@ public sealed partial class DesktopTests
             { "version": 1,
               "accounts": { "codex": [{ "name": "day", "env": { "CODEX_HOME": "/cast" } }] },
               "doors": { "hand_back": { "kind": "act.hand_back@1", "is": "tool" } },
-              "roles": { "builder": {
+              "roles": { "incomplete": { "cast": { "provider": "codex", "model": "requested" } },
+                "unnamed": { "cast": { "provider": "codex" } }, "builder": {
                 "cast": { "provider": "codex", "model": "requested", "effort": "high" },
                 "env": { "PATH": "/tools" }, "doors": { "hand_back": "ask" }
               } } }
@@ -66,8 +67,16 @@ public sealed partial class DesktopTests
 
             var folder = (await Press("home", "folder")).Folder;
             var draft = new { folder, role = "builder", text = "remember" };
-            Cast cast;
-            do { cast = (await Press("home", "preview", draft)).Preview!.Cast; } while (cast.Provider is null);
+            async Task<RolePreview> Preview(string role) => (await Press("home", "preview", draft with { role = role })).Preview!;
+            RolePreview preview;
+            do { preview = await Preview("builder"); } while (preview.Cast.Provider is null);
+            Assert.Null(preview.Missing);
+            Assert.Equal("hand_back", Assert.Single(preview.Asking));
+            Assert.Equal("/cast", preview.Origins["env.CODEX_HOME"].Value);
+            Assert.Equal("ask", preview.Origins["doors.hand_back"].Value);
+            Assert.Equal("PATH", (await Preview("incomplete")).Missing?.Args?["variables"]);
+            Assert.Equal("views.needModel", (await Preview("unnamed")).Missing?.Key);
+            var cast = preview.Cast;
             Assert.Equal("day", cast.Account);
             id = "session/" + (await Press("home", "start", draft)).Session;
             await Until("home", r => r.Id == id);

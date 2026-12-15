@@ -66,6 +66,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             readers.Add(stream.ReadAsync(recovered.Task));
             var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock).ConfigureAwait(false);
+            stream.Describe = sessions.Describe;
             running = sessions.RunAsync(stop.Token);
             recovered.SetResult();
             var ended = Task.WhenAny([running, .. readers]);

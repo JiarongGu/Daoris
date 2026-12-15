@@ -41,7 +41,7 @@ internal static class Home
                 default: throw new Broken("uncontrolled config layer");
             }
         }
-        folders.Add(PathKey(launch.Environment["CODEX_HOME"]));
+        folders.Add(PathKey(launch.Environment[Launch.AccountHome]));
         var work = PathKey(launch.Folder) + "/.codex";
         if (!disabled.Contains(work)) folders.Add(work);
         return (windows ? WindowsSandbox(config) : null, [.. folders.Select(f => f + "/rules")]);
