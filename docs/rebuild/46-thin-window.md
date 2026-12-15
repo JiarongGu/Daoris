@@ -285,8 +285,10 @@ the same generated types. Run `npm run dev` in `src/Daoris.Page` and open
    the minimized reader from a second process on the same home and check the lock is free
    after quit. The page tests render both languages and [exercise Earlier](../../src/Daoris.Page/capture.test.ts)
    in headless Edge, including a refusal, timeout and retry.
-6. Composer, session controls, permission receipts and limit card. Exercise reset races with
-   the scripted runtime and fake clock.
+6. Composer, session controls, permission receipts and limit card. Prove the ordering of
+   the first entries and direct takes before adding callers. Exercise presses through the
+   window handle with the scripted runtime and fake clock, including restart and reset
+   races. Check draft ownership and the shared components in both languages.
 7. Register Codex. On an already signed-in home, pick a folder, ask, see actual model evidence,
    answer a configured `hand_back` door ask, say, interrupt, stop, resume and reopen.
    Repeat on Claude when quota permits.
