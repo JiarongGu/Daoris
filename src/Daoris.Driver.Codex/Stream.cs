@@ -89,6 +89,11 @@ public sealed partial class Codec
 
     static void Policy(JsonElement reply, string key)
     {
+        if (reply.Has("activePermissionProfile"))
+        {
+            var profile = reply.GetProperty("activePermissionProfile");
+            if (profile.Name("id") != ":read-only" || profile.Has("extends")) throw new Broken("unexpected permission profile");
+        }
         var sandbox = reply.GetProperty(key);
         if (sandbox.Name("type") != "readOnly" || sandbox.Flag("networkAccess") || reply.Name("approvalsReviewer") != "user"
             || !JsonElement.DeepEquals(Launch.Policy, reply.GetProperty("approvalPolicy")))

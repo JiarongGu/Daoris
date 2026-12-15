@@ -94,10 +94,10 @@ public abstract class Rows
     };
     protected const string threadId = "thread", turnId = "turn";
     protected static Reading Thread(Reading start, string reviewer = "user", object? policy = null, string sandbox = "readOnly",
-        string cwd = "/work", string threadCwd = "/work", params string[] sources) => Reply(start, new
+        string cwd = "/work", string threadCwd = "/work", object? profile = null, params string[] sources) => Reply(start, new
     {
         model = "actual", reasoningEffort = "medium", modelProvider = "provider", cwd, approvalPolicy = policy ?? Policy,
-        approvalsReviewer = reviewer, sandbox = new { type = sandbox }, instructionSources = sources,
+        approvalsReviewer = reviewer, sandbox = new { type = sandbox }, activePermissionProfile = profile, instructionSources = sources,
         thread = new
         {
             id = threadId, sessionId = "s", cliVersion = "0.177.4", createdAt = 1, updatedAt = 2, cwd = threadCwd, ephemeral = false,

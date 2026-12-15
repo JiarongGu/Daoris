@@ -97,6 +97,28 @@ public sealed class LaunchTests : Rows
     }
 
     [Fact]
+    public void Only_the_builtin_read_only_profile_can_accompany_the_legacy_sandbox()
+    {
+        var start = Checked();
+        Request(Thread(start, profile: new { id = ":read-only" }), "ListMcpServerStatusParams");
+        Broken(Thread(start, profile: new { id = ":workspace" }));
+        Broken(Thread(start, profile: new { id = "custom", extends = ":read-only" }));
+        Broken(Thread(start, profile: new { id = ":read-only", extends = ":workspace" }));
+    }
+
+    [Fact]
+    public void A_settings_update_cannot_replace_the_active_read_only_profile()
+    {
+        var threadSettings = new
+        {
+            activePermissionProfile = new { id = ":workspace" }, sandboxPolicy = new { type = "readOnly" },
+            approvalPolicy = Policy, approvalsReviewer = "user", cwd = "/work", model = "actual", modelProvider = "provider",
+            collaborationMode = new { mode = "default", settings = new { model = "actual" } }
+        };
+        Broken(Codec.Read(Open().State, Event("ThreadSettingsUpdatedNotification", new { threadId, threadSettings })));
+    }
+
+    [Fact]
     public void Behaviour_in_config_or_sources_or_a_weaker_thread_policy_refuses_opening()
     {
         Broken(Config(new { developer_instructions = "change" }));

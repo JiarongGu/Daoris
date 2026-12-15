@@ -62,6 +62,8 @@ Session flags have no directory. Refuse an unknown layer or a missing reading. P
 Accept empty files, comments and simple literal `prefix_rule` calls with an explicit `prompt`
 or `forbidden` decision. Refuse other forms because the codec cannot establish what they allow.
 
+Check both the legacy read-only sandbox and the active permission profile at thread start
+and on settings updates. Accept an absent profile or the built-in `:read-only` without a parent.
 After checking the thread reply, request `mcpServerStatus/list` for that thread. Require an
 empty result with no next page. An MCP startup notification also breaks the launch. The
 [launch tests](../../tests/Daoris.Driver.Codex.Tests/LaunchTests.cs) supply the replies and file
