@@ -71,6 +71,7 @@ public sealed partial class RuntimeService
     static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, ChangeLimit, "session.move@1", Context, "runtime.drain@1", HandBack, Ask, HelperStart];
 
     readonly Handle handle;
+    readonly RecordWrites writes;
     readonly string home;
     readonly ILease results;
     readonly Func<long, Handle> attach;
@@ -85,12 +86,14 @@ public sealed partial class RuntimeService
     readonly RunExits exits = new();
     readonly CancellationTokenSource stop = new();
     readonly CancellationTokenSource detached = new();
+    CancellationToken serving;
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
-    RuntimeService(Handle handle, string home, ILease results, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy, TakeLeases leases,
-        TimeProvider clock, Func<Place, string> folderOf)
+    RuntimeService(RecordWrites writes, string home, ILease results, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
+        TakeLeases leases, Func<Place, string> folderOf)
     {
-        this.handle = handle;
+        this.writes = writes;
+        handle = writes.Handle;
         this.home = home;
         this.results = results;
         this.attach = attach;
@@ -98,7 +101,7 @@ public sealed partial class RuntimeService
         this.drivers = drivers.Select(d => (Driver: d, Card: d.Describe())).ToDictionary(p => p.Card.Provider);
         this.policy = policy;
         this.leases = leases;
-        this.clock = clock;
+        clock = writes.Clock;
         admission = new Admission(policy.Resident);
     }
 
@@ -125,11 +128,13 @@ public sealed partial class RuntimeService
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Direct, TimeSpan.Zero);
         home = home.TrimEnd('/');
         var folder = $"{home}/{Results}";
-        var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + leases.Runtime, write: true).ConfigureAwait(false);
+        var writes = new RecordWrites(handle, clock, leases.Runtime, policy.Backoff);
+        var hal = new HalClient(handle);
+        var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, write: true)).ConfigureAwait(false);
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
-            var service = new RuntimeService(handle, home, results, attach, drivers, policy, leases, clock, folderOf);
+            var service = new RuntimeService(writes, home, results, attach, drivers, policy, leases, folderOf);
             await service.ReplayAsync().ConfigureAwait(false);
             return service;
         }
@@ -140,12 +145,20 @@ public sealed partial class RuntimeService
         }
     }
 
-    Task LeaveAsync(string group) => handle.SendAdmittedAsync(new Message(Kinds.GroupLeave, group)
-        { Body = JsonSerializer.Serialize(new { group, consumer = handle.Consumer }) });
+    Task LeaveAsync(string group) => writes.RetryAsync(() => handle.SendAdmittedAsync(new Message(Kinds.GroupLeave, group)
+        { Body = JsonSerializer.Serialize(new { group, consumer = handle.Consumer }) }));
+
+    Task AnswerAsync(Read read, Message? reply = null) =>
+        writes.RetryAsync(() => handle.Acknowledge(read.Receipt, reply), serving);
+
+    Task ReturnAsync(Read read) => writes.RetryAsync(() => handle.GiveBack(read.Receipt, clock.GetUtcNow()));
 
     /// <summary>Serves until it is stopped or the handle's reads end, then closes the runs and lets its lease go.</summary>
     public async Task RunAsync(CancellationToken stopping = default)
     {
+        // The reader can itself be waiting to commit a start or a direct answer.
+        // It has to leave the group before it can cancel the lives.
+        serving = stopping;
         var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = stopping.Register(() => requested.TrySetResult());
         Task? ending = null;
@@ -169,21 +182,25 @@ public sealed partial class RuntimeService
                     if (!read.Request && m.Kind == HalProtocol.ProcEnded && m.Attrs[HalProtocol.AttrNames.For] is Value.Number owner
                         && m.Attrs[HalProtocol.AttrNames.Tree] is Value.Text tree && m.Attrs[HalProtocol.AttrNames.Code] is Value.Number code)
                         exits.Ended((long)owner.V, tree.V, (int)code.V);
-                    await (!read.Request ? handle.Acknowledge(read.Receipt)
-                        : stopping.IsCancellationRequested ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
+                    await (!read.Request ? AnswerAsync(read)
+                        : stopping.IsCancellationRequested ? ReturnAsync(read)
                         : m.Kind switch
                         {
                             Start or ChangeLimit => WithPolicyAsync(read),
-                            Context => handle.Acknowledge(read.Receipt, ContextOf(m)),
+                            Context => AnswerAsync(read, ContextOf(m)),
                             Say => AskAsync(read, new Verb.Say(m.Body)),
                             Stop => AskAsync(read, new Verb.Stop()),
                             Interrupt => AskAsync(read, new Verb.Interrupt()),
                             Resume => AskAsync(read, new Verb.Resume()),
                             _ when m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart => DoorAsync(read),
-                            _ => handle.Acknowledge(read.Receipt, Refusal(m, "the runtime does not serve it yet")),
+                            _ => AnswerAsync(read, Refusal(m, "the runtime does not serve it yet")),
                         }).ConfigureAwait(false);
                 }
                 catch (ObjectDisposedException) { }
+                catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+                {
+                    if (read.Request) await ReturnAsync(read).ConfigureAwait(false);
+                }
             }
         }
         finally
@@ -222,10 +239,10 @@ public sealed partial class RuntimeService
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
         {
-            if (await WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask)).ConfigureAwait(false))
+            if (await WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask), until: serving).ConfigureAwait(false))
                 StartLife(id, step.Then);
         }
-        catch (FactRefused e) { await handle.Acknowledge(read.Receipt, Refusal(m, e.Message)).ConfigureAwait(false); }
+        catch (FactRefused e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); }
     }
 
     void StartLife(string id, ImmutableArray<Do> actions)
@@ -251,7 +268,7 @@ public sealed partial class RuntimeService
 
     Task AskAsync(Read read, Verb verb)
     {
-        if (read.Group is null) return handle.Acknowledge(read.Receipt, Refusal(read.Message.Message, "send the verb as a broadcast so the runtime can recover it"));
+        if (read.Group is null) return AnswerAsync(read, Refusal(read.Message.Message, "send the verb as a broadcast so the runtime can recover it"));
         var asked = new Asked(read, verb, Renewing(handle, read, leases.Runtime));
         return living.TryGetValue(read.Message.Message.Subject, out var life) && life.Post(asked) ? Task.CompletedTask : Refuse(asked);
     }
@@ -263,7 +280,7 @@ public sealed partial class RuntimeService
         var m = asked.Read.Message.Message;
         why ??= Machine.On(Table().GetValueOrDefault(m.Subject), asked.Verb, asked.Verb)
             .Then.OfType<Do.Refuse>().FirstOrDefault()?.Why ?? "its session could not record its failure";
-        await handle.Acknowledge(asked.Read.Receipt, Refusal(m, why)).ConfigureAwait(false);
+        await AnswerAsync(asked.Read, Refusal(m, why)).ConfigureAwait(false);
     }
 
     Task DoorAsync(Read read)
@@ -272,16 +289,16 @@ public sealed partial class RuntimeService
         var known = Table().TryGetValue(m.Subject, out var session) && (session.Consumer == read.Message.From
             || session.PendingActs.Any(a => a.Seq == m.Re && a.Intent.Door is { } door && Act(door) == m.Kind
                 && ActKey(a.Intent) == m.Key && a.Intent.Input == m.Body));
-        if (!known) return handle.Acknowledge(read.Receipt, Refusal(m,
+        if (!known) return AnswerAsync(read, Refusal(m,
             m.Kind == HandBack ? "only a session the runtime holds hands back" : "the request has no session"));
         try
         {
             if (m.Kind == Ask) Question.Read(m.Body);
             if (m.Kind == HelperStart) Helper.Read(m.Body);
         }
-        catch (JsonException error) { return handle.Acknowledge(read.Receipt, Refusal(m, error.Message)); }
+        catch (JsonException error) { return AnswerAsync(read, Refusal(m, error.Message)); }
         var result = m.Kind == HandBack ? "handed back" : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
-        return handle.Acknowledge(read.Receipt, new Message(Done, m.Subject) { Text = result });
+        return AnswerAsync(read, new Message(Done, m.Subject) { Text = result });
     }
 
     /// <summary>A session's life: the actions of its start or recovery, then what comes to it fed to the machine in order, until it is done or
@@ -304,8 +321,9 @@ public sealed partial class RuntimeService
                     // The close commit detaches this run. Its following actions are ordinary steps again.
                     if (item is Life.FromRun { What: Life.Proved or SessionFact.RunWaiting } end && end.From == life.Current)
                     {
-                        if (!Transient(e)) throw;
-                        life.RetryEnd(end, policy.Backoff, clock);
+                        if (handle.IsTransient(e)) life.RetryEnd(end, policy.Backoff, clock);
+                        else if (end.What is Life.Proved) throw;
+                        // A permanently refused notice cannot invalidate proof or strand the session.
                         continue;
                     }
                     await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
@@ -379,7 +397,7 @@ public sealed partial class RuntimeService
         }
         if (item is Life.FromRun { What: SessionFact.RunWaiting waiting })
         {
-            await WriteAsync(new([waiting], [])).ConfigureAwait(false);
+            await WriteAsync(new([waiting], []), retryInInbox: true).ConfigureAwait(false);
             return;
         }
         if (item is Life.FromRun { From: var run, What: Life.Proved })
@@ -486,7 +504,7 @@ public sealed partial class RuntimeService
                 life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);
                 if (Table()[id].Parent is null) await Configured(ConfigurationService.Release, id, life.Prepared).ConfigureAwait(false);
-                else await ConfigurationService.EndConsumerAsync(handle, releasing.Consumer, id, "released").ConfigureAwait(false);
+                else await writes.RetryAsync(() => ConfigurationService.EndConsumerAsync(handle, releasing.Consumer, id, "released"), life.Token).ConfigureAwait(false);
                 break;
         }
     }
@@ -528,7 +546,7 @@ public sealed partial class RuntimeService
     void StartRun(Life life, RunPlan.Seed seed, IDriver driver, Card card)
     {
         life.Open(seed, driver, card,
-            send => new RunMachine(life.Agent!, handle.Consumer, exits, detached.Token, clock, leases.Runtime, send, name => EndLaunchAsync(name, life.Token)));
+            send => new RunMachine(life.Agent!, exits, detached.Token, writes, send, name => EndLaunchAsync(name, life.Token)));
         if (seed.Opened.Summary is not null)
             life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
     }
@@ -550,17 +568,18 @@ public sealed partial class RuntimeService
                 if (result.Done) return;
                 if (result.Fault is Fault.Refused or Fault.Denied or Fault.BadName) throw new FactRefused(result.Reason);
             }
-            catch (Exception error) when (error is OperationCanceledException || Transient(error)) { }
+            catch (Exception error) when (error is OperationCanceledException || handle.IsTransient(error)) { }
             await Task.Delay(policy.Backoff, clock, until).ConfigureAwait(false);
         }
     }
 
     ITimer Renewing(Handle reader, Read read, TimeSpan lease) =>
-        clock.CreateTimer(_ => _ = Renew(reader, read.Receipt), null, lease / 2, lease / 2);
+        clock.CreateTimer(_ => _ = Renew(reader, read), null, lease / 2, lease / 2);
 
-    static async Task Renew(Handle reader, long receipt)
+    async Task Renew(Handle reader, Read read)
     {
-        try { await reader.Renew(receipt).ConfigureAwait(false); }
+        try { await writes.RetryAsync(() => reader.Renew(read.Receipt), read.Ended).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (read.Ended.IsCancellationRequested) { }
         catch (ObjectDisposedException) { }
     }
 

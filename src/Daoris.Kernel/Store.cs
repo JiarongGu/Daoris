@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using static SQLitePCL.raw;
 
 namespace Daoris.Kernel;
 
@@ -77,6 +78,8 @@ public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition,
 /// record is a service's, outside the kernel.</summary>
 public interface IStore : IDisposable
 {
+    /// <summary>Whether a failed write may succeed if the caller repeats it after backoff.</summary>
+    bool IsTransient(Exception failure);
     Loaded Load();
     /// <summary>Admitted broadcasts of the watches' kinds past their lowest cursor in read order, excluding ended requests.</summary>
     IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches);
@@ -92,6 +95,9 @@ public interface IStore : IDisposable
 /// exclusively: one record has one kernel. `:memory:` for a test, a file in the home else.</summary>
 public sealed class SqliteStore : IStore
 {
+    public bool IsTransient(Exception failure) => failure is IOException or TimeoutException
+        or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
+
     const int Version = 1;
     readonly SqliteConnection db;
     readonly Lock use = new();

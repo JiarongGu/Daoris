@@ -1,7 +1,5 @@
 using System.Text.Json;
 using Daoris.Kernel;
-using Microsoft.Data.Sqlite;
-using static SQLitePCL.raw;
 
 namespace Daoris.Runtime;
 
@@ -17,27 +15,35 @@ public sealed partial class RuntimeService
 
     sealed class FactRefused(string why) : InvalidOperationException(why);
 
-    static bool Transient(Exception error) => error is IOException or TimeoutException
-        or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
-
     internal delegate void Append(Unit unit, Action<int, Func<Task>> onRefusal);
 
-    internal async Task<bool> WriteAsync(Machine.Step step, Append? append = null, Handle? agent = null)
+    internal async Task<bool> WriteAsync(Machine.Step step, Append? append = null, Handle? agent = null,
+        CancellationToken? until = null, bool retryInInbox = false)
     {
         var facts = step.Written.ToArray();
         for (var i = 0; i < facts.Length; i++) facts[i] = await Kept(facts[i]).ConfigureAwait(false);
         var terminal = step.Terminal;
-        while (true)
+        var refusals = new List<(int Index, Func<Task> Handle)>();
+        int lastWithdrawal = -1;
+
+        // A unit is single use. Rebuild its calls and receipts from the same
+        // staged facts on each attempt, keeping any large result just once.
+        Task<Sent[]> Submit()
         {
             using var unit = handle.BeginUnit();
             foreach (var fact in facts) unit.Send(fact.ToMessage());
-            var lastWithdrawal = -1;
+            lastWithdrawal = -1;
             if (terminal is { } id)
                 foreach (var key in Table()[id].Withdrawals) lastWithdrawal = unit.Withdraw(key, agent, forSubject: id);
-            var refusals = new List<(int Index, Func<Task> Handle)>();
+            refusals.Clear();
             append?.Invoke(unit, (index, handler) => refusals.Add((index, handler)));
-            if (facts.Length == 0 && refusals.Count == 0) return true;
-            var results = await unit.CommitAsync().ConfigureAwait(false);
+            return facts.Length == 0 && refusals.Count == 0 ? Task.FromResult(Array.Empty<Sent>()) : unit.CommitAsync();
+        }
+
+        while (true)
+        {
+            // Live settlement re-enters through the inbox to see intervening facts.
+            var results = await (retryInInbox ? Submit() : writes.RetryAsync(Submit, until ?? stop.Token)).ConfigureAwait(false);
             var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
             if (refused < 0)
             {
@@ -155,7 +161,7 @@ public sealed partial class RuntimeService
             step = step with { Written = step.Written.SetItem(step.Written.Length - 1,
                 stop with { Re = request.Seq, StopKey = request.Message.Key }) };
 
-        if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
+        if (!await WriteAsync(step, Add, agent, retryInInbox: input is Input.Settled).ConfigureAwait(false)) return;
         if (input is Input.Settled) life.Detach();
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;

@@ -36,7 +36,8 @@ Driver actions follow. A step with nothing to write acts directly.
 | Idle | The step that makes a resident run parkable also sends its park timer |
 
 A refusal identifies the member. A refused fact leaves the fold unchanged. The life discards
-any staged result and reports failure. A refused settlement leaves its unmatched openings for
+any staged result and reports failure unless only the exit wait notice was refused.
+A refused settlement leaves its unmatched openings for
 [replay](47-run-settlement.md#3-one-settlement-input). For a denied publication the machine folds the answer
 into the proposed step and records the refusal before telling the driver. A refused withdrawal
 retries the terminal unit once without withdrawals. A prior ending stands. For a stale receipt,

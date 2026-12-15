@@ -60,7 +60,8 @@ the same across sessions before recovering facts in parent order. Each name stay
 pending until its own successful answer. A failed send, unsuccessful reply or call
 timeout retries that name after `Policy.Backoff`. Each call has a `Policy.Ending` bound.
 One runtime service lease (`TakeLeases.Runtime`) covers the entire replay settlement,
-starting before the first end. Its expiry cancels calls in flight and backoff waits.
+starting before the first end. Its expiry cancels calls in flight and backoff waits,
+including waits to commit recovered closes, child returns and verb answers.
 Replay then leaves the unmatched openings for another restart. After success, recovery
 closes each lost run once, even one that never became resident. Before the first
 launch registration, `Stopping` alone establishes that the next run number belongs
@@ -101,11 +102,17 @@ resident hand-back. A stop with a run records `Stopping` until settlement can wr
 
 The inbox stays open during cleanup. Messages and outcomes join the fold while
 admission, moves, retries, compaction and resume wait. Settlement chooses the next
-step from that fold. A failed group end, wait notice or close retries after
-`Policy.Backoff` on transient errors, including SQLite busy and locked. Proof waits
-behind a pending notice. Retrying a close reuses the proof. A permanent refusal
-leaves any unmatched opening for recovery. Once the close commits, a failure in
-the next action reaches the session as `Input.Failed`.
+step from that fold. The [store](../../src/Daoris.Kernel/Store.cs) classifies
+write failures through the kernel handle. SQLite includes busy and locked.
+[RecordWrites](../../src/Daoris.Runtime/RecordWrites.cs) retries a rolled-back
+write after `Policy.Backoff` within the service lease. The life schedules live
+settlement retries in its inbox so it can still fold incoming facts.
+
+Proof waits behind a pending notice. A permanent refusal of the notice lets
+settlement proceed. Retrying a close reuses the proof, including during replay.
+A permanent refusal of an end or close leaves any unmatched opening for recovery.
+Once the close commits, a failure in the next action reaches the session as
+`Input.Failed`.
 
 An unexpected end is a death under [note 41's retry policy](41-runtime.md#failures),
 including a continuation that started late and had to be killed. A death in a question

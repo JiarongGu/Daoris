@@ -31,6 +31,6 @@ public sealed partial class RuntimeService
     {
         foreach (var fact in facts)
             if (fact is SessionFact.ActEnded { Result.Kept: { } path })
-                await new HalClient(handle).DeleteAsync($"{home}/{path}", clock.GetUtcNow() + leases.Runtime).ConfigureAwait(false);
+                await writes.RetryAsync(() => new HalClient(handle).DeleteAsync($"{home}/{path}", writes.Deadline), stop.Token).ConfigureAwait(false);
     }
 }

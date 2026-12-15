@@ -70,6 +70,8 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
     public ImmutableArray<long> Members { get; }
 
+    internal bool IsTransient(Exception failure) => store.IsTransient(failure);
+
     /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads what is about the consumer and
     /// what the groups it joins read. It names a live consumer: an id never issued, or one ended (every one of the last run among them), is refused.
     /// A consumer has one handle at a time: another, while one is attached, is refused. Who holds which is the opener's wiring to decide.</summary>
@@ -465,6 +467,9 @@ public sealed class Handle : IAsyncDisposable
     }
 
     public long Consumer { get; }
+
+    /// <summary>Ask this kernel's record whether a write that threw can be retried.</summary>
+    public bool IsTransient(Exception failure) => kernel.IsTransient(failure);
 
     /// <summary>Collect sends, calls, starts, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
     public Unit BeginUnit() => new(this);

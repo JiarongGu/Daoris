@@ -7,6 +7,8 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class RunMachineTests
 {
+    static RecordWrites Writes(Rig rig) => new(rig.RuntimeHandle, rig.Clock, Rig.Ending, rig.Backoff);
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -16,7 +18,7 @@ public sealed class RunMachineTests
         RunMachine machine = null!;
         RunOpening opening = null!;
         var death = new Report.RunEnded("gone", 7);
-        machine = new(rig.Window, rig.Runtime, new(), default, rig.Clock, Rig.Ending, _ =>
+        machine = new(rig.Window, new(), default, Writes(rig), _ =>
         {
             if (ended) opening.Report(death);
             else machine.Seal();
@@ -39,7 +41,7 @@ public sealed class RunMachineTests
         await using var rig = await Rig.Open();
         var routes = new RunExits();
         RunMachine.Registration request = null!;
-        var machine = new RunMachine(rig.Window, rig.Runtime, routes, default, rig.Clock, Rig.Ending,
+        var machine = new RunMachine(rig.Window, routes, default, Writes(rig),
             item => request = (RunMachine.Registration)item, _ => Task.CompletedTask);
         rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work"));

@@ -1432,6 +1432,7 @@ public sealed class MicrokernelTests : IDisposable
     /// refused.</summary>
     sealed class Refusing(IStore inner, Action? firstRefusal = null) : IStore
     {
+        public bool IsTransient(Exception failure) => inner.IsTransient(failure);
         int refused;
         public bool Refuse, RefuseLoad, RefuseGet, RefuseReplay, CloseOnFailure, BreakWake;
         public Sent? Found { get; init; }

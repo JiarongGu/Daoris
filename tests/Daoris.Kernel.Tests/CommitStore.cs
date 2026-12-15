@@ -4,6 +4,7 @@ namespace Daoris.Kernel.Tests;
 abstract class CommitStore : IStore
 {
     readonly SqliteStore store = new(":memory:");
+    public virtual bool IsTransient(Exception failure) => store.IsTransient(failure);
     public virtual void Commit(Changes changes) => store.Commit(changes);
     public Loaded Load() => store.Load();
     public Sent? Find(string key) => store.Find(key);

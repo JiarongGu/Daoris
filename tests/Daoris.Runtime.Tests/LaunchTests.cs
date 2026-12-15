@@ -407,30 +407,26 @@ public sealed class LaunchTests
     [InlineData(HalProtocol.EndGroup, SQLITE_BUSY)]
     [InlineData(RunWaiting, SQLITE_LOCKED)]
     [InlineData(RunClosed, SQLITE_BUSY)]
-    public async Task A_failed_end_write_retries_after_backoff_without_failing_the_session(string kind, int code)
+    [InlineData(RunClosed, null)]
+    [InlineData(RunWaiting, null)]
+    public async Task A_failed_end_write_retries_transient_errors_and_survives_a_denied_notice(string kind, int? code)
     {
+        var denied = kind == RunWaiting && code is null;
         var script = WaitFixture.Held();
         var release = new TaskCompletionSource();
         if (kind == RunWaiting) script.Disposing = () => release.Task.Wait(Patience.Token);
         using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = denied ? kind : null }, Rig.Machine(), Policy, [driver]);
         var id = await Start(rig);
         await rig.Ran(id, 1);
-        rig.Store.Writing = changes =>
-        {
-            if (!changes.Messages.Any(m => m.Message.Kind == kind)) return;
-            rig.Store.Writing = null;
-            throw new SqliteException("end not recorded", code);
-        };
+        if (!denied) rig.Store.FailOnce(kind, code is null ? new Rig.Recorded.Busy() : new SqliteException("end not recorded", code.Value));
         script.Current.Report(new Report.RunEnded("death", 1));
         try
         {
             if (kind == RunWaiting) await rig.Advance(Policy.Ending);
-            var retry = rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token);
             var ended = rig.Until(m => m.Message.Kind is Kinds.ConsumerEnded or RunClosed);
-            Assert.Same(retry, await Task.WhenAny(retry, ended).WaitAsync(Patience.Token));
-            rig.Clock.Now += Policy.Backoff;
-            await ended;
+            if (!denied) await rig.Advance(Policy.Backoff, ended);
+            Assert.Equal(RunClosed, (await ended)[^1].Message.Kind);
         }
         finally { release.TrySetResult(); }
         var record = await rig.Until(Rig.Written(RunClosed, id));
@@ -439,6 +435,24 @@ public sealed class LaunchTests
         Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
         await rig.Advance(Policy.Backoff);
         await rig.Ran(id, 2);
+    }
+
+    [Theory]
+    [InlineData(Configuration.ConfigurationService.Prepare)]
+    [InlineData(RuntimeService.RunOpening)]
+    [InlineData(HalProtocol.OpenGroup)]
+    [InlineData(HalProtocol.Start)]
+    public async Task A_transient_opening_write_holds_the_launch_until_it_commits(string kind)
+    {
+        using var driver = new Launching(WaitFixture.Held());
+        await using var rig = await Rig.Open(Policy, driver);
+        rig.Store.FailOnce(kind, new Rig.Recorded.Busy());
+        var id = await Start(rig);
+        var ran = rig.Ran(id, 1);
+        await rig.Advance(Policy.Backoff, ran);
+        await ran;
+        Assert.Single(driver.Programs);
+        Assert.Single(rig.Record(), Rig.Written(RuntimeService.RunOpening, id).Invoke);
     }
 
     [Fact]
@@ -542,8 +556,10 @@ public sealed class LaunchTests
         if (!whole)
         {
             first.Processes.Register("probe", (_, _) => Task.FromResult(0));
-            var recovery = first.RestartRuntime();
-            await first.Advance(Policy.Backoff);
+            var recovery = first.RestartRuntime(beforeReplay: store =>
+                store.FailOnce(RunClosed, new SqliteException("busy after proof", SQLITE_LOCKED)));
+            await first.Advance(Policy.Backoff, recovery);
+            await first.Advance(Policy.Backoff, recovery);
             await recovery.WaitAsync(Patience.Token);
         }
         await using var next = whole ? await first.Restart(script) : null;

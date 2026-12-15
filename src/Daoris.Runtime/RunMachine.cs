@@ -69,7 +69,7 @@ sealed class RunExits
     }
 }
 
-sealed class RunMachine(Handle agent, long runtime, RunExits routes, CancellationToken detached, TimeProvider clock, TimeSpan lease,
+sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detached, RecordWrites writes,
     Action<object> send, Func<string, Task> end) : IMachine
 {
     readonly HalClient hal = new(agent);
@@ -104,14 +104,13 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
         finally { foreach (var name in launches) routes.Forget(agent.Consumer, name); }
     }
 
-    DateTimeOffset Deadline => clock.GetUtcNow() + lease;
-
     public Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
-        hal.StatAsync(path, Deadline, cancel: ct);
+        writes.RetryAsync(() => hal.StatAsync(path, writes.Deadline, cancel: ct), ct);
 
     public async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
     {
-        using var held = StreamRun.Value(await hal.OpenLeaseAsync(folder, Deadline, cancel: ct).ConfigureAwait(false));
+        var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, cancel: ct), ct).ConfigureAwait(false);
+        using var held = StreamRun.Value(opened);
         return await ReadFromAsync(held, suffix, ct).ConfigureAwait(false);
     }
 
@@ -133,7 +132,7 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
     }
 
     public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
-        hal.EnvironmentAsync(Deadline, ct);
+        writes.RetryAsync(() => hal.EnvironmentAsync(writes.Deadline, ct), ct);
 
     public async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct)
@@ -144,9 +143,9 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
         token.ThrowIfCancellationRequested();
         var request = new Registration(this);
         send(request);
-        var name = await request.Task.WaitAsync(lease, clock, token).ConfigureAwait(false);
+        var name = await request.Task.WaitAsync(writes.Lease, writes.Clock, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        var group = await hal.OpenGroupAsync(name, Deadline, cancel: token).ConfigureAwait(false);
+        var group = await writes.RetryAsync(() => hal.OpenGroupAsync(name, writes.Deadline, cancel: token), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (!group.Done) return new(group.Fault, group.Reason);
         var exit = routes.Expect(agent.Consumer, name);
@@ -154,7 +153,8 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
         try
         {
             token.ThrowIfCancellationRequested();
-            var start = await hal.StartAsync(program, args, folder, env, Deadline, group: name, tell: runtime, cancel: token).ConfigureAwait(false);
+            var start = await writes.RetryAsync(() => hal.StartAsync(program, args, folder, env, writes.Deadline,
+                group: name, tell: writes.Handle.Consumer, cancel: token), token).ConfigureAwait(false);
             started = start.Value;
             if (started is null) token.ThrowIfCancellationRequested();
             else exits[started.Tree] = exit;
@@ -172,7 +172,9 @@ sealed class RunMachine(Handle agent, long runtime, RunExits routes, Cancellatio
         return await exits[tree].Read(waiting.Token).ConfigureAwait(false);
     }
 
-    public Task<CallResult> StopAsync(string tree, CancellationToken ct) => hal.StopAsync(tree, Deadline, ct);
+    public Task<CallResult> StopAsync(string tree, CancellationToken ct) =>
+        writes.RetryAsync(() => hal.StopAsync(tree, writes.Deadline, ct), ct);
 
-    public Task<CallResult> KillAsync(string tree, CancellationToken ct) => hal.KillAsync(tree, Deadline, ct);
+    public Task<CallResult> KillAsync(string tree, CancellationToken ct) =>
+        writes.RetryAsync(() => hal.KillAsync(tree, writes.Deadline, ct), ct);
 }

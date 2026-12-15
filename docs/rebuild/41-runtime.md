@@ -157,8 +157,10 @@ a replacement or records the session's end. An exit code is optional evidence.
   prepare, missing driver, broken card or unexpected call failure ends the session with a reason.
   If even the failure cannot be written, the life still tries to close and release.
   A throwing disposal still leads to group cleanup. A settled run's late reports cannot reach its replacement.
-  A transient store failure writing the close retries settlement after backoff with the same proof.
-  A permanent refusal leaves the opening for replay.
+  The record's store decides which failed writes can retry after backoff. A transient
+  close failure reuses the same proof in the life and during replay. A permanent
+  refusal of the close leaves the opening for replay. Refusal of the `run.waiting`
+  notice alone leaves the life running through settlement.
 - **Provider death.** Unexpected death at first launch or between turns fails the session.
   During work it cuts the turn and records the exit and last lines where known. A person's
   interrupt or withdrawal that ends the run spends no retry. A death during a question

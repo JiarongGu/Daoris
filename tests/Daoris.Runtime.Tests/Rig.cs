@@ -63,6 +63,7 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; }
 
     public long Runtime => runtime.Consumer;
+    public Handle RuntimeHandle => runtime;
     public RuntimeService Service { get; private set; } = null!;
     public Action<long>? Attached { get; set; }
 
@@ -73,6 +74,7 @@ sealed class Rig : IAsyncDisposable
 
     public FakeClock Clock => clock;
     public TimeSpan Park => policy.Park;
+    public TimeSpan Backoff => policy.Backoff;
 
     public async Task PastLease(string id, TimeSpan lease)
     {
@@ -84,10 +86,13 @@ sealed class Rig : IAsyncDisposable
         }
     }
 
-    public async Task Advance(TimeSpan span)
+    public async Task Advance(TimeSpan span, Task? before = null)
     {
         var due = clock.Now + span;
-        await clock.UntilWaiting(due, Patience.Token);
+        var waiting = clock.UntilWaiting(due, Patience.Token);
+        if (before is not null && await Task.WhenAny(waiting, before).WaitAsync(Patience.Token) != waiting)
+            throw new XunitException("the operation ended before backoff");
+        await waiting;
         clock.Now = due;
     }
 
@@ -137,11 +142,12 @@ sealed class Rig : IAsyncDisposable
         return this;
     }
 
-    public async Task RestartRuntime(TimeSpan? runtimeLease = null)
+    public async Task RestartRuntime(TimeSpan? runtimeLease = null, Action<Recorded>? beforeReplay = null)
     {
         await RuntimeEnded;
         Store.Writing = null;
         Store.Taken = null;
+        beforeReplay?.Invoke(Store);
         runtime = kernel.Attach(Runtime);
         await RunRuntime(runtimeLease);
     }
@@ -286,6 +292,16 @@ sealed class Rig : IAsyncDisposable
 
     public sealed class Recorded : CommitStore
     {
+        public sealed class Busy : Exception;
+        public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
+
+        public void FailOnce(string kind, Exception error) => Writing = changes =>
+        {
+            if (!changes.Messages.Any(m => m.Message.Kind == kind)) return;
+            Writing = null;
+            throw error;
+        };
+
         public string? Deny { get; init; }
         public Test[] DenyWhen { get; init; } = [];
         public Action<Changes>? Writing { get; set; }

@@ -38,7 +38,7 @@ public sealed partial class RuntimeService
         {
             if (opened.Agent is { } late) await late.DisposeAsync().ConfigureAwait(false);
             if (opened.Given?.Consumer is { } consumer)
-                await ConfigurationService.EndConsumerAsync(handle, consumer, id, "the open was stopped").ConfigureAwait(false);
+                await writes.RetryAsync(() => ConfigurationService.EndConsumerAsync(handle, consumer, id, "the open was stopped"), life.Token).ConfigureAwait(false);
             life.Token.ThrowIfCancellationRequested();
             if (life.InHand?.Verb is Verb.Resume) await StepAsync(id, life, new Input.Unprepared("the open was stopped")).ConfigureAwait(false);
             return null;
@@ -79,7 +79,7 @@ public sealed partial class RuntimeService
         else given = await given.ForRunAsync(asked, ExplainCast(session, opening)).ConfigureAwait(false);
         if (given.Refusal is { } why) return (null, null, why);
         var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
-        var answer = await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
+        var answer = await writes.RetryAsync(() => attempt.Agent.CallAsync(open, cancel: opening), opening).ConfigureAwait(false);
         if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
         return (given with { Consumer = consumer, Queues = given.Queues.Clear() }, opening.IsCancellationRequested ? null : attach(consumer), null);
     }
@@ -105,7 +105,7 @@ public sealed partial class RuntimeService
     async Task ResumeWorkAsync(string id, Life life, Handle agent, WorkItem work)
     {
         var resume = ResumeTake(id, work);
-        var (answer, _) = await life.PrepareAsync(ct => agent.CallAsync(resume, cancel: ct)).ConfigureAwait(false);
+        var (answer, _) = await life.PrepareAsync(ct => writes.RetryAsync(() => agent.CallAsync(resume, cancel: ct), ct)).ConfigureAwait(false);
         if (answer.Resumed is { } read) Offer(life, read);
     }
 
@@ -132,6 +132,9 @@ public sealed partial class RuntimeService
         if (except is not null) attrs = attrs.With("except", Value.List(except));
         if (automatic) attrs = attrs.With("selection", "automatic");
         if (reuse is { } consumer) attrs = attrs.With("reuse", consumer).With("kind", helper ? "helper" : "agent");
-        return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + leases.Runtime, Attrs = attrs }, cancel: stopped);
+        return writes.RetryAsync(() => handle.CallAsync(new Message(kind, id)
+        {
+            Request = true, Deadline = writes.Deadline, Attrs = attrs,
+        }, cancel: stopped), stopped);
     }
 }

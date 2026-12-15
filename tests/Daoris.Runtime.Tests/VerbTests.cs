@@ -23,21 +23,11 @@ public sealed class VerbTests
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
 
-        if (transientFirst) rig.Store.Writing = changes =>
-        {
-            if (!changes.Messages.Any(Rig.Written(RunClosed, id))) return;
-            rig.Store.Writing = null;
-            throw new IOException("busy");
-        };
+        if (transientFirst) rig.Store.FailOnce(RunClosed, new IOException("busy"));
         if (kind == RunClosed) hold.SetResult();
         else Assert.Equal(Refused, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
         var admitted = rig.Until(Rig.Written(TurnStarted, next));
-        if (transientFirst)
-        {
-            var retry = rig.Clock.UntilWaiting(rig.Clock.Now + policy.Backoff, Patience.Token);
-            Assert.Same(retry, await Task.WhenAny(retry, admitted).WaitAsync(Patience.Token));
-            rig.Clock.Now += policy.Backoff;
-        }
+        if (transientFirst) await rig.Advance(policy.Backoff, admitted);
         await admitted;
         if (transientFirst) Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
         var consumer = Rig.Body(rig.Record().Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
@@ -448,13 +438,16 @@ public sealed class VerbTests
     [Theory]
     [InlineData("its session's life", Interrupt, "no turn of it is running")]
     [InlineData("no life", Context, "it names no session")]
-    public async Task An_invalid_request_is_refused_with_the_sentence_why(string route, string kind, string why)
+    public async Task An_invalid_request_is_refused_with_the_sentence_why_even_after_backoff(string route, string kind, string why)
     {
         await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
 
-        var answer = await rig.Call(kind, route == "no life" ? "nobody" : id);
+        rig.Store.FailOnce(Refused, new Rig.Recorded.Busy());
+        var pending = rig.Call(kind, route == "no life" ? "nobody" : id);
+        await rig.Advance(rig.Backoff, Task.WhenAny(pending, rig.RuntimeEnded));
+        var answer = await pending;
 
         Assert.Equal(Refused, answer.Reply?.Message.Kind);
         Assert.Contains(why, answer.Reply!.Message.Text);

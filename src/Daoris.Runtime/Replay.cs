@@ -7,12 +7,13 @@ public sealed partial class RuntimeService
 {
     async Task ReplayAsync()
     {
-        await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true).ConfigureAwait(false);
+        await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true)).ConfigureAwait(false);
         const string watch = "runtime.facts";
         var verbs = new Dictionary<long, (Message Request, bool Stopped)>();
         string[] recoverable = [Stop, Interrupt, Resume, ChangeLimit];
         long boot = 0;
-        var through = await handle.DeclareAndJoinAsync(watch, [Kinds.Opened, .. SessionFact.Watched, .. recoverable], fromStart: true).ConfigureAwait(false);
+        var through = await writes.RetryAsync(() =>
+            handle.DeclareAndJoinAsync(watch, [Kinds.Opened, .. SessionFact.Watched, .. recoverable], fromStart: true)).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
         {
             var m = read.Message.Message;
@@ -40,24 +41,25 @@ public sealed partial class RuntimeService
         // A new kernel follows the old Hal's drain or death. A new handle alone proves neither.
         // Dispatch across sessions before waiting for any retry. Only facts need parent order.
         var deadline = clock.GetUtcNow() + leases.Runtime;
-        using (var recovery = new CancellationTokenSource(leases.Runtime, clock))
-        {
-            var pending = parentsFirst.SelectMany(id => table[id].Launches).Where(l => l.Seq > boot);
-            await Task.WhenAll(pending.Select(l => EndLaunchAsync(l.Fact.Launch, recovery.Token, deadline))).ConfigureAwait(false);
-        }
-        foreach (var id in parentsFirst) await WriteAsync(Machine.Recover(table[id], table)).ConfigureAwait(false);
+        using var recovery = new CancellationTokenSource(leases.Runtime, clock);
+        var until = recovery.Token;
+        var pending = parentsFirst.SelectMany(id => table[id].Launches).Where(l => l.Seq > boot);
+        await Task.WhenAll(pending.Select(l => EndLaunchAsync(l.Fact.Launch, until, deadline))).ConfigureAwait(false);
+        foreach (var id in parentsFirst)
+            await WriteAsync(Machine.Recover(table[id], table), until: until).ConfigureAwait(false);
         foreach (var id in parentsFirst.Reverse())
         {
             var returns = table[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(table[a.Child!]));
             foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
-                await WriteAsync(Machine.On(table[id], null, result)).ConfigureAwait(false);
+                await WriteAsync(Machine.On(table[id], null, result), until: until).ConfigureAwait(false);
         }
         foreach (var (seq, (verb, stopped)) in verbs)
         {
             var resume = ResumeTake(verb.Subject, new(seq, Requests));
-            if ((await handle.CallAsync(resume).ConfigureAwait(false)).Resumed is { } held)
-                await handle.Acknowledge(held.Receipt, stopped ? new Message(CarriedOut, verb.Subject)
-                    : Refusal(verb, "the runtime stopped before completing it")).ConfigureAwait(false);
+            var answer = await writes.RetryAsync(() => handle.CallAsync(resume, cancel: until), until).ConfigureAwait(false);
+            if (answer.Resumed is not { } held) continue;
+            var reply = stopped ? new Message(CarriedOut, verb.Subject) : Refusal(verb, "the runtime stopped before completing it");
+            await writes.RetryAsync(() => handle.Acknowledge(held.Receipt, reply), until).ConfigureAwait(false);
         }
         foreach (var s in table.Values.OrderBy(s => s.QueuedAt).ThenBy(s => s.RequestedAt))
         {
