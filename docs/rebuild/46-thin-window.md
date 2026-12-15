@@ -46,7 +46,9 @@ The record is the only session database.
 
 [`ViewService.Watch`](../../src/Daoris.Views/ViewService.cs) goes to the sole reader.
 `Ready` gives the caught-up position. Before then an open would show a partial list and is refused.
-Each session has one list row and a transcript in order of first appearance. A helper start
+Each session has one list row and a transcript in order of first appearance. The list shows
+an opening while the run is resident. Parking clears it there and leaves the opening and
+close together on the run row. A helper start
 changes the parent's act and adds the child in the same step. The attempt uses the
 [`Re` on its opening](41-runtime.md#following-one-session) to read the prepare reply through
 `IStore.Ending`. A helper opened by its parent has no separate hashes. Expanding context uses

@@ -83,6 +83,29 @@ public sealed class StreamTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_list_distinguishes_a_warm_wait_from_a_parked_one_without_losing_the_turn_or_offers()
+    {
+        await OpenDuringReplay(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        views.Paint();
+        var start = await Change(new TurnStarted("s", 1, 1, 1));
+        Assert.Equal("views.unreported", start.Upsert.Single(r => r.Kind == "turn").Detail?.Key);
+        await Change(new Entered("s", new(2, Entry.Message, "first"), 1));
+        await Change(new Entered("s", new(3, Entry.Message, "second"), 1));
+        await Change(new Taken("s", 2));
+        await Change(new TurnEnded("s", 1, 1, null, "cut"));
+        var idle = await Change(new Became("s", SessionState.WaitingOnPerson));
+        var warm = idle.Upsert.Single(r => r.Kind == "session");
+        var parked = await Change(new RunClosed("s", 1, "parked", RunCause.Runtime));
+        var cold = parked.Upsert.Single(r => r.Kind == "session");
+        Assert.Equal(warm.State, cold.State);
+        Assert.NotNull(warm.Evidence.Opening);
+        Assert.Null(cold.Evidence.Opening);
+        var transcript = views.Open(new("session/s")).Rows;
+        Assert.Single(transcript, r => r.Evidence.Opening?.Run == 1);
+        Assert.Equal(["taken", "deferred"], transcript.Where(r => r.Evidence.OfferedTo == 1).Select(r => r.State));
+    }
+
+    [Fact]
     public async Task An_exit_wait_hides_the_limit_timer_until_settlement_and_a_move_clears_it()
     {
         var reset = clock.Now.AddMinutes(10);

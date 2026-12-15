@@ -72,7 +72,9 @@ sealed class SessionRows
             Evidence = Header.Evidence with
             {
                 Seq = seq, Re = message.Re, Why = session.Why, Waiting = wait,
-                Requested = session.Asked, Opening = session.Runs.LastOrDefault(), Close = fact as F.Closed ?? Header.Evidence.Close,
+                Requested = session.Asked, AttemptNumber = session.Attempt,
+                Opening = session.Resident ? session.Runs[^1] : null,
+                Close = fact as F.Closed ?? Header.Evidence.Close,
             },
         };
 
