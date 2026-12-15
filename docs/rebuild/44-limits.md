@@ -1,8 +1,9 @@
 # 44: continuing work at a provider limit (D30)
 
-Design 65, settled by two designers, divides [the runtime's](41-runtime.md) slice 10 into three.
-The person's policy decides whether work continues, waits or stops. A waiting session shows
-when it will try again and wakes itself once. The person can always stop it.
+The person's policy decides whether [a session](41-runtime.md) continues, waits or stops
+at a provider limit. A waiting session shows when it will try again. The person can send a
+message to continue now, change the policy or stop. [Note 43](43-once.md#a-limit-across-a-crash)
+gives the commit boundaries for each choice and its recovery.
 
 ## Which account runs
 
@@ -29,134 +30,106 @@ The runtime holds no credentials.
 }
 ```
 
-The runtime sends the requested cast and an optional `except` list of account names to
-`config.session.prepare@1` and `config.explain@1`. A requested cast replaces the role's whole choice of provider, model,
-effort and account. [Configuration](39-configuration.md) resolves that choice before opening the
-attempt's consumer. It walks the provider's list in the person's order, skipping disabled accounts
-and those in `except`. Enabled defaults to true. A cast naming an account pins it. Automatic
-selection on that provider can use only that account. A `cast.next` entry on the same provider
-inherits the pin if it omits the account. A conflicting pin rules the entry out.
-With no eligible choice prepare refuses with “no account ready”.
-With no accounts declared for the provider and no pin the driver keeps its usual home.
+[Configuration](39-configuration.md) resolves the cast in `Profile.cs`. A requested cast
+replaces the role's whole choice of provider, model, effort and account. Prepare and explain
+walk the provider's list in order, skipping disabled accounts and names in `except`. Enabled
+defaults to true. Naming an account pins it. No eligible choice means “no account ready”.
+With no list and no pin the driver keeps its usual home.
 
-A reload keeps the live attempt's whole cast (provider, model, effort and account), pin status
-and account environment, even if the account changes, moves down the list, becomes disabled or
-disappears. A resend returns that same choice. Only a new attempt takes an edited cast and
-walks the edited list.
+The given distinguishes a pin from automatic selection. Configuration stamps `provider` and
+any `account` on the consumer. The kernel treats both as attributes. Account variables
+override ordinary settings by name, ignoring case. For [Claude](42-claude-driver.md) this
+keeps launch and transcript lookup on the same `CLAUDE_CONFIG_DIR`. Reload and resend keep
+the live attempt's cast, pin status and account environment even if its account disappears.
+A fresh attempt can take edited settings.
 
-Configuration stamps `provider` and, where selected, `account` on the same consumer. An account
-is an attribute. The kernel interprets neither field. The given carries the selected cast and
-distinguishes a pin from an automatic choice. Account variables override ordinary settings by
-name, ignoring case as the launch environment does. For [Claude](42-claude-driver.md) this makes
-the launch and transcript lookup use the same `CLAUDE_CONFIG_DIR`. The run records its
-effective cast and `turn.ran` still records the driver's evidence of what ran.
-
-Configuration resolves helper and summary casts too. On the attempt's provider they start on
-its account and home even when the model or effort changes. Naming that account pins it for the
-helper. Configuration refuses a different account on that provider at start. A helper inherits
-its parent's `onLimit` at start. It can later move without changing its parent's account.
-On a different provider a cast may pin one of that provider's accounts. Configuration walks
-that provider's list, honours the pin if present and
-applies the selected account's environment over ordinary settings.
+`Given.ForRunAsync` in configuration's `Sessions.cs` binds a helper or summary. On the
+attempt's provider it keeps that account and home, even across a model or effort change.
+An explicit matching account pins it. A conflicting account is refused. On another provider
+explain walks that provider's list and honours any pin. A helper inherits its parent's
+`onLimit` at start and can later move independently.
 
 ## What to do at a limit
 
-`onLimit` and `cast.next` each resolve as one key in defaults and role blocks, in the usual scope
-order. A narrower list replaces a wider list whole. Both lists travel with the given, count in
-`GivenHash` and appear with their origins in explain. Neither changes the permission profile.
-The default is `["account", "agent", "wait"]`. Settings reject an empty `onLimit`. Try the steps
-in order and take the first that can act. If none can, stop for the person to resume. This includes
-`["account"]` with no ready account and `["agent"]` with no `cast.next`.
+`onLimit` and `cast.next` resolve as separate keys in defaults and role blocks. A narrower
+list replaces a wider one whole. Both travel in the given, count in `GivenHash` and appear
+with origins in explain. Neither changes the permission profile. `onLimit` must be nonempty.
+Its default is `["account", "agent", "wait"]`. `session.start` can supply a replacement in
+the `onLimit` attribute. `session.requested` preserves it for replay.
+
+At a limited work turn end, try steps in order until one can act. Exhausting the list stops
+the session. Only listing a cast permits an automatic change of agent or model.
 
 | Step | Action |
 |---|---|
-| `account` | Choose a ready account of this provider, respecting a pin. |
-| `agent` | Walk `cast.next` in order, skipping entries without a suitable driver or usable model window. Each entry is a whole cast with its own provider. Only listing a cast permits an automatic change of agent or model. |
-| `wait` | Hold the session and wake it at the earliest available reset, or probe when unknown. |
-| `stop` | Stop a top-level session for the person to resume. A helper returns `limited` as a failure. |
+| `account` | Look for a ready account on the current provider, respecting a pin |
+| `agent` | Try whole casts in `cast.next` order. On the pinned provider inherit an omitted account and skip a conflicting one |
+| `wait` | Use the earliest permitted wake found so far, including the current account's own reset or probe |
+| `stop` | Leave a top-level session resumable or return a helper failure with reason `limited` |
 
-`session.start` can replace the list with its own `onLimit` attribute, a nonempty list of step
-names. `session.requested` records the override for replay. A person can send `session.limit`
-with the same attribute until the wait accepts a reset or message, even if the old run takes
-longer to close. The runtime records `session.limit.changed` and applies
-the new order immediately. If the session still waits, the same commit records a new wait and
-arms its wake. Compare permitted destinations with the current account's own reset or probe,
-measured from the limited end. A move or replacement wait wakes a paused reader.
+`LimitPolicy.cs` supplies driver cards and explain replies to the pure `MovePlan.Choose`
+in [Moves.cs](../../src/Daoris.Runtime/Moves.cs). `RunPlan.cs` resolves the model window.
+Skip a missing driver, unusable model, window too small for the pins and continuation,
+refused explain or ineligible account. For each candidate, try now and consider any earlier
+future resets if necessary. The first ready choice beats a future one. `Input.LimitDecided`
+carries the cause and choice to `Limits.cs` for the transition.
+
+A `session.limit` request replaces the order immediately and records `session.limit.changed`.
+Compare against the current account's time measured from the original end. A move or
+replacement wait wakes a paused reader. Once the wait has accepted a message or reset, even
+if the run is still closing, the refusal says “its wait already accepted a wake”. With no
+wait it says “it is not waiting at a limit”.
+
+## Moving and measuring
+
+`Accounts.cs` orders each provider and account's limits and clears by commit sequence across
+sessions, including a provider's unnamed home. `account.limited` takes the run's provider,
+whether it is a summary, and the reported account or the run's account. Only a committed
+`limited` end spends the account, once even after several reports. Only an uninterrupted
+yield with evidence that the turn ran clears it. `turn.usage` and `account.usage` remain on
+the bus. Quota warnings alone exclude nothing.
+
+Only automatic `account` and `agent` choices skip accounts still spent at the time under
+consideration. Ordinary starts, retries and recovery can use them. A limited summary charges
+its own account. Keep the entries and queued input and try work. Skip further summaries on
+that account until its summary limit clears or its next probe or reset arrives.
+
+`LimitState` on the session keeps the pending report, turn history, override, wait and
+destination. A move records `from`, `to`, the reason (`account` or `agent`), pin status
+and exclusions. Close the old run, then prepare the next attempt and open cold from the
+same entries. `Preparation.cs` reuses the live consumer so its children and calls survive.
+Configuration replaces its provider and account attributes.
+
+A recorded destination stays fixed across a reorder. `selection=automatic` on a named
+account preserves an automatic choice without pinning it. A disabled or missing account
+still fails prepare. A recovering waiter keeps its work cast until the wake. A helper
+recovers its own last work cast and pin status even if its parent has moved.
 
 ## Hold and wake once
 
-Keep `account.limited` on the turn with the open run's provider and whether it is a summary.
-A missing account takes the run's cast account. A limited summary counts against the summary
-account and fails the summary. Reopen work immediately with the original entries and queued input.
-Skip further summaries on that cast until the summary limit clears or reaches its next probe or reset.
-Decide at the turn's `limited` end, after stop and hand-back have had precedence.
-A provider exiting just after the limit is an expected close. It spends no death retry. If a wake
-is ready while the limited run is still resident, close that run and wait for its exit before
-starting the wake on a new run. While waiting, keep and renew the take of a question so the
-work turn can answer the same request.
-While the limit stands only the matching reset or a person's message can start a turn. A person's
-message during the wait means “continue now”. Its turn may answer the held question. Other inputs
-wait.
+`session.waiting` records the reason `limit`, account, attempt count, any provider reset
+`until`, whether this is a `probe` and the actual wake time `next`. If another eligible
+cast resets first, `onReset` holds the move to make on timer acceptance.
 
-The account fold counts consecutive limits and failed probes per provider and account across moves and restarts. When the policy reaches `wait`, commit the limited turn end,
-`session.waiting { reason, account, until?, probe, attempt, next }`
-and a due `work.reset` about the consumer in [one unit](43-once.md). The reason is `limit`.
-For a known reset, `until` is the provider's time. Allow five seconds for clock skew. If that
-due time has already passed, treat the reset as unknown. For an unknown reset omit `until`,
-set `probe` and schedule the first probe 15 minutes from now. Double the delay up to four hours
-only when a scheduled probe itself hits the same limit, including a probe on another account
-chosen for the wake. Manual attempts and known resets leave
-the probe count alone. From the second consecutive limit in that scope, set `next` no earlier
-than the current probe delay from now, even for a known reset. The wake itself is one real turn.
+[`Limit.Wait` in LimitState.cs](../../src/Daoris.Runtime/LimitState.cs) owns all three
+timing constants. The limited end records its time so replay computes the same delay.
 
-Guard the reset body `{ run, turn, text }` as for parking. Only the outstanding wait for that run
-and turn with the recorded due time accepts `continue` as a reset entry. A late or repeated wake is inert. The
-kernel's open ends the old consumer's timers. Recovery prepares a listening attempt even
-without queues and re-arms the wait in the new consumer's opening unit at the recorded `next`.
-Once a reset or message is waiting for admission, recovery already has its input and sends
-no replacement timer. Withdrawal clears the question's take. If the limited turn was answering
-that question, withdrawal ends an unspent wait. A wake already accepted for admission still runs.
-The limited run must still close before the next turn. Once parked, a session with no more
-work, wait or queues releases the consumer the wait kept.
+- For a known reset, allow **5 seconds** for skew. If that time has passed, treat it as unknown.
+- For an unknown reset omit `until` and probe after **15 minutes**. A scheduled probe that
+  hits the same provider and account again doubles the delay up to **4 hours**. This includes
+  a probe on the destination account. Manual attempts and known resets leave the count alone.
+- From the second consecutive limit in that scope, wait at least the current probe delay
+  from the limited end, even with a known reset. `LimitedUntil` exposes the provider reset
+  or the next probe. The wake runs a real turn.
 
-## Moving and measuring (10c)
+Only a person's message or a matching `work.reset` can start work during a wait. The timer
+must name the session, run, turn and recorded due time and carry `continue`. Answers and
+helper outcomes queue. Return offers without replacing a held question. A provider exit
+just after the limit spends no death retry. If the run is still resident, wait for its close
+before opening the next run.
 
-Only a committed `limited` end spends an account, once per turn even with several reports.
-Only an uninterrupted yield with evidence that the turn ran clears the limit for that provider and account.
-Only the `account` and `agent` steps of `onLimit` exclude spent accounts when checking a
-candidate's provider and model with explain. Ordinary starts, retries and recovery send no
-exclusions. Configuration keeps no usage state. Skip a candidate if its window cannot fit the
-pinned entries and the continuation, explain fails or no account is eligible.
-When all are spent, a wait uses the earliest reset among the choices the policy tried.
-If another cast resets first, the wait keeps it in `onReset` and accepting the timer commits
-the move with the reset entry.
-
-An immediate move commits `session.moved { from, to, why }` with the limited end or policy
-change, the starting state and one `continue` entry. The reason is `account` or `agent`.
-The move keeps the pin status and exclusions for prepare. Close the run before preparing
-attempt n+1. The work run opens cold from the same entries. A restart between these steps
-uses the recorded destination and pending input, without choosing or moving again. Recovery
-of a wait keeps its work cast until the wake. Recover a helper on its own last work cast with
-its recorded pin status, even if its parent changed accounts. For prepare and the helper's explain, `selection=automatic` on
-a named account distinguishes a recorded automatic choice from a person's pin. A reorder
-cannot redirect a committed move. A disabled or missing account still fails prepare.
-
-The next attempt keeps the session's live consumer. Configuration re-stamps `provider` and
-`account` with the same attribute replacement it uses on reload. Releasing the consumer would
-interrupt its started takes and end its helpers. Keeping it leaves the receipt and renewal in
-place, so no live handover or change to `kernel.take.resume` is needed. After a kernel restart
-the new consumer resumes the held take as usual.
-
-Sessions submit their writes independently. `RuntimeService.Accounts` orders limits and clears
-by commit sequence for each scope, including a provider's unnamed home. The driver reports
-turn totals in `turn.usage` and quota readings in `account.usage@1`. Both remain on the bus.
-
-The account's `limitedUntil` is the reset or, when unknown, the next probe. A limited end records
-its time so replay computes the same delay. A quota warning alone excludes nothing.
-
-In layer 6 the window reads `account.limited`, `session.waiting`, `session.moved`, `account.usage`
-and `turn.ran`. Show the wait, its next wake and what ran. Offer a message to continue now, stop,
-`session.limit` and settings by scope.
+Withdrawing the held question ends its unspent wait. An accepted wake still runs. A parked
+session without work, waits or queues can release the consumer the wait kept.
 
 ## Borrowed and rejected
 
@@ -169,12 +142,5 @@ junction because the entries already hold the conversation. A successor session 
 second way to hand off work that a new attempt can carry. Ranking by headroom would change the
 person's order. Set aside a non-generating usage read for unknown resets until a capture proves
 the driver can read usage.
-
-## Slices
-
-- **10a.** Accounts in the cast, prepare with the requested cast and exclusions, a pin, scoped
-  `onLimit` and `cast.next`, and proof of the home at launch.
-- **10b.** The limit fold, hold and wait, session policy overrides, recovery and probes.
-- **10c.** Moves to the next account or listed agent and the account limit fold.
 
 Only the rebuild's current record shape is read (D2). Older builds over a purged store are unsupported.

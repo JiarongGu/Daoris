@@ -10,46 +10,88 @@ can precede a commit. A request has one ending across all groups.
 
 ## One step, one unit
 
-A handling commits its facts, its disposition of the input and its outgoing messages together.
-This holds even when a service and the consumer it serves contribute different members. Each keeps
-its own permissions. Later members see earlier members in order. Only committed effects reach the
-fold, callers and readers. A refusal leaves just what the refusing member would have recorded alone.
-An approval or timer committed with a send can decide its fate later.
+In [the kernel](../../src/Daoris.Kernel/Unit.cs), `Unit` collects a handling's facts,
+disposition of the input and outgoing messages. `Microkernel.cs` commits them in order.
+Each member keeps its handle's permissions, even across service and consumer handles.
+Later members see earlier ones. A refusal leaves only the evidence the refusing member
+would have written alone. An approval or timer can decide a committed send's fate later.
+[Note 40](40-bus.md#reading) defines the API and [note 36](36-microkernel.md#the-kernel)
+describes commit and undo. A watch advances at read. Storing its cursor with outputs remains deferred.
 
-At a [provider limit](44-limits.md) the turn's end commits with its decision and state change.
-A move records the destination and one continuation before closing the run. Recovery follows
-that destination without repeating the decision. A wait commits its visible time and
-`work.reset` timer together, along with parking when the run becomes idle. The question's
-started receipt stays open and renews across a wait or move on the same consumer. An offer
-read during the switch goes back with its own receipt. A stop still interrupts started work.
-If the asker withdraws during close, admission drops the continuation. Accepting the reset
-commits its acknowledgement with the input entry and the start of work or admission.
-Recovery of an outstanding wait sends the replacement timer with `session.opened` on the
-new consumer at the same due time. A reset names the run and turn whose wait it can spend.
-After acceptance the input survives a restart in the admission queue without another timer.
+In [the runtime](41-runtime.md), `Machine.Step` projects the transition.
+[`Commit.cs`](../../src/Daoris.Runtime/Commit.cs) adds the bus operations in `ApplyAsync`
+and commits in `WriteAsync`. Only success updates the live fold, using each returned sequence.
+Driver actions follow. A step with nothing to write acts directly.
 
-[Note 40](40-bus.md#reading) defines the unit API. [Note 36](36-microkernel.md#the-kernel) describes
-commit, undo and the evidence a refusal retains.
+| Boundary | What commits together |
+|---|---|
+| Start | `session.requested` and `session.started`. Losing the receipt leaves no session to prepare |
+| Attempt | `session.opened`, first entries if any, keyed calls to rejoin, any replacement reset and the resume reply if due |
+| Verb | The first step starts a receipt if an answer must wait. The answering step acknowledges it alongside its facts |
+| Turn | `turn.started` names the input before dispatch. The end includes any partial text, cut-offs, work reply and change of state |
+| Decided act | `act.intent` and the consumer's keyed publication. Its `re` points to the intent |
+| Question | `session.asked` and the work call. Later `session.answered` removes the open question and queues its answer as one fact |
+| Helper | The child's `session.requested` also records its id against the parent act. The parent's later `act.outcome` links to the child close and queues its result |
+| Stop or close | Terminal facts, any receipts due and withdrawal of the session's outstanding question keys |
+| Idle | The step that makes a resident run parkable also sends its park timer |
 
-**Slice 4 remains deferred.** A watch advances at read. Coupling a stored watch cursor to the
-handler's unit would let the handler commit its outputs and position together. A watch from the
-start already supports rebuilding an in-memory fold.
+A refusal identifies the member. A refused fact leaves the fold unchanged. The life discards
+any staged result and reports failure. For a denied publication the machine folds the answer
+into the proposed step and records the refusal before telling the driver. A refused withdrawal
+retries the terminal unit once without withdrawals. A prior ending stands. For a stale receipt,
+`Work.cs` releases the lost work or reservation. A stop, including a policy change that stops,
+can retry without a work reply lost to withdrawal. An offer, notice or lost verb is not replayed.
 
 ## One key for the life of a request
 
-One key identifies one append across the record. An allowed resend finds that append, whether
-it is still waiting or already settled. It cannot create another question, approval or ending.
-A change of maker changes who owns the open request. The original send still identifies it.
+`Core.cs` finds the original append by its record-wide key. An allowed resend can change
+the maker of an open request or retrieve a linked answer. It cannot create a second request,
+approval or ending. See [the bus contract](40-bus.md#requests-answers-and-notices) (D26).
 
-See [the bus contract](40-bus.md#requests-answers-and-notices) for resend, withdrawal and cancellation,
-and [runtime recovery](41-runtime.md#failures) for the two sides of a question.
+- A door uses `act/<session>/<run>/<turn>/<id>`. At preparation the replacement consumer
+  rejoins each unsettled door without a child, even to settle an inactive session. Match the
+  original subject, intent sequence, key, door and input. Settle a recorded answer before
+  admission. An ending without a reply leaves a cut-off. Own permissions end with the run.
+- A question uses `question/<id>`. Only a question without a recorded send still needs routing.
+  The gate judges the recorded request and takeover. The asker can rejoin before or after
+  the reply, even when a direct reply was invisible to its replay watch. Only an open question
+  accepts an answer. Stopping also attempts withdrawal under a previous maker's key.
 
 ## When work starts
 
-Each group chooses the point after which a lost reader might already have acted. Before that point
-another member can try. A stale receipt cannot commit any part of a handling. After it, recovery
-can continue the same attempt or report interruption. Loss alone never authorises a fresh dispatch.
-[Note 40](40-bus.md#reading) defines both start modes.
+`Takes.cs` distinguishes start at take from start at commit. Before a group's start a lost
+reading can go to another member. After start the same attempt may resume or end interrupted.
+A stale receipt cannot commit. `Life.cs` renews each receipt at half its own lease, including
+time in admission, behind a verb, in a summary or parked with work in hand.
+
+- **Role work** starts with the question's `turn.started`. Before then a stop returns it to
+  the group and replay drops the old reader's queued input. **Direct work** starts at take.
+  An untaken direct request ends with its consumer. A taken one can wait across admission.
+- A deadline governs taking. Once taken, the lease governs the work. A yield replies
+  `work.answer` with the last completed text or an empty body. A wait or move keeps the take.
+  Other final ends reply `work.interrupted`. Withdrawal drops only that input, ends a summary
+  holding it or interrupts its running turn. A stale notice cannot interrupt later work.
+- During the kernel's hold at open, `Preparation.cs` calls `kernel.take.resume` with group
+  and sequence from the question entry. The new receipt renews under the new consumer.
+  A queued direct input stays queued. A cut turn can continue the same question. A missing
+  or refused take drops that input or continuation. An unclaimed hold expires interrupted.
+- `Replay.cs` also reclaims started keyed verbs. `Recovery.cs` answers a recorded stop,
+  including a matching policy stop, as done. A lost interrupt or resume without an outcome
+  is refused. Unstarted verbs remain available.
+
+## A limit across a crash
+
+The [policy](44-limits.md) supplies the choice. The limited end or change of policy commits
+with that decision and its state change.
+
+- A move records `session.moved` and one continuation before closing the run. Restart follows
+  the recorded destination without choosing again. During a live switch the consumer keeps
+  the started receipt. A racing offer goes back on its own receipt.
+- A wait records `session.waiting` and a due `work.reset` about that consumer. Kernel open
+  ends old timers. A listening attempt's opening re-arms an outstanding reset at the recorded
+  `next`, even without queues.
+- Accepting the timer acknowledges it with the reset entry, any move and the transition to
+  work or admission. An accepted input survives a crash in the queue. No further timer is due.
 
 ## Where the guarantee ends
 
@@ -70,20 +112,3 @@ on the strength of a missing outcome.
   committing anything. A new key per attempt could send a long question to a second worker while
   the first worker's answer waited in the record. Anchors and bindings would give another name to
   a request the record-wide key already identifies. See D29 and the dated notes on D26's rejections 4 and 5.
-
-## Slices and their proofs
-
-1. **The unit.** Refuse a member or cut the record between writes. Check rollback and the
-   permissions and stamps of both handles.
-2. **Keys and endings.** Resend from a new consumer after restart and check the original sequence
-   and ending.
-3. **Start at commit.** Lose the reader before start. Only a new receipt can commit.
-4. **Watch cursor in the unit (deferred).** The proposed proof loses a reader on either side of
-   commit and compares the outputs with the stored position.
-5. **Runtime steps.** Refuse a write and check that the fold stands. Recover a reply committed
-   just before the asker could write `session.answered`.
-6. **Long questions.** Restart both sides before a reply. Check both orders of rejoining and
-   the expiry of an unclaimed take.
-7. **Limits.** Cut the limited end before commit. Check that no wake survives. Restart after
-   commit and check one wake at the recorded time. Park or move across a lease and answer the same
-   request. Restart at the move, close and next attempt to check one cold continuation.

@@ -145,7 +145,7 @@ by their attributes.
   id, harness mode, doors, environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
   compaction, queues, the two hashes and the revision.
 
-  A [move](44-limits.md#moving-and-measuring-10c) names the consumer in `reuse`. The charter reserves
+  A [move](44-limits.md#moving-and-measuring) names the consumer in `reuse`. The charter reserves
   this form of prepare for the runtime. The previous attempt must hold that consumer under the same
   session, role, place and permission profile. Configuration joins new queues and leaves old ones,
   replaces the attributes and keeps the consumer under the new attempt alone. Leaving a queue
