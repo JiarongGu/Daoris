@@ -9,6 +9,32 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class TurnTests
 {
+    [Fact]
+    public async Task A_pending_usage_commit_does_not_delay_another_sessions_submission()
+    {
+        await using var rig = await Rig.Open(drivers: [WaitFixture.Held(), WaitFixture.Held("second")]);
+        var (first, _) = await rig.Start("build");
+        var (second, _) = await rig.Start("review", new("second"));
+        await rig.Ran(first, 1);
+        await rig.Ran(second, 1);
+        using var release = new ManualResetEventSlim();
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(Rig.Written(Used, first))) return;
+            writing.SetResult();
+            release.Wait(Patience.Token);
+        };
+        Task<bool> Usage(string id) => rig.Service.WriteAsync(new([new SessionFact.Used(id, 1, 1, new(1, 2))], []));
+        var pending = Usage(first);
+        await writing.Task.WaitAsync(Patience.Token);
+        var other = Usage(second);
+        var marker = rig.Window.SendAdmittedAsync(new Message("marker", second));
+        release.Set();
+        await Task.WhenAll(pending, other, marker).WaitAsync(Patience.Token);
+        Assert.True(rig.Record().Single(Rig.Written(Used, second)).Seq < (await marker).Seq);
+    }
+
     const string Restricted = "a restricted session on a driver that cannot restrict";
 
     [Fact]
