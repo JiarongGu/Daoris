@@ -263,13 +263,15 @@ public sealed partial class RuntimeService
     }
 
     /// <summary>A verb no life will carry out, refused as the machine says its session's state gives.</summary>
-    async Task Refuse(Asked asked, string? why = null)
+    async Task Refuse(Asked asked, bool shutdown = false)
     {
         using var renewal = asked.Renewal;
+        using var retry = CancellationTokenSource.CreateLinkedTokenSource(asked.Read.Ended, shutdown ? default : stop.Token);
         var m = asked.Read.Message.Message;
-        why ??= Machine.On(Table().GetValueOrDefault(m.Subject), asked.Verb, asked.Verb)
+        var why = shutdown ? "the runtime is stopping" : Machine.On(Table().GetValueOrDefault(m.Subject), asked.Verb, asked.Verb)
             .Then.OfType<Do.Refuse>().FirstOrDefault()?.Why ?? "its session could not record its failure";
-        await AnswerAsync(asked.Read, Refusal(m, why), asked.Read.Ended).ConfigureAwait(false);
+        try { await AnswerAsync(asked.Read, Refusal(m, why), retry.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (asked.Read.Ended.IsCancellationRequested) { }
     }
 
     Task DoorAsync(Read read)
@@ -343,7 +345,7 @@ public sealed partial class RuntimeService
             if (old.Agent is { } agent && old.Work is not { Started: true } && pending is not { Read: { Started: true, Request: true } })
                 await agent.DisposeAsync().ConfigureAwait(false);
             foreach (var ask in left)
-                if (!s.Accepted(ask.Read.Message)) try { await Refuse(ask, stop.IsCancellationRequested ? "the runtime is stopping" : null).ConfigureAwait(false); }
+                if (!s.Accepted(ask.Read.Message)) try { await Refuse(ask, shutdown: stop.IsCancellationRequested).ConfigureAwait(false); }
                     catch (Exception) { }
             living.TryRemove(id, out _);
             return;

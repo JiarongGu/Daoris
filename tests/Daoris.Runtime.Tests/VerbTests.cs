@@ -194,6 +194,22 @@ public sealed class VerbTests
     }
 
     [Fact]
+    public async Task Withdrawing_a_busy_refusal_for_an_absent_session_leaves_the_runtime_serving()
+    {
+        await using var rig = await Rig.Open();
+        rig.Store.FailOnce(Refused, new Rig.Recorded.Busy());
+        using var cancel = new CancellationTokenSource();
+        var verb = rig.Window.CallAsync(new Message(Stop, "absent") { Request = true, Deadline = rig.Clock.Now + Rig.Ending }, cancel: cancel.Token);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        cancel.Cancel();
+        Assert.Equal(Kinds.Ended, (await verb.WaitAsync(Patience.Token)).Word);
+
+        var next = rig.Call(Stop, "absent");
+        await await Task.WhenAny(next, rig.RuntimeEnded).WaitAsync(Patience.Token);
+        Assert.Equal(Refused, (await next).Reply?.Message.Kind);
+    }
+
+    [Fact]
     public async Task Shutdown_retries_a_busy_refusal_before_leaving_the_queued_verb()
     {
         await using var rig = await Rig.Open(drivers: deaf);
