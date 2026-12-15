@@ -44,7 +44,7 @@ public sealed record Exit(ExitKind Kind, int Code);
 
 /// <summary>The system's part of a group, which <see cref="Group"/> stands on: where its programs start (each in every place
 /// around it as well), a place inside it, and what every program in it and in its places has used. Each system gives its
-/// own (a job on Windows), the stand-in its own; it is never ended, and is released once its group has ended.</summary>
+/// own (a job on Windows), the stand-in its own. Disposal after sealing is retryable even if the place closed.</summary>
 public interface IGroupPlace : IDisposable
 {
     StartResult Start(StartSpec spec);
@@ -52,6 +52,9 @@ public interface IGroupPlace : IDisposable
     IGroupPlace Open();
 
     Usage Measure();
+
+    /// <summary>Terminate the entire place. Only a place with no descendants beyond its trees can use the default.</summary>
+    void Terminate(IReadOnlyList<ITree> roots) => Group.KillTrees(roots);
 
     /// <summary>Pass the joins queued before the count fell to zero.</summary>
     Task FlushAsync() => Task.CompletedTask;
@@ -86,6 +89,9 @@ public interface IProcesses
 /// implementation's.</summary>
 public interface IGroup : IProcesses, IAsyncDisposable
 {
+    /// <summary>End within the same bound as the work around it.</summary>
+    Task EndAsync(GroupDeadline deadline) => deadline.WaitAsync(DisposeAsync().AsTask());
+
     void RequestStop();
 
     void Kill();

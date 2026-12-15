@@ -2,11 +2,32 @@ using System.Runtime.ExceptionServices;
 
 namespace Daoris.Hal;
 
+/// <summary>One monotonic second for a whole end, including the groups inside and cleanup of rejected starts.</summary>
+public sealed class GroupDeadline(TimeProvider clock)
+{
+    readonly long began = clock.GetTimestamp();
+    public GroupDeadline() : this(TimeProvider.System) { }
+
+    internal TimeSpan Remaining()
+    {
+        var left = TimeSpan.FromSeconds(1) - clock.GetElapsedTime(began);
+        return left > TimeSpan.Zero ? left : throw new TimeoutException("the group did not drain in time");
+    }
+
+    public async Task WaitAsync(Task work)
+    {
+        await work.WaitAsync(Remaining(), clock);
+        Remaining();   // a completed task wins WaitAsync even if the deadline has already passed
+    }
+
+    internal Task Delay(int milliseconds) => WaitAsync(Task.Delay(TimeSpan.FromMilliseconds(milliseconds), clock));
+}
+
 /// <summary>A group over the place the system gives it (<see cref="IGroupPlace"/>), each group inside it over a place inside
 /// that one, so every program started in a group is known to each group around it and counted by each. Its ask to stop asks
 /// each of its programs as <see cref="ITree.RequestStop"/> does. Its kill ends each
 /// of its programs as <see cref="ITree.Kill"/> does, and what it starts after goes on at once: the system's place is
-/// never ended. Each system and the stand-in open their groups as this one.
+/// terminated only at disposal. Each system and the stand-in open their groups as this one.
 /// A start holds the group it starts in and each group around it, so starts under one outermost group run one at a time,
 /// and a group's kill and disposal wait for a start in progress in it or inside it. Its end ends each group inside it, and
 /// their places, before its own; once it has ended it reads what its programs had used then, and its place is released.</summary>
@@ -20,6 +41,7 @@ public sealed class Group : IGroup
     readonly IProcesses origin;
     Task? ending;
     Usage? last;
+    bool released;
 
     public Group(IGroupPlace place, IProcesses origin) : this(place, null, origin) { }
 
@@ -95,62 +117,73 @@ public sealed class Group : IGroup
         foreach (var tree in Running()) tree.RequestStop();
     }
 
-    public void Kill()
+    public void Kill() => KillTrees(Running());
+
+    /// <summary>Kill even the trees after one whose kill failed. Also the end of a place with no job of its own.</summary>
+    public static void KillTrees(IReadOnlyList<ITree> roots)
     {
-        foreach (var tree in Running()) tree.Kill();
+        Exception? failed = null;
+        foreach (var tree in roots)
+            try { tree.Kill(); }
+            catch (Exception e) { failed ??= e; }
+        if (failed is not null) ExceptionDispatchInfo.Throw(failed);
     }
 
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(EndAsync(new GroupDeadline()));
+
+    public Task EndAsync(GroupDeadline deadline)
     {
         lock (gate)
         {
             // Share an end in flight. A failed end leaves starts barred and the same place available to check again.
-            if (ending is null or { IsFaulted: true } or { IsCanceled: true }) ending = Task.Run(End);
-            return new(ending);
+            if (ending is null or { IsFaulted: true } or { IsCanceled: true }) ending = Task.Run(() => End(deadline));
+            return deadline.WaitAsync(ending);
         }
     }
 
-    /// <summary>Kill every tree even if one kill fails. Root exits alone cannot account for descendants, including
-    /// those left by a root that exited before this end began.</summary>
-    async Task End()
+    async Task End(GroupDeadline deadline)
     {
-        Exception? failed = null;
-        var killed = new List<Task>();
-        foreach (var tree in Running())
-            try
-            {
-                tree.Kill();
-                killed.Add(tree.Exited);
-            }
-            catch (Exception e) { failed ??= e; }
-        await Task.WhenAll(killed).WaitAsync(TimeSpan.FromSeconds(1));
-        if (failed is not null) ExceptionDispatchInfo.Throw(failed);
-
-        Group[] inner;
-        lock (gate) inner = [.. inside];
-        await Task.WhenAll(inner.Select(group => group.DisposeAsync().AsTask()));
-
-        // As for a passing file hold, ten waits from 1 to 512 ms. Only an empty reading releases the place.
-        for (var delay = 1; ; delay *= 2)
+        if (last is null)
         {
+            var roots = Running();
+            place.Terminate(roots);   // even when the last root has already exited
+            await deadline.WaitAsync(Task.WhenAll(roots.Select(tree => tree.Exited)));
+
+            Group[] inner;
+            lock (gate) inner = [.. inside];
+            await deadline.WaitAsync(Task.WhenAll(inner.Select(group => group.EndAsync(deadline))));
+            await Drain(deadline);
+        }
+        // A failed release may already have closed the place. Retry only the release, never read it again.
+        if (!released)
+        {
+            place.Dispose();
+            released = true;
+        }
+        around?.Forget(this);
+    }
+
+    async Task Drain(GroupDeadline deadline)
+    {
+        for (var delay = 1; ; delay = Math.Min(512, delay * 2))
+        {
+            deadline.Remaining();
             if (Measure().Processes == 0)
             {
-                await place.FlushAsync().WaitAsync(TimeSpan.FromSeconds(1));
+                await deadline.WaitAsync(place.FlushAsync());
                 lock (gate)
                 {
                     var reading = place.Measure();
+                    deadline.Remaining();
                     if (reading.Processes == 0 && place.TrySeal())
                     {
-                        place.Dispose();
                         last = reading;
-                        break;
+                        return;
                     }
                 }
             }
-            if (delay > 512) throw new TimeoutException("the group's processes have not exited");
-            await Task.Delay(delay);
+            await deadline.Delay(delay);
         }
-        around?.Forget(this);
     }
 
     /// <summary>A group inside it that has ended, no longer one to end with it.</summary>

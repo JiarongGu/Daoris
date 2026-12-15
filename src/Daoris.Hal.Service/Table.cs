@@ -10,7 +10,10 @@ sealed class Table(Handle handle)
     readonly ConcurrentDictionary<string, Held> held = new(StringComparer.Ordinal);
     volatile bool stopping;
 
-    sealed record Held(long Holder, IAsyncDisposable Thing);
+    sealed record Held(long Holder, IAsyncDisposable Thing)
+    {
+        public volatile bool Rejected;
+    }
 
     public void Hold(string name, long holder, IAsyncDisposable thing) => held[name] = new Held(holder, thing);
 
@@ -21,6 +24,36 @@ sealed class Table(Handle handle)
     public void Leave(string name) => held.TryRemove(name, out _);
 
     public Task Forget(string name) => held.TryRemove(name, out var h) ? Quietly(h.Thing) : Task.CompletedTask;
+
+    // The reply is rejected. Register cleanup before the next act, without holding up the group's own kill.
+    public void RejectTree(string name)
+    {
+        if (!held.TryGetValue(name, out var h)) return;
+        h.Rejected = true;
+        _ = Release();
+
+        async Task Release()
+        {
+            try { await new GroupDeadline().WaitAsync(ReleaseTree(name, h)).ConfigureAwait(false); }
+            catch (Exception) { }   // still held for the group or shutdown
+        }
+    }
+
+    async Task ReleaseTree(string name, Held h)
+    {
+        await h.Thing.DisposeAsync().ConfigureAwait(false);
+        held.TryRemove(new(name, h));
+    }
+
+    public async Task EndGroup(string name)
+    {
+        var group = Find<IGroup>(name);
+        var deadline = new GroupDeadline();
+        var ending = group.EndAsync(deadline);
+        var rejected = held.Where(p => p.Value.Rejected && Programs.Within(p.Key, name)).Select(p => ReleaseTree(p.Key, p.Value));
+        await deadline.WaitAsync(Task.WhenAll(rejected.Append(ending))).ConfigureAwait(false);
+        Leave(name);
+    }
 
     /// <summary>An event, Hal's own message, judged and kept by the record (one refused is a row as well); none once Daoris stops.</summary>
     public async Task Say(Message m)

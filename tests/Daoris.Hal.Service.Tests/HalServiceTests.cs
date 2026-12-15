@@ -429,6 +429,32 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task A_rejected_tree_that_cannot_exit_fails_the_overlapping_end_and_allows_a_retry()
+    {
+        Loose loose = null!;
+        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var rig = await Rig.Open(many: 2, around: processes =>
+        {
+            ((FakeProcesses)processes).Register(Stub, (_, _) => exit.Task.WaitAsync(Patience.Token));
+            return loose = new Loose(processes, hold: true);
+        });
+        var group = (await rig.Hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        using var withdraw = new CancellationTokenSource();
+        var start = rig.Hal.StartAsync(Stub, [], "/work", NoVariables, rig.Until, group, cancel: withdraw.Token);
+        try
+        {
+            await loose.Began.WaitAsync(Patience.Token);
+            withdraw.Cancel();
+            Assert.Equal(Fault.Ended, (await start.WaitAsync(Patience.Token)).Fault);
+            var end = rig.Hal.EndGroupAsync(group, rig.Until);
+            loose.LetGo();
+            Assert.Equal(Fault.Other, (await end.WaitAsync(TimeSpan.FromSeconds(5))).Fault);
+        }
+        finally { exit.TrySetResult(0); }
+        Assert.True((await rig.Hal.EndGroupAsync(group, rig.Until).WaitAsync(Patience.Token)).Done);
+    }
+
+    [Fact]
     public async Task An_act_taken_when_hals_handle_is_disposed_is_interrupted_and_a_starts_tree_is_released()
     {
         var held = new Held(new MemoryFiles());

@@ -8,9 +8,8 @@ namespace Daoris.Hal.Windows;
 
 public sealed partial class SystemProcesses
 {
-    /// <summary>A group's place: a job inside the jobs of the groups around it, with no kill-on-close and never ended, so a
-    /// start goes into it whatever its trees' kills ended (an emptied job keeps its place among the jobs and what it
-    /// counted); its limits are the group's caps. Released once its group has ended, what runs in it having ended first.</summary>
+    /// <summary>A group's place is a nested job. A kill leaves it open for starts. Only an end terminates the job
+    /// itself, which covers descendants even after their root has gone.</summary>
     sealed class JobPlace : IGroupPlace
     {
         static readonly object Shares = new();   // every job's caps, and its share, which a share around it changes
@@ -48,6 +47,12 @@ public sealed partial class SystemProcesses
         public IGroupPlace Open() => new JobPlace(processes, this);
 
         public Usage Measure() => Measuring(job);
+
+        public void Terminate(IReadOnlyList<ITree> roots)
+        {
+            foreach (SystemTree root in roots) root.Killing();
+            SystemProcesses.Terminate(job);
+        }
 
         // The job can report zero before a grandchild's process handle signals (note 47). Keep the handles we
         // saw join until they signal. A notice can be missed, so the group always checks job accounting too.

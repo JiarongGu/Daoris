@@ -26,6 +26,13 @@ public sealed class GroupTests
         public Task FlushAsync() => Flush();
         public Func<bool>? Seal { get; init; }
         public bool TrySeal() => Seal?.Invoke() ?? !ExitsPending;
+        public Action? OnRelease { get; set; }
+        public Action<IReadOnlyList<ITree>>? OnTerminate { get; set; }
+        public void Terminate(IReadOnlyList<ITree> roots)
+        {
+            if (OnTerminate is not null) OnTerminate(roots);
+            else Group.KillTrees(roots);
+        }
 
         public StartResult Start(StartSpec spec) => new StartResult.Started(Starts.TryDequeue(out var tree) ? tree : throw new NotSupportedException());
         public IGroupPlace Open()
@@ -40,6 +47,7 @@ public sealed class GroupTests
         public void Dispose()
         {
             Released = true;
+            OnRelease?.Invoke();
             lock (log) log.Add(name);   // siblings can drain together
         }
     }
@@ -173,6 +181,49 @@ public sealed class GroupTests
         tree.Held = false;
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
         Assert.True(tree.Exited.IsCompleted);
+    }
+
+    [Fact]
+    public async Task Every_end_terminates_the_whole_place_even_without_a_live_root()
+    {
+        var attempts = 0;
+        var place = new CountingPlace { OnTerminate = _ =>
+        {
+            if (++attempts == 1) throw new IOException("job termination failed");
+        } };
+        var group = new Group(place, Origin);
+        await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask().WaitAsync(Bound));
+        Assert.False(place.Released);
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task A_retry_after_release_threw_uses_the_verified_reading_of_the_closed_place()
+    {
+        var place = new CountingPlace { OnRelease = () => throw new IOException("release failed") };
+        var group = new Group(place, Origin);
+        await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask().WaitAsync(Bound));
+        place.OnRelease = null;
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.Equal(default, group.Measure());
+        Assert.Single(place.Log);
+    }
+
+    [Fact]
+    public async Task The_kill_and_nested_release_share_one_deadline_even_when_both_succeed()
+    {
+        var clock = new FakeClock();
+        var place = new CountingPlace { OnTerminate = _ => clock.Now += TimeSpan.FromMilliseconds(600) };
+        IGroup group = new Group(place, Origin);
+        group.OpenGroup();
+        var inner = Assert.Single(place.Inner);
+        inner.OnRelease = () => clock.Now += TimeSpan.FromMilliseconds(600);
+        await Assert.ThrowsAsync<TimeoutException>(() => group.EndAsync(new GroupDeadline(clock)).WaitAsync(Bound));
+        Assert.True(inner.Released);
+        Assert.False(place.Released);
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(place.Released);
     }
 
     [Fact]

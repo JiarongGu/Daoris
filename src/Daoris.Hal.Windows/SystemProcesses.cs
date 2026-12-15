@@ -18,7 +18,7 @@ namespace Daoris.Hal.Windows;
 /// a pipe end: Daoris starts its programs here only. The ask is sent by <see cref="Breaker"/> in the helper the
 /// composing host names, its own file by full path (the start runs under the tree's lock), or skipped where it names
 /// none; the helper's arguments only start the host, the verb follows them as the host's first. A group's place is a
-/// job of its own, nested in its outer group's and never ended: a program is made in each job around it, listed
+/// job of its own, nested in its outer group's until disposal: a program is made in each job around it, listed
 /// outermost first, its tree's last. A reading is the job's own accounting, which keeps what its ended processes used.
 /// A group's caps are its job's limits: a memory notice its notification limit (the one the system promises to tell), a
 /// process cap its hard limit, a processor share its hard rate (<see cref="JobRates"/>); the groups' jobs' notices come
@@ -27,7 +27,7 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
 {
     readonly StartSpec? helper = helper;
 
-    /// <summary>A job of its own that no kill ends, each program in it in its own as well: a kill ends a tree's job, never one
+    /// <summary>A job of its own that only disposal ends, each program in it in its own as well: a kill ends a tree's job, never one
     /// a start goes into next (a job ending, or one above it, takes no new process until it has ended).</summary>
     public IGroup OpenGroup() => new Group(new JobPlace(this, null), this);
 
@@ -167,6 +167,11 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
         return (server, client);
     }
 
+    internal static void Terminate(SafeFileHandle job)
+    {
+        if (!TerminateJobObject(job, KillCode)) throw new Win32Exception();
+    }
+
     // A program that crashes ends at once rather than waiting on an error dialog nobody sees (libuv sets it too).
     static bool KillOnClose(SafeFileHandle job) =>
         Set(job, ExtendedLimitInformation, new ExtendedLimits { Basic = new BasicLimits { LimitFlags = KillOnJobClose | DieOnUnhandledException } });
@@ -250,11 +255,18 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
             {
                 var code = GetExitCodeProcess(process, out var exit) ? unchecked((int)exit) : -1;
                 over = true;
-                TerminateJobObject(job, KillCode);   // the tree ends with its root
-                helper?.Kill();
+                try { Terminate(job); }
+                catch (Win32Exception) { CloseJob(); }   // the tree's kill-on-close still ends what the root left
+                try { helper?.Kill(); }
+                catch (Win32Exception) { }   // its disposal asks again
                 end = new(killed && code == unchecked((int)KillCode) ? ExitKind.Killed : asked ? ExitKind.Stopped : ExitKind.Finished, code);
             }
             ended.TrySetResult(end);
+        }
+
+        public void Killing()
+        {
+            lock (gate) if (!over) killed = true;   // the group's job supplies the kill code
         }
 
         /// <summary>Ends the job while anything of the tree may run, the root's end or not: a program that already ended keeps
@@ -262,7 +274,11 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
         public void Kill()
         {
             lock (gate)
-                if (!disposed && !Exited.IsCompleted) killed = TerminateJobObject(job, KillCode) || killed;
+                if (!disposed && !over)
+                {
+                    Terminate(job);
+                    killed = true;
+                }
         }
 
         public void RequestStop()
@@ -285,14 +301,17 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
 
         public ValueTask DisposeAsync()
         {
-            lock (gate) disposing ??= Task.Run(Disposing);
-            return new(disposing);
+            lock (gate)
+            {
+                if (disposing is null or { IsFaulted: true }) disposing = Task.Run(Disposing);
+                return new(disposing);
+            }
         }
 
         async Task Disposing()
         {
             Kill();
-            await Exited;
+            await new GroupDeadline().WaitAsync(Exited);
             ITree? sending;
             lock (gate)
             {
@@ -312,10 +331,16 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
                 await Output.DisposeAsync();
                 await Error.DisposeAsync();
                 process.Dispose();
-                try { lock (gate) last = Measuring(job); }   // once Daoris let go of what ended (see the contract's Measure)
-                catch (Win32Exception) { lock (gate) lost = true; }   // kept for Measure
-                finally { job.Dispose(); }
+                lock (gate) CloseJob();
             }
+        }
+
+        void CloseJob()
+        {
+            if (job.IsClosed) return;
+            try { last = Measuring(job); }
+            catch (Win32Exception) { lost = true; }   // kept for Measure
+            finally { job.Dispose(); }
         }
     }
 

@@ -29,9 +29,7 @@ sealed class Programs(Table table, IProcesses processes)
                 case HalProtocol.StopGroup: Named<IGroup>(m, HalProtocol.AttrNames.Group).RequestStop(); break;
                 case HalProtocol.KillGroup: Named<IGroup>(m, HalProtocol.AttrNames.Group).Kill(); break;
                 case HalProtocol.EndGroup:
-                    var ending = Named<IGroup>(m, HalProtocol.AttrNames.Group);
-                    await ending.DisposeAsync().ConfigureAwait(false);
-                    table.Leave(Text(m, HalProtocol.AttrNames.Group)!);
+                    await table.EndGroup(Text(m, HalProtocol.AttrNames.Group) ?? throw new ArgumentException("the act names no group")).ConfigureAwait(false);
                     break;
                 case HalProtocol.Start: return Start(m, seq, asker);
                 case HalProtocol.StopTree: Named<ITree>(m, HalProtocol.AttrNames.Tree).RequestStop(); break;
@@ -86,7 +84,11 @@ sealed class Programs(Table table, IProcesses processes)
         return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Table.Quietly(tree)),
             accepted =>
             {
-                if (!accepted) return table.Forget(name);
+                if (!accepted)
+                {
+                    table.RejectTree(name);
+                    return Task.CompletedTask;
+                }
                 _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, name)
                 {
                     About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, name).With(HalProtocol.AttrNames.Program, program).With(HalProtocol.AttrNames.For, asker),

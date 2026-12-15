@@ -152,6 +152,13 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
+    public void A_refused_job_termination_is_reported()
+    {
+        using var invalid = new Microsoft.Win32.SafeHandles.SafeFileHandle(IntPtr.Zero, false);
+        Assert.Throws<System.ComponentModel.Win32Exception>(() => SystemProcesses.Terminate(invalid));
+    }
+
+    [Fact]
     public void A_denied_join_blocks_release_until_the_process_is_provably_gone()
     {
         var error = Native.AccessDenied;
