@@ -8,14 +8,8 @@ public sealed partial class RuntimeService
     async Task ReplayAsync()
     {
         await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true)).ConfigureAwait(false);
-        async Task<Receipt?> ResumeAsync(long seq)
-        {
-            var resume = ResumeTake(Requests, new(seq, Requests));
-            var answer = await writes.RetryAsync(() => handle.CallAsync(resume)).ConfigureAwait(false);
-            return answer.Resumed is { } read ? new(read, Renewing(handle, read, leases.Runtime)) : null;
-        }
         var (boot, held) = handle.AtOpen(new(Requests));
-        var verbs = await Task.WhenAll(held.Select(ResumeAsync)).ConfigureAwait(false);
+        var verbs = await Task.WhenAll(held.Select(seq => ResumeAsync(handle, Requests, new(seq, Requests)))).ConfigureAwait(false);
         const string watch = "runtime.facts";
         var through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true)).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)

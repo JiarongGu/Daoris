@@ -37,11 +37,9 @@ public sealed partial class RuntimeService
         var given = life.Given = opened.Given!;
         foreach (var work in new[] { life.Work is null ? p.Work : null, life.Reading is null ? p.Direct : null }.OfType<WorkItem>())
         {
-            var resume = ResumeTake(id, work);
-            var (answer, stopped) = await life.PrepareAsync(p, ct => writes.RetryAsync(() => agent.CallAsync(resume, cancel: ct), ct)).ConfigureAwait(false);
-            if (answer?.Resumed is { } read)
+            var (receipt, stopped) = await life.PrepareAsync(p, ct => ResumeAsync(agent, id, work, ct)).ConfigureAwait(false);
+            if (receipt is not null)
             {
-                var receipt = Hold(agent, read);
                 if (work == p.Direct) life.SeedRead(receipt);
                 else life.Offer(receipt);
             }
@@ -99,7 +97,12 @@ public sealed partial class RuntimeService
         return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null);
     }
 
-    static Message ResumeTake(string id, WorkItem work) => new(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
+    async Task<Receipt?> ResumeAsync(Handle reader, string id, WorkItem work, CancellationToken ct = default)
+    {
+        var resume = new Message(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
+        var answer = await writes.RetryAsync(() => reader.CallAsync(resume, cancel: ct), ct).ConfigureAwait(false);
+        return answer.Resumed is { } read ? new(read, Renewing(reader, read)) : null;
+    }
 
     async Task<(Given? Choice, string? Error)> ExplainAsync(Session s, Cast cast, IEnumerable<string>? except, CancellationToken ct, bool automatic = false)
     {

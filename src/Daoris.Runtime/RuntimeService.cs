@@ -258,7 +258,7 @@ public sealed partial class RuntimeService
     Task AskAsync(Read read, Verb verb)
     {
         if (read.Group is null) return AnswerAsync(read, Refusal(read.Message.Message, "send the verb as a broadcast so the runtime can recover it"));
-        var asked = new Asked(read, verb, Renewing(handle, read, leases.Runtime));
+        var asked = new Asked(read, verb, Renewing(handle, read));
         return Post(read.Message.Message.Subject, asked) ? Task.CompletedTask : Refuse(asked);
     }
 
@@ -503,9 +503,7 @@ public sealed partial class RuntimeService
     }
 
     async Task<Receipt?> ReadAsync(Handle agent, CancellationToken token) =>
-        await agent.ReadAsync(token).ConfigureAwait(false) is { } read ? Hold(agent, read) : null;
-
-    Receipt Hold(Handle agent, Read read) => new(read, read.Request ? Renewing(agent, read, read.Group is null ? leases.Direct : leases.Queue) : null);
+        await agent.ReadAsync(token).ConfigureAwait(false) is { } read ? new(read, Renewing(agent, read)) : null;
 
     (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name ? drivers.GetValueOrDefault(name) : default;
 
@@ -565,8 +563,10 @@ public sealed partial class RuntimeService
         if (!result.Done) throw new FactRefused(result.Reason);
     }
 
-    ITimer Renewing(Handle reader, Read read, TimeSpan lease)
+    ITimer? Renewing(Handle reader, Read read)
     {
+        if (!read.Request) return null;
+        var lease = reader == handle ? leases.Runtime : read.Group is null ? leases.Direct : leases.Queue;
         var timer = clock.CreateTimer(_ => _ = Renew(reader, read), null, lease / 2, lease / 2);
         read.Ended.Register(timer.Dispose);
         return timer;

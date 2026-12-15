@@ -344,4 +344,4 @@ sealed class Life(CancellationToken stopping) : IDisposable
 }
 
 record Receipt(Read Read, ITimer? Renewal);
-sealed record Asked(Read Read, Verb Verb, ITimer Renewal) : Receipt(Read, Renewal);
+sealed record Asked(Read Read, Verb Verb, ITimer? Renewal) : Receipt(Read, Renewal);
