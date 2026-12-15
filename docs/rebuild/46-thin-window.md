@@ -53,10 +53,17 @@ changes the parent's act and adds the child in the same step. The attempt uses t
 `SessionContext.Of` on the folded session. A trim changes this answer and leaves earlier entries
 in the transcript.
 
-`OPEN(place, tail)` returns the shell, list and current page together. Serialize that snapshot
-with consecutive `CHANGE(seq, upsert, remove)` events. Buffer early events, ignore old versions
-and reopen on a gap. Coalesce changes to a streaming row between paints. Keep a bounded tail
-with *Earlier* to read further back.
+`Open(place, tail)` returns shell, list and current page together. The tail defaults to 50
+transcript rows. *Earlier* gives the omitted count and a new open can request a longer tail.
+The same lock orders opens, watch rows and paints. After opening, await `Changed` with the
+window's cancellation token and schedule `Paint`. It joins the visible fragments once,
+returning a single `CHANGE(seq, upsert, remove)` for all changes since the previous paint or
+snapshot. No difference consumes no sequence. The next read can signal during delivery.
+
+Watch positions are sparse. They version rows, including a row returning after removal from
+the tail. The kernel sequence in the evidence identifies the original message. Opens and
+changes have their own consecutive sequence. Buffer early events, ignore old versions and
+reopen on a gap.
 
 Each row carries its id, kind, version, words, state, wait, times, offered acts, evidence and
 ordered child ids. Generate the page's TypeScript from these .NET records. Translate catalogue

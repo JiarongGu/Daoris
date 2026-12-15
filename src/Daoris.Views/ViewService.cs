@@ -13,6 +13,9 @@ public sealed class ViewService
     readonly Dictionary<string, SessionRows> histories = [];
     readonly IStore store;
     SessionTable table = new();
+    OpenRequest? shown;
+    Dictionary<string, Row> sent = [];
+    TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     long position, seq;
     DateTimeOffset at;
 
@@ -51,6 +54,7 @@ public sealed class ViewService
             table = after;
             position = read.Pos;
             at = read.Message.At;
+            if (shown is not null) changed.TrySetResult();
         }
     }
 
@@ -68,14 +72,58 @@ public sealed class ViewService
         {
             if (!Ready.IsCompletedSuccessfully) throw new InvalidOperationException("Window replay is still in progress.");
             var rows = Compose(request);
+            sent = rows.ToDictionary(r => r.Id);
+            shown = request;
+            if (changed.Task.IsCompleted) changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
             return new(request.Place, ++seq, rows);
+        }
+    }
+
+    /// <summary>After OPEN, stays ready until the next paint. Schedule a paint even if the signal
+    /// arrived while the previous change was in transit.</summary>
+    public Task Changed
+    {
+        get { lock (gate) return changed.Task; }
+    }
+
+    /// <summary>One CHANGE for the rows that differ since OPEN or the last paint. Folding continues
+    /// at record speed. Only a paint or an open joins the current text fragments.</summary>
+    public ChangeMsg? Paint()
+    {
+        lock (gate)
+        {
+            if (shown is null || !changed.Task.IsCompleted) return null;
+            Dictionary<string, Row> next = [];
+            List<Row> upsert = [];
+            foreach (var row in Compose(shown))
+            {
+                // A row displaced by a fragment can re-enter the tail unchanged. Its new
+                // appearance must outrank the removal, and keep that version until it changes.
+                if (sent.TryGetValue(row.Id, out var prior) && row.Version <= prior.Version)
+                    next.Add(row.Id, prior);
+                else
+                {
+                    var update = prior is null ? row with { Version = position } : row;
+                    next.Add(row.Id, update);
+                    upsert.Add(update);
+                }
+            }
+            var remove = sent.Keys.Except(next.Keys).Select(id => new Gone(id, position)).ToList();
+            sent = next;
+            changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return upsert.Count == 0 && remove.Count == 0 ? null : new(++seq, upsert, remove);
         }
     }
 
     List<Row> Compose(OpenRequest request)
     {
-        Row Group(string id, string kind, IReadOnlyList<string> children) =>
-            new(id, kind, position, new($"views.{kind}"), at, at, new(0)) { Children = children };
+        Row Group(string id, string kind, IReadOnlyList<string> children, Words? title = null)
+        {
+            var prior = sent.GetValueOrDefault(id);
+            if (prior is not null && prior.Children.SequenceEqual(children) &&
+                prior.Words.Args?.GetValueOrDefault("number") == title?.Args?.GetValueOrDefault("number")) return prior;
+            return new(id, kind, position, title ?? new($"views.{kind}"), prior?.Since ?? at, at, new(0)) { Children = children };
+        }
 
         var page = $"place/{request.Place}";
         var sessions = histories.Values.Select(h => h.Header).OrderByDescending(s => s.Version).ToList();
@@ -89,7 +137,7 @@ public sealed class ViewService
             var tail = Math.Max(1, request.Tail ?? 50);
             if (history.Count > tail)
             {
-                var earlier = Group($"{page}/earlier", "earlier", []) with { Words = Words.Number("views.earlier", history.Count - tail) };
+                var earlier = Group($"{page}/earlier", "earlier", [], Words.Number("views.earlier", history.Count - tail));
                 rows.Add(earlier);
                 children.Add(earlier.Id);
             }
@@ -99,7 +147,7 @@ public sealed class ViewService
                 rows.Add(row);
             }
         }
-        rows.Add(Group(page, "page", children) with { Words = new(request.Place == "home" ? "views.home" : "views.session") });
+        rows.Add(Group(page, "page", children, new(request.Place == "home" ? "views.home" : "views.session")));
         return rows;
     }
 }
