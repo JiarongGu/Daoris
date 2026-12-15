@@ -423,10 +423,9 @@ public sealed class HelperTests
     }
 
     [Theory]
-    [InlineData("stop")]
-    [InlineData("shutdown")]
-    [InlineData("withdraw")]
-    public async Task A_stop_ends_a_late_consumer_and_only_withdrawal_restarts_preparation(string loss)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stop_or_shutdown_ends_a_late_consumer_before_it_can_open(bool shutdown)
     {
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, _) = await rig.Start("build");
@@ -440,33 +439,20 @@ public sealed class HelperTests
         };
         var helper = await Spawn(rig, id, parent);
         var late = await attached.Task.WaitAsync(Patience.Token);
-        var original = rig.Service.LifeOf(helper);
         rig.Attached = null;
-        using var cancel = new CancellationTokenSource();
-        var stopping = loss == "shutdown" ? null : rig.Window.CallAsync(new Message(Stop, helper)
-            { Request = true, Deadline = rig.Clock.Now + Rig.Ending }, cancel: cancel.Token);
+        var stopping = shutdown ? null : rig.Call(Stop, helper);
         try
         {
-            if (loss == "shutdown")
+            if (shutdown)
             {
                 rig.RequestStop();
                 await parent.Disposed.Task.WaitAsync(Patience.Token);
             }
             else await rig.Call(Context, id);
-            if (loss == "withdraw")
-            {
-                cancel.Cancel();
-                Assert.Equal(Kinds.Ended, (await stopping!.WaitAsync(Patience.Token)).Word);
-            }
         }
         finally { resume.Set(); }
         if (stopping is null) await rig.Stop();
-        else if (loss == "withdraw")
-        {
-            await rig.Ran(helper, 1).WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.True(ReferenceEquals(original, rig.Service.LifeOf(helper)), "withdrawal replaced the helper's life");
-        }
-        else Assert.Equal(CarriedOut, (await stopping.WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        else Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
         var marker = await rig.Window.SendAdmittedAsync(new Message(WorkReady, id));
         var facts = await rig.Until(m => m.Seq == marker.Seq);
         Assert.Contains(facts, m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(late));

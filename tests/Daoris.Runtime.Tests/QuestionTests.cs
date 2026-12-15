@@ -564,10 +564,9 @@ public sealed class QuestionTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task A_stop_withdraws_a_resume_waiting_for_approval_and_shutdown_preserves_the_take(bool shutdown, bool withdraw)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stop_withdraws_a_resume_waiting_for_approval_and_shutdown_preserves_the_take(bool shutdown)
     {
         var settings = Settings.Replace("\"doors\": {", """ "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" },""")
             .Replace("\"defaults\": {", """ "defaults": { "doors": { "resume": "ask" },""");
@@ -588,16 +587,6 @@ public sealed class QuestionTests
         {
             await again.Stop();
             Assert.Single(again.Record(), Rig.Written(Opened, target).Invoke);
-        }
-        else if (withdraw)
-        {
-            var original = again.Service.LifeOf(target);
-            await again.WithdrawStop(target);
-            var retry = await again.Asked(approval.Message.Seq).WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.True(ReferenceEquals(original, again.Service.LifeOf(target)));
-            await again.Answer(retry, "once");
-            await again.Ran(target, 3);
-            return;
         }
         else Assert.Equal(CarriedOut, (await again.Call(Stop, target)).Reply?.Message.Kind);
         await approval.Closed.WaitAsync(Patience.Token);

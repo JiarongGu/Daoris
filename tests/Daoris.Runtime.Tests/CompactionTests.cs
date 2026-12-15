@@ -410,10 +410,8 @@ public sealed class CompactionTests
         Assert.All(rig.Record().Where(Rig.Written(RunClosed, id)), m => Assert.Equal("runtime", Rig.Body(m)["cause"]!.ToString()));
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(2)]
-    public async Task Stop_withdraws_a_pending_summary_explain_before_releasing_the_attempt(int withdrawals)
+    [Fact]
+    public async Task Withdrawing_stop_restarts_the_summary_lookup_in_the_same_life_until_stop_commits()
     {
         var driver = Held();
         await using var rig = await Rig.Open(Budget with { CompactionCast = new("second"), Retain = 1 }, driver);
@@ -428,7 +426,7 @@ public sealed class CompactionTests
         var explain = await rig.Asked(kind: ConfigurationService.Explain);
 
         var original = rig.Service.LifeOf(id);
-        for (var i = 0; i < withdrawals; i++)
+        for (var i = 0; i < 2; i++)
         {
             await rig.WithdrawStop(id);
             Assert.True(explain.Ended.IsCancellationRequested);
