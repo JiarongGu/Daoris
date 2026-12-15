@@ -1,0 +1,81 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Daoris.Driver.Codex;
+
+/// <summary>Read the effective config and every enabled source. The run supplies directory readings through Hal.</summary>
+internal static class Home
+{
+    internal static string PathKey(string path) => path.Replace('\\', '/').TrimEnd('/');
+
+    internal static (string Level, ImmutableArray<string> Folders) Inspect(Launch launch, JsonElement reply)
+    {
+        var config = reply.GetProperty("config");
+        Check(config);
+        if (!reply.Has("layers")) throw new Broken("config layers unavailable");
+        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var disabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var layer in reply.GetProperty("layers").EnumerateArray())
+        {
+            var source = layer.GetProperty("name");
+            var enabled = !layer.Has("disabledReason");
+            if (enabled) Check(layer.GetProperty("config"));
+            switch (source.Name("type"))
+            {
+                case "sessionFlags": break;
+                case "project":
+                    (enabled ? folders : disabled).Add(PathKey(source.Name("dotCodexFolder")));
+                    break;
+                case "user" or "system" or "packagedDefaults" or "legacyManagedConfigTomlFromFile":
+                    var file = PathKey(source.Name("file"));
+                    var slash = file.LastIndexOf('/');
+                    if (slash < 0) throw new JsonException();
+                    if (enabled) folders.Add(file[..slash]);
+                    break;
+                default: throw new Broken("uncontrolled config layer");
+            }
+        }
+        folders.Add(PathKey(launch.Environment["CODEX_HOME"]));
+        var work = PathKey(launch.Folder) + "/.codex";
+        if (!disabled.Contains(work)) folders.Add(work);
+        var features = config.Field("features");
+        var mode = config.Field("windows").Optional("sandbox") ??
+            (features.Flag("elevated_windows_sandbox") ? "elevated" :
+                features.Flag("experimental_windows_sandbox") || features.Flag("enable_experimental_windows_sandbox") ? "unelevated" : "disabled");
+        if (mode is not ("elevated" or "unelevated" or "mxc" or "disabled")) throw new Broken("unknown Windows sandbox");
+        return (mode, [.. folders.Select(f => f + "/rules")]);
+    }
+
+    static void Check(JsonElement config)
+    {
+        if (config.ValueKind != JsonValueKind.Object) throw new JsonException();
+        foreach (var pair in config.EnumerateObject())
+        {
+            if (pair.Value.ValueKind == JsonValueKind.Null) continue;
+            if (pair.Name is "windows" or "features" or "tools" or "history" && pair.Value.ValueKind != JsonValueKind.Object)
+                throw new JsonException();
+            if (pair.Name is "instructions" or "developer_instructions" or "model_instructions_file" or "experimental_compact_prompt_file"
+                or "compact_prompt" or "notify" or "profile" or "experimental_instructions_file"
+                || pair.Name == "mcp_servers" && pair.Value.GetPropertyCount() != 0
+                || pair.Name == "hooks" && pair.Value.EnumerateObject().Any(p => p.Value.GetArrayLength() != 0)
+                || pair.Name == "features" && (Launch.Disabled.Any(f => pair.Value.Flag(f))
+                    || pair.Value.Flag("codex_hooks") || pair.Value.Flag("plugin_hooks") || pair.Value.Flag("collab") || pair.Value.Flag("memory_tool"))
+                || pair.Name == "project_doc_max_bytes" && pair.Value.GetInt64() != 0
+                || pair.Name == "history" && pair.Value.Optional("persistence") is not (null or "none")
+                || pair.Name == "tools" && pair.Value.Field("experimental_request_user_input").Flag("enabled"))
+                throw new Broken($"uncontrolled config: {pair.Name}");
+        }
+    }
+
+    // Accept comments and literal prompt/forbidden rules. Anything computed, implicit or unknown could allow execution.
+    static readonly Regex Rules = new("""
+        \A(?:\s+|\#[^\r\n]*|prefix_rule\s*\(\s*
+          pattern\s*=\s*\[\s*(?:(?:'[^'\\\r\n]*'|"[^"\\\r\n]*")\s*,?\s*)+\]\s*,\s*
+          decision\s*=\s*(?:'(?:prompt|forbidden)'|"(?:prompt|forbidden)")\s*,?\s*\)
+        )*\z
+        """, RegexOptions.NonBacktracking | RegexOptions.IgnorePatternWhitespace);
+
+    internal static bool Clear(ImmutableArray<string> folders, IReadOnlyDictionary<string, string[]> files) =>
+        folders.All(f => files.TryGetValue(f, out var contents) && contents.All(text => Rules.IsMatch(text)));
+}

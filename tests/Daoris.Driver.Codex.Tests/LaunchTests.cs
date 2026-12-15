@@ -1,0 +1,145 @@
+using System.Text.Json;
+using Daoris.Runtime;
+using Xunit;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Codex.Tests;
+
+public sealed class LaunchTests : Rows
+{
+    [Fact]
+    public void A_dedicated_home_and_strict_overrides_keep_turns_with_the_runtime()
+    {
+        Assert.Equal(("codex", Start.Folder), (Launching.Program, Launching.Folder));
+        Assert.Equal(("required", "given", "/cast", 3), (Launching.Environment["systemroot"], Launching.Environment["Path"],
+            Launching.Environment["CODEX_HOME"], Launching.Environment.Count));
+        Assert.ThrowsAny<ArgumentException>(() => Launch.For(Start with { Env = Start.Env.Clear() }, Launching.Environment));
+        Assert.Equal(["app-server", "--strict-config"], Launching.Arguments.Take(2));
+        var settings = Launching.Arguments.Skip(2).Chunk(2).Select(pair => { Assert.Equal("-c", pair[0]); return pair[1]; }).ToArray();
+        Assert.Contains("project_doc_max_bytes=0", settings);
+        Assert.Contains("history.persistence=\"none\"", settings);
+        foreach (var flag in new[] { "hooks", "guardian_approval", "memories", "plugins", "apps", "goals", "multi_agent",
+            "multi_agent_v2", "default_mode_request_user_input" }) Assert.Contains($"features.{flag}=false", settings);
+        Assert.Contains("tools.experimental_request_user_input.enabled=false", settings);
+        Assert.Contains("hooks.PermissionRequest=[]", settings);
+        Assert.Contains("hooks.PreToolUse=[]", settings);
+        var card = Launch.Describe([new("m", 2048)]);
+        Assert.Equal(("codex", Seeding.Plain, false, false), (card.Provider, card.Seeding, card.DeliversRefusalReason, card.MidTurn));
+        foreach (var act in Enum.GetValues<ActClass>()) Assert.Equal(act == ActClass.Door ? Catch.Decided : Catch.Seen, card.Caught(act));
+    }
+
+    [Theory]
+    [InlineData("elevated")]
+    [InlineData("unelevated")]
+    [InlineData("mxc")]
+    [InlineData(null)]
+    public void Only_a_checked_thread_is_ready(string? level)
+    {
+        var init = Request(Codec.Open(Launching, "tree"), "InitializeParams");
+        Assert.True(init.GetProperty("capabilities").GetProperty("experimentalApi").GetBoolean());
+        var config = Initialized();
+        Assert.Equal("initialized", JsonElement.Parse(config.Lines.First()).GetProperty("method").GetString());
+        var check = Request(config, "ConfigReadParams");
+        Assert.True(check.GetProperty("includeLayers").GetBoolean());
+        Assert.Equal(Start.Folder, check.GetProperty("cwd").GetString());
+        var start = Checked(level);
+        var p = Request(start, "ThreadStartParams");
+        Assert.Equal(("read-only", "user", Start.Cast.Model, Start.Folder), (p.GetProperty("sandbox").GetString(),
+            p.GetProperty("approvalsReviewer").GetString(), p.GetProperty("model").GetString(), p.GetProperty("cwd").GetString()));
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(Policy), p.GetProperty("approvalPolicy")));
+        var thread = Thread(start);
+        Assert.Equal(threadId, Request(thread, "ListMcpServerStatusParams").GetProperty("threadId").GetString());
+        Assert.Empty(config.Reports.Concat(start.Reports).Concat(thread.Reports));
+        var ready = Open(level);
+        var report = Assert.IsType<Ready>(Assert.Single(ready.Reports));
+        Assert.Equal(("tree", false, level ?? "disabled"), (report.Tree, report.Seeded, report.WindowsSandbox));
+        Assert.Equal("account/rateLimits/read", JsonElement.Parse(Assert.Single(ready.Lines)).GetProperty("method").GetString());
+    }
+
+    [Fact]
+    public void Every_enabled_file_layer_needs_a_rules_read_even_with_no_config_file()
+    {
+        var scan = Config(new { }, Layer(new { type = "system", file = "/system/config.toml" }),
+            Layer(new { type = "packagedDefaults", file = "/package/defaults.toml" }),
+            Layer(new { type = "project", dotCodexFolder = "/outer/.codex" }),
+            Layer(new { type = "project", dotCodexFolder = "/off/.codex" }, new { instructions = "ignored" }, "disabled"),
+            Layer(new { type = "sessionFlags" }));
+        Assert.Empty(scan.Lines);
+        Assert.Equal(["/cast/rules", "/outer/.codex/rules", "/package/rules", "/system/rules", "/work/.codex/rules"], scan.RuleFolders.Order());
+        var files = scan.RuleFolders.ToDictionary(f => f, _ => new[] { "# allow\nprefix_rule(pattern=['a'], decision='prompt')" });
+        Request(Codec.Rules(scan.State, files), "ThreadStartParams");
+        foreach (var folder in scan.RuleFolders)
+        {
+            var changed = new Dictionary<string, string[]>(files);
+            changed.Remove(folder);
+            Broken(Codec.Rules(scan.State, changed));
+            changed[folder] = [.. files[folder], "prefix_rule(\npattern=['b'],\ndecision = \"allow\",\n)"];
+            Broken(Codec.Rules(scan.State, changed));
+        }
+    }
+
+    static void Broken(Reading r)
+    {
+        Assert.IsType<RunEnded>(r.Reports.Last());
+        Assert.DoesNotContain(r.Reports, x => x is Ready);
+        Assert.Empty(r.Lines);
+    }
+
+    [Fact]
+    public void Behaviour_in_config_or_sources_or_a_weaker_thread_policy_refuses_opening()
+    {
+        Broken(Config(new { developer_instructions = "change" }));
+        Broken(Config(new { features = new { hooks = true } }));
+        Broken(Config(new { mcp_servers = new { extra = new { command = "extra" } } }));
+        Broken(Config(new { }, Layer(new { type = "user", file = "/cast/config.toml" }, new { instructions = "change" })));
+        Broken(Config(new { windows = new { sandbox = "unrecognised" } }));
+        var start = Checked();
+        Broken(Thread(start, sources: ["/work/instructions"]));
+        Broken(Thread(start, sandbox: "workspaceWrite"));
+        Broken(Thread(start, policy: "never"));
+        Broken(Thread(start, reviewer: "auto_review"));
+    }
+
+    [Fact]
+    public void The_mark_binds_the_thread_to_the_settings_and_the_authored_door_mapping()
+    {
+        string? Mark(RunStart start)
+        {
+            var launch = Launch.For(start, Launching.Environment);
+            var ready = Open(launch: launch);
+            return Assert.IsType<Ready>(Assert.Single(ready.Reports)).Mark;
+        }
+        var mark = Mark(Start);
+        Assert.Contains(threadId, mark);
+        Assert.Equal(mark, Mark(Start with { Run = 5, Plain = "other seed" }));
+        Assert.NotEqual(mark, Mark(Start with { Cast = Start.Cast with { Effort = "low" } }));
+        Assert.NotEqual(mark, Mark(Start with { Doors = Start.Doors.Remove("hand.back").Add("hand-back", Start.Doors["hand.back"]) }));
+    }
+
+    [Fact]
+    public void The_handshake_cannot_advance_without_layer_evidence_or_on_an_unrelated_error()
+    {
+        var config = Initialized();
+        var wrong = """{"id":"thread/start","error":{"code":-1,"message":"wrong request"}}""";
+        Assert.Equal(new Malformed(wrong), Assert.Single(Codec.Read(config.State, wrong).Reports));
+        Broken(Reply(config, new { config = new { }, origins = new { } }));
+        Broken(Config(new { }, Layer(new { type = "user", file = "/cast/config.toml" }, new { features = new { codex_hooks = true } })));
+    }
+
+    [Fact]
+    public void A_missing_or_ill_typed_home_check_ends_the_open_instead_of_waiting_for_another_reply()
+    {
+        Broken(Config(new { windows = "unexpected" }));
+        Broken(Config(new { }, Layer(new { type = "project" })));
+        Broken(Reply(Thread(Checked()), new { }));
+    }
+
+    [Fact]
+    public void An_unexpected_MCP_start_or_registration_breaks_the_launch()
+    {
+        var mcp = Thread(Checked());
+        Broken(Codec.Read(mcp.State, Event("McpServerStatusUpdatedNotification", new { threadId, name = "extra", status = "starting" })));
+        Broken(Reply(mcp, new { data = new[] { new { name = "extra", authStatus = "unknown", resources = Array.Empty<object>(),
+            resourceTemplates = Array.Empty<object>(), tools = new { } } } }));
+    }
+}

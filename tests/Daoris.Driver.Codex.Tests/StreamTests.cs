@@ -1,0 +1,146 @@
+using System.Text.Json;
+using Daoris.Runtime;
+using Xunit;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Codex.Tests;
+
+public sealed class StreamTests : Rows
+{
+    [Fact]
+    public void Only_our_user_message_confirms_the_seed_and_rerouting_refines_the_model()
+    {
+        var sending = Codec.Turn(Open().State, 7, new(1, Entry.Brief, "go"), "client");
+        var p = Request(sending, "TurnStartParams");
+        Assert.Equal((threadId, "client", "seed\n\ngo", "high"), (p.GetProperty("threadId").GetString(),
+            p.GetProperty("clientUserMessageId").GetString(), p.GetProperty("input")[0].GetProperty("text").GetString(),
+            p.GetProperty("effort").GetString()));
+        var accepted = Begin();
+        var started = Codec.Read(accepted.State, Event("TurnStartedNotification", new { threadId, turn = WireTurn("inProgress") }));
+        Assert.Empty(sending.Reports.Concat(accepted.Reports).Concat(started.Reports));
+        object User(string clientId) => new { type = "userMessage", id = "user", clientId, content = Array.Empty<object>() };
+        Assert.IsType<Malformed>(Assert.Single(Item(started.State, User("foreign")).Reports));
+        var confirmed = Item(started.State, User("client"), true);
+        Assert.Equal(new Ran(7, "codex", null, "actual", "medium"), Assert.Single(confirmed.Reports));
+        Assert.Empty(Item(confirmed.State, User("client")).Reports);
+        var routed = Codec.Read(confirmed.State, Event("ModelReroutedNotification",
+            new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
+        Assert.Equal(new Ran(7, "codex", null, "replacement", "medium"), Assert.Single(routed.Reports));
+        var next = Codec.Turn(End(routed.State).State, 8, new(2, Entry.Message, "again"), "next");
+        Assert.Equal("again", Request(next, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
+        var late = Codec.Say(next.State, new(3, Entry.Message, "late"));
+        Assert.Equal(new SayNotTaken(3), Assert.Single(late.Reports));
+        Assert.Empty(late.Lines);
+    }
+
+    [Fact]
+    public void Deltas_text_and_thought_arrive_once_despite_turn_summaries_and_two_compaction_forms()
+    {
+        var state = Begin().State;
+        var partial = Codec.Read(state, Event("AgentMessageDeltaNotification", new { threadId, turnId, itemId = "a", delta = "he" }));
+        Assert.Equal(new Partial(7, "he"), Assert.Single(partial.Reports));
+        var text = Item(partial.State, new { type = "agentMessage", id = "a", text = "hello" });
+        Assert.Equal(new Text(7, "hello"), Assert.Single(text.Reports));
+        var thought = Item(text.State, new { type = "reasoning", id = "b", summary = new[] { "one", "two" }, content = Array.Empty<string>() });
+        Assert.Equal(new Thought(7, "one\ntwo"), Assert.Single(thought.Reports));
+        var compacted = Item(thought.State, new { type = "contextCompaction", id = "c" });
+        var old = Codec.Read(compacted.State, Event("ContextCompactedNotification", new { threadId, turnId }));
+        Assert.IsType<ProviderCompacted>(Assert.Single(compacted.Reports.Concat(old.Reports)));
+        Assert.Equal(new TurnEnded(7, "yielded"), Assert.Single(End(old.State).Reports));
+    }
+
+    [Theory]
+    [InlineData("completed", null, "yielded")]
+    [InlineData("interrupted", null, "interrupted")]
+    [InlineData("failed", "contextWindowExceeded", "overflow")]
+    [InlineData("failed", "usageLimitExceeded", "limited")]
+    [InlineData("failed", "projectSpendLimitExceeded", "limited")]
+    [InlineData("failed", "apiKeySpendLimitExceeded", "limited")]
+    [InlineData("failed", "organizationSpendLimitExceeded", "limited")]
+    [InlineData("failed", "rateLimitExceeded", "providerFailed")]
+    [InlineData("failed", "serverOverloaded", "providerFailed")]
+    [InlineData("failed", "other", "providerFailed")]
+    public void A_retry_ends_nothing_and_only_typed_limits_exhaust_the_account(string status, string? code, string reason)
+    {
+        var retry = Codec.Read(Begin().State, Event("ErrorNotification", new { threadId, turnId, error = Failure("usageLimitExceeded"), willRetry = true }));
+        Assert.Empty(retry.Reports);
+        var reports = End(retry.State, status, code is null ? null : Failure(code)).Reports;
+        var end = Assert.IsType<TurnEnded>(reports.Last());
+        Assert.Equal((7, reason), (end.Turn, end.Reason));
+        if (reason == "providerFailed") Assert.Contains(code!, end.Detail);
+        if (reason == "limited") Assert.Equal(new LimitHit(), reports.First());
+        Assert.Equal(reason == "limited" ? 2 : 1, reports.Length);
+    }
+
+    [Fact]
+    public void A_structured_error_names_its_variant()
+    {
+        var error = Failure(new { httpConnectionFailed = new { httpStatusCode = 500 } });
+        var end = Assert.IsType<TurnEnded>(Assert.Single(End(Begin().State, "failed", error).Reports));
+        Assert.Contains("httpConnectionFailed", end.Detail);
+    }
+
+    [Fact]
+    public void A_rejected_first_turn_does_not_spend_the_seed()
+    {
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
+        var id = JsonElement.Parse(Assert.Single(sent.Lines)).GetProperty("id");
+        var refused = Codec.Read(sent.State, JsonSerializer.Serialize(new { id, error = new { code = -1, message = "busy" } }));
+        Assert.Equal(TurnEnded.ProviderFailure(7, "busy"), Assert.Single(refused.Reports));
+        var retry = Codec.Turn(refused.State, 8, new(1, Entry.Message, "go"), "retry");
+        Assert.Equal("seed\n\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void A_bad_line_leaves_the_turn_live_but_EOF_ends_routing()
+    {
+        var state = Begin().State;
+        foreach (var raw in new[] { "{?", """{"method":"new","params":{}}""", """{"id":999,"result":{}}""",
+            Event("ItemStartedNotification", new { threadId, turnId, startedAtMs = 3, item = new { type = "unknown", id = "i" } }) })
+        {
+            var bad = Codec.Read(state, raw);
+            Assert.Equal(new Malformed(raw), Assert.Single(bad.Reports));
+            Assert.Equal(state, bad.State);
+        }
+        var eof = Codec.Read(state, null);
+        Assert.True(eof.EndOfStream);
+        Assert.Empty(End(eof.State).Reports);
+    }
+
+    [Fact]
+    public void A_contradictory_item_id_cannot_publish_text_or_settle_another_kind_of_item()
+    {
+        var started = Item(Begin().State, new { type = "agentMessage", id = "m", text = "" }, true);
+        var wrong = Item(started.State, new { type = "reasoning", id = "m", summary = new[] { "bad" } });
+        Assert.IsType<Malformed>(Assert.Single(wrong.Reports));
+        var message = new { type = "agentMessage", id = "m", text = "right" };
+        var completed = Item(wrong.State, message);
+        Assert.Equal(new Text(7, "right"), Assert.Single(completed.Reports));
+        Assert.IsType<Malformed>(Assert.Single(Item(completed.State, message).Reports));
+    }
+
+    [Fact]
+    public void The_turn_reply_must_bind_the_id_before_any_effect_can_be_proposed()
+    {
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
+        var early = Codec.Read(sent.State, Event("TurnStartedNotification", new { threadId, turn = WireTurn("inProgress") }));
+        Assert.Empty(early.Reports);
+        var effect = Item(early.State, new { type = "webSearch", id = "f", query = "unexpected" }, true);
+        Assert.DoesNotContain(effect.Reports, r => r is ActProposed);
+        Assert.IsType<RunEnded>(effect.Reports.Last());
+    }
+
+    [Fact]
+    public void Foreign_thread_unsolicited_turn_and_replaced_turn_are_fatal()
+    {
+        var active = Begin().State;
+        foreach (var read in new[] {
+            Codec.Read(active, Event("AgentMessageDeltaNotification", new { threadId = "other", turnId, itemId = "a", delta = "bad" })),
+            Codec.Read(Open().State, Event("TurnStartedNotification", new { threadId, turn = WireTurn("inProgress") })),
+            End(active, id: "other") })
+        {
+            Assert.Collection(read.Reports, x => Assert.IsType<Malformed>(x), x => Assert.IsType<RunEnded>(x));
+            Assert.Empty(End(read.State).Reports);
+        }
+    }
+}

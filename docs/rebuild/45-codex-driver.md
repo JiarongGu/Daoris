@@ -15,7 +15,10 @@ launch for one consumer, the account chooses the home and Hal stops a whole tree
 Take Orca's [handshake](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/app-server/codex-app-server-handshake.ts)
 and [handling of blocking requests](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/structured/prompts/codex-server-request-disposition.ts).
 Leave its prompt UI and guesses from error text out. The wire names here come from the
-toolchain's Codex CLI 0.177.4, `codex app-server generate-json-schema --experimental --out <folder>`.
+toolchain's Codex CLI 0.177.4. Regenerate the fixtures from the repository root with
+`codex app-server generate-json-schema --experimental --out tests/Daoris.Driver.Codex.Tests/Schema`.
+[Rows](../../tests/Daoris.Driver.Codex.Tests/Rows.cs) looks up each method by its schema type
+and checks the required parameter names. These rows are synthetic. Live evidence waits for capture.
 
 ## The launch
 
@@ -36,6 +39,30 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
    checks. With the Windows sandbox disabled every unmatched command asks, even a read.
    In that case answer an ordinary command request as a seen `run`. Only evidence of
    escalation makes the command a `write`.
+
+### Checking a home before the run exists
+
+[Launch.For](../../src/Daoris.Driver.Codex/Launch.cs) overlays the givens on Hal's required
+environment. Only the givens can supply the chosen account's `CODEX_HOME`. Check the home in
+`InitializeResponse` against it. Send the worked folder as `cwd` on `config/read` so the reply
+includes the project layers. Check the merged config and each enabled layer for instructions,
+hooks, MCP servers and settings that undo the launch overrides. Take `windows.sandbox` from the
+merged config, then fall back to the [CLI's legacy flags](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core/src/windows_sandbox.rs)
+and finally `disabled`. The [CLI config schema](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core/config.schema.json)
+gives the override names.
+
+[Home](../../src/Daoris.Driver.Codex/Home.cs) requests the rules directory beside each enabled
+config file and under each enabled project layer's `dotCodexFolder`. Include the account home
+even if its config file is absent. Include the worked folder's `.codex` unless disabled.
+Session flags have no directory. Refuse an unknown layer or a missing reading. Pass
+`Codec.Rules` one array of file contents per directory, empty for a confirmed absence.
+Accept empty files, comments and simple literal `prefix_rule` calls with an explicit `prompt`
+or `forbidden` decision. Refuse other forms because the codec cannot establish what they allow.
+
+After checking the thread reply, request `mcpServerStatus/list` for that thread. Require an
+empty result with no next page. An MCP startup notification also breaks the launch. The
+[launch tests](../../tests/Daoris.Driver.Codex.Tests/LaunchTests.cs) supply the replies and file
+contents. Slice 3 will do the reads through Hal and send the lines to a process.
 
 ## When an act is proposed
 
@@ -87,7 +114,8 @@ Promote `write` only for a Windows sandbox level where a person-started capture 
 ### Doors
 
 Offer one `type: function` in `thread/start.dynamicTools` per `RunStart` door. Keep a reversible
-table of wire names. The server request `item/tool/call` names the thread, `turnId`, `callId`,
+table of wire names. Keep names such as `ask` and `hand_back` intact and assign aliases outside
+the offered set to names that need one. The server request `item/tool/call` names the thread, `turnId`, `callId`,
 `tool` and `arguments`. Resolve the door and propose `ActProposed(Door)`. Hold the request for
 `Result` and reply with `{success, contentItems: [{type: inputText, text}]}`. Retire outstanding
 requests on `serverRequest/resolved`.
@@ -129,11 +157,14 @@ On `thread/tokenUsage/updated`, `tokenUsage.total` is cumulative. Subtract the t
 this turn, using the replayed snapshot as the baseline on resume. Report the input delta
 less the cached input delta, and the output delta. Reject inconsistent counters as `Malformed`,
 including a backwards total or a cached delta larger than the input delta. Overflow overwrites
-the total, so skip that check and leave usage unknown for the overflow turn.
+the total, so defer charging and diagnosing the cumulative counters until turn end.
+Leave usage unknown on overflow. If the final snapshot is inconsistent, the next valid
+boundary restores the baseline. Never charge the gap to that next turn.
 Pair `last.totalTokens` with `modelContextWindow` for `Fill`.
 
 Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`
-per window. A `codexErrorInfo` of `usageLimitExceeded`, `apiKeySpendLimitExceeded`,
+per window. A sparse update replaces only the windows it names in its bucket.
+A `codexErrorInfo` of `usageLimitExceeded`, `apiKeySpendLimitExceeded`,
 `projectSpendLimitExceeded` or `organizationSpendLimitExceeded` gives one `LimitHit` and
 a `limited` end. Use the latest reset among exhausted windows only when every exhausted
 window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and

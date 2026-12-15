@@ -16,6 +16,8 @@
     <Project Path="tests/Daoris.Runtime.Tests/Daoris.Runtime.Tests.csproj" />
     <Project Path="src/Daoris.Driver.Claude/Daoris.Driver.Claude.csproj" />
     <Project Path="tests/Daoris.Driver.Claude.Tests/Daoris.Driver.Claude.Tests.csproj" />
+    <Project Path="src/Daoris.Driver.Codex/Daoris.Driver.Codex.csproj" />
+    <Project Path="tests/Daoris.Driver.Codex.Tests/Daoris.Driver.Codex.Tests.csproj" />
     <Project Path="src/Daoris.Claude.Capture/Daoris.Claude.Capture.csproj" />
     <Project Path="tests/Daoris.Claude.Capture.Tests/Daoris.Claude.Capture.Tests.csproj" />
     <Project Path="src/Daoris.Doctrine/Daoris.Doctrine.csproj" />

@@ -1,0 +1,174 @@
+using System.Text.Json;
+using Daoris.Runtime;
+using Xunit;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Codex.Tests;
+
+public sealed class ActTests : Rows
+{
+    [Theory]
+    [InlineData(ActEnd.Done)]
+    [InlineData(ActEnd.Refused)]
+    public void Dynamic_tools_round_trip_door_names_and_wait_for_result(ActEnd outcome)
+    {
+        var tools = Request(Checked(), "ThreadStartParams").GetProperty("dynamicTools").EnumerateArray().ToArray();
+        Assert.Equal(Start.Doors.Count, tools.Length);
+        Assert.Distinct(tools.Select(t => t.GetProperty("name").GetString()));
+        var tool = tools.Single(t => t.GetProperty("description").GetString() == "Finish");
+        Assert.Equal("function", tool.GetProperty("type").GetString());
+        Assert.True(JsonElement.DeepEquals(Start.Doors["hand.back"].InputSchema, tool.GetProperty("inputSchema")));
+        var name = tool.GetProperty("name").GetString()!;
+        Assert.Matches("^[a-zA-Z0-9_-]{1,64}$", name);
+        var request = Event("DynamicToolCallParams", new { threadId, turnId, callId = "call", tool = name, arguments = new { result = "done" } }, 42);
+        var call = Codec.Read(Begin().State, request);
+        var act = Assert.IsType<ActProposed>(Assert.Single(call.Reports));
+        Assert.Equal((ActClass.Door, "hand.back", "done", 4, 7), (act.Class, act.Door, act.Input, act.Act.Run, act.Act.Turn));
+        Assert.Empty(call.Lines);
+        var answered = Codec.Result(call.State, act.Act, outcome, "answer");
+        // DynamicToolCallResponse
+        var reply = JsonElement.Parse(Assert.Single(answered.Lines));
+        Assert.Equal(42, reply.GetProperty("id").GetInt32());
+        var result = reply.GetProperty("result");
+        Assert.Equal(outcome == ActEnd.Done, result.GetProperty("success").GetBoolean());
+        var content = Assert.Single(result.GetProperty("contentItems").EnumerateArray());
+        Assert.Equal(("inputText", "answer"), (content.GetProperty("type").GetString(), content.GetProperty("text").GetString()));
+        var resolved = Codec.Read(call.State, Event("ServerRequestResolvedNotification", new { threadId, requestId = 42 }));
+        Assert.Empty(Codec.Result(resolved.State, act.Act, outcome, "late").Lines);
+    }
+
+    [Fact]
+    public void Wire_safe_door_names_stay_callable_as_written_even_when_an_alias_would_collide()
+    {
+        var doors = Start.Doors.Add("daoris_0", new("another", "Another", "input"));
+        var launch = Launch.For(Start with { Doors = doors }, Launching.Environment);
+        var names = Request(Checked(launch: launch), "ThreadStartParams").GetProperty("dynamicTools")
+            .EnumerateArray().ToDictionary(t => t.GetProperty("name").GetString()!, t => t.GetProperty("description").GetString());
+        Assert.Equal("Send", names["hand_back"]);
+        Assert.Equal("Another", names["daoris_0"]);
+    }
+
+    [Fact]
+    public void Native_questions_and_unknown_calls_receive_an_error_without_a_proposal()
+    {
+        var state = Begin().State;
+        foreach (var raw in new[] {
+            Event("ToolRequestUserInputParams", new { threadId, turnId, itemId = "q", isBlocking = true, questions = Array.Empty<object>() }, "q"),
+            Event("DynamicToolCallParams", new { threadId, turnId, tool = "absent", callId = "call", arguments = new { } }, "q") })
+        {
+            var refused = Codec.Read(state, raw);
+            Assert.DoesNotContain(refused.Reports, r => r is ActProposed);
+            var line = JsonElement.Parse(Assert.Single(refused.Lines));
+            Assert.Equal("q", line.GetProperty("id").GetString());
+            Assert.True(line.TryGetProperty("error", out _));
+        }
+    }
+
+    static object Command(string status, string? output = null) => new
+    {
+        type = "commandExecution", id = "shell", command = "list", commandActions = Array.Empty<object>(), cwd = "/work", status, aggregatedOutput = output
+    };
+    static Reading Output(Protocol state) => Codec.Read(state,
+        Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId, itemId = "shell", delta = "out" }));
+    static Reading Ask(Protocol state, bool escalation, string id = "rpc") => Codec.Read(state, Event("CommandExecutionRequestApprovalParams",
+        new { threadId, turnId, itemId = "shell", approvalId = "callback", startedAtMs = 1, command = "list",
+            additionalPermissions = escalation ? new { network = new { enabled = true } } : null }, id));
+
+    // CommandExecutionRequestApprovalResponse and FileChangeRequestApprovalResponse
+    static ActProposed Accepted(Reading read, object id, ActClass expected)
+    {
+        var act = Assert.IsType<ActProposed>(Assert.Single(read.Reports));
+        Assert.Equal(expected, act.Class);
+        var expectedLine = JsonSerializer.SerializeToElement(new { id, result = new { decision = "accept" } });
+        Assert.True(JsonElement.DeepEquals(expectedLine, JsonElement.Parse(Assert.Single(read.Lines))));
+        return act;
+    }
+
+    [Fact]
+    public void A_silent_command_is_proposed_at_completion_and_an_ordinary_disabled_sandbox_ask_is_a_run()
+    {
+        var command = Item(Begin(Open(null).State).State, Command("inProgress"), true);
+        Assert.Empty(command.Reports);
+        var done = Item(command.State, Command("completed"));
+        var run = Assert.IsType<ActProposed>(done.Reports.First());
+        Assert.Equal(ActClass.Run, run.Class);
+        Assert.Equal(run.Act, Assert.IsType<ActDone>(done.Reports.Last()).Act);
+        var asked = Ask(command.State, false);
+        var accepted = Accepted(asked, "rpc", ActClass.Run);
+        Assert.Empty(Output(asked.State).Reports);
+        Assert.Equal(new ActDone(accepted.Act, "out"), Assert.Single(Item(asked.State, Command("completed", "out")).Reports));
+        Accepted(Ask(command.State, true), "rpc", ActClass.Write);
+    }
+
+    [Fact]
+    public void Escalation_after_output_settles_two_distinct_acts_on_the_same_item()
+    {
+        var command = Item(Begin().State, Command("inProgress"), true);
+        var output = Output(command.State);
+        var run = Assert.IsType<ActProposed>(Assert.Single(output.Reports));
+        Assert.Equal(ActClass.Run, run.Class);
+        Assert.Empty(Output(output.State).Reports);
+        var asked = Ask(output.State, true);
+        var write = Accepted(asked, "rpc", ActClass.Write);
+        Assert.NotEqual(run.Act, write.Act);
+        var done = Item(asked.State, Command("completed", "out"));
+        Assert.Equal([run.Act, write.Act], done.Reports.Select(r => Assert.IsType<ActDone>(r).Act));
+    }
+
+    [Fact]
+    public void A_repeated_approval_callback_or_RPC_id_cannot_accept_the_same_command_twice()
+    {
+        var command = Item(Begin().State, Command("inProgress"), true);
+        var accepted = Ask(command.State, true);
+        Accepted(accepted, "rpc", ActClass.Write);
+        var again = Ask(accepted.State, true, "another");
+        Assert.IsType<Malformed>(Assert.Single(again.Reports));
+        var reused = Codec.Read(accepted.State, Event("CommandExecutionRequestApprovalParams",
+            new { threadId, turnId, itemId = "shell", approvalId = "other", startedAtMs = 2 }, "rpc"));
+        Assert.IsType<Malformed>(Assert.Single(reused.Reports));
+        Assert.DoesNotContain("accept", Assert.Single(reused.Lines));
+    }
+
+    [Fact]
+    public void Approval_refers_to_the_latest_patch_for_that_item()
+    {
+        var first = Item(Begin().State, new { type = "fileChange", id = "p", status = "inProgress", changes = Array.Empty<object>() }, true);
+        var changes = new[] { new { path = "new", kind = new { type = "add" }, diff = "more" } };
+        var updated = Codec.Read(first.State, Event("FileChangePatchUpdatedNotification", new { threadId, turnId, itemId = "p", changes }));
+        Assert.Empty(updated.Reports);
+        var request = Event("FileChangeRequestApprovalParams", new { threadId, turnId, itemId = "p", startedAtMs = 2 }, 6);
+        Assert.Equal(JsonSerializer.Serialize(changes), Accepted(Codec.Read(updated.State, request), 6, ActClass.Write).Input);
+    }
+
+    [Fact]
+    public void A_patch_waits_until_its_ask_and_accepts_only_once_without_a_rule()
+    {
+        object Patch(string status) => new { type = "fileChange", id = "patch", status,
+            changes = new[] { new { path = "note", kind = new { type = "add" }, diff = "text" } } };
+        var started = Item(Begin().State, Patch("inProgress"), true);
+        Assert.Empty(started.Reports);
+        var ask = Event("FileChangeRequestApprovalParams", new { threadId, turnId, itemId = "patch", startedAtMs = 2 }, 5);
+        var allowed = Codec.Read(started.State, ask);
+        var write = Accepted(allowed, 5, ActClass.Write);
+        Assert.Contains("note", write.Input);
+        var completed = Item(allowed.State, Patch("failed"));
+        Assert.Equal(write.Act, Assert.IsType<ActDone>(Assert.Single(completed.Reports)).Act);
+        var duplicate = Codec.Read(completed.State, ask);
+        Assert.IsType<Malformed>(Assert.Single(duplicate.Reports));
+        Assert.DoesNotContain("accept", Assert.Single(duplicate.Lines));
+    }
+
+    [Fact]
+    public void Other_seen_native_items_match_by_id_even_when_completions_cross()
+    {
+        var read = new { type = "imageView", id = "r", path = "pic" };
+        var fetch = new { type = "webSearch", id = "f", query = "docs" };
+        var first = Item(Begin().State, read, true);
+        var second = Item(first.State, fetch, true);
+        var fetched = Item(second.State, fetch);
+        var viewed = Item(fetched.State, read);
+        var reports = first.Reports.Concat(second.Reports).Concat(fetched.Reports).Concat(viewed.Reports).ToArray();
+        foreach (var act in reports.OfType<ActProposed>()) Assert.Contains(reports.OfType<ActDone>(), done => done.Act == act.Act);
+        Assert.Equal([ActClass.Read, ActClass.Fetch], reports.OfType<ActProposed>().Select(a => a.Class).Order());
+    }
+}

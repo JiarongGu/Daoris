@@ -1,0 +1,106 @@
+using Daoris.Runtime;
+using Xunit;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Codex.Tests;
+
+public sealed class UsageTests : Rows
+{
+    // ThreadTokenUsage / TokenUsageBreakdown
+    static object Counts(long input, long cached, long output, long? total = null) => new
+    {
+        inputTokens = input, cachedInputTokens = cached, outputTokens = output, reasoningOutputTokens = 0, totalTokens = total ?? input + output
+    };
+    static Reading Snapshot(Protocol state, object total, string turnId = Rows.turnId) => Codec.Read(state,
+        Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = Counts(8, 1, 2), modelContextWindow = 99 } }));
+
+    [Fact]
+    public void Replay_sets_the_baseline_and_only_the_final_delta_counts_for_each_turn()
+    {
+        var replay = Snapshot(Open().State, Counts(50, 20, 12), "earlier");
+        Assert.Empty(replay.Reports);
+        var first = Snapshot(Begin(replay.State).State, Counts(60, 23, 14));
+        Assert.Equal(new Fill(7, 10, 99), Assert.Single(first.Reports));
+        var last = Snapshot(first.State, Counts(80, 30, 20));
+        var ended = End(last.State);
+        Assert.Equal<Report>([new Usage(7, 20, 8), new TurnEnded(7, "yielded")], ended.Reports);
+        var again = Snapshot(Begin(ended.State, 8, "next").State, Counts(92, 31, 25), "next");
+        Assert.Equal(new Usage(8, 11, 5), End(again.State, id: "next").Reports.First());
+    }
+
+    [Theory]
+    [InlineData(45, 20, 30)]
+    [InlineData(60, 19, 15)]
+    [InlineData(60, 32, 16)]
+    [InlineData(60, 21, 10)]
+    [InlineData(60, 20, 15, 71L)]
+    public void Inconsistent_counters_cannot_be_charged(long input, long cache, long output, long? total = null)
+    {
+        var good = Snapshot(Begin().State, Counts(50, 20, 12));
+        var bad = Snapshot(good.State, Counts(input, cache, output, total));
+        Assert.Collection(End(bad.State).Reports, x => Assert.IsType<Malformed>(x), x => Assert.IsType<TurnEnded>(x));
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(95)]
+    public void A_bad_boundary_cannot_shift_tokens_onto_the_following_turn(int total)
+    {
+        var good = Snapshot(Begin().State, Counts(84, 12, 14));
+        var bad = Snapshot(good.State, Counts(80, 12, 15, total));
+        var ended = End(bad.State);
+        var next = Snapshot(Begin(ended.State, 8, "next").State, Counts(100, 15, 18), "next");
+        var recovered = End(next.State, id: "next");
+        Assert.Equal(new TurnEnded(8, "yielded"), Assert.Single(recovered.Reports));
+        var last = Snapshot(Begin(recovered.State, 9, "last").State, Counts(113, 18, 20), "last");
+        Assert.Equal(new Usage(9, 10, 2), End(last.State, id: "last").Reports.First());
+    }
+
+    [Fact]
+    public void Overflow_overwrites_totals_and_leaves_the_whole_turn_unknown()
+    {
+        var previous = Snapshot(Begin().State, Counts(50, 20, 12));
+        var overwritten = Snapshot(previous.State, Counts(0, 0, 0, 99));
+        Assert.Equal(new Fill(7, 10, 99), Assert.Single(overwritten.Reports));
+        var end = End(overwritten.State, "failed", Failure("contextWindowExceeded"));
+        Assert.Equal(new TurnEnded(7, "overflow"), Assert.Single(end.Reports));
+    }
+
+    // GetAccountRateLimitsResponse / RateLimitSnapshot / RateLimitWindow
+    static object Window(int usedPercent, int? resetsAt, int windowDurationMins) => new { usedPercent, resetsAt, windowDurationMins };
+    static DateTimeOffset At(int n) => DateTimeOffset.FromUnixTimeSeconds(n);
+
+    [Fact]
+    public void A_sparse_update_cannot_erase_another_exhausted_window_or_duplicate_the_mirrored_bucket()
+    {
+        var codex = new { primary = Window(100, 40, 300), secondary = Window(90, 20, 10080) };
+        var read = Reply(Open(), new { rateLimits = codex, rateLimitsByLimitId = new { codex } });
+        Assert.Equal(2, read.Reports.Length);
+        var sparse = Codec.Read(read.State, Event("AccountRateLimitsUpdatedNotification",
+            new { rateLimits = new { secondary = Window(100, 30, 10080) } }));
+        Assert.Single(sparse.Reports);
+        var ended = End(Begin(sparse.State).State, "failed", Failure("usageLimitExceeded"));
+        Assert.Equal(new LimitHit(Resets: At(40)), ended.Reports.First());
+    }
+
+    [Theory]
+    [InlineData(100, 20, 20)]
+    [InlineData(100, 5, 10)]
+    [InlineData(100, null, null)]
+    [InlineData(99, 40, 10)]
+    [InlineData(99, null, 10)]
+    public void One_limit_hit_uses_the_latest_reset_only_if_all_spent_windows_have_one(int percent, int? reset, int? expected)
+    {
+        var read = Reply(Open(), new { rateLimits = new { primary = Window(25, 30, 300) } });
+        var quota = Assert.IsType<Quota>(Assert.Single(read.Reports));
+        Assert.Equal(("allowed", At(30), 0.25), (quota.Status, quota.Resets, quota.Utilization));
+        var updated = Codec.Read(Begin(read.State).State, Event("AccountRateLimitsUpdatedNotification",
+            new { rateLimits = new { primary = Window(100, 10, 300), secondary = Window(percent, reset, 10080) } }));
+        Assert.Equal(2, updated.Reports.OfType<Quota>().Select(q => q.Window).Distinct().Count());
+        var error = Failure("usageLimitExceeded");
+        var failed = Codec.Read(updated.State, Event("ErrorNotification", new { threadId, turnId, error, willRetry = false }));
+        var end = End(failed.State, "failed", error);
+        Assert.Equal<Report>([new LimitHit(Resets: expected is int n ? At(n) : null), new TurnEnded(7, "limited")],
+            failed.Reports.Concat(end.Reports));
+    }
+}

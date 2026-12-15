@@ -1,0 +1,89 @@
+using System.Text.Json;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Codex;
+
+public sealed partial class Codec
+{
+    static Counts ReadCounts(JsonElement data) => new(data.GetProperty("inputTokens").GetInt64(), data.GetProperty("cachedInputTokens").GetInt64(),
+        data.GetProperty("outputTokens").GetInt64(), data.GetProperty("reasoningOutputTokens").GetInt64(), data.GetProperty("totalTokens").GetInt64());
+
+    static bool Consistent(Counts c) => c.Cached >= 0 && c.Cached <= c.Input && c.Reasoning >= 0 && c.Reasoning <= c.Output
+        && c.Total >= 0 && c.Total - c.Input == c.Output;
+
+    static bool Advances(Counts prior, Counts next) => Consistent(next) && next.Input >= prior.Input && next.Output >= prior.Output
+        && next.Cached >= prior.Cached && next.Cached - prior.Cached <= next.Input - prior.Input
+        && next.Reasoning >= prior.Reasoning && next.Reasoning - prior.Reasoning <= next.Output - prior.Output;
+
+    void Snapshot(JsonElement usage, string line)
+    {
+        var total = ReadCounts(usage.GetProperty("total"));
+        if (state.First)
+        {
+            if (!Consistent(total)) throw new JsonException();
+            state = state with { Total = total };
+            return;
+        }
+        var last = ReadCounts(usage.GetProperty("last"));
+        if (usage.Has("modelContextWindow"))
+        {
+            var window = usage.GetProperty("modelContextWindow").GetInt32();
+            if (window <= 0 || last.Total < 0) throw new JsonException();
+            reports.Add(new Fill(Current.Number, last.Total, window));
+        }
+        // Overflow can overwrite even an earlier good snapshot. Only the end tells us whether to charge or diagnose.
+        var valid = Consistent(last) && ((Current.Latest ?? state.Total) is { } prior ? Advances(prior, total) : Consistent(total));
+        Current = Current with { Latest = total, BadCounts = Current.BadCounts ?? (valid ? null : line) };
+    }
+
+    void Account(bool overflow)
+    {
+        if (Current.Latest is not { } total) return;
+        if (!overflow)
+        {
+            if (Current.BadCounts is { } raw) reports.Add(new Malformed(raw));
+            else if (state.Total is { } prior)
+                reports.Add(new Usage(Current.Number, total.Input - prior.Input - (total.Cached - prior.Cached), total.Output - prior.Output));
+        }
+        state = state with { Total = Current.BadCounts == null ? total : null };
+    }
+
+    void Quotas(JsonElement p)
+    {
+        var buckets = p.Field("rateLimitsByLimitId");
+        if (buckets.ValueKind == JsonValueKind.Object && buckets.GetPropertyCount() > 0)
+        {
+            // rateLimits mirrors one of these buckets.
+            foreach (var bucket in buckets.EnumerateObject()) Bucket(bucket.Value, bucket.Name);
+        }
+        else
+        {
+            var snapshot = p.GetProperty("rateLimits");
+            Bucket(snapshot, snapshot.Optional("limitId") ?? "codex");
+        }
+    }
+
+    void Bucket(JsonElement snapshot, string id)
+    {
+        foreach (var name in new[] { "primary", "secondary" })
+        {
+            if (!snapshot.Has(name)) continue;
+            var window = snapshot.GetProperty(name);
+            var percent = window.GetProperty("usedPercent").GetInt32();
+            if (percent < 0) throw new JsonException();
+            var duration = window.Has("windowDurationMins") ? $"{window.GetProperty("windowDurationMins").GetInt64()}m" : name;
+            var quota = new Quota(percent >= 100 ? "rejected" : "allowed",
+                window.Has("resetsAt") ? DateTimeOffset.FromUnixTimeSeconds(window.GetProperty("resetsAt").GetInt64()) : null,
+                Utilization: percent / 100d, Window: $"{id}/{duration}");
+            // Rolling updates are sparse. A missing secondary tells us nothing about its recovery.
+            state = state with { Limits = state.Limits.SetItem((id, name), quota) };
+            reports.Add(quota);
+        }
+    }
+
+    DateTimeOffset? Reset()
+    {
+        var spent = state.Limits.Values.Where(q => q.Status == "rejected").ToArray();
+        return spent.Any(q => q.Resets is null) ? null : spent.Max(q => q.Resets);
+    }
+}

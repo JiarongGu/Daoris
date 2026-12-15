@@ -1,0 +1,170 @@
+using System.Text.Json;
+using Daoris.Runtime;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Codex;
+
+public sealed partial class Codec
+{
+    void Receive(string method, JsonElement p, string line)
+    {
+        if (p.Optional("threadId") is { } thread && thread != state.Thread) throw new Broken("foreign thread");
+        if (p.Has("turnId") && !(method == "thread/tokenUsage/updated" && state.First && state.Turn == null))
+        {
+            if (!Current.Accepted) throw new Broken("event before turn/start reply");
+            Bind(p.Name("turnId"));
+        }
+        if (request is { } rpc)
+        {
+            Request(method, p, rpc);
+            return;
+        }
+        switch (method)
+        {
+            case "thread/started":
+                var id = p.GetProperty("thread").Name("id");
+                if (state.Thread != id && (state.Stage != Stage.Thread || state.Thread != null)) throw new Broken("foreign thread");
+                state = state with { Thread = id };
+                break;
+            case "mcpServer/startupStatus/updated" or "hook/started" or "hook/completed":
+                throw new Broken("unexpected MCP server or hook");
+            case "thread/settings/updated":
+                Policy(p.GetProperty("threadSettings"), "sandboxPolicy");
+                break;
+            case "turn/started" or "turn/completed":
+                p.Name("threadId");
+                var turn = p.GetProperty("turn");
+                if (method == "turn/completed" && !Current.Accepted) throw new Broken("end before turn/start reply");
+                Bind(turn.Name("id"));
+                if (method == "turn/completed") End(turn);
+                break;
+            case "account/rateLimits/updated": Quotas(p); break;
+            case "serverRequest/resolved":
+                p.Name("threadId");
+                Resolved(p.GetProperty("requestId").RpcId());
+                break;
+            case "thread/status/changed" or "thread/name/updated" or "thread/readState/changed" or "thread/section/changed"
+                or "account/updated" or "skills/changed" or "warning" or "deprecationNotice" or "app/list/updated": break;
+            default:
+                p.Name("threadId");
+                p.Name("turnId");
+                switch (method)
+                {
+                    case "thread/tokenUsage/updated": Snapshot(p.GetProperty("tokenUsage"), line); break;
+                    case "item/started" or "item/completed": Item(p.GetProperty("item"), method == "item/started"); break;
+                    case "item/agentMessage/delta":
+                        Identify(p.Name("itemId"), "agentMessage");
+                        reports.Add(new Partial(Current.Number, p.Text("delta")));
+                        break;
+                    case "item/commandExecution/outputDelta": Output(p); break;
+                    case "item/fileChange/patchUpdated":
+                        var patch = p.Name("itemId");
+                        Identify(patch, "fileChange");
+                        Save(patch, Current.Items[patch] with { Input = p.GetProperty("changes").GetRawText() });
+                        break;
+                    case "thread/compacted": Compacted(); break;
+                    case "model/rerouted":
+                        Current = Current with { Model = p.Name("toModel") };
+                        if (Current.Confirmed) Evidence();
+                        break;
+                    case "error":
+                        if (!p.GetProperty("willRetry").GetBoolean() && Current.Failure == null)
+                            Current = Current with { Failure = Failure(p.GetProperty("error")) };
+                        break;
+                    case "item/reasoning/summaryTextDelta" or "item/reasoning/summaryPartAdded" or "item/reasoning/textDelta"
+                        or "item/plan/delta" or "item/fileChange/outputDelta"
+                        or "item/commandExecution/terminalInteraction" or "turn/diff/updated" or "turn/plan/updated": break;
+                    default: throw new JsonException();
+                }
+                break;
+        }
+    }
+
+    static void Policy(JsonElement reply, string key)
+    {
+        var sandbox = reply.GetProperty(key);
+        if (sandbox.Name("type") != "readOnly" || sandbox.Flag("networkAccess") || reply.Name("approvalsReviewer") != "user"
+            || !JsonElement.DeepEquals(Launch.Policy, reply.GetProperty("approvalPolicy")))
+            throw new Broken("unexpected thread policy");
+    }
+
+    void Evidence() => reports.Add(new Ran(Current.Number, "codex", null, Current.Model, state.Effort));
+
+    void Compacted()
+    {
+        if (!Current.Compacted) reports.Add(new ProviderCompacted());
+        Current = Current with { Compacted = true };
+    }
+
+    void Identify(string id, string type)
+    {
+        if (Current.Completed.Contains(id) || Current.Kinds.TryGetValue(id, out var seen) && seen != type) throw new JsonException();
+        Current = Current with { Kinds = Current.Kinds.SetItem(id, type) };
+    }
+
+    void Item(JsonElement item, bool start)
+    {
+        var id = item.Name("id");
+        var type = item.Name("type");
+        Identify(id, type);
+        if (!start) Current = Current with { Completed = Current.Completed.Add(id) };
+        switch (type)
+        {
+            case "userMessage":
+                if (item.Name("clientId") != Current.ClientId) throw new JsonException();
+                if (!Current.Confirmed) Evidence();
+                Current = Current with { Confirmed = true };
+                break;
+            case "agentMessage":
+                if (!start) reports.Add(new Text(Current.Number, item.Text("text")));
+                break;
+            case "reasoning":
+                if (start) break;
+                var content = item.Field("content");
+                var parts = content.ValueKind == JsonValueKind.Array && content.GetArrayLength() > 0 ? content : item.Field("summary");
+                if (parts.ValueKind != JsonValueKind.Undefined && parts.GetArrayLength() > 0)
+                    reports.Add(new Thought(Current.Number, string.Join('\n', parts.EnumerateArray().Select(x => x.GetString() ?? throw new JsonException()))));
+                break;
+            case "contextCompaction": if (!start) Compacted(); break;
+            case "hookPrompt" or "mcpToolCall": throw new Broken("unexpected hook or MCP tool");
+            case "dynamicToolCall" or "functionCallOutput" or "plan": break;
+            default: NativeItem(item, type, id, start); break;
+        }
+    }
+
+    TurnEnded Failure(JsonElement error)
+    {
+        var info = error.Field("codexErrorInfo");
+        var code = info.ValueKind switch
+        {
+            JsonValueKind.String => info.GetString(),
+            JsonValueKind.Object => info.EnumerateObject().Single().Name,
+            _ => null
+        };
+        var n = Current.Number;
+        switch (code)
+        {
+            case "usageLimitExceeded" or "apiKeySpendLimitExceeded" or "projectSpendLimitExceeded" or "organizationSpendLimitExceeded":
+                reports.Add(new LimitHit(Resets: Reset()));
+                return new(n, "limited");
+            case "contextWindowExceeded": return new(n, "overflow");
+            default: return TurnEnded.ProviderFailure(n, code ?? error.Text("message"));
+        }
+    }
+
+    void End(JsonElement turn)
+    {
+        var end = Current.Failure ?? (turn.Name("status") switch
+        {
+            "completed" => new TurnEnded(Current.Number, "yielded"),
+            "interrupted" => new TurnEnded(Current.Number, "interrupted"),
+            "failed" when turn.Has("error") => Failure(turn.GetProperty("error")),
+            "failed" => TurnEnded.ProviderFailure(Current.Number, "failed"),
+            _ => throw new JsonException()
+        });
+        Flush();
+        Account(end.Reason == "overflow");
+        reports.Add(end);
+        state = state with { Turn = null };
+    }
+}
