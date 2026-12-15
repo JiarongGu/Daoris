@@ -369,20 +369,27 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task Two_interrupts_answered_in_time_keep_the_same_run()
+    public async Task Timely_interrupts_keep_the_run_and_only_unfinished_text_becomes_partial()
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnRan, id));
+        foreach (var part in Scripted.Parts) driver.Current.Report(new Report.Partial(1, part));
         await rig.Call(Say, id, "go on");
         var answer = await rig.Call(Interrupt, id);
         Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
         await rig.Ran(id, 2);
 
+        driver.Current.Report(new Report.Partial(2, "draft"));
+        driver.Current.Text("finished");
         Assert.Equal(CarriedOut, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
         Assert.Single(driver.Starts);
-        Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+        var record = rig.Record();
+        Assert.DoesNotContain(record, Rig.Written(RunClosed, id).Invoke);
+        var partial = Assert.Single(record, m => m.Message.Kind == Entered && SessionFact.Read(m.Message) is SessionFact.Entered { Entry.Kind: Entry.Partial });
+        Assert.True(partial.Seq < record.First(Rig.Written(TurnEnded, id)).Seq);
+        Assert.Equal(Scripted.Said, ((SessionFact.Entered)SessionFact.Read(partial.Message)).Entry.Text);
     }
 
     [Theory]

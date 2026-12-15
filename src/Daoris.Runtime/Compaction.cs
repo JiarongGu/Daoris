@@ -120,9 +120,7 @@ public static partial class Machine
         var withdrawn = input is Input.Withdrawn;
         end = MarkInterrupt(end, held, withdrawn);
         var change = budget!.Finish(s, s.Runs[^1], end);
-        var partial = Partial(s);
-        var atEnd = partial is null ? s : Session.Fold(s, partial);
-        SessionFact[] facts = [.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(atEnd, end), change];
+        SessionFact[] facts = [.. TurnEnd(s, end), change];
         if (s.Parent is not null)
         {
             var after = facts.Aggregate(s, (at, fact) => Session.Fold(at, fact));

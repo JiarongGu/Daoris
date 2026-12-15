@@ -161,40 +161,47 @@ public static partial class Machine
     {
         if (!s.Turning || end.Turn != s.Turn) return Nothing;
         end = MarkInterrupt(end, held, held is null && s.TakenQuestion is not null);
-        var partial = Partial(s);
-        if (partial is not null) s = Session.Fold(s, partial);
-        return new([.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(s, end)], [new Do.Close()]);
+        return new(TurnEnd(s, end), [new Do.Close()]);
+    }
+
+    // Keep unfinished text before the end clears it. Any cut-off notes follow
+    // the partial in entry number as well as in record order.
+    static ImmutableArray<SessionFact> TurnEnd(Session s, SessionFact.TurnEnded end)
+    {
+        if ((end.Reason == "interrupted" || s.Summarising) && Partial(s) is { } part)
+            return [part, end, .. Cuts(Session.Fold(s, part), end)];
+        return [end, .. Cuts(s, end)];
     }
 
     /// <summary>Project the fact before deciding what follows in the same unit.</summary>
     static Step Then(Session s, Verb? held, SessionFact fact, bool attached = false, WindowBudget? budget = null, Input.LimitDecided? decision = null)
     {
-        var after = Session.Fold(s, fact);
-        var cuts = fact is SessionFact.TurnEnded ended ? Cuts(s, ended).ToArray() : [];
-        foreach (var cut in cuts) after = Session.Fold(after, cut);
+        var facts = fact is SessionFact.TurnEnded ended ? TurnEnd(s, ended) : [fact];
+        var after = s;
+        foreach (var next in facts) after = Session.Fold(after, next);
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
             (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after) is { } close =>
-                HandedBack(after, held, [fact, .. cuts], close),
-            (Stopped or Stopping, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close()]),
-            (_, SessionFact.TurnEnded { Reason: "limited" }) => AtLimit(after, [fact, .. cuts], answering, decision?.Choice, decision?.Steps ?? default),
-            (Stopped or Stopping, SessionFact.ActIntended { Caught: Catch.Seen, Door: null } i) when s.InTurn(i.Act) => new([fact], []),
+                HandedBack(after, held, [.. facts], close),
+            (Stopped or Stopping, SessionFact.TurnEnded) => new(facts, [new Do.Close()]),
+            (_, SessionFact.TurnEnded { Reason: "limited" }) => AtLimit(after, [.. facts], answering, decision?.Choice, decision?.Steps ?? default),
+            (Stopped or Stopping, SessionFact.ActIntended { Caught: Catch.Seen, Door: null } i) when s.InTurn(i.Act) => new(facts, []),
             (_, SessionFact.ActIntended i) when s.Inactive || !s.InTurn(i.Act) => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i, 0)] : []),
-            (Stopped or Done or Failed, SessionFact.ActEnded) when !s.Resident => new([fact], [.. Release(after, held)]),
-            (Stopped or Stopping, _) => new([fact], []),
-            (WaitingOnPerson, SessionFact.Answered or SessionFact.ActEnded) when s.Limits.Wait is not null => new([fact], []),
+            (Stopped or Done or Failed, SessionFact.ActEnded) when !s.Resident => new(facts, [.. Release(after, held)]),
+            (Stopped or Stopping, _) => new(facts, []),
+            (WaitingOnPerson, SessionFact.Answered or SessionFact.ActEnded) when s.Limits.Wait is not null => new(facts, []),
             (WaitingOnPerson, SessionFact.Entered { Entry.Kind: Entry.Message } or SessionFact.Answered or SessionFact.ActEnded) when s.Resident || attached && s.Idle =>
-                new([fact], [new Do.Notify(), .. Answered(held is Verb.Say)]),
-            (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new([fact], [new Do.Answer()]),
+                new(facts, [new Do.Notify(), .. Answered(held is Verb.Say)]),
+            (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new(facts, [new Do.Answer()]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident => DoorOpen(s)
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
-                : new([fact], [new Do.Answer(), Prepare(s)]),
+                : new(facts, [new Do.Answer(), Prepare(s)]),
             (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Deferred) =>
-                Between(after, [fact, .. cuts], answering, budget),
-            (_, SessionFact.Entered { Turn: { } turn } e) => new([fact], [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
-            _ => new([fact], [.. Answered(held is Verb.Say)]),
+                Between(after, [.. facts], answering, budget),
+            (_, SessionFact.Entered { Turn: { } turn } e) => new(facts, [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
+            _ => new(facts, [.. Answered(held is Verb.Say)]),
         };
     }
 

@@ -62,6 +62,10 @@ Delivery changes an input to *taken*. A returned offer reads *queued* again and 
 turn it was offered to. An input dropped before delivery loses its queue mark. Later
 compaction leaves those receipts intact.
 
+On interruption the runtime commits any unfinished fragments as one `partial` entry before
+`turn.ended`, even when the driver responds in time. The same entry replaces the stream
+live and on replay. A completed text has already cleared its fragments.
+
 `Open(place, tail)` returns shell, list and current page together. The tail defaults to 50
 transcript rows. *Earlier* gives the omitted count and a new open can request a longer tail.
 The same lock orders opens, watch rows and paints. After opening, await `Changed` with the
