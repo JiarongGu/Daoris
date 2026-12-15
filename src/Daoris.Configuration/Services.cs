@@ -12,8 +12,9 @@ public static class Services
     public static Charter Charter { get; } = Of([Hal, Config, Runtime, Window]);
 
     static Charter Of(string[] services) => new([.. services.Select(name => Attrs.None.With(Attr, name))], [
-        .. services.Select(name => new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Attr}", Op.Eq, Value.Of(name))]))),
-        new(0, Effect.Deny, new(Kinds.ConsumerAttrs, [new($"consumer.{Attr}", Op.Ne, Value.Of(Config))])),
+        .. services.Select(name => new Condition(0, Effect.Allow, new Match("*",
+            [new("consumer.charter", Op.Eq, Value.Of("true")), new($"consumer.{Attr}", Op.Eq, Value.Of(name))]))),
+        .. NotService("consumer", Config).Select(test => new Condition(0, Effect.Deny, new(Kinds.ConsumerAttrs, [test]))),
         .. NotService("consumer", Runtime).Select(test => new Condition(0, Effect.Deny,
             new(ConfigurationService.Prepare, [new("msg.reuse", Op.Exists), test]))),
         .. Continuation(Effect.Deny, new("consumer.session", Op.Missing), new("msg.previous.session", Op.Missing),
@@ -24,7 +25,10 @@ public static class Services
         ]).Select(test => new Condition(0, Effect.Deny, new(Kinds.WithdrawFor, [test]))),
     ]);
 
-    static Test[] NotService(string who, string service) => [new($"{who}.{Attr}", Op.Missing), new($"{who}.{Attr}", Op.Ne, Value.Of(service))];
+    static Test[] NotService(string who, string service) => [
+        new($"{who}.charter", Op.Missing), new($"{who}.charter", Op.Ne, Value.Of("true")),
+        new($"{who}.{Attr}", Op.Missing), new($"{who}.{Attr}", Op.Ne, Value.Of(service)),
+    ];
 
     internal static IEnumerable<Condition> Continuation(Effect effect, params Test[] tests)
     {

@@ -24,8 +24,11 @@ sealed class Rig : IAsyncDisposable
     readonly List<Task> runs = [];
     HashSet<string?> started = [];
 
-    Rig(MemoryFiles files)
+    readonly bool ownsStore;
+
+    Rig(MemoryFiles files, Held? store)
     {
+        (Store, ownsStore) = (store ?? new Held(), store is null);
         (Files, Platform) = (files, new Platform(files));
         Kernel = Microkernel.Open(Store, Clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         (Hal, Config, Runtime, Window) = (Kernel.Attach(Kernel.Members[0]), Kernel.Attach(Kernel.Members[1]), Kernel.Attach(Kernel.Members[2]),
@@ -33,7 +36,7 @@ sealed class Rig : IAsyncDisposable
     }
 
     public FakeClock Clock { get; } = new();
-    public Held Store { get; } = new();
+    public Held Store { get; }
     public MemoryFiles Files { get; }
 
     /// <summary>The files as the Hal service reaches them.</summary>
@@ -47,9 +50,9 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; private set; }
 
     /// <summary>The runtime watches what configuration tells while it runs. The window takes asks unless left out.</summary>
-    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null)
+    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null)
     {
-        var rig = new Rig(files ?? new MemoryFiles());
+        var rig = new Rig(files ?? new MemoryFiles(), store);
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock)).RunAsync());
         rig.started = [.. rig.Set()];
@@ -182,7 +185,7 @@ sealed class Rig : IAsyncDisposable
         await Hal.DisposeAsync();
         await Task.WhenAll(runs).WaitAsync(Patience.Token);
         await Kernel.DisposeAsync();
-        Store.Dispose();
+        if (ownsStore) Store.Dispose();
     }
 
     /// <summary>The record, holding the first commit the one hold picks until the test lets it go, as a slow disk would (what is asked meanwhile is stepped

@@ -274,9 +274,10 @@ public static partial class Core
 
     static Attrs Previous(State s, long id)
     {
+        var previous = s.Consumers[id];
         var attrs = Attrs.None;
-        foreach (var (key, value) in s.Consumers[id].Attrs.All) attrs = attrs.With($"previous.{key}", value);
-        return attrs;
+        foreach (var (key, value) in previous.Attrs.All) attrs = attrs.With($"previous.{key}", value);
+        return attrs.With("previous.charter", previous.Charter);
     }
 
     static Sent Remember(State s, Stored st, Sent sent)

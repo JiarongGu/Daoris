@@ -17,7 +17,7 @@ public enum Effect { Allow, Ask, Deny }
 /// plain facts).</summary>
 public enum Op { Eq, Ne, In, Has, Glob, Lt, Le, Gt, Ge, Exists, Missing }
 
-/// <summary>One test: a path (`consumer.id`, `consumer.&lt;attr&gt;`, `msg.kind`, `msg.about`, `msg.subject`, `msg.sender` (who sent it, at every level),
+/// <summary>One test: a path (`consumer.id`, `consumer.charter`, `consumer.&lt;attr&gt;`, `msg.kind`, `msg.about`, `msg.subject`, `msg.sender` (who sent it, at every level),
 /// `msg.&lt;attr&gt;`, `now`), an operator and the other side: a literal, or another path read at the same level.</summary>
 public sealed record Test(string Path, Op Op, Value? Literal = null, string? Other = null);
 
@@ -182,6 +182,7 @@ public static class Gate
     static Value? Read(string path, Request r, Consumer p) => path switch
     {
         "consumer.id" => Value.Of(p.Id),
+        "consumer.charter" => Value.Of(p.Charter),
         "msg.kind" => Value.Of(r.Kind),
         "msg.about" => r.About is { } about ? Value.Of(about) : null,
         "msg.subject" => Value.Of(r.Subject),

@@ -5,7 +5,11 @@ namespace Daoris.Kernel;
 /// <summary>One reader on the bus, and the one that appends through it (D26): an id the kernel issues from a durable counter, never chosen and never
 /// reused, a parent (the consumer that opened it; none for the charter's), and attributes the rules compare (what they mean is their setter's). It lives one
 /// run: each open ends every consumer of the last.</summary>
-public sealed record Consumer(long Id, long? Parent, Attrs Attrs, DateTimeOffset Started, DateTimeOffset? Ended = null);
+public sealed record Consumer(long Id, long? Parent, Attrs Attrs, DateTimeOffset Started, DateTimeOffset? Ended = null)
+{
+    // Only Open makes a consumer without a parent. This fact also survives the end of a run.
+    internal string Charter => Parent is null ? "true" : "false";
+}
 
 /// <summary>What the open hands the kernel (design 53, as seL4 hands its first task the initial capabilities): its members by their attributes, one consumer
 /// made for each at every open, their ids in this order; and its rules (firm: no rule change reaches them, and what they allow at a level no stored rule

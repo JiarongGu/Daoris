@@ -139,15 +139,48 @@ public sealed class SessionTests
         var runtime = rig.Store.Load().Consumers.Single(c => c.Id == rig.Runtime.Consumer);
         Assert.Equal(Judged.Denied, Decide("s", runtime));
         Judged Claim(Consumer who, string service) =>
-            Gate.Decide(new([who], kind, "work", Attrs.None.With("previous.service", service), rig.Clock.Now), rules).Judged;
+            Gate.Decide(new([who], kind, "work", Attrs.None.With("previous.service", service).With("previous.charter", "true"), rig.Clock.Now), rules).Judged;
         Assert.Equal(kind == Kinds.TakeResume ? Judged.Allowed : Judged.Denied, Claim(runtime, Services.Runtime));
         Assert.Equal(Judged.Denied, Claim(runtime, Services.Config));
+        Assert.Equal(Judged.Denied, Claim(runtime, Services.Window));
         Assert.Equal(Judged.Denied, Claim(session, Services.Runtime));
         var window = rig.Store.Load().Consumers.Single(c => c.Id == rig.Window.Consumer);
         Assert.Equal(kind == Kinds.RequestRehome ? Judged.Allowed : Judged.Denied, Claim(window, Services.Window));
         Assert.Equal(Judged.Denied, Claim(window, Services.Runtime));
         Assert.Equal(Judged.Denied, Claim(session, Services.Window));
         Assert.Equal(Judged.Denied, Decide("s", window));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_the_chartered_window_can_reclaim_a_previous_chartered_windows_request(bool previousChild)
+    {
+        using var store = new Rig.Held();
+        static async Task<Handle> Child(Rig rig)
+        {
+            await rig.Served(Prepare, Builder);
+            await using var session = rig.Kernel.Attach(Assert.Single(rig.Opened()).Id);
+            var attrs = Attrs.None.With("kind", "helper").With("service", "window").With("charter", "true");
+            return rig.Kernel.Attach((await session.SendAdmittedAsync(OpenConsumer("child", attrs))).Made!.Value);
+        }
+
+        Message request;
+        await using (var before = await Rig.Open(store: store))
+        {
+            await using var child = await Child(before);
+            await before.Runtime.DeclareAndJoinAsync("work", ["work@1"], 1, TimeSpan.FromMinutes(1));
+            request = new Message("work@1", "work") { Request = true, Deadline = before.Clock.Now.AddHours(1), Key = "window" };
+            await (previousChild ? child : before.Window).SendAdmittedAsync(request);
+        }
+
+        await using var after = await Rig.Open(store: store);
+        await using var impostor = await Child(after);
+        Assert.Equal(Verdict.Denied, (await after.Runtime.SendAsync(request)).Verdict);
+        Assert.Equal(Verdict.Denied, (await (previousChild ? after.Window : impostor).SendAsync(request)).Verdict);
+        if (previousChild) return;
+        await after.Window.SendAdmittedAsync(request);
+        Assert.Equal(after.Window.Consumer, store.Load().Requests.Single(r => r.Seq == store.Find("window")!.Seq).Maker);
     }
 
     [Fact]
