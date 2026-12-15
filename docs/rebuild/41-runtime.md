@@ -219,7 +219,8 @@ limit fails the session for size.
 restriction and coverage of each act class. A decided class waits for permission or a door
 result. A seen class reports without waiting. Unnamed classes are unseen. Doors are always
 decided. Restricted runs require a driver able to disable provider tools. Full runs leave
-them on. The driver disables automatic compaction and leaves retries and restarts to the runtime.
+them on. The driver suppresses automatic compaction where possible. When the provider compacts,
+the driver reports `ProviderCompacted` and the runtime retires the mark. The runtime owns retries and restarts.
 
 `Open` receives `RunStart` with cast, harness, folder, environment, seed, mark and offered
 doors. `RunDoor.cs` extracts `result` for hand-back, the argument object for questions and

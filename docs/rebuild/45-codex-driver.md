@@ -1,0 +1,145 @@
+# 45: the second driver, Codex over app-server (D17, D28)
+
+Layer 4 adds Codex to the [driver interface](41-runtime.md#the-driver-interface). Two designers
+of different families worked from one purpose brief and agreed on this design. The test of
+the move from Claude is whether a role can still hold a write.
+
+## Its parts
+
+Use [Claude's split](42-claude-driver.md#its-parts). A pure codec reads and writes JSON-RPC
+lines. A launch description gives Hal the program, arguments, folder and environment. One run
+joins them over stdio and keeps the thread, turn and outstanding requests.
+
+Launch one app-server per run. Sharing a process between runs can wait. The gate judges a
+launch for one consumer, the account chooses the home and Hal stops a whole tree.
+Take Orca's [handshake](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/app-server/codex-app-server-handshake.ts)
+and [handling of blocking requests](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/structured/prompts/codex-server-request-disposition.ts).
+Leave its prompt UI and guesses from error text out. The wire names here come from the
+toolchain's Codex CLI 0.177.4, `codex app-server generate-json-schema --experimental --out <folder>`.
+
+## The launch
+
+Run `codex app-server --strict-config` so a mistyped override fails. Use the cast's
+`CODEX_HOME`, a dedicated account home without behavioural configuration. Set
+`project_doc_max_bytes=0` and explicitly disable hooks (including approval hooks), memories,
+plugins, apps, goals, native delegation and history. Disable native `request_user_input` and
+reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
+
+1. Send `initialize` with `clientInfo` and `capabilities.experimentalApi: true`. After the
+   reply notify `initialized`.
+2. Check `config/read` with `includeLayers: true`. Check effective exec-policy rules separately.
+   The reply omits `rules/*.rules`.
+3. Send `thread/start` or `thread/resume`. Check the effective policy, the thread's
+   `instructionSources` and MCP startup. Refuse a home whose behaviour Daoris cannot control.
+   Never rewrite the provider's files. Report `Ready` only after the thread reply and these
+   checks, with the effective Windows sandbox level.
+
+## When an act is proposed
+
+[D31](../decisions/D31.md) gives the reason for these settings on both thread requests.
+
+```json
+{
+  "sandbox": "read-only",
+  "approvalsReviewer": "user",
+  "approvalPolicy": {
+    "granular": {
+      "sandbox_approval": true,
+      "rules": true,
+      "request_permissions": false,
+      "mcp_elicitations": false,
+      "skill_approval": false
+    }
+  }
+}
+```
+
+`item/started` precedes an approval. Keep the item until the first observation below
+settles the class. This settles the late proposal left open in [note 42](42-claude-driver.md).
+
+| Act | When to send `ActProposed` | What waits |
+|---|---|---|
+| `apply_patch` | `item/fileChange/requestApproval` as `write` | A patch always asks under read-only and waits for `Decide` |
+| Command escalating out of the sandbox | `item/commandExecution/requestApproval` as `write` | The escalation waits for `Decide` |
+| Command inside the sandbox | First `item/commandExecution/outputDelta` or, if silent, completion as `run` | Seen, even when proposal and completion arrive together |
+
+Track the JSON-RPC request and `approvalId` separately from `itemId`. Several callbacks can
+share a command item. Answer each decision with plain `accept` or `decline` only. Never grant
+reusable permission or accept an exec-policy amendment that writes an allow rule.
+A decline carries no reason. The card says the agent is not told until a capture proves the
+agent receives the reason in a following `turn/steer`.
+
+The initial card calls only `door` decided. All other classes are seen. While `write` is
+seen, exercise the hold through the capture hook as for Claude. Promote it only on evidence
+from a person-started Windows capture that **both** paths wait for the answer on allow and
+refusal and that each refusal leaves its target alone.
+
+### Doors
+
+Offer one `type: function` in `thread/start.dynamicTools` per `RunStart` door. Keep a reversible
+table of wire names. The server request `item/tool/call` names the thread, `turnId`, `callId`,
+`tool` and `arguments`. Resolve the door and propose `ActProposed(Door)`. Hold the request for
+`Result` and reply with `{success, contentItems: [{type: inputText, text}]}`. Retire outstanding
+requests on `serverRequest/resolved`.
+
+## Reading the stream
+
+Bind the turn id from `turn/start` to the runtime's turn number. `turn/started` proves only
+local acceptance. A `userMessage` item whose `clientId` matches our `clientUserMessageId`
+establishes `Ran`. Take the model from the thread reply and refine it on `model/rerouted`.
+
+| Observation | Report |
+|---|---|
+| `item/agentMessage/delta` | `Partial` |
+| `item/completed` for `agentMessage` or `reasoning` | `Text` or `Thought` respectively |
+| `turn/completed` | `TurnEnded` for that turn. Map `completed` to `yielded`, `interrupted` to `interrupted` and `contextWindowExceeded` to `overflow`. Apply the limit rule below. Any other failure gives `providerFailed` naming the error. |
+
+An `error` with `willRetry: true` ends nothing. Never replay the item summaries embedded in
+`turn/completed` as new observations. Unknown methods, unknown items and contradictory ids
+give `Malformed`. A foreign thread or an unsolicited turn breaks the launch.
+Return `SayNotTaken` for `Say` until mid-turn delivery is built.
+
+## The window and its mark
+
+Seed in plain text with the first input [as Claude does](42-claude-driver.md#the-window-and-its-mark),
+with `Ready.Seeded = false`. The mark pairs the thread id with a fingerprint of the offered
+doors and launch settings. A change opens cold because resume has no tools field. Otherwise
+send `thread/resume` with `threadId` and the matching settings. A resume error, including a
+missing rollout, or end of stream during resume means end what was launched and then throw
+`MarkRefusedException`.
+
+CLI 0.177.4 caps the automatic compaction threshold at 90% of the window and cannot disable
+it. A completed `contextCompaction` gives `ProviderCompacted`, retiring the mark. Accept the
+deprecated `thread/compacted` for the same event and count it only once.
+
+## Usage and limits
+
+On `thread/tokenUsage/updated`, `tokenUsage.total` is cumulative. Subtract the total before
+this turn, using the replayed snapshot as the baseline on resume. Report the input delta
+less the cached input delta, and the output delta. Overflow overwrites the total, leaving
+that turn's usage unknown. Pair `last.totalTokens` with `modelContextWindow` for `Fill`.
+
+Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`
+per window. A `codexErrorInfo` of `usageLimitExceeded`, `apiKeySpendLimitExceeded`,
+`projectSpendLimitExceeded` or `organizationSpendLimitExceeded` gives one `LimitHit` and
+a `limited` end. Use the latest reset among exhausted windows only when every exhausted
+window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and
+`serverOverloaded` are `providerFailed`.
+
+## Slices and proof
+
+1. Write this note and correct the shared contract for parallel acts, turn identity and
+   refusal after launch.
+2. Share stream lifetime and the capture tool's `Machine`, recording, scrub and findings
+   across providers. Replay Claude's tapes unchanged.
+3. Build the codec and launch from schema rows for opening, text, usage, turn ends, limits,
+   malformed input and death. Start with the initial card above.
+4. Exercise the run through fake processes, including doors, interrupt, close and held
+   writes on the wire. Run `DriverContract` for Codex.
+5. Test resume and refusal. Move one session from Claude to Codex and back at limits,
+   restarting during a wait.
+6. Keep one person-started capture with its CLI version in
+   `tests/Daoris.Driver.Codex.Tests/Captures/`. Apply the evidence test above to the card.
+7. Implement mid-turn `Say` with `turn/steer`.
+
+Allow about 1,200–1,600 production lines. Claude took 1,110.

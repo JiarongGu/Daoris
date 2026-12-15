@@ -513,7 +513,7 @@ emitted, including reports still queued when disposal finishes. The driver tests
 the first recording's reports through exit.
 
 ## Left out, and to whom
-Codex settles the late proposal of a seen act at its completion. Restricted mode comes with the other
+[Note 45](45-codex-driver.md#when-an-act-is-proposed) settles when Codex proposes a command. Restricted mode comes with the other
 drivers. The runtime owns trimming and compaction (note 41). Slice 10 decides what to do at a limit.
 Account setup and sign-in stay with the account work. The first recording stopped on turn one.
 Class-wide holds, door calls, seed recall, resume, interruption, compaction and malformed input
