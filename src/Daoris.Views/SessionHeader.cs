@@ -71,7 +71,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
             },
             Detail = session.ExitWait ? Words.ExitWait : wait is not null ? Words.Waiting(wait) : new($"views.state.{session.State}"),
             Until = wait?.Next,
-            Limit = session.LimitWait,
+            Limit = wait,
             Queue = [.. session.Waiting.Concat(session.Offered).Select(n =>
             {
                 var entry = session.Entries[n - 1];

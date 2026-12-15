@@ -221,7 +221,9 @@ including a backwards total or a cached delta larger than the input delta. Overf
 the total, so defer charging and diagnosing the cumulative counters until turn end.
 Leave usage unknown on overflow. If the final snapshot is inconsistent, the next valid
 boundary restores the baseline. Never charge the gap to that next turn.
-Pair `last.totalTokens` with `modelContextWindow` for `Fill`. This capacity drives
+Check `last` independently before reading the cumulative total. Only consistent
+counts paired with a positive `modelContextWindow` report `last.totalTokens` as
+`Fill`. This capacity drives
 [runtime planning](41-runtime.md#compaction) even without a model catalogue.
 
 Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`

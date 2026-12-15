@@ -21,15 +21,15 @@ public sealed partial class Codec
         try
         {
             var usage = parameters.GetProperty("tokenUsage");
-            var total = ReadCounts(usage.GetProperty("total"));
             if (replay)
             {
+                var total = ReadCounts(usage.GetProperty("total"));
                 if (!Advances(state.Total, total)) throw new JsonException();
                 if (state.Turn?.Latest is { } live && !Advances(total, live))
                     Current = Current with { BadCounts = Current.BadCounts ?? line };
                 state = state with { Total = total };
             }
-            else ReadSnapshot(usage, total, line);
+            else ReadSnapshot(usage, line);
         }
         catch (Exception e) when (InvalidData(e))
         {
@@ -40,17 +40,19 @@ public sealed partial class Codec
         }
     }
 
-    void ReadSnapshot(JsonElement usage, Counts total, string line)
+    void ReadSnapshot(JsonElement usage, string line)
     {
         var last = ReadCounts(usage.GetProperty("last"));
+        var measured = Consistent(last);
         if (usage.Has("modelContextWindow"))
         {
             var window = usage.GetProperty("modelContextWindow").GetInt32();
             if (window <= 0 || last.Total < 0) throw new JsonException();
-            reports.Add(new Fill(Current.Number, last.Total, window));
+            if (measured) reports.Add(new Fill(Current.Number, last.Total, window));
         }
         // Overflow can overwrite even an earlier good snapshot. Only the end tells us whether to charge or diagnose.
-        var valid = Consistent(last) && Advances(Current.Latest ?? state.Total, total);
+        var total = ReadCounts(usage.GetProperty("total"));
+        var valid = measured && Advances(Current.Latest ?? state.Total, total);
         Current = Current with { Latest = total, BadCounts = Current.BadCounts ?? (valid ? null : line) };
     }
 

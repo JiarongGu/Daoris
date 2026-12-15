@@ -152,6 +152,19 @@ public sealed class UsageTests : Rows
     }
 
     [Fact]
+    public void Only_a_consistent_last_measurement_can_report_fill_even_when_total_is_unreadable()
+    {
+        var bad = Codec.Read(Begin().State, Event("ThreadTokenUsageUpdatedNotification",
+            new { threadId, turnId, tokenUsage = new { total = Counts(50, 20, 12), last = Counts(8, 1, 2, 999), modelContextWindow = 99 } }));
+        Assert.Empty(bad.Reports);
+        Assert.IsType<Malformed>(End(bad.State).Reports.First());
+        var live = Codec.Read(Begin().State, JsonSerializer.Serialize(new { method = "thread/tokenUsage/updated",
+            @params = new { threadId, turnId, tokenUsage = new { total = new { }, last = Counts(8, 1, 2), modelContextWindow = 99 } } }));
+        Assert.Equal(new Fill(7, 10, 99), Assert.Single(live.Reports.OfType<Fill>()));
+        Assert.Single(live.Reports.OfType<Malformed>());
+    }
+
+    [Fact]
     public void Overflow_overwrites_totals_and_leaves_the_whole_turn_unknown()
     {
         var previous = Snapshot(Begin().State, Counts(50, 20, 12));

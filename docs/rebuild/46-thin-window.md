@@ -144,7 +144,9 @@ takes the first fragment's place and time even if a message arrived in between. 
 previews the latest entry, skipping shortened copies a trim adds to the model window. It shows
 an opening while the run is resident. Parking clears it there and leaves the opening and
 close together on the run row. The exit wait appears on the session and only the run named
-by `run.waiting`. Both clear when the fold ends the wait. A helper start changes the parent's
+by `run.waiting`. During that wait the session header and composer both withhold the
+next attempt. The limit stays in evidence. Both exit indicators clear when the fold
+ends the wait. A helper start changes the parent's
 act and adds the child in the same step.
 
 Views reads the resolved cast and effective hashes on the attempt's

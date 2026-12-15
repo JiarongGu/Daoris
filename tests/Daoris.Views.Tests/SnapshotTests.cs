@@ -210,7 +210,9 @@ public sealed class SnapshotTests
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "work", "build", null),
             .. Enum.GetValues<SessionState>().Select(state => new Became("s", state)),
+            new RunOpening("s", 1, 1, "first"),
             new Became("s", SessionState.WaitingOnPerson), new Waiting("s", null, null, true, 1, default),
+            new RunWaiting("s", 1),
             new Entered("s", new(1, Entry.Message, "wake")), new Became("s", SessionState.Starting),
             new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0),
             new TurnStarted("s", 1, 1, 1), new Became("s", SessionState.Working),
@@ -233,6 +235,14 @@ public sealed class SnapshotTests
                 var history = views.Open(new("session/s")).Rows.Single(r => r.Kind == "limit");
                 Assert.Equal("views.probeAt", history.AttemptAt?.Key);
                 Assert.Equal(history.AttemptAt, row.AttemptAt);
+                Assert.NotNull(row.Limit);
+            }
+            if (fact is RunWaiting)
+            {
+                Assert.Equal("state.waiting-for-exit", row.Detail?.Key);
+                Assert.Null(row.Until);
+                Assert.Null(row.Limit);
+                Assert.NotNull(row.Evidence.Waiting);
             }
             if (fact is Entered)
             {
