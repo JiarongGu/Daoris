@@ -82,7 +82,7 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The next ask configuration puts to the window, as the window's group takes it.</summary>
     public ValueTask<WindowAsk> Asked() => offered.Reader.ReadAsync(Patience.Token);
 
-    public Task Quit(Task closed) => asks!.CloseAsync(closed);
+    public Task CloseWindow(Task closed, string reason) => asks!.CloseAsync(closed, reason);
 
     /// <summary>The person's answer to an ask: `once`, `refuse` or `always` (at a scope, by its name), with their sentence where given.</summary>
     public Task<Sent> Answer(WindowAsk asked, string answer, string? scope = null, string? text = null) =>
@@ -180,7 +180,7 @@ sealed class Rig : IAsyncDisposable
     {
         await Runtime.DisposeAsync();
         if (asks is null) await Window.DisposeAsync();
-        else await Quit(Task.CompletedTask);
+        else await asks.CloseAsync(Task.CompletedTask);
         await Config.DisposeAsync();
         await Hal.DisposeAsync();
         await Task.WhenAll(runs).WaitAsync(Patience.Token);

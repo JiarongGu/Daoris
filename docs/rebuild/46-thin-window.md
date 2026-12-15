@@ -29,12 +29,13 @@ There is no diagnostic bypass or second writer.
    On Unix the exclusive lock also excludes readers.
 2. Open `SqliteStore` and `Microkernel` with [configuration's charter](39-configuration.md#rules-and-the-charter).
    Attach its members in order. The fourth, `service=window`, has the same firm allow.
-3. Start Hal on the platform, then configuration. `WindowAsks.OpenAsync` declares and joins
-   `window.asks` on `config.ask@1` **before opening the runtime**. Recovery can itself cause an ask.
+3. Start Hal on the platform, then configuration. Declare and join `window.asks` on
+   `config.ask@1` and start taking and renewing cards **before opening the runtime**.
+   Recovery can itself cause an ask. Only the window's history watch waits for recovery.
 4. Give the runtime its drivers, clock, policy and leases. It claims the
    [receipts held at open](41-runtime.md#failures) before either watch loads history. The kernel
    [loads a batch of positions per turn](40-bus.md) so the runtime can renew between batches.
-   Run the recovered sessions, start the window reader and give the desktop its window immediately.
+   Run the recovered sessions, start the window's watch and give the desktop its window immediately.
    If `RunAsync` faults with `RuntimeService.RestartRequired`, report the session
    and cause to the owner and use the quit order below before reopening. A service loop that
    returns successfully before quit faults the host and identifies the service that stopped.
@@ -42,10 +43,13 @@ There is no diagnostic bypass or second writer.
 On quit or restart, stop accepting presses. A press on a card still shown or a call interrupted
 by detach gets *the window is quitting* or *the window is restarting*. A committed reply stands.
 `HostWindow.Open` returns a snapshot or a catalogue refusal for replay, restart or quit.
+If the initial snapshot fails, `Open` throws the original failure.
 Keep Hal reporting exits and the window joined and renewing
 until the [runtime has closed](41-runtime.md#failures). Detaching early can interrupt a pending
 ask and leave its replacement unread. Then detach the window, configuration and Hal
-and wait for their loops to finish. Keep the runtime handle and any consumer holding
+and wait for their loops to finish. Detaching during replay interrupts a parked read with
+`ObjectDisposedException`. The closing window drains without publishing a partial snapshot.
+Keep the runtime handle and any consumer holding
 started work attached until the kernel stops. Detaching them earlier interrupts their
 receipts. Close the store last. Leave sessions to recovery. Quitting sends no Stop.
 

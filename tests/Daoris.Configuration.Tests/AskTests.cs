@@ -117,22 +117,24 @@ public sealed class AskTests
         Assert.Null(rig.Store.Ending(ask.Message.Seq));
     }
 
-    [Fact]
-    public async Task Quit_stops_presses_but_holds_the_ask_until_the_runtime_has_closed()
+    [Theory]
+    [InlineData("the window is quitting")]
+    [InlineData("the window is restarting")]
+    public async Task Closing_refuses_presses_with_the_cause_but_holds_the_ask_until_the_runtime_has_closed(string reason)
     {
         await using var rig = await Running(lease: WindowLease);
         await using var agent = await Session(rig);
         await agent.SendAsync(Act);
         var ask = await rig.Asked();
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var closing = rig.Quit(closed.Task);
+        var closing = rig.CloseWindow(closed.Task, reason);
         try
         {
             await rig.Served(Explain, "role=builder");
             Assert.Null(rig.Store.Ending(ask.Message.Seq));
             var refused = await rig.Answer(ask, "once");
             Assert.Equal(Verdict.Denied, refused.Verdict);
-            Assert.Contains("quitting", refused.Reason);
+            Assert.Equal(reason, refused.Reason);
             await PastLease(rig, ask);
         }
         finally

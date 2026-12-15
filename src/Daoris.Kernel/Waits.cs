@@ -89,22 +89,25 @@ sealed class Waits
         }
     }
 
-    /// <summary>The waits of the handles a predicate picks (one detached, every one where the kernel stopped): a call ends interrupted, a take's token fires,
+    /// <summary>The waits of one detached handle, or all when the kernel stops: a call ends interrupted, a take's token fires,
     /// and a waiting read ends.</summary>
-    public void Interrupt(Func<Handle, bool> whose, string reason)
+    public void Interrupt(Handle? detached = null)
     {
-        foreach (var (key, waiting) in calls.Where(p => whose(p.Value[0].Handle)).ToList())
+        bool Matches(Handle handle) => detached is null || handle == detached;
+        var reason = detached is null ? "the kernel stopped" : "its handle detached";
+        foreach (var (key, waiting) in calls.Where(p => Matches(p.Value[0].Handle)).ToList())
         {
             calls.Remove(key);
             foreach (var call in waiting) call.Finish(new Answer(key.Seq, null, Kinds.Interrupted, reason, null));
         }
-        foreach (var (receipt, take) in takes.Where(p => whose(p.Value.Handle)).ToList())
+        foreach (var (receipt, take) in takes.Where(p => Matches(p.Value.Handle)).ToList())
         {
             takes.Remove(receipt);
             take.Fire();
         }
-        foreach (var (_, waiting) in Waiting((h, _) => whose(h)).ToList())
-            foreach (var read in waiting) read.Interrupt(new InvalidOperationException(reason));
+        foreach (var (_, waiting) in Waiting((h, _) => Matches(h)).ToList())
+            foreach (var read in waiting)
+                read.Interrupt(detached is null ? new InvalidOperationException(reason) : new ObjectDisposedException(nameof(Handle)));
     }
 
     /// <summary>A handle awaiting a send's answer.</summary>

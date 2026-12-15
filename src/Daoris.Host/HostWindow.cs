@@ -59,18 +59,17 @@ public sealed class HostWindow
         lock (gate)
         {
             if (Closing.IsCancellationRequested) return (null, new(new($"views.{ClosingAction}")));
-            if (!Initial.IsCompletedSuccessfully) return (null, new(new("views.replaying")));
+            if (!Initial.IsCompleted) return (null, new(new("views.replaying")));
+            Initial.GetAwaiter().GetResult();
             var snapshot = views.Open(request);
             place = request;
             return (snapshot, null);
         }
     }
 
-    internal async Task ReadAsync()
+    internal async Task ReadAsync(Task? recovered = null)
     {
-        // A synchronous replay callback must not delay publishing the card reader.
-        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
-        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, views.Watch).ConfigureAwait(false); }
+        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, views.Watch, recovered).ConfigureAwait(false); }
         // A detached replay throws instead of giving CaughtUp a partial history.
         catch (ObjectDisposedException) when (Closing.IsCancellationRequested && !views.Ready.IsCompleted) { }
         finally { cards.Writer.TryComplete(); }
@@ -82,7 +81,7 @@ public sealed class HostWindow
         return views.Open(Place);
     }
 
-    internal Task CloseAsync(Task runtimeClosed) => asks.CloseAsync(runtimeClosed);
+    internal Task CloseAsync(Task runtimeClosed) => asks.CloseAsync(runtimeClosed, CloseReason);
 
     /// <summary>Only the displayed receipt can be spent. Closing takes priority even when
     /// the last card has closed but the desktop has yet to remove it.</summary>

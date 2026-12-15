@@ -64,11 +64,11 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var configuring = configuration.RunAsync();
             readers.Add(configuring);
             stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store.Ending, place, closing.Token).ConfigureAwait(false);
-            // Join before recovery can ask, but let the runtime claim its receipts
-            // before the window loads any history.
+            var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            readers.Add(stream.ReadAsync(recovered.Task));
             var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock).ConfigureAwait(false);
             running = sessions.RunAsync(stop.Token);
-            readers.Add(stream.ReadAsync());
+            recovered.SetResult();
             var ended = Task.WhenAny([running, .. readers]);
             if (!ended.IsCompleted && !quit.IsCancellationRequested) opened(stream);
             var finished = await ended.WaitAsync(quit).ConfigureAwait(false);

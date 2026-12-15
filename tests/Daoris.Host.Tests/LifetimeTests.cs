@@ -188,6 +188,44 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_window_takes_a_waiting_ask_before_runtime_history_loads()
+    {
+        using (home.TakeLock())
+        using (var store = new SqliteStore(Path.Combine(home.Folder, "record.db")))
+        await using (var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease))
+        {
+            var config = kernel.Attach(kernel.Members[1]);
+            await WindowAsks.OpenAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock).WaitAsync(bound.Token);
+            recovering = (await config.SendAdmittedAsync(Request(ConfigurationService.Ask, "waiting")).WaitAsync(bound.Token)).Seq;
+        }
+        var stream = await Open();
+        var card = await stream.Asks.ReadAsync(bound.Token);
+        Assert.Equal(recovering, card.Message.Seq);
+        Assert.False(early, "Runtime history began before the window took the ask");
+    }
+
+    [Fact]
+    public async Task Open_reports_a_failed_initial_snapshot_instead_of_permanent_replay()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        var stream = await HostWindow.JoinAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock,
+            store.Ending, new("session/missing"), quit.Token).WaitAsync(bound.Token);
+        var reading = stream.ReadAsync();
+        try
+        {
+            var failure = await Assert.ThrowsAsync<ArgumentException>(() => stream.Initial.WaitAsync(bound.Token));
+            Assert.Same(failure, Assert.Throws<ArgumentException>(() => stream.Open(new("home"))));
+        }
+        finally
+        {
+            quit.Cancel();
+            await stream.CloseAsync(Task.CompletedTask).WaitAsync(bound.Token);
+            await reading.WaitAsync(bound.Token);
+        }
+    }
+
+    [Fact]
     public async Task A_committed_stop_is_answered_while_the_window_is_still_replaying()
     {
         var window = await Open();

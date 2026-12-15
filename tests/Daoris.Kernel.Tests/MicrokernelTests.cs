@@ -1197,10 +1197,26 @@ public sealed class MicrokernelTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => reading.Task.Unwrap().WaitAsync(Patience.Token));
     }
 
-    static async Task<(Sent[] Rows, long Through)> History(Handle reader)
+    [Fact]
+    public async Task Detaching_between_slices_ends_a_parked_replay_like_a_read_after_detach()
+    {
+        await using var kernel = Open(store);
+        var reader = kernel.Attach(kernel.Members[0]);
+        var reading = new TaskCompletionSource<Task<Read?>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.Scanned = (after, through) =>
+        {
+            if (after == 0) reading.SetResult(reader.ReadThroughAsync("history", through));
+            else _ = reader.DisposeAsync();   // the read parked before this scan, with another still to come
+        };
+        var (_, end) = await History(reader, 513);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => reading.Task.Unwrap().WaitAsync(Patience.Token));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => reader.ReadThroughAsync("history", end));
+    }
+
+    static async Task<(Sent[] Rows, long Through)> History(Handle reader, int count = 257)
     {
         using var unit = reader.BeginUnit();
-        for (var i = 0; i < 257; i++) unit.Send(Broadcast("fact@1"));
+        for (var i = 0; i < count; i++) unit.Send(Broadcast("fact@1"));
         var rows = await unit.CommitAsync().WaitAsync(Patience.Token);
         return (rows, await reader.DeclareAndJoinAsync("history", ["fact@1"], fromStart: true).WaitAsync(Patience.Token));
     }

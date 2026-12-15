@@ -168,7 +168,7 @@ public sealed class Microkernel : IAsyncDisposable
     void Close()
     {
         Fail(retries, Stopped());
-        waits.Interrupt(_ => true, "the kernel stopped");
+        waits.Interrupt();
         attachments.Close();
     }
 
@@ -283,7 +283,7 @@ public sealed class Microkernel : IAsyncDisposable
                         break;
                     case Work.Leave l:
                         handles.Remove(l.Handle);
-                        waits.Interrupt(h => h == l.Handle, "its handle detached");
+                        waits.Interrupt(l.Handle);
                         var consumer = l.Handle.Consumer;   // what it held as it detached is cut, in each batch until one with the cut is written
                         cuts.Add(new Command.Cut(consumer, [.. state.Takes.Values.Where(t => t.Taker == consumer).Select(t => t.Receipt)],
                             [.. state.Calls.Where(p => p.Value.Contains(consumer)).Select(p => p.Key)]));
@@ -543,7 +543,8 @@ public sealed class Handle : IAsyncDisposable
         Detached ? Task.FromResult<Read?>(null) : kernel.Read(this, until: until, watches: watches);
 
     /// <summary>Reads only the named watch from the start, through its declaration's position inclusive. Returns null as soon as the watch has
-    /// caught up, even if the last position belongs to another kind. Later broadcasts stay for <see cref="ReadAsync"/>.</summary>
+    /// caught up, even if the last position belongs to another kind. Later broadcasts stay for <see cref="ReadAsync"/>.
+    /// Detaching interrupts even a parked read with <see cref="ObjectDisposedException"/>.</summary>
     public Task<Read?> ReadThroughAsync(string watch, long through) => Attached().Read(this, (watch, through));
 
     /// <summary>Ends a take: a request taken with its answer, which the kernel makes about the request's maker, `re` the request, what goes beside it its

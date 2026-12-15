@@ -25,7 +25,7 @@ public sealed class WindowAsks
     readonly TimeProvider clock;
     readonly TimeSpan renewal;
     int started;
-    volatile bool closing;
+    volatile string? closeReason;
 
     WindowAsks(Handle window, TimeSpan lease, TimeProvider clock) =>
         (this.window, this.clock, renewal) = (window, clock, lease / 2);
@@ -38,13 +38,20 @@ public sealed class WindowAsks
     }
 
     /// <summary>Only the watch advances its cursor. Take and offer cards independently
-    /// so even a slow Row callback cannot spend a recovered question's lease.</summary>
-    public async Task RunAsync(Action<WindowAsk> offer, Action<Read> other, WindowWatch? watch = null)
+    /// so even a slow Row callback cannot spend a recovered question's lease. Only the watch
+    /// waits for the runtime to claim its receipts.</summary>
+    public async Task RunAsync(Action<WindowAsk> offer, Action<Read> other, WindowWatch? watch = null, Task? watchAfter = null)
     {
         if (Interlocked.Exchange(ref started, 1) != 0) throw new InvalidOperationException("the window reader has already started");
         var holding = new List<Task>();
-        async Task FollowAsync(WindowWatch rows)
+        async Task FollowAsync(WindowWatch rows, Task taking)
         {
+            if (watchAfter is not null)
+            {
+                // A failed open detaches the handle without starting history.
+                if (await Task.WhenAny(taking, watchAfter).ConfigureAwait(false) == taking) return;
+                await watchAfter.ConfigureAwait(false);
+            }
             var through = await window.DeclareAndJoinAsync(Watch, rows.Kinds, fromStart: true).ConfigureAwait(false);
             while (await window.ReadThroughAsync(Watch, through).ConfigureAwait(false) is { } row) rows.Row(row);
             rows.CaughtUp(through);
@@ -67,11 +74,12 @@ public sealed class WindowAsks
                 var closed = HoldAsync(pending);
                 holding.RemoveAll(t => t.IsCompletedSuccessfully);
                 holding.Add(closed);
-                if (!closing && !read.Ended.IsCancellationRequested) offer(new(read.Message, read.Receipt, closed));
+                if (closeReason is null && !read.Ended.IsCancellationRequested) offer(new(read.Message, read.Receipt, closed));
             }
         }
 
-        Task[] readers = watch is null ? [TakeAsync()] : [TakeAsync(), FollowAsync(watch)];
+        var taking = TakeAsync();
+        Task[] readers = watch is null ? [taking] : [taking, FollowAsync(watch, taking)];
         await Task.WhenAny(readers).ConfigureAwait(false);
         // Detach first so a failed callback wakes the other read and every renewal.
         await window.DisposeAsync().ConfigureAwait(false);
@@ -107,7 +115,7 @@ public sealed class WindowAsks
         Sent Closed() => new(seq, Verdict.Denied, "the ask is no longer open");
         if (!live.TryGetValue((seq, version), out var pending) || pending.Take.Ended.IsCancellationRequested)
             return Closed();
-        if (closing) return new(seq, Verdict.Denied, "the window is quitting");
+        if (closeReason is { } reason) return new(seq, Verdict.Denied, reason);
         var attrs = Attrs.None.With("answer", answer);
         if (answer == "always" && scope is not null)
         {
@@ -134,10 +142,10 @@ public sealed class WindowAsks
         }
     }
 
-    /// <summary>Refuse new presses at quit. Keep taking and renewing until the runtime's bounded shutdown finishes.</summary>
-    public async Task CloseAsync(Task runtimeClosed)
+    /// <summary>Refuse new presses with the cause of closing. Keep taking and renewing until the runtime's bounded shutdown finishes.</summary>
+    public async Task CloseAsync(Task runtimeClosed, string reason = "the window is closing")
     {
-        closing = true;
+        closeReason = reason;
         try { await runtimeClosed.ConfigureAwait(false); }
         finally { await window.DisposeAsync().ConfigureAwait(false); }
     }
