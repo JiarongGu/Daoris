@@ -90,9 +90,8 @@ public sealed class VerbTests
         var (id, _) = await rig.Start("build");
         Assert.IsType<RecordWrites.Expired>((await rig.ExpectRestart()).InnerException);
         Assert.Equal(2, attempts);
-        await rig.DropRuntime();
-        await rig.RestartRuntime();
-        await rig.Ran(id, 1);
+        await using var again = await rig.Restart(quit: true);
+        await again.Ran(id, 1);
     }
 
     [Theory]
