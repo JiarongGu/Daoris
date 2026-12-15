@@ -4,6 +4,10 @@ namespace Daoris.Runtime;
 
 public static partial class Machine
 {
+    // An accepted stop can also end a helper. Its answer still waits for the children.
+    static Step FinishStop(Session s, Verb? held, IEnumerable<SessionFact> facts, string? failure) =>
+        new(failure is null ? [.. facts] : Fail(s, null, failure, [.. facts]).Written, [.. Release(s, held)]);
+
     // One close for a logical run, including an opening that never reported Ready.
     // The driver supplies evidence. The request that began cleanup determines the charge.
     static Step Settlement(Session s, Verb? held, Input.Settled proof, WindowBudget? budget = null)
@@ -31,13 +35,8 @@ public static partial class Machine
         var after = Session.Fold(s, close);
         if (after.State == Stopping)
         {
-            // A parent's end during disposal still needs the child's close.
-            // The accepted stop has also succeeded, even if the child cannot resume.
-            var stopped = new SessionFact.Became(s.Id, Stopped);
-            facts.Add(stopped);
-            if ((after.Why ?? proof.Request?.Failure) is { } failure)
-                return Fail(Session.Fold(after, stopped), held, failure, [.. facts]);
-            return new([.. facts], lost || proof.Shutdown ? [] : [.. Release(after, held)]);
+            facts.Add(new SessionFact.Became(s.Id, Stopped));
+            return FinishStop(after, held, facts, after.Why ?? proof.Request?.Failure);
         }
         if (lost || proof.Shutdown) return new([.. facts], []);
         if (proof.Request!.Failure is { } why) return Fail(after, held, why, [.. facts]);

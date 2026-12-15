@@ -116,6 +116,25 @@ public sealed class VerbTests
         Assert.Contains(Became, Rig.Body(failed)["failed"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failed_refusal_cannot_credit_a_second_stop_with_the_first_stop(bool settling)
+    {
+        var settings = Rig.Machine().Replace("\"defaults\":{", """ "defaults":{"onLimit":["stop"],""");
+        await using var rig = await Rig.Open(settings, drivers: deaf);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        if (settling) rig.Store.FailOnce(RunClosed, new Rig.Recorded.Busy());
+        deaf.Current.End("limited");
+        if (settling) await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        else await rig.Until(Rig.Became(id, SessionState.Stopped));
+        rig.Store.FailOnce(Refused, new InvalidOperationException("permanent"));
+        Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        if (settling) rig.Clock.Now += rig.Backoff;
+        Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
+    }
+
     [Fact]
     public async Task A_direct_keyed_stop_is_refused_before_it_can_change_the_session()
     {
@@ -131,26 +150,33 @@ public sealed class VerbTests
     }
 
     [Theory]
-    [InlineData(Stop, CarriedOut)]
-    [InlineData(ChangeLimit, CarriedOut)]
-    [InlineData(Interrupt, Refused)]
-    public async Task Recovery_answers_a_started_verb_from_the_committed_session_before_the_lease_expires(string kind, string expected)
+    [InlineData(Stop, CarriedOut, false)]
+    [InlineData(ChangeLimit, CarriedOut, false)]
+    [InlineData(Interrupt, Refused, false)]
+    [InlineData(Stop, CarriedOut, true)]
+    [InlineData(ChangeLimit, CarriedOut, true)]
+    public async Task Recovery_answers_a_started_verb_from_the_committed_session_before_the_lease_expires(string kind, string expected, bool shutdown)
     {
         await using var rig = await Rig.Open(drivers: deaf);
         var (id, _) = await rig.Start("build");
         await rig.Until(Rig.Written(TurnRan, id));
         var verb = new Message(kind, id) { Key = "verb", Request = true, Deadline = rig.Clock.Now + Rig.Ending };
-        var restart = new TaskCompletionSource<Task<Rig>>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (kind == ChangeLimit)
         {
             deaf.Current.End("limited");
             await rig.Until(Rig.Written(Waiting, id));
             verb = verb with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
-            rig.Store.Wrote = m => { if (Rig.Became(id, SessionState.Stopping)(m)) restart.TrySetResult(rig.Restart()); };
+            rig.Store.FailOnce(RunClosed, new Rig.Recorded.Busy());
         }
         var sent = await rig.Window.SendAdmittedAsync(verb);
-        if (kind != ChangeLimit) await deaf.Interrupted.WaitAsync(Patience.Token);
-        await using var again = kind == ChangeLimit ? await restart.Task.Unwrap().WaitAsync(Patience.Token) : await rig.Restart();
+        if (kind == ChangeLimit) await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        else await deaf.Interrupted.WaitAsync(Patience.Token);
+        if (shutdown)
+        {
+            await rig.Stop();
+            Assert.Null(rig.Store.Ending(sent.Seq));
+        }
+        await using var again = await rig.Restart();
         if (kind != Interrupt)
         {
             var start = Assert.Single(rig.Store.Commits, c => c.Decisions.Any(d => d.Seq == sent.Seq && d.Outcome == "started"));
@@ -158,17 +184,16 @@ public sealed class VerbTests
             Assert.Equal((sent.Seq, verb.Key), (stop.Message.Re, Rig.Body(stop)["stopKey"]?.ToString()));
         }
         Assert.Equal(expected, rig.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
-        Assert.Equal(sent.Seq, (await again.Window.CallAsync(verb).WaitAsync(Patience.Token)).Seq);
+        var replay = await again.Window.CallAsync(verb).WaitAsync(Patience.Token);
+        Assert.Equal((sent.Seq, expected), (replay.Seq, replay.Reply?.Message.Kind));
     }
 
-    [Theory]
-    [InlineData(Stop)]
-    [InlineData(Interrupt)]
-    public async Task Shutdown_refuses_a_held_stop_or_a_say_behind_an_interrupt_because_the_runtime_is_stopping(string held)
+    [Fact]
+    public async Task Shutdown_refuses_a_say_behind_an_interrupt_because_the_runtime_is_stopping()
     {
         await using var rig = await Rig.Open(drivers: deaf);
-        var (id, first) = await Holding(rig, held);
-        var left = held == Stop ? first : rig.Call(Say, id, "again");
+        var (id, _) = await Holding(rig, Interrupt);
+        var left = rig.Call(Say, id, "again");
         await rig.Call(Context, id);
 
         await rig.Stop();

@@ -156,12 +156,13 @@ public sealed partial class RuntimeService
 
         // Bind only the step accepting the verb. Settlement and autonomous limits
         // can also write a state while some other receipt is in hand.
-        if (input is Verb.Stop or Verb.ChangeLimit && life.InHand?.Read.Message is { } request
-            && step.Written.LastOrDefault() is SessionFact.Became { State: SessionState.Stopping or SessionState.Stopped } stop)
-            step = step with { Written = step.Written.SetItem(step.Written.Length - 1,
-                stop with { Re = request.Seq, StopKey = request.Message.Key }) };
+        var stop = input is Verb.Stop or Verb.ChangeLimit ? step.Written.OfType<SessionFact.Became>()
+            .FirstOrDefault(b => b.State is SessionState.Stopping or SessionState.Stopped) : null;
+        if (stop is not null && life.InHand?.Read.Message is { } request)
+            step = step with { Written = step.Written.Replace(stop, stop with { Re = request.Seq, StopKey = request.Message.Key }) };
 
         if (!await WriteAsync(step, Add, agent, retryInInbox: input is Input.Settled).ConfigureAwait(false)) return;
+        if (stop is not null) life.InHand!.StopCommitted = true;
         if (input is Input.Settled) life.Detach();
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;

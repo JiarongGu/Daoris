@@ -40,7 +40,7 @@ public abstract record Input
     public sealed record Published(ActId Act, Answer Answer, bool Recovery = false) : Input;
     public sealed record Routed(long Question, Message Request) : Input;
     public sealed record Reply(long Question, string End, string Text) : Input;
-    public sealed record Returned(ActId Act, SessionFact.Closed Close, long? Seq) : Input;
+    public sealed record Returned(ActId Act, SessionFact.Closed Close, long Seq) : Input;
     public sealed record ParentEnded : Input;
 }
 

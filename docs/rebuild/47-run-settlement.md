@@ -132,6 +132,10 @@ Settlement puts `run.closed` before `Stopped`. A helper whose parent ended durin
 disposal also records its failure and returns its close to the parent. A helper
 stopping at a limit carries the failure reason through settlement. Each stop
 answers `CarriedOut` once its run and any started children's outcomes are settled.
+Only a committed child close supplies a return. A parked helper records a limit
+stop directly on `Stopped` and waits for its children just like a resident helper.
+Shutdown leaves an accepted stop unanswered for replay, including one still waiting
+for a child. A failed refusal cannot give a later verb credit for that stop.
 
 Resending a key during close joins the kernel's original wait. [Replay](../../src/Daoris.Runtime/Replay.cs)
 matches the sequence and key while folding the stop, before a later fact can

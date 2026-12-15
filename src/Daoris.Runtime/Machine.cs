@@ -45,10 +45,12 @@ public static partial class Machine
             return FinishTake(s, take, Settlement(s, held, proof, budget));
         var step = Plan(s, held, input, midTurn && !closing, attached, budget, closing, take, decision);
         var owns = opening || s.OwnsRun;
-        if (owns && step.Written.LastOrDefault() is SessionFact.Became { State: Stopped } stop)
-            return new([.. step.Written.Remove(stop), stop with { State = Stopping }],
-                [.. Answered(held is Verb.Interrupt), !closing && step.Then.OfType<Do.Interrupt>().FirstOrDefault() is { } interrupt
-                    ? interrupt : new Do.Close()]);
+        if (step.Written.LastOrDefault() is SessionFact.Became { State: Stopped } stop)
+        {
+            if (owns) return new([.. step.Written.Remove(stop), stop with { State = Stopping }],
+                [.. Answered(held is Verb.Interrupt), !closing && s.Turning && input is Verb.Stop ? new Do.Interrupt(s.Turn) : new Do.Close()]);
+            return FinishTake(s, take, FinishStop(s, input as Verb, step.Written, stop.Why));
+        }
         // Leave the run and its place in the owner's hands. Only settlement can release
         // them or end the session. A hand-back is reconsidered from its recorded outcome.
         if (owns && step.Then.Any(a => a is Do.Leave or Do.Release or Do.Open))
@@ -145,8 +147,7 @@ public static partial class Machine
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
         (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => Refused("it is handing back"),
         (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
-        (_, Verb.Stop) when !s.Resident => Moved(s, Stopped, Release(s, verb)),
-        (_, Verb.Stop) => Moved(s, Stopped, s.Turning ? new Do.Interrupt(s.Turn) : new Do.Close()),
+        (_, Verb.Stop) => Moved(s, Stopped),
         _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
     };
 
@@ -247,8 +248,7 @@ public static partial class Machine
 
     static Step Fail(Session s, Verb? held, string why, SessionFact[]? before = null) => s.Ended ? Nothing : new(
         [.. before ?? [], new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
-        s.State == Stopped && held is Verb.Stop or Verb.ChangeLimit ? [.. Release(s, held)]
-            : [.. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
+        [.. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>
     static Step Write(Session s, SessionFact[] facts, SessionState next, Do[] then) =>

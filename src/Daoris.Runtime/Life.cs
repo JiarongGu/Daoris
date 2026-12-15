@@ -239,7 +239,11 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public IEnumerable<Asked> Left()
     {
         inbox.Writer.TryComplete();
-        if (Answered() is { } held) yield return held;
+        if (Answered() is { } held)
+        {
+            if (Token.IsCancellationRequested && held.StopCommitted) held.Renewal.Dispose();
+            else yield return held;
+        }
         while (inbox.Reader.TryRead(out var incoming)) deferred.AddLast(incoming);
         while (deferred.First is { Value: var next })
         {
@@ -359,4 +363,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>
-sealed record Asked(Read Read, Verb Verb, ITimer Renewal);
+sealed record Asked(Read Read, Verb Verb, ITimer Renewal)
+{
+    public bool StopCommitted { get; set; }
+}

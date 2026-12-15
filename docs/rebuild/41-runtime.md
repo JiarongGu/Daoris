@@ -173,7 +173,8 @@ a replacement or records the session's end. An exit code is optional evidence.
   The timer names the attempt and run. A stop drops an undelivered continuation.
 - **Shutdown.** `RuntimeService.cs` leaves the request group and returns racing requests.
   It routes exits to the machines that started the trees while lives close their drivers
-  under `Policy.Ending`, then end the groups and refuse pending verbs. Detaching a reader
+  under `Policy.Ending`, then end the groups. A stop or limit change that committed its
+  stop stays unanswered for replay. Other pending verbs are refused. Detaching a reader
   returns unstarted role work. Only started work keeps its renewal for recovery.
 - **Restart.** `Replay.cs` folds broadcasts through the position at open. For each launch
   still unmatched since the kernel last opened, it asks the same Hal to end the named group.

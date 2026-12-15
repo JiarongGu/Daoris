@@ -302,7 +302,7 @@ public sealed partial class RuntimeService
     }
 
     /// <summary>A session's life: the actions of its start or recovery, then what comes to it fed to the machine in order, until it is done or
-    /// failed and holds nothing. Shutdown refuses outstanding verbs and closes the run, leaving outstanding work for recovery.</summary>
+    /// failed and holds nothing. Shutdown leaves accepted stops and outstanding work for recovery.</summary>
     async Task LiveAsync(string id, Life life)
     {
         try
@@ -326,7 +326,10 @@ public sealed partial class RuntimeService
                         // A permanently refused notice cannot invalidate proof or strand the session.
                         continue;
                     }
-                    await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
+                    // A failed refusal belongs to this request, never to the stop already in the fold.
+                    if (item is Asked && life.InHand is { StopCommitted: false, Verb: Verb.Stop or Verb.ChangeLimit } && Table()[id].Inactive)
+                        await Refuse(life.Answered()!).ConfigureAwait(false);
+                    else await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
                 }
             } while (Table()[id] is not { Ended: true, HasChildren: false } || life.Agent is not null);
         }
@@ -357,14 +360,7 @@ public sealed partial class RuntimeService
                 life.Release();
                 await agent.DisposeAsync().ConfigureAwait(false);
             }
-            if (!stopping)
-            {
-                var sessions = Table();
-                var s = sessions[id];
-                EndChildren(s);
-                if (s is { Close: null, Parent: { } parent } && sessions[parent.Session].Open.ContainsKey(parent.Act))
-                    living.GetValueOrDefault(parent.Session)?.Post(new Input.Returned(parent.Act, new(id, Failed: e.Message), null));
-            }
+            if (!stopping) EndChildren(session);
         }
         foreach (var left in life.Left())
             try { await Refuse(left, life.Token.IsCancellationRequested ? "the runtime is stopping" : null).ConfigureAwait(false); }
