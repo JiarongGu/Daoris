@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Runtime;
-using Json.Schema;
 using Xunit;
 
 namespace Daoris.Driver.Codex.Tests;
@@ -11,15 +10,60 @@ namespace Daoris.Driver.Codex.Tests;
 public abstract class Rows
 {
     static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "Schema");
-    static readonly Dictionary<string, JsonSchema> Schemas = Directory.EnumerateFiles(Folder, "*.json", SearchOption.AllDirectories)
-        .ToDictionary(path => Path.GetFileNameWithoutExtension(path), path => JsonSchema.FromFile(path));
+    static readonly Dictionary<string, JsonElement> Schemas = Directory.EnumerateFiles(Folder, "*.json", SearchOption.AllDirectories)
+        .ToDictionary(path => Path.GetFileNameWithoutExtension(path), path => JsonElement.Parse(File.ReadAllText(path)));
+
+    // Only the kept schemas. All references are local. Ignore $schema, title, description, default and numeric format hints.
     static void Check(string name, JsonElement data)
     {
-        Assert.True(Schemas[name].Evaluate(data).IsValid, $"Invalid {name} row {data}");
+        var root = Schemas[name];
+        Assert.True(Matches(root, data), $"Invalid {name} row {data}");
+
+        bool Matches(JsonElement rule, JsonElement value)
+        {
+            bool Match(JsonElement branch) => Matches(branch, value);
+            bool Is(JsonElement type) => type.ValueKind == JsonValueKind.Array ? type.EnumerateArray().Any(Is) : type.GetString() switch
+            {
+                "object" => value.ValueKind == JsonValueKind.Object,
+                "array" => value.ValueKind == JsonValueKind.Array,
+                "string" => value.ValueKind == JsonValueKind.String,
+                "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+                "null" => value.ValueKind == JsonValueKind.Null,
+                "number" => value.ValueKind == JsonValueKind.Number,
+                "integer" => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _),
+                _ => throw new InvalidDataException(type.GetRawText())
+            };
+
+            if (rule.ValueKind != JsonValueKind.Object) return rule.GetBoolean();
+            if (rule.Optional("$ref") is { } path) return Match(root.GetProperty("definitions").GetProperty(path.Split('/')[^1]));
+            if (rule.TryGetProperty("type", out var type) && !Is(type)) return false;
+            if (rule.TryGetProperty("enum", out var choices) && !choices.EnumerateArray().Any(x => JsonElement.DeepEquals(x, value))) return false;
+            if (rule.TryGetProperty("const", out var fixedValue) && !JsonElement.DeepEquals(fixedValue, value)) return false;
+            if (rule.TryGetProperty("oneOf", out var one) && one.EnumerateArray().Count(Match) != 1) return false;
+            if (rule.TryGetProperty("anyOf", out var any) && !any.EnumerateArray().Any(Match)) return false;
+            if (rule.TryGetProperty("allOf", out var all) && !all.EnumerateArray().All(Match)) return false;
+            if (value.ValueKind == JsonValueKind.String && rule.TryGetProperty("minLength", out var length))
+                return value.GetString()!.Length >= length.GetInt32();
+            if (value.ValueKind == JsonValueKind.Number && rule.TryGetProperty("minimum", out var min))
+                return value.GetDecimal() >= min.GetDecimal();
+            if (value.ValueKind == JsonValueKind.Array && rule.TryGetProperty("items", out var items))
+                return value.EnumerateArray().All(item => Matches(items, item));
+            if (value.ValueKind != JsonValueKind.Object) return true;
+            if (rule.TryGetProperty("required", out var keys) && keys.EnumerateArray().Any(k => !value.TryGetProperty(k.GetString()!, out _)))
+                return false;
+            var properties = rule.Field("properties");
+            foreach (var field in value.EnumerateObject())
+            {
+                var child = properties.Field(field.Name);
+                if (child.ValueKind == JsonValueKind.Undefined && !rule.TryGetProperty("additionalProperties", out child)) continue;
+                if (!Matches(child, field.Value)) return false;
+            }
+            return true;
+        }
     }
 
     static readonly ILookup<string, string> Methods = new[] { "ServerNotification", "ServerRequest", "ClientRequest" }
-        .SelectMany(name => JsonElement.Parse(File.ReadAllText(Path.Combine(Folder, name + ".json"))).GetProperty("oneOf").EnumerateArray())
+        .SelectMany(name => Schemas[name].GetProperty("oneOf").EnumerateArray())
         .Select(x => x.GetProperty("properties"))
         .Where(x => x.TryGetProperty("params", out var p) && p.TryGetProperty("$ref", out _))
         .ToLookup(x => x.GetProperty("params").GetProperty("$ref").GetString()!,
