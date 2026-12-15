@@ -12,9 +12,9 @@ public sealed class StreamTests : Rows
     {
         var sending = Codec.Turn(Open().State, 7, new(1, Entry.Brief, "go"), "client");
         var p = Request(sending, "TurnStartParams");
-        Assert.Equal((threadId, "client", "seed\n\ngo", "high"), (p.GetProperty("threadId").GetString(),
-            p.GetProperty("clientUserMessageId").GetString(), p.GetProperty("input")[0].GetProperty("text").GetString(),
-            p.GetProperty("effort").GetString()));
+        Assert.Equal((threadId, "client", "seed\n\ngo"), (p.GetProperty("threadId").GetString(),
+            p.GetProperty("clientUserMessageId").GetString(), p.GetProperty("input")[0].GetProperty("text").GetString()));
+        Assert.False(p.TryGetProperty("effort", out _));
         var accepted = Begin();
         var started = Codec.Read(accepted.State, Event("TurnStartedNotification", new { threadId, turn = WireTurn("inProgress") }));
         Assert.Empty(sending.Reports.Concat(accepted.Reports).Concat(started.Reports));

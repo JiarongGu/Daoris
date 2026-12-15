@@ -51,7 +51,7 @@ public sealed partial class Codec
         {
             id = $"turn:{number}", method = "turn/start", @params = new
             {
-                threadId = state.Thread, clientUserMessageId = clientId, effort = start.Cast.Effort, input = new[] { new { type = "text", text } }
+                threadId = state.Thread, clientUserMessageId = clientId, input = new[] { new { type = "text", text } }
             }
         });
         return new(state with { Turn = new(number, clientId, state.Model!) }, [], [line]);

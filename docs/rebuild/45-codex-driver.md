@@ -128,6 +128,7 @@ requests on `serverRequest/resolved`.
 Bind the turn id from `turn/start` to the runtime's turn number. `turn/started` proves only
 local acceptance. A `userMessage` item whose `clientId` matches our `clientUserMessageId`
 establishes `Ran`. Take the model from the thread reply and refine it on `model/rerouted`.
+Request effort once in the thread settings and report the thread's confirmed `reasoningEffort`.
 
 | Observation | Report |
 |---|---|

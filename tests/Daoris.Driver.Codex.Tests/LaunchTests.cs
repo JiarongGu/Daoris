@@ -44,6 +44,7 @@ public sealed class LaunchTests : Rows
         Assert.Equal(Start.Folder, check.GetProperty("cwd").GetString());
         var start = Checked(level);
         var p = Request(start, "ThreadStartParams");
+        Assert.Equal(Start.Cast.Effort, p.GetProperty("config").GetProperty("model_reasoning_effort").GetString());
         Assert.Equal(("read-only", "user", Start.Cast.Model, Start.Folder), (p.GetProperty("sandbox").GetString(),
             p.GetProperty("approvalsReviewer").GetString(), p.GetProperty("model").GetString(), p.GetProperty("cwd").GetString()));
         Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(Policy), p.GetProperty("approvalPolicy")));
