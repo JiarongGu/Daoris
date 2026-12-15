@@ -57,7 +57,7 @@ public sealed partial class Codec
                 p.Name("turnId");
                 switch (method)
                 {
-                    case "thread/tokenUsage/updated": Snapshot(p.GetProperty("tokenUsage"), line); break;
+                    case "thread/tokenUsage/updated": Snapshot(p, line); break;
                     case "item/started" or "item/completed": Item(p.GetProperty("item"), method == "item/started"); break;
                     case "item/agentMessage/delta":
                         Identify(p.Name("itemId"), "agentMessage");

@@ -16,7 +16,19 @@ public sealed partial class Codec
         && next.Cached >= prior.Cached && next.Cached - prior.Cached <= next.Input - prior.Input
         && next.Reasoning >= prior.Reasoning && next.Reasoning - prior.Reasoning <= next.Output - prior.Output;
 
-    void Snapshot(JsonElement usage, string line)
+    void Snapshot(JsonElement parameters, string line)
+    {
+        try { ReadSnapshot(parameters.GetProperty("tokenUsage"), line); }
+        catch (Exception e) when (InvalidData(e))
+        {
+            // The old total no longer describes the boundary, even if an earlier snapshot was sound.
+            state = state with { Total = null };
+            if (state.Turn != null) Current = Current with { Latest = null };
+            reports.Add(new Malformed(line));
+        }
+    }
+
+    void ReadSnapshot(JsonElement usage, string line)
     {
         var total = ReadCounts(usage.GetProperty("total"));
         if (state.First)

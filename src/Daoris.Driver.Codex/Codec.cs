@@ -85,13 +85,15 @@ public sealed partial class Codec
             return codec.Finish();
         }
         catch (Broken e) { return Stop(state, e.Message, line); }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
+        catch (Exception e) when (InvalidData(e))
         {
             if (codec.openingReply) return Stop(state, $"invalid {state.Stage} reply", line);
             if (codec.turnReply) return codec.RejectTurn("invalid turn/start reply", line);
             return new(state, [new Malformed(line)], codec.request is { } id ? [Error(id, -32602)] : []);
         }
     }
+
+    static bool InvalidData(Exception e) => e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException;
 
     void ReleaseTurn() => state = state with
     {

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Daoris.Runtime;
 using Xunit;
 using static Daoris.Runtime.Report;
@@ -65,11 +66,28 @@ public sealed class UsageTests : Rows
         var good = Snapshot(Begin().State, Counts(84, 12, 14));
         var bad = Snapshot(good.State, Counts(80, 12, 15, total));
         var ended = End(bad.State);
+        CheckRecovery(ended);
+    }
+
+    static void CheckRecovery(Reading ended)
+    {
         var next = Snapshot(Begin(ended.State, 8, "next").State, Counts(100, 15, 18), "next");
         var recovered = End(next.State, id: "next");
         Assert.Equal(new TurnEnded(8, "yielded"), Assert.Single(recovered.Reports));
         var last = Snapshot(Begin(recovered.State, 9, "last").State, Counts(113, 18, 20), "last");
         Assert.Equal(new Usage(9, 10, 2), End(last.State, id: "last").Reports.First());
+    }
+
+    [Fact]
+    public void A_malformed_final_snapshot_invalidates_even_a_good_earlier_total()
+    {
+        var good = Snapshot(Begin().State, Counts(84, 12, 14));
+        var raw = JsonSerializer.Serialize(new { method = "thread/tokenUsage/updated",
+            @params = new { threadId, turnId, tokenUsage = new { total = new { inputTokens = 90 } } } });
+        var bad = Codec.Read(good.State, raw);
+        var end = End(bad.State);
+        Assert.Equal<Report>([new Malformed(raw), new TurnEnded(7, "yielded")], bad.Reports.Concat(end.Reports));
+        CheckRecovery(end);
     }
 
     [Fact]
