@@ -3,6 +3,7 @@
   "state.todo": "待办",
   "state.working": "运行中",
   "state.waiting": "等待",
+  "state.waiting-for-exit": "等待程序退出",
   "state.needs-you": "等你处理",
   "state.done": "完成",
   "state.failed": "失败",

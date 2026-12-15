@@ -3,6 +3,7 @@
   "state.todo": "To do",
   "state.working": "Running",
   "state.waiting": "Waiting",
+  "state.waiting-for-exit": "Waiting for program exit",
   "state.needs-you": "Needs you",
   "state.done": "Done",
   "state.failed": "Failed",
