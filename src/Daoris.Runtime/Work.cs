@@ -37,7 +37,7 @@ public static partial class Machine
 
     static Step Withdrawn(Session s, Verb? held, Input.Withdrawn lost, WorkTake take, WindowBudget? budget)
     {
-        if (s.Ended || s.State == Stopped) return Nothing;
+        if (s.Inactive) return Nothing;
         var step = s.Limits.Moving is not null && s.Resident && !s.Summarising ? Nothing
             : s.Limits.Wait is not null && s.State == WaitingOnPerson ? new Step([LostQuestion(s)], [])
             : s.Summarising ? Summary(s, held, lost, budget)!

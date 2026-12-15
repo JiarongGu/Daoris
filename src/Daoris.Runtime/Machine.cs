@@ -44,9 +44,14 @@ public static partial class Machine
         if (input is Input.Settled proof)
             return FinishTake(s, take, Settlement(s, held, proof, budget));
         var step = Plan(s, held, input, midTurn && !closing, attached, budget, closing, take, decision);
+        var owns = opening || s.Resident || !s.Launches.IsEmpty;
+        if (owns && step.Written.LastOrDefault() is SessionFact.Became { State: Stopped } stop)
+            return new([.. step.Written.Remove(stop), stop with { State = Stopping }],
+                [.. Answered(held is Verb.Interrupt), !closing && step.Then.OfType<Do.Interrupt>().FirstOrDefault() is { } interrupt
+                    ? interrupt : new Do.Close()]);
         // Leave the run and its place in the owner's hands. Only settlement can release
         // them or end the session. A hand-back is reconsidered from its recorded outcome.
-        if ((opening || s.Resident || !s.Launches.IsEmpty) && step.Then.Any(a => a is Do.Leave or Do.Release or Do.Open))
+        if (owns && step.Then.Any(a => a is Do.Leave or Do.Release or Do.Open))
         {
             var terminal = step.Written.OfType<SessionFact.Closed>().FirstOrDefault();
             step = new([.. step.Written.TakeWhile(f => f is not SessionFact.Closed)],
@@ -60,7 +65,7 @@ public static partial class Machine
         Input.LimitDecided? decision)
     {
         if (input is Input.Offer offer) return Offered(s, offer, take, closing, budget);
-        if (closing && input is Input.Park or Input.Wake or Input.Reset) return Nothing;
+        if (closing && input is Input.Park or Input.Wake) return Nothing;
         if (input is Input.Wake) return s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
         if (input is Input.Reset reset)
         {
@@ -130,7 +135,7 @@ public static partial class Machine
         (Stopped, Verb.Resume) when DoorOpen(s) => Refused("a door of its last attempt is still open"),
         (Stopped, Verb.Resume) => new([], [Prepare(s)]),
         (_, Verb.Resume) => Refused("it is not stopped"),
-        (Stopped, _) => Refused("it is stopped"),
+        (Stopped or Stopping, _) => Refused("it is stopped"),
         (_, Verb.ChangeLimit change) => ChangeLimit(s, change, choice),
         (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
@@ -167,13 +172,13 @@ public static partial class Machine
         {
             (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after) is { } close =>
                 HandedBack(after, held, [fact, .. cuts], close),
-            (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close()]),
+            (Stopped or Stopping, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close()]),
             (_, SessionFact.TurnEnded { Reason: "limited" }) => AtLimit(after, [fact, .. cuts], answering, decision?.Choice, decision?.Steps ?? default),
-            (Stopped, SessionFact.ActIntended { Caught: Catch.Seen, Door: null } i) when s.InTurn(i.Act) => new([fact], []),
+            (Stopped or Stopping, SessionFact.ActIntended { Caught: Catch.Seen, Door: null } i) when s.InTurn(i.Act) => new([fact], []),
             (_, SessionFact.ActIntended i) when s.Inactive || !s.InTurn(i.Act) => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i, 0)] : []),
             (Stopped or Done or Failed, SessionFact.ActEnded) when !s.Resident => new([fact], [.. Release(after, held)]),
-            (Stopped, _) => new([fact], []),
+            (Stopped or Stopping, _) => new([fact], []),
             (WaitingOnPerson, SessionFact.Answered or SessionFact.ActEnded) when s.Limits.Wait is not null => new([fact], []),
             (WaitingOnPerson, SessionFact.Entered { Entry.Kind: Entry.Message } or SessionFact.Answered or SessionFact.ActEnded) when s.Resident || attached && s.Idle =>
                 new([fact], [new Do.Notify(), .. Answered(held is Verb.Say)]),
@@ -233,7 +238,7 @@ public static partial class Machine
     static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
 
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
-    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(s.Serves && (s.State == Stopped || held is Verb.Stop)),
+    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(s.Serves && (s.State is Stopped or Stopping || held is Verb.Stop)),
         .. Answered(held is Verb.Stop or Verb.ChangeLimit && !s.HasChildren)];
 
     static Step Fail(Session s, Verb? held, string why, SessionFact[]? before = null) => s.Ended ? Nothing : new(

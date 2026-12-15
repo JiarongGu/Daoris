@@ -18,7 +18,7 @@ public static partial class Machine
         if (!s.Open.TryGetValue(act, out var open)) return Nothing;
         if (open.Intent.Door is null)
         {
-            if (s.State == Stopped || answer.Word == Kinds.Ended) return Nothing;
+            if (s.Inactive || answer.Word == Kinds.Ended) return Nothing;
             if (answer.Word is null or Kinds.Released) return new([], [new Do.Decide(act, true, null)]);
             var why = Why(answer);
             return Settled(s, held, Outcome(s, act, ActEnd.Refused, why), [new Do.Decide(act, false, why)]);

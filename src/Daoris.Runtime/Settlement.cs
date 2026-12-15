@@ -29,6 +29,8 @@ public static partial class Machine
         facts.Add(close);
         facts.AddRange(Cuts(s));
         var after = Session.Fold(s, close);
+        if (after.State == Stopping)
+            return Write(after, [.. facts], Stopped, lost || proof.Shutdown ? [] : Release(after, held));
         if (lost || proof.Shutdown) return new([.. facts], []);
         if (proof.Request!.Failure is { } why) return Fail(after, held, why, [.. facts]);
         if (HandBack(after) is { } result) return HandedBack(after, held, [.. facts], result);

@@ -17,6 +17,7 @@ public static partial class Machine
         var run = s.Launches.IsEmpty ? s.Run : s.Launches[^1].Fact.Run;
         var lost = Settlement(s, null, new(run, null));
         s = lost.After(s);
+        if (s.State == Stopping) return Moved(s, Stopped);
         if (s.Ended) return lost;
         if (HandBack(s) is { } close) return HandedBack(s, null, [.. lost.Written], close);
         if (s.Parent is { } parent)

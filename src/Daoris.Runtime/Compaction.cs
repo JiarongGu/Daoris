@@ -106,7 +106,7 @@ public static partial class Machine
                 Working, [new Do.Turn(s.Turn + 1, prompt)]);
         }
         if (!s.Summarising) return null;
-        if (s.State == Stopped) return input is Input.FromRun { What: Input.Failed f } ? InterruptEnded(s, held, s.EndTurn("interrupted", f.Why)) : null;
+        if (s.Inactive) return input is Input.FromRun { What: Input.Failed f } ? InterruptEnded(s, held, s.EndTurn("interrupted", f.Why)) : null;
         var end = input switch
         {
             Input.Withdrawn => s.EndTurn("interrupted", "question withdrawn"),

@@ -15,6 +15,7 @@ internal static class SessionContext
             window.Fill,
             Limit = last?.Limit,
             session.Live,
+            session.ExitWait,
             Waiting = session.Waiting.Select(n => Describe(Window.Native(session.Entries[n - 1]))),
             session.Runs,
             session.Compactions,

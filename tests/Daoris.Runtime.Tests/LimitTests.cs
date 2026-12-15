@@ -357,8 +357,8 @@ public sealed class LimitTests
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         builder.Current.End("limited");
-        await rig.Until(Rig.Written(TurnEnded, id));
-        Assert.Contains(rig.Record(), Rig.Became(id, SessionState.Stopped).Invoke);
+        var stopped = (await rig.Until(Rig.Became(id, SessionState.Stopped)))[^1];
+        Assert.True(rig.Record().Single(Rig.Written(RunClosed, id)).Seq < stopped.Seq);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is Waiting or Reset or RuntimeService.Park);
         Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
         await rig.Call(Say, id, "go");

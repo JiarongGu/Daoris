@@ -103,7 +103,7 @@ public sealed class VerbTests
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         clock.Now = at;
-        store.Wrote = m => { if (Rig.Became(id, SessionState.Stopped)(m)) clock.Now += Rig.Ending; };
+        store.Wrote = m => { if (Rig.Became(id, SessionState.Stopping)(m)) clock.Now += Rig.Ending; };
 
         Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
         var failed = Assert.Single(rig.Record(), Rig.Written(Closed, id).Invoke);
@@ -233,7 +233,8 @@ public sealed class VerbTests
         await rig.Call(Interrupt, id);
         var record = rig.Record();
         var ended = record.Single(Rig.Written(TurnEnded, id));
-        Stored[] order = [ended, record.Single(Rig.Written(RunClosed, id)), answer.Reply!, record.Single(m => m.Message.Kind == ConfigurationService.Released)];
+        Stored[] order = [ended, record.Single(Rig.Written(RunClosed, id)), record.Single(Rig.Became(id, SessionState.Stopped)),
+            answer.Reply!, record.Single(m => m.Message.Kind == ConfigurationService.Released)];
         Assert.Equal((CarriedOut, "interrupted"), (answer.Reply?.Message.Kind, Rig.Body(ended)["reason"]!.GetValue<string>()));
         Assert.Equal(order.Select(m => m.Seq).Order(), order.Select(m => m.Seq));
     }

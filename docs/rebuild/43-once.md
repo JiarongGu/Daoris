@@ -32,11 +32,12 @@ Driver actions follow. A step with nothing to write acts directly.
 | Decided act | `act.intent` and the consumer's keyed publication. Its `re` points to the intent |
 | Question | `session.asked` and the work call. Later `session.answered` removes the open question and queues its answer as one fact |
 | Helper | The child's `session.requested` also records its id against the parent act. The parent's later `act.outcome` links to the child close and queues its result |
-| Stop or close | Terminal facts, any receipts due and withdrawal of the session's outstanding question keys |
+| Stop or close | With a run, `Stopping` records the request to stop. Settlement puts `run.closed` before terminal facts, any receipts due and withdrawal of the session's outstanding question keys |
 | Idle | The step that makes a resident run parkable also sends its park timer |
 
 A refusal identifies the member. A refused fact leaves the fold unchanged. The life discards
-any staged result and reports failure. For a denied publication the machine folds the answer
+any staged result and reports failure. A refused settlement leaves its unmatched openings for
+[replay](47-run-settlement.md#3-one-settlement-input). For a denied publication the machine folds the answer
 into the proposed step and records the refusal before telling the driver. A refused withdrawal
 retries the terminal unit once without withdrawals. A prior ending stands. For a stale receipt,
 `Work.cs` releases the lost work or reservation. A stop, including a policy change that stops,

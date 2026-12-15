@@ -15,7 +15,7 @@ public static partial class Machine
     {
         if (s.Ended) return null;
         if (s.Result is not null) return new(s.Id, s.Result);
-        if (s.Parent is null || s.EndReason is null or "limited" || s.HeldByPerson || s.State == Stopped
+        if (s.Parent is null || s.EndReason is null or "limited" || s.HeldByPerson || s.Inactive
             || !s.Questions.IsEmpty || DoorOpen(s) || !s.Waiting.IsEmpty || !s.Offered.IsEmpty) return null;
         if (s.EndReason == "yielded") return new(s.Id, s.LastText);
         return new(s.Id, Failed: s.EndReason);

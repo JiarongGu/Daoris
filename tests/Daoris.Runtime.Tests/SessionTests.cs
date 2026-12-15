@@ -39,6 +39,32 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public void A_reset_received_during_park_runs_after_settlement()
+    {
+        var run = Running with { State = SessionState.Working };
+        var waiting = Machine.On(run, null, new Input.FromRun(1, run.EndTurn("limited"))).After(run);
+        var reset = Machine.On(waiting, null, new Input.Reset(1, 1, "continue"), closing: true);
+        Assert.DoesNotContain(reset.Then, a => a is Do.Open or Do.Turn or Do.Admit);
+        var step = Machine.On(reset.After(waiting), null, new Input.Settled(1, new()));
+        Assert.Contains(new Do.Notify(), step.Then);
+        Assert.Equal(Entry.Reset, step.After(reset.After(waiting)).NextInput?.Kind);
+    }
+
+    [Fact]
+    public void A_stop_during_disposal_does_not_interrupt_the_closed_driver_or_publish_stopped_before_proof()
+    {
+        var run = Running with { State = SessionState.Working };
+        var stop = new Verb.Stop();
+        var request = Machine.On(run, stop, stop, closing: true);
+        Assert.DoesNotContain(request.Then, a => a is Do.Interrupt or Do.Answer);
+        Assert.Null(request.Terminal);
+        var step = Machine.On(request.After(run), stop, new Input.Settled(1, new()));
+        Assert.IsType<RunClosed>(step.Written[^2]);
+        Assert.Equal(SessionState.Stopped, Assert.IsType<Became>(step.Written[^1]).State);
+        Assert.IsType<Do.Answer>(step.VerbAnswer);
+    }
+
+    [Fact]
     public void Neither_a_resident_fault_nor_an_opening_fault_can_write_a_close_before_proof()
     {
         var opening = Session.Fold(new Session("s"), new SessionFact.RunOpening("s", 1, 1, "launch"));

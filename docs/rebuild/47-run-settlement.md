@@ -92,7 +92,8 @@ Elapsed time neither permits replacement nor fails a session.
 After every launch has proof, [`Input.Settled`](../../src/Daoris.Runtime/Settlement.cs)
 alone writes `run.closed`. It sets the cause once and keeps any driver evidence.
 The close covers every launch of that run and precedes `session.closed` even for a
-resident hand-back. The opening already says whether the run was a summary.
+resident hand-back. A stop with a run records `Stopping` until settlement can write
+`run.closed` before `Stopped`. The opening already says whether the run was a summary.
 
 The inbox stays open during cleanup. Messages and outcomes join the fold while
 admission, moves, retries, compaction and resume wait. Settlement chooses the next

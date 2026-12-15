@@ -5,7 +5,7 @@ using Daoris.Kernel;
 namespace Daoris.Runtime;
 
 /// <summary>A session waiting on input may still hold a run or be parked (note 41).</summary>
-public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, Done, Failed, Stopped }
+public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, Done, Failed, Stopping, Stopped }
 
 public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent, string? Child = null);
 
@@ -23,7 +23,7 @@ public sealed record Session(string Id)
     internal long RequestedAt { get; init; }
     internal (SessionFact.Closed Fact, long Seq)? Close { get; init; }
     internal bool Ended => State is SessionState.Done or SessionState.Failed;
-    internal bool Inactive => Ended || State == SessionState.Stopped;
+    internal bool Inactive => Ended || State is SessionState.Stopping or SessionState.Stopped;
     public int Attempt { get; init; }
     public long Consumer { get; init; }
     internal bool Serves { get; init; }
@@ -168,7 +168,8 @@ public sealed record Session(string Id)
             State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0,
             OpeningWork = OpeningWork && change.State is SessionState.Starting or SessionState.Queued,
         };
-        if (next.Inactive) next = next with { Limits = next.Limits.Cancel(), RefusedKeys = [], NeedsContinuation = false };
+        if (next.Ended || change.State == SessionState.Stopped)
+            next = next with { Limits = next.Limits.Cancel(), RefusedKeys = [], NeedsContinuation = false };
         if (next.Limits.Wait is not null && State is SessionState.Working or SessionState.Acting) return next;
         if (change.State == SessionState.Stopped)
             next = next with { Waiting = Waiting.RemoveAll(n => Entries[n - 1].Kind is Entry.Continue or Entry.Reset) };
@@ -186,7 +187,7 @@ public sealed record Session(string Id)
         var seed = opening.Window.SelectMany(span => span.Numbers()).ToImmutableList();
         return this with
         {
-            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false,
+            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false, ExitWait = null,
             Limits = Limits.Open(opening),
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
@@ -301,7 +302,7 @@ public sealed record Session(string Id)
     }
 
     internal bool InTurn(ActId act) => Resident && Turning && act.Run == Run && act.Turn == Turn;
-    internal bool Receives(ActId act) => State != SessionState.Stopped && InTurn(act);
+    internal bool Receives(ActId act) => !Inactive && InTurn(act);
 
     Session Settled(ActId act, Entry entry, ActEnd? end, long? question = null, string? child = null)
     {

@@ -192,6 +192,39 @@ public sealed class LaunchTests
     }
 
     [Fact]
+    public async Task A_late_group_answer_clears_the_windows_wait_and_releases_the_next_run()
+    {
+        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var script = WaitFixture.Held();
+        var release = new TaskCompletionSource();
+        script.Disposing = () => release.Task.Wait(Patience.Token);
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig, (_, _) => exit.Task.WaitAsync(Patience.Token));
+        await rig.Ran(id, 1);
+        var stopped = rig.Call(Stop, id);
+        await script.Closing.Task.WaitAsync(Patience.Token);
+        var resumed = rig.Call(Resume, id);
+        try
+        {
+            await rig.Advance(Policy.Ending);
+            await rig.Until(Rig.Written(RunWaiting, id));
+            Assert.Equal("state.waiting-for-exit", Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]?.ToString());
+            Assert.False(stopped.IsCompleted);
+            Assert.Single(driver.Machines);
+        }
+        finally
+        {
+            exit.TrySetResult(0);
+            release.TrySetResult();
+        }
+        Assert.Equal(CarriedOut, (await stopped).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await resumed).Reply?.Message.Kind);
+        Assert.Null(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]);
+        Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+    }
+
+    [Fact]
     public async Task A_blocking_disposal_gets_its_grace_before_a_forced_group_end()
     {
         var release = new TaskCompletionSource();

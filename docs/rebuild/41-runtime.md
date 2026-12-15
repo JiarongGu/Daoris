@@ -103,9 +103,11 @@ verbs. Only a stopped session accepts resume, and it accepts only that verb.
 
 - **Interrupt** requires a running turn. A timely end can leave the work run warm. On expiry
   the runtime records the interruption and closes the run before answering the person.
-- **Stop** records the stop, interrupts a running turn and closes the run. Its answer waits for
-  the required facts including started children's outcomes. The turn, close and queue read can
-  each take `Policy.Ending` before forced cleanup. Group proof can take longer. An open hand-back bars stop and interrupt. Success bars stop too.
+- **Stop** records `Stopping` while a run is held, interrupts a running turn and closes the run.
+  Settlement records `Stopped` after `run.closed`. Without a run the stop goes straight to
+  `Stopped`. Its answer waits for the required facts including started children's outcomes.
+  The turn, close and queue read can each take `Policy.Ending` before forced cleanup. Group proof
+  can take longer. An open hand-back bars stop and interrupt. Success bars stop too.
 - **Resume** is refused while a door remains open. Otherwise it prepares the next
   attempt and answers at opening. Refusal leaves the session stopped. Resume adds no input.
 - **Say** follows the input table.
@@ -185,7 +187,8 @@ on confirmation. A miss restores the original entry to the queue. A cut or close
 outstanding offers in message order. A confirmation or miss without an offer breaks the card.
 
 **Context** (`session.context@1`) reads the window even for an ended session.
-`SessionContext.cs` returns `session.window@1` showing the entries, waiting inputs,
+`SessionContext.cs` returns `session.window@1` showing the entries, waiting inputs, the
+`exitWait` catalogue key during a slow close,
 estimated and live fill, each opening's cast and sent ranges, and compactions.
 
 `RunPlan.cs` selects the named model or the first on the card. The hard limit is its window
