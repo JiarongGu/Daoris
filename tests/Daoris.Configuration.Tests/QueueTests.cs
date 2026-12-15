@@ -37,14 +37,18 @@ public sealed class QueueTests
     [Theory]
     [InlineData(Work)]
     [InlineData("work.*")]
+    [InlineData("config.session.review@1")]
     public async Task Work_put_in_a_queue_before_any_session_serves_it_waits_and_is_read_by_the_first_session_joined_to_it(string pattern)
     {
         await using var rig = await Running(pattern);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Rejected);
-        var work = await rig.Runtime.SendAdmittedAsync(new Message(Work, "work"));
+        var kind = pattern.Contains('*') ? Work : pattern;
+        var work = await rig.Runtime.SendAdmittedAsync(new Message(kind, "work")
+            { Request = true, Deadline = rig.Clock.Now.AddHours(1) });
 
         await using var session = await Session(rig, "a");
 
+        Assert.Null(rig.Store.Ending(work.Seq));
         Assert.Equal(work.Seq, (await session.ReadAsync().WaitAsync(Patience.Token))!.Message.Seq);
     }
 

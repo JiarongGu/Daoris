@@ -27,6 +27,14 @@ public sealed class ConfigurationService
     /// file's whole text as its body, answered written, its body the revision then in force (`revision`) and whether the write is in force (`inForce`); an
     /// explain carries the role, place, requested cast and exclusions of a prepare, answered explained, its body <see cref="Given"/>.</summary>
     public const string Write = "config.write@1", Explain = "config.explain@1", Written = "config.written@1", Explained = "config.explained@1";
+    static readonly Dictionary<string, Func<ConfigurationService, Read, Task>> handlers = new()
+    {
+        [Prepare] = (s, r) => s.sessions.PrepareAsync(r, s.settings.Files, s.settings.Revision),
+        [Release] = (s, r) => s.sessions.ReleaseAsync(r),
+        [Write] = (s, r) => s.WriteAsync(r),
+        [Explain] = (s, r) => s.ExplainAsync(r),
+    };
+    internal static IEnumerable<string> Served => handlers.Keys;
 
     /// <summary>Configuration's request to whoever is at the window, read by the window's group (note 39), `re` the kernel's ask and its deadline the ask's:
     /// its body the act (`kind`, `subject`), the doors its rules reached (`doors`), what once and refuse do (`once`, `refuse`, a sentence each) and each scope
@@ -76,7 +84,7 @@ public sealed class ConfigurationService
     /// or a lease or a watch Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock)
     {
-        await handle.DeclareAndJoinAsync(Requests, ["config.session.*", Write, Explain], 1, lease).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Requests, Served, 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease).ConfigureAwait(false);
         var sessions = new Sessions(handle, lease);
         await sessions.RegisterStandingAsync().ConfigureAwait(false);
@@ -153,16 +161,8 @@ public sealed class ConfigurationService
         }
     }
 
-    Task ServeAsync(Read read)
-    {
-        var m = read.Message.Message;
-        if (!read.Request) return handle.Acknowledge(read.Receipt);
-        if (m.Kind == Prepare) return sessions.PrepareAsync(read, settings.Files, settings.Revision);
-        if (m.Kind == Release) return sessions.ReleaseAsync(read);
-        if (m.Kind == Write) return WriteAsync(read);
-        if (m.Kind == Explain) return ExplainAsync(read);
-        return handle.Acknowledge(read.Receipt, Refusal(m, "configuration does not serve it"));
-    }
+    Task ServeAsync(Read read) => read.Request && handlers.TryGetValue(read.Message.Message.Kind, out var serve)
+        ? serve(this, read) : handle.Acknowledge(read.Receipt);
 
     /// <summary>A write, whoever the gate let send it: the file it names, a scope's or its grants, written whole through the lease where the hash it replaces
     /// is the file's on disk now, not the one in force, so an edit on disk before the write is not overwritten, and its text reads as that file; then a

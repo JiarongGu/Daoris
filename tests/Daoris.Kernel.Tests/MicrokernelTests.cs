@@ -607,7 +607,7 @@ public sealed class MicrokernelTests : IDisposable
         using var db = new SqliteConnection($"Data Source={path};Pooling=False");
         await db.OpenAsync();
         using var stamp = db.CreateCommand();
-        stamp.CommandText = "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES('version','2')";
+        stamp.CommandText = "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES('version','3')";
         stamp.ExecuteNonQuery();
         db.Close();
         Assert.Throws<EarlierBuildException>(() => { using var unexpected = new SqliteStore(path); });

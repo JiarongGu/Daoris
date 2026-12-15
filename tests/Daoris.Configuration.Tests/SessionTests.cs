@@ -298,7 +298,6 @@ public sealed class SessionTests
     [InlineData(Prepare, Builder + " room=m", "its place names both a repository and a room, where one or neither is expected")]
     [InlineData(Prepare, "session=s attempt=1 workspace=w", "it lacks its role")]
     [InlineData(Release, "session=s attempt=1", "it names no attempt that is prepared")]
-    [InlineData("config.session.other@1", "session=s attempt=1", "configuration does not serve it")]
     [InlineData(Prepare, "session=s attempt=1 role=builder workspace=w.grants", "the name w.grants is refused")]
     public async Task A_request_configuration_cannot_serve_is_refused_with_its_sentence_and_leaves_nothing(string kind, string attrs, string why)
     {

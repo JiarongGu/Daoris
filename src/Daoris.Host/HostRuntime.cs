@@ -54,19 +54,24 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             }
         }
 
-        try
+        Task? serving = null, configuring = null;
+        var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task StartServices()
         {
             var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock).ConfigureAwait(false);
-            var serving = platform.RunAsync();
+            serving = platform.RunAsync();
             readers.Add(serving);
             var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock).ConfigureAwait(false);
-            var configuring = configuration.RunAsync();
+            configuring = configuration.RunAsync();
             readers.Add(configuring);
             stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store, place, closing.Token, picker).ConfigureAwait(false);
-            var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             readers.Add(stream.ReadAsync(recovered.Task));
-            var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock).ConfigureAwait(false);
-            stream.Describe = sessions.Describe;
+        }
+
+        try
+        {
+            var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock, StartServices).ConfigureAwait(false);
+            stream!.Describe = sessions.Describe;
             running = sessions.RunAsync(stop.Token);
             recovered.SetResult();
             var ended = Task.WhenAny([running, .. readers]);

@@ -81,6 +81,12 @@ public sealed class LifetimeTests : IAsyncLifetime
                 throw new IOException("busy");
             }
             store.Commit(changes);
+            if (test.recovering is not null && !test.replay.IsSet &&
+                changes.Messages.Any(m => m.Message.Kind is "lease.open@1" or ConfigurationService.Loaded))
+            {
+                if (!test.claimed) test.early = true;
+                test.clock.Now += test.policy.Backoff * 0.45;
+            }
             if (test.quitOnLeave && changes.Messages.Any(m => m.Message.Kind == Kinds.GroupLeave && m.Message.Subject == Requests))
                 test.quit.Cancel();
             if (changes.Taken.Any(t => t.Seq == test.recovering)) test.claimed = true;
@@ -347,7 +353,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         replay.Reset();
         var opening = Open();
         await folding.Task.WaitAsync(bound.Token);
-        Assert.False(early, "History began before the stop was claimed");
+        Assert.False(early, "A folder lease or history began before the stop was claimed");
         Assert.True(clock.Now - started > policy.Backoff);
         Assert.Equal(CarriedOut, recovered?.Reply?.Message.Kind);
         var answer = await Written(CarriedOut);

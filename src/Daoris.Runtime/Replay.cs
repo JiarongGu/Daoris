@@ -6,17 +6,15 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
-    async Task ReplayAsync()
+    async Task ReplayAsync(long boot, IEnumerable<Receipt> verbs)
     {
         await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true)).ConfigureAwait(false);
-        var (boot, held) = handle.AtOpen(new(Requests));
-        var verbs = await Task.WhenAll(held.Select(r => ResumeAsync(handle, Requests, new(r.Seq, Requests)))).ConfigureAwait(false);
         const string watch = "runtime.facts";
         var through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true)).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
             table = table.Fold(SessionFact.Read(read.Message.Message), read.Message.Seq);
         await LeaveAsync(watch).ConfigureAwait(false);
-        await RecoverAsync([.. table.Sessions.Values.OrderBy(s => s.RequestedAt).Select(s => s.Id)], verbs.OfType<Receipt>(), boot).ConfigureAwait(false);
+        await RecoverAsync([.. table.Sessions.Values.OrderBy(s => s.RequestedAt).Select(s => s.Id)], verbs, boot).ConfigureAwait(false);
     }
 
     // The same passes over the whole table at open or over one dead life.

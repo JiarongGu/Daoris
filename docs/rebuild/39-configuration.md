@@ -16,9 +16,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 
 ## Its shape
 - **One service.** A charter member, configuration's consumer, reads the kinds it serves through a group of its own,
-  `config` (note 40): `config.session.*`, `config.write@1` and `config.explain@1`, all declared at slice 4, since a
-  group's kinds never change under its name (the sessions' served from slice 4, write and explain from slice 8); never
-  `config.*`, which would match what configuration itself sends (`config.loaded@1`, `config.ask@1`). For each
+  `config` (note 40). Its handlers supply the exact prepare, release, write and explain kinds
+  for both the subscription and the reserved queue names. A role can serve
+  `config.session.review@1` without competition. Purge homes with the former wildcard group. For each
   attempt it prepares, configuration opens or reuses the consumer, sets its attributes, registers the rules its settings
   compile to and joins the consumer to the queues its role serves. The parent opens its helpers (note 41).
   Configuration resolves [helper and summary casts](44-limits.md#which-account-runs) from the attempt's
@@ -394,8 +394,7 @@ back) are to move into a protocol project, as Hal's did. The runtime (layer 3), 
    message's maker is told `kernel.refused`, until slice 7.
 4. Prepare and release: the consumer per attempt, its attributes, the open profile's rule set, its id in the reply.
    Built 2026-12-13: `Sessions` and `Compiler` in `Daoris.Configuration`, and the group `config` on all its kinds;
-   a request of a kind configuration does not serve is refused `config.refused@1`, as writes and explains were until
-   slice 8. The compiler then held what the
+   the group now subscribes only to served kinds. The compiler then held what the
    defaults need (`full` an allow of everything else, `restricted` nothing); the doors came with slice 5.
 5. Doors in full and restricted mode; a restricted session's ask refused. Built 2026-12-13: `Compiler` turns each
    declared door into one rule on its kind, an allow, an ask or a deny as its cell says, beside `full`'s allow of

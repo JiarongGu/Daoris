@@ -36,7 +36,7 @@ public sealed partial class RuntimeService
     readonly Handle handle;
     readonly RecordWrites writes;
     readonly string home;
-    readonly ILease results;
+    ILease results = null!; // Acquired after claiming receipts, before OpenAsync returns.
     readonly Func<long, Handle> attach;
     readonly IReadOnlyDictionary<string, (IDriver Driver, Card Card)> drivers;
     readonly Policy policy;
@@ -56,13 +56,12 @@ public sealed partial class RuntimeService
         get { lock (gate) return table.Accounts; }
     }
 
-    RuntimeService(RecordWrites writes, string home, ILease results, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
+    RuntimeService(RecordWrites writes, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
         TakeLeases leases)
     {
         this.writes = writes;
         handle = writes.Handle;
         this.home = home;
-        this.results = results;
         this.attach = attach;
         this.drivers = drivers.Select(d => (Driver: d, Card: d.Describe())).ToDictionary(p => p.Card.Provider);
         this.policy = policy;
@@ -78,7 +77,7 @@ public sealed partial class RuntimeService
     /// configuration's queue lease and the kernel's direct lease. <paramref name="clock"/> is the kernel's. A lease Hal does not
     /// give is refused.</summary>
     public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases, TimeProvider clock)
+        TakeLeases leases, TimeProvider clock, Func<Task>? startServices = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
@@ -95,18 +94,21 @@ public sealed partial class RuntimeService
         home = home.TrimEnd('/');
         var folder = $"{home}/{Results}";
         var writes = new RecordWrites(handle, clock, leases.Runtime, policy.Backoff);
+        var service = new RuntimeService(writes, home, attach, drivers, policy, leases);
+        var (boot, held) = handle.AtOpen(new(Requests));
+        var verbs = await Task.WhenAll(held.Select(r => service.ResumeAsync(handle, Requests, new(r.Seq, Requests)))).ConfigureAwait(false);
+        if (startServices is not null) await startServices().ConfigureAwait(false);
         var hal = new HalClient(handle);
         var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, write: true)).ConfigureAwait(false);
-        var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
+        service.results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
-            var service = new RuntimeService(writes, home, results, attach, drivers, policy, leases);
-            await service.ReplayAsync().ConfigureAwait(false);
+            await service.ReplayAsync(boot, verbs.OfType<Receipt>()).ConfigureAwait(false);
             return service;
         }
         catch
         {
-            results.Dispose();
+            service.results.Dispose();
             throw;
         }
     }
