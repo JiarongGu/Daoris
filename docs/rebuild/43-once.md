@@ -75,7 +75,9 @@ time in admission, behind a verb, in a summary or parked with work in hand.
   holding it or interrupts its running turn. A stale notice cannot interrupt later work.
 - During the kernel's hold at open, `Preparation.cs` calls `kernel.take.resume` with group
   and sequence from the question entry. A direct take can precede that entry. Replay also
-  checks the previous consumer's held requests and offers the missing read after preparation.
+  looks up held direct requests by session subject. It skips the sequence already in
+  the entry and offers the remaining read after preparation. The subject survives a
+  second crash between a change of taker and the new `session.opened`.
   The new receipt renews under the new consumer.
   A queued direct input stays queued. A cut turn can continue the same question. A missing
   or refused take drops that input or continuation. An unclaimed hold expires interrupted.

@@ -92,7 +92,7 @@ explain at the asker's place selects a unique concrete queue kind, falling back 
 The gate judges both the door and the work request. [Note 43](43-once.md#when-work-starts)
 covers the deadline, receipt, reply and withdrawal.
 
-An idle consumer keeps one read across its queues and direct work. `work.ready` puts a local
+Once its opening commits, an idle consumer keeps one read across its queues and direct work. `work.ready` puts a local
 wake on that read. A racing offer goes back if another input is ready or the run is closing.
 Without a place a parked reader returns role work and pauses its own read for `Policy.Backoff`
 or until notified. A stop settles the read before detaching. With no eligible input, pending

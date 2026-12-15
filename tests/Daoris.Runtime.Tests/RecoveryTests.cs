@@ -10,6 +10,22 @@ public sealed class RecoveryTests
 {
     static readonly Policy Policy = new(4, Rig.Ending, Retries: 2);
 
+    [Fact]
+    public async Task Promotion_during_an_inbox_swap_reaches_the_replacement_for_the_queued_attempt()
+    {
+        using var queued = new Life(default) { Prepared = 2 };
+        using var replacement = new Life(default, queued);
+        var current = queued;
+        var places = new Admission(1, new Lock(), (id, item) => id == "queued" && current.Post(item));
+        places.Admit("first", 1);
+        places.Admit("queued", queued.Prepared);
+        queued.Left(new Session("queued"), replacement);
+        current = replacement;
+        places.Leave("first");
+        replacement.Post(new Life.Lookup());
+        Assert.Equal(new Input.Admission(queued.Prepared, true), await replacement.Next().WaitAsync(Patience.Token));
+    }
+
     [Theory]
     [InlineData(0, "another")]
     [InlineData(1, "change")]

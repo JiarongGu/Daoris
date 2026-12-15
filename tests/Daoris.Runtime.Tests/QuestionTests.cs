@@ -26,24 +26,63 @@ public sealed class QuestionTests
         return (id, long.Parse(outcome["result"]!["text"]!.GetValue<string>(), CultureInfo.InvariantCulture));
     }
 
-    [Fact]
-    public async Task A_second_direct_question_survives_loss_during_give_back_at_a_limit()
+    static readonly string ResumeApproval = Settings.Replace("\"doors\": {", """ "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" },""")
+        .Replace("\"defaults\": {", """ "defaults": { "doors": { "resume": "ask" },""");
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_second_direct_question_survives_loss_during_give_back_at_a_limit(bool restart)
     {
-        var policy = new Policy(2, Rig.Ending) { Park = TimeSpan.FromHours(2), Backoff = FakeClock.Lease - Rig.Ending };
-        await using var rig = await Rig.Open(Settings, policy, builder, reviewer);
+        var policy = new Policy(2, Rig.Ending) { Park = TimeSpan.FromHours(2) };
+        if (!restart) policy = policy with { Backoff = FakeClock.Lease - Rig.Ending };
+        await using var rig = await Rig.Open(restart ? ResumeApproval : Settings, policy, builder, reviewer);
         var (_, question, target) = await Reviewing(rig, Direct);
         Limit(reviewer, rig.Clock.Now + policy.Park);
         await Decision(rig, target, Waiting);
         rig.Store.FailOnce(c => c.GivenBack.Count != 0, new Rig.Recorded.Busy());
         var later = await rig.Window.SendAdmittedAsync(new Message(Direct, target)
-            { About = Consumer(rig, target), Request = true, Deadline = rig.Clock.Now + policy.Park, Body = "later" });
+            { About = Consumer(rig, target), Request = true, Key = "later", Deadline = rig.Clock.Now + policy.Park, Body = "later" });
         await rig.Clock.UntilWaiting(rig.Clock.Now + policy.Backoff, Patience.Token);
-        await rig.PastLease(target, Rig.DirectLease);
-        rig.Service.LifeOf(target)!.Cancel();
-        await rig.Until(m => Rig.Written(Opened, target)(m) && Rig.Body(m)["attempt"]!.GetValue<int>() == 2);
-        await rig.Service.AttemptAsync(target).WaitAsync(Patience.Token);
-        Assert.Equal(question, rig.Service.LifeOf(target)!.Work?.Message.Message.Re);
-        Assert.Contains(rig.Store.Load().Requests, r => r.Seq == later.Seq && !r.Taken);
+        await using var again = restart ? await rig.Restart(quit: true) : null;
+        if (again is null)
+        {
+            await rig.PastLease(target, Rig.DirectLease);
+            rig.Service.LifeOf(target)!.Cancel();
+        }
+        else
+        {
+            var retry = await ResumeAfterWithdrawal(again, target);
+            await again.Answer(await again.Asked(retry).WaitAsync(TimeSpan.FromSeconds(10)), "once");
+        }
+        var live = again ?? rig;
+        await live.Until(m => Rig.Written(Opened, target)(m) && Rig.Body(m)["attempt"]!.GetValue<int>() == 2);
+        await live.Service.AttemptAsync(target).WaitAsync(Patience.Token);
+        Assert.Equal(question, live.Service.LifeOf(target)!.Work?.Message.Message.Re);
+        Assert.Contains(live.Store.Load().Requests, r => r.Seq == later.Seq && !r.Taken);
+    }
+
+    static async Task<long> ResumeAfterWithdrawal(Rig rig, string target)
+    {
+        var approval = await rig.Asked();
+        var life = rig.Service.LifeOf(target)!;
+        await rig.WithdrawStop(target);
+        await approval.Closed.WaitAsync(Patience.Token);
+        var retry = await rig.Asked(approval.Message.Seq).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Same(life, rig.Service.LifeOf(target));
+        Assert.Null(life.Reading);
+        await rig.Answer(retry, "once");
+        return retry.Message.Seq;
+    }
+
+    static async Task<(Message Ask, long Seq)> BeforeEntry(Rig rig, string id)
+    {
+        rig.Store.FailOnce(Entered, new Rig.Recorded.Busy());
+        var ask = new Message(Direct, id) { About = Consumer(rig, id), Request = true, Key = "review",
+            Deadline = rig.Clock.Now + Rig.Ending, Body = "check" };
+        var sent = await rig.Window.SendAdmittedAsync(ask);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        return (ask, sent.Seq);
     }
 
     [Fact]
@@ -51,18 +90,17 @@ public sealed class QuestionTests
     {
         await using var rig = await Rig.Open(Settings, drivers: reviewer);
         var id = await Reviewer(rig, subscribe: false);
-        rig.Store.FailOnce(Entered, new Rig.Recorded.Busy());
-        var ask = new Message(Direct, id) { About = Consumer(rig, id), Request = true, Key = "review",
-            Deadline = rig.Clock.Now + Rig.Ending, Body = "check" };
-        var sent = await rig.Window.SendAdmittedAsync(ask);
-        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
-
-        await using var again = await rig.Restart(quit: true);
+        var (ask, seq) = await BeforeEntry(rig, id);
+        rig.Store.FailOnce(Opened, new Rig.Recorded.Busy());
+        await using var middle = await rig.Restart(quit: true);
+        await middle.Clock.UntilWaiting(middle.Clock.Now + middle.Backoff, Patience.Token);
+        Assert.NotEqual(ask.About, Assert.Single(middle.Store.Load().Takes, t => t.Seq == seq).Taker);
+        await using var again = await middle.Restart(quit: true);
         await again.Ran(id, 2).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal("check", reviewer.Turns.Last().Input.Text);
         Checked();
         var answer = await again.Window.CallAsync(ask).WaitAsync(Patience.Token);
-        Assert.Equal((sent.Seq, "checked"), (answer.Seq, answer.Reply?.Message.Body));
+        Assert.Equal((seq, "checked"), (answer.Seq, answer.Reply?.Message.Body));
     }
 
     [Fact]
@@ -521,9 +559,7 @@ public sealed class QuestionTests
     [InlineData(true)]
     public async Task A_stop_withdraws_a_resume_waiting_for_approval_and_shutdown_preserves_the_take(bool shutdown)
     {
-        var settings = Settings.Replace("\"doors\": {", """ "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" },""")
-            .Replace("\"defaults\": {", """ "defaults": { "doors": { "resume": "ask" },""");
-        await using var rig = await Rig.Open(settings, null, builder, reviewer);
+        await using var rig = await Rig.Open(ResumeApproval, null, builder, reviewer);
         var (_, _, target) = await Reviewing(rig);
         if (shutdown)
         {

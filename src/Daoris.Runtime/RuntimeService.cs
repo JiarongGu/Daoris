@@ -102,7 +102,7 @@ public sealed partial class RuntimeService
         this.policy = policy;
         this.leases = leases;
         clock = writes.Clock;
-        admission = new Admission(policy.Resident);
+        admission = new Admission(policy.Resident, gate, Post);
     }
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its write lease on
@@ -360,7 +360,7 @@ public sealed partial class RuntimeService
             try
             {
                 await StepAsync(id, life, item).ConfigureAwait(false);
-                if (life.CanPull && life.Agent is { } agent && Table()[id].Idle && life.Current?.Closing is null)
+                if (life.Agent is { } agent && life.CanPull(Table()[id]))
                     _ = life.AwaitAsync(agent, life.Reading = ReadAsync(agent, life.Token));
             }
             catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended)
@@ -448,13 +448,13 @@ public sealed partial class RuntimeService
             case Do.Admit:
                 life.Token.ThrowIfCancellationRequested();
                 await StepAsync(id, life, RunPlan.Unavailable(life.Given!, life.Provider.Card) is { } unavailable
-                    ? new Input.Failed(unavailable) : admission.Admit(life)).ConfigureAwait(false);
+                    ? new Input.Failed(unavailable) : admission.Admit(id, life.Prepared)).ConfigureAwait(false);
                 break;
             case Do.Open opening:
                 await OpenRunAsync(id, life, opening).ConfigureAwait(false);
                 break;
             case Do.Reserve reserve:
-                await StepAsync(id, life, reserve.Offer with { Reserved = admission.Reserve(life, wait: false) }).ConfigureAwait(false);
+                await StepAsync(id, life, reserve.Offer with { Reserved = admission.Reserve(id, wait: false) }).ConfigureAwait(false);
                 break;
             case Do.GiveBack or Do.Reply:
                 life.EndWork();
@@ -492,7 +492,7 @@ public sealed partial class RuntimeService
                 life.After(new Input.Retry(b.Attempt, b.Run), Task.Delay(policy.Backoff, clock, life.Token));
                 break;
             case Do.Leave or Do.Release:
-                admission.Leave(life);
+                admission.Leave(id);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
                 if (action is Do.Release { Drain: true } && life.Reading is { } reading && !life.Token.IsCancellationRequested
                     && await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)

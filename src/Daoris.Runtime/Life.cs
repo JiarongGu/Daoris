@@ -99,7 +99,8 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         HeldWork = null;
     }
 
-    public bool CanPull => paused is null && Reading is null;
+    // A stop can interrupt a resume between attaching the consumer and committing its opening.
+    public bool CanPull(Session s) => s.Idle && s.Attempt == Prepared && paused is null && Reading is null && Current?.Closing is null;
 
     public void PausePull(TimeSpan span, TimeProvider clock) =>
         After(paused = new Input.Wake(), Task.Delay(span, clock, Token));
