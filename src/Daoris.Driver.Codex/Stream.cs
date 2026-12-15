@@ -41,7 +41,7 @@ public sealed partial class Codec
             case "account/rateLimits/updated": Quotas(p); break;
             case "serverRequest/resolved":
                 p.Name("threadId");
-                Resolved(p.GetProperty("requestId").RpcId());
+                Resolved(RpcId(p.GetProperty("requestId")));
                 break;
             case "thread/status/changed" or "thread/name/updated" or "thread/readState/changed" or "thread/section/changed"
                 or "account/updated" or "skills/changed" or "warning" or "deprecationNotice" or "app/list/updated": break;

@@ -71,7 +71,7 @@ public sealed partial class Codec
         {
             var frame = JsonElement.Parse(line);
             if (!frame.Has("method")) return codec.Reply(frame);
-            if (frame.Has("id")) codec.request = frame.GetProperty("id").RpcId();
+            if (frame.Has("id")) codec.request = RpcId(frame.GetProperty("id"));
             codec.Receive(frame.Name("method"), frame.GetProperty("params"), line);
             return codec.Finish();
         }
@@ -141,19 +141,9 @@ public sealed partial class Codec
         if (Current.Id is { } bound && id != bound) throw new Broken("foreign turn");
         Current = Current with { Id = id };
     }
+
+    static JsonElement RpcId(JsonElement e) => e.ValueKind == JsonValueKind.String || e.ValueKind == JsonValueKind.Number && e.TryGetInt64(out _)
+        ? e : throw new JsonException();
 }
 
 internal sealed class Broken(string why) : Exception(why);
-
-internal static class Wire
-{
-    public static JsonElement Field(this JsonElement e, string key) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out var v) ? v : default;
-    public static bool Has(this JsonElement e, string key) => e.Field(key).ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
-    public static bool Flag(this JsonElement e, string key) => e.Has(key) && e.GetProperty(key).GetBoolean();
-    public static string Text(this JsonElement e, string key) => e.GetProperty(key).GetString() ?? throw new JsonException();
-    public static string Name(this JsonElement e, string key) => e.Text(key) is { Length: > 0 } s ? s : throw new JsonException();
-    public static string? Optional(this JsonElement e, string key) => e.Has(key) ? e.Name(key) : null;
-    public static JsonElement RpcId(this JsonElement e) => e.ValueKind == JsonValueKind.String || e.ValueKind == JsonValueKind.Number && e.TryGetInt64(out _)
-        ? e : throw new JsonException();
-}

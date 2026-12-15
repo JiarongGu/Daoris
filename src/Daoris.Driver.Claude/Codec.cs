@@ -250,16 +250,3 @@ public sealed partial class Codec
         }
     }
 }
-
-static class Wire
-{
-    public static string Identifier(this JsonElement value) => value.GetString() is { Length: > 0 } text ? text : throw new JsonException();
-    public static string Name(this JsonElement value, string key) => value.GetProperty(key).Identifier();
-    public static string Text(this JsonElement value, string key) => value.GetProperty(key).GetString() ?? throw new JsonException();
-    public static string? Optional(this JsonElement value, string key) =>
-        value.TryGetProperty(key, out var field) && field.ValueKind != JsonValueKind.Null ? field.Identifier() : null;
-    public static long? ReadCount(this JsonElement value, string key) =>
-        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.Number
-            && field.TryGetInt64(out var count) && count >= 0 ? count : null;
-    public static long Count(this JsonElement value, string key) => value.ReadCount(key) ?? throw new JsonException();
-}
