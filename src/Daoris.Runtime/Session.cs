@@ -40,6 +40,8 @@ public sealed record Session(string Id)
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
     public ImmutableList<SessionFact.Trimmed> Compactions { get; init; } = [];
     internal SessionFact.RunOpened? Resume { get; init; }
+    internal (Cast Cast, bool Pinned)? Selected => Limits.Moving is { } move ? (move.To, move.Pinned)
+        : (Limits.Wait is not null || Parent is not null) && Runs.LastOrDefault(r => r.Summary is null) is { } work ? (work.Cast, work.Pinned) : null;
     internal bool Summarising => Resident && Runs.LastOrDefault()?.Summary is not null;
     internal bool OpeningWork { get; private init; }
     internal Entry? Summary { get; init; }
@@ -118,7 +120,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live },
         ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
-        ({ } s, SessionFact.Limited hit) => s with { Limits = s.Limits with { Reported = (hit, s.Runs.LastOrDefault()) } },
+        ({ } s, SessionFact.Limited hit) => s with { Limits = s.Limits with { Reported = hit } },
         ({ } s, SessionFact.Waiting wait) => s with { Limits = s.Limits with { Wait = wait } },
         ({ } s, SessionFact.Moved move) => s with
         {
@@ -178,7 +180,7 @@ public sealed record Session(string Id)
         return this with
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false,
-            Limits = Limits.Open(opening.Summary is not null),
+            Limits = Limits.Open(opening),
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
             {
@@ -238,7 +240,7 @@ public sealed record Session(string Id)
     {
         var after = this with
         {
-            Turning = false, Ran = null, Fragments = [], Limits = Limits.Finish(end, Runs.LastOrDefault()),
+            Turning = false, Ran = null, Fragments = [], Limits = Limits.Finish(end),
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
         };
         if (Summarising) return after;

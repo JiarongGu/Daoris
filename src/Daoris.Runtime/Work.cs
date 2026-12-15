@@ -15,6 +15,13 @@ public static partial class Machine
         _ => input,
     };
 
+    internal static DateTimeOffset? NextPull(this Do.ReturnOffer offer, Session s, (Input.Park Timer, DateTimeOffset Due)? park, DateTimeOffset now)
+    {
+        if (park is not { } p || !p.Timer.Matches(s) || offer.Wake is null || p.Due >= offer.Wake) return offer.Wake;
+        // A due park for this turn can be behind the returned offer in read order. Let it through.
+        return p.Due > now ? p.Due : now;
+    }
+
     static Step Offered(Session s, Input.Offer offer, WorkTake take, bool closing, WindowBudget? budget)
     {
         if (!s.Idle || closing || !s.Waiting.IsEmpty || s.Limits.Wait is not null || s.TakenQuestion is not null || take == WorkTake.Lost)

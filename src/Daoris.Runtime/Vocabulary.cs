@@ -68,15 +68,7 @@ public abstract record Do
     public sealed record Release(bool Drain = false) : Do;
     public sealed record Reserve(Input.Offer Offer) : Do;
     public sealed record GiveBack(bool Pause = false) : Do;
-    public sealed record ReturnOffer(DateTimeOffset? Wake) : Do
-    {
-        internal DateTimeOffset? NextPull(Session s, (Input.Park Timer, DateTimeOffset Due)? park, DateTimeOffset now)
-        {
-            if (park is not { } p || !p.Timer.Matches(s) || Wake is null || p.Due >= Wake) return Wake;
-            // A due park for this turn can be behind the returned offer in read order. Let it through.
-            return p.Due > now ? p.Due : now;
-        }
-    }
+    public sealed record ReturnOffer(DateTimeOffset? Wake) : Do;
     public sealed record Reply(string Kind, string Body = "") : Do;
     public sealed record Answer : Do;
     public sealed record Refuse(string Why) : Do;

@@ -36,8 +36,9 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     internal bool Changed { get; init; }
     internal Limit? Last { get; init; }
     internal DateTimeOffset LimitedAt { get; private init; }
-    internal (SessionFact.Limited Hit, SessionFact.RunOpened? Run)? Reported { get; init; }
-    public Limit? Current => Reported is { } r ? AtEnd(r.Run) : Last;
+    SessionFact.RunOpened? Run { get; init; }
+    internal SessionFact.Limited? Reported { get; init; }
+    public Limit? Current => Reported is null ? Last : AtEnd;
     internal AccountUsage.Reset Reset => Current!.Wait(LimitedAt);
     public SessionFact.Waiting? Wait { get; init; }
     internal SessionFact.Moved? Moving { get; private init; }
@@ -46,11 +47,11 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     (string? Provider, string? Account)? ScheduledProbe => Wait is { Probe: true } wait
         ? (wait.OnReset?.To.Provider ?? Current?.Provider, wait.Account) : null;
 
-    internal Limit AtEnd(SessionFact.RunOpened? run) => Limit.From(Last, Reported?.Hit, run);
+    internal Limit AtEnd => Limit.From(Last, Reported, Run);
 
-    internal LimitState Finish(SessionFact.TurnEnded end, SessionFact.RunOpened? run)
+    internal LimitState Finish(SessionFact.TurnEnded end)
     {
-        var hit = end.Reason == "limited" ? AtEnd(run) : null;
+        var hit = end.Reason == "limited" ? AtEnd : null;
         return this with
         {
             Last = hit?.End(Probe == hit.Scope), LimitedAt = end.LimitedAt.GetValueOrDefault(),
@@ -60,9 +61,9 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
 
     internal LimitState Start(bool reset) => this with { Probe = reset ? ScheduledProbe ?? Probe : null, Wait = null };
 
-    internal LimitState Open(bool summary) => this with
+    internal LimitState Open(SessionFact.RunOpened run) => this with
     {
-        Reported = null, Last = Wait is null ? null : Last, Moving = summary ? Moving : null,
+        Run = run, Reported = null, Last = Wait is null ? null : Last, Moving = run.Summary is null ? null : Moving,
     };
 
     internal LimitState Move(SessionFact.Moved move) => this with
@@ -71,7 +72,4 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     };
 
     internal LimitState Cancel(bool keepWake = false) => this with { Moving = null, Wait = keepWake ? Wait : null };
-
-    internal static (Cast Cast, bool Pinned)? Selected(Session s) => s.Limits.Moving is { } move ? (move.To, move.Pinned)
-        : (s.Limits.Wait is not null || s.Parent is not null) && s.Runs.LastOrDefault(r => r.Summary is null) is { } work ? (work.Cast, work.Pinned) : null;
 }

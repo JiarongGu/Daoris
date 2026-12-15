@@ -69,7 +69,7 @@ public sealed partial class RuntimeService
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
         var session = Table()[id];
         var given = attempt.Given;
-        if (LimitState.Selected(session) is { } selected)
+        if (session.Selected is { } selected)
         {
             var (choice, error) = await ExplainAsync(session, selected.Cast, session.Limits.Moving?.Except, opening,
                 automatic: selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
@@ -88,7 +88,7 @@ public sealed partial class RuntimeService
     async Task<Life.Attempt?> PrepareAttemptAsync(Session session, Life life, Do.Prepare p, Handle? reuse)
     {
         var id = session.Id;
-        var selected = LimitState.Selected(session);
+        var selected = session.Selected;
         var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
             session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
         if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)

@@ -27,7 +27,7 @@ public sealed partial class RuntimeService
     // Project the pending end and replay the committed end from the same scope's history.
     Session BeforeEnd(Session session)
     {
-        var hit = session.Limits.AtEnd(session.Runs.LastOrDefault());
+        var hit = session.Limits.AtEnd;
         var usage = Accounts.GetValueOrDefault((hit.Provider!, hit.Account));
         return session with { Limits = session.Limits with { Last = usage?.Limit?.Last } };
     }
