@@ -282,6 +282,28 @@ public sealed class LaunchTests
     }
 
     [Fact]
+    public async Task A_permanent_refusal_after_a_transient_close_write_releases_the_life()
+    {
+        var clock = new Testing.FakeClock();
+        var next = clock.Now + Policy.Backoff;
+        var store = new Rig.Recorded { Deny = RunClosed, DenyWhen = [new("now", Op.Eq, Value.Of(next.ToUnixTimeMilliseconds()))] };
+        using var driver = new Launching(new(Rig.Provider, handsBack: false));
+        await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver], clock: clock);
+        var id = await Start(rig);
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(Rig.Written(RunClosed, id))) return;
+            store.Writing = null;
+            throw new IOException("try again");
+        };
+        var answer = rig.Call(Stop, id);
+        await rig.Advance(Policy.Backoff);
+        Assert.Equal(Refused, (await answer.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Kind);
+        Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
+    }
+
+    [Fact]
     public async Task A_refused_group_end_leaves_the_opening_for_replay_without_a_retry_loop()
     {
         using var driver = new Launching(new(Rig.Provider, handsBack: false));
@@ -336,6 +358,28 @@ public sealed class LaunchTests
         finally { hold.SetResult(); }
         await rig.Until(Rig.Written(RunClosed, id));
         Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task A_continuation_that_started_too_late_spends_one_retry_after_its_group_ends()
+    {
+        var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, _) =>
+        {
+            if (start.Run == 2) throw new TimeoutException("start overdue");
+        });
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await rig.Ran(id, 1);
+        script.Current.Report(new Report.RunEnded("death", 1));
+        await rig.Until(Rig.Written(RunClosed, id));
+        await rig.Advance(Policy.Backoff);
+        var close = (await rig.Until(m => Rig.Written(RunClosed, id)(m) && Rig.Body(m)["run"]!.ToString() == "2"))[^1];
+        Assert.Equal(("death", "start overdue"), (Rig.Body(close)["cause"]!.ToString(), Rig.Body(close)["reason"]!.ToString()));
+        Assert.True(Proof(rig.Record(), driver.Programs[1].Tree.Split('/')[0]) < close.Seq);
+        await rig.Advance(Policy.Backoff);
+        await rig.Ran(id, 2);
+        Assert.Equal(Entry.Continue, script.Turns.Last().Input.Kind);
     }
 
     [Fact]
