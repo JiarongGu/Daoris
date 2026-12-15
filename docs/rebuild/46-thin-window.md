@@ -10,6 +10,12 @@ Keep [D7](../decisions/D7.md)'s single desktop process. `Daoris.Desktop` runs a 
 (Windows first) with `Daoris.Host` as a library. The React page reaches `Daoris.Views` through
 Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP server or CLI.
 
+Keep the lifetime in Host so a test can open the desktop's actual services with fake programs
+and a clock it controls. Shenora supplies activation and presentation in slice 5. Follow
+[Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks) after the home
+override. Hold the home's lock across runtime restarts, including the gap between stores.
+There is no diagnostic bypass or second writer.
+
 1. Resolve `DAORIS_HOME` before Shenora's single-instance check. Scope the lock, webview data
    and window state to that home. The rebuild has a fresh home beside the old installation.
    Another launch on the same home activates the first window.
@@ -19,6 +25,8 @@ Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP 
    `window.asks` on `config.ask@1` **before opening the runtime**. Start the window reader.
    Recovery can itself cause an ask.
 4. Give the runtime its drivers, clock, policy and leases and run the recovered sessions.
+   Start this before waiting for the window's history. The runtime must claim and renew the
+   [receipts held at open](41-runtime.md#failures) even if the window is still replaying.
    If `RunAsync` faults with `RuntimeService.RestartRequired`, report the session
    and cause to the owner and use the quit order below before reopening.
 
@@ -86,6 +94,8 @@ changes have their own consecutive sequence. The receiving end,
 [`WindowRows`](../../src/Daoris.Views/WindowRows.cs), buffers changes during every open
 and applies them in sequence after the reply. It ignores superseded replies and old versions,
 including a removed row's version. A gap reopens the same place and tail.
+Replacing the service starts its sequence at zero. Reopen the same place and tail on a fresh
+stream, so the previous sequence cannot hide changes from the replacement.
 
 The [stream tests](../../tests/Daoris.Views.Tests/StreamTests.cs) commit during replay,
 deliver a burst between paints and drop a change. The [restart test](../../tests/Daoris.Views.Tests/RestartTests.cs)
