@@ -51,8 +51,9 @@ Each session has one list row and a transcript in order of first appearance. Com
 takes the first fragment's place and time even if a message arrived in between. The list
 previews the latest entry, skipping shortened copies a trim adds to the model window. It shows
 an opening while the run is resident. Parking clears it there and leaves the opening and
-close together on the run row. A helper start changes the parent's act and adds the child
-in the same step.
+close together on the run row. The exit wait appears on the session and only the run named
+by `run.waiting`. Both clear when the fold ends the wait. A helper start changes the parent's
+act and adds the child in the same step.
 
 The host gives Views only the `IStore.Ending` lookup. For a prepared attempt Views follows
 [`Re` on its opening](41-runtime.md#following-one-session) to the hashes in the prepare reply.

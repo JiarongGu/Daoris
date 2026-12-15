@@ -52,17 +52,15 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
         Row Run(int n)
         {
             var row = Item("run", $"{n}", Words.Number("views.run", n));
-            return row with
-            {
-                Wait = session.ExitWait ? Words.ExitWait : null,
-                Evidence = row.Evidence with { Run = n },
-            };
+            return row with { Evidence = row.Evidence with { Run = n } };
         }
         Row Turn(int n) => Item("turn", $"{n}", Words.Number("views.turn", n));
         Row Act(ActId act) => Item("act", $"{act.Run}/{act.Turn}/{act.Id}");
         Row Limit(string key) => Item("limit", $"{seq}", new($"views.limit.{key}"));
 
         header.Observe(session, fact, read.Pos, at, evidence);
+        if (before?.ExitWaitRun is { } prior && prior != session.ExitWaitRun)
+            Put(Run(prior) with { Wait = null });
 
         void EntryRow(Entry entry, Evidence? source = null)
         {
@@ -108,7 +106,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 Put(openedRun with { State = "open", Evidence = openedRun.Evidence with { Opening = opening } });
                 break;
             case F.RunWaiting closing:
-                Put(Run(closing.Run));
+                Put(Run(closing.Run) with { Wait = Words.ExitWait });
                 break;
             case F.RunClosed exit:
                 var run = Run(exit.Run);

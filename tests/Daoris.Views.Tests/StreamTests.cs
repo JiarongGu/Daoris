@@ -134,6 +134,19 @@ public sealed class StreamTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_new_launch_never_inherits_the_previous_runs_exit_wait()
+    {
+        await OpenDuringReplay(new RunWaiting("s", 1));
+        views.Paint();
+        var opening = await Change(new RunOpening("s", 2, 1, "next"));
+        Assert.Null(opening.Upsert.Single(r => r.Evidence.Run == 2).Wait);
+        Assert.NotNull(views.Open(new("session/s")).Rows.Single(r => r.Evidence.Run == 1).Wait);
+        var opened = await Change(new RunOpened("s", 2, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Assert.Null(opened.Upsert.Single(r => r.Evidence.Run == 1).Wait);
+        Assert.DoesNotContain(views.Open(new("session/s")).Rows, r => r.Wait is not null);
+    }
+
+    [Fact]
     public async Task An_exit_wait_hides_the_limit_timer_until_settlement_and_a_move_clears_it()
     {
         var reset = clock.Now.AddMinutes(10);

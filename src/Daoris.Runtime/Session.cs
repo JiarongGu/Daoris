@@ -37,7 +37,8 @@ public sealed record Session(string Id)
     public Cast? Asked { get; init; }
     public LimitState Limits { get; init; } = new();
     public SessionState State { get; init; }
-    public bool ExitWait { get; private init; }
+    public int? ExitWaitRun { get; private init; }
+    public bool ExitWait => ExitWaitRun.HasValue;
     public bool Resident { get; init; }
     internal ImmutableList<(SessionFact.RunOpening Fact, long Seq)> Launches { get; init; } = [];
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
@@ -156,10 +157,10 @@ public sealed record Session(string Id)
             Result = c.Result, PendingBrief = null, Questions = s.Questions.Clear(), RefusedKeys = [],
             Close = (c, seq),
         },
-        ({ } s, SessionFact.RunWaiting) => s with { ExitWait = true },
+        ({ } s, SessionFact.RunWaiting w) => s with { ExitWaitRun = w.Run },
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
         {
-            Resident = false, ExitWait = false, Run = c.Run, Live = null,
+            Resident = false, ExitWaitRun = null, Run = c.Run, Live = null,
             Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
             Cuts = c.Cause switch { RunCause.Death => s.Cuts + 1, RunCause.Lost => 0, _ => s.Cuts },
         },
@@ -194,7 +195,7 @@ public sealed record Session(string Id)
         var seed = opening.Window.SelectMany(span => span.Numbers()).ToImmutableList();
         return this with
         {
-            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false, ExitWait = false,
+            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false, ExitWaitRun = null,
             Limits = Limits.Open(opening),
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
