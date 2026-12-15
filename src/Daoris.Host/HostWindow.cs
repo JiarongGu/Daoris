@@ -15,7 +15,7 @@ public sealed class HostWindow
     readonly ViewService views;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
     readonly Lock gate = new();
-    internal bool Restarting { private get; set; }
+    internal volatile bool Restarting;
     string ClosingAction => Restarting ? "restarting" : "quitting";
     string CloseReason => $"the window is {ClosingAction}";
 

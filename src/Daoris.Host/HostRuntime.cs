@@ -50,8 +50,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             try { await running.ConfigureAwait(false); }
             catch (RuntimeService.RestartRequired failure)
             {
+                // Quit can win WhenAny while the runtime is still leaving its group.
+                stream!.Restarting = true;
                 report(failure);
-                reopen = stream!.Place;
+                reopen = stream.Place;
             }
         }
 
