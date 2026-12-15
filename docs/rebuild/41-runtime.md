@@ -59,8 +59,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    prepared the attempt, `Re` links to its prepare request. A helper opened directly by
    its parent has no such request. A helper move takes the new cast, pin and environment
    from the reply. Its opening records the effective profile and given hashes after the
-   runtime combines these with the helper's retained settings. The first opening adds
-   instructions and the brief. Later openings keep the entries and continue numbering runs and turns.
+   runtime combines these with the helper's retained settings. The first opening or an
+   earlier Send pins instructions and the brief before numbering any message.
+   Later openings keep the entries and continue numbering runs and turns.
 3. **Admit.** `Admission.cs` queues prepared sessions in arrival order once `Policy.Resident`
    places are taken. An admission belongs to one attempt. A stop gives up even a reserved place.
 4. **Open.** `RunPlan.cs` assembles the window for the selected driver. The life holds the
@@ -87,7 +88,7 @@ A summary takes its own prompt and leaves this queue alone.
 
 | Input | How it arrives | When it runs |
 |---|---|---|
-| Brief | The first opening pins instructions and brief in that order | First work turn after the instructions |
+| Brief | Pinned with instructions at opening or the first Send, whichever comes first | First work turn after the instructions |
 | Message | `session.say` records the body and answers the person | Next eligible turn, unless the driver takes a mid-turn offer |
 | Question | `Work.cs` accepts a role or direct request, keeping its sequence and group | A parked reader needs a place now for role work. Direct work can queue for admission |
 | Answer | `session.answered` carries `Answer to <id>` and the reply, refusal, timeout or interruption | Between turns, waking an idle reader |

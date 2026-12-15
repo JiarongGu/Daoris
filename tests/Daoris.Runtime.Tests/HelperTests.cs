@@ -593,9 +593,11 @@ public sealed class HelperTests
         var helper = await Spawn(rig, id, parent);
         if (backoff) await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
         var first = backoff ? null : await rig.Asked();
+        var sent = rig.Call(Say, helper, "more");
         var stopping = rig.Call(Stop, helper);
         await rig.Call(Context, id);
         if (first is not null) await rig.Answer(first, "once");
+        Assert.Equal(CarriedOut, (await sent).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
         var stopped = await rig.Until(Rig.Became(helper, SessionState.Stopped));
         Assert.DoesNotContain(stopped, Rig.Written(Opened, helper).Invoke);
@@ -604,7 +606,10 @@ public sealed class HelperTests
         Assert.Equal(CarriedOut, (await resume).Reply?.Message.Kind);
         await rig.Ran(helper, 1);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
-        Finish(child);
+        child.Current.End("yielded");
+        await rig.Ran(helper, 2);
+        Assert.Equal(("more", 3), (child.Turns.Last().Input.Text, child.Turns.Last().Input.N));
+        Finish(child, 2);
         await rig.Ran(id, 2);
         Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
     }

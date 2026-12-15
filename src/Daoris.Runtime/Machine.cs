@@ -155,6 +155,14 @@ public static partial class Machine
     static Step Asked(Session s, Verb verb, bool midTurn, bool attached, MovePlan.Decision? choice = null)
     {
         if (Refusal(s, verb) is { } why) return Refused(why);
+        // Stop can interrupt the first opening behind an earlier Send. Commit
+        // the pins in the same unit as that message, even without an attempt.
+        if (verb is Verb.Say && s.PendingBrief is not null)
+        {
+            var first = new Step([.. FirstEntries(s)], []);
+            var sent = Asked(first.After(s), verb, midTurn, attached, choice);
+            return sent with { Written = [.. first.Written, .. sent.Written] };
+        }
         return verb switch
         {
             Verb.Resume => s.State == Stopping ? Nothing : new([], [Prepare(s)]),
