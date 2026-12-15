@@ -73,8 +73,9 @@ public sealed class ActTests : Rows
     };
     static Reading Output(Protocol state) => Codec.Read(state,
         Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId, itemId = "shell", delta = "out" }));
-    static Reading Ask(Protocol state, bool escalation, string id = "rpc") => Codec.Read(state, Event("CommandExecutionRequestApprovalParams",
-        new { threadId, turnId, itemId = "shell", approvalId = "callback", startedAtMs = 1, command = "list",
+    static Reading Ask(Protocol state, bool escalation, string id = "rpc", string approvalId = "callback") =>
+        Codec.Read(state, Event("CommandExecutionRequestApprovalParams",
+        new { threadId, turnId, itemId = "shell", approvalId, startedAtMs = 1, command = "list",
             additionalPermissions = escalation ? new { network = new { enabled = true } } : null }, id));
 
     static ActProposed Accepted(Reading read, object id, ActClass expected, string type = "CommandExecutionRequestApprovalResponse")
@@ -100,6 +101,19 @@ public sealed class ActTests : Rows
         Assert.Empty(Output(asked.State).Reports);
         Assert.Equal(new ActDone(accepted.Act, "out"), Assert.Single(Item(asked.State, Command("completed", "out")).Reports));
         Accepted(Ask(command.State, true), "rpc", ActClass.Write);
+    }
+
+    [Fact]
+    public void Each_ordinary_callback_on_one_command_gets_a_seen_act_and_its_own_answer()
+    {
+        var command = Item(Begin(Open(null).State).State, Command("inProgress"), true);
+        var first = Ask(command.State, false);
+        var second = Ask(first.State, false, "another", "second");
+        var one = Accepted(first, "rpc", ActClass.Run);
+        var two = Accepted(second, "another", ActClass.Run);
+        Assert.NotEqual(one.Act, two.Act);
+        var done = Item(second.State, Command("completed"));
+        Assert.Equal([one.Act, two.Act], done.Reports.Select(r => Assert.IsType<ActDone>(r).Act));
     }
 
     [Fact]
@@ -137,8 +151,7 @@ public sealed class ActTests : Rows
         Accepted(accepted, "rpc", ActClass.Write);
         var again = Ask(accepted.State, true, "another");
         Assert.IsType<Malformed>(Assert.Single(again.Reports));
-        var reused = Codec.Read(accepted.State, Event("CommandExecutionRequestApprovalParams",
-            new { threadId, turnId, itemId = "shell", approvalId = "other", startedAtMs = 2 }, "rpc"));
+        var reused = Ask(accepted.State, true, approvalId: "other");
         Assert.Empty(reused.Lines);
         Assert.Empty(reused.Reports);
         var ended = End(accepted.State);

@@ -85,7 +85,8 @@ contents. Slice 3 will do the reads through Hal and send the lines to a process.
 }
 ```
 
-`item/started` precedes an approval. Keep the item until the first observation below.
+`item/started` precedes an approval. Keep the item until completion and propose a separate
+seen act for each distinct callback, including ordinary commands with the sandbox disabled.
 
 | Act | When to send `ActProposed` |
 |---|---|

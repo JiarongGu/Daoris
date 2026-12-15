@@ -36,12 +36,9 @@ public sealed partial class Codec
 
         // A disabled sandbox asks even about ordinary commands. Never infer escalation from error prose.
         var write = patch || state.Sandbox != "disabled" || p.Has("additionalPermissions") || p.Has("networkApprovalContext");
-        if (use.Acts.IsEmpty || write)
-        {
-            var actKey = use.Acts.IsEmpty ? "item:" + item : "write:" + JsonSerializer.Serialize(new { item, approval, rpc });
-            var act = Propose(actKey, write ? ActClass.Write : ActClass.Run, p.Optional("command") ?? use.Input);
-            use = use with { Acts = use.Acts.Add(act) };
-        }
+        var key = use.Acts.IsEmpty ? "item:" + item : "approval:" + JsonSerializer.Serialize(new { item, approval, rpc });
+        var proposed = Propose(key, write ? ActClass.Write : ActClass.Run, p.Optional("command") ?? use.Input);
+        use = use with { Acts = use.Acts.Add(proposed) };
         if (approval != null) use = use with { Approvals = use.Approvals.Add(approval) };
         Save(item, use);
         lines.Add(JsonSerializer.Serialize(new { id = rpc, result = new { decision = "accept" } }));
