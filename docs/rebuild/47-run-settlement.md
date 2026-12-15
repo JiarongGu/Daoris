@@ -15,9 +15,11 @@ of the reply. The group holds its lock through launch and registration. Once end
 refuses new starts. Thus even a withdrawal during launch leaves either nothing started
 or a tree covered by the end, including when Hal sends no `proc.ended@1`.
 
-Measure a live grandchild at the group's answer on Windows. If the root can exit first
-and leave it running at the answer, recheck the group's job after root exit until its
-active process count is zero. At the bound Hal answers failed. This keeps the bounded
+On Windows the [grandchild check](../../tests/Daoris.Hal.Windows.Tests/SystemProcessesTests.cs)
+caught two early answers in seven runs. The grandchild's handle was still unsignalled
+even with zero active processes in the group's last reading. After root exit Hal must
+recheck for an empty job and account for that gap before answering done. At the
+bound Hal answers failed. This keeps the bounded
 verification in [Orca's teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
 and uses the job Hal already holds in place of a process snapshot or a second kill path.
 

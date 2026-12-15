@@ -152,6 +152,25 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
+    public async Task A_group_ends_only_after_the_grandchild_its_program_left_is_gone()
+    {
+        var (processes, stub, folder, environment) = Open();
+        await using var group = processes.OpenGroup();
+        var script = $"spawn spawn hold {scratch.Sub("held.txt")}|hang; hang";
+        await using var tree = Assert.IsType<StartResult.Started>(group.Start(new(stub, [script], environment, folder))).Tree;
+        var holding = (await Line(tree.Output))!.Split(' ');
+        Assert.Equal("holding", holding[0]);
+        using var grandchild = System.Diagnostics.Process.GetProcessById(int.Parse(holding[1]));
+        _ = grandchild.SafeHandle;   // keep the same process across the end
+        Assert.False(grandchild.HasExited);
+
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        var gone = grandchild.WaitForExit(0);
+        await grandchild.WaitForExitAsync().WaitAsync(Bound);   // clean up even on an early answer
+        Assert.Equal((true, 0), (gone, group.Measure().Processes));
+    }
+
+    [Fact]
     public async Task A_program_may_set_its_input_pipe_as_a_runtime_does()
     {
         await using var tree = Start("nowait; exit 0");
