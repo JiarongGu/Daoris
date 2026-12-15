@@ -25,9 +25,11 @@ public static class Services
         ]).Select(test => new Condition(0, Effect.Deny, new(Kinds.WithdrawFor, [test]))),
     ]);
 
+    // Gate.Read and Core.Previous both supply charter from parentage. Service is optional.
     static Test[] NotService(string who, string service) => [
-        new($"{who}.charter", Op.Missing), new($"{who}.charter", Op.Ne, Value.Of("true")),
-        new($"{who}.{Attr}", Op.Missing), new($"{who}.{Attr}", Op.Ne, Value.Of(service)),
+        new($"{who}.charter", Op.Ne, Value.Of("true")),
+        new($"{who}.{Attr}", Op.Missing),
+        new($"{who}.{Attr}", Op.Ne, Value.Of(service)),
     ];
 
     internal static IEnumerable<Condition> Continuation(Effect effect, params Test[] tests)
