@@ -1,5 +1,7 @@
 # Wave 3: unit 5 (Lines)
 
+> The Sessions unit (formerly Lines) was removed on 2026-12-15 at the end of layer 3. Git history keeps its code and tests.
+
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the session's own copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
 hand it to another agent, and pick it up after a restart. Ceiling: see `tools/units.json` (3,341 / 4,089 lines at the last measure), the tests raised by the measured 68 over the 2,100 the M1 pass set,

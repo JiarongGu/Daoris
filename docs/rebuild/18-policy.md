@@ -1,5 +1,7 @@
 # One policy, in IAM's words
 
+> The Access unit was removed on 2026-12-15 at the end of layer 3. Git history keeps its code and tests.
+
 Root, 2026-12-03: what Daoris built is attribute-based access control (ABAC), in the shape of AWS IAM. Root is
 root. A role is an attribute of a request, never an identity with logic of its own. Use IAM's nouns in the code. Today
 Work keeps two lists:
