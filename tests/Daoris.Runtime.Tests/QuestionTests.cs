@@ -50,10 +50,7 @@ public sealed class QuestionTests
     public async Task Quit_before_a_direct_question_entry_resumes_the_keyed_take_on_restart()
     {
         await using var rig = await Rig.Open(Settings, drivers: reviewer);
-        var (id, _) = await rig.Start("review", new("second"));
-        await rig.Ran(id, 1);
-        reviewer.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var id = await Reviewer(rig, subscribe: false);
         rig.Store.FailOnce(Entered, new Rig.Recorded.Busy());
         var ask = new Message(Direct, id) { About = Consumer(rig, id), Request = true, Key = "review",
             Deadline = rig.Clock.Now + Rig.Ending, Body = "check" };
@@ -90,11 +87,12 @@ public sealed class QuestionTests
         await AnsweredOnce(rig, id, q);
     }
 
-    async Task<string> Reviewer(Rig rig)
+    async Task<string> Reviewer(Rig rig, bool subscribe = true)
     {
-        var (id, _) = await rig.Start("review", role: "reviewer");
+        var (id, _) = subscribe ? await rig.Start("review", role: "reviewer") : await rig.Start("review", new("second"));
         await rig.Ran(id, 1);
         reviewer.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         return id;
     }
 
@@ -103,7 +101,6 @@ public sealed class QuestionTests
     {
         await using var rig = await Rig.Open(Settings, drivers: reviewer);
         var id = await Reviewer(rig);
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var consumer = Consumer(rig, id);
         var old = rig.Service.LifeOf(id)!;
         rig.Store.Taken = t =>
@@ -249,7 +246,6 @@ public sealed class QuestionTests
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var target = await Reviewer(rig);
-        await rig.Until(Rig.Became(target, SessionState.WaitingOnPerson));
         await rig.Call(Say, target, "other work");
         await rig.Ran(target, 2);
         var ready = rig.Record().Single(Rig.Written(WorkReady, target)).Message;
@@ -770,10 +766,7 @@ public sealed class QuestionTests
     public async Task A_question_about_one_session_wakes_its_new_consumer_after_a_restart_with_no_role_subscription()
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
-        var (target, _) = await rig.Start("help", new("second"));
-        await rig.Ran(target, 1);
-        reviewer.Current.End("yielded");
-        await rig.Until(Rig.Became(target, SessionState.WaitingOnPerson));
+        var target = await Reviewer(rig, subscribe: false);
         await using var again = await rig.Restart();
         var (id, q) = await Ask(again, again.Clock.Now + FakeClock.Lease, target);
         await again.Ran(target, 2);
@@ -782,7 +775,7 @@ public sealed class QuestionTests
         await AnsweredOnce(again, id, q, Direct);
         var work = again.Record().Single(m => m.Message.Kind == Direct);
         Assert.Equal((Consumer(again, target), q), (work.Message.About, work.Message.Re));
-        Assert.Equal(["help", "what changed?"], reviewer.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["review", "what changed?"], reviewer.Turns.Select(t => t.Input.Text));
         Assert.Equal(2, builder.Starts.Count);
     }
 
