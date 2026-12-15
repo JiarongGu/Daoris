@@ -506,6 +506,27 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_policy_change_before_stop_waits_for_the_recovering_helpers_cast()
+    {
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (_, helper) = await StartHelper(rig);
+        await rig.Ran(helper, 1);
+        child.Current.End("limited");
+        await WaitFixture.Decision(rig, helper, Waiting);
+        using var resume = new ManualResetEventSlim();
+        await using var again = await rig.Restart(attached: _ => resume.Wait(Patience.Token));
+        var change = again.Window.CallAsync(new Message(ChangeLimit, helper) { Request = true, Deadline = again.Clock.Now + Rig.Ending,
+            Attrs = Attrs.None.With("onLimit", Value.List("agent", "wait")) });
+        var stop = again.Call(Stop, helper);
+        try { await again.Call(Context, helper); }
+        finally { resume.Set(); }
+        var changed = (await change.WaitAsync(Patience.Token)).Reply!;
+        Assert.Equal(CarriedOut, changed.Message.Kind);
+        Assert.True(changed.Seq < (await stop).Reply!.Seq);
+        Assert.Contains(again.Record(), Rig.Became(helper, SessionState.Stopped).Invoke);
+    }
+
+    [Fact]
     public async Task Stopping_a_recovering_helper_during_explain_keeps_it_resumable()
     {
         await using var rig = await Rig.Open(Settings, null, parent, child);

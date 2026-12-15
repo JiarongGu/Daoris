@@ -195,6 +195,20 @@ public sealed class VerbTests
     }
 
     [Fact]
+    public async Task Shutdown_retries_a_busy_refusal_before_leaving_the_queued_verb()
+    {
+        await using var rig = await Rig.Open(drivers: deaf);
+        var (id, _) = await Holding(rig, Stop);
+        var left = await rig.Window.SendAdmittedAsync(new Message(Say, id) { Request = true, Deadline = rig.Clock.Now + Rig.Ending });
+        await rig.Call(Context, id);
+        rig.Store.FailOnce(Refused, new Rig.Recorded.Busy());
+        var stopped = rig.Stop();
+        await rig.Advance(rig.Backoff, stopped);
+        await stopped;
+        Assert.Equal(Refused, rig.Store.Ending(left.Seq)?.Reply?.Message.Kind);
+    }
+
+    [Fact]
     public async Task Shutdown_refuses_a_say_behind_an_interrupt_because_the_runtime_is_stopping()
     {
         await using var rig = await Rig.Open(drivers: deaf);

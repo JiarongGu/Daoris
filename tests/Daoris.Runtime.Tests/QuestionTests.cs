@@ -27,6 +27,53 @@ public sealed class QuestionTests
     }
 
     [Fact]
+    public async Task A_second_direct_question_survives_loss_during_give_back_at_a_limit()
+    {
+        var policy = new Policy(2, Rig.Ending) { Park = TimeSpan.FromHours(2), Backoff = FakeClock.Lease - Rig.Ending };
+        await using var rig = await Rig.Open(Settings, policy, builder, reviewer);
+        var (_, question, target) = await Reviewing(rig, Direct);
+        Limit(reviewer, rig.Clock.Now + policy.Park);
+        await Decision(rig, target, Waiting);
+        rig.Store.Writing = changes =>
+        {
+            if (changes.GivenBack.Count == 0) return;
+            rig.Store.Writing = null;
+            throw new Rig.Recorded.Busy();
+        };
+        var later = await rig.Window.SendAdmittedAsync(new Message(Direct, target)
+            { About = Consumer(rig, target), Request = true, Deadline = rig.Clock.Now + policy.Park, Body = "later" });
+        await rig.Clock.UntilWaiting(rig.Clock.Now + policy.Backoff, Patience.Token);
+        await rig.PastLease(target, Rig.DirectLease);
+        rig.Service.LifeOf(target)!.Cancel();
+        await rig.Until(m => Rig.Written(Opened, target)(m) && Rig.Body(m)["attempt"]!.GetValue<int>() == 2);
+        await rig.Service.AttemptAsync(target).WaitAsync(Patience.Token);
+        Assert.Equal(question, rig.Service.LifeOf(target)!.Work?.Message.Message.Re);
+        Assert.Contains(rig.Store.Load().Requests, r => r.Seq == later.Seq && !r.Taken);
+    }
+
+    [Fact]
+    public async Task Quit_before_a_direct_question_entry_resumes_the_keyed_take_on_restart()
+    {
+        await using var rig = await Rig.Open(Settings, drivers: reviewer);
+        var (id, _) = await rig.Start("review", new("second"));
+        await rig.Ran(id, 1);
+        reviewer.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        rig.Store.FailOnce(Entered, new Rig.Recorded.Busy());
+        var ask = new Message(Direct, id) { About = Consumer(rig, id), Request = true, Key = "review",
+            Deadline = rig.Clock.Now + Rig.Ending, Body = "check" };
+        var sent = await rig.Window.SendAdmittedAsync(ask);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+
+        await using var again = await rig.Restart(quit: true);
+        await again.Ran(id, 2).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("check", reviewer.Turns.Last().Input.Text);
+        Checked();
+        var answer = await again.Window.CallAsync(ask).WaitAsync(Patience.Token);
+        Assert.Equal((sent.Seq, "checked"), (answer.Seq, answer.Reply?.Message.Body));
+    }
+
+    [Fact]
     public async Task A_direct_read_racing_loss_leaves_the_limited_question_in_hand()
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
