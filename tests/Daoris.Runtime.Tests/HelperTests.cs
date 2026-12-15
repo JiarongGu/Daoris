@@ -528,20 +528,26 @@ public sealed class HelperTests
         Assert.True(Rig.Became(helper, SessionState.Stopped)(again.Record().Last(Rig.Written(Became, helper))));
     }
 
-    [Fact]
-    public async Task Stopping_the_helper_during_its_open_leaves_the_brief_for_resume_under_the_same_parent()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stopping_the_helper_during_its_open_leaves_the_brief_for_resume_under_the_same_parent(bool backoff)
     {
-        await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
-        var (id, helper) = await StartHelper(rig);
-        var first = await rig.Asked();
+        await using var rig = await Rig.Open(backoff ? Settings : Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        if (backoff) rig.Store.FailOnce(Kinds.ConsumerOpen, new Rig.Recorded.Busy());
+        var helper = await Spawn(rig, id, parent);
+        if (backoff) await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        var first = backoff ? null : await rig.Asked();
         var stopping = rig.Call(Stop, helper);
         await rig.Call(Context, id);
-        await rig.Answer(first, "once");
+        if (first is not null) await rig.Answer(first, "once");
         Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
         var stopped = await rig.Until(Rig.Became(helper, SessionState.Stopped));
         Assert.DoesNotContain(stopped, Rig.Written(Opened, helper).Invoke);
         var resume = rig.Call(Resume, helper);
-        await rig.Answer(await rig.Asked(first.Message.Seq), "once");
+        if (first is not null) await rig.Answer(await rig.Asked(first.Message.Seq), "once");
         Assert.Equal(CarriedOut, (await resume).Reply?.Message.Kind);
         await rig.Ran(helper, 1);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);

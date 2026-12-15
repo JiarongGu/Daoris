@@ -302,16 +302,15 @@ public sealed class LaunchTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_permanent_group_end_failure_leaves_the_opening_for_replay_without_a_retry_loop(bool readOnly)
+    [InlineData("refused")]
+    [InlineData("read only")]
+    [InlineData("cancelled")]
+    public async Task A_permanent_group_end_failure_leaves_the_opening_for_replay_without_a_retry_loop(string failure)
     {
         using var driver = new Launching(new(Rig.Provider, handsBack: false));
-        var store = new Rig.Recorded { Deny = readOnly ? null : HalProtocol.EndGroup };
-        if (readOnly) store.Writing = changes =>
-        {
-            if (changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup)) throw new SqliteException("read only", SQLITE_READONLY);
-        };
+        var store = new Rig.Recorded { Deny = failure == "refused" ? HalProtocol.EndGroup : null };
+        if (store.Deny is null) store.FailOnce(HalProtocol.EndGroup, failure == "cancelled"
+            ? new OperationCanceledException() : new SqliteException("read only", SQLITE_READONLY));
         await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver]);
         var id = await Start(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));

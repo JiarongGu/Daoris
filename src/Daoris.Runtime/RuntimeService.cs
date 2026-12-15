@@ -553,10 +553,10 @@ public sealed partial class RuntimeService
         while (true)
         {
             if (recovery is not null) until.ThrowIfCancellationRequested();
+            using var bound = new CancellationTokenSource(policy.Ending, clock);
             try
             {
                 // Shutdown still gets one bounded attempt. Replay has one lease for all calls and waits.
-                using var bound = new CancellationTokenSource(policy.Ending, clock);
                 using var linked = recovery is null ? null : CancellationTokenSource.CreateLinkedTokenSource(until, bound.Token);
                 var token = linked?.Token ?? bound.Token;
                 var result = await hal.EndGroupAsync(name, recovery ?? clock.GetUtcNow() + leases.Runtime, token)
@@ -564,7 +564,8 @@ public sealed partial class RuntimeService
                 if (result.Done) return;
                 if (result.Fault is Fault.Refused or Fault.Denied or Fault.BadName) throw new FactRefused(result.Reason);
             }
-            catch (Exception error) when (error is OperationCanceledException || handle.IsTransient(error)) { }
+            catch (OperationCanceledException) when (bound.IsCancellationRequested) { }
+            catch (Exception error) when (handle.IsTransient(error)) { }
             await Task.Delay(policy.Backoff, clock, until).ConfigureAwait(false);
         }
     }

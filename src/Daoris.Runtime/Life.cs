@@ -61,9 +61,9 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
             if (pending.IsCompleted || stop.IsCancellationRequested) break;
             await Task.WhenAny(pending, inbox.Reader.WaitToReadAsync(stop.Token).AsTask()).ConfigureAwait(false);
         }
-        var stopped = stop.IsCancellationRequested;
-        stop.Cancel();
-        return (await pending.ConfigureAwait(false), stopped || Token.IsCancellationRequested);
+        try { return (await pending.ConfigureAwait(false), stop.IsCancellationRequested); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { return (default!, true); }
+        finally { stop.Cancel(); }
     }
 
     public sealed record Attempt(Handle Agent, Given Given);

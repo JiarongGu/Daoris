@@ -64,7 +64,6 @@ public sealed partial class RuntimeService
                     break;
                 }
                 catch (TimeoutException) { }
-                catch (OperationCanceledException) when (opening.IsCancellationRequested) { break; }
         }
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
         var session = Table()[id];
@@ -106,7 +105,7 @@ public sealed partial class RuntimeService
     {
         var resume = ResumeTake(id, work);
         var (answer, _) = await life.PrepareAsync(ct => writes.RetryAsync(() => agent.CallAsync(resume, cancel: ct), ct)).ConfigureAwait(false);
-        if (answer.Resumed is { } read) Offer(life, read);
+        if (answer?.Resumed is { } read) Offer(life, read);
     }
 
     static Message ResumeTake(string id, WorkItem work) => new(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
