@@ -100,9 +100,9 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 702,
-        "tests": 1149,
-        "ratio": 1.64
+        "production": 703,
+        "tests": 1189,
+        "ratio": 1.7
       }
     },
     {
@@ -140,9 +140,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 3930,
-        "tests": 5192,
-        "ratio": 1.33
+        "production": 4057,
+        "tests": 5411,
+        "ratio": 1.34
       }
     },
     {
