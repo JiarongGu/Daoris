@@ -10,6 +10,8 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     readonly Lock gate = new();
     readonly TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly List<Report> early = [];
+    static readonly TimeSpan OpeningTimeout = TimeSpan.FromMinutes(1);
+    long openingStarted;
     bool ready, cancelled, refused;
 
     protected string Tree => program.Tree;
@@ -31,7 +33,8 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     public static async Task<IRun> StartAsync(IMachine machine, TimeProvider clock, string name, IReadOnlyList<string> args,
         string folder, IReadOnlyDictionary<string, string> env, Func<ProgramStarted, StreamRun> create, CancellationToken ct)
     {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1), clock);
+        var since = clock.GetTimestamp();
+        using var deadline = new CancellationTokenSource(OpeningTimeout, clock);
         using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         var token = opening.Token;
         var started = new TaskCompletionSource<CallResult<ProgramStarted>>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -59,6 +62,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         try
         {
             run = create(program);
+            run.openingStarted = since;
             run.Initialize();
         }
         catch
@@ -100,6 +104,14 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         }
     }
 
+    // A due timer may still be waiting for the gate. Check its deadline before advancing the opening.
+    bool Expired()
+    {
+        if (ready || clock.GetElapsedTime(openingStarted) < OpeningTimeout) return false;
+        AbortOpening(false);
+        return true;
+    }
+
     protected void Publish(Report report)
     {
         if (report is Report.RunEnded end) Close(end.Reason);
@@ -126,7 +138,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         lock (gate)
         {
             ct.ThrowIfCancellationRequested();
-            if (!Closing && writeFailure is null) call();
+            if (!Closing && writeFailure is null && !Expired()) call();
         }
         return Task.CompletedTask;
     }

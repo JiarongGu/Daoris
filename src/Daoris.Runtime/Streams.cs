@@ -104,7 +104,7 @@ public abstract partial class StreamRun
 
     void Route(string? line, string? loss = null)
     {
-        if (Closing) return;
+        if (Closing || Expired()) return;
         try { Read(line, writeFailure ?? loss ?? "end of stream"); }
         catch (Exception e) { Close(e.Message); }
     }

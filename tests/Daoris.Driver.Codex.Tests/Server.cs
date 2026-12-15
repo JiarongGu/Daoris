@@ -28,7 +28,7 @@ sealed partial class Server : Rows
     public Func<Server, Task>? Turns;
     public bool Silent { get; set; }
     public bool RejectHome { get; set; }
-    public TaskCompletionSource<CancellationToken>? Reading { get; set; }
+    public Func<CancellationToken, Task>? Reading { get; set; }
     public int? Exit { get; set; }
     public string TurnId = turnId;
     ExceptionDispatchInfo? failure;
@@ -50,11 +50,7 @@ sealed partial class Server : Rows
 
         public override async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
         {
-            if (server.Reading is { } reading)
-            {
-                reading.TrySetResult(ct);
-                await new TaskCompletionSource().Task.WaitAsync(Patience.Span, ct);
-            }
+            if (server.Reading is { } reading) await reading(ct).WaitAsync(Patience.Token);
             return await base.ReadFilesAsync(folder, suffix, ct);
         }
 

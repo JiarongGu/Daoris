@@ -213,12 +213,37 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     public async Task A_rules_read_cannot_outlive_the_opening_deadline()
     {
         var reading = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        server.Reading = reading;
+        server.Reading = token =>
+        {
+            reading.TrySetResult(token);
+            return Task.Delay(Timeout.Infinite, token);
+        };
         var opening = Launch();
         var token = await reading.Task.WaitAsync(ct);
         clock.Now = clock.Now.AddMinutes(1);
         await Ended(await opening, "initialize timed out");
         Assert.True(token.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task A_rules_result_at_the_deadline_cannot_start_a_thread_ahead_of_the_timer_callback()
+    {
+        var due = clock.Now.AddMinutes(1);
+        server.Reading = _ => { clock.Now = due; return Task.CompletedTask; };
+        var run = await Server.Driver(new QueuedTimers(clock)).Open(Start, this, server.Machine, ct).WaitAsync(ct);
+        await Ended(run, "initialize timed out");
+        Assert.Empty(server.Doors);
+    }
+
+    // Time passes while due callbacks are still waiting to run.
+    sealed class QueuedTimers(FakeClock time) : TimeProvider
+    {
+        readonly FakeClock timers = new();
+        public override long TimestampFrequency => time.TimestampFrequency;
+        public override long GetTimestamp() => time.GetTimestamp();
+        public override DateTimeOffset GetUtcNow() => time.GetUtcNow();
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan period) =>
+            timers.CreateTimer(callback, state, due, period);
     }
 
     [Fact]

@@ -36,7 +36,10 @@ sealed class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramSta
                 var contents = await Machine.ReadFilesAsync(folder, ".rules", Stopping).ConfigureAwait(false);
                 files.Add(folder, [.. contents.Select(bytes => Utf8.GetString(bytes))]);
             }
-            await Call(Stopping, () => Apply(Codec.Rules(state, files))).ConfigureAwait(false);
+            // Only the folders and their contents participate in validation. Keep any intervening
+            // notifications by applying the verdict to the current protocol under the gate.
+            var clear = Home.Clear(check.RuleFolders, files);
+            await Call(Stopping, () => Apply(Codec.Rules(state, clear))).ConfigureAwait(false);
         }
         catch (Exception error) { Close(error.Message); }
     }

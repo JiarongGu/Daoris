@@ -34,10 +34,13 @@ public sealed partial class Codec
     })]);
 
     /// <summary>One entry per requested directory, containing the text of every *.rules file. Missing means unreadable.</summary>
-    public static Reading Rules(Protocol state, IReadOnlyDictionary<string, string[]> files)
+    public static Reading Rules(Protocol state, IReadOnlyDictionary<string, string[]> files) =>
+        Rules(state, Home.Clear(state.RuleFolders, files));
+
+    internal static Reading Rules(Protocol state, bool clear)
     {
         if (state.Stage != Stage.Rules) throw new InvalidOperationException("no rules check outstanding");
-        if (!Home.Clear(state.RuleFolders, files)) return Stop(state, "unverified exec policy or allow rule");
+        if (!clear) return Stop(state, "unverified exec policy or allow rule");
         var launch = state.Launch;
         return new(state with { Stage = Stage.Thread, Thread = launch.ResumeThread }, [],
             [Call(launch.ThreadMethod, launch.ThreadSettings(launch.ResumeThread))]);
