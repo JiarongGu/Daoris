@@ -13,6 +13,12 @@ public sealed class HalServiceTests
 {
     static MemoryStream Content(string text) => new(Encoding.UTF8.GetBytes(text));
 
+    static long GeneratedBy(string name)
+    {
+        Assert.StartsWith("~", name);
+        return long.Parse(name[1..]);
+    }
+
     [Fact]
     public async Task A_caller_with_no_read_loop_writes_stats_moves_and_deletes_a_file_through_hal_and_no_row_holds_its_content()
     {
@@ -287,10 +293,10 @@ public sealed class HalServiceTests
         Assert.Equal(("Finished", 3d), (Text(told[finishes.Tree], HalProtocol.AttrNames.End), Number(told[finishes.Tree], HalProtocol.AttrNames.Code)));
         Assert.Equal(("Stopped", 7d), (Text(told[stopped.Tree], HalProtocol.AttrNames.End), Number(told[stopped.Tree], HalProtocol.AttrNames.Code)));
         Assert.Equal("Killed", Text(told[killed.Tree], HalProtocol.AttrNames.End));
-        Assert.All(told, t => Assert.Equal((HalProtocol.ProcEnded, long.Parse(t.Key), rig.CallerId, Stub),
+        Assert.All(told, t => Assert.Equal((HalProtocol.ProcEnded, GeneratedBy(t.Key), rig.CallerId, Stub),
             (t.Value.Kind, t.Value.Re, (long)Number(t.Value, HalProtocol.AttrNames.For)!, Text(t.Value, HalProtocol.AttrNames.Program))));   // a tree in no group is named by its start
         var record = rig.Record();
-        int At(string kind, Func<Message, long?> about, string tree) => record.FindIndex(m => m.Kind == kind && about(m) == long.Parse(tree));
+        int At(string kind, Func<Message, long?> about, string tree) => record.FindIndex(m => m.Kind == kind && about(m) == GeneratedBy(tree));
         Assert.All(told.Keys, tree => Assert.InRange(At(HalProtocol.Done, m => m.Re, tree), 0, At(HalProtocol.ProcEnded, m => m.Re, tree) - 1));
     }
 
@@ -352,8 +358,39 @@ public sealed class HalServiceTests
         var program = (await rig.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!;
         using var streams = program.Streams!;
         Assert.Equal(Fault.BadName, (await rig.Hal.EndGroupAsync(program.Tree, rig.Until)).Fault);
-        Assert.Equal(Fault.Taken, (await rig.Hal.OpenGroupAsync(program.Tree, rig.Until)).Fault);
+        Assert.Equal(Fault.BadName, (await rig.Hal.OpenGroupAsync(program.Tree, rig.Until)).Fault);
         await Echoes(streams, "still");
+    }
+
+    [Fact]
+    public async Task Generated_names_are_reserved_even_before_the_resource_exists()
+    {
+        await using var rig = await Rig.Open();
+        var hal = rig.Hal;
+        var name = $"~{rig.Record().Count + 5}";
+        Assert.Equal(Fault.BadName, (await hal.EndGroupAsync(name, rig.Until)).Fault);
+        Assert.Equal(Fault.BadName, (await hal.OpenGroupAsync(name, rig.Until)).Fault);
+        using var lease = (await hal.OpenLeaseAsync("/work", rig.Until)).Value!;
+        Assert.Equal(name, lease.Name);
+        var outer = (await hal.OpenGroupAsync("a", rig.Until)).Value!.Group;
+        var tree = (await hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until, group: outer)).Value!;
+        using var streams = tree.Streams!;
+        Assert.Equal(Fault.BadName, (await hal.OpenGroupAsync(tree.Tree, rig.Until, within: outer)).Fault);
+        await Echoes(streams, "still");
+    }
+
+    [Theory]
+    [InlineData("a/b/c", null)]
+    [InlineData("a/b/c", "a")]
+    [InlineData("a/", "a")]
+    public async Task A_group_name_must_say_its_immediate_parent(string name, string? parent)
+    {
+        await using var rig = await Rig.Open();
+        var hal = rig.Hal;
+        Assert.True((await hal.OpenGroupAsync("a", rig.Until)).Done);
+        Assert.True((await hal.OpenGroupAsync("a/b", rig.Until, within: "a")).Done);
+        Assert.Equal(Fault.BadName, (await hal.OpenGroupAsync(name, rig.Until, within: parent)).Fault);
+        Assert.True((await hal.OpenGroupAsync("a/b/c", rig.Until, within: "a/b")).Done);
     }
 
     [Fact]
@@ -688,7 +725,7 @@ public sealed class HalServiceTests
         Assert.False(await changes.MoveNextAsync());   // the reader meets the end
 
         var ended = await rig.Told();
-        Assert.Equal((HalProtocol.WatchEnded, watch.Name, "Failed", long.Parse(watch.Name), (double?)rig.CallerId),
+        Assert.Equal((HalProtocol.WatchEnded, watch.Name, "Failed", GeneratedBy(watch.Name), (double?)rig.CallerId),
             (ended.Kind, Text(ended, HalProtocol.AttrNames.Watch), Text(ended, HalProtocol.AttrNames.End), ended.Re, Number(ended, HalProtocol.AttrNames.For)));
         Assert.Contains("/work", ended.Text);   // the platform's reason
         Assert.All(rig.Record(), m => Assert.DoesNotContain("/work/", m.Subject + m.Body + m.Text + m.Attrs.ToJson()));
@@ -706,7 +743,7 @@ public sealed class HalServiceTests
         Message[] told = [await rig.Told(), await rig.Told()];
         Assert.Equal(new Dictionary<string, (string, string?, long?)>
             {
-                [lease.Name] = (HalProtocol.LeaseEnded, "LetGo", long.Parse(lease.Name)), [watch.Name] = (HalProtocol.WatchEnded, "LetGo", long.Parse(watch.Name)),
+                [lease.Name] = (HalProtocol.LeaseEnded, "LetGo", GeneratedBy(lease.Name)), [watch.Name] = (HalProtocol.WatchEnded, "LetGo", GeneratedBy(watch.Name)),
             },
             told.ToDictionary(m => (Text(m, HalProtocol.AttrNames.Lease) ?? Text(m, HalProtocol.AttrNames.Watch))!, m => (m.Kind, Text(m, HalProtocol.AttrNames.End), m.Re)));
         Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
@@ -761,7 +798,7 @@ public sealed class HalServiceTests
         Assert.Equal(Asked("/a.txt"), record.Single(m => m.Kind == Kinds.Interrupted && m.About is not null).Re);   // taken: interrupted, never handed out again
         Assert.DoesNotContain(record, m => m.Re == Asked("/b.txt") && m.Kind is HalProtocol.Done or HalProtocol.Fault);   // untaken: it ended with its maker and never ran
         Assert.False(held.Started.TryRead(out _));   // the platform saw the first once and the second never
-        var start = long.Parse(started.Tree);   // a tree in no group is named by its start
+        var start = GeneratedBy(started.Tree);
         Assert.InRange(record.FindLastIndex(m => m.Kind == Kinds.Opened), record.FindIndex(m => m.Kind == HalProtocol.Done && m.Re == start) + 1, record.Count);
         Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Re == start);   // done before the run's start and never ended: cut
     }
