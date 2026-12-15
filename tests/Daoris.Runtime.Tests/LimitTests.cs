@@ -121,6 +121,7 @@ public sealed class LimitTests
         var replacement = Rig.Body(Assert.Single(changed.Messages, Rig.Written(Waiting, id).Invoke));
         Assert.Null(replacement["onReset"]);
         Assert.Equal(("spare", early.AddHours(1)), (replacement["account"]!.ToString(), replacement["until"]!.GetValue<DateTimeOffset>()));
+        await Park(rig, id); // Jumping straight to the old reset can expire the park receipt in flight.
         rig.Clock.Now = due;
         due = due.AddHours(1);
         Assert.Equal(due, Assert.Single(changed.Messages, Rig.Written(Reset, id).Invoke).Message.Due);
@@ -130,7 +131,7 @@ public sealed class LimitTests
         });
         await rig.Clock.UntilWaiting(due, Patience.Token).WaitAsync(TimeSpan.FromSeconds(15));
         rig.Clock.Now = due;
-        await rig.Ran(id, 3);
+        Assert.Equal(due, (await rig.Ran(id, 3)).At);
         Assert.Equal(("spare", Entry.Reset), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Kind));
         Assert.Single(rig.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About == Consumer(rig, id) && m.Message.Due == due);
     }

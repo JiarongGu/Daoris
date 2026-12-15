@@ -39,9 +39,9 @@ static class WaitFixture
     public static async Task Park(Rig rig, string id, DateTimeOffset? expected = null)
     {
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        await rig.Call(Interrupt, id);
+        var before = await rig.Call(Interrupt, id);
         if (expected is { } due) Assert.Equal(due, rig.Clock.NextDue);
         rig.Clock.Now += rig.Park;
-        await rig.Until(Rig.Written(RunClosed, id));
+        await rig.Until(m => m.Seq > before.Seq && Rig.Written(RunClosed, id)(m));
     }
 }
