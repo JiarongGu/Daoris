@@ -104,6 +104,59 @@ public sealed class QuestionTests
     }
 
     [Fact]
+    public async Task A_stop_during_direct_approval_still_retires_the_take_on_the_next_restart()
+    {
+        await using var rig = await Rig.Open(ResumeApproval, drivers: reviewer);
+        var id = await Reviewer(rig, subscribe: false);
+        var work = await rig.Window.SendAdmittedAsync(new Message(Direct, id) { Request = true, Key = "old",
+            About = Consumer(rig, id), Deadline = rig.Clock.Now + Rig.DirectLease, Body = "old" });
+        await rig.Ran(id, 2);
+        await using var middle = await rig.Restart(quit: true);
+        var approval = await middle.Asked();
+        Assert.Equal(CarriedOut, (await middle.Call(Stop, id)).Reply?.Message.Kind);
+        await approval.Closed.WaitAsync(Patience.Token);
+        var before = middle.Store.Load().LastSeq;
+        await using var again = await middle.Restart(machine: Settings, quit: true);
+        Assert.Equal(CarriedOut, (await again.Call(Resume, id)).Reply?.Message.Kind);
+        Assert.DoesNotContain(again.Record(), m => m.Seq > before && m.Message.Kind == Kinds.TakeResume &&
+            Rig.Body(m)["seq"]!.GetValue<long>() == work.Seq);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task All_unentered_direct_takes_rejoin_in_order_unless_a_stop_interrupts_preparation(bool stop)
+    {
+        await using var rig = await Rig.Open(stop ? ResumeApproval : Settings, drivers: reviewer);
+        var id = await Reviewer(rig, subscribe: false);
+        var (ask, _) = await BeforeEntry(rig, id);
+        var agent = rig.Service.LifeOf(id)!.Agent!;
+        foreach (var text in new[] { "second", "third" })
+        {
+            await rig.Window.SendAdmittedAsync(ask with { Body = text, Key = text });
+            await agent.ReadAsync().WaitAsync(Patience.Token);
+        }
+        await using var again = await rig.Restart(quit: true);
+        if (stop)
+        {
+            var first = await again.Asked();
+            await again.Answer(first, "once");
+            var second = await again.Asked(first.Message.Seq).WaitAsync(Patience.Token);
+            Assert.Equal(CarriedOut, (await again.Call(Stop, id)).Reply?.Message.Kind);
+            await second.Closed.WaitAsync(Patience.Token);
+            Assert.DoesNotContain(again.Record(), m => Rig.Written(Entered, id)(m) && Rig.Body(m)["work"] is not null);
+            return;
+        }
+        await again.Ran(id, 2);
+        Assert.DoesNotContain(again.Store.Load().Takes, t => t.Taker == agent.Consumer);
+        Checked();
+        await again.Ran(id, 3);
+        Checked();
+        await again.Ran(id, 4);
+        Assert.Equal(["check", "second", "third"], reviewer.Turns.Skip(1).Select(t => t.Input.Text));
+    }
+
+    [Fact]
     public async Task A_stop_already_in_the_inbox_precedes_a_successfully_resumed_direct_read()
     {
         await using var rig = await Rig.Open(Settings, drivers: reviewer);

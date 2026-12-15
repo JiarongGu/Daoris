@@ -26,9 +26,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     public Handle? Agent { get; set; } = previous?.Agent;
     public int Prepared { get; set; } = previous?.Prepared ?? 0;
     public Task<Receipt?>? Reading { get; set; }
-    // Keep the sequence until approval resolves. A replacement can inherit
-    // either this obligation or a committed read with its renewal.
-    public WorkItem? PendingDirect { get; set; } = previous?.PendingDirect;
+    public DirectReads Direct { get; } = previous?.Direct ?? new();
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
     Input.Wake? paused;
     public Receipt? HeldWork { get; private set; }
@@ -87,15 +85,10 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
     }
 
-    public void SeedRead(Receipt pending, bool interrupted = false)
+    public void SeedRead(Receipt pending)
     {
-        PendingDirect = null;
         Reading = Task.FromResult<Receipt?>(pending);
-        var delivery = new FromAttempt(Agent!, pending);
-        // A successful take can race cancellation. Keep it behind the Stop
-        // that interrupted preparation, including while Stop can be withdrawn.
-        if (interrupted) deferred.AddLast(delivery);
-        else Seed(delivery);
+        Seed(new FromAttempt(Agent!, pending));
     }
 
     public void StartWork() => HeldWork = HeldWork! with { Read = Work! with { Started = true } };
@@ -109,6 +102,12 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
 
     // A stop can interrupt a resume between attaching the consumer and committing its opening.
     public bool CanPull(Session s) => s.Idle && s.Attempt == Prepared && paused is null && Reading is null && Current?.Closing is null;
+
+    public void Pull(Handle agent, Func<Handle, CancellationToken, Task<Receipt?>> read)
+    {
+        if (Direct.Take() is { } next) SeedRead(next);
+        else _ = AwaitAsync(agent, Reading = read(agent, Token));
+    }
 
     public void PausePull(TimeSpan span, TimeProvider clock) =>
         After(paused = new Input.Wake(), Task.Delay(span, clock, Token));
@@ -128,7 +127,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     public void Release()
     {
         EndWork();
-        PendingDirect = null;
+        Direct.Release();
         Reading = null;
         paused = null;
         (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);

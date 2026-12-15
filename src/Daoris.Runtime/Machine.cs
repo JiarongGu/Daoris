@@ -71,7 +71,7 @@ public static partial class Machine
         if (input is Input.Reset reset)
         {
             if (!s.Idle || !s.Listening || s.Limits.Wait is null || reset.Text != "continue" || (reset.Run, reset.Turn) != (s.Run, s.Turn)) return Nothing;
-            return s.Limits.Wait.OnReset is { } move ? Move(s, move, [], [], reset: true) : Wake(s, Next(s, Entry.Reset, reset.Text), budget);
+            return s.Limits.Wait.OnReset is { } move ? Move(s, move, [], [], reset: true) : Wake(s, Entry.Reset, reset.Text, budget);
         }
         if (s.TakenQuestion is not null && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
             input = new Input.Withdrawn();
@@ -103,14 +103,16 @@ public static partial class Machine
         ({ } at, Input.Published p) => Published(at, held, p).Following(p.Answer.Seq),
         ({ } at, Input.Routed r) => at.Inactive || !at.Questions.ContainsKey(r.Question) ? Nothing
             : new([new SessionFact.QuestionSent(at.Id, r.Question, r.Request.Key!) { Re = r.Question }], [new Do.Send(r)]),
-        ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing : Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
-            Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))) { Re = r.Question }, attached),
+        ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing :
+            Number(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"),
+                (ready, entry) => Then(ready, held, new SessionFact.Answered(at.Id, r.Question, r.End, entry) { Re = r.Question }, attached)),
         ({ } at, Input.Returned r) => Returned(at, held, r, attached),
         ({ } at, Input.ParentEnded) => Fail(at, held, ParentFailure(at.Parent!)),
         ({ State: Failed }, _) => Nothing,
         ({ } at, Input.Failed f) => Fail(at, held, f.Why),
         ({ } at, Input.Retry r) => InBackoff(at) && (at.Attempt, at.Run) == (r.Attempt, r.Run)
-            ? new(at.NeedsContinuation && !at.Continuing ? [Continue(at)] : [], [new Do.Admit()]) : Nothing,
+            ? ContinueIfNeeded(at, at.NeedsContinuation, new([], [new Do.Admit()]))
+            : Nothing,
         ({ } at, Input.Admission a) when a.Attempt != at.Attempt || at.State is not (Starting or Queued) => Nothing,
         ({ } at, Input.Admission { Given: false }) => Moved(at, Queued),
         ({ } at, Input.Admission) => Between(at, [], [], budget, admitted: true),
@@ -155,20 +157,12 @@ public static partial class Machine
     static Step Asked(Session s, Verb verb, bool midTurn, bool attached, MovePlan.Decision? choice = null)
     {
         if (Refusal(s, verb) is { } why) return Refused(why);
-        // Stop can interrupt the first opening behind an earlier Send. Commit
-        // the pins in the same unit as that message, even without an attempt.
-        if (verb is Verb.Say && s.PendingBrief is not null)
-        {
-            var first = new Step([.. FirstEntries(s)], []);
-            var sent = Asked(first.After(s), verb, midTurn, attached, choice);
-            return sent with { Written = [.. first.Written, .. sent.Written] };
-        }
         return verb switch
         {
             Verb.Resume => s.State == Stopping ? Nothing : new([], [Prepare(s)]),
             Verb.ChangeLimit change => ChangeLimit(s, change, choice),
-            Verb.Say say => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text),
-                midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
+            Verb.Say say => Number(s, Entry.Message, say.Text, (ready, entry) =>
+                Then(ready, verb, new SessionFact.Entered(s.Id, entry, midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached)),
             Verb.Interrupt => new([], [new Do.Interrupt(s.Turn)]),
             Verb.Stop => Moved(s, Stopped),
             _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
@@ -246,28 +240,48 @@ public static partial class Machine
 
     static Step Prepared(Session s, Verb? held, SessionFact.Opened opened)
     {
+        var pins = FirstEntries(s);
+        s = pins.After(s);
         if (s.Limits.Moving is not null && s.Consumer == opened.Consumer)
-            return new([opened], [new Do.Admit()]);
+            return new([opened, .. pins.Written], [new Do.Admit()]);
         var settling = s.Inactive && held is not Verb.Resume;
         var state = settling ? s.State : s.Listening ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
-        return Write(s, [opened, .. FirstEntries(s)], state,
+        return Write(s, [opened, .. pins.Written], state,
             [.. Answered(held is Verb.Resume), .. s.PendingActs.OrderBy(a => a.Seq).Select(a => new Do.Publish(a.Intent)),
                 .. settling ? [] : s.Questions.Select(q => q.Value.Key is { } key
                     ? (Do)new Do.Send(new(q.Key, new Message(RuntimeService.WorkAsk, s.Id) { Key = key })) : new Do.Ask(q.Key)),
                 .. s.Listening || s.Busy ? [] : new Do[] { new Do.Admit() }]);
     }
 
-    internal static SessionFact.Entered Continue(Session s) => new(s.Id, Next(s, Entry.Continue, "continue"));
-
-    static IEnumerable<SessionFact.Entered> FirstEntries(Session s)
+    static Step ContinueIfNeeded(Session s, bool interrupted, Step step)
     {
-        if (s.PendingBrief is not { } brief) yield break;
-        yield return new(s.Id, Next(null, Entry.Instructions, ""));
-        yield return new(s.Id, Next(null, Entry.Brief, brief, 1));
+        if (!interrupted || s.Continuing) return step;
+        var continuation = Number(s, Entry.Continue, "continue", (_, entry) =>
+            new([new SessionFact.Entered(s.Id, entry)], []));
+        return step with { Written = step.Written.AddRange(continuation.Written) };
     }
 
-    static Entry Next(Session? s, string kind, string text, int offset = 0) =>
-        new((s?.Entries.Count ?? 0) + 1 + offset, kind, text);
+    // Inputs can arrive before an opening commits. Project the same pins
+    // preparation would write before assigning a number or choosing a turn.
+    static Step Number(Session s, string kind, string text, Func<Session, Entry, Step> append)
+    {
+        if (s.PendingBrief is null) return append(s, Next(s, kind, text));
+        var pins = FirstEntries(s);
+        var ready = pins.After(s);
+        var step = append(ready, Next(ready, kind, text));
+        return step with { Written = [.. pins.Written, .. step.Written] };
+    }
+
+    static Step FirstEntries(Session s)
+    {
+        if (s.PendingBrief is not { } brief) return Nothing;
+        return new([
+            new SessionFact.Entered(s.Id, new(1, Entry.Instructions, "")),
+            new SessionFact.Entered(s.Id, new(2, Entry.Brief, brief)),
+        ], []);
+    }
+
+    static Entry Next(Session s, string kind, string text, int offset = 0) => new(s.NextNumber + offset, kind, text);
 
     static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty || s.Summarising && s.State == Stopping
         ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));

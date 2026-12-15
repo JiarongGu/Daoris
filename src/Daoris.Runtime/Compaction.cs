@@ -46,7 +46,7 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
         }
 
         var heads = window.ShorterHeads(Older().Where(i => Eligible(i.Entry)), Head)
-            .Select((n, i) => new EntrySpan(n, n, session.Entries.Count + i + 1)).ToImmutableArray();
+            .Select((n, i) => new EntrySpan(n, n, session.NextNumber + i)).ToImmutableArray();
         if (!heads.IsEmpty) Apply(new(session.Id, session.Run, session.Turn, "heads", pressure, heads, Head));
         if (pressure is not null)
         {
@@ -101,7 +101,7 @@ public static partial class Machine
                 [missing.Run is null ? new Do.Open() : new Do.Close()]);
         if (input is Input.FromRun { What: SessionFact.RunOpened { Summary: not null } opening })
         {
-            var prompt = RunPlan.Prompt(s.Entries.Count + 1);
+            var prompt = RunPlan.Prompt(s.NextNumber);
             return Write(s, [opening, new SessionFact.Entered(s.Id, prompt), new SessionFact.TurnStarted(s.Id, opening.Run, s.Turn + 1, prompt.N)],
                 Working, [new Do.Turn(s.Turn + 1, prompt)]);
         }

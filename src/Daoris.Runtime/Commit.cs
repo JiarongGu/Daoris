@@ -215,7 +215,13 @@ public sealed partial class RuntimeService
         if (step.VerbAnswer is not null) life.Answered();
         else if (step.StartsVerb(input)) life.StartVerb();
         foreach (var answer in calls) _ = life.AwaitAsync(agent!, answer);
-        if (step.Terminal is not null) EndChildren(s);
+        if (step.Terminal is not null)
+        {
+            // A child or an outstanding door can retain the consumer after
+            // Stop. Its unentered questions must not survive until Resume.
+            life.Direct.Release();
+            EndChildren(s);
+        }
         foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
     }
 }

@@ -327,7 +327,8 @@ public sealed partial class RuntimeService
                 {
                     life = next;
                     if (old.HeldWork is { Read.Started: true } held && s.TakenQuestion is not null) life.Offer(held);
-                    if (pending is { Read.Started: true }) life.SeedRead(pending);
+                    if (pending is { Read: { Started: true, Request: true, Group: null } }) life.Direct.Restore(pending);
+                    else if (pending is { Read.Started: true }) life.SeedRead(pending);
                     await RecoverAsync([id], left, previous: old).ConfigureAwait(false);
                     recovered = Table()[id];
                     continue;
@@ -343,7 +344,7 @@ public sealed partial class RuntimeService
                 Interlocked.CompareExchange(ref restart, new RestartRequired(id, failure), null);
                 await stop.CancelAsync().ConfigureAwait(false);
             }
-            if (old.Agent is { } agent && old.Work is not { Started: true } && pending is not { Read: { Started: true, Request: true } })
+            if (old.Agent is { } agent && !old.Direct.HasLeases && old.Work is not { Started: true } && pending is not { Read: { Started: true, Request: true } })
                 await agent.DisposeAsync().ConfigureAwait(false);
             foreach (var ask in left)
                 if (!s.Accepted(ask.Read.Message)) try { await Refuse(ask, shutdown: stop.IsCancellationRequested).ConfigureAwait(false); }
@@ -362,7 +363,7 @@ public sealed partial class RuntimeService
             {
                 await StepAsync(id, life, item).ConfigureAwait(false);
                 if (life.Agent is { } agent && life.CanPull(Table()[id]))
-                    _ = life.AwaitAsync(agent, life.Reading = ReadAsync(agent, life.Token));
+                    life.Pull(agent, ReadAsync);
             }
             catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended)
             {
@@ -492,6 +493,7 @@ public sealed partial class RuntimeService
             case Do.Leave or Do.Release:
                 admission.Leave(id);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
+                if (life.Direct.HasLeases && Table()[id].Listening) break;
                 if (life.Reading is { } reading && (action is Do.Release { Drain: true } || reading.IsCompletedSuccessfully)
                     && !life.Token.IsCancellationRequested
                     && await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)

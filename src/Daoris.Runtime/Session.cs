@@ -70,6 +70,9 @@ public sealed record Session(string Id)
     internal int LogicalRun => Resident ? Run : Run + 1;
     internal bool OwnsRun => Resident || ExitWait || !Launches.IsEmpty || State == SessionState.Stopping;
     (long? Re, string? Key) Stop { get; init; }
+    // The fact's position also covers direct takes which never reached
+    // an entry. Keep it through later openings, when TakenQuestion is gone.
+    internal long StoppedAt { get; private init; }
     internal bool Accepted(Kernel.Stored request) => Stop == (request.Seq, request.Message.Key);
     public int Turn { get; init; }
     public bool Turning { get; init; }
@@ -96,6 +99,10 @@ public sealed record Session(string Id)
     public string? Result { get; init; }
     public string? Why { get; init; }
     internal string? PendingBrief { get; init; }
+    // Machine projects both pins before accepting input. Run output, trims
+    // and results folded into a parent share the same numbering invariant.
+    internal int NextNumber => PendingBrief is null ? Entries.Count + 1
+        : throw new InvalidOperationException("The session's instructions and brief must come first.");
     internal long QueuedAt { get; init; }
     internal int Cuts { get; init; }
     internal bool NeedsContinuation { get; private init; }
@@ -113,7 +120,7 @@ public sealed record Session(string Id)
             Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit),
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
-            s.Settled(parent.Act, new(s.Entries.Count + 1, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
+            s.Settled(parent.Act, new(s.NextNumber, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = s.Close?.Fact.Result, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn) with { TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion },
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
@@ -127,8 +134,9 @@ public sealed record Session(string Id)
             Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
             HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
-            TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing || s.Limits.Wait is not null
-                || s.Entries[t.Input - 1].Kind == Entry.Reset) ? question : null,
+            // An early question stays held while the brief takes its turn.
+            TakenQuestion = s.QuestionQueued || s.Continuing || s.Limits.Wait is not null
+                || s.Entries[t.Input - 1].Kind == Entry.Reset ? s.TakenQuestion : null,
             Limits = s.Limits.Start(s.Entries[t.Input - 1].Kind == Entry.Reset),
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
@@ -176,6 +184,7 @@ public sealed record Session(string Id)
         var next = this with
         {
             Stop = change is { State: SessionState.Stopping or SessionState.Stopped, Re: not null } ? (change.Re, change.StopKey) : Stop,
+            StoppedAt = change.State is SessionState.Stopping or SessionState.Stopped ? Math.Max(seq, StoppedAt) : StoppedAt,
             State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0,
             OpeningWork = OpeningWork && change.State is SessionState.Starting or SessionState.Queued,
         };

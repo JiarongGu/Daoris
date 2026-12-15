@@ -35,17 +35,13 @@ public sealed partial class RuntimeService
         life.Summary = null;
         var agent = life.Agent = opened.Agent!;
         var given = life.Given = opened.Given!;
-        foreach (var work in new[] { life.Work is null ? p.Work : null, life.PendingDirect }.OfType<WorkItem>())
+        if (life.Work is null && p.Work is { } entered)
         {
-            var (receipt, stopped) = await life.PrepareAsync(p, ct => ResumeAsync(agent, id, work, ct)).ConfigureAwait(false);
-            if (work == life.PendingDirect)
-            {
-                if (receipt is not null) life.SeedRead(receipt, stopped);
-                else if (!stopped) life.PendingDirect = null;
-            }
-            else if (receipt is not null) life.Offer(receipt);
+            var (receipt, stopped) = await life.PrepareAsync(p, ct => ResumeAsync(agent, id, entered, ct)).ConfigureAwait(false);
+            if (receipt is not null) life.Offer(receipt);
             if (stopped) return;
         }
+        if (!await life.Direct.ReclaimAsync(life, p, (work, ct) => ResumeAsync(agent, id, work, ct)).ConfigureAwait(false)) return;
         life.Provider = Provider(given.Cast);
         life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, given, policy) : null;
         life.Token.ThrowIfCancellationRequested();

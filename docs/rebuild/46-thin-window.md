@@ -330,8 +330,10 @@ Run `npm run capture` there to refresh `_fixtures/gallery/captures/`.
 6. Home starts a session. The session offers its acts, permission answers and receipts,
    the input queue and a limit card. The [host tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs)
    press through the window handle with a scripted runtime and fake clock across restarts,
-   stops, resumes and reset races. Runtime tests cover the ordering of pinned entries
-   and direct takes. Both languages exercise the composer and receipts. Headless Edge
+   stops, resumes and reset races. Instructions and brief precede every numbered input,
+   including early questions and resets. Replay reclaims every surviving direct take
+   in order and respects a Stop across later restarts and Resume. Both languages
+   exercise the composer and receipts. Headless Edge
    checks that answering restores a draft, that IME Enter preserves a refused draft
    and that the next Enter submits it.
 7. Register Codex. On an already signed-in home, pick a folder, ask, see actual model evidence,

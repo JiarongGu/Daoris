@@ -113,6 +113,7 @@ public sealed class MachineTests
     [InlineData("Failed", "stop", "Failed", "/ refuse: it failed")]
     [InlineData("none", "say", "none", "/ refuse: it names no session of the runtime's")]
     [InlineData("requested", "prepared", "Starting", "session.opened context.entry context.entry session.state / admit")]
+    [InlineData("WaitingOnPerson cold unpinned", "prepared", "Starting", "session.opened context.entry context.entry session.state / admit")]
     [InlineData("Queued", "prepared", "Queued", "session.opened / admit")]
     [InlineData("Stopped holding-resume", "prepared", "Starting", "session.opened session.state / answer admit")]
     [InlineData("Stopped holding-resume", "unprepared", "Stopped", "/ refuse: it is not prepared: busy")]
@@ -193,6 +194,7 @@ public sealed class MachineTests
                 .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "work", "build it", null));
+        if (words.Contains("unpinned")) session = session! with { Entries = [], PendingBrief = "build" };
         if (words.Contains("streaming")) session = Session.Fold(session, new SessionFact.Streamed("s", "draft"));
         if (words.Contains("child"))
             session = session! with { Open = session.Open.Add(Intent.Act, new(6, Intent with { Door = Session.HelperStart }, "child")) };
@@ -389,6 +391,30 @@ public sealed class MachineTests
         Assert.Equal(s.TakenQuestion, Session.Fold(s, new SessionFact.TurnStarted("s", 2, 2, s.NextInput!.N)).TakenQuestion);
         s = Machine.On(s, null, new Verb.Stop(), take: take).After(s);
         Assert.Equal(Entry.Answer, s.Entries[Assert.Single(s.Waiting) - 1].Kind);
+    }
+
+    [Fact]
+    public void A_direct_question_before_opening_gets_its_number_after_the_brief()
+    {
+        var s = new Session("s") { State = WaitingOnPerson, PendingBrief = "build" };
+        var step = Machine.On(s, null, new Input.Offer("check", Work: new(9, null)), take: WorkTake.Direct);
+        var after = step.After(s);
+        Assert.Equal([(1, Entry.Instructions), (2, Entry.Brief), (3, Entry.Question)], after.Entries.Select(e => (e.N, e.Kind)));
+        Assert.Equal(Entry.Brief, after.NextInput?.Kind);
+        Assert.Equal(after.TakenQuestion, Session.Fold(after, new SessionFact.TurnStarted("s", 1, 1, 2)).TakenQuestion);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_reset_before_opening_follows_the_pins_even_when_it_moves(bool move)
+    {
+        var s = new Session("s") { State = WaitingOnPerson, PendingBrief = "build" };
+        var wait = new SessionFact.Waiting("s", null, null, true, 1, default);
+        if (move) wait = wait with { OnReset = new("s", new("p"), new("q"), LimitStep.Agent, false, []) };
+        s = Session.Fold(s, wait);
+        var after = Machine.On(s, null, new Input.Reset(0, 0, "continue")).After(s);
+        Assert.Equal([Entry.Instructions, Entry.Brief, Entry.Reset], after.Entries.Select(e => e.Kind));
     }
 
     [Fact]

@@ -60,7 +60,7 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    its parent has no such request. A helper move takes the new cast, pin and environment
    from the reply. Its opening records the effective profile and given hashes after the
    runtime combines these with the helper's retained settings. The first opening or an
-   earlier Send pins instructions and the brief before numbering any message.
+   earlier input pins instructions and the brief before numbering any other entry.
    Later openings keep the entries and continue numbering runs and turns.
 3. **Admit.** `Admission.cs` queues prepared sessions in arrival order once `Policy.Resident`
    places are taken. An admission belongs to one attempt. A stop gives up even a reserved place.
@@ -88,7 +88,7 @@ A summary takes its own prompt and leaves this queue alone.
 
 | Input | How it arrives | When it runs |
 |---|---|---|
-| Brief | Pinned with instructions at opening or the first Send, whichever comes first | First work turn after the instructions |
+| Brief | Pinned with instructions at opening or the first input, whichever comes first | First work turn after the instructions |
 | Message | `session.say` records the body and answers the person | Next eligible turn, unless the driver takes a mid-turn offer |
 | Question | `Work.cs` accepts a role or direct request, keeping its sequence and group | A parked reader needs a place now for role work. Direct work can queue for admission |
 | Answer | `session.answered` carries `Answer to <id>` and the reply, refusal, timeout or interruption | Between turns, waking an idle reader |
@@ -225,8 +225,9 @@ Replay visits parents first to end orphaned children, then supplies missing outc
 descendants up, in close order among siblings. Active sessions reserve places before queued
 sessions, which keep their original queue order. Recovery precedes new verbs in each inbox.
 A listener serving queues, awaiting answers, holding children, waiting for a reset or holding
-a direct take without an entry prepares a consumer without a run. Other idle sessions
-prepare on a message or direct question.
+direct takes without entries prepares a consumer without a run. It renews all surviving
+takes before delivering them in request order. Other idle sessions prepare on a message
+or direct question.
 
 ## Context
 

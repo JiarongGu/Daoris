@@ -7,9 +7,10 @@ public static partial class Machine
     static string ParentFailure(Parent parent) => $"parent session {parent.Session} ended or stopped";
 
     static Step Returned(Session at, Verb? held, Input.Returned r, bool attached) =>
-        at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing : Then(at, held, new SessionFact.ActEnded(at.Id, r.Act,
-            r.Close.Failed is null ? ActEnd.Done : ActEnd.Refused,
-            Next(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act }) { Re = r.Seq }, attached);
+        at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing :
+            Number(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}", (ready, entry) =>
+                Then(ready, held, new SessionFact.ActEnded(at.Id, r.Act, r.Close.Failed is null ? ActEnd.Done : ActEnd.Refused,
+                    entry with { Act = r.Act }) { Re = r.Seq }, attached));
 
     static SessionFact.Closed? HandBack(Session s)
     {

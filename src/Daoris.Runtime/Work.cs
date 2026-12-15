@@ -32,7 +32,7 @@ public static partial class Machine
         }
         if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
             return new([], [offer.Reserved is null ? new Do.Reserve(offer) : new Do.GiveBack(Pause: true)]);
-        return FinishTake(s, take, Wake(s, Next(s, Entry.Question, offer.Text), budget, offer.Work));
+        return FinishTake(s, take, Wake(s, Entry.Question, offer.Text, budget, offer.Work));
     }
 
     static Step Withdrawn(Session s, Verb? held, Input.Withdrawn lost, WorkTake take, WindowBudget? budget, bool closing)
@@ -70,9 +70,10 @@ public static partial class Machine
             ? step with { Then = step.Then.Add(new Do.Release()) } : step;
     }
 
-    static Step Wake(Session s, Entry input, WindowBudget? budget, WorkItem? work = null)
-    {
-        var fact = new SessionFact.Entered(s.Id, input, Work: work);
-        return Between(Session.Fold(s, fact), [fact], [], budget);
-    }
+    static Step Wake(Session s, string kind, string text, WindowBudget? budget, WorkItem? work = null) =>
+        Number(s, kind, text, (ready, input) =>
+        {
+            var fact = new SessionFact.Entered(s.Id, input, Work: work);
+            return Between(Session.Fold(ready, fact), [fact], [], budget);
+        });
 }

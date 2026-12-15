@@ -23,6 +23,6 @@ public static partial class Machine
             return Write(s, [.. lost.Written], WaitingOnPerson, []);
         if (s.State is Working or Acting && s.Runs.LastOrDefault()?.Summary is not null)
             return Write(s, [.. lost.Written], s.Waiting.IsEmpty ? WaitingOnPerson : Starting, []);
-        return interrupted && !s.Continuing ? new([.. lost.Written, Continue(s)], []) : lost;
+        return ContinueIfNeeded(s, interrupted, lost);
     }
 }

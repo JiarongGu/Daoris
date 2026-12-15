@@ -42,7 +42,7 @@ public abstract record RunPlan
         if (summary is null) window = session.Assemble(card.Seeding);
         else
         {
-            input = Prompt(session.Entries.Count + 1);
+            input = Prompt(session.NextNumber);
             window = Window.Assemble(session.Entries, request!.Source.SelectMany(s => s.Numbers()), card.Seeding)
                 .Fitting(limit - Window.Native(input).Size, card.Seeding);
         }
