@@ -175,25 +175,32 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
     if (verb === "folder") return { ...ok, folder: "/garden" };
+    const policy = {
+      harness: { key: "status.full" },
+      askSeconds: 300,
+      pinned: false,
+      steps: ["account", "agent", "wait"].map(step => ({ key: "status." + step })),
+      next: [],
+    };
     if (verb === "preview" && codex) {
       const complete = state !== "codex-incomplete";
       const file = "machine.json";
       return { ...ok, preview: {
-        cast: resolved, asking: ["hand_back"],
+        ...policy, cast: resolved, asking: ["hand_back"], queues: [],
         origins: {
           "cast.account": { file, path: "accounts.codex[0].name", value: "day" },
           "cast.model": { file, path: "roles.builder.cast.model", value: resolved.model },
+          "declared.doors.hand_back": { file, path: "doors.hand_back", value: "act.hand_back@1 · tool" },
           "doors.hand_back": { file, path: "roles.builder.doors.hand_back", value: "ask" },
           "env.CODEX_HOME": { file, path: "accounts.codex[0].env.CODEX_HOME", value: "/cast" },
           ...(complete && { "env.PATH": { file, path: "roles.builder.env.PATH", value: "/tools" } }),
         },
-        givens: '{"doors":{"hand_back":{"kind":"act.hand_back@1","is":"tool","cell":"ask"}}}',
         missing: complete ? undefined : { key: "views.needEnvironment", args: { variables: "PATH" } },
       } };
     }
     if (verb === "preview") return { ...ok, preview: {
-      asking: [],
-      cast: state === "missing" ? {} : resolved, givens: '{"queues":["garden"]}',
+      ...policy, asking: [], queues: ["garden"],
+      cast: state === "missing" ? {} : resolved,
       origins: { role: { file: "garden.json", path: "roles.reviewer" } },
       missing: state === "missing" ? { key: "views.needProvider" } : undefined,
     } };

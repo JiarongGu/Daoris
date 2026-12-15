@@ -43,7 +43,8 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    Its path appears beside **Folder**. Type `builder` in **Role**, leave
    **Named scopes** empty and click **Preview role**. **Resolved cast** should
    show `codex`, your model, `high` and `day`. Look for `hand_back` beside
-   **Ask before use**. Expand **Settings and origins**.
+   **Ask before use**, the 300-second answer time and the steps under
+   **On limit**. Expand **Settings and origins**.
    Check the account home, launch path and `hand_back` set to `ask`. If any
    value differs, correct the same file and preview again.
 

@@ -14,13 +14,17 @@ public sealed class SnapshotTests
     public void Preview_follows_overlapping_rules_and_only_offers_questions_a_person_can_answer()
     {
         var given = Given.FromBody("""
-            { "harness":"full", "profileHash":"p", "cast":{}, "env":{}, "origins":{}, "doors":{
+            { "harness":"full", "profileHash":"p", "cast":{}, "env":{}, "origins":{}, "queues":{}, "doors":{
               "all":{"kind":"act.*","is":"own","cell":"ask"},
               "send":{"kind":"act.send@1","is":"tool","cell":"allow"},
               "stop":{"kind":"act.stop@1","is":"tool","cell":"ask"},
               "deny":{"kind":"act.st*","is":"own","cell":"refused"} } }
             """);
-        Assert.Equal(["send"], RolePreview.From(given, null).Asking);
+        var preview = RolePreview.From(given with { AskSeconds = 45 }, null);
+        Assert.Equal(["send"], preview.Asking);
+        var wire = JsonSerializer.SerializeToElement(preview, Messages.Json);
+        Assert.Equal(45, wire.GetProperty("askSeconds").GetInt32());
+        Assert.Equal(given.OnLimit.Length, wire.GetProperty("steps").GetArrayLength());
         Assert.Empty(RolePreview.From(given with { Harness = Harness.Restricted }, null).Asking);
     }
 

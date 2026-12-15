@@ -1,37 +1,16 @@
-import type { PermissionReceipt, RolePreview, Row } from "../gen/views.ts";
+import type { PermissionReceipt, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import { controls } from "../core/press.ts";
 import { label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { DraftField, Field } from "../atoms/field.tsx";
-import { Paragraph, Text } from "../atoms/text.tsx";
+import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
-import { cast, Facts, Fold } from "../molecules/facts.tsx";
+import { cast, Fold } from "../molecules/facts.tsx";
+import { Preview } from "../molecules/preview.tsx";
 import { Ask, Receipt } from "../molecules/permissions.tsx";
 import { Control, Feedback, Panel } from "../molecules/press.tsx";
 import "./composer.css";
-
-function Preview({ preview }: { preview: RolePreview }) {
-  const { cast: resolved, asking, missing, origins } = preview;
-  return <Panel>
-    <Box className="toolbar">
-      <Text tone="soft">{ui("resolved")}</Text>
-      <Text tone="strong">{cast(resolved)}</Text>
-      {missing && <Text tone="warning">{say(missing)}</Text>}
-    </Box>
-    {!!asking.length && <Box className="toolbar">
-      <Text tone="soft">{ui("askBeforeUse")}</Text>
-      <Text>{asking.join(" · ")}</Text>
-    </Box>}
-    <Fold summary={ui("origins")}>
-      <Facts items={Object.entries(origins).map(([key, setting]) => [key, <>
-        {setting.value !== undefined && <><Text tone="strong">{setting.value}</Text>{" · "}</>}
-        <Text tone="soft">{setting.file} · {setting.path}</Text>
-      </>])} />
-      <Paragraph lines>{preview.givens}</Paragraph>
-    </Fold>
-  </Panel>;
-}
 
 export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { actions } = store;

@@ -370,7 +370,7 @@ for (const lang of ["en", "zh-Hans"]) {
     await codex.open({ place: "home" });
     await codex.actions.run("home", 1, "preview");
     const configured = (await render(codex, lang)).replace(/\s+/g, " ");
-    assert.doesNotMatch(configured, /act\.hand_back@1|&quot;doors&quot;/);
+    assert.doesNotMatch(configured, /\{&quot;/);
     assert.match(configured, zh ? /300 秒.*切换账号/ : /300 seconds.*Switch account/);
     for (const text of [zh ? "使用前询问" : "Ask before use", "hand_back", "CODEX_HOME", "/cast · machine.json", "ask · machine.json"])
       assert.ok(configured.includes(text), text);

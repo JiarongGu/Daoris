@@ -89,11 +89,17 @@ export interface Words {
 }
 
 export interface RolePreview {
+  askSeconds: number;
   asking: string[];
   cast: Cast;
-  givens: string;
+  compaction?: CompactionSettings;
+  harness: Words;
   missing?: Words;
+  next: Cast[];
   origins: Record<string, RoleSetting>;
+  pinned: boolean;
+  queues: string[];
+  steps: Words[];
 }
 
 export interface Row {
@@ -161,6 +167,12 @@ export interface Cast {
   effort?: string;
   model?: string;
   provider?: string;
+}
+
+export interface CompactionSettings {
+  cast?: Cast;
+  retain?: number;
+  threshold?: number;
 }
 
 export interface RoleSetting {

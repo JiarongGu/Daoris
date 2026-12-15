@@ -10,15 +10,17 @@ public sealed record RoleSetting(string File, string Path, string? Value);
 /// <summary>Explain the draft's resolved settings without preparing a session,
 /// touching an account or probing a program on the person's machine.</summary>
 public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSetting> Origins,
-    IReadOnlyList<string> Asking, string Givens, Words? Missing)
+    IReadOnlyList<string> Asking, int AskSeconds, Words Harness, bool Pinned,
+    IEnumerable<Words> Steps, IReadOnlyList<Cast> Next, IEnumerable<string> Queues,
+    CompactionSettings? Compaction, Words? Missing)
 {
+    // Defaults such as the answer time have no file or key. Send the effective
+    // values independently of the authored settings, as on a run or limit row.
     public static RolePreview From(Given given, Card? driver)
     {
-        var fields = JsonSerializer.Serialize(new
-        {
-            given.Harness, given.Doors, given.AskSeconds, given.Queues, given.Pinned, given.OnLimit, given.Next, given.Compaction,
-        }, Messages.Json);
-        return new(given.Cast, Settings(given), Questions(given), fields, Guidance(given, driver));
+        return new(given.Cast, Settings(given), Questions(given), given.AskSeconds,
+            Words.Status(given.Harness), given.Pinned, given.OnLimit.Select(Words.Status),
+            given.Next, given.Queues.Keys, given.Compaction, Guidance(given, driver));
     }
 
     static readonly Conditions Charter = new(Services.Charter.Rules);
@@ -27,7 +29,7 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
     // match an offered door. Judge the same kind as the session will publish.
     static string[] Questions(Given given)
     {
-        if (given.Harness == Harness.Restricted) return []; // Configuration refuses without showing a card.
+        if (given.Harness == Configuration.Harness.Restricted) return []; // Configuration refuses without showing a card.
         const string session = "preview";
         var attrs = given.ConsumerAttrs("agent", session).With("profile", given.ProfileHash);
         // Like the prepared session this consumer has a parent. A parentless
@@ -54,7 +56,11 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
         };
         foreach (var (name, value) in given.Env) values[$"env.{name}"] = value;
         foreach (var (name, door) in given.Doors)
+        {
+            values[$"declared.doors.{name}"] = $"{door.Kind} · {JsonNamingPolicy.CamelCase.ConvertName(door.Is.ToString())}";
             values[$"doors.{name}"] = door.Cell == Cell.Refused ? "false" : JsonNamingPolicy.CamelCase.ConvertName(door.Cell.ToString());
+        }
+        foreach (var (name, kind) in given.Queues) values[$"declared.queues.{name}"] = kind;
 
         return given.Origins!.ToDictionary(pair => pair.Key,
             pair => new RoleSetting(pair.Value.File, pair.Value.Path, values.GetValueOrDefault(pair.Key)));

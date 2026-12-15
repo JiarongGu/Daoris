@@ -251,8 +251,11 @@ on full timestamps because the first scheduled attempt can follow a reset by fiv
   open joins it under a new key. The host keeps only the current key and its dialog.
   Retry returns that key's choice even after the dialog closes and checks it with the current Hal.
   Cancellation keeps the draft and clears the pending line silently.
-  **Choose role** previews givens, origins and any refusal with
-  `config.explain@1`. A raw folder uses machine settings unless a named scope is selected.
+  **Preview role** uses `config.explain@1`. Show the cast, any account pin, harness,
+  doors that ask, answer time, limit steps and any refusal. Under **Settings and origins**
+  show fallback agents, queues and compaction overrides alongside the source table.
+  Views supplies typed values, including defaults that have no source file. A raw
+  folder uses machine settings unless a named scope is selected.
 - **Start** sends `session.start@1` with the brief as its body. Its attributes carry `role`,
   the optional logical scopes (`workspace` and either `repository` or `room`) and the chosen
   `folder`. Omit the cast to inherit it. `session.started` supplies the id before preparation
