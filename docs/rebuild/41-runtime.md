@@ -226,7 +226,7 @@ descendants up, in close order among siblings. Active sessions reserve places be
 sessions, which keep their original queue order. Recovery precedes new verbs in each inbox.
 A listener serving queues, awaiting answers, holding children, waiting for a reset or holding
 direct takes without entries prepares a consumer without a run. It renews all surviving
-takes before delivering them in request order. Other idle sessions prepare on a message
+takes before delivering them in the order they were taken. Other idle sessions prepare on a message
 or direct question.
 
 ## Context

@@ -123,19 +123,26 @@ public sealed class QuestionTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task All_unentered_direct_takes_rejoin_in_order_unless_a_stop_interrupts_preparation(bool stop)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Unentered_direct_takes_follow_their_take_order_across_stop_and_resume(bool stop, bool resumed)
     {
         await using var rig = await Rig.Open(stop ? ResumeApproval : Settings, drivers: reviewer);
         var id = await Reviewer(rig, subscribe: false);
-        var (ask, _) = await BeforeEntry(rig, id);
+        var (ask, firstSeq) = await BeforeEntry(rig, id);
         var agent = rig.Service.LifeOf(id)!.Agent!;
-        foreach (var text in new[] { "second", "third" })
+        await rig.Window.SendAdmittedAsync(ask with { Body = "second", Key = "second" });
+        if (resumed)
         {
-            await rig.Window.SendAdmittedAsync(ask with { Body = text, Key = text });
-            await agent.ReadAsync().WaitAsync(Patience.Token);
+            await rig.Window.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
+            await rig.Window.SendAdmittedAsync(new SessionFact.Became(id, SessionState.WaitingOnPerson).ToMessage());
         }
+        var deferred = await agent.ReadAsync().WaitAsync(Patience.Token);
+        await rig.Window.SendAdmittedAsync(ask with { Body = "third", Key = "third" });
+        await agent.ReadAsync().WaitAsync(Patience.Token);
+        await agent.GiveBack(deferred!.Receipt, rig.Clock.Now);
+        await agent.ReadAsync().WaitAsync(Patience.Token);
         await using var again = await rig.Restart(quit: true);
         if (stop)
         {
@@ -147,13 +154,16 @@ public sealed class QuestionTests
             Assert.DoesNotContain(again.Record(), m => Rig.Written(Entered, id)(m) && Rig.Body(m)["work"] is not null);
             return;
         }
-        await again.Ran(id, 2);
-        Assert.DoesNotContain(again.Store.Load().Takes, t => t.Taker == agent.Consumer);
-        Checked();
-        await again.Ran(id, 3);
-        Checked();
-        await again.Ran(id, 4);
-        Assert.Equal(["check", "second", "third"], reviewer.Turns.Skip(1).Select(t => t.Input.Text));
+        await again.Ran(id, 2).WaitAsync(TimeSpan.FromSeconds(10));
+        var old = again.Store.Load().Takes.Where(t => t.Taker == agent.Consumer);
+        Assert.Equal(resumed ? [firstSeq] : Array.Empty<long>(), old.Select(t => t.Seq));
+        string[] expected = resumed ? ["third", "second"] : ["check", "third", "second"];
+        for (int turn = 3; turn <= expected.Length + 1; turn++)
+        {
+            Checked();
+            await again.Ran(id, turn);
+        }
+        Assert.Equal(expected, reviewer.Turns.Skip(1).Select(t => t.Input.Text));
     }
 
     [Fact]

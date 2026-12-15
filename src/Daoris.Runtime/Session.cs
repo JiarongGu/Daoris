@@ -70,8 +70,8 @@ public sealed record Session(string Id)
     internal int LogicalRun => Resident ? Run : Run + 1;
     internal bool OwnsRun => Resident || ExitWait || !Launches.IsEmpty || State == SessionState.Stopping;
     (long? Re, string? Key) Stop { get; init; }
-    // The fact's position also covers direct takes which never reached
-    // an entry. Keep it through later openings, when TakenQuestion is gone.
+    // Keep the Stop fact's sequence through later openings. Recovery looks
+    // up its admission to compare it with direct takes lacking an entry.
     internal long StoppedAt { get; private init; }
     internal bool Accepted(Kernel.Stored request) => Stop == (request.Seq, request.Message.Key);
     public int Turn { get; init; }

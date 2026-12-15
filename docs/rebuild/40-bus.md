@@ -301,6 +301,9 @@ for the patrolling agents to come.
   without an answer message. The first take of a request records `started` if work
   starts at take, otherwise `taken`. A group that starts at take also records `started` when it joins
   only unstarted takes. A separate start updates its receipt's row and records `started` for a request.
+  At open, a held direct request carries its latest `started` decision's position. Giving
+  back and taking again records a new start. Resuming a hold keeps its original start.
+  A reader can compare this position with the admission decision of a recorded message.
   **An acknowledgement** removes the take, including a direct request's take whose group is null.
   With an answer it adds the answer, its decision and the request's end.
 - An act answered (a stat) is six message and decision rows, as note 38 measured, in three commits (the request,

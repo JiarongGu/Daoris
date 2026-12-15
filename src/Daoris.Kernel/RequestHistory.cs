@@ -11,6 +11,8 @@ public interface IRequestHistory
 {
     Stored? Get(long seq);
     Answer? Ending(long seq);
+    long AdmittedAt(long seq);
+    long DirectStart(long seq);
     bool Matches(RequestSelection selection, long seq);
     IRequestReader Follow(RequestSelection selection);
 }
@@ -30,6 +32,22 @@ public sealed partial class SqliteStore
     {
         public Stored? Get(long seq) => store.Get(seq);
         public Answer? Ending(long seq) => store.Ending(seq);
+
+        // Both positions are in decision order. A give-back and another
+        // take record a new start. Reclaiming a held receipt preserves it.
+        public long AdmittedAt(long seq)
+        {
+            lock (store.use)
+                return store.Rows("SELECT id FROM decisions WHERE seq=$seq AND pos IS NOT NULL",
+                    r => r.GetInt64(0), ("$seq", seq)).Single();
+        }
+
+        public long DirectStart(long seq)
+        {
+            lock (store.use)
+                return store.Rows("SELECT id FROM decisions WHERE seq=$seq AND outcome='started' ORDER BY id DESC LIMIT 1",
+                    r => r.GetInt64(0), ("$seq", seq)).Single();
+        }
 
         public bool Matches(RequestSelection selection, long seq)
         {

@@ -78,8 +78,10 @@ time in admission, behind a verb, in a summary or parked with work in hand.
   and sequence from the question entry. A direct take can precede that entry. Replay also
   looks up held direct requests by the session attribute on the last taker, even
   across a second crash before `session.opened`. It skips the sequence already in
-  the entry and requests through the last committed stop, even after Resume. The new
-  consumer reclaims and renews all remaining reads in request order. A replacement
+  the entry and takes started through the last committed Stop, even after Resume.
+  The start and the Stop fact's admission share the kernel's decision order. This keeps
+  a request published before Stop and taken after Resume. The new consumer reclaims
+  and renews remaining reads in the order of their current takes. A replacement
   life inherits both pending approvals and renewed reads. Delivery waits for the opening,
   so a Stop interrupting any approval precedes even the reads already renewed.
   A queued direct input stays queued. A cut turn can continue the same question. A missing

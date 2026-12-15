@@ -9,7 +9,7 @@ public sealed partial class RuntimeService
     {
         await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true)).ConfigureAwait(false);
         var (boot, held) = handle.AtOpen(new(Requests));
-        var verbs = await Task.WhenAll(held.Select(seq => ResumeAsync(handle, Requests, new(seq, Requests)))).ConfigureAwait(false);
+        var verbs = await Task.WhenAll(held.Select(r => ResumeAsync(handle, Requests, new(r.Seq, Requests)))).ConfigureAwait(false);
         const string watch = "runtime.facts";
         var through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true)).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
@@ -54,6 +54,9 @@ public sealed partial class RuntimeService
             await writes.RetryAsync(() => handle.Acknowledge(held.Receipt, reply), until, deadline).ConfigureAwait(false);
             renewal?.Dispose();
         }
+        // Only a fresh kernel hands out holds. A replacement life inherits
+        // its predecessor's queues, including any approvals in progress.
+        var direct = previous is null ? handle.AtOpen(new(null)).Held.ToLookup(r => r.Taker["session"]) : null;
         foreach (var s in ids.Select(id => Table()[id]).OrderBy(s => s.QueuedAt).ThenBy(s => s.RequestedAt))
         {
             if (previous is null && s.Ended && !s.Busy) continue;
@@ -62,8 +65,8 @@ public sealed partial class RuntimeService
             if (active) admission.Reserve(s.Id);
             else if (previous is not null) admission.Leave(s.Id);
             if (s.Inactive) life.Direct.Release();
-            else if (previous is null)
-                life.Direct.Recover(s, handle.AtOpen(new(null), attrs => attrs["session"] == Value.Of(s.Id)).Held);
+            else if (direct is not null && direct.Contains(Value.Of(s.Id)))
+                life.Direct.Recover(s, handle, direct[Value.Of(s.Id)]);
             if (active || s.Busy || s.Listening && (s.NeedsConsumer || life.Reading is not null || life.Direct.NeedsConsumer))
                 life.Seed(Machine.Prepare(s));
             else if (life.Agent is not null && !s.HasChildren) life.Seed(new Do.Release());

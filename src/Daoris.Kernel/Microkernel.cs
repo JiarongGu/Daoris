@@ -50,7 +50,8 @@ public sealed class Microkernel : IAsyncDisposable
         Members = [.. state.Members];
         OpenedThrough = state.LastSeq;
         Held = state.Takes.Values.Where(t => t.Request)
-            .ToLookup(t => t.Group, t => (state.Requests[t.Seq], state.Consumers[t.Taker].Attrs));
+            .ToLookup(t => t.Group, t => new HeldRequest(t.Seq, state.Requests[t.Seq].About, state.Consumers[t.Taker].Attrs,
+                t.Group is null ? History.DirectStart(t.Seq) : null));
         live = [.. state.Consumers.Values.Where(c => c.Ended is null).Select(c => c.Id)];
         timer = clock.CreateTimer(_ => queue.Writer.TryWrite(new Work.Do(new Command.Tick(), null)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         loop = Task.Run(RunAsync);
@@ -76,7 +77,7 @@ public sealed class Microkernel : IAsyncDisposable
     public ImmutableArray<long> Members { get; }
     internal long OpenedThrough { get; }
     internal IRequestHistory History => store.History;
-    internal ILookup<string?, (OpenRequest Request, Attrs Taker)> Held { get; }
+    internal ILookup<string?, HeldRequest> Held { get; }
 
     internal bool IsTransient(Exception failure) => failedWrites.TryGetValue(failure, out _) && store.IsTransient(failure);
 
@@ -472,6 +473,10 @@ public sealed class Microkernel : IAsyncDisposable
     }
 }
 
+/// <summary>A request held at open, its last taker and, for a direct request,
+/// the decision position of the take that began the work.</summary>
+public sealed record HeldRequest(long Seq, long? About, Attrs Taker, long? DirectStart);
+
 /// <summary>The in-process object a consumer appends and reads through (D26): holding it is being the consumer. What it sends is stamped as the consumer's; a
 /// read takes what is about the consumer or what a group it joined reads, and its taker starts it, acknowledges it, gives it back or renews its lease by its receipt.
 /// A call awaits its answer here, never in a read.
@@ -497,11 +502,12 @@ public sealed class Handle : IAsyncDisposable
     public bool IsTransient(Exception failure) => kernel.IsTransient(failure);
 
     /// <summary>The last sequence and held requests at open. A direct reading with no consumer spans all takers.
-    /// Match the last taker's recorded attributes across changes of consumer.
     /// Each resume still goes through the gate.</summary>
-    public (long Through, IEnumerable<long> Held) AtOpen(Reading reading, Predicate<Attrs>? taker = null) => (Attached().OpenedThrough,
-        kernel.Held[reading.Group].Where(r => (reading.About == 0 || r.Request.About == reading.About)
-            && (taker is null || taker(r.Taker))).Select(r => r.Request.Seq));
+    public (long Through, IEnumerable<HeldRequest> Held) AtOpen(Reading reading) => (Attached().OpenedThrough,
+        kernel.Held[reading.Group].Where(r => reading.About == 0 || r.About == reading.About));
+
+    /// <summary>The decision position of a message delivered to a reading.</summary>
+    public long AdmittedAt(long seq) => Attached().History.AdmittedAt(seq);
 
     /// <summary>Collect sends, calls, starts, acknowledgements and give-backs from handles of this kernel for one commit.</summary>
     public Unit BeginUnit() => new(this);

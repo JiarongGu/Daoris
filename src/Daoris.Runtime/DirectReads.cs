@@ -1,3 +1,5 @@
+using Daoris.Kernel;
+
 namespace Daoris.Runtime;
 
 /// <summary>Direct requests taken before a question entry. Reclaim all their
@@ -11,11 +13,17 @@ sealed class DirectReads
     public bool HasLeases => ready.Count != 0;
     public bool NeedsConsumer => HasLeases || pending.Count != 0;
 
-    public void Recover(Session session, IEnumerable<long> held)
+    public void Recover(Session session, Handle handle, IEnumerable<HeldRequest> held)
     {
-        foreach (var seq in held.Order())
-            if (seq > session.StoppedAt && seq != session.TakenQuestion?.Work?.Seq)
-                pending.Enqueue(new(seq, null));
+        // A request already in the inbox at Stop can first be taken after
+        // Resume. A give-back can also move it behind a later request.
+        var stop = session.StoppedAt == 0 ? 0 : handle.AdmittedAt(session.StoppedAt);
+        var entered = session.TakenQuestion?.Work?.Seq;
+        foreach (var request in held.OrderBy(r => r.DirectStart))
+        {
+            if (request.DirectStart <= stop || request.Seq == entered) continue;
+            pending.Enqueue(new(request.Seq, null));
+        }
     }
 
     // A read in flight was ahead of any others still waiting for delivery.

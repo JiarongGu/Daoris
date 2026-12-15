@@ -146,7 +146,7 @@ public sealed class MicrokernelTests : IDisposable
     [Fact]
     public async Task AtOpen_separates_held_direct_requests_by_their_reading()
     {
-        long first, second, left, right;
+        long first, second, left, right, marker;
         await using (var kernel = Open(store))
         {
             var (_, a, b) = await Callers(kernel);
@@ -154,12 +154,15 @@ public sealed class MicrokernelTests : IDisposable
             await a.SendAdmittedAsync(Act(second) with { Key = "right" });
             await b.SendAdmittedAsync(Act(first) with { Key = "left" });
             left = (await Next(a)).Message.Seq;
+            marker = (await a.SendAdmittedAsync(Done())).Seq;
             right = (await Next(b)).Message.Seq;
         }
         await using var again = Open(store);
         var handle = again.Attach(again.Members[0]);
-        Assert.Equal([left], handle.AtOpen(new(null, first)).Held);
-        Assert.Equal([right], handle.AtOpen(new(null, second)).Held);
+        var before = Assert.Single(handle.AtOpen(new(null, first)).Held);
+        var after = Assert.Single(handle.AtOpen(new(null, second)).Held);
+        Assert.Equal((left, right), (before.Seq, after.Seq));
+        Assert.True(before.DirectStart < handle.AdmittedAt(marker) && handle.AdmittedAt(marker) < after.DirectStart);
     }
 
     [Fact]
