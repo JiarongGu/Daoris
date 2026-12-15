@@ -24,7 +24,7 @@ sealed partial class Server : Rows
     public Action<System.Text.Json.Nodes.JsonNode>? Mismatch { get; set; }
     public bool LoseExit { get; set; }
     public string Sandbox = "elevated";
-    public JsonElement ThreadSettings { get; private set; }
+    JsonElement ThreadSettings { get; set; }
     public string[] Doors = [];
     public readonly List<ActId> Effects = [];
     public Func<Server, Task>? Turns;
@@ -37,7 +37,6 @@ sealed partial class Server : Rows
     ExceptionDispatchInfo? failure;
     StreamReader input = null!;
     ProgramIo io = null!;
-    public IReadOnlyDictionary<string, string> LaunchEnvironment => io.Environment;
     CancellationToken ct;
 
     public Server()
@@ -176,10 +175,10 @@ sealed partial class Server : Rows
 
     public Task Send(string line) => io.Output.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct).AsTask();
 
-    public Task Usage(string turnId, int inputTokens, int cachedInputTokens, int outputTokens)
+    public Task Usage(string turnId, int inputTokens, int cachedInputTokens, int outputTokens, int? modelContextWindow = null)
     {
         var total = new { inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens = 0, totalTokens = inputTokens + outputTokens };
-        return Send(Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = total } }));
+        return Send(Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = total, modelContextWindow } }));
     }
 
     public async Task BeginTurn(string text = "go", Task? beforeReply = null, bool confirm = true)

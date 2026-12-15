@@ -21,6 +21,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const evidence = state === "evidence";
   const handBack = state.startsWith("hand-back");
   const codex = handBack || state.startsWith("codex-");
+  const limit = codex ? undefined : 8192;
   const resolved = codex ? { provider: "codex", model: "Spring", effort: "high", account: "day" } : orchard;
   const active = session("7", "Check the planting calendar", "The autumn dates have moved.", "active", exiting ? "Stopping" : "Working");
   active.acts = ["send", "interrupt", "stop"];
@@ -78,6 +79,11 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       text: state === "denied" ? "Check the dates first." : state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
     }] : [],
   };
+  if (state === "hand-back-allowed") {
+    const earlier = { ...closedCard, seq: 18, gate: 17, held: 16, input: "Move the date to April 1." };
+    const refusal = { key: "refuse" };
+    status.receipts!.push({ card: earlier, choice: refusal, outcome: settled(refusal) });
+  }
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
   });
@@ -100,7 +106,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         resolved, profileHash: "e8c101", givenHash: "c615d7" } }),
       row("run", "run", { words: { key: "views.run", args: { number: "1" } }, state: { key: "status.open" },
         wait: exiting ? wait : undefined, evidence: { seq: 4, how: { key: "status.cold" }, opening: { session, run: 1, provider: resolved.provider,
-          cast: resolved, how: "cold", seeding: "plain", sent: [], window: [], pinned: true, seeded: true, fill: 127, limit: 8192 } } }),
+          cast: resolved, how: "cold", seeding: "plain", sent: [], window: [], pinned: true, seeded: true, fill: 127, limit } } }),
       row("turn", "turn", { words: { key: "views.turn", args: { number: "1" } }, state: { key: "status.yielded" },
         detail: { key: "views.ran", args: { model: "Summer", effort: "medium" } },
         evidence: { seq: 5, turn: { session, run: 1, turn: 1, input: 2 }, requested: resolved,
@@ -165,7 +171,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         detail: state === "empty" ? { key: "empty" } : undefined })];
     return { status, snapshot: { place, seq: 1, rows } };
   }, frame, async () => ({
-    fill: 127, limit: 8192, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
+    fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
     if (verb === "folder") return { ...ok, folder: "/garden" };

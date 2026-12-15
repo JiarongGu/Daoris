@@ -55,6 +55,10 @@ async function draw(id: string, theme: string, lang: string) {
   root.render(<Window store={store} />);
   await document.fonts.ready;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  if (id === "hand-back-allowed") {
+    // Show the earlier refusal under Session evidence beside the latest receipt in the dock.
+    document.querySelector<HTMLDetailsElement>("[data-region=session-head] details")!.open = true;
+  }
   if (id === "evidence") {
     for (const details of document.querySelectorAll<HTMLDetailsElement>("[data-region=session-head] details, [data-row=act] details"))
       details.open = true;

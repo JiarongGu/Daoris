@@ -72,13 +72,16 @@ take gives it a fresh card. The expired card cannot answer it.
 
 ## First Codex turn
 
-On a fresh Daoris home, make one edit to `settings/machine.json` under `DAORIS_HOME`
+On a fresh Daoris home, create the `settings` folder if missing and make one edit
+to `settings/machine.json` under `DAORIS_HOME`
 (by default `%LOCALAPPDATA%\Daoris-Rebuild`). Replace the three angle-bracketed values.
 Use absolute paths with forward slashes. Give `CODEX_HOME` the directory of an already
 signed-in, dedicated account meeting [the launch checks](45-codex-driver.md#the-launch).
 Give `PATH` the directory containing the native `codex.exe`. Separate additional
 tool directories with semicolons. Hal searches this launch path for `codex`.
 It supplies `SystemRoot` on Windows. It does not copy the desktop's environment.
+If a turn's tools fail, check those three variables first. Whether tools need
+`TEMP` or more remains open until the [signed-in run](46-first-use.md).
 
 ```json
 {
@@ -396,10 +399,12 @@ Run `npm run capture` there to refresh `_fixtures/gallery/captures/`.
    checks that answering restores a draft, that IME Enter preserves a refused draft
    and that the next Enter submits it.
 7. The [desktop host test](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses the
-   Codex driver's scripted app-server, a hand edit and a temporary record. It checks the
-   selected folder and account, requested and reported tiers, both answers to a configured
-   `hand_back`, Send, Interrupt without a report, Stop, warm Resume and the conversation
-   and receipts after quit and reopen. Follow [the first-use steps](46-first-use.md)
+   Codex driver's scripted app-server, the settings example above and a temporary record.
+   It checks the selected folder and account, requested and reported tiers, a refused
+   `hand_back`, Send, Interrupt without a report, Stop and warm Resume. It reopens the
+   same session, sends again, allows the next call once and reopens again to check the
+   result and both receipts. The [page tests](../../src/Daoris.Page/window.test.ts)
+   check the older refusal under Session evidence. Follow [the first-use steps](46-first-use.md)
    for the outstanding signed-in run. Repeat on Claude when quota permits.
 
 The [Codex driver's shared stream and in-memory work](45-codex-driver.md#slices-and-proof)

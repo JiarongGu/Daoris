@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { Store } from "./src/core/store.ts";
 import { Actions } from "./src/core/press.ts";
+import { fixture } from "./src/gallery/rows.ts";
 import type { OpenRequest, Row, WindowStatus } from "./src/gen/views.ts";
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, root: import.meta.dirname });
@@ -163,17 +164,13 @@ test("both session headings print the detail even when evidence retains the old 
 
 test("authored exit and turn reasons survive a collision with unrelated catalogue keys", async () => {
   const run = row("r", "run", { evidence: { seq: 1, cause: { key: "status.death" },
-    opening: { session: "7", run: 1, provider: "orchard", cast: {}, fill: 37, how: "cold", seeding: "plain",
-      window: [], sent: [], pinned: false, seeded: false },
     exit: { session: "7", run: 1, cause: "death", reason: "stop" } } });
   const turn = row("t", "turn", { state: { key: "status.closed" }, evidence: { seq: 2, turn: { session: "7", run: 1, turn: 1, input: 1 },
     end: { session: "7", run: 1, turn: 1, reason: "failed" } } });
   const rows = [list, session, row(page, "page", { children: ["r", "t"] }), run, turn];
   const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
   await store.open({ place: id });
-  const transcript = await render(store, "zh-Hans");
-  assert.match(transcript, /意外退出 · stop.*failed/s);
-  assert.doesNotMatch(transcript, /37 \/ undefined/);
+  assert.match(await render(store, "zh-Hans"), /意外退出 · stop.*failed/s);
 });
 
 test("retry rejoins the same press after restart and a refused or newer draft survives", async () => {
@@ -337,8 +334,7 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(await render(store, lang), zh ? /等待确认/ : /Pending/);
   });
   test(lang + " a preview identifies the missing setting and a changed role retires the preview", async () => {
-    const { fixture } = await vite.ssrLoadModule("/src/gallery/rows.ts");
-    const store: Store = fixture("missing", (f: () => void) => f());
+    const store = fixture("missing", f => f());
     await store.open({ place: "home" });
     await store.actions.run("home", 1, "folder");
     store.actions.edit("home", { role: "reviewer", text: "draft" });
@@ -351,8 +347,7 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.equal(store.read().place, id);
   });
   test(lang + " preview pairs the account and door settings with their source", async () => {
-    const { fixture } = await vite.ssrLoadModule("/src/gallery/rows.ts");
-    const codex = fixture("codex-preview", (paint: () => void) => paint());
+    const codex = fixture("codex-preview", f => f());
     await codex.open({ place: "home" });
     await codex.actions.run("home", 1, "preview");
     const configured = (await render(codex, lang)).replace(/\s+/g, " ");
@@ -392,14 +387,19 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(words, zh ? /等待重试.*已超时.*asked.*summary-model.*未报告/s : /Waiting to retry.*Timed out.*asked.*summary-model.*Unreported/s);
   });
 
-  test(lang + " the gallery shows all three groups, limit resets, the attempt and unknown effects", async () => {
-    const { fixture } = await vite.ssrLoadModule("/src/gallery/rows.ts");
-    const store = fixture("evidence", (f: () => void) => f());
-    await store.open({ place: id });
-    const transcript = await render(store, lang);
+  test(lang + " the gallery shows session evidence, unknown effects and both hand-back receipts", async () => {
+    async function gallery(state: string) {
+      const store = fixture(state, f => f());
+      await store.open({ place: id });
+      return render(store, lang);
+    }
+    const transcript = await gallery("evidence");
     assert.match(transcript, zh ? /需要你处理.*进行中.*更早的会话/s : /Needs you.*Active.*Earlier/s);
     assert.match(transcript, zh ? /第 1 次尝试.*效果未知.*等待重试/s : /Attempt 1.*Effect unknown.*Waiting to retry/s);
     assert.doesNotMatch(transcript, /views\.|status\.|undefined/);
+    const reopened = await gallery("hand-back-allowed");
+    assert.match(reopened, zh ? /会话依据.*已拒绝.*模型上下文.*已允许一次/s : /Session evidence.*Refused.*Model context.*Allowed once/s);
+    assert.doesNotMatch(reopened, /127 \/|undefined|Write a message|输入消息/);
   });
 
   test(lang + " Home shows live permissions, then the latest recorded choices and a grouped session", async () => {

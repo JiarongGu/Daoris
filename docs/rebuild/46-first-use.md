@@ -1,8 +1,10 @@
 # First use with a signed-in Codex account
 
 This is the manual run for [slice 7](46-thin-window.md#slices-to-first-use).
-The [automated run](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses a scripted
-app-server. A person still needs to check the installed CLI. Use an empty working
+The [automated run](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses the settings
+example with a scripted app-server through both reopens. The [page tests](../../src/Daoris.Page/window.test.ts)
+check the two receipt positions in English and Chinese. A person still needs to
+check the installed CLI and the live window together. Use an empty working
 folder. Only Daoris doors wait for decisions. Native writes are still
 [observed](45-codex-driver.md#when-an-act-is-proposed).
 
@@ -34,7 +36,8 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    `settings/machine.json` using [the complete JSON in note 46](46-thin-window.md#first-codex-turn).
    Replace `<signed-in home>` with the account directory, `<available model id>`
    with the exact model ID and `<tool directories>` with the directory containing
-   the executable. Use forward slashes and save as UTF-8 without a BOM.
+   the executable. The signed-in home can be reached through a junction.
+   Use absolute paths with forward slashes and save as UTF-8 without a BOM.
    Daoris reloads the file while open. No second file, login or restart is needed.
 4. Click **Choose folder**, select the printed working folder and confirm.
    Its path appears beside **Folder**. Type `builder` in **Role**, leave
@@ -100,6 +103,12 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    under **Session evidence** for `violet`. Reopen once more and select the same
    brief to confirm the result and both receipts, the older one under **Session
    evidence**. Close the window.
+
+If a turn's tools fail, check the launch environment first. With the single
+directory above, Windows gives the CLI only `SystemRoot`, `CODEX_HOME` and a
+one-directory `PATH`. The steward verified `codex --version` and `codex login status`
+in that environment. Whether a turn's tools also need `TEMP`, another directory
+on `PATH` or other variables remains open until the signed-in run.
 
 If a turn fails to open, expand its run and **Session evidence** for the exit
 and reason. Record the CLI version and the first step that differed. Keep
