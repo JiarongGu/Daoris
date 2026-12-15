@@ -26,9 +26,8 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public Handle? Agent { get; set; }
     public int Prepared { get; set; }
     public Task<Read?>? Reading { get; private set; }
-    ITimer? pendingRenewal;
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
-    RetryRead? paused;
+    Input.Wake? paused;
     public Read? Work { get; private set; }
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
         : Work.Started ? WorkTake.Direct : WorkTake.Role;
@@ -76,8 +75,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     Lookup? lookup;
 
-    sealed record FromAttempt(Handle From, object What);
-    sealed class RetryRead;
+    sealed record FromAttempt(Handle From, object What, ITimer? Renewal = null);
 
     public Input.Offer Offer(Read read, ITimer timer)
     {
@@ -95,12 +93,9 @@ sealed class Life(CancellationToken stopping) : IDisposable
             if (session.TakenQuestion is not null) Offer(work, previous.renewal!);
             else (pending, timer) = (work, previous.renewal);
         }
-        if (pending is { Started: true })
-        {
-            Reading = Task.FromResult<Read?>(pending);
-            pendingRenewal = timer;
-            Seed(new FromAttempt(Agent!, pending));
-        }
+        if (pending is not { Started: true }) return;
+        Reading = Task.FromResult<Read?>(pending);
+        Seed(new FromAttempt(Agent!, pending, timer));
     }
 
     public void StartWork() => Work = Work! with { Started = true };
@@ -121,7 +116,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     }
 
     public void PausePull(TimeSpan span, TimeProvider clock) =>
-        _ = AfterAsync(paused = new RetryRead(), Task.Delay(span, clock, Token));
+        After(paused = new Input.Wake(), Task.Delay(span, clock, Token));
 
     public void ResumePull() => paused = null;
 
@@ -145,15 +140,8 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     FromRun? retryingNotice;
 
-    public async Task AfterAsync(object input, Task delay)
-    {
-        try
-        {
-            await delay.ConfigureAwait(false);
-            inbox.Writer.TryWrite(input);
-        }
-        catch (OperationCanceledException) { }
-    }
+    public void After(object input, Task delay) =>
+        _ = delay.ContinueWith(_ => Post(input), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
 
     public Verb Hold(Asked asked) => (InHand = asked).Verb;
 
@@ -176,7 +164,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     // Take the oldest eligible item. A blocked verb holds later verbs, a notice
     // holds proof, and a closing run holds replacement. Other inputs can pass.
-    async Task<object> ReadyAsync()
+    public async Task<object> Next()
     {
         var closing = Current?.Closing is not null;
         var holdVerbs = InHand is not null;
@@ -189,48 +177,30 @@ sealed class Life(CancellationToken stopping) : IDisposable
             _ => false,
         };
 
-        for (var node = deferred.First; node is not null; node = node.Next)
-        {
-            if (Blocked(node.Value)) continue;
-            deferred.Remove(node);
-            return node.Value;
-        }
+        // Drop stale deliveries before handing the next input to the machine.
         while (true)
         {
-            var next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
-            if (!Blocked(next)) return next;
-            deferred.AddLast(next);
-        }
-    }
-
-    /// <summary>Drop stale deliveries before handing the next input to the machine.</summary>
-    public async Task<object> Next()
-    {
-        while (true)
-        {
-            var next = await ReadyAsync().ConfigureAwait(false);
+            var node = deferred.First;
+            while (node is not null && Blocked(node.Value)) node = node.Next;
+            if (node is { Value: var next }) deferred.Remove(node);
+            else
+                while (Blocked(next = await inbox.Reader.ReadAsync(Token).ConfigureAwait(false)))
+                    deferred.AddLast(next);
             lookup = next as Lookup;
             if (next is not Asked) Token.ThrowIfCancellationRequested();
             // The timer posts the original item. Preparation may already have
             // buffered it, so release its place only when it is actually taken.
             if (ReferenceEquals(next, retryingNotice)) retryingNotice = null;
             if (next is FromRun sent && (sent.From != Current || sent.From.Closing is not null && sent.What is not (Proved or SessionFact.RunWaiting))) continue;
-            if (next is RetryRead retry)
-            {
-                if (retry != paused) continue;
-                paused = null;
-                return new Input.Wake();
-            }
+            if (next is Input.Wake && !ReferenceEquals(next, paused)) continue;
+            if (next is Input.Wake) ResumePull();
             if (next is Input.Withdrawn lost && lost.Receipt != Work?.Receipt) continue;
             if (next is FromAttempt attempt)
             {
                 if (attempt.From != Agent) continue;
                 next = attempt.What;
-                if (next is Read)
-                {
-                    pendingRenewal?.Dispose();
-                    Reading = null;
-                }
+                attempt.Renewal?.Dispose();
+                if (next is Read) Reading = null;
             }
             return next;
         }
@@ -294,7 +264,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
         {
             // A repeated notice must still precede proof already waiting in the list.
             if (item.What is SessionFact.RunWaiting) life.retryingNotice = item;
-            _ = life.AfterAsync(item, delay);
+            life.After(item, delay);
         }
 
         // Enter driver calls in inbox order off the inbox. Only their synchronous parts
@@ -310,7 +280,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
         }
 
         public void Bound(object expiry, TimeSpan span, TimeProvider clock) =>
-            _ = life.AfterAsync(new FromRun(this, expiry), Task.Delay(span, clock, closed.Token));
+            life.After(new FromRun(this, expiry), Task.Delay(span, clock, closed.Token));
 
         public Task Close(Policy policy, TimeProvider clock, Do.Close? request = null, RunPlan.Seed? cold = null)
         {

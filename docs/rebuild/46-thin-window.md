@@ -19,6 +19,8 @@ Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP 
    `window.asks` on `config.ask@1` **before opening the runtime**. Start the window reader.
    Recovery can itself cause an ask.
 4. Give the runtime its drivers, clock, policy, leases and folder resolver and run the recovered sessions.
+   If `RunAsync` faults with `RuntimeService.RestartRequired`, report the session
+   and cause to the owner and use the quit order below before reopening.
 
 On quit, stop accepting presses. A press on a card still shown gets *the window is quitting*.
 Keep Hal reporting exits and the window joined and renewing

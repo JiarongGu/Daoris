@@ -43,23 +43,27 @@ public sealed class LaunchTests
         return (await rig.Start("build")).Id;
     }
 
-    public static TheoryData<string, bool> Boundaries()
+    public static TheoryData<string, string> Boundaries()
     {
-        var rows = new TheoryData<string, bool>();
+        var rows = new TheoryData<string, string>();
         foreach (var boundary in new[] { Opened, RuntimeService.RunOpening, HalProtocol.OpenGroup, "opened group", HalProtocol.Start,
             "started program", RunOpened, TurnRan, "death", Stop, ChangeLimit, TurnEnded, RunWaiting, HalProtocol.EndGroup, "proof", RunClosed })
-            foreach (var crash in new[] { true, false }) rows.Add(boundary, crash);
+            foreach (var loss in new[] { "kernel", "cancel" }) rows.Add(boundary, loss);
+        rows.Add(RunClosed, "exception");
+        rows.Add(TurnEnded, "expired");
         return rows;
     }
 
     [Theory, MemberData(nameof(Boundaries))]
-    public async Task Settlement_survives_loss_at_each_boundary(string boundary, bool crash)
+    public async Task Settlement_survives_loss_at_each_boundary(string boundary, string loss)
     {
         var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var script = new Scripted(Rig.Provider, hold.Task);
         if (boundary == RunWaiting) script.Disposing = () => hold.Task.Wait(Patience.Token);
         using var driver = new Launching(script);
-        await using var first = await Rig.Open(Policy, driver);
+        var crash = loss == "kernel";
+        await using var first = await Rig.Open(new Rig.Recorded(), Rig.Machine(), Policy, [driver],
+            runtimeLease: loss == "expired" ? Policy.Backoff : null);
         var lost = new TaskCompletionSource<Task<Rig>?>(TaskCreationOptions.RunContinuationsAsynchronously);
         string session = "";
         var stop = boundary is Stop or ChangeLimit or TurnEnded or RunWaiting or HalProtocol.EndGroup or "proof" or RunClosed;
@@ -81,7 +85,7 @@ public sealed class LaunchTests
             };
             if (at != boundary) return;
             first.Store.Wrote = null;
-            if (!crash) first.Service.LifeOf(session)!.Cancel();
+            if (loss == "cancel") first.Service.LifeOf(session)!.Cancel();
             lost.SetResult(crash ? first.Restart(new Scripted(Rig.Provider)) : null);
         };
         var id = await Start(first, (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token));
@@ -94,6 +98,9 @@ public sealed class LaunchTests
             await first.Until(Rig.Written(Waiting, id));
             request = request with { Kind = ChangeLimit, Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
         }
+        var original = first.Service.LifeOf(id);
+        if (loss is "exception" or "expired")
+            first.Store.FailOnce(boundary, loss == "exception" ? new InvalidOperationException("close failed") : new Rig.Recorded.Busy());
         if (stop) await first.Window.SendAdmittedAsync(request).WaitAsync(Patience.Token);
         if (boundary == RunWaiting)
         {
@@ -102,6 +109,7 @@ public sealed class LaunchTests
         }
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var restart = await lost.Task.WaitAsync(bound.Token);
+        if (loss is "exception" or "expired") Assert.NotSame(original, first.Service.LifeOf(id));
         await using var again = restart is null ? null : await restart.WaitAsync(bound.Token);
         hold.TrySetResult();
         var active = again ?? first;
@@ -473,11 +481,9 @@ public sealed class LaunchTests
         var id = await Start(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var sent = await rig.Window.SendAdmittedAsync(new Message(Stop, id) { Request = true, Key = "stop", Deadline = rig.Clock.Now + Rig.Ending });
-        var ended = rig.RuntimeEnded;
-        await Task.WhenAny(ended, rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded)).WaitAsync(Patience.Token);
-        Assert.True(ended.IsCompletedSuccessfully);
+        Assert.NotNull((await rig.ExpectRestart()).InnerException);
         Assert.Null(rig.Store.Ending(sent.Seq));
-        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is RunClosed or Closed);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is RunClosed or Closed or Kinds.ConsumerEnded);
     }
 
     [Fact]

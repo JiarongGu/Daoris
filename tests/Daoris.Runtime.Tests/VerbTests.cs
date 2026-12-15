@@ -88,11 +88,29 @@ public sealed class VerbTests
             if (++attempts <= 2) throw new Rig.Recorded.Busy();
         };
         var (id, _) = await rig.Start("build");
-        await rig.RuntimeEnded.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.IsType<RecordWrites.Expired>((await rig.ExpectRestart()).InnerException);
         Assert.Equal(2, attempts);
         await rig.DropRuntime();
         await rig.RestartRuntime();
         await rig.Ran(id, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Two_sessions_share_one_recovery_in_the_runtime_lease(bool elapsed)
+    {
+        await using var rig = await Rig.Open(drivers: WaitFixture.Held());
+        var (first, _) = await rig.Start("first");
+        var (second, _) = await rig.Start("second");
+        await rig.Ran(first, 1);
+        await rig.Ran(second, 1);
+        rig.Service.LifeOf(first)!.Cancel();
+        await rig.Ran(first, 2);
+        if (elapsed) rig.Clock.Now += FakeClock.Lease;
+        rig.Service.LifeOf(second)!.Cancel();
+        if (elapsed) await rig.Ran(second, 2).WaitAsync(TimeSpan.FromSeconds(10));
+        else Assert.IsAssignableFrom<OperationCanceledException>((await rig.ExpectRestart()).InnerException);
     }
 
     [Fact]

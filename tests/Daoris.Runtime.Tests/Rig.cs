@@ -69,6 +69,12 @@ sealed class Rig : IAsyncDisposable
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
     public Task RuntimeEnded => running.WaitAsync(Patience.Token);
+    public async Task<RuntimeService.RestartRequired> ExpectRestart()
+    {
+        var failure = await Xunit.Assert.ThrowsAsync<RuntimeService.RestartRequired>(() => RuntimeEnded.WaitAsync(TimeSpan.FromSeconds(10)));
+        running = Task.CompletedTask;
+        return failure;
+    }
     public Task<Sent> Return(Take take, TimeSpan? delay = null) => runtime.GiveBack(take.Receipt, clock.Now + (delay ?? FakeClock.Lease));
     public ValueTask DropConfiguration() => config.DisposeAsync();
 

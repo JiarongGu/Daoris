@@ -176,12 +176,15 @@ A stop withdrawn before acceptance can have cancelled a helper opening, a questi
 resume or a summary lookup. The same life retries the interrupted preparation
 without spending a recovery.
 
-One in-place recovery is allowed per runtime lease. A failed recovery, another
-loss within that lease or another loss without an intervening fact ends the
-runtime for a full restart.
+All sessions share one in-place recovery per runtime lease. The lease begins
+when the supervisor installs a replacement. Even after it expires, the same
+session must have recorded a new fact since recovery before it can recover again.
+If recovery fails or a loss exceeds either limit, `RunAsync` faults with
+`RuntimeService.RestartRequired`, naming the session and preserving the cause.
 
 The [crash matrix](../../tests/Daoris.Runtime.Tests/LaunchTests.cs) loses the kernel
-or one life at the same opening and closing boundaries. It runs recovery and
+or one life at the same opening and closing boundaries. It also loses a life
+to an exception writing the close and an expired write lease at turn end. It runs recovery and
 restarts again. Each run closes once, eligible turns continue once, and each
 accepted stop has one answer after its program ends. Losing the runtime or
 one life causes no failure and spends no retry.

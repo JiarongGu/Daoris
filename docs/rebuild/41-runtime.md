@@ -186,8 +186,10 @@ a replacement or records the session's end. An exit code is optional evidence.
   [Recovery](47-run-settlement.md#5-shutdown-and-restart-checks) uses the same fold and
   group proof as restart, keeping its admission place when still active. When a stop
   interrupts preparation and is withdrawn before acceptance, the same life puts
-  the interrupted action back at the front of its inbox. A failed recovery or repeated
-  loss ends the runtime so the next open can recover the whole table.
+  the interrupted action back at the front of its inbox. All sessions share one
+  recovery per runtime lease. A failed recovery, another loss within that lease or
+  a repeat loss without a new session fact faults `RunAsync` with
+  `RuntimeService.RestartRequired` so the next open can recover the whole table.
 - **Restart.** `Replay.cs` resumes and renews held runtime requests before folding the
   session facts through the watch's starting position. For each launch
   still unmatched since the kernel last opened, it asks the same Hal to end the named group.

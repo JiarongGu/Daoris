@@ -85,6 +85,8 @@ public sealed partial class RuntimeService
     readonly ConcurrentDictionary<string, Life> living = new();
     readonly RunExits exits = new();
     readonly CancellationTokenSource stop = new();
+    DateTimeOffset recoveredUntil;
+    RestartRequired? restart;
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
     RuntimeService(RecordWrites writes, string home, ILease results, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
@@ -151,7 +153,11 @@ public sealed partial class RuntimeService
 
     Task ReturnAsync(Read read) => writes.RetryAsync(() => handle.GiveBack(read.Receipt, clock.GetUtcNow()));
 
-    /// <summary>Stop the reads and lives and leave the request group. Hal drains the trees.</summary>
+    public sealed class RestartRequired(string session, Exception? cause)
+        : InvalidOperationException($"session {session} needs a runtime restart", cause);
+
+    /// <summary>Stop the reads and lives and leave the request group. Hal drains the trees.
+    /// A failed or exhausted recovery faults the service with <see cref="RestartRequired"/>.</summary>
     public async Task RunAsync(CancellationToken stopping = default)
     {
         using var registration = stopping.Register(stop.Cancel);
@@ -188,6 +194,7 @@ public sealed partial class RuntimeService
                 }
             }
             if (stopping.IsCancellationRequested) await LeaveAsync(Requests).ConfigureAwait(false);
+            if (restart is not null) throw restart;
         }
         catch (ObjectDisposedException) { }
         finally
@@ -286,20 +293,24 @@ public sealed partial class RuntimeService
     async Task SuperviseAsync(string id, Life life)
     {
         Session? recovered = null;
-        var recoveredUntil = DateTimeOffset.MinValue;
         while (true)
         {
+            Exception? failure = null;
             try { await LiveAsync(id, life).ConfigureAwait(false); }
-            catch (Exception) { life.Current?.Abandon(); }
+            catch (Exception e) { failure = e; life.Current?.Abandon(); }
             life.Cancel();
             using var old = life;
             var s = Table()[id];
             var lost = !stop.IsCancellationRequested && (!s.Ended || s.Busy || s.HasChildren);
-            var next = lost && !ReferenceEquals(s, recovered) && clock.GetUtcNow() >= recoveredUntil
-                ? new Life(stop.Token) { Ended = old.Ended } : null;
+            Life? next = null;
             Asked[] left;
             lock (gate)
             {
+                if (lost && !ReferenceEquals(s, recovered) && clock.GetUtcNow() >= recoveredUntil)
+                {
+                    recoveredUntil = writes.Deadline;
+                    next = new Life(stop.Token) { Ended = old.Ended };
+                }
                 left = old.Left(s, next);
                 if (next is not null) living[id] = next;
             }
@@ -311,7 +322,6 @@ public sealed partial class RuntimeService
                     await writes.RetryAsync(() => reader.GiveBack(take.Receipt, clock.GetUtcNow()), stop.Token).ConfigureAwait(false);
                 if (next is not null)
                 {
-                    recoveredUntil = writes.Deadline;
                     life = next;
                     life.Inherit(old, s, pending, timer);
                     await RecoverAsync([id], left.Select(a => (a.Read, a.Renewal)), previous: old).ConfigureAwait(false);
@@ -319,12 +329,16 @@ public sealed partial class RuntimeService
                     continue;
                 }
             }
-            catch (Exception)
+            catch (Exception e)
             {
+                failure = e;
                 if (next is not null) { left = [.. left, .. next.Left(s)]; next.Dispose(); }
+            }
+            if (lost && !stop.IsCancellationRequested)
+            {
+                Interlocked.CompareExchange(ref restart, new RestartRequired(id, failure), null);
                 await stop.CancelAsync().ConfigureAwait(false);
             }
-            if (lost) await stop.CancelAsync().ConfigureAwait(false);
             if (old.Agent is { } agent && old.Work is not { Started: true } && timer is null)
                 await agent.DisposeAsync().ConfigureAwait(false);
             foreach (var ask in left)
@@ -472,7 +486,7 @@ public sealed partial class RuntimeService
                 _ = life.Current!.Close(policy, clock, close);
                 break;
             case Do.Backoff b:
-                _ = life.AfterAsync(new Input.Retry(b.Attempt, b.Run), Task.Delay(policy.Backoff, clock, life.Token));
+                life.After(new Input.Retry(b.Attempt, b.Run), Task.Delay(policy.Backoff, clock, life.Token));
                 break;
             case Do.Leave or Do.Release:
                 admission.Leave(life);
