@@ -520,6 +520,36 @@ public sealed class QuestionTests
     }
 
     [Fact]
+    public async Task Stop_retries_when_withdrawal_wins_the_queued_question_reply()
+    {
+        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), builder, reviewer);
+        var target = await Reviewer(rig);
+        await Park(rig, target);
+        var (busy, _) = await rig.Start("busy");
+        await rig.Ran(busy, 1);
+        var consumer = Consumer(rig, target);
+        using var withdraw = new CancellationTokenSource();
+        var ask = rig.Window.CallAsync(new Message(Direct, target)
+        {
+            About = consumer, Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = "discard",
+        }, cancel: withdraw.Token);
+        await rig.Until(Rig.Became(target, SessionState.Queued));
+        // Delay the withdrawal signal until the stop's reply loses the write.
+        var receipt = Assert.Single(rig.Store.Load().Takes, t => t.Taker == consumer && t.Request).Receipt;
+        rig.Store.Writing = changes =>
+        {
+            changes.Fired.Remove(receipt);
+            if (changes.Untaken.Any(t => t.Receipt == receipt)) changes.Fired.Add(receipt);
+        };
+        withdraw.Cancel();
+        await ask.WaitAsync(Patience.Token);
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, target)).Reply?.Message.Kind);
+        var late = Assert.Single(rig.Record(), Rig.Written(WorkInterrupted, target).Invoke);
+        Assert.Contains(rig.Store.Commits, c => c.Decisions.Any(d => d.Seq == late.Seq && d.Outcome == "late"));
+        Assert.Single(rig.Record(), Rig.Became(target, SessionState.Stopped).Invoke);
+    }
+
+    [Fact]
     public async Task A_role_request_racing_a_parked_readers_stop_is_still_available_after_stop()
     {
         await using var rig = await Rig.Open(Settings, drivers: new Scripted("second", handsBack: false));
