@@ -282,6 +282,7 @@ public sealed class RunTests : IRunSink
         };
         await Assert.ThrowsAsync<TimeoutException>(() => CreateDriver(time).Open(Start, this, machine, ct).WaitAsync(ct));
         Assert.Equal(["kill " + machine.Tree], machine.Stops);
+        await machine.EndedAsync(machine.Tree, ct).WaitAsync(ct);
         Finished(machine);
     }
 
