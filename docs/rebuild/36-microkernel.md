@@ -96,8 +96,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
   (`decisions.pos`). At open the kernel rebuilds each taking group's rows past its cursor, beside its takes (`takes`)
   and what it gave back (`given_back`). A watch holds rows only while it has members. The first join or a reset
-  of an active `fromStart` watch makes readers wait until the loop commits the batch and rebuilds the rows past
-  the cursor, so even a broadcast in that batch follows the earlier ones. Unread rows about a consumer stay in memory.
+  of an active `fromStart` watch holds reads of that watch until the loop commits the batch and rebuilds the rows past
+  the cursor. Each turn loads at most one batch of positions, leaving room for renewals and reads of takes alone.
+  Broadcasts during the rebuild join the same reading at later positions. Unread rows about a consumer stay in memory.
   A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
   once the batch commits. Cancelling the wait before the take returns no message. A racing committed
@@ -151,7 +152,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   `Made` value. Release to a timer settles that wait once.
   A unit ([note 43](43-once.md), slice 1) gets a batch of
   its own. The loop steps its members in order into one change set and writes it in one transaction. At commit
-  it fires tokens, settles calls and returns results for the fold. Readers wait for watch replay to succeed.
+  it fires tokens, settles calls and returns results for the fold. Reads that include a replaying watch wait for it.
   A fault while stepping, settling or replaying stops the loop and ends outstanding waits. Results already
   delivered stand. On refusal the loop restores the unit's starting state from its immutable collections and
   retains the original judgement without judging again. A denied or unread new send keeps its

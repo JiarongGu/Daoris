@@ -58,7 +58,7 @@ sealed class Bench
     {
         var steps = batch.Select(c => Core.Step(S, c, Now)).ToList();
         foreach (var step in steps) All.Add(step.Changes);
-        if (S.Replaying.Count > 0) WithRecord(store => Microkernel.Replay(S, store));
+        if (S.Replaying.Count > 0) WithRecord(store => { while (S.Replaying.Count > 0) Microkernel.Replay(S, store); });
         return steps[^1];
     }
 

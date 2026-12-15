@@ -18,7 +18,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
     public static HostRuntime Windows(Home home, IReadOnlyList<IDriver> drivers, Policy policy, TakeLeases leases, TimeSpan retry) =>
         new(home, new SystemFiles(), new SystemProcesses(), drivers, policy, leases, TimeProvider.System, retry);
 
-    /// <summary>Publish a fresh stream after each replay. A restart is reported with its
+    /// <summary>Publish a fresh stream for each replay. A restart is reported with its
     /// original cause. A failed open or failed drain ends the host instead of racing a retry.</summary>
     public async Task RunAsync(Action<HostWindow> opened, Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
@@ -62,14 +62,14 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock).ConfigureAwait(false);
             readers.Add(configuration.RunAsync());
             stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store.Ending, place, closing.Token).ConfigureAwait(false);
-            readers.Add(stream.Reading);
-
-            // Joining protects asks caused by recovery. Waiting for Ready here would
-            // spend the opening lease of every held runtime request on window history.
+            // Join before recovery can ask, but let the runtime claim its receipts
+            // before the window loads any history.
             var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock).ConfigureAwait(false);
             running = sessions.RunAsync(stop.Token);
+            readers.Add(stream.ReadAsync());
             var ended = Task.WhenAny([running, .. readers]);
-            await stream.ShowAsync(opened, ended).ConfigureAwait(false);
+            if (!ended.IsCompleted && !quit.IsCancellationRequested) opened(stream);
+            await ended.WaitAsync(quit).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (quit.IsCancellationRequested) { }
         finally

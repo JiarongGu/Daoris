@@ -65,31 +65,44 @@ public sealed class WindowReaderTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Replay_precedes_live_takes_and_follows_every_row_once_in_order()
+    public async Task Live_asks_can_be_answered_during_replay_while_rows_stay_in_order()
     {
         Task<Sent> Row(string subject) => config.SendAdmittedAsync(new Message("row@1", subject));
         await Row("first");
-        await Ask();
         await Row("second");
         var through = store.Load().LastPos;
         var seen = new List<string>();
         var caught = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
         var last = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = reader.RunAsync(_ => seen.Add("card"), _ => Assert.Fail("unexpected ordinary read"), new(["row@1"], read =>
+        var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var run = Task.Run(() => reader.RunAsync(card => shown.SetResult(card), _ => Assert.Fail("unexpected ordinary read"), new(["row@1"], read =>
         {
             seen.Add(read.Message.Message.Subject);
+            if (first.TrySetResult()) resume.Wait(Patience.Token);
             if (read.Message.Message.Subject == "third") last.TrySetResult();
         }, pos =>
         {
             seen.Add("caught up");
             caught.SetResult(pos);
-        }));
+        })));
+        try
+        {
+            await first.Task.WaitAsync(bound.Token);
+            var ask = await Ask();
+            clock.Now += FakeClock.Lease / 4;
+            var card = await shown.Task.WaitAsync(bound.Token);
+            Assert.Equal(Verdict.Admitted, (await reader.AnswerAsync(ask.Seq, card.Version, "once").WaitAsync(bound.Token)).Verdict);
+            await Row("third");
+        }
+        finally { resume.Set(); }
         Assert.Equal(through, await caught.Task.WaitAsync(Patience.Token));
-        await Row("third");
         await last.Task.WaitAsync(Patience.Token);
         await reader.CloseAsync(Task.CompletedTask);
         await run.WaitAsync(Patience.Token);
-        Assert.Equal(["first", "second", "caught up", "card", "third"], seen);
+        Assert.Equal(["first", "second", "caught up", "third"], seen);
     }
 
     [Theory]

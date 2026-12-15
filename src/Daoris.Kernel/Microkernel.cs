@@ -119,9 +119,9 @@ public sealed class Microkernel : IAsyncDisposable
         return unit.Done.Task;
     }
 
-    internal async Task<Read?> Read(Handle handle, (string Watch, long Through)? replay = null, CancellationToken until = default)
+    internal async Task<Read?> Read(Handle handle, (string Watch, long Through)? replay = null, CancellationToken until = default, bool? watches = null)
     {
-        var read = new Waits.Reader(new Command.Read(handle.Consumer, replay), until);
+        var read = new Waits.Reader(new Command.Read(handle.Consumer, replay, watches), until);
         using var wake = until.Register(() => queue.Writer.TryWrite(new Work.Wake()));
         if (!queue.Writer.TryWrite(new Work.Reading(handle, read))) read.Interrupt(Stopped());
         return await read.Done.Task.ConfigureAwait(false);
@@ -315,7 +315,7 @@ public sealed class Microkernel : IAsyncDisposable
                     Arm(now);
                     if (batch.Count == 0) continue;
                 }
-                var kept = (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
+                var kept = (state.Groups, state.Readings, state.Replaying, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
                 var stepped = new List<(Work Work, Outcome Outcome)>();
                 if (WriteBatch(batch, now, stepped) is not { } changes)
                 {
@@ -323,7 +323,7 @@ public sealed class Microkernel : IAsyncDisposable
                     attachments.Forget();
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter, and what memory alone kept
                     Core.Apply(state, charter, lease);
-                    (state.Groups, state.Readings, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside) = kept;
+                    (state.Groups, state.Readings, state.Replaying, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside) = kept;
                     now = clock.GetUtcNow();
                     retryAt = now + retry;
                     Arm(now);
@@ -368,7 +368,11 @@ public sealed class Microkernel : IAsyncDisposable
                         d.Done?.TrySetResult(o.Sent);
                     }
                 if (batch is [Work.Commit unit]) unit.Finish();
-                if (state.Replaying.Count > 0) Replay(state, store);
+                if (state.Replaying.Count > 0)
+                {
+                    Replay(state, store);
+                    if (state.Replaying.Count > 0 && !queue.Reader.TryPeek(out _)) queue.Writer.TryWrite(new Work.Wake());
+                }
                 foreach (var (r, take, ended) in reads)
                     r.Done.TrySetResult(take is { } t ? Reading(t, ended) : null);
                 if (retryAt is not null && batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null }))
@@ -394,19 +398,22 @@ public sealed class Microkernel : IAsyncDisposable
     Read Reading(Take take, CancellationToken ended) => new(store.Get(take.Seq)!, take.Pos, take.Receipt, take.Attempt,
         attachments.ForRead(take.Receipt), take.Request, ended, take.Started, take.Group);
 
-    /// <summary>The batch is in the record, so its broadcasts follow the earlier ones in the same reading.</summary>
+    /// <summary>One range per turn, even for a sparse watch. Later broadcasts already have
+    /// higher positions in the same reading. Give renewals a turn before the next range.</summary>
     internal static void Replay(State state, IStore store)
     {
-        var watches = state.Replaying.Select(name => state.Groups[name]).ToArray();
-        state.Restore(watches, store.Broadcasts(watches), []);
-        state.Replaying = state.Replaying.Clear();
+        var (name, (after, through)) = state.Replaying.First();
+        var end = Math.Min(through, after + Batch);
+        state.Restore([state.Groups[name]], store.Broadcasts(after, end), []);
+        state.Replaying = end == through ? state.Replaying.Remove(name) : state.Replaying.SetItem(name, (end, through));
     }
 
     /// <summary>Retry a bounded read even when its watch is empty, so the reader can learn it has caught up.</summary>
     void Serve(DateTimeOffset now)
     {
         bool Ready(Handle handle, List<Waits.Reader> pending) => !state.Live(handle.Consumer)
-            || pending.Any(r => r.Until.IsCancellationRequested || r.Command.Replay is not null) || Core.Readable(state, handle.Consumer, now).Any();
+            || pending.Any(r => r.Until.IsCancellationRequested || (r.Command.Replay is { } range
+                ? !state.Replaying.ContainsKey(range.Watch) : Core.Readable(state, handle.Consumer, now, watches: r.Command.Watches).Any()));
         foreach (var (handle, reads) in waits.Waiting(Ready).ToList())
             foreach (var read in reads)
                 if (!state.Live(handle.Consumer) || !queue.Writer.TryWrite(new Work.Reading(handle, read)))
@@ -528,8 +535,10 @@ public sealed class Handle : IAsyncDisposable
         Attached(attachment).Call(this, message, attachment, cancel);
 
     /// <summary>Takes the next message the consumer may read, waiting until there is one, and hands it over once the take is in the record; a take the record
-    /// refuses waits on. None once detached, ended, or cancelled before the take. A racing committed take still belongs to the reader.</summary>
-    public Task<Read?> ReadAsync(CancellationToken until = default) => Detached ? Task.FromResult<Read?>(null) : kernel.Read(this, until: until);
+    /// refuses waits on. None once detached, ended, or cancelled before the take. A racing committed take still belongs to the reader.
+    /// Set watches to true for watches alone or false for takes alone, including direct messages, even during replay.</summary>
+    public Task<Read?> ReadAsync(CancellationToken until = default, bool? watches = null) =>
+        Detached ? Task.FromResult<Read?>(null) : kernel.Read(this, until: until, watches: watches);
 
     /// <summary>Reads only the named watch from the start, through its declaration's position inclusive. Returns null as soon as the watch has
     /// caught up, even if the last position belongs to another kind. Later broadcasts stay for <see cref="ReadAsync"/>.</summary>

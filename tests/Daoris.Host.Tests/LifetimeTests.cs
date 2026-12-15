@@ -21,6 +21,11 @@ public sealed class LifetimeTests : IAsyncLifetime
     readonly List<RestartRequired> faults = [];
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
     readonly ManualResetEventSlim replay = new(true);
+    TaskCompletionSource folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly Policy policy = new(4, FakeClock.Retry);
+    long? recovering;
+    bool claimed, early;
+    Answer? recovered;
     CancellationTokenSource quit = new();
     Task running = Task.CompletedTask;
     Home home = null!;
@@ -42,7 +47,6 @@ public sealed class LifetimeTests : IAsyncLifetime
         await files.CreateFolderAsync(FilePath.Parse("/work"));
         programs = new(files) { Clock = clock };
         programs.Register("probe", (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(bound.Token));
-        var policy = new Policy(4, FakeClock.Retry);
         host = new(home, files, programs, [driver], policy, new(policy.Backoff, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
             { OpenStore = path => new Record(this, path) };
     }
@@ -58,28 +62,45 @@ public sealed class LifetimeTests : IAsyncLifetime
                 throw new IOException("busy");
             }
             store.Commit(changes);
+            if (changes.Taken.Any(t => t.Seq == test.recovering)) test.claimed = true;
+            if (test.recovering is long seq && changes.Closed.TryGetValue(seq, out var end)) test.recovered = end;
             foreach (var message in changes.Messages) test.writes.Writer.TryWrite(message);
         }
         public Answer? Ending(long seq)
         {
             var result = store.Ending(seq);
-            if (result?.Reply?.Message.Kind == ConfigurationService.Prepared) test.replay.Wait(test.bound.Token);
+            if (result?.Reply?.Message.Kind == ConfigurationService.Prepared && !test.replay.IsSet)
+            {
+                test.folding.TrySetResult();
+                test.replay.Wait(test.bound.Token);
+            }
             return result;
         }
         public bool IsTransient(Exception e) => store.IsTransient(e);
         public Loaded Load() => store.Load();
         public Sent? Find(string key) => store.Find(key);
-        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Kernel.Group> groups) => store.Broadcasts(groups);
+        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
+        {
+            var rows = store.Broadcasts(after, through);
+            if (test.recovering is not null)
+            {
+                if (!test.claimed) test.early = true;
+                test.clock.Now += TimeSpan.FromMilliseconds(3 * rows.Count);
+            }
+            return rows;
+        }
         public Stored? Get(long seq) => store.Get(seq);
         public void Dispose() { store.Dispose(); Assert.Equal(0, test.programs.Alive); }
     }
 
-    Task<HostWindow> Open()
+    async Task<HostWindow> Open(bool waitForSnapshot = true)
     {
         quit.Dispose();
         quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
         running = host.RunAsync(w => windows.Writer.TryWrite(w), faults.Add, quit.Token);
-        return windows.Reader.ReadAsync(quit.Token).AsTask();
+        var window = await windows.Reader.ReadAsync(quit.Token);
+        if (waitForSnapshot) await window.Initial.WaitAsync(bound.Token);
+        return window;
     }
 
     async Task Quit()
@@ -141,7 +162,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         var again = await Open();
         Assert.Equal(id, (await Written(TurnRan)).Message.Subject);
         Assert.Equal(Runtime.Entry.Continue, driver.Turns.Last().Input.Kind);
-        Assert.Contains(again.Initial.Rows, r => r.Id == $"session/{id}");
+        Assert.Contains((await again.Initial).Rows, r => r.Id == $"session/{id}");
     }
 
     [Fact]
@@ -150,13 +171,21 @@ public sealed class LifetimeTests : IAsyncLifetime
         var window = await Open();
         var id = await StartSession(window);
         await Written(TurnRan);
+        var part = new SessionFact.Streamed(id, "part").ToMessage();
+        await Task.WhenAll(Enumerable.Range(0, 1024).Select(_ => window.CallAsync(part))).WaitAsync(bound.Token);
         var stop = Request(Stop, id);
         var pending = window.CallAsync(stop);
         await driver.Interrupted.WaitAsync(bound.Token);
         await Quit();
         var original = await pending.WaitAsync(bound.Token);
+        recovering = original.Seq;
+        var started = clock.Now;
         replay.Reset();
         var opening = Open();
+        await folding.Task.WaitAsync(bound.Token);
+        Assert.False(early, "History began before the stop was claimed");
+        Assert.True(clock.Now - started > policy.Backoff);
+        Assert.Equal(CarriedOut, recovered?.Reply?.Message.Kind);
         var answer = await Written(CarriedOut);
         Assert.Equal(original.Seq, answer.Message.Re);
         Assert.False(opening.IsCompleted);
@@ -191,15 +220,24 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.False(windows.Reader.TryPeek(out _));
         var shown = await Open();
         var old = await shown.Asks.ReadAsync(bound.Token);
+        await Written(ConfigurationService.Ask);
         await Quit();
         await old.Closed.WaitAsync(bound.Token);
         Assert.Equal("the window is quitting", (await shown.AnswerAsync(old, "once").WaitAsync(bound.Token)).Reason);
-        var again = await Open();
+        folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        replay.Reset();
+        var arriving = Open(waitForSnapshot: false);
+        await Written(ConfigurationService.Ask);
+        await folding.Task.WaitAsync(bound.Token);
+        clock.Now += policy.Backoff / 4;
+        var again = await arriving;
+        Assert.False(again.Initial.IsCompleted);
         var card = await again.Asks.ReadAsync(bound.Token);
         Assert.NotEqual(old.Version, card.Version);
         Assert.Equal(Verdict.Denied, (await again.AnswerAsync(old, "once").WaitAsync(bound.Token)).Verdict);
         Assert.Equal(Verdict.Admitted, (await again.AnswerAsync(card, "once").WaitAsync(bound.Token)).Verdict);
         await Written(TurnRan);
+        replay.Set();
         driver.Current.Text("checked");
         driver.Current.End("yielded");
         var result = await again.CallAsync(question).WaitAsync(bound.Token);
@@ -222,10 +260,11 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Contains(lost, fault.Message);
         Assert.IsAssignableFrom<TimeoutException>(fault.InnerException);
         Assert.True(first.Closing.IsCancellationRequested);
-        Assert.Equal((before.Place, 1L), (next.Initial.Place, next.Initial.Seq));
-        Assert.Contains(next.Initial.Rows, r => r.Kind == "earlier");
+        var initial = await next.Initial.WaitAsync(bound.Token);
+        Assert.Equal((before.Place, 1L), (initial.Place, initial.Seq));
+        Assert.Contains(initial.Rows, r => r.Kind == "earlier");
         await next.CallAsync(Request(Say, id) with { Body = "more" }).WaitAsync(bound.Token);
         await next.Changed.WaitAsync(bound.Token);
-        Assert.Equal(next.Initial.Seq + 1, next.Paint()?.Seq);
+        Assert.Equal(initial.Seq + 1, next.Paint()?.Seq);
     }
 }

@@ -37,26 +37,28 @@ public sealed class WindowAsks
         return new(window, lease, clock);
     }
 
-    /// <summary>Finish replay before the first ordinary read can advance its cursor. Only the taking group offers
-    /// cards. Any other reading, such as a request about the window, goes to the caller.</summary>
+    /// <summary>Only the watch advances its cursor. Take and offer cards independently
+    /// so even a slow Row callback cannot spend a recovered question's lease.</summary>
     public async Task RunAsync(Action<WindowAsk> offer, Action<Read> other, WindowWatch? watch = null)
     {
         if (Interlocked.Exchange(ref started, 1) != 0) throw new InvalidOperationException("the window reader has already started");
         var holding = new List<Task>();
-        try
+        async Task FollowAsync(WindowWatch rows)
         {
-            if (watch is not null)
-            {
-                var through = await window.DeclareAndJoinAsync(Watch, watch.Kinds, fromStart: true).ConfigureAwait(false);
-                while (await window.ReadThroughAsync(Watch, through).ConfigureAwait(false) is { } row) watch.Row(row);
-                watch.CaughtUp(through);
-            }
-            while (await window.ReadAsync().ConfigureAwait(false) is { } read)
+            var through = await window.DeclareAndJoinAsync(Watch, rows.Kinds, fromStart: true).ConfigureAwait(false);
+            while (await window.ReadThroughAsync(Watch, through).ConfigureAwait(false) is { } row) rows.Row(row);
+            rows.CaughtUp(through);
+            while (await window.ReadAsync(watches: true).ConfigureAwait(false) is { } row)
+                (row.Group == Watch ? rows.Row : other)(row);
+        }
+
+        async Task TakeAsync()
+        {
+            while (await window.ReadAsync(watches: watch is null ? null : false).ConfigureAwait(false) is { } read)
             {
                 if (read is not { Group: Group, Request: true, Message.Message.Kind: ConfigurationService.Ask })
                 {
-                    if (read.Group == Watch && watch is not null) watch.Row(read);
-                    else other(read);
+                    other(read);
                     continue;
                 }
 
@@ -68,12 +70,13 @@ public sealed class WindowAsks
                 if (!closing && !read.Ended.IsCancellationRequested) offer(new(read.Message, read.Receipt, closed));
             }
         }
-        finally
-        {
-            // Detach first so even a failing callback ends every outstanding take and wakes its renewal.
-            await window.DisposeAsync().ConfigureAwait(false);
-            await Task.WhenAll(holding).ConfigureAwait(false);
-        }
+
+        Task[] readers = watch is null ? [TakeAsync()] : [TakeAsync(), FollowAsync(watch)];
+        await Task.WhenAny(readers).ConfigureAwait(false);
+        // Detach first so a failed callback wakes the other read and every renewal.
+        await window.DisposeAsync().ConfigureAwait(false);
+        try { await Task.WhenAll(readers).ConfigureAwait(false); }
+        finally { await Task.WhenAll(holding).ConfigureAwait(false); }
     }
 
     async Task HoldAsync(Pending pending)

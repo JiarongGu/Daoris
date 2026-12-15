@@ -26,7 +26,7 @@ public sealed class HostWindow
         this.views = views;
         this.place = place;
         Closing = closing;
-        Reading = ReadAsync();
+        Initial = SnapshotAsync();
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, TimeSpan lease, TimeProvider clock,
@@ -36,15 +36,14 @@ public sealed class HostWindow
         return new HostWindow(window, asks, new ViewService(ending), place, closing);
     }
 
-    internal Task Reading { get; }
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
     public CancellationToken Closing { get; }
 
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
 
-    /// <summary>The first snapshot delivered to the desktop. Its sequence belongs to this window alone.</summary>
-    public SnapshotMsg Initial { get; private set; } = null!;
+    /// <summary>Listen for cards immediately. The first complete snapshot follows replay.</summary>
+    public Task<SnapshotMsg> Initial { get; }
 
     public Task Changed => views.Changed;
     public ChangeMsg? Paint() => views.Paint();
@@ -64,10 +63,9 @@ public sealed class HostWindow
         }
     }
 
-    async Task ReadAsync()
+    internal async Task ReadAsync()
     {
-        // The whole replay can complete synchronously on a fast kernel. Never let its
-        // callbacks block the thread that still has to open the runtime.
+        // A synchronous replay callback must not delay publishing the card reader.
         await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, views.Watch).ConfigureAwait(false); }
         // A detached replay throws instead of giving CaughtUp a partial history.
@@ -75,15 +73,10 @@ public sealed class HostWindow
         finally { cards.Writer.TryComplete(); }
     }
 
-    /// <summary>The page always starts with a snapshot, including after restart. No old
-    /// change or buffered reply belongs to this connection. A fault in any service before
-    /// CaughtUp must wake the opener even when Ready will never complete.</summary>
-    internal async Task ShowAsync(Action<HostWindow> opened, Task ended)
+    async Task<SnapshotMsg> SnapshotAsync()
     {
-        if (await Task.WhenAny(ended, views.Ready).WaitAsync(Closing).ConfigureAwait(false) == ended) return;
-        Initial = Open(Place);
-        opened(this);
-        await ended.WaitAsync(Closing).ConfigureAwait(false);
+        await views.Ready.WaitAsync(Closing).ConfigureAwait(false);
+        return Open(Place);
     }
 
     internal Task CloseAsync(Task runtimeClosed) => asks.CloseAsync(runtimeClosed);

@@ -10,7 +10,7 @@ public abstract record Command
 {
     public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false) : Command;
     internal sealed record Withdraw(long From, string Key, long Owner, string? ForSubject) : Command;
-    public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null) : Command;
+    public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null, bool? Watches = null) : Command;
     public sealed record Start(long Consumer, long Receipt) : Command;
     public sealed record Ack(long Consumer, long Receipt, Message? Answer = null) : Command;
     public sealed record GiveBack(long Consumer, long Receipt, DateTimeOffset At) : Command;
@@ -48,7 +48,7 @@ public sealed class State
     /// <summary>How long a take of what is about one consumer holds unrenewed: the opener's. A group's takes hold the group's own.</summary>
     public TimeSpan Lease { get; set; }
     public ImmutableDictionary<string, Group> Groups { get; internal set; } = ImmutableDictionary<string, Group>.Empty;
-    internal ImmutableHashSet<string> Replaying { get; set; } = [];
+    internal ImmutableDictionary<string, (long After, long Through)> Replaying { get; set; } = ImmutableDictionary<string, (long, long)>.Empty;
     public ImmutableDictionary<long, OpenRequest> Requests { get; internal set; } = ImmutableDictionary<long, OpenRequest>.Empty;
     /// <summary>The rows each reading holds by read position, none taken (a group's rebuilt after its cursor, beside what it gave back; what is
     /// about a consumer kept only in memory, since a consumer lives one run), the groups each consumer joined, the takes by their receipts, each until its
@@ -104,14 +104,12 @@ public sealed class State
     {
         foreach (var group in groups)
         {
-            var matching = group.Watches && groups.Count == 1
-                ? admitted
-                : admitted.Where(a => a.Pos > group.Cursor && group.Reads(a.Kind));
+            var matching = admitted.Where(a => a.Pos > group.Cursor && group.Reads(a.Kind));
             var fresh = matching.Select(a => (a.Pos, Row: new Row(a.Seq)));
             var back = givenBack.Where(r => r.Group == group.Name).Select(r => (r.Pos, r.Row));
-            var rows = fresh.Concat(back).ToImmutableSortedDictionary(r => r.Pos, r => r.Row);
             var at = new Reading(group.Name);
-            Readings = rows.IsEmpty ? Readings.Remove(at) : Readings.SetItem(at, rows);
+            var rows = Rows(at).AddRange(fresh.Concat(back).Select(r => KeyValuePair.Create(r.Pos, r.Row)));
+            if (!rows.IsEmpty) Readings = Readings.SetItem(at, rows);
         }
     }
 
@@ -126,6 +124,12 @@ public sealed class State
     internal bool Live(long id) => Consumers.TryGetValue(id, out var a) && a.Ended is null;
 
     internal bool HasMember(string group) => Joined.Values.Any(names => names.Contains(group));
+
+    internal void Replay(string name)
+    {
+        Readings = Readings.Remove(new(name));
+        Replaying = Replaying.SetItem(name, (Groups[name].Cursor, LastPos));
+    }
 
     /// <summary>The taking groups that read a kind.</summary>
     internal IEnumerable<Group> Taking(string kind) => Groups.Values.Where(g => !g.Watches && g.Reads(kind));
@@ -174,7 +178,7 @@ public static partial class Core
             case Command.Read read:
                 if (!s.Live(read.Consumer)) return new(x, null);
                 var took = Read(s, x, read, now);
-                return new(x, null, took, CaughtUp: took is null && read.Replay is { } range && !s.Replaying.Contains(range.Watch));
+                return new(x, null, took, CaughtUp: took is null && read.Replay is { } range && !s.Replaying.ContainsKey(range.Watch));
             case Command.Start start: return new(x, StartTake(s, x, start.Consumer, start.Receipt, now));
             case Command.Ack ack: return new(x, Ack(s, x, ack.Consumer, ack.Receipt, ack.Answer, now));
             case Command.GiveBack back: return new(x, GiveBack(s, x, back.Consumer, back.Receipt, back.At, now));

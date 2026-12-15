@@ -9,7 +9,7 @@ abstract class CommitStore : IStore
     public Loaded Load() => store.Load();
     public Sent? Find(string key) => store.Find(key);
     public Answer? Ending(long seq) => store.Ending(seq);
-    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) => store.Broadcasts(watches);
+    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through) => store.Broadcasts(after, through);
     public Stored? Get(long seq) => store.Get(seq);
     public void Dispose() => store.Dispose();
 }

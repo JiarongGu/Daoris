@@ -24,11 +24,11 @@ There is no diagnostic bypass or second writer.
 2. Open `SqliteStore` and `Microkernel` with [configuration's charter](39-configuration.md#rules-and-the-charter).
    Attach its members in order. The fourth, `service=window`, has the same firm allow.
 3. Start Hal on the platform, then configuration. `WindowAsks.OpenAsync` declares and joins
-   `window.asks` on `config.ask@1` **before opening the runtime**. Start the window reader.
-   Recovery can itself cause an ask.
-4. Give the runtime its drivers, clock, policy and leases and run the recovered sessions.
-   Start this before waiting for the window's history. The runtime must claim and renew the
-   [receipts held at open](41-runtime.md#failures) even if the window is still replaying.
+   `window.asks` on `config.ask@1` **before opening the runtime**. Recovery can itself cause an ask.
+4. Give the runtime its drivers, clock, policy and leases. It claims the
+   [receipts held at open](41-runtime.md#failures) before either watch loads history. The kernel
+   [loads a batch of positions per turn](40-bus.md) so the runtime can renew between batches.
+   Run the recovered sessions, start the window reader and give the desktop its window immediately.
    If `RunAsync` faults with `RuntimeService.RestartRequired`, report the session
    and cause to the owner and use the quit order below before reopening.
 
@@ -41,8 +41,9 @@ started work attached until the kernel stops. Detaching them earlier interrupts 
 receipts. Close the store last. Leave sessions to recovery. Quitting sends no Stop.
 
 The [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) use a temporary SQLite
-record, fake clock and fake programs. They hold up the window's prepare lookup while a
-committed stop gets its reply and while a question needs permission to resume. Quitting
+record, fake clock and fake programs. They advance the clock past a committed stop's opening
+lease during replay and check its recorded reply. They answer a question's resume card while
+the window's prepare lookup is still blocked. Quitting
 with that card still showing leaves the original question for the next open. A fresh
 take gives it a fresh card. The expired card cannot answer it.
 
@@ -51,8 +52,9 @@ take gives it a fresh card. The expired card cannot answer it.
 [`WindowAsks.RunAsync`](../../src/Daoris.Configuration/WindowAsks.cs) alone reads the window handle.
 Views supplies the kinds it follows in `WindowWatch`. The reader declares `window.watch` from the start,
 passes replay rows to `Row` through the declaration's position with `ReadThroughAsync`, then calls
-`CaughtUp` with that position. Only then does `ReadAsync` start. It feeds live rows to the same
-callback and offers cards from the taking group. If any callback fails, the reader detaches the
+`CaughtUp` with that position. It then feeds live watch rows to the same callback.
+A separate read on the same handle takes and offers cards throughout replay and live work.
+If any callback fails, the reader detaches the
 handle and waits for all holds to end before reporting the failure.
 
 Views keeps the rows in memory. `SessionFact.Watched`, `SessionFact.Read` and
@@ -103,9 +105,9 @@ changes have their own consecutive sequence. The receiving end,
 and applies them in sequence after the reply. It ignores superseded replies and old versions,
 including a removed row's version. A gap reopens the same place and tail.
 Replacing the service starts its sequence at zero. The host calls `opened` with a fresh
-[`HostWindow`](../../src/Daoris.Host/HostWindow.cs) and an `Initial` snapshot of the last
-place and tail. End the old listener on `Closing` and start a fresh receiver with that
-snapshot. Neither the old sequence nor buffered replies carry over.
+[`HostWindow`](../../src/Daoris.Host/HostWindow.cs). Listen to `Asks` immediately and await
+`Initial` for the first complete snapshot of the last place and tail. End the old listener on
+`Closing` and start a fresh receiver with that snapshot. Neither the old sequence nor buffered replies carry over.
 
 The [stream tests](../../tests/Daoris.Views.Tests/StreamTests.cs) commit during replay,
 deliver a burst between paints and drop a change. The [restart test](../../tests/Daoris.Views.Tests/RestartTests.cs)

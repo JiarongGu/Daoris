@@ -1480,8 +1480,8 @@ public sealed class MicrokernelTests : IDisposable
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public Sent? Find(string key) => Found ?? inner.Find(key);
         public Answer? Ending(long seq) => inner.Ending(seq);
-        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches) =>
-            RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(watches);
+        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through) =>
+            RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(after, through);
         public void Commit(Changes changes)
         {
             if (Refuse)

@@ -74,8 +74,9 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   - `DeclareAndJoinAsync(group, kinds, fromStart: true)` returns the record's last read position at the reset,
     before the join. The reader calls `ReadThroughAsync(group, end)` until it returns null. Each call reads
     only that watch, up to and including `end`. The last position may belong to another kind, so even an empty
-    replay finishes without waiting for a new broadcast. An interrupted replay throws. Later broadcasts and
-    the consumer's other readings wait for `ReadAsync`.
+    replay finishes without waiting for a new broadcast. An interrupted replay throws. By default
+    `ReadAsync` merges later broadcasts and the consumer's other readings. A reader can separate
+    `ReadAsync(watches: false)` for takes, even during replay, from `ReadAsync(watches: true)` for live watches.
   - [The runtime](41-runtime.md#settled-with-evidence-asked-of-fable-once) uses a single member
     for replay. A second declaration would repeat history for the first member.
 - `kernel.group.join {group, consumer}` and `kernel.group.leave {group, consumer}`: the one acting and the one joined
@@ -305,6 +306,7 @@ for the patrolling agents to come.
   the rules, the open requests and the live objects. The clock keeps nothing of its own. The open rebuilds
   taking groups from the admitted broadcasts after the lowest taking cursor. After a batch adds a watch's
   first member or resets an active watch, the loop rebuilds its reading from matching broadcasts past its cursor.
+  Each turn scans a bounded range of positions through the join or reset, even for sparse kinds and globs.
 
 ## What stays from D20
 - The gate's rules and levels: every level of the appender's chain judged by the same rules; a deny anywhere wins; a

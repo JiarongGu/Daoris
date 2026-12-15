@@ -174,7 +174,7 @@ public static partial class Core
         var group = new Group(name, reads, watches, fromStart, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value),
             startAtCommit, fromStart ? 0 : was?.Cursor ?? s.LastPos);
         s.Put(x, group);
-        if (fromStart && s.HasMember(name)) s.Replaying = s.Replaying.Add(name);
+        if (fromStart && s.HasMember(name)) s.Replay(name);
         return (fromStart ? s.LastPos : null, null);
     }
 
@@ -186,7 +186,7 @@ public static partial class Core
         if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, "only a live consumer joins or leaves a group");
         if (joins)
         {
-            if (s.Groups[name].Watches && !s.HasMember(name)) s.Replaying = s.Replaying.Add(name);
+            if (s.Groups[name].Watches && !s.HasMember(name)) s.Replay(name);
             s.Joined = s.Joined.SetItem(id, (s.Joined.GetValueOrDefault(id) ?? []).Add(name));
         }
         else Leave(s, id, name);

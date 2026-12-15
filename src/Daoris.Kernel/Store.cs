@@ -81,8 +81,8 @@ public interface IStore : IDisposable
     /// <summary>Whether a failed write may succeed if the caller repeats it after backoff.</summary>
     bool IsTransient(Exception failure);
     Loaded Load();
-    /// <summary>Admitted broadcasts of the watches' kinds past their lowest cursor in read order, excluding ended requests.</summary>
-    IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches);
+    /// <summary>Admitted broadcasts in (after, through] in read order, excluding ended requests.</summary>
+    IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through);
     /// <summary>Writes the whole batch, or throws and writes nothing.</summary>
     void Commit(Changes changes);
     Sent? Find(string key);
@@ -185,7 +185,7 @@ public sealed class SqliteStore : IStore
                 r => new Take(r.GetInt64(0), r.GetInt64(1), S(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetBoolean(5),
                     r.GetInt32(6), Time(r.GetInt64(7)), r.GetBoolean(8)));
             var rows = Rows("SELECT grp, pos, seq, attempts, retry FROM given_back", r => (r.GetString(0), r.GetInt64(1), new Row(r.GetInt64(2), (int)r.GetInt64(3), T(r, 4))));
-            var admitted = Scalar("SELECT MIN(cursor) FROM groups WHERE watches=0") is long lowest ? Admitted(lowest) : [];
+            var admitted = Scalar("SELECT MIN(cursor) FROM groups WHERE watches=0") is long lowest ? Broadcasts(lowest, lastPos) : [];
             // what waits: a message an open ask holds, and a timer whose last decision scheduled it, with what that decision approved
             const string holds = "SELECT holds FROM requests WHERE holds IS NOT NULL";
             var waiting = Rows($"SELECT {Prefixed}, d.approved, m.key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM endings WHERE seq=m.seq) "
@@ -196,24 +196,13 @@ public sealed class SqliteStore : IStore
         }
     }
 
-    /// <summary>Use exact kinds directly. Resolve globs against the distinct kinds in the record with the same matcher as a live broadcast.</summary>
-    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Group> watches)
+    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
     {
-        lock (use)
-        {
-            var kinds = watches.SelectMany(g => g.Kinds).Distinct().ToArray();
-            if (kinds.Any(Glob.Wild))
-                kinds = [.. Rows("SELECT DISTINCT kind FROM messages", r => r.GetString(0)).Where(kind => watches.Any(g => g.Reads(kind)))];
-            return kinds.Length == 0 ? [] : Admitted(watches.Min(g => g.Cursor), JsonSerializer.Serialize(kinds));
-        }
+        lock (use) return Rows("SELECT d.pos, m.seq, m.kind FROM decisions d JOIN messages m ON m.seq = d.seq "
+            + "WHERE d.pos > $after AND d.pos <= $through AND m.about IS NULL "
+            + "AND (m.request = 0 OR m.seq IN (SELECT seq FROM requests)) ORDER BY d.pos",
+            r => (r.GetInt64(0), r.GetInt64(1), r.GetString(2)), ("$after", after), ("$through", through));
     }
-
-    /// <summary>Admitted broadcasts after a cursor, excluding requests that have ended.</summary>
-    List<(long Pos, long Seq, string Kind)> Admitted(long lowest, string? kinds = null) =>
-        Rows("SELECT d.pos, m.seq, m.kind FROM decisions d JOIN messages m ON m.seq = d.seq "
-            + "WHERE d.pos > $lowest AND m.about IS NULL AND (m.request = 0 OR m.seq IN (SELECT seq FROM requests)) "
-            + (kinds is null ? "" : "AND m.kind IN (SELECT value FROM json_each($kinds)) ") + "ORDER BY d.pos",
-            r => (r.GetInt64(0), r.GetInt64(1), r.GetString(2)), ("$lowest", lowest), ("$kinds", kinds));
 
     public void Commit(Changes c)
     {
