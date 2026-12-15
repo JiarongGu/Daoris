@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using Daoris.Configuration;
 
 namespace Daoris.Runtime;
@@ -109,26 +110,30 @@ public enum ActEnd { Done, Refused }
 /// Fill gives the provider's live token count and window capacity together.</summary>
 public abstract record Report
 {
+    /// <summary>The driver's turn number routes the report in the inbox. The session facts keep their own identity.</summary>
+    public abstract record ForTurn([property: JsonIgnore] int Turn) : Report;
+    public abstract record ForAct(ActId Act) : Report;
+
     public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false) : Report;
     /// <summary>Evidence from provider output that the turn input and any deferred seed reached the provider.</summary>
-    public sealed record Ran(string Provider, string? Account, string? Model, string? Effort) : Report;
-    public sealed record Partial(string Part) : Report;
-    public sealed record Text(string Said, int? Tokens = null) : Report;
-    public sealed record Thought(string Content, int? Tokens = null) : Report;
+    public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn);
+    public sealed record Partial(int Turn, string Part) : ForTurn(Turn);
+    public sealed record Text(int Turn, string Said, int? Tokens = null) : ForTurn(Turn);
+    public sealed record Thought(int Turn, string Content, int? Tokens = null) : ForTurn(Turn);
     public sealed record SayTaken(int Entry) : Report;
     public sealed record SayNotTaken(int Entry) : Report;
-    public sealed record ActProposed(ActId Act, ActClass Class, string? Door, string Input) : Report;
-    public sealed record ActDone(ActId Act, string Result, int? Tokens = null) : Report;
+    public sealed record ActProposed(ActId Act, ActClass Class, string? Door, string Input) : ForAct(Act);
+    public sealed record ActDone(ActId Act, string Result, int? Tokens = null) : ForAct(Act);
     /// <summary>Turn totals so far. Cache reads and writes are not counted yet.</summary>
-    public sealed record Usage(long Input, long Output) : Report;
+    public sealed record Usage(int Turn, long Input, long Output) : ForTurn(Turn);
     public sealed record Quota(string Status, DateTimeOffset? Resets = null, string? Overage = null, double? Utilization = null, string? Window = null) : Report;
-    public sealed record Fill(long Tokens, int Window) : Report;
+    public sealed record Fill(int Turn, long Tokens, int Window) : ForTurn(Turn);
     public sealed record ProviderCompacted : Report;
     public sealed record LimitHit(string? Account = null, DateTimeOffset? Resets = null) : Report;
     public sealed record Malformed(string Raw) : Report;
-    public sealed record TurnEnded(string Reason, string? Detail = null) : Report
+    public sealed record TurnEnded(int Turn, string Reason, string? Detail = null) : ForTurn(Turn)
     {
-        public static TurnEnded ProviderFailure(string why) => new("providerFailed", why);
+        public static TurnEnded ProviderFailure(int turn, string why) => new(turn, "providerFailed", why);
     }
     public sealed record RunEnded(string Reason, int? Exit = null, ImmutableArray<string>? LastLines = null) : Report;
 }

@@ -26,7 +26,7 @@ static class WaitFixture
     public static void Limit(Scripted driver, DateTimeOffset? until)
     {
         driver.Current.Report(new Report.LimitHit(Resets: until));
-        driver.Current.Report(new Report.TurnEnded("limited"));
+        driver.Current.End("limited");
     }
 
     public static async Task<Stored> Decision(Rig rig, string id, string expected, long after = 0)

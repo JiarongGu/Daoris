@@ -165,7 +165,7 @@ public sealed partial class Codec
             if (Turn.Partials.Contains(uuid)) return;
             Turn = Turn with { Partials = Turn.Partials.Add(uuid) };
         }
-        reports.Add(new Partial(text));
+        reports.Add(new Partial(Turn.Number, text));
     }
 
     void Assistant(JsonElement frame, string? parent, int skip)
@@ -187,15 +187,15 @@ public sealed partial class Codec
             {
                 var window = context.GetProperty("raw_max_tokens").GetInt32();
                 if (window <= 0) throw new JsonException();
-                reports.Add(new Fill(context.Count("total_tokens"), window));
+                reports.Add(new Fill(Turn.Number, context.Count("total_tokens"), window));
             }
         }
         foreach (var block in message.GetProperty("content").EnumerateArray().Skip(skip))
         {
             switch (block.Name("type"))
             {
-                case "text": if (parent is null) reports.Add(new Text(block.Text("text"))); break;
-                case "thinking": if (parent is null) reports.Add(new Thought(block.Text("thinking"))); break;
+                case "text": if (parent is null) reports.Add(new Text(Turn.Number, block.Text("text"))); break;
+                case "thinking": if (parent is null) reports.Add(new Thought(Turn.Number, block.Text("thinking"))); break;
                 case "tool_use": Observe(block, parent); break;
                 case "server_tool_use":
                     block.Name("id");
@@ -242,7 +242,7 @@ public sealed partial class Codec
 
     void Evidence(string? model = null)
     {
-        var ran = new Ran("claude", null, model ?? Turn.Evidence?.Model, null);
+        var ran = new Ran(Turn.Number, "claude", null, model ?? Turn.Evidence?.Model, null);
         if (Turn.Evidence != ran)
         {
             reports.Add(ran);

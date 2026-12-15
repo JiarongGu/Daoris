@@ -121,7 +121,7 @@ public sealed class VerbTests
         var restart = new TaskCompletionSource<Task<Rig>>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (kind == ChangeLimit)
         {
-            deaf.Current.Report(new Report.TurnEnded("limited"));
+            deaf.Current.End("limited");
             await rig.Until(Rig.Written(Waiting, id));
             verb = verb with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
             rig.Store.Wrote = m => { if (Rig.Became(id, SessionState.Stopped)(m)) restart.TrySetResult(rig.Restart()); };
@@ -263,7 +263,7 @@ public sealed class VerbTests
         if (pastLease)
         {
             await rig.PastLease(id, FakeClock.Lease);
-            deaf.Current.Report(new Report.TurnEnded("interrupted"));
+            deaf.Current.End("interrupted");
         }
         else await rig.Advance(Rig.Ending);
 
@@ -388,7 +388,7 @@ public sealed class VerbTests
         Assert.Single(read, Rig.Written(TurnStarted, id).Invoke);
         Assert.DoesNotContain(read, Rig.Written(ActIntent, id).Invoke);
 
-        old.Report(new Report.TurnEnded("late"));
+        old.Report(new Report.TurnEnded(1, "late"));
         await rig.Call(Say, id, "go on");
         var next = await rig.Until(m => Rig.Written(TurnStarted, id)(m) && m.Seq > answer.Reply!.Seq);
         Assert.DoesNotContain(next, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["reason"]!.GetValue<string>() == "late");

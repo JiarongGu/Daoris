@@ -231,23 +231,28 @@ Program streams stay off the record. `proc.ended@1` routes by starter and tree.
 uses an act id once per turn. `Policy.Ending` bounds each interruption and close and must
 exceed the slowest configured close (more than 12 seconds for [Claude](42-claude-driver.md), D28). `RunReports.cs`
 translates reports in order. Ready comes first unless opening fails. One `RunEnded` ends the
-run. A late `TurnEnded` between turns is ignored. Undecodable bytes become `Malformed`.
+run. Undecodable bytes become `Malformed`.
+
+Before making facts, `RunReports` checks the report's turn number against the running turn.
+For acts it checks both numbers in the act id. Drop a late report even if the same run has
+started another turn. Message receipts follow their offered entries across that boundary.
+Quota, limits, provider compaction and diagnostics belong to the run.
 
   | Report | Where it goes |
   |---|---|
   | `Ready(mark, tree?, seeded)` | The opening with its mark, the launched tree and whether the provider confirmed the seed |
-  | `Ran(provider, account, model, effort)` | Each observation in `turn.ran`, the latest known fields together at turn end |
-  | `Partial`, `Text`, `Thought` | Live text to the stream, completed texts and thoughts to entries by the agent |
+  | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran`, the latest known fields together at turn end |
+  | `Partial(turn, part)`, `Text(turn, said, tokens?)`, `Thought(turn, content, tokens?)` | Live text to the stream, completed texts and thoughts to entries by the agent |
   | `SayTaken(entry)` | `context.taken` records the provider's confirmation of this offer |
   | `SayNotTaken(entry)` | `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |
   | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
-  | `Usage(input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
+  | `Usage(turn, input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
   | `Quota(status, resets?, overage?, utilization?, window?)` | `account.usage` with the run's account and the reading |
-  | `Fill(tokens, window)` | `context.fill` with the live count and capacity. Only work counts towards session fill, cleared on compaction or close |
+  | `Fill(turn, tokens, window)` | `context.fill` with the live count and capacity. Only work counts towards session fill, cleared on compaction or close |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |
   | `LimitHit(account?, resets?)` | `account.limited` with the reported or cast account and any known reset |
   | `Malformed(raw)` | `run.malformed` keeps the line whole |
-  | `TurnEnded(reason, detail?)` | The end of this turn alone, including a provider failure |
+  | `TurnEnded(turn, reason, detail?)` | The end of this turn alone, including a provider failure |
   | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence even on the last retry |
 
 ## On the bus

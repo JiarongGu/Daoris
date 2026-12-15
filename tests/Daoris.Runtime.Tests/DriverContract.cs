@@ -60,12 +60,13 @@ public abstract class DriverContract : IRunSink
                 for (var n = 1; n <= (scene == Scene.Interrupt ? 2 : 1); n++)
                 {
                     var turning = run.Turn(n, new Entry(n, Entry.Brief, "go"), ct);
-                    await Next<Report.Ran>();
+                    Assert.Equal(n, (await Next<Report.Ran>()).Turn);
                     if (scene == Scene.Broken) Assert.Equal("{?", (await Next<Report.Malformed>()).Raw);
                     else if (scene == Scene.Interrupt)
                     {
                         await run.Interrupt(n, ct).WaitAsync(ct);
-                        Assert.Equal("interrupted", (await Next<Report.TurnEnded>()).Reason);
+                        var end = await Next<Report.TurnEnded>();
+                        Assert.Equal((n, "interrupted"), (end.Turn, end.Reason));
                         if (card.MidTurn)
                         {
                             await run.Say(n, new Entry(3, Entry.Message, "late"), ct).WaitAsync(ct);
@@ -96,9 +97,14 @@ public abstract class DriverContract : IRunSink
         var ids = new List<ActId>();
         var outstanding = new HashSet<ActId>();
         var done = new List<ActId>();
-        while (await reports.Reader.ReadAsync(ct) is { } report && report is not Report.TurnEnded)
+        while (await reports.Reader.ReadAsync(ct) is { } report)
         {
-            if (report is Report.Text or Report.Thought or Report.Partial or Report.Ran or Report.Usage or Report.Fill) continue;
+            if (report is Report.ForTurn turn)
+            {
+                Assert.Equal(1, turn.Turn);
+                if (turn is Report.TurnEnded) break;
+                continue;
+            }
             if (report is Report.ActDone end)
             {
                 Assert.True(outstanding.Remove(end.Act), $"done without an outstanding proposal for {end.Act}");

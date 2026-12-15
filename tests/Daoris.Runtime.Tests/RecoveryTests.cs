@@ -75,7 +75,7 @@ public sealed class RecoveryTests
         var (id, _) = await first.Start("build it");
         if (door) await first.Build(driver, id);
         else await driver.Unsettled.Task.WaitAsync(Patience.Token);
-        driver.Current.Report(new Report.Partial("unfinished"));
+        driver.Current.Report(new Report.Partial(1, "unfinished"));
         await first.Until(m => Rig.Written(Streamed, id)(m) && Rig.Body(m)["text"]!.GetValue<string>() == "unfinished");
 
         var next = door ? new Scripted(Rig.Provider, handsBack: false, plain: true) : driver;
@@ -191,8 +191,8 @@ public sealed class RecoveryTests
         var (id, _) = await rig.Start("build it");
         await driver.Unsettled.Task.WaitAsync(Patience.Token);
         var run = driver.Current;
-        run.Report(new Report.Partial("still "));
-        run.Report(new Report.Partial("working"));
+        run.Report(new Report.Partial(1, "still "));
+        run.Report(new Report.Partial(1, "working"));
         run.Report(new Report.RunEnded(Scripted.Fell));
 
         var read = await rig.Until(Rig.Written(RunClosed, id));

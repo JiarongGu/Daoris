@@ -48,7 +48,7 @@ public sealed class LimitTests
         await rig.Ran(id, 1);
         var original = Consumer(rig, id);
         if (cut is not null) rig.Store.Wrote = m => { if (Rig.Written(cut, id)(m)) _ = rig.DropRuntime(); };
-        driver.Current.Report(new Report.Text("progress"));
+        driver.Current.Text("progress");
         Limit(driver, rig.Clock.Now.AddHours(1));
         var moved = await Decision(rig, id, Moved);
         var unit = Assert.Single(rig.Store.Commits, c => c.Messages.Contains(moved));
@@ -113,7 +113,7 @@ public sealed class LimitTests
         var (other, _) = await rig.Start("other");
         await rig.Ran(other, 1);
         Assert.Equal("day", builder.Starts.Last().Cast.Account);
-        builder.Current.Report(new Report.TurnEnded("yielded"));
+        builder.Current.End("yielded");
         await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
         var due = early.AddSeconds(5);
         await Change(rig, id, "wait");
@@ -151,7 +151,7 @@ public sealed class LimitTests
             service.Fold(new SessionFact.RunOpened(id, 1, new("p", id), null, Opening.Cold, Seeding.Native, [], 100, 0), 2);
         }
         var hit = new SessionFact.TurnEnded("hit", 1, 1, null, "limited") { LimitedAt = rig.Clock.Now };
-        var end = new SessionFact.TurnEnded("later", 1, 1, ran ? new("p", null, "later", null) : null, reason) { InterruptedBy = source };
+        var end = new SessionFact.TurnEnded("later", 1, 1, ran ? new(1, "p", null, "later", null) : null, reason) { InterruptedBy = source };
         service.Fold(end, 4);
         service.Fold(hit, 3);
         Assert.Equal(clears, service.Accounts[("p", null)].Limit is null);
@@ -199,7 +199,7 @@ public sealed class LimitTests
         if (immediate)
         {
             await rig.Ran(id, 2);
-            reviewer.Current.Report(new Report.TurnEnded("yielded"));
+            reviewer.Current.End("yielded");
             await rig.Ran(id, 3).WaitAsync(TimeSpan.FromSeconds(15));
             Assert.Equal("next question", reviewer.Turns.Last().Input.Text);
             return;
@@ -222,7 +222,7 @@ public sealed class LimitTests
         await rig.Ran(id, 1);
         var until = rig.Clock.Now + policy.Park + Rig.Ending;
         if (reset) driver.Current.Report(new Report.LimitHit(Resets: until));
-        driver.Current.Report(new Report.TurnEnded(reset ? "limited" : "yielded"));
+        driver.Current.End(reset ? "limited" : "yielded");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var (other, _) = await rig.Start("short", new("short"));
         await rig.Until(Rig.Became(other, SessionState.Queued));
@@ -264,7 +264,7 @@ public sealed class LimitTests
             _ = rig.DropRuntime();
             throw new IOException("cut");
         };
-        builder.Current.Report(new Report.TurnEnded("limited"));
+        builder.Current.End("limited");
         await rig.RuntimeEnded;
         Assert.Single(cut!.Messages, Rig.Written(Reset, id).Invoke);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is TurnEnded or Waiting or Reset);
@@ -277,7 +277,7 @@ public sealed class LimitTests
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         builder.Current.Report(new Report.LimitHit("day"));
-        builder.Current.Report(new Report.TurnEnded("limited"));
+        builder.Current.End("limited");
         builder.Current.Report(new Report.RunEnded("exit", 1));
         await rig.Until(Rig.Written(RunClosed, id));
         var record = rig.Record();
@@ -300,13 +300,13 @@ public sealed class LimitTests
         await using var rig = await Rig.Open(settings, drivers: builder);
         var (prior, _) = await rig.Start("prior");
         await rig.Ran(prior, 1);
-        builder.Current.Report(new Report.TurnEnded("limited"));
+        builder.Current.End("limited");
         await rig.Until(Rig.Became(prior, SessionState.Stopped));
         var start = rig.Starting("build");
         var id = (await rig.Window.CallAsync(start with { Attrs = start.Attrs.With("onLimit", Value.List("wait")) }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
         await rig.Ran(id, 1);
         builder.Current.Report(new Report.LimitHit());
-        builder.Current.Report(new Report.TurnEnded("limited"));
+        builder.Current.End("limited");
         await rig.Until(Rig.Written(TurnEnded, id));
         Assert.Equal("day", Rig.Body(Assert.Single(rig.Record(), Rig.Written(Waiting, id).Invoke))["account"]!.ToString());
         var original = Assert.Single(rig.Record(), Rig.Written(Reset, id).Invoke).Message;
@@ -317,7 +317,7 @@ public sealed class LimitTests
         Assert.Equal(original with { About = Consumer(again, id) }, copy.Message);
         again.Clock.Now = original.Due!.Value;
         Assert.Equal(original.Due, (await again.Ran(id, 2)).At);
-        builder.Current.Report(new Report.TurnEnded("limited"));
+        builder.Current.End("limited");
         await again.Until(Rig.Written(TurnEnded, id));
         Assert.Equal(2, again.Record().Count(Rig.Written(Waiting, id)));
         Assert.Equal(again.Clock.Now.AddMinutes(30), again.Record().Last(Rig.Written(Reset, id)).Message.Due);
@@ -334,7 +334,7 @@ public sealed class LimitTests
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), builder, reviewer);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
-        builder.Current.Report(new Report.TurnEnded("limited"));
+        builder.Current.End("limited");
         await Park(rig, id);
         var (busy, _) = await rig.Start("busy", new("second"));
         await rig.Ran(busy, 1);
@@ -355,7 +355,7 @@ public sealed class LimitTests
         await using var rig = await Rig.Open(settings, drivers: builder);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
-        builder.Current.Report(new Report.TurnEnded("limited"));
+        builder.Current.End("limited");
         await rig.Until(Rig.Written(TurnEnded, id));
         Assert.Contains(rig.Record(), Rig.Became(id, SessionState.Stopped).Invoke);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is Waiting or Reset or RuntimeService.Park);

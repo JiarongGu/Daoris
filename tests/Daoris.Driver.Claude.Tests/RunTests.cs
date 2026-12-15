@@ -438,7 +438,7 @@ public sealed class RunTests : IRunSink
         var quota = await Next<Quota>();
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), quota.Resets);
         Assert.Equal(quota.Resets, (await Next<LimitHit>()).Resets);
-        Assert.Equal(new Usage(0, 0), await Next<Usage>());
+        Assert.Equal(new Usage(1, 0, 0), await Next<Usage>());
         Assert.Equal("limited", (await Next<TurnEnded>()).Reason);
         Assert.Equal(int.Parse(LimitExit.Wire), (await Next<RunEnded>()).Exit);
         await run.DisposeAsync().AsTask().WaitAsync(ct);

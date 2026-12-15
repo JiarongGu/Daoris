@@ -43,8 +43,8 @@ public sealed class QuestionTests
         Assert.Equal(Value.Of("third"), rig.Store.Load().Consumers.Single(c => c.Id == consumer).Attrs["provider"]);
         Assert.Contains(Assert.Single(third.Starts).Window, e => e.Kind == Entry.Question);
         await rig.PastLease(target, Rig.QueueLease);
-        third.Current.Report(new Report.Text("checked"));
-        third.Current.Report(new Report.TurnEnded("yielded"));
+        third.Current.Text("checked");
+        third.Current.End("yielded");
         await AnsweredOnce(rig, id, q);
     }
 
@@ -52,7 +52,7 @@ public sealed class QuestionTests
     {
         var (id, _) = await rig.Start("review", role: "reviewer");
         await rig.Ran(id, 1);
-        reviewer.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.End("yielded");
         return id;
     }
 
@@ -84,8 +84,8 @@ public sealed class QuestionTests
 
     void Checked()
     {
-        reviewer.Current.Report(new Report.Text("checked"));
-        reviewer.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.Text("checked");
+        reviewer.Current.End("yielded");
     }
 
     static async Task Withdraw(Rig rig, string id)
@@ -160,19 +160,19 @@ public sealed class QuestionTests
         var (id, q) = await Ask(rig, rig.Clock.Now + Rig.Ending, direct ? review : null);
         await rig.Call(Say, id, "keep building");
         await rig.Ran(id, 2);
-        reviewer.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.End("yielded");
         await rig.Ran(review, 2);
         var work = rig.Record().Single(m => m.Message.Kind == (direct ? Direct : Role));
         Assert.Equal((Consumer(rig, id), q), (work.From, work.Message.Re));
         Assert.Equal("what changed?", reviewer.Turns.Last().Input.Text);
         await rig.PastLease(review, direct ? Rig.DirectLease : Rig.QueueLease);
-        reviewer.Current.Report(new Report.Text("draft"));
-        reviewer.Current.Report(new Report.Text("a new test"));
-        reviewer.Current.Report(new Report.Thought("private"));
-        reviewer.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.Text("draft");
+        reviewer.Current.Text("a new test");
+        reviewer.Current.Thought("private");
+        reviewer.Current.End("yielded");
         var answer = (await rig.Until(Rig.Written(Answered, id)))[^1];
         Assert.Equal(q, answer.Message.Re);
-        builder.Current.Report(new Report.TurnEnded("yielded"));
+        builder.Current.End("yielded");
         await rig.Ran(id, 3);
         Assert.Equal(["build", "keep building", $"Answer to {q}\na new test"], builder.Turns.Select(t => t.Input.Text));
     }
@@ -229,7 +229,7 @@ public sealed class QuestionTests
         Assert.Contains(Kinds.Refused, builder.Turns.Last().Input.Text);
         if (reopenIdle)
         {
-            builder.Current.Report(new Report.TurnEnded("yielded"));
+            builder.Current.End("yielded");
             await again.Until(m => m.Seq > ran.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
         }
         await using var idle = reopenIdle ? await again.Restart() : null;
@@ -321,7 +321,7 @@ public sealed class QuestionTests
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
         if (!duringWait) await rig.Call(Say, target, "continue now");
-        reviewer.Current.Report(new Report.TurnEnded("limited"));
+        reviewer.Current.End("limited");
         if (duringWait)
         {
             await rig.Until(Rig.Written(Waiting, target));
@@ -354,7 +354,7 @@ public sealed class QuestionTests
         await using var rig = await Rig.Open(Settings, drivers: reviewer);
         var (id, _) = await rig.Start("review", role: "reviewer");
         await rig.Ran(id, 1);
-        reviewer.Current.Report(new Report.TurnEnded("limited"));
+        reviewer.Current.End("limited");
         await rig.Until(Rig.Written(TurnEnded, id));
         var timer = Assert.Single(rig.Record(), Rig.Written(Reset, id).Invoke);
         var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -364,7 +364,7 @@ public sealed class QuestionTests
         await rig.Call(Say, id, "now");
         await rig.Ran(id, 2);
         Assert.Equal("now", reviewer.Turns.Last().Input.Text);
-        reviewer.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.End("yielded");
         await rig.Ran(id, 3);
         Assert.Equal("queued", reviewer.Turns.Last().Input.Text);
         Checked();
@@ -382,7 +382,7 @@ public sealed class QuestionTests
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (id, q, target) = await Reviewing(rig, kind);
-        reviewer.Current.Report(new Report.Partial("progress"));
+        reviewer.Current.Report(new Report.Partial(2, "progress"));
         await rig.Until(Rig.Written(Streamed, target));
         rig.Clock.Now += Rig.Ending * 2;
         if (replied)
@@ -606,9 +606,9 @@ public sealed class QuestionTests
         await rig.Clock.UntilWaiting(rig.Clock.Now + policy.Backoff, Patience.Token);
         if (available)
         {
-            builder.Current.Report(new Report.TurnEnded("yielded"));
+            builder.Current.End("yielded");
             await rig.Ran(busy, 2);
-            builder.Current.Report(new Report.TurnEnded("yielded"));
+            builder.Current.End("yielded");
             Assert.Equal(Consumer(rig, busy), (await request).Reply?.From);
         }
         else
@@ -648,7 +648,7 @@ public sealed class QuestionTests
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (target, _) = await rig.Start("help", new("second"));
         await rig.Ran(target, 1);
-        reviewer.Current.Report(new Report.TurnEnded("yielded"));
+        reviewer.Current.End("yielded");
         await rig.Until(Rig.Became(target, SessionState.WaitingOnPerson));
         await using var again = await rig.Restart();
         var (id, q) = await Ask(again, again.Clock.Now + FakeClock.Lease, target);

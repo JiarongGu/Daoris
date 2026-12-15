@@ -39,23 +39,23 @@ public sealed partial class Codec
         var end = subtype is not ("success" or "error_max_turns" or "error_during_execution" or "error_max_budget_usd" or "error_max_structured_output_retries")
             ? Unknown(subtype) : reason switch
         {
-            "aborted_streaming" or "aborted_tools" => new TurnEnded("interrupted"),
-            "prompt_too_long" => new TurnEnded("overflow"),
-            "blocking_limit" or "five_hour_line_reached" => new TurnEnded("limited"),
+            "aborted_streaming" or "aborted_tools" => new TurnEnded(Turn.Number, "interrupted"),
+            "prompt_too_long" => new TurnEnded(Turn.Number, "overflow"),
+            "blocking_limit" or "five_hour_line_reached" => new TurnEnded(Turn.Number, "limited"),
             "api_error" or null when Turn.Limited && failed && result.TryGetProperty("api_error_status", out var code)
-                && code.ValueKind != JsonValueKind.Null && code.GetInt32() == 429 => new TurnEnded("limited"),
-            null or "completed" when !failed && subtype == "success" => new TurnEnded("yielded"),
+                && code.ValueKind != JsonValueKind.Null && code.GetInt32() == 429 => new TurnEnded(Turn.Number, "limited"),
+            null or "completed" when !failed && subtype == "success" => new TurnEnded(Turn.Number, "yielded"),
             null or "completed" or "max_turns" or "tool_deferred" or "hook_stopped" or "stop_hook_prevented" or "background_requested"
                 or "rapid_refill_breaker" or "image_error" or "model_error" or "api_error" or "malformed_tool_use_exhausted"
                 or "budget_exhausted" or "structured_output_retry_exhausted" or "tool_deferred_unavailable" or "turn_setup_failed"
-                => TurnEnded.ProviderFailure(Detail(result, reason ?? subtype)),
+                => TurnEnded.ProviderFailure(Turn.Number, Detail(result, reason ?? subtype)),
             _ => Unknown(reason)
         };
 
         if (result.TryGetProperty("usage", out var usage))
         {
             if (usage.ReadCount("input_tokens") is { } input && usage.ReadCount("output_tokens") is { } output)
-                reports.Add(new Usage(input, output));
+                reports.Add(new Usage(Turn.Number, input, output));
             else if (reports is not [.., Malformed]) reports.Add(new Malformed(line));
         }
         if (end.Reason == "limited" && !Turn.Limited) reports.Add(new LimitHit());
@@ -67,7 +67,7 @@ public sealed partial class Codec
         TurnEnded Unknown(string value)
         {
             reports.Add(new Malformed(line));
-            return TurnEnded.ProviderFailure(value);
+            return TurnEnded.ProviderFailure(Turn.Number, value);
         }
     }
 

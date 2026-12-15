@@ -36,7 +36,7 @@ public class CodecTests
 
     static readonly Protocol Opening = new(2, "s");
     static readonly Protocol Turning = Opening with { Turn = new(7, "start") };
-    static readonly Ran Model = new("claude", null, "m", null);
+    static readonly Ran Model = new(7, "claude", null, "m", null);
     static readonly Protocol Running = Turning with { Turn = Turning.Turn! with { Evidence = Model } };
     static readonly ActId A = new(2, 7, "a");
     static readonly ActId B = new(2, 7, "b");
@@ -67,7 +67,7 @@ public class CodecTests
         var captured = new Protocol(2, Recordings.FirstLimit.Arguments.Last()) { Turn = new(1, input), Doors = doors };
         foreach (var row in new[] { Recordings.Inventory, Recordings.Requesting })
             yield return (row.Source, captured, [
-                new(row.Source, row.Wire, new Ran("claude", null, null, null)),
+                new(row.Source, row.Wire, new Ran(1, "claude", null, null, null)),
                 Broken(Inferred + row.Source, row.Wire.Replace(input, "foreign"))
             ]);
         const string lifecycle = """{"type":"command_lifecycle","session_id":"s","command_uuid":"start","state":"completed"}""";
@@ -83,7 +83,7 @@ public class CodecTests
         yield return ("unknown door", Turning, [Bad(builtins, init)]);
         var missing = init.Replace("mcp__daoris__hand_back", "Write");
         yield return ("missing door", Turning with { Doors = doors }, [Bad(builtins, missing)]);
-        yield return ("server use", Running, [new(Parser + "194-201", """{"type":"assistant","message":{"model":"m","content":[{"type":"server_tool_use","id":"a","name":"advisor","input":{}},{"type":"text","text":"ok"}]}}""", new Text("ok"))]);
+        yield return ("server use", Running, [new(Parser + "194-201", """{"type":"assistant","message":{"model":"m","content":[{"type":"server_tool_use","id":"a","name":"advisor","input":{}},{"type":"text","text":"ok"}]}}""", new Text(7, "ok"))]);
         yield return ("advisor result", Running, [new(Parser + "202-208", """{"type":"assistant","message":{"model":"m","content":[{"type":"advisor_tool_result","tool_use_id":"a","content":{}}]}}""")]);
         yield return ("mirror", Running, [new(Parser + "292-299", """{"type":"system","subtype":"mirror_error","error":"failed"}""")]);
         const string reset = """{"type":"conversation_reset","new_conversation_id":"c","session_id":"s","uuid":"r"}""";
@@ -92,21 +92,21 @@ public class CodecTests
         const string extended = """{"type":"assistant","uuid":"t","message":{"id":"msg","model":"m","content":[{"type":"text","text":"hello"},{"type":"text","text":"again"}]}}""";
         yield return ("stream", Turning, [
             new(Stream, """{"type":"stream_event","session_id":"s","uuid":"s1","event":{"type":"message_start","message":{"model":"m"}}}""", Model),
-            new(Stream, delta, new Partial("hel")),
-            new(Stream, delta.Replace("\"d\"", "\"next\""), new Partial("hel")),
+            new(Stream, delta, new Partial(7, "hel")),
+            new(Stream, delta.Replace("\"d\"", "\"next\""), new Partial(7, "hel")),
             new(Inferred + Stream, delta),
-            new(Stream, text, new Text("hello")),
+            new(Stream, text, new Text(7, "hello")),
             new(Inferred + Stream, text),
             Bad("note 42, The recordings and the contract", """{"type":"future","uuid":"t"}"""),
-            new(Inferred + Parser + "168", extended, new Text("again")),
+            new(Inferred + Parser + "168", extended, new Text(7, "again")),
             new(Parser + "171", """{"type":"assistant","uuid":"t2","message":{"id":"msg","model":"m","content":[{"type":"thinking","thinking":"why","signature":"sig"},{"type":"text","text":"ok"}]}}""",
-                new Thought("why"), new Text("ok")),
+                new Thought(7, "why"), new Text(7, "ok")),
             new(Stream, """{"type":"stream_event","session_id":"s","uuid":"s2","event":{"type":"message_stop"}}""")
         ]);
         foreach (var first in new[] { delta, delta.Replace("\"uuid\"", "\"user_message_uuid\":\"start\",\"uuid\"") })
             yield return (first == delta ? "refinement" : "stamped refinement", Turning, [
-                new(Inferred + Types + "2028-2038", first, new Ran("claude", null, null, null), new Partial("hel")),
-                new(Parser + "210", text, Model, new Text("hello")),
+                new(Inferred + Types + "2028-2038", first, new Ran(7, "claude", null, null, null), new Partial(7, "hel")),
+                new(Parser + "210", text, Model, new Text(7, "hello")),
                 new(Parser + "210", """{"type":"assistant","message":{"model":"next","content":[]}}""", Model with { Model = "next" })
             ]);
         yield return ("incomplete tool", Running, [
@@ -114,7 +114,7 @@ public class CodecTests
                 { Check = read => Assert.Equal(Running, read.State) },
             new(Stream, """{"type":"stream_event","uuid":"2","session_id":"s","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{"}}}"""),
             new(Ts + "sdkassistantmessage", """{"type":"assistant","aborted":true,"message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"Bash","input":{}}]}}"""),
-            new(Types + "1982", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":false,"terminal_reason":"aborted_streaming"}""", new TurnEnded("interrupted"))
+            new(Types + "1982", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":false,"terminal_reason":"aborted_streaming"}""", new TurnEnded(7, "interrupted"))
         ]);
 
         foreach (var (name, of) in new (string, ActClass)[] {
@@ -137,7 +137,7 @@ public class CodecTests
         const string unstamped = """{"type":"result","subtype":"success","is_error":false}""";
         const string foreign = """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["job"]}""";
         yield return ("foreign input", Running, [
-            new(Stream, text, new Text("hello")),
+            new(Stream, text, new Text(7, "hello")),
             Broken(Types + "1644", text.Replace("\"uuid\"", "\"user_message_uuid\":\"job\",\"uuid\""))
         ]);
         yield return ("foreign result", Running, [Broken(Types + "1998", foreign)]);
@@ -148,17 +148,17 @@ public class CodecTests
             new(Ask, ask) { Check = read => Assert.Null(read.Request) }, new(Result, unstamped)
         ]);
         yield return ("nonhuman", Turning, [Broken(Types + "1624-1628", """{"type":"user","origin":{"kind":"task-notification"},"message":{"content":"job"}}""")]);
-        yield return ("human result", Running, [new(Query + "134-143", """{"type":"result","origin":{"kind":"human"},"subtype":"success","is_error":false}""", new TurnEnded("yielded"))]);
+        yield return ("human result", Running, [new(Query + "134-143", """{"type":"result","origin":{"kind":"human"},"subtype":"success","is_error":false}""", new TurnEnded(7, "yielded"))]);
         foreach (var (name, wire) in new[] { ("assistant", text), ("stream", delta), ("result", unstamped) })
             yield return (name + " while idle", Opening, [Broken("note 41, The driver interface", wire)]);
         yield return ("ask while idle", Opening, [Broken(Ask, ask)]);
         yield return ("missing input on error", Turning, [
-            new(Types + "2011-2018", """{"type":"result","subtype":"error_during_execution","is_error":true}""", TurnEnded.ProviderFailure("error_during_execution"))
+            new(Types + "2011-2018", """{"type":"result","subtype":"error_during_execution","is_error":true}""", TurnEnded.ProviderFailure(7, "error_during_execution"))
         ]);
         yield return ("unasked before interrupt", Running, [
             new(Tool, uses),
             new(Types + "2011-2018", """{"type":"result","user_message_uuids":[],"subtype":"success","is_error":true,"terminal_reason":"aborted_tools"}""",
-                write, new ActProposed(B, ActClass.Read, null, "{}"), new TurnEnded("interrupted"))
+                write, new ActProposed(B, ActClass.Read, null, "{}"), new TurnEnded(7, "interrupted"))
         ]);
         var moved = ask.Replace("note", "elsewhere");
         yield return ("held and seen", Running, [
@@ -175,7 +175,7 @@ public class CodecTests
             new(Inferred + Tool, uses.Replace("note", "./note")),
             new(Query + "714", """{"type":"control_cancel_request","request_id":"q"}""") { Check = read => Assert.Empty(read.State.Pending) },
             new(Types + "1982", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"aborted_tools"}""",
-                new ActProposed(B, ActClass.Read, null, "{}"), new TurnEnded("interrupted"))
+                new ActProposed(B, ActClass.Read, null, "{}"), new TurnEnded(7, "interrupted"))
                 { Check = read => Assert.Null(read.State.Turn) }
         ]);
         yield return ("cancel and reuse", Running, [
@@ -199,7 +199,7 @@ public class CodecTests
             new(Types + "1462", """{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":[{"type":"text","text":"x"}]}]}}""",
                 new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, """[{"type":"text","text":"x"}]""")),
             new(Inferred + Result, """{"type":"result","parent_tool_use_id":"a","user_message_uuid":"start","subtype":"success","is_error":false,"usage":{"input_tokens":3,"output_tokens":2}}"""),
-            new(Parser + "210", text, new Text("hello"))
+            new(Parser + "210", text, new Text(7, "hello"))
         ]);
         const string call = """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"hand_back","arguments":{"result":"ok"},"_meta":{"claudecode/toolUseId":"a"}}}}}""";
         var proposal = new Line(Inferred + Query + "962", call, new ActProposed(A, ActClass.Door, "hand_back", "ok"))
@@ -228,14 +228,14 @@ public class CodecTests
         yield return ("interrupt before first turn", stopping, [
             Bad(Types + "3278", """{"type":"control_response","response":{"subtype":"success","request_id":"q","response":3}}"""),
             new(Ts + "sdkcontrolinterruptresponse", receipt),
-            new(Types + "2011-2018", """{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming","queued_turn_count":0}""", new TurnEnded("interrupted"))
+            new(Types + "2011-2018", """{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming","queued_turn_count":0}""", new TurnEnded(7, "interrupted"))
         ]);
         yield return ("foreign queue", stopping, [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "other"))]);
         yield return ("late receipt naming the next input", stopping with { Turn = new(8, "next") },
             [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "next"))]);
         yield return ("merged input", Turning, [Broken(Types + "2011", foreign.Replace("\"job\"", "\"start\",\"job\""))]);
         yield return ("live context and compaction", Running, [
-            new(Ts + "sdkcontextusage", """{"type":"assistant","message":{"model":"m","content":[]},"context_usage":{"total_tokens":310,"raw_max_tokens":1000}}""", new Fill(310, 1000)),
+            new(Ts + "sdkcontextusage", """{"type":"assistant","message":{"model":"m","content":[]},"context_usage":{"total_tokens":310,"raw_max_tokens":1000}}""", new Fill(7, 310, 1000)),
             new(Ts + "sdkcompactboundarymessage", """{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":310}}""", new ProviderCompacted())
         ]);
         const string finish = """{"type":"result","user_message_uuid":"start","uuid":"end","subtype":"success","is_error":false,"terminal_reason":"completed","result":"hello","usage":{"input_tokens":5,"output_tokens":2,"cache_read_input_tokens":100},"modelUsage":{"m":{"inputTokens":99,"contextWindow":1000}}}""";
@@ -244,14 +244,14 @@ public class CodecTests
         ]);
         var badUsage = finish.Replace("input_tokens", "missing");
         yield return ("bad usage", Running, [
-            new(Inferred + Result, badUsage, new Malformed(badUsage), new TurnEnded("yielded")) { Check = read => Assert.Null(read.State.Turn) }
+            new(Inferred + Result, badUsage, new Malformed(badUsage), new TurnEnded(7, "yielded")) { Check = read => Assert.Null(read.State.Turn) }
         ]);
         yield return ("totals", Running, [
-            new(Stream, text, new Text("hello")),
+            new(Stream, text, new Text(7, "hello")),
             new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}""",
                 new Quota("rejected", Overage: "allowed")),
-            new(Result, finish, new Usage(5, 2), new TurnEnded("yielded"))
-                { Check = read => Assert.Contains(new Text("hello"), Codec.Read(read.State with { Turn = new(8, "next") }, text).Reports) },
+            new(Result, finish, new Usage(7, 5, 2), new TurnEnded(7, "yielded"))
+                { Check = read => Assert.Contains(new Text(8, "hello"), Codec.Read(read.State with { Turn = new(8, "next") }, text).Reports) },
             new(Inferred + Result, finish),
             Broken(Types + "1991-1997", finish.Replace("\"uuid\"", "\"origin\":{\"kind\":\"channel\"},\"uuid\""))
         ]);
@@ -260,30 +260,30 @@ public class CodecTests
                 new Quota("allowed_warning", Utilization: 0.85, Window: "five_hour")),
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""",
                 new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1800000000)), new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
-            new(Inferred + Recordings.ApiError.Source, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded("limited"))
+            new(Inferred + Recordings.ApiError.Source, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded(7, "limited"))
         ]);
         yield return ("captured rejection", captured, [
             new(Recordings.Rejected.Source, Recordings.Rejected.Wire, new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1797660000), "rejected"),
                 new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1797660000))),
-            new(Recordings.Synthetic.Source, Recordings.Synthetic.Wire, new Ran("claude", null, null, null)),
-            new(Recordings.ApiError.Source, Recordings.ApiError.Wire, new Usage(0, 0), new TurnEnded("limited"))
+            new(Recordings.Synthetic.Source, Recordings.Synthetic.Wire, new Ran(1, "claude", null, null, null)),
+            new(Recordings.ApiError.Source, Recordings.ApiError.Wire, new Usage(1, 0, 0), new TurnEnded(1, "limited"))
         ]);
         foreach (var reason in new[] { "blocking_limit", "five_hour_line_reached" })
             yield return (reason, Turning, [
                 new(Declarations + "11208",
                     $$"""{"type":"result","user_message_uuids":["start"],"subtype":"success","is_error":true,"terminal_reason":"{{reason}}"}""",
-                    new Ran("claude", null, null, null), new LimitHit(), new TurnEnded("limited"))
+                    new Ran(7, "claude", null, null, null), new LimitHit(), new TurnEnded(7, "limited"))
             ]);
         yield return ("overflow", Running, [
-            new(Result, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"prompt_too_long"}""", new TurnEnded("overflow"))
+            new(Result, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"prompt_too_long"}""", new TurnEnded(7, "overflow"))
         ]);
         yield return ("API failure", Running, [
-            new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"result":"unavailable","api_error_status":529}""", TurnEnded.ProviderFailure("unavailable"))
+            new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"result":"unavailable","api_error_status":529}""", TurnEnded.ProviderFailure(7, "unavailable"))
         ]);
         foreach (var field in new[] { "hello", "msg", "assistant" })
         {
             var changed = field == "assistant" ? extended.Replace("\"uuid\"", "\"extra\":1,\"uuid\"") : extended.Replace(field, "changed");
-            yield return ("changed " + field, Running, [new(Stream, text, new Text("hello")), Bad(Inferred + Parser + "168", changed)]);
+            yield return ("changed " + field, Running, [new(Stream, text, new Text(7, "hello")), Bad(Inferred + Parser + "168", changed)]);
         }
         yield return ("EOF", Running, [
             new(Tool, uses), new(Ask, ask, write),
@@ -306,7 +306,7 @@ public class CodecTests
         {
             var wire = field == "subtype" ? finish.Replace("success", "future") : finish.Replace("completed", "future");
             yield return ("unknown " + field, asked, [
-                new(Declarations + "11208", wire, new Malformed(wire), new Usage(5, 2), TurnEnded.ProviderFailure("future"))
+                new(Declarations + "11208", wire, new Malformed(wire), new Usage(7, 5, 2), TurnEnded.ProviderFailure(7, "future"))
                     { Check = read => Assert.True(read.State is { Turn: null, Pending.Count: 0 }) },
                 new(Inferred + Result, wire)
             ]);
@@ -315,12 +315,12 @@ public class CodecTests
         yield return ("session", Turning, [Broken(Ts + "sdksystemmessage", """{"type":"result","session_id":"another","subtype":"success","is_error":false}""")]);
         yield return ("stamped failure", Turning, [
             new(Types + "1998-2018", """{"type":"result","subtype":"error_during_execution","is_error":true,"user_message_uuids":["start"],"errors":["failed","details"]}""",
-                new Ran("claude", null, null, null), TurnEnded.ProviderFailure("failed\ndetails"))
+                new Ran(7, "claude", null, null, null), TurnEnded.ProviderFailure(7, "failed\ndetails"))
         ]);
         yield return ("optional status", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new Quota("rejected"), new LimitHit()),
             new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"error_during_execution","is_error":true,"terminal_reason":"api_error","errors":["unrelated"]}""",
-                TurnEnded.ProviderFailure("unrelated"))
+                TurnEnded.ProviderFailure(7, "unrelated"))
         ]);
         yield return ("replayed tool output", Running, [
             new(Tool, uses),
@@ -331,12 +331,12 @@ public class CodecTests
         yield return ("synthetic error", Turning, [
             new(Inferred + Ts + "sdkassistantmessage", """{"type":"assistant","error":"rate_limit","message":{"model":"<synthetic>","content":[{"type":"text","text":"limited"}]}}""",
                 new LimitHit()),
-            new(Inferred + Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"api_error_status":429,"result":"limited"}""", new Ran("claude", null, null, null), new TurnEnded("limited"))
+            new(Inferred + Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"api_error_status":429,"result":"limited"}""", new Ran(7, "claude", null, null, null), new TurnEnded(7, "limited"))
         ]);
         yield return ("stamped error", Turning, [
             new(Declarations + "4161",
                 """{"type":"assistant","user_message_uuids":["start"],"error":"rate_limit","message":{"model":"<synthetic>","content":[]}}""",
-                new Ran("claude", null, null, null), new LimitHit())
+                new Ran(7, "claude", null, null, null), new LimitHit())
         ]);
         var childAsk = ask.Replace("\"tool_name\"", "\"agent_id\":\"child\",\"tool_name\"");
         yield return ("child ask on root", Running, [new(Tool, uses), Refuse(Types + "267-275", childAsk)]);

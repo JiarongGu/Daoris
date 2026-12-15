@@ -318,13 +318,13 @@ public sealed class MachineTests
             _ => new Input.FromRun(1, happened switch
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
-                "text" => new Report.Text("it is built"),
+                "text" => new Report.Text(1, "it is built"),
                 "offer taken" or "offer taken after yield" => new SessionFact.Taken("s", 3),
                 "say missed" or "unknown miss" or "second miss" => new SessionFact.Deferred("s", 3),
                 "intent" => Intent,
                 "seen intent" => Own with { Caught = Catch.Seen },
                 "done" => new Report.ActDone(Own.Act, "it ran"),
-                "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
+                "turn ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran(1, "p", null, null, null), "yielded"),
                 "limited" or "overflow" or "providerFailed" or "interrupted" => new SessionFact.TurnEnded("s", 1, 1, null, happened),
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),

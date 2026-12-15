@@ -25,7 +25,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public const string Late = "opens after cancellation";
 
     /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
-    public Report.Ran Ran { get; } = new(provider, "account", model, "high");
+    public Report.Ran Ran { get; } = new(0, provider, "account", model, "high");
 
     public Card Describe() => new(provider)
     {
@@ -44,7 +44,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public Task Interrupted => interrupted.Task;
     public CancellationToken Opening { get; private set; }
     public ConcurrentQueue<RunStart> Starts { get; } = new();
-    public IRunSink Current { get; private set; } = null!;
+    public Run Current { get; private set; } = null!;
     public ConcurrentQueue<(Entry Input, CancellationToken Token)> Turns { get; } = new();
     public ConcurrentQueue<Entry> Heard { get; } = new();
     public ConcurrentQueue<ActId> Happened { get; } = new();
@@ -87,14 +87,14 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             program?.Streams?.Dispose();
             throw;
         }
-        if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(Said) : new Report.Ready(resumes ? "mark" : null, program?.Tree));
+        if (!run.Ended) sink.Report(breaks == NotReady ? new Report.Text(1, Said) : new Report.Ready(resumes ? "mark" : null, program?.Tree));
         return run;
     }
 
     IEnumerable<Report> Script(RunStart start, int turn)
     {
-        foreach (var part in Parts) yield return new Report.Partial(part);
-        yield return new Report.Text(Said, Tokens: 7);
+        foreach (var part in Parts) yield return new Report.Partial(turn, part);
+        yield return new Report.Text(turn, Said, Tokens: 7);
         if (start.Harness == Harness.Full)
             foreach (var (index, of) in (acts ?? []).Index())
             {
@@ -109,7 +109,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         }
     }
 
-    sealed class Run(Scripted driver, RunStart start, IRunSink sink, Task? stall, string? breaks, IMachine machine, ProgramStarted? program) : IRun, IRunSink
+    public sealed class Run(Scripted driver, RunStart start, IRunSink sink, Task? stall, string? breaks, IMachine machine, ProgramStarted? program) : IRun, IRunSink
     {
         Report[] turn = [];
         int next, running;
@@ -127,7 +127,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             driver.Turns.Enqueue((input, ct));
             if (breaks == Throws) throw new InvalidOperationException(Fell);
             running = number;
-            sink.Report(driver.Ran);
+            sink.Report(driver.Ran with { Turn = number });
             if (breaks == Broken)
             {
                 Report(new Report.Malformed("{?"));
@@ -211,10 +211,14 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             End("yielded");
         }
 
-        void End(string reason)
+        public void Text(string text, int? tokens = null) => Report(new Report.Text(running, text, tokens));
+        public void Thought(string text, int? tokens = null) => Report(new Report.Thought(running, text, tokens));
+        public void Fill(long tokens, int window) => Report(new Report.Fill(running, tokens, window));
+        public void End(string reason, string? detail = null)
         {
+            var end = new Report.TurnEnded(running, reason, detail);
             running = 0;
-            sink.Report(new Report.TurnEnded(reason));
+            sink.Report(end);
         }
     }
 }

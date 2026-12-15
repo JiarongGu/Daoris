@@ -10,6 +10,74 @@ namespace Daoris.Runtime.Tests;
 public sealed class TurnTests
 {
     [Fact]
+    public async Task A_late_end_cannot_finish_the_next_turn_of_the_same_run()
+    {
+        var driver = WaitFixture.Held();
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        var sink = driver.Current;
+        var first = new Report.TurnEnded(1, "interrupted");
+        await rig.Call(Say, id, "again");
+        sink.Report(first);
+        var second = await rig.Ran(id, 2);
+
+        sink.Report(first);
+        sink.End("yielded");
+
+        var end = (await rig.Until(m => m.Seq > second.Seq && Rig.Written(TurnEnded, id)(m)))[^1];
+        Assert.Equal("yielded", Rig.Body(end)["reason"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Only_acts_of_the_running_turn_reach_the_record()
+    {
+        var driver = WaitFixture.Held();
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        var sink = driver.Current;
+        sink.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var late = new Report.ActProposed(new(1, 1, "late"), ActClass.Other, null, "inspect");
+        sink.Report(late);
+        await rig.Call(Say, id, "again");
+        var second = await rig.Ran(id, 2);
+        sink.Report(late);
+        sink.Report(late with { Act = new(2, 2, "wrong run") });
+        sink.Report(new Report.ActDone(late.Act, "old"));
+        sink.End("yielded");
+
+        var read = await rig.Until(m => m.Seq > second.Seq && m.Message.Kind is Closed or TurnEnded);
+        Assert.DoesNotContain(read, Rig.Written(ActIntent, id).Invoke);
+        Assert.Equal(TurnEnded, read[^1].Message.Kind);
+    }
+
+    [Fact]
+    public async Task A_late_reply_cannot_add_text_or_usage_to_the_next_turn()
+    {
+        var driver = WaitFixture.Held();
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        var sink = driver.Current;
+        await rig.Call(Say, id, "again");
+        sink.End("yielded");
+        var second = await rig.Ran(id, 2);
+
+        sink.Report(driver.Ran with { Turn = 1, Model = "old" });
+        sink.Report(new Report.Partial(1, "old"));
+        sink.Report(new Report.Text(1, "old"));
+        sink.Report(new Report.Thought(1, "old"));
+        sink.Report(new Report.Usage(1, 10, 5));
+        sink.Report(new Report.Fill(1, 20, 100));
+        sink.End("yielded");
+
+        var read = await rig.Until(m => m.Seq > second.Seq && Rig.Written(TurnEnded, id)(m));
+        Assert.DoesNotContain(read, m => m.Seq > second.Seq && m.Message.Kind is TurnRan or Streamed or Entered or Used or Filled);
+    }
+
+    [Fact]
     public async Task A_pending_usage_commit_does_not_delay_another_sessions_submission()
     {
         await using var rig = await Rig.Open(drivers: [WaitFixture.Held(), WaitFixture.Held("second")]);
@@ -25,7 +93,7 @@ public sealed class TurnTests
             writing.SetResult();
             release.Wait(Patience.Token);
         };
-        Task<bool> Usage(string id) => rig.Service.WriteAsync(new([new SessionFact.Used(id, 1, 1, new(1, 2))], []));
+        Task<bool> Usage(string id) => rig.Service.WriteAsync(new([new SessionFact.Used(id, 1, 1, new(1, 1, 2))], []));
         var pending = Usage(first);
         await writing.Task.WaitAsync(Patience.Token);
         var other = Usage(second);
@@ -71,21 +139,21 @@ public sealed class TurnTests
         await rig.Until(Rig.Written(TurnRan, id));
         var actual = driver.Ran with { Model = "another" };
         var sink = driver.Current;
-        sink.Report(actual with { Effort = null });
-        sink.Report(new Report.Thought("plan", 6));
-        sink.Report(new Report.Usage(12, 1));
-        sink.Report(new Report.Usage(20, 4));
-        sink.Report(new Report.Fill(17, 99));
-        sink.Report(Report.TurnEnded.ProviderFailure("busy"));
+        sink.Report(actual with { Turn = 1, Effort = null });
+        sink.Thought("plan", 6);
+        sink.Report(new Report.Usage(1, 12, 1));
+        sink.Report(new Report.Usage(1, 20, 4));
+        sink.Fill(17, 99);
+        sink.Report(Report.TurnEnded.ProviderFailure(1, "busy"));
 
         var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var end = Rig.Body(read.Single(Rig.Written(TurnEnded, id)));
         Assert.Equal(("providerFailed", "busy"), (end["reason"]!.GetValue<string>(), end["detail"]!.GetValue<string>()));
         Assert.Equal(actual, end["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
-        Assert.Equal(new Report.Usage(20, 4), Rig.Body(read.Last(Rig.Written(Used, id)))["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
+        Assert.Equal(new Report.Usage(0, 20, 4), Rig.Body(read.Last(Rig.Written(Used, id)))["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
         Assert.Null(end["usage"]);
         var view = Rig.Body((await rig.Call(Context, id)).Reply!);
-        Assert.Equal(new Report.Fill(17, 99), view["live"].Deserialize<Report.Fill>(JsonSerializerOptions.Web));
+        Assert.Equal(new Report.Fill(0, 17, 99), view["live"].Deserialize<Report.Fill>(JsonSerializerOptions.Web));
         var thought = view["entries"]!.AsArray().Last()!;
         Assert.Equal(("agent", "thought", 6), (thought["author"]!.GetValue<string>(), thought["source"]!.GetValue<string>(), thought["size"]!.GetValue<int>()));
 
@@ -106,7 +174,7 @@ public sealed class TurnTests
         sink.Report(new Report.Malformed("{?"));
         sink.Report(new Report.ProviderCompacted());
         sink.Report(new Report.LimitHit(Resets: rig.Clock.Now));
-        sink.Report(new Report.Usage(30, 9));
+        sink.Report(new Report.Usage(1, 30, 9));
         await rig.Until(Rig.Written(Used, id));
         Assert.Null(rig.Service.Accounts.GetValueOrDefault((Rig.Provider, null))?.LimitedUntil);
         sink.Report(new Report.RunEnded("died", 12, ["last"]));

@@ -27,7 +27,7 @@ public sealed class CompactionTests
     static async Task<List<Stored>> Queue(Rig rig, string id, Scripted driver, string input)
     {
         var say = await rig.Call(Say, id, input);
-        driver.Current.Report(new Report.TurnEnded("yielded"));
+        driver.Current.End("yielded");
         return await Next(rig, id, say.Reply!.Seq);
     }
 
@@ -45,11 +45,11 @@ public sealed class CompactionTests
         await using var rig = await Rig.Open(settings, Budget, driver, second);
         var (other, _) = await rig.Start("other", new("second"));
         await rig.Ran(other, 1);
-        second.Current.Report(new Report.TurnEnded("limited"));
+        second.Current.End("limited");
         await rig.Until(Rig.Became(other, SessionState.Stopped));
 
         var id = await Begin(rig);
-        driver.Current.Report(new Report.Text("old", 240));
+        driver.Current.Text("old", 240);
         await Queue(rig, id, driver, "second");
         var read = await Queue(rig, id, driver, new string('y', 300));
         Assert.Equal(Entry.Summarise, second.Turns.Last().Input.Kind);
@@ -69,29 +69,29 @@ public sealed class CompactionTests
         disabled["accounts"]!["second"]![1]!["enabled"] = false;
         await using var rig = await Rig.Open(disabled.ToJsonString(), Budget with { CompactionCast = new("second"), Retain = 1 }, driver, second);
         var id = await Begin(rig);
-        driver.Current.Report(new Report.Text("old", 380));
+        driver.Current.Text("old", 380);
         await Queue(rig, id, driver, "second");
-        driver.Current.Report(new Report.Fill(450, 32_000));
+        driver.Current.Fill(450, 32_000);
         var failed = await Queue(rig, id, driver, "third");
         Assert.Contains("no account ready", Rig.Body(failed.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
 
         await rig.Window.DeclareAndJoinAsync("reload", [ConfigurationService.Changed], fromStart: false);
         await rig.Files.WriteWholeAsync(FilePath.Parse(Rig.Home) / Scope.Machine.File(grants: false), Encoding.UTF8.GetBytes(settings));
         await rig.Until(m => m.Message.Kind == ConfigurationService.Changed);
-        driver.Current.Report(new Report.Fill(450, 32_000));
+        driver.Current.Fill(450, 32_000);
         var summary = (await Queue(rig, id, driver, "fourth"))[^1];
         Assert.Equal("night", Assert.Single(second.Starts).Cast.Account);
 
-        second.Current.Report(new Report.TurnEnded("providerFailed", Scripted.Fell));
+        second.Current.End("providerFailed", Scripted.Fell);
         await Next(rig, id, summary.Seq);
-        driver.Current.Report(new Report.Fill(450, 32_000));
+        driver.Current.Fill(450, 32_000);
         await Queue(rig, id, driver, "fifth");
         Assert.Equal(2, second.Starts.Count);
         Assert.Equal(2, rig.Record().Count(Rig.Written(ConfigurationService.Explain, id)));
     }
 
     static readonly WindowBudget WindowLimit = new(500, Seeding.Native, 80, 1, Budget.Head);
-    static readonly Report.Ran Ran = new(Rig.Provider, null, "asked", null);
+    static readonly Report.Ran Ran = new(0, Rig.Provider, null, "asked", null);
 
     static Session WithOldResult(string result, int thoughtTokens = 0)
     {
@@ -114,7 +114,7 @@ public sealed class CompactionTests
     public void A_head_and_its_reference_must_save_tokens_in_the_seed(Seeding seeding, string tail, bool shorter)
     {
         var budget = WindowLimit with { Seeding = seeding, Head = 2 };
-        var session = Session.Fold(WithOldResult("ab" + tail), new SessionFact.Filled("s", 1, new(450, 32_000)));
+        var session = Session.Fold(WithOldResult("ab" + tail), new SessionFact.Filled("s", 1, new(2, 450, 32_000)));
         var end = Machine.On(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: budget);
         Assert.Equal(shorter, end.Written.OfType<SessionFact.Trimmed>().Any(t => t.Step == "heads"));
     }
@@ -169,7 +169,7 @@ public sealed class CompactionTests
             new SessionFact.TurnEnded("s", 2, 2, Ran, "yielded"),
             new SessionFact.Entered("s", new(5, Entry.Message, "more")),
             new SessionFact.TurnStarted("s", 2, 3, 5),
-            new SessionFact.Filled("s", 2, new(450, 32_000)));
+            new SessionFact.Filled("s", 2, new(3, 450, 32_000)));
 
         var end = Machine.On(session, null, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "yielded")), budget: WindowLimit);
 
@@ -195,7 +195,7 @@ public sealed class CompactionTests
             new SessionFact.TurnEnded("s", 1, 1, Ran, "yielded"),
             new SessionFact.Entered("s", new(4, Entry.Message, "next")),
             new SessionFact.TurnStarted("s", 1, 2, 4),
-            new SessionFact.Filled("s", 1, new(450, 32_000)));
+            new SessionFact.Filled("s", 1, new(2, 450, 32_000)));
         var end = Machine.On(s, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: WindowLimit);
         Assert.Equal(new EntrySpan(3, 3), Assert.Single(Assert.Single(end.Then.OfType<Do.Open>()).Source));
     }
@@ -205,7 +205,7 @@ public sealed class CompactionTests
     [InlineData(false)]
     public void A_live_overflow_fails_work_but_waits_for_an_open_hand_back(bool handingBack)
     {
-        var session = Rig.Fold(WithOldResult("small"), new SessionFact.Filled("s", 1, new(490, 32_000)),
+        var session = Rig.Fold(WithOldResult("small"), new SessionFact.Filled("s", 1, new(2, 490, 32_000)),
             new SessionFact.Entered("s", new(5, Entry.Message, new string('m', 120))));
         if (handingBack) session = Session.Fold(session, new SessionFact.ActIntended("s", new(1, 2, "done"), ActClass.Door, Session.HandBack, "built", Catch.Decided));
         var step = Machine.On(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")),
@@ -224,7 +224,7 @@ public sealed class CompactionTests
         var output = new string('x', 1600);
         driver.Current.Report(new Report.ActProposed(act, ActClass.Other, null, "inspect"));
         driver.Current.Report(new Report.ActDone(act, output));
-        driver.Current.Report(new Report.Thought("idea"));
+        driver.Current.Thought("idea");
         await Queue(rig, id, driver, "second");
         await Queue(rig, id, driver, "third");
         Assert.Single(driver.Starts);
@@ -258,11 +258,11 @@ public sealed class CompactionTests
         var driver = Held();
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
-        driver.Current.Report(new Report.Thought("old", 370));
+        driver.Current.Thought("old", 370);
         await Queue(rig, id, driver, "second");
-        driver.Current.Report(new Report.Thought("recent"));
+        driver.Current.Thought("recent");
         await Queue(rig, id, driver, "third");
-        driver.Current.Report(new Report.TurnEnded("yielded"));
+        driver.Current.End("yielded");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await using var again = await rig.Restart();
 
@@ -279,7 +279,7 @@ public sealed class CompactionTests
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
         var old = new string('a', 1250);
-        driver.Current.Report(new Report.Text(old));
+        driver.Current.Text(old);
         driver.Current.Report(new Report.ActProposed(new(1, 1, "lost"), ActClass.Other, null, "inspect"));
         await Queue(rig, id, driver, "second");
         await Queue(rig, id, driver, "third");
@@ -290,9 +290,9 @@ public sealed class CompactionTests
         Assert.Equal(driver.Starts.First().Cast, start.Cast);
         Assert.Empty(start.Doors);
         Assert.Equal($"[text]\n{old}", start.Plain);
-        driver.Current.Report(driver.Ran with { Model = "actual" });
-        driver.Current.Report(new Report.Text("recap"));
-        driver.Current.Report(new Report.TurnEnded("yielded"));
+        driver.Current.Report(driver.Ran with { Turn = 4, Model = "actual" });
+        driver.Current.Text("recap");
+        driver.Current.End("yielded");
         var resumed = await Next(rig, id, (await rig.Until(m => m.Seq > summary.Seq && Rig.Written(TurnEnded, id)(m)))[^1].Seq);
 
         var next = driver.Starts.Last();
@@ -305,7 +305,7 @@ public sealed class CompactionTests
         Assert.Equal("actual", Rig.Body(end)["ran"]!["model"]!.GetValue<string>());
         Assert.Equal("actual", (await View(rig, id))["compactions"]![0]!["ran"]!["model"]!.GetValue<string>());
 
-        driver.Current.Report(new Report.Fill(450, 32_000));
+        driver.Current.Fill(450, 32_000);
         await Queue(rig, id, driver, "fifth");
         Assert.Equal("[message]\nsecond", driver.Starts.Last().Plain);
     }
@@ -412,10 +412,10 @@ public sealed class CompactionTests
     static async Task<(string Id, long Ran)> StartSummary(Rig rig, Scripted driver)
     {
         var id = await Begin(rig);
-        driver.Current.Report(new Report.Text("old"));
+        driver.Current.Text("old");
         await Queue(rig, id, driver, "second");
         await Queue(rig, id, driver, "third");
-        driver.Current.Report(new Report.Fill(450, 32_000));
+        driver.Current.Fill(450, 32_000);
         var summary = (await Queue(rig, id, driver, "waiting"))[^1];
         Assert.Equal(Entry.Summarise, driver.Turns.Last().Input.Kind);
         return (id, summary.Seq);
@@ -427,13 +427,13 @@ public sealed class CompactionTests
         var driver = Held();
         await using var rig = await Rig.Open(Budget with { CompactionCast = new("second"), Retain = 1 }, driver);
         var id = await Begin(rig);
-        driver.Current.Report(new Report.Text("old", 380));
+        driver.Current.Text("old", 380);
         await Queue(rig, id, driver, "second");
         await rig.DropConfiguration();
         await rig.Window.DeclareAndJoinAsync("held", [ConfigurationService.Explain, ConfigurationService.Release], 1, Rig.QueueLease);
-        driver.Current.Report(new Report.Fill(450, 32_000));
+        driver.Current.Fill(450, 32_000);
         await rig.Call(Say, id, "waiting");
-        driver.Current.Report(new Report.TurnEnded("yielded"));
+        driver.Current.End("yielded");
         var explain = await rig.Asked(kind: ConfigurationService.Explain);
 
         Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
@@ -454,11 +454,11 @@ public sealed class CompactionTests
         var budget = Budget with { CompactionCast = new("recap"), Retain = 1 };
         await using var rig = await Rig.Open(budget, driver, recap);
         var id = await Begin(rig);
-        driver.Current.Report(new Report.Text("old", 380));
+        driver.Current.Text("old", 380);
         await Queue(rig, id, driver, "second");
         var input = new string('z', 100);
         var say = await rig.Call(Say, id, input);
-        driver.Current.Report(new Report.TurnEnded("yielded"));
+        driver.Current.End("yielded");
         await opening.Task.WaitAsync(Patience.Token);
         await rig.Advance(budget.SummaryTimeout);
         await Next(rig, id, say.Reply!.Seq);
@@ -475,13 +475,13 @@ public sealed class CompactionTests
         var driver = Held();
         await using var first = await Rig.Open(Budget, driver);
         var id = await Begin(first);
-        driver.Current.Report(new Report.Text("old", 380));
-        if (trimFirst) driver.Current.Report(new Report.Thought("idea"));
+        driver.Current.Text("old", 380);
+        if (trimFirst) driver.Current.Thought("idea");
         await Queue(first, id, driver, "second");
         await Queue(first, id, driver, "third");
         var input = new string('z', length);
         await Queue(first, id, driver, input);
-        driver.Current.Report(new Report.Text("unfinished"));
+        driver.Current.Text("unfinished");
         await first.Until(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["text"]!.GetValue<string>() == "unfinished");
 
         var fresh = new Scripted(Rig.Provider, handsBack: false);
@@ -500,12 +500,12 @@ public sealed class CompactionTests
         var budget = Budget with { Reserve = 15_500, CompactionCast = new("recap", "model-asked") };
         await using var rig = await Rig.Open(budget, driver, recap);
         var id = await Begin(rig);
-        driver.Current.Report(new Report.Text("old", 300));
-        driver.Current.Report(new Report.Text("later", 250));
+        driver.Current.Text("old", 300);
+        driver.Current.Text("later", 250);
         await Queue(rig, id, driver, "second");
         await Queue(rig, id, driver, "third");
-        driver.Current.Report(new Report.Fill(15_000, 32_000));
-        driver.Current.Report(new Report.TurnEnded("yielded"));
+        driver.Current.Fill(15_000, 32_000);
+        driver.Current.End("yielded");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
 
         Assert.Equal("old", Assert.Single(Assert.Single(recap.Starts).Window).Text);
@@ -528,7 +528,7 @@ public sealed class CompactionTests
             """;
         await using var rig = await Rig.Open(settings, Budget, driver, recap);
         var id = await Begin(rig);
-        driver.Current.Report(new Report.Text("old", 240));
+        driver.Current.Text("old", 240);
         await Queue(rig, id, driver, "second");
         var input = new string('y', overflow ? 1200 : 300);
         var summary = (await Queue(rig, id, driver, input))[^1];
@@ -536,11 +536,11 @@ public sealed class CompactionTests
         if (failure == "interrupted") Assert.Equal(CarriedOut, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
         else if (failure == "limited")
         {
-            recap.Current.Report(new Report.TurnEnded("limited"));
+            recap.Current.End("limited");
             var trimmed = (await rig.Until(Rig.Written(Trimmed, id)))[^1];
             Assert.DoesNotContain(rig.Store.Commits.Single(c => c.Messages.Contains(trimmed)).Messages, m => m.Message.Kind == Waiting);
         }
-        else if (overflow) recap.Current.Report(new Report.TurnEnded("providerFailed", Scripted.Fell));
+        else if (overflow) recap.Current.End("providerFailed", Scripted.Fell);
         else await rig.Advance(Budget.SummaryTimeout);
         var read = await Next(rig, id, summary.Seq);
         if (overflow)

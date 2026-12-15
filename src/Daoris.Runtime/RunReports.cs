@@ -4,7 +4,7 @@ namespace Daoris.Runtime;
 /// The machine settles acts and gives entries their next numbers.</summary>
 static class RunReports
 {
-    public static Input Read(Session s, Life.FromRun sent, int retries, DateTimeOffset now)
+    public static Input? Read(Session s, Life.FromRun sent, int retries, DateTimeOffset now)
     {
         var opening = sent.From.Opened;
         if (!s.Resident && opening.Summary is { } pressure && sent.What is not Report.Ready)
@@ -14,6 +14,13 @@ static class RunReports
             return new Input.NoSummary(pressure, opening.Cast, closed.Reason, closed);
         }
         var run = opening.Run;
+        // Before Ready the machine must still see an out-of-order first report.
+        if (s.Resident && sent.What switch
+        {
+            Report.ForTurn t => !s.Turning || t.Turn != s.Turn,
+            Report.ForAct a => !s.Turning || (a.Act.Run, a.Act.Turn) != (run, s.Turn),
+            _ => false,
+        }) return null;
         return new Input.FromRun(run, sent.What switch
         {
             Exception error => new Input.Failed(error.Message),
@@ -21,13 +28,13 @@ static class RunReports
             Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
             Report.RunEnded end => new Input.Died(Closed(opening, end), retries, sent.From.Closing),
             Report.Text or Report.Thought or Report.ActDone => sent.What,
-            Report.Ran ran => new SessionFact.TurnRan(s.Id, run, s.Turn, ran),
+            Report.Ran ran => new SessionFact.TurnRan(s.Id, run, ran.Turn, ran),
             Report.Partial part => new SessionFact.Streamed(s.Id, part.Part),
             Report.SayTaken taken => new SessionFact.Taken(s.Id, taken.Entry),
             Report.SayNotTaken missed => new SessionFact.Deferred(s.Id, missed.Entry),
             Report.ActProposed act => new SessionFact.ActIntended(s.Id, act.Act, act.Class, act.Door, act.Input,
                 sent.From.Card.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen),
-            Report.Usage usage => new SessionFact.Used(s.Id, run, s.Turn, usage),
+            Report.Usage usage => new SessionFact.Used(s.Id, run, usage.Turn, usage),
             Report.Quota quota => new SessionFact.AccountUsed(s.Id, run, opening.Cast.Account, quota),
             Report.Fill fill => new SessionFact.Filled(s.Id, run, fill),
             Report.ProviderCompacted => new SessionFact.Compacted(s.Id, run, s.Turn),

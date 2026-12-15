@@ -88,7 +88,7 @@ public sealed class HelperTests
         var (id, _) = await rig.Start("build");
         var helper = await Spawn(rig, id, parent, Rig.Provider);
         await rig.Ran(helper, 1);
-        parent.Current.Report(new Report.TurnEnded("limited"));
+        parent.Current.End("limited");
         var decision = (await rig.Until(m => m.Message.Subject == helper && m.Message.Kind is Moved or Waiting or Closed))[^1];
         Assert.Equal(Moved, decision.Message.Kind);
         await rig.Ran(helper, 2);
@@ -158,7 +158,7 @@ public sealed class HelperTests
         await rig.Window.DeclareAndJoinAsync("gate.watch", [Kinds.Ask], fromStart: false);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
-        parent.Current.Report(new Report.Text("only in the parent"));
+        parent.Current.Text("only in the parent");
         var helper = await Spawn(rig, id, parent);
         var ask = await rig.Asked();
         var opened = (await rig.Until(Rig.Written(Opened, id)))[^1];
@@ -207,13 +207,13 @@ public sealed class HelperTests
         Finish(child, 2);
         Assert.Equal(WorkAnswer, (await work).Reply?.Message.Kind);
         await rig.Until(Rig.Written(ActOutcome, id));
-        parent.Current.Report(new Report.TurnEnded("yielded"));
+        parent.Current.End("yielded");
         await rig.Ran(id, 3);
         Assert.Equal(["build", "more", $"Helper {helper}\nreviewed"], parent.Turns.Select(t => t.Input.Text));
-        parent.Current.Report(new Report.TurnEnded("yielded"));
+        parent.Current.End("yielded");
         await rig.Ran(id, 4);
         Assert.Equal("role", parent.Turns.Last().Input.Text);
-        parent.Current.Report(new Report.TurnEnded("yielded"));
+        parent.Current.End("yielded");
         Assert.Equal(WorkAnswer, (await role).Reply?.Message.Kind);
     }
 
@@ -266,7 +266,7 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, helper) = await StartHelper(rig);
         var door = await rig.Build(child, helper);
-        child.Current.Report(new Report.TurnEnded("yielded"));
+        child.Current.End("yielded");
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
         await rig.FinishBuildAndDrop(door);
 
@@ -503,7 +503,7 @@ public sealed class HelperTests
         await using var again = await rig.Restart();
         Assert.Equal(Entry.Continue, Rig.Body(again.Record().Last(Rig.Written(Entered, helper)))["entry"]!["kind"]!.GetValue<string>());
         await again.Ran(helper, 3);
-        child.Current.Report(new Report.TurnEnded("yielded"));
+        child.Current.End("yielded");
         await again.Ran(id, 3);
         Assert.Single(again.Record(), Rig.Written(WorkAsk, helper).Invoke);
         Assert.Equal(Entry.Answer, parent.Turns.Last().Input.Kind);
