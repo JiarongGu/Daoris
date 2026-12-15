@@ -34,7 +34,7 @@ There is no diagnostic bypass or second writer.
    The native error dialog uses the page catalogue in the system language to explain
    that the home must be purged. Attach the members in order. The fourth,
    `service=window`, has the same firm allow.
-3. Claim the runtime group's held receipts and start renewing them immediately.
+3. Claim the runtime group's held receipts and start renewing them before driver registration.
    Start Hal on the platform, then configuration. Declare and join `window.asks` on
    `config.ask@1` and start taking and renewing cards **before replay**.
    Recovery can itself cause an ask. Only the window's history watch waits for recovery.

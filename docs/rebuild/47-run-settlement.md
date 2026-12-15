@@ -141,7 +141,8 @@ for a child. A failed refusal cannot give a later verb credit for that stop.
 
 Resending a key during close joins the kernel's original wait. At kernel open,
 [the runtime](../../src/Daoris.Runtime/RuntimeService.cs) resumes and renews its group's
-held requests before Hal, settings or results can spend their lease. The same opening position separates
+held requests before driver registration, Hal, settings or results can spend their lease.
+The same opening position separates
 launches covered by the old Hal from those still needing proof. Replay matches each
 request to the sequence and key saved by the fold. A later state or
 policy change leaves the link intact. It answers the resumed receipt after recovering runs

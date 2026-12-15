@@ -38,7 +38,7 @@ public sealed partial class RuntimeService
     readonly string home;
     ILease results = null!; // Acquired after claiming receipts, before OpenAsync returns.
     readonly Func<long, Handle> attach;
-    readonly IReadOnlyDictionary<string, (IDriver Driver, Card Card)> drivers;
+    readonly Dictionary<string, (IDriver Driver, Card Card)> drivers = [];
     readonly Policy policy;
     readonly TakeLeases leases;
     readonly TimeProvider clock;
@@ -56,14 +56,12 @@ public sealed partial class RuntimeService
         get { lock (gate) return table.Accounts; }
     }
 
-    RuntimeService(RecordWrites writes, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases)
+    RuntimeService(RecordWrites writes, string home, Func<long, Handle> attach, Policy policy, TakeLeases leases)
     {
         this.writes = writes;
         handle = writes.Handle;
         this.home = home;
         this.attach = attach;
-        this.drivers = drivers.Select(d => (Driver: d, Card: d.Describe())).ToDictionary(p => p.Card.Provider);
         this.policy = policy;
         this.leases = leases;
         clock = writes.Clock;
@@ -94,9 +92,14 @@ public sealed partial class RuntimeService
         home = home.TrimEnd('/');
         var folder = $"{home}/{Results}";
         var writes = new RecordWrites(handle, clock, leases.Runtime, policy.Backoff);
-        var service = new RuntimeService(writes, home, attach, drivers, policy, leases);
+        var service = new RuntimeService(writes, home, attach, policy, leases);
         var (boot, held) = handle.AtOpen(new(Requests));
         var verbs = await Task.WhenAll(held.Select(r => service.ResumeAsync(handle, Requests, new(r.Seq, Requests)))).ConfigureAwait(false);
+        foreach (var driver in drivers)
+        {
+            var card = driver.Describe();
+            service.drivers.Add(card.Provider, (driver, card));
+        }
         if (startServices is not null) await startServices().ConfigureAwait(false);
         var hal = new HalClient(handle);
         var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, write: true)).ConfigureAwait(false);

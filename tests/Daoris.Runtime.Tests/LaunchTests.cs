@@ -20,7 +20,12 @@ public sealed class LaunchTests
         public List<IMachine> Machines { get; } = [];
         public Task? BeforeReady { get; set; }
         public bool Registered { get; set; }
-        public Card Describe() => Registered ? throw new InvalidOperationException("driver busy") : script.Describe();
+        public Action? Registering { get; set; }
+        public Card Describe()
+        {
+            Registering?.Invoke();
+            return Registered ? throw new InvalidOperationException("driver busy") : script.Describe();
+        }
 
         public async Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct)
         {
@@ -508,7 +513,11 @@ public sealed class LaunchTests
         Assert.Null(rig.Store.Ending(sent.Seq));
         Assert.Equal(1, rig.Processes.Alive);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is HalProtocol.EndGroup or RunClosed);
+        bool claimed = false, protectedAtRegistration = false;
+        rig.Store.Taken = take => { if (take.Seq == sent.Seq) claimed = true; };
+        driver.Registering = () => protectedAtRegistration = claimed;
         await using var again = await rig.Restart(quit: true);
+        Assert.True(protectedAtRegistration);
         Assert.Equal(0, rig.Processes.Alive);
         Assert.Equal(CarriedOut, again.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
     }
