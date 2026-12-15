@@ -174,7 +174,7 @@ public sealed class WaitTests
     [InlineData(null, false)]
     [InlineData("large", true)]
     [InlineData("large", false)]
-    public async Task A_late_fold_preserves_each_turns_usage_and_the_latest_quota_and_limit_or_clear(string? family, bool clearLast)
+    public async Task A_late_fold_preserves_the_latest_limit_or_clear(string? family, bool clearLast)
     {
         await using var rig = await Rig.Open();
         var service = rig.Service;
@@ -184,11 +184,6 @@ public sealed class WaitTests
             service.Fold(new SessionFact.Requested(id, "builder", new(), "build", null), ++seq);
             service.Fold(new SessionFact.RunOpened(id, 1, new("p", "m"), null, Opening.Cold, Seeding.Native, [], 100, 0), ++seq);
         }
-        service.Fold(new SessionFact.AccountUsed("hit", 1, null, new("new")), 9);
-        service.Fold(new SessionFact.Used("hit", 1, 1, new(5, 2)), 8);
-        service.Fold(new SessionFact.Used("clear", 1, 1, new(4, 1)), 7);
-        service.Fold(new SessionFact.Used("hit", 1, 1, new(1, 0)), 6);
-        service.Fold(new SessionFact.AccountUsed("clear", 1, null, new("old")), 5);
         service.Fold(new SessionFact.Limited("hit", 1, null, null, family), 10);
         var hit = new SessionFact.TurnEnded("hit", 1, 1, null, "limited") { LimitedAt = rig.Clock.Now };
         var clear = new SessionFact.TurnEnded("clear", 1, 1, new("p", null, "m", null), "yielded");
@@ -196,29 +191,6 @@ public sealed class WaitTests
         service.Fold(clearLast ? hit : clear, 11);
         var account = service.Accounts[("p", null)];
         Assert.Equal(clearLast, account.For("m") is null);
-        Assert.Equal(("new", new Report.Usage(9, 3)), (account.Quota?.Status, account.Totals));
-    }
-
-    [Fact]
-    public async Task Concurrent_quota_reports_follow_record_order()
-    {
-        await using var rig = await Rig.Open(Accounts, drivers: builder);
-        var runs = new Dictionary<string, IRunSink>();
-        for (var i = 0; i < 4; i++)
-        {
-            var (id, _) = await rig.Start("build");
-            await rig.Ran(id, 1);
-            runs.Add(id, builder.Current);
-        }
-        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        for (var round = 0; round < 12 && !bound.IsCancellationRequested; round++)
-        {
-            foreach (var (id, run) in runs) run.Report(new Report.Quota(id));
-            // Each life answers its verb after folding its preceding report.
-            await Task.WhenAll(runs.Keys.Select(id => rig.Call(Say, id, "next")));
-            var last = rig.Store.Commits.SelectMany(c => c.Messages).Last(m => m.Message.Kind == AccountUsed);
-            Assert.Equal(last.Message.Subject, rig.Service.Accounts[(Rig.Provider, "day")].Quota!.Status);
-        }
     }
 
     [Theory]
@@ -246,31 +218,25 @@ public sealed class WaitTests
     [InlineData("large", "asked", true)]
     [InlineData("large", null, false)]
     [InlineData(null, "asked", false)]
-    public async Task Usage_replays_turn_totals_and_a_normal_end_clears_only_matching_limits(string? family, string? model, bool stillLimited)
+    public async Task A_normal_end_clears_only_matching_limits(string? family, string? model, bool stillLimited)
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
-        builder.Current.Report(new Report.Usage(4, 1));
-        builder.Current.Report(new Report.Usage(12, 3));
         var until = rig.Clock.Now.AddHours(1);
         Limit(builder, until, family);
         await Decision(rig, id, Moved);
         await rig.Ran(id, 2);
-        builder.Current.Report(new Report.Usage(5, 2));
         builder.Current.Report(new Report.TurnEnded("yielded"));
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var (other, _) = await rig.Start("other", new(Rig.Provider, model));
         await rig.Ran(other, 1);
         Assert.Equal("day", builder.Starts.Last().Cast.Account);
-        builder.Current.Report(new Report.Usage(9, 4));
         builder.Current.Report(new Report.TurnEnded("yielded"));
         await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
         await using var again = await rig.Restart();
         var accounts = again.Service.Accounts;
         var day = accounts[(Rig.Provider, "day")];
-        Assert.Equal(new Report.Usage(21, 7), day.Totals);
-        Assert.Equal(new Report.Usage(5, 2), accounts[(Rig.Provider, "spare")].Totals);
         Assert.Null(day.LimitedUntil);
         if (stillLimited) Assert.Equal(until, day.Families["large"].Until);
         else Assert.Empty(day.Families);

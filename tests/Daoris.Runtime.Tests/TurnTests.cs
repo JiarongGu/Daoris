@@ -71,7 +71,7 @@ public sealed class TurnTests
 
         await rig.Call(Say, id, "again");
         await rig.Ran(id, 2);
-        Assert.Equal(new Report.Usage(20, 4), rig.Service.Accounts[(Rig.Provider, null)].Totals);
+        Assert.Empty(rig.Service.Accounts);
         Assert.Single(driver.Starts);
     }
 
@@ -99,7 +99,7 @@ public sealed class TurnTests
         Assert.Equal(1, Fact("context.compacted@1").GetProperty("run").GetInt32());
         Assert.Equal(rig.Clock.Now, Fact("account.limited@1").GetProperty("resets").GetDateTimeOffset());
         Assert.Equal(9, Fact(Used).GetProperty("usage").GetProperty("output").GetInt32());
-        Assert.Null(again.Service.Accounts[(Rig.Provider, null)].LimitedUntil);
+        Assert.Empty(again.Service.Accounts);
         var closed = Fact(RunClosed);
         Assert.Equal((12, "last"), (closed.GetProperty("exit").GetInt32(), closed.GetProperty("lastLines")[0].GetString()));
     }

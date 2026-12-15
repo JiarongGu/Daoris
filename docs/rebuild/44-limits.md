@@ -149,12 +149,9 @@ interrupt its started takes and end its helpers. Keeping it leaves the receipt a
 place, so no live handover or change to `kernel.take.resume` is needed. After a kernel restart
 the new consumer resumes the held take as usual.
 
-The runtime folds its own facts at commit and on replay. Across sessions, `RuntimeService.Accounts`
-joins `turn.usage` to the run's cast by provider and account, including a provider's unnamed home.
-Each reading replaces the previous totals for that turn. A quota report becomes `account.usage@1`
-and supplies the latest reading beside the totals. Sessions submit their writes independently.
-The fold uses commit sequences to order usage per session, quota per account and limits and
-clears per scope. There is no poll.
+Sessions submit their writes independently. `RuntimeService.Accounts` orders limits and clears
+by commit sequence for each scope, including a provider's unnamed home. The driver reports
+turn totals in `turn.usage` and quota readings in `account.usage@1`. Both remain on the bus.
 
 The account's `limitedUntil` is the reset or, when unknown, the next probe. A limited end records
 its time so replay computes the same delay. A named family has its own reset, shared by models
@@ -182,6 +179,6 @@ the driver can read usage.
 - **10a.** Accounts in the cast, prepare with the requested cast and exclusions, a pin, scoped
   `onLimit` and `cast.next`, and proof of the home at launch.
 - **10b.** The limit fold, hold and wait, session policy overrides, recovery and probes.
-- **10c.** Moves to the next account or listed agent and the usage fold.
+- **10c.** Moves to the next account or listed agent and the account limit fold.
 
 Only the rebuild's current record shape is read (D2). Older builds over a purged store are unsupported.

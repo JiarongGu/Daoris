@@ -90,8 +90,6 @@ public sealed record Session(string Id)
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Wait is not null;
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     internal Report.Ran? Ran { get; init; }
-    internal Report.Usage TurnUsage { get; init; } = new(0, 0);
-    internal long UsageSeq { get; init; }
     internal Report.Fill? Live { get; init; }
     internal ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
@@ -119,10 +117,10 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
-        ({ Summarising: true } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Summary = null, TurnUsage = new(0, 0) },
+        ({ Summarising: true } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Summary = null },
         ({ } s, SessionFact.TurnStarted t) => s with
         {
-            Turn = t.Turn, Turning = true, TurnUsage = new(0, 0), EndReason = null, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
+            Turn = t.Turn, Turning = true, EndReason = null, LastText = "", Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
             HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
             TakenQuestion = s.TakenQuestion is { } question && (question.Entry.N == t.Input || s.Continuing || s.Wait is not null
@@ -142,8 +140,7 @@ public sealed record Session(string Id)
             Resume = null, Wait = null, LastLimit = null, Reported = null, Probe = s.ScheduledProbe,
         },
         ({ } s, SessionFact.LimitChanged change) => s with { OnLimit = change.OnLimit, LimitChanged = true },
-        ({ } s, SessionFact.Used used) => s with { TurnUsage = used.Usage, UsageSeq = seq },
-        ({ } s, SessionFact.AccountUsed or SessionFact.Malformed) => s,
+        ({ } s, SessionFact.Used or SessionFact.AccountUsed or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
         ({ } s, SessionFact.ActEnded { Result.Kind: Entry.Answer } o) => s.Enter(o.Result) with { Open = s.Open.Remove(o.Act) },

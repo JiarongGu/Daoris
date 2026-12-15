@@ -53,10 +53,9 @@ public sealed partial class RuntimeService
         if (fact is SessionFact.Requested { Parent: { } parent })
             table = table.SetItem(parent.Session, Session.Fold(table[parent.Session], fact, seq));
         var before = table.GetValueOrDefault(fact.Session);
-        if (fact is SessionFact.Used && seq <= before!.UsageSeq) return;
         if (fact is SessionFact.TurnEnded { Reason: "limited" }) before = BeforeEnd(before!);
         var session = Session.Fold(before, fact, seq);
-        Measure(before, session, fact, seq);
+        if (fact is SessionFact.TurnEnded end) Measure(session, end, seq);
         table = table.SetItem(fact.Session, session);
     }
 

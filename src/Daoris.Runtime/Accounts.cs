@@ -4,8 +4,6 @@ namespace Daoris.Runtime;
 
 public sealed record AccountUsage
 {
-    public Report.Usage Totals { get; init; } = new(0, 0);
-    public Report.Quota? Quota { get; init; }
     public sealed record Reset(DateTimeOffset? Until, DateTimeOffset Next, Limit Last)
     {
         internal SessionFact.Waiting Waiting(string id, SessionFact.Moved? move = null) =>
@@ -15,7 +13,6 @@ public sealed record AccountUsage
     public DateTimeOffset? LimitedUntil => Limit?.Until ?? Limit?.Next;
     public ImmutableDictionary<string, Reset> Families { get; init; } = ImmutableDictionary<string, Reset>.Empty;
     // Sessions can resume out of commit order. A clear keeps its sequence even when no limit has arrived yet.
-    internal long QuotaSeq { get; init; }
     long LimitSeq { get; init; }
     ImmutableDictionary<string, long> FamilySeq { get; init; } = ImmutableDictionary<string, long>.Empty;
     ImmutableDictionary<string, (string? Family, long Seq, long Cleared)> Models { get; init; } =
@@ -73,22 +70,13 @@ public sealed partial class RuntimeService
         return session with { LastLimit = reset?.Last };
     }
 
-    void Measure(Session? before, Session session, SessionFact fact, long seq)
+    void Measure(Session session, SessionFact.TurnEnded end, long seq)
     {
-        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.TurnEnded)) return;
         if (session.Runs.LastOrDefault() is not { } run) return;
-        var key = (run.Provider, fact is SessionFact.TurnEnded ? session.Limit?.Account ?? run.Cast.Account : run.Cast.Account);
+        var key = (run.Provider, session.Limit?.Account ?? run.Cast.Account);
         var account = accounts.GetValueOrDefault(key) ?? new AccountUsage();
-        switch (fact)
+        switch (end)
         {
-            case SessionFact.Used used:
-                var last = before!.TurnUsage;
-                var totals = new Report.Usage(account.Totals.Input + used.Usage.Input - last.Input, account.Totals.Output + used.Usage.Output - last.Output);
-                account = account with { Totals = totals };
-                break;
-            case SessionFact.AccountUsed reading when seq > account.QuotaSeq:
-                account = account with { Quota = reading.Quota, QuotaSeq = seq };
-                break;
             case SessionFact.TurnEnded { Reason: "limited", LimitedAt: { } at }:
                 account = account.Limited(run.Cast.Model, session.Limit!.Wait(at), seq);
                 break;

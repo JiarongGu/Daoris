@@ -76,7 +76,6 @@ public sealed class SessionTests
         }
         await using var again = await rig.Restart();
         var account = again.Service.Accounts[("claude", "day")];
-        Assert.Equal("rejected", account.Quota!.Status);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), account.LimitedUntil);
     }
 
