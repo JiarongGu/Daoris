@@ -177,8 +177,10 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     unless given. Done: `{group, caps}`, the caps as the platform holds them.
   - `group.cap@1`: `group` and the three caps, the whole set replacing the last; an invalid cap (at or below zero, a
     count that is no whole number) is `BadName`. Done: the caps as held.
-  - `group.stop@1` asks every program in the group and in its groups to stop, `group.kill@1` ends them and the group goes
-    on, `group.end@1` ends it and answers once all in it ended: each `group`.
+  - Each names its `group`. `group.stop@1` asks every program in the group and its groups to stop.
+    `group.kill@1` ends them and the group goes on. `group.end@1` answers done and drops the name only after
+    [disposal succeeds](37-platform.md#the-parts). A failure leaves the name for another end and starts
+    refused as `GroupEnded`. An unknown name still answers `NotFound` and confirms no exit.
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the
     environment's PATH, or a path in the system's spelling); `args` (a list of texts), `cwd` (a path, as a file act's),
     `env` (a list of `NAME=value` texts, as a process's environment block, which the service splits at the first `=`),

@@ -327,6 +327,29 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task A_failed_group_end_keeps_its_name_for_another_end_but_refuses_new_starts()
+    {
+        await using var rig = await Rig.Open(around: processes =>
+        {
+            ((FakeProcesses)processes).Register(Stub, (io, killed) =>
+            {
+                killed.Register(() => throw new IOException("kill failed"));
+                return Behaviour.Run(io, killed);
+            });
+            return processes;
+        });
+        var hal = rig.Hal;
+        var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        using var streams = (await hal.StartAsync(Stub, ["print ready; hang"], "/work", NoVariables, rig.Until, group: group)).Value!.Streams!;
+        Assert.Equal("ready", await Line(streams.Output));
+        Assert.Equal(Fault.Other, (await hal.EndGroupAsync(group, rig.Until).WaitAsync(Patience.Token)).Fault);
+        var late = await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: group).WaitAsync(Patience.Token);
+        var retry = await hal.EndGroupAsync(group, rig.Until).WaitAsync(Patience.Token);
+        Assert.Equal((Fault.GroupEnded, null), (late.Fault, retry.Fault));
+        Assert.Equal(Fault.NotFound, (await hal.EndGroupAsync(group, rig.Until)).Fault);
+    }
+
+    [Fact]
     public async Task A_consumer_that_ends_ends_its_trees_and_groups_with_all_in_them_and_anothers_elsewhere_run_on()
     {
         await using var rig = await Rig.Open();

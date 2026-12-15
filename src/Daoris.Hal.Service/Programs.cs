@@ -30,8 +30,8 @@ sealed class Programs(Table table, IProcesses processes)
                 case HalProtocol.KillGroup: Named<IGroup>(m, HalProtocol.AttrNames.Group).Kill(); break;
                 case HalProtocol.EndGroup:
                     var ending = Named<IGroup>(m, HalProtocol.AttrNames.Group);
-                    table.Leave(Text(m, HalProtocol.AttrNames.Group)!);
                     await ending.DisposeAsync().ConfigureAwait(false);
+                    table.Leave(Text(m, HalProtocol.AttrNames.Group)!);
                     break;
                 case HalProtocol.Start: return Start(m, seq, asker);
                 case HalProtocol.StopTree: Named<ITree>(m, HalProtocol.AttrNames.Tree).RequestStop(); break;
