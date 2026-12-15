@@ -52,6 +52,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public string? Refusal { get; private set; }
     public TaskCompletionSource Unsettled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Closing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>An act of its own happened, and is reported done with its output.</summary>
     void Did(IRunSink sink, ActId act)
@@ -191,6 +192,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
         public async ValueTask DisposeAsync()
         {
+            driver.Closing.TrySetResult();
             if (breaks == CloseThrows) throw new InvalidOperationException(Fell);
             using var streams = program?.Streams;
             int? exit = program is null ? 0 : await machine.EndedAsync(program.Tree, Patience.Token);

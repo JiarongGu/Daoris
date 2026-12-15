@@ -26,7 +26,7 @@ the fix the handle had signalled and the count was zero at every answer.
 If Windows drops a grandchild's join notice entirely, the job count alone covers it.
 Zero requires its last thread to have exited. Handle rundown may lag, but none of
 the grandchild's code can still be running.
-One second covers the whole end across all nesting and rejected starts.
+One second on Hal's supplied clock covers the whole end across all nesting and rejected starts.
 At the bound Hal answers failed, never done. This keeps the bounded
 verification in [Orca's teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
 and uses the job Hal already holds in place of a process snapshot or a second kill path.
@@ -40,6 +40,9 @@ run to settle. Claude and Codex both start through `StreamRun` and the run's
 [single spawn path](../entries/orca-index.md#processes-supervision-and-shutdown).
 The life orders registration with close in its inbox. Closing bars further starts,
 including from a retained machine or after an end reported inside the driver's open.
+Sealing a machine cancels an in-flight start even before the driver's token fires.
+Before sending the start, the runtime reserves its exit by consumer and launch name.
+The starter alone receives that tree's exit, even after a detach or a cold reseed.
 
 Before asking Hal to open a fresh group the life commits `run.opening@1` with the
 session, run, attempt and exact launch name. Only then may the driver machine open
@@ -52,14 +55,33 @@ destination, so closing needs no `run.closing` fact.
 asks Hal to end each unmatched launch since the kernel's last `kernel.opened`,
 including a refused warm launch whose end may already have succeeded. Earlier launches
 are covered by the previous Hal's successful drain or death on application restart.
-Recovery then closes the run once as `lost`, even if it never became resident.
-A lost run costs no retry. A failed end keeps the name pending. The runtime retries
-at `Policy.Backoff`. If replay runs out of its service lease it leaves the opening
-for another restart. Older builds over a purged store are unsupported (D2).
+Live settlement dispatches all outstanding ends for the run together. Replay does
+the same across sessions before recovering facts in parent order. Each name stays
+pending until its own successful answer. A failed send, unsuccessful reply or call
+timeout retries that name after `Policy.Backoff`. Each call has a `Policy.Ending` bound.
+One runtime service lease (`TakeLeases.Runtime`) covers the entire replay settlement,
+starting before the first end. Its expiry cancels calls in flight and backoff waits.
+Replay then leaves the unmatched openings for another restart. After success, recovery
+closes each lost run once, even one that never became resident.
+Older builds over a purged store are unsupported (D2).
 
 Until slice 3 the life waits for group proof alongside the existing exit checks.
 An opening cancelled before residency can leave no driver report. The life closes
-that recorded opening after proof and before letting another run take its place.
+that recorded opening after proof, before a replacement or the terminal `session.closed`
+in the same step. A lost runtime returns unstarted role work through reader detach,
+including when the consumer stays for recovery. Only started work retains its renewal.
+
+The required `cause` on `run.closed` records who initiated the end. Only `death`
+charges one retry. Stop, shutdown, planned replacement, cancelled opening, summary
+closure, other runtime requests and recovery loss spend none. Only the typed `lost`
+cause resets the count on recovery. Reason text and exit code remain evidence.
+A cut work turn can need a continuation independently of that count.
+
+Until slice 5, shutdown still records a synthetic close after proof. The driver
+gets `Policy.Ending` to close gracefully before the runtime asks Hal to end the
+groups, including when the driver throws or times out. This follows the order in
+[Orca's process teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
+using Hal's existing groups. An unproved opening remains available to replay.
 
 ## 3. One settlement input
 
@@ -73,14 +95,12 @@ exit” in the window (English and Chinese catalogues before window slice 2). Re
 the group end at `Policy.Backoff`. A late answer wakes the life. Elapsed time neither
 opens the start path nor fails the session.
 
-Charge retries by who asked for the end. Stop, shutdown, planned replacement and
-summary closure spend none. Neither does `lost`. An unexpected end is a death under
+Keep the typed cause through settlement. An unexpected end is a death under
 [note 41's retry policy](41-runtime.md#failures), including a continuation that
 started late and had to be killed with a confirmed exit.
 
 Remove `Machine.Reopenable`, `Step.CheckExit`, `PendingClose`, `Input.CloseFailed`,
-the unconfirmed-opening paths in `StreamRun` and `Streams`, and the fold's inference
-of a retry from run numbers.
+and the unconfirmed-opening paths in `StreamRun` and `Streams`.
 
 ## 4. Answer the stop
 

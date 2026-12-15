@@ -143,8 +143,13 @@ public sealed partial class RuntimeService
                 }), NoWake);
         }
 
-        if (life.Current is { } run && step.Written.Any(f => f is SessionFact.RunClosed))
-            await run.Machine.SettleAsync().ConfigureAwait(false);
+        if (life.Current is { } run && step.Written.OfType<SessionFact.RunClosed>().FirstOrDefault() is { } close)
+        {
+            if (run.Opened.Summary is not null && !close.Summary)
+                step = step with { Written = step.Written.Replace(close, close with { Summary = true }) };
+            if (!s.Resident) await CloseRunAsync(s.Id, life, true).ConfigureAwait(false);
+            else await run.Machine.SettleAsync().ConfigureAwait(false);
+        }
         if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;

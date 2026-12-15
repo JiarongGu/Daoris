@@ -314,7 +314,7 @@ public sealed partial class RuntimeService
             {
                 try
                 {
-                    if (life.Current is { } run) await run.Machine.SettleAsync().ConfigureAwait(false);
+                    await CloseRunAsync(id, life, true).ConfigureAwait(false);
                     await WriteAsync(cleanup).ConfigureAwait(false);
                 }
                 catch (Exception) { } // The record can be gone before the run.
@@ -533,11 +533,6 @@ public sealed partial class RuntimeService
             return;
         }
         life.Detach();
-        // A cancelled opening can have a group but no Ready or RunEnded to close it.
-        var session = Table()[id];
-        if (!session.Launches.IsEmpty && !life.Token.IsCancellationRequested)
-            await WriteAsync(new([new SessionFact.RunClosed(id, run.Opened.Run, "closed by the runtime", RunCause.Cancelled)
-                { Summary = run.Opened.Summary is not null }], [])).ConfigureAwait(false);
     }
 
     async Task EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null)

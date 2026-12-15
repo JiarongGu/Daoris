@@ -118,6 +118,20 @@ public sealed class LaunchTests
     }
 
     [Fact]
+    public async Task An_opening_that_breaks_its_card_closes_after_group_proof_before_session_failure()
+    {
+        using var driver = new Launching(new(Rig.Provider, breaks: Scripted.NotReady));
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await rig.Until(Rig.Written(Closed, id));
+        await rig.Until(Rig.Written(RunClosed, id));
+        var record = rig.Record();
+        var name = record.Single(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject;
+        var close = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        Assert.InRange(close.Seq, Proof(record, name) + 1, record.Single(Rig.Written(Closed, id)).Seq - 1);
+    }
+
+    [Fact]
     public async Task A_refused_opening_fact_prevents_dispatch()
     {
         using var driver = new Launching(new(Rig.Provider));

@@ -153,10 +153,12 @@ attempt even when the next run would wait for a message, reset or resume.
   that dies opening can spend another retry. `Policy` allows two retries by default with two seconds' back-off.
   The timer names the attempt and run. A stop drops an undelivered continuation.
 - **Shutdown.** `RuntimeService.cs` leaves the request group and returns racing requests.
-  It keeps routing Hal exits while lives close their runs and refuse pending verbs. Consumers
-  holding calls, children or work stay attached until kernel stop. Other attempts release.
+  It routes exits to the machines that started the trees while lives close their drivers
+  under `Policy.Ending`, then end the groups and refuse pending verbs. Detaching a reader
+  returns unstarted role work. Only started work keeps its renewal for recovery.
 - **Restart.** `Replay.cs` folds broadcasts through the position at open. For each launch
   still unmatched since the kernel last opened, it asks the same Hal to end the named group.
+  All these ends share [one recovery lease](47-run-settlement.md#2-one-owner-and-one-way-to-start).
   Earlier launches are covered by the previous [Hal's drain or death](38-hal-service.md#6-groups-and-programs).
   `Recovery.cs` closes a lost run once, including one that never reached `Ready`, cuts running
   turns and honours recorded hand-backs. A lost turn can need a continuation without spending a retry. Stopped,
@@ -271,7 +273,7 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | `LimitHit(account?, resets?)` | `account.limited` with the reported or cast account and any known reset |
   | `Malformed(raw)` | `run.malformed` keeps the line whole |
   | `TurnEnded(turn, reason, detail?)` | The end of this turn alone, including a provider failure |
-  | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence even on the last retry |
+  | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence and the runtime's typed cause. Only a death spends a retry |
 
 ## On the bus
 

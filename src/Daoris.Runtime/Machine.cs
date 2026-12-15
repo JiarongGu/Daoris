@@ -54,6 +54,16 @@ public static partial class Machine
         input = decision?.Cause ?? input;
         if (s is null) return Decide(s, held, input, midTurn, attached, budget);
         var step = Plan(s, held, input, midTurn, attached, budget, closing, take, decision);
+        // An opening can lose its driver before Ready. Its close belongs to the step giving
+        // it up, after Hal proof and before any terminal fact, without a driver exit check.
+        if (!s.Resident && !s.Launches.IsEmpty && step.Then.Any(a => a is Do.Close or Do.Release or Do.Leave or Do.Open)
+            && !step.Written.Any(f => f is SessionFact.RunClosed or SessionFact.RunOpened))
+        {
+            var cause = input switch { Input.Shutdown => RunCause.Shutdown, Verb.Stop => RunCause.Stop, _ => RunCause.Cancelled };
+            var end = new SessionFact.RunClosed(s.Id, s.Launches[^1].Fact.Run, "closed by the runtime", cause);
+            var terminal = step.Written.FirstOrDefault(f => f is SessionFact.Closed or SessionFact.Became { State: Stopped });
+            return step with { Written = step.Written.Insert(terminal is null ? step.Written.Length : step.Written.IndexOf(terminal), end) };
+        }
         // A parked or stopped session can still open on a later input.
         if (s.Ended || input is Input.Shutdown || step.Written.OfType<SessionFact.RunClosed>().FirstOrDefault() is not { } closed
             || step.Written.Any(f => f is SessionFact.Closed)) return step;

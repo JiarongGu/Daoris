@@ -415,6 +415,23 @@ public sealed class MachineTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_terminal_step_closes_a_registered_opening_before_the_session(bool handBack)
+    {
+        var opening = Rig.Fold(new Session("s") { State = Starting, Run = 1 }, Intent,
+            new SessionFact.RunOpening("s", 2, 1, "launch"));
+        Input input = handBack
+            ? new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null))
+            : new Input.Failed("open failed");
+        var step = Machine.On(opening, null, input);
+        Assert.Equal(handBack ? Done : Failed, step.After(opening).State);
+        var close = Assert.Single(step.Written.OfType<SessionFact.RunClosed>());
+        Assert.Equal(2, close.Run);
+        Assert.True(step.Written.IndexOf(close) < step.Written.IndexOf(Assert.Single(step.Written.OfType<SessionFact.Closed>())));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData(Entry.Message)]
     [InlineData(Entry.Reset)]
