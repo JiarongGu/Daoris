@@ -83,6 +83,25 @@ public sealed class StreamTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Messages_between_paints_keep_their_individual_versions_and_record_order()
+    {
+        var before = await OpenDuringReplay(new Entered("s", new(2, Entry.Message, "two")));
+        var other = await Send(new Requested("other", "reader", new(), "other", null));
+        var three = await Send(new Entered("s", new(3, Entry.Message, "three")));
+        Assert.Equal(other, await live.Reader.ReadAsync(until));
+        Assert.Equal(three, await live.Reader.ReadAsync(until));
+        var change = views.Paint()!;
+        var client = new WindowRows((_, reply) => reply(before));
+        client.Open(new(before.Place));
+        client.Receive(change);
+        var again = views.Open(new(before.Place));
+        var displayed = client.Rows["place/session/s"].Children.Select(id => client.Rows[id]).ToList();
+        Assert.Equal(["brief", "two", "three"], displayed.Select(r => r.Text));
+        Assert.Equal(again.Rows.Where(r => r.Kind == "entry").Select(r => r.Version), displayed.Select(r => r.Version));
+        Assert.Equal(again.Rows.Single(r => r.Id == "session/other").Version, client.Rows["session/other"].Version);
+    }
+
+    [Fact]
     public async Task A_gap_reopens_the_same_tail_and_early_changes_survive_both_opens()
     {
         var initial = await OpenDuringReplay(new Entered("s", new(2, Entry.Message, "two")), 2);

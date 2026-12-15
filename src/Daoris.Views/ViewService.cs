@@ -16,7 +16,7 @@ public sealed class ViewService
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
     TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    long position, seq;
+    long position, painted, seq;
     DateTimeOffset at;
 
     public ViewService(IStore store)
@@ -74,6 +74,7 @@ public sealed class ViewService
             var rows = Compose(request);
             sent = rows.ToDictionary(r => r.Id);
             shown = request;
+            painted = position;
             if (changed.Task.IsCompleted) changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
             return new(request.Place, ++seq, rows);
         }
@@ -103,15 +104,16 @@ public sealed class ViewService
                     next.Add(row.Id, prior);
                 else
                 {
-                    var update = prior is null ? row with { Version = position } : row;
+                    var update = prior is null && row.Version <= painted ? row with { Version = position } : row;
                     next.Add(row.Id, update);
                     upsert.Add(update);
                 }
             }
             var remove = sent.Keys.Except(next.Keys).Select(id => new Gone(id, position)).ToList();
             sent = next;
+            painted = position;
             changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            return upsert.Count == 0 && remove.Count == 0 ? null : new(++seq, upsert, remove);
+            return upsert.Count == 0 && remove.Count == 0 ? null : new(++seq, [.. upsert.OrderBy(r => r.Version)], remove);
         }
     }
 
