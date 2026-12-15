@@ -194,6 +194,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     [InlineData("send")]
     [InlineData("stop")]
     [InlineData("timer")]
+    [InlineData("reset")]
     public async Task Only_one_wake_wins_the_limit_wait(string first)
     {
         var window = await Interactive();
@@ -207,17 +208,25 @@ public sealed class LifetimeTests : IAsyncLifetime
             await window.Changed.WaitAsync(bound.Token);
         var card = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == row).Limit!;
         Assert.Equal((wait.Until, wait.Next, wait.Probe), (card.Until, card.Next, card.Probe));
-        if (first != "timer") Assert.Null((await Press(window, row, first, new { text = "wake" })).Refusal);
+        if (first is "send" or "stop") Assert.Null((await Press(window, row, first, new { text = "wake" })).Refusal);
         clock.Now = wait.Next;
         if (first == "stop") Assert.NotNull((await Press(window, row, "send", new { text = "late" })).Refusal);
         else
         {
             await Written(TurnRan);
             Assert.Equal(first == "send" ? Runtime.Entry.Message : Runtime.Entry.Reset, driver.Turns.Last().Input.Kind);
+            // At the same clock instant, a Send after the timer owns the
+            // turn must wait for the next one and keep the person's words.
+            if (first == "reset") Assert.Null((await Press(window, row, "send", new { text = "after" })).Refusal);
             driver.Current.End("yielded");
             await Written(TurnEnded);
+            if (first == "reset")
+            {
+                await Written(TurnRan);
+                Assert.Equal((Runtime.Entry.Message, "after"), (driver.Turns.Last().Input.Kind, driver.Turns.Last().Input.Text));
+            }
         }
-        Assert.Equal(first == "stop" ? 1 : 2, driver.Turns.Count);
+        Assert.Equal(first switch { "stop" => 1, "reset" => 3, _ => 2 }, driver.Turns.Count);
     }
 
     [Fact]
@@ -335,8 +344,11 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Equal(original.Seq, answer.Message.Re);
         Assert.False(opening.IsCompleted);
         replay.Set();
-        var retry = await (await opening).CallAsync(stop).WaitAsync(bound.Token);
+        var reopened = await opening;
+        var retry = await reopened.CallAsync(stop).WaitAsync(bound.Token);
         Assert.Equal(answer.Seq, retry.Reply?.Seq);
+        var rejoined = await Press(reopened, $"session/{id}", "stop", key: stop.Key);
+        Assert.Equal((original.Seq, "views.done.stop"), (rejoined.Sequence, rejoined.Outcome?.Key));
     }
 
     [Fact]
