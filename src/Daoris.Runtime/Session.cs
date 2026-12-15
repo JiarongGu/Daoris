@@ -33,6 +33,7 @@ public sealed record Session(string Id)
     internal IEnumerable<string> Withdrawals => Questions.Values.Select(q => q.Key).OfType<string>().Concat(RefusedKeys);
     public string Role { get; init; } = "";
     public Place Place { get; init; } = new();
+    public string Folder { get; private init; } = "";
     public Cast? Asked { get; init; }
     public LimitState Limits { get; init; } = new();
     public SessionState State { get; init; }
@@ -104,7 +105,8 @@ public sealed record Session(string Id)
     {
         (null, SessionFact.Requested r) => new Session(r.Session)
         {
-            Role = r.Role, Place = r.Place, Asked = r.Asked, PendingBrief = r.Brief, Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit),
+            Role = r.Role, Place = r.Place, Folder = r.Folder, Asked = r.Asked, PendingBrief = r.Brief,
+            Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit),
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.Entries.Count + 1, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),

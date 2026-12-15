@@ -47,9 +47,12 @@ It shares account history and applies a helper's start to its parent too. `Sessi
 `Session.cs` builds each session.
 Only `session.state` changes its state. `Resident` separately says whether it holds a run.
 
-1. **Request.** `session.start@1` takes a role, place and brief, optionally a whole cast and
-   `onLimit`. The start request's sequence is the session id. The starter can later read the
-   result by that id.
+1. **Request.** `session.start@1` takes the brief as its body and the role, logical place
+   and chosen `folder` as attributes, optionally a whole cast and `onLimit`. A missing or
+   blank folder gets a refusal. The start request's sequence is the session id. The starter
+   can later read the result by that id. `session.requested` records the folder separately
+   from the place that selects configuration. On each opening, including after replay,
+   `folderOf(session.Place, session.Folder)` gives the driver its working folder.
 2. **Prepare.** `Preparation.cs` obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `session.opened` identifies the attempt,
    role, place, consumer, requested cast and whether it serves queues. When configuration
@@ -143,7 +146,8 @@ and a path or write error. Live door calls receive the whole result.
 
 `Helper.cs` accepts `helper.start` with a brief and optional cast. The caller gets the child id.
 The parent opens the child under its own consumer, so the gate sees the entire chain. The child
-inherits place, harness and doors, serves no role queues and can take direct work. It starts
+inherits place, folder, harness and doors, serves no role queues and can take direct work. Its
+own `session.requested` keeps the inherited folder across moves and restarts. It starts
 with its own instructions and brief. [Note 44](44-limits.md#which-account-runs) covers its account.
 
 `Completion.cs` lets a helper yield its last completed text when no work, offer, question,

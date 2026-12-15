@@ -23,7 +23,7 @@ public sealed class SnapshotTests
         var act = new ActId(1, 1, "same");
         var ask = new Cast("provider", "requested", "low");
         SessionFact[] facts = [
-            new Requested("a", "builder", new(), "保留 {brief}", ask),
+            new Requested("a", "builder", new(), "work", "保留 {brief}", ask),
             new Opened("a", 1, "builder", new(), ask, 7),
             new Entered("a", new(1, Entry.Brief, "保留 {brief}")),
             new RunOpening("a", 1, 1, "first"), new RunWaiting("a", 1), new RunOpening("a", 1, 1, "retry"),
@@ -39,7 +39,7 @@ public sealed class SnapshotTests
             new Trimmed("a", 1, 1, "thoughts", new(90, 0, 80, null), [new(3, 3)]),
             new Trimmed("a", 1, 1, "heads", new(90, 0, 80, null), [new(2, 2, 5)], Head: 3),
             new Deferred("a", 5), // Exercise a pending number with no transcript row.
-            new Requested("b", "reviewer", new(), "review", null),
+            new Requested("b", "reviewer", new(), "other", "review", null),
         ];
         foreach (var fact in facts) await runtime.SendAdmittedAsync(fact.ToMessage()).WaitAsync(Patience.Token);
         Assert.Throws<InvalidOperationException>(() => views.Open(new("home")));

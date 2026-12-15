@@ -189,7 +189,7 @@ public sealed class MachineTests
             Open = new[] { words.Contains("other-door") ? Intent with { Door = "build" } : Intent, Own }
                 .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
-        if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "build it", null));
+        if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "work", "build it", null));
         if (words.Contains("streaming")) session = Session.Fold(session, new SessionFact.Streamed("s", "draft"));
         if (words.Contains("child"))
             session = session! with { Open = session.Open.Add(Intent.Act, new(6, Intent with { Door = Session.HelperStart }, "child")) };

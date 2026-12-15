@@ -186,7 +186,7 @@ public sealed class CompactionTests
             new SessionFact.TurnStarted("s", 1, 1, 1),
             new SessionFact.ActIntended("s", act, ActClass.Door, door, ask, Catch.Decided),
             door == Session.Ask ? new SessionFact.ActEnded("s", act, ActEnd.Done, new(2, Entry.ActResult, "9"), 9)
-                : new SessionFact.Requested("child", "builder", new(), "review", null, new("s", act)),
+                : new SessionFact.Requested("child", "builder", new(), "work", "review", null, new("s", act)),
             new SessionFact.Entered("s", new(3, Entry.Said, "old")),
             new SessionFact.TurnEnded("s", 1, 1, Ran, "yielded"),
             new SessionFact.Entered("s", new(4, Entry.Message, "next")),

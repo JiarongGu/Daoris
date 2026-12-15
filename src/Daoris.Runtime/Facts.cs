@@ -23,8 +23,8 @@ public sealed record AttemptHashes(string ProfileHash, string GivenHash);
 public abstract record SessionFact(string Session)
 {
     /// <summary>What the start asked, committed with its answer so the first prepare can be made after a restart.</summary>
-    public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked, Parent? Parent = null,
-        ImmutableArray<LimitStep>? OnLimit = null) : SessionFact(Session);
+    public sealed record Requested(string Session, string Role, Place Place, [property: JsonRequired] string Folder,
+        string Brief, Cast? Asked, Parent? Parent = null, ImmutableArray<LimitStep>? OnLimit = null) : SessionFact(Session);
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session)
     {

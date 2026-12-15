@@ -172,7 +172,7 @@ sealed class Rig : IAsyncDisposable
             return agent;
         }
         Service = await RuntimeService.OpenAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock,
-            place => $"/work/{place.Workspace}");
+            (_, folder) => $"/work/{folder}");
         running = Service.RunAsync(stopping.Token);
     }
 
@@ -195,9 +195,9 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The window starts a session of a builder in a workspace, with the brief and the cast where one is given, and in a repository and a room both
     /// where asked, a place configuration refuses: the session's id, and the answer as the record holds it.</summary>
-    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null, bool both = false, string role = "builder")
+    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null, bool both = false, string role = "builder", string folder = "w")
     {
-        var answer = await Window.CallAsync(Starting(brief, cast, both, role)).WaitAsync(Patience.Token);
+        var answer = await Window.CallAsync(Starting(brief, cast, both, role, folder)).WaitAsync(Patience.Token);
         var reply = answer.Reply ?? throw new XunitException($"the start was answered {answer.Word}: {answer.Reason}");
         return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
     }
@@ -217,9 +217,9 @@ sealed class Rig : IAsyncDisposable
         Clock.Now += Backoff;
     }
 
-    public Message Starting(string brief, Cast? cast = null, bool both = false, string role = "builder")
+    public Message Starting(string brief, Cast? cast = null, bool both = false, string role = "builder", string folder = "w")
     {
-        var attrs = Attrs.None.With("role", role).With("workspace", "w");
+        var attrs = Attrs.None.With("role", role).With("workspace", "w").With("folder", folder);
         if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (cast?.Model is { } model) attrs = attrs.With("model", model);
         if (both) attrs = attrs.With("repository", "r").With("room", "m");

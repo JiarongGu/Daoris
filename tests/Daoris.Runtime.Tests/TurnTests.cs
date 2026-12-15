@@ -236,11 +236,15 @@ public sealed class TurnTests
         Assert.Equal(cast, Rig.Body(again.Record().Single(Rig.Written(Opened, id)))["asked"].Deserialize<Cast>(JsonSerializerOptions.Web));
     }
 
-    [Fact]
-    public async Task A_denied_start_refuses_the_request_and_keeps_serving()
+    [Theory]
+    [InlineData(Requested)]
+    [InlineData(null)]
+    public async Task A_denied_or_folderless_start_refuses_the_request_and_keeps_serving(string? deny)
     {
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = Requested }, Rig.Machine(), null, []);
-        var start = await rig.Window.CallAsync(rig.Starting("build")).WaitAsync(Patience.Token);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = deny }, Rig.Machine(), null, []);
+        var request = rig.Starting("build");
+        if (deny is null) request = request with { Attrs = Attrs.None.With("role", "builder") };
+        var start = await rig.Window.CallAsync(request).WaitAsync(Patience.Token);
         Assert.Equal(Refused, start.Reply?.Message.Kind);
         Assert.Equal(Refused, (await rig.Call(Context, start.Seq.ToString())).Reply?.Message.Kind);
     }

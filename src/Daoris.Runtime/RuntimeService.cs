@@ -29,8 +29,9 @@ public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.Wh
 public sealed partial class RuntimeService
 {
     public const string Requests = "runtime";
-    /// <summary>A start carries the role and the place (`role`, `workspace`, and `repository` or `room`, as configuration's prepare takes them), the cast where
-    /// it asks one (`provider`, `model`, `effort`, `account`; the settings' otherwise) and the brief as its body; it is answered started, `session` the session's id.
+    /// <summary>A start carries the role and the place (`role`, `workspace`, and `repository` or `room`, as configuration's prepare takes them),
+    /// the chosen `folder` and the brief as its body. An optional cast names `provider`, `model`, `effort` and `account`.
+    /// The started reply gives the session's id in `session`.
     /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
     public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
     public const string Context = "session.context@1", ContextShown = "session.window@1";
@@ -75,7 +76,7 @@ public sealed partial class RuntimeService
     readonly string home;
     readonly ILease results;
     readonly Func<long, Handle> attach;
-    readonly Func<Place, string> folderOf;
+    readonly Func<Place, string, string> folderOf;
     readonly IReadOnlyDictionary<string, (IDriver Driver, Card Card)> drivers;
     readonly Policy policy;
     readonly TakeLeases leases;
@@ -95,7 +96,7 @@ public sealed partial class RuntimeService
     }
 
     RuntimeService(RecordWrites writes, string home, ILease results, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases, Func<Place, string> folderOf)
+        TakeLeases leases, Func<Place, string, string> folderOf)
     {
         this.writes = writes;
         handle = writes.Handle;
@@ -112,12 +113,13 @@ public sealed partial class RuntimeService
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its write lease on
     /// <see cref="Results"/>, its fold and its taking group, taking as many requests at once as come. <paramref name="attach"/> is the wiring's, which hands it a
-    /// session's consumer by its id. The wiring resolves the place's working folder with <paramref name="folderOf"/>.
+    /// session's consumer by its id. On every opening <paramref name="folderOf"/> takes the logical place and the
+    /// recorded folder and returns the driver's working folder.
     /// Each driver serves the provider its card names. <paramref name="leases"/> gives the runtime group's lease (also the service request bound),
     /// configuration's queue lease and the kernel's direct lease. <paramref name="clock"/> is the kernel's. A lease Hal does not
     /// give is refused.</summary>
     public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases, TimeProvider clock, Func<Place, string> folderOf)
+        TakeLeases leases, TimeProvider clock, Func<Place, string, string> folderOf)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
@@ -218,8 +220,14 @@ public sealed partial class RuntimeService
     {
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var m = read.Message.Message;
+        var folder = Text(m, "folder");
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            await AnswerAsync(read, Refusal(m, "a start needs a folder")).ConfigureAwait(false);
+            return;
+        }
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
-        var start = new SessionFact.Requested(id, Text(m, "role")!, place, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit);
+        var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit);
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
@@ -532,7 +540,7 @@ public sealed partial class RuntimeService
         }
         var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
         var plan = RunPlan.Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
-            : RunPlan.Decide(session, card!, given, policy.Reserve, folderOf(session.Place), opening);
+            : RunPlan.Decide(session, card!, given, policy.Reserve, folderOf(session.Place, session.Folder), opening);
         if (plan is RunPlan.Seed { Opened: { Summary: not null, Cast: var cast } }
             && Accounts.GetValueOrDefault((cast.Provider!, cast.Account))?.Limit is { Last.Summary: true } reset && reset.Next > clock.GetUtcNow())
             plan = new RunPlan.Failure("the summary account is limited");

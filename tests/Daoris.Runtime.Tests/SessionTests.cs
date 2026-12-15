@@ -5,7 +5,7 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class SessionTests
 {
-    static readonly Session Running = Rig.Fold(Session.Fold(null, new Requested("s", "builder", new("w"), "build", new("p"))),
+    static readonly Session Running = Rig.Fold(Session.Fold(null, new Requested("s", "builder", new("w"), "work", "build", new("p"))),
         new Opened("s", 1, "builder", new("w"), new("p"), 7),
         new Entered("s", new(1, Entry.Instructions, "")), new Entered("s", new(2, Entry.Brief, "build")),
         new RunOpened("s", 1, new("p", Account: "day"), "m", Opening.Cold, Seeding.Native, [], 100, 0),

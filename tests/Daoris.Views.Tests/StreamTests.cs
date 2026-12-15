@@ -50,7 +50,7 @@ public sealed class StreamTests : IAsyncLifetime
 
     async Task<SnapshotMsg> OpenDuringReplay(SessionFact racing, int tail = 50)
     {
-        await Send(new Requested("s", "builder", new(), "brief", null));
+        await Send(new Requested("s", "builder", new(), "work", "brief", null));
         await Send(new Entered("s", new(1, Entry.Brief, "brief")));
         await runtime.SendAdmittedAsync(new("unwatched@1", "s")).WaitAsync(until);
         var through = store.Load().LastPos;
@@ -164,7 +164,7 @@ public sealed class StreamTests : IAsyncLifetime
         var intent = new ActIntended("s", act, ActClass.Door, Session.HelperStart, "review", Catch.Decided);
         await OpenDuringReplay(intent);
         views.Paint();
-        var start = await Change(new Requested("child", "reviewer", new(), "review", null, new("s", act)));
+        var start = await Change(new Requested("child", "reviewer", new(), "work", "review", null, new("s", act)));
         Assert.Equal(2, start.Upsert.Count(r => r.Kind == "session"));
         Assert.Equal("child", start.Upsert.Single(r => r.Kind == "act").Evidence.Child);
         await Change(new Closed("child", "passed"));
@@ -185,7 +185,7 @@ public sealed class StreamTests : IAsyncLifetime
     public async Task Messages_between_paints_keep_their_individual_versions_and_record_order()
     {
         var before = await OpenDuringReplay(new Entered("s", new(2, Entry.Message, "two")));
-        var other = await Send(new Requested("other", "reader", new(), "other", null));
+        var other = await Send(new Requested("other", "reader", new(), "work", "other", null));
         var three = await Send(new Entered("s", new(3, Entry.Message, "three")));
         Assert.Equal(other, await live.Reader.ReadAsync(until));
         Assert.Equal(three, await live.Reader.ReadAsync(until));

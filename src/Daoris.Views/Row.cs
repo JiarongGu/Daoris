@@ -14,6 +14,7 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
 public sealed record Row(string Id, string Kind, long Version, Words Words, DateTimeOffset Since, DateTimeOffset At, Evidence Evidence)
 {
     public string? Text { get; init; }
+    public string? Folder => Evidence.Request?.Folder;
     public string? Latest { get; init; }
     public string? State { get; init; }
     public Words? Detail { get; init; }

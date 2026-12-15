@@ -716,7 +716,9 @@ public sealed class HelperTests
     public async Task Resuming_a_direct_question_leaves_the_parent_free_to_open_its_helper()
     {
         await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, helper) = await StartHelper(rig);
+        const string folder = "chosen folder";
+        var (id, _) = await rig.Start("build", folder: folder);
+        var helper = await Spawn(rig, id, parent);
         await rig.Ran(helper, 1);
         await rig.Call(Interrupt, helper);
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
@@ -731,6 +733,7 @@ public sealed class HelperTests
         await again.Ran(helper, 3);
         child.Current.End("yielded");
         await again.Ran(id, 3);
+        Assert.All(parent.Starts.Concat(child.Starts), start => Assert.Equal($"/work/{folder}", start.Folder));
         Assert.Single(again.Record(), Rig.Written(WorkAsk, helper).Invoke);
         Assert.Equal(Entry.Answer, parent.Turns.Last().Input.Kind);
     }

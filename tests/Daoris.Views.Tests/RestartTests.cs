@@ -22,7 +22,7 @@ public sealed class RestartTests
         var views = new ViewService(store.Ending);
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(store, settings, null, [driver], watch: views.Watch).WaitAsync(Patience.Token);
-        var (id, _) = await rig.Start("build");
+        var (id, _) = await rig.Start("build", folder: "chosen folder");
         await rig.Ran(id, 1);
         driver.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Session.HelperStart, """{"brief":"review"}"""));
         var child = (await rig.Until(m => m.Message.Kind == Requested && m.Message.Subject != id))[^1].Message.Subject;
@@ -35,7 +35,9 @@ public sealed class RestartTests
         Assert.NotEmpty(choice.Queues);
         var profile = Profile.Resolve([SettingsFile.Read(settings, Scope.Machine)], new(), "builder", choice.Cast, automatic: true);
         var effective = profile with { Queues = profile.Queues.Clear() };
-        var attempt = views.Open(new($"session/{child}")).Rows.Single(r => r.Evidence.Attempt?.Attempt == 2);
+        var rows = views.Open(new($"session/{child}")).Rows;
+        Assert.All(rows.Where(r => r.Kind == "session"), r => Assert.Equal((new Place("w"), "chosen folder"), (r.Evidence.Request!.Place, r.Folder)));
+        var attempt = rows.Single(r => r.Evidence.Attempt?.Attempt == 2);
         Assert.Equal(effective.GivenHash, attempt.Evidence.GivenHash);
     }
 

@@ -119,9 +119,12 @@ pending row and complete through the stream.
 - **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
   Cancellation keeps the draft. **Choose role** previews givens, origins and any refusal with
   `config.explain@1`. A raw folder uses machine settings unless a named scope is selected.
-- **Start** sends `session.start@1` with role, logical place, folder and brief. Omit the cast
-  to inherit it. `session.started` supplies the id before preparation can fail. Record the
-  folder separately in `session.requested` and feed it to `folderOf` for recovery and helpers too.
+- **Start** sends `session.start@1` with the brief as its body. Its attributes carry `role`,
+  the optional logical scopes (`workspace` and either `repository` or `room`) and the chosen
+  `folder`. Omit the cast to inherit it. `session.started` supplies the id before preparation
+  can fail. The session row's `Folder` shows the choice recorded in `session.requested`.
+  Helpers record the same choice. On every opening, including recovery, the runtime gives
+  the logical place and that folder to `folderOf`.
 - **Send, Interrupt, Stop and Resume** use [the runtime's verbs](41-runtime.md#the-persons-verbs).
   Offer them from the machine's own guards. The runtime can still refuse with words. Show the
   person's message as offered, taken or queued. During a [limit wait](44-limits.md#hold-and-wake-once)
@@ -178,7 +181,10 @@ shell and type generation as those units enter the rebuild.
 
 1. Window member, ordered reader and renewable asks against configuration in memory.
 2. Public fold, proving continuity from snapshot to live changes.
-3. Recorded folder and offered verbs.
+3. Recorded folder and offered verbs. The [restart test](../../tests/Daoris.Runtime.Tests/HelperTests.cs)
+   checks the working folders of both a parent and its helper across kernel restart.
+   The request record requires the folder. Purge stores from earlier builds before use.
+   Older builds over a purged store are unsupported.
 4. Host composition and shutdown, then the generated Views contract.
 5. Read-only desktop with Home, list and transcript.
 6. Composer, session controls, permission receipts and limit card. Exercise reset races with
