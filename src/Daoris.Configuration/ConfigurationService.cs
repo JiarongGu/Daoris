@@ -245,11 +245,13 @@ public sealed class ConfigurationService
         var deadline = request.Deadline!.Value;
         using var withdraw = CancellationTokenSource.CreateLinkedTokenSource(ask.Ended);
         var call = handle.CallAsync(request, cancel: withdraw.Token);
-        for (var now = clock.GetUtcNow(); now < deadline; now = clock.GetUtcNow())
+        var now = clock.GetUtcNow();
+        for (var wait = ask.RenewAfter(now); now < deadline; wait = renewal)
         {
-            try { return await call.WaitAsync(deadline - now < renewal ? deadline - now : renewal, clock).ConfigureAwait(false); }
+            try { return await call.WaitAsync(deadline - now < wait ? deadline - now : wait, clock).ConfigureAwait(false); }
             catch (TimeoutException) { }
             await handle.Renew(ask.Receipt).ConfigureAwait(false);
+            now = clock.GetUtcNow();
         }
         await withdraw.CancelAsync().ConfigureAwait(false);
         return await call.ConfigureAwait(false);

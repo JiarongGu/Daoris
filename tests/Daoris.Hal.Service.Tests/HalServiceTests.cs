@@ -167,8 +167,18 @@ public sealed class HalServiceTests
     {
         var held = new Held(new MemoryFiles());
         await using var rig = await Rig.Open(held);
+        var first = rig.Clock.Now + FakeClock.Lease / 2;
+        var taken = rig.Store.Until(c =>
+        {
+            if (!c.Taken.Any(t => t.Group == HalService.Acts)) return false;
+            rig.Clock.Now = first - FakeClock.Retry;
+            return true;
+        });
         var write = rig.Hal.WriteWholeAsync("/a.txt", Content("a"), rig.Until);
+        await taken;
         var writing = await held.Next();
+        try { Assert.Equal(first, rig.Clock.NextDue); }
+        catch { writing.LetGo(); throw; }
         var (entered, go) = (new TaskCompletionSource(), new ManualResetEventSlim());
         _ = rig.Tester.SendAsync(new Message(null!, "held"), new Disposing(() =>
         {
@@ -176,7 +186,7 @@ public sealed class HalServiceTests
             go.Wait(Patience.Token);
         }));   // refused: what it carried is dropped on the kernel's loop once its batch is in, and holds the loop there
         await entered.Task.WaitAsync(Patience.Token);
-        rig.Clock.Now += FakeClock.Lease / 2;   // the first renewal is asked while the loop is held, beside a note, in a batch the record refuses
+        rig.Clock.Now = first;   // the first renewal is asked while the loop is held, beside a note, in a batch the record refuses
         var lost = rig.Turn();
         rig.Store.RefuseNext();
         go.Set();

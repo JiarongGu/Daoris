@@ -1164,6 +1164,70 @@ public sealed class MicrokernelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_committed_take_reaches_its_reader_even_if_the_next_history_slice_fails()
+    {
+        await using var kernel = Open(store);
+        var reader = kernel.Attach(kernel.Members[0]);
+        var request = await reader.SendAdmittedAsync(Act(reader.Consumer));
+        var reading = new TaskCompletionSource<Task<Read?>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.Scanned = (_, _) =>
+        {
+            reading.SetResult(reader.ReadAsync(watches: false));
+            store.RefuseReplay = true;
+        };
+        await History(reader);
+        var read = await reading.Task.Unwrap().WaitAsync(Patience.Token);
+        Assert.NotNull(read);
+        Assert.Equal(request.Seq, read.Message.Seq);
+    }
+
+    [Fact]
+    public async Task Leaving_a_watch_interrupts_a_parked_read_with_history_still_unread()
+    {
+        await using var kernel = Open(store);
+        var reader = kernel.Attach(kernel.Members[0]);
+        var reading = new TaskCompletionSource<Task<Read?>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.Scanned = (after, through) =>
+        {
+            if (after != 0) return;
+            reading.SetResult(reader.ReadThroughAsync("history", through));
+            _ = reader.SendAdmittedAsync(Verb(Kinds.GroupLeave, new { group = "history", consumer = reader.Consumer }));
+        };
+        await History(reader);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => reading.Task.Unwrap().WaitAsync(Patience.Token));
+    }
+
+    static async Task<(Sent[] Rows, long Through)> History(Handle reader)
+    {
+        using var unit = reader.BeginUnit();
+        for (var i = 0; i < 257; i++) unit.Send(Broadcast("fact@1"));
+        var rows = await unit.CommitAsync().WaitAsync(Patience.Token);
+        return (rows, await reader.DeclareAndJoinAsync("history", ["fact@1"], fromStart: true).WaitAsync(Patience.Token));
+    }
+
+    [Fact]
+    public async Task A_broadcast_committed_between_slices_follows_every_history_row_once_in_order()
+    {
+        await using var kernel = Open(store);
+        var reader = kernel.Attach(kernel.Members[0]);
+        Task<Sent>? live = null;
+        long? between = null;
+        store.Scanned = (after, _) =>
+        {
+            if (after == 0) live = reader.SendAdmittedAsync(Broadcast("fact@1"));
+            else between = store.Last!.Messages.Single().Seq;
+        };
+        var (rows, through) = await History(reader);
+        var seen = new List<long>();
+        var bound = Patience.Token;
+        while (await reader.ReadThroughAsync("history", through).WaitAsync(bound) is { } row) seen.Add(row.Message.Seq);
+        Assert.Equal(rows.Select(r => r.Seq), seen);
+        Assert.Equal((await live!.WaitAsync(bound)).Seq, between);
+        Assert.Equal(between, (await Next(reader)).Message.Seq);
+        await Nothing(reader, reader);
+    }
+
+    [Fact]
     public async Task A_fold_stops_at_the_declaration_across_gaps_without_reloading_the_kernel()
     {
         await using var kernel = Open(store);
@@ -1480,8 +1544,13 @@ public sealed class MicrokernelTests : IDisposable
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public Sent? Find(string key) => Found ?? inner.Find(key);
         public Answer? Ending(long seq) => inner.Ending(seq);
-        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through) =>
-            RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(after, through);
+        public Action<long, long>? Scanned { get; set; }
+        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
+        {
+            var rows = RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(after, through);
+            Scanned?.Invoke(after, through);
+            return rows;
+        }
         public void Commit(Changes changes)
         {
             if (Refuse)

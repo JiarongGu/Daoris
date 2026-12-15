@@ -33,7 +33,7 @@ sealed class Waits
         caller.Finish(new Answer(seq, null, Kinds.Ended, null, null));
     }
 
-    /// <summary>Register a committed take's token before the batch can fire it, even while its reader awaits replay.</summary>
+    /// <summary>Register a committed take's token before the batch can fire it.</summary>
     public CancellationToken Took(Handle handle, Take take)
     {
         if (!take.Request) return CancellationToken.None;

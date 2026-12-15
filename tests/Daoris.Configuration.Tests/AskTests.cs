@@ -85,6 +85,25 @@ public sealed class AskTests
     // Cross the window lease before configuration's first renewal. Only the window waits at these half leases.
     static readonly TimeSpan WindowLease = FakeClock.Lease / 4;
 
+    [Theory]
+    [InlineData(Asks)]
+    [InlineData(WindowAsks.Group)]
+    public async Task The_first_renewal_counts_time_spent_committing_the_take(string group)
+    {
+        var lease = group == Asks ? FakeClock.Lease : WindowLease;
+        await using var rig = await Running(lease: lease);
+        await using var agent = await Session(rig);
+        var half = rig.Clock.Now + lease / 2;
+        var committing = rig.Store.Hold(c => c.Taken.Any(t => t.Group == group));
+        await agent.SendAsync(Act);
+        await committing;
+        rig.Clock.Now = half - FakeClock.Retry;
+        rig.Store.Go();
+        await rig.Asked();
+        await rig.Served(Explain, "role=builder");
+        Assert.Equal(half, rig.Clock.NextDue);
+    }
+
     static async Task PastLease(Rig rig, WindowAsk ask)
     {
         var half = WindowLease / 2;

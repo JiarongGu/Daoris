@@ -85,9 +85,9 @@ public sealed class WindowAsks
         using var ended = take.Ended.Register(() => done.TrySetResult());
         try
         {
-            while (!done.Task.IsCompleted)
+            for (var wait = take.RenewAfter(clock.GetUtcNow()); !done.Task.IsCompleted; wait = renewal)
             {
-                try { await done.Task.WaitAsync(renewal, clock).ConfigureAwait(false); }
+                try { await done.Task.WaitAsync(wait, clock).ConfigureAwait(false); }
                 catch (TimeoutException)
                 {
                     if ((await window.Renew(take.Receipt).ConfigureAwait(false)).Verdict != Verdict.Admitted) break;

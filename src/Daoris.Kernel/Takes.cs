@@ -46,13 +46,13 @@ public static partial class Core
     {
         (Reading At, long Pos, Row Row) First(Reading at, bool room) =>
             s.Rows(at).FirstOrDefault(p => !(p.Value.NextAt > now) && (room || p.Value.Attempts > 0)) is { Value: { } row } p ? (at, p.Key, row) : default;
-        var joined = s.Joined.GetValueOrDefault(consumer) ?? [];
         if (replay is { } range)
         {
-            if (!joined.Contains(range.Watch) || !s.Groups[range.Watch].FromStart || s.Replaying.ContainsKey(range.Watch)) return [];
+            if (!s.CanReplay(consumer, range.Watch) || s.Replaying.ContainsKey(range.Watch)) return [];
             var next = First(new(range.Watch), true);
             return next.Row is not null && next.Pos <= range.Through ? [next] : [];
         }
+        var joined = s.Joined.GetValueOrDefault(consumer) ?? [];
         if (watches != false && joined.Overlaps(s.Replaying.Keys)) return [];
         var groups = joined.Select(name => s.Groups[name]).Where(g => watches is null || g.Watches == watches).Select(g => First(new(g.Name),
             g.Watches || s.Takes.Values.Count(t => t.Group == g.Name) + s.Rows(new(g.Name)).Values.Count(r => r.Attempts > 0) < g.Limit));

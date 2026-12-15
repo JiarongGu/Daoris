@@ -337,7 +337,7 @@ public sealed class Microkernel : IAsyncDisposable
                 void Bind(Handle caller, long verb)
                 {
                     if (changes.Resumed.TryGetValue(verb, out var take) && take.Taker == caller.Consumer && !resumed.ContainsKey((caller, verb)))
-                        resumed.Add((caller, verb), Reading(take, waits.Took(caller, take)));
+                        resumed.Add((caller, verb), Reading(take, waits.Took(caller, take), now));
                 }
                 foreach (var (w, o) in stepped)
                     if (w is Work.Do { Caller: { } caller })
@@ -368,13 +368,13 @@ public sealed class Microkernel : IAsyncDisposable
                         d.Done?.TrySetResult(o.Sent);
                     }
                 if (batch is [Work.Commit unit]) unit.Finish();
+                foreach (var (r, take, ended) in reads)
+                    r.Done.TrySetResult(take is { } t ? Reading(t, ended, now) : null);
                 if (state.Replaying.Count > 0)
                 {
                     Replay(state, store);
                     if (state.Replaying.Count > 0 && !queue.Reader.TryPeek(out _)) queue.Writer.TryWrite(new Work.Wake());
                 }
-                foreach (var (r, take, ended) in reads)
-                    r.Done.TrySetResult(take is { } t ? Reading(t, ended) : null);
                 if (retryAt is not null && batch.Any(w => w is Work.Do { Command: Command.Tick, Done: null }))
                 {
                     retryAt = null;
@@ -395,8 +395,8 @@ public sealed class Microkernel : IAsyncDisposable
         }
     }
 
-    Read Reading(Take take, CancellationToken ended) => new(store.Get(take.Seq)!, take.Pos, take.Receipt, take.Attempt,
-        attachments.ForRead(take.Receipt), take.Request, ended, take.Started, take.Group);
+    Read Reading(Take take, CancellationToken ended, DateTimeOffset now) => new(store.Get(take.Seq)!, take.Pos, take.Receipt, take.Attempt,
+        attachments.ForRead(take.Receipt), take.Request, ended, take.Started, take.Group) { RenewAt = now + (take.Until - now) / 2 };
 
     /// <summary>One range per turn, even for a sparse watch. Later broadcasts already have
     /// higher positions in the same reading. Give renewals a turn before the next range.</summary>
@@ -411,12 +411,14 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>Retry a bounded read even when its watch is empty, so the reader can learn it has caught up.</summary>
     void Serve(DateTimeOffset now)
     {
+        bool Lost(Waits.Reader r) => r.Command.Replay is { } range && !state.CanReplay(r.Command.Consumer, range.Watch);
         bool Ready(Handle handle, List<Waits.Reader> pending) => !state.Live(handle.Consumer)
-            || pending.Any(r => r.Until.IsCancellationRequested || (r.Command.Replay is { } range
+            || pending.Any(r => r.Until.IsCancellationRequested || Lost(r) || (r.Command.Replay is { } range
                 ? !state.Replaying.ContainsKey(range.Watch) : Core.Readable(state, handle.Consumer, now, watches: r.Command.Watches).Any()));
         foreach (var (handle, reads) in waits.Waiting(Ready).ToList())
             foreach (var read in reads)
-                if (!state.Live(handle.Consumer) || !queue.Writer.TryWrite(new Work.Reading(handle, read)))
+                if (Lost(read)) read.Interrupt(new InvalidOperationException("the consumer no longer follows this watch"));
+                else if (!state.Live(handle.Consumer) || !queue.Writer.TryWrite(new Work.Reading(handle, read)))
                     read.Interrupt(new InvalidOperationException("the consumer ended or the kernel stopped"));
     }
 

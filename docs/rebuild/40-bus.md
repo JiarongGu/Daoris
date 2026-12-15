@@ -74,7 +74,8 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   - `DeclareAndJoinAsync(group, kinds, fromStart: true)` returns the record's last read position at the reset,
     before the join. The reader calls `ReadThroughAsync(group, end)` until it returns null. Each call reads
     only that watch, up to and including `end`. The last position may belong to another kind, so even an empty
-    replay finishes without waiting for a new broadcast. An interrupted replay throws. By default
+    replay finishes without waiting for a new broadcast. A reader that loses membership before
+    catching up gets an exception even if the watch has dropped its unread rows. By default
     `ReadAsync` merges later broadcasts and the consumer's other readings. A reader can separate
     `ReadAsync(watches: false)` for takes, even during replay, from `ReadAsync(watches: true)` for live watches.
   - [The runtime](41-runtime.md#settled-with-evidence-asked-of-fable-once) uses a single member
@@ -208,7 +209,9 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   faults their tasks. Disposing before submission refuses the calls with sequence zero and sends
   nothing. After submission disposal leaves the calls with the loop. A plain `Send` of a request
   leaves the answer for ordinary reads.
-- **The lease.** The taker renews its group's lease while it works. The kernel treats the taker as gone
+- **The lease.** The taker renews its group's lease while it works. For a new or resumed take,
+  `Read.RenewAfter(now)` counts down to half lease from the kernel's step, including the time
+  spent committing and delivering the take. The kernel treats the taker as gone
   when the lease lapses, the handle detaches, the consumer ends or the kernel opens with the take in the
   record. The group's start rule decides what happens next.
 - **Start.** `Read.Started` is true for work that starts at take and false for watches and
@@ -306,7 +309,8 @@ for the patrolling agents to come.
   the rules, the open requests and the live objects. The clock keeps nothing of its own. The open rebuilds
   taking groups from the admitted broadcasts after the lowest taking cursor. After a batch adds a watch's
   first member or resets an active watch, the loop rebuilds its reading from matching broadcasts past its cursor.
-  Each turn scans a bounded range of positions through the join or reset, even for sparse kinds and globs.
+  Each turn hands over committed takes before scanning up to 256 positions through the join or reset,
+  even for sparse kinds and globs.
 
 ## What stays from D20
 - The gate's rules and levels: every level of the appender's chain judged by the same rules; a deny anywhere wins; a

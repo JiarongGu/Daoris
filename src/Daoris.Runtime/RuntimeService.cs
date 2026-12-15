@@ -568,7 +568,7 @@ public sealed partial class RuntimeService
     {
         if (!read.Request) return null;
         var lease = reader == handle ? leases.Runtime : read.Group is null ? leases.Direct : leases.Queue;
-        var timer = clock.CreateTimer(_ => _ = Renew(reader, read), null, lease / 2, lease / 2);
+        var timer = clock.CreateTimer(_ => _ = Renew(reader, read), null, read.RenewAfter(clock.GetUtcNow()), lease / 2);
         read.Ended.Register(timer.Dispose);
         return timer;
     }

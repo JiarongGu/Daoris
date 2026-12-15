@@ -61,7 +61,7 @@ public sealed class HalService
 
     async Task Carry(Read read, Task[] earlier)
     {
-        using var renewing = Renewing(read.Receipt);   // taken as read: renewed while it waits its turn and runs
+        using var renewing = Renewing(read);   // taken as read: renewed while it waits its turn and runs
         try
         {
             await Task.Yield();   // off the reader, even where an act is answered at once
@@ -74,25 +74,27 @@ public sealed class HalService
     /// <summary>A consumer's end starts a sweep. Renew the note's take while the sweep runs, then acknowledge it.</summary>
     async Task End(long holder, Read read)
     {
-        using var renewing = Renewing(read.Receipt);
+        using var renewing = Renewing(read);
         await table.Ended(holder, () => Acknowledge(read)).ConfigureAwait(false);
     }
 
     /// <summary>Renews a take every half lease on the kernel's clock until disposed, each renewal once the last is in: one refused with its batch is asked
     /// again at once, and none follows one the kernel no longer takes (the take ended, the handle detached, the kernel stopped).</summary>
-    ITimer Renewing(long receipt)
+    ITimer Renewing(Read read)
     {
         var every = lease / 2;
         ITimer timer = null!;
         async Task Renew()
         {
             TimeSpan next;
-            try { next = (await handle.Renew(receipt).ConfigureAwait(false)).Verdict == Verdict.Admitted ? every : Timeout.InfiniteTimeSpan; }
+            try { next = (await handle.Renew(read.Receipt).ConfigureAwait(false)).Verdict == Verdict.Admitted ? every : Timeout.InfiniteTimeSpan; }
             catch (Exception e) { next = e is ObjectDisposedException or InvalidOperationException ? Timeout.InfiniteTimeSpan : TimeSpan.Zero; }
             try { timer.Change(next, Timeout.InfiniteTimeSpan); }
             catch (ObjectDisposedException) { }   // its work ended
         }
-        return timer = clock.CreateTimer(_ => _ = Renew(), null, every, Timeout.InfiniteTimeSpan);
+        timer = clock.CreateTimer(_ => _ = Renew(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        timer.Change(read.RenewAfter(clock.GetUtcNow()), Timeout.InfiniteTimeSpan);
+        return timer;
     }
 
     /// <summary>Only the act Hal took runs, its take of the request: a watching group's read of it, or anything else read, is only acknowledged, as is an act

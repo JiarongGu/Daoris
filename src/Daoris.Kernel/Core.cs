@@ -125,6 +125,9 @@ public sealed class State
 
     internal bool HasMember(string group) => Joined.Values.Any(names => names.Contains(group));
 
+    internal bool CanReplay(long consumer, string watch) =>
+        Joined.GetValueOrDefault(consumer)?.Contains(watch) == true && Groups[watch].FromStart;
+
     internal void Replay(string name)
     {
         Readings = Readings.Remove(new(name));
@@ -178,7 +181,8 @@ public static partial class Core
             case Command.Read read:
                 if (!s.Live(read.Consumer)) return new(x, null);
                 var took = Read(s, x, read, now);
-                return new(x, null, took, CaughtUp: took is null && read.Replay is { } range && !s.Replaying.ContainsKey(range.Watch));
+                return new(x, null, took, CaughtUp: took is null && read.Replay is { } range
+                    && s.CanReplay(read.Consumer, range.Watch) && !s.Replaying.ContainsKey(range.Watch));
             case Command.Start start: return new(x, StartTake(s, x, start.Consumer, start.Receipt, now));
             case Command.Ack ack: return new(x, Ack(s, x, ack.Consumer, ack.Receipt, ack.Answer, now));
             case Command.GiveBack back: return new(x, GiveBack(s, x, back.Consumer, back.Receipt, back.At, now));

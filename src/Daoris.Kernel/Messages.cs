@@ -47,7 +47,14 @@ public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long
 /// The reader owns the attachment unless it gives the take back. In a group that starts at commit the reader only borrows it
 /// until start or acknowledgement commits. On loss before start the next reader gets it and the stale reader must never dispose it.</summary>
 public sealed record Read(Stored Message, long Pos, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended, bool Started,
-    string? Group = null);
+    string? Group = null)
+{
+    internal DateTimeOffset RenewAt { get; init; }
+
+    /// <summary>Time left to the midpoint of this take's lease, including a resumed take.
+    /// If commit or delivery used that much, renew at once.</summary>
+    public TimeSpan RenewAfter(DateTimeOffset now) => RenewAt > now ? RenewAt - now : TimeSpan.Zero;
+}
 
 /// <summary>What a call came to: its send's seq, and the answer with what its taker attached, or else the kernel's word (a notice's kind; none where a
 /// message that is no request went at once) and why where the kernel said; and what a kernel verb made, carried out at once or released by its ask. A call

@@ -34,8 +34,10 @@ public sealed class VerbTests
         else Assert.Equal(CarriedOut, last.Message.Kind);
     }
 
-    [Fact]
-    public async Task A_committed_stop_is_renewed_while_replay_reads_history()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_committed_stop_is_renewed_while_replay_reads_history(bool slowResume)
     {
         await using var rig = await Rig.Open(drivers: deaf);
         var (id, _) = await rig.Start("work");
@@ -43,10 +45,12 @@ public sealed class VerbTests
         var stop = await rig.Window.SendAdmittedAsync(new Message(Stop, id)
             { Request = true, Key = "halt", Deadline = rig.Clock.Now + Rig.Ending });
         await deaf.Interrupted.WaitAsync(Patience.Token);
+        var spent = slowResume ? FakeClock.Lease / 4 : TimeSpan.Zero;
+        rig.Store.Taken = take => { if (take.Seq == stop.Seq) rig.Clock.Now += spent; };
         rig.Store.Wrote = row =>
         {
             if (row.Message is { Subject: "runtime.facts", Kind: Kinds.GroupCreate or Kinds.GroupLeave })
-                rig.Clock.Now += FakeClock.Lease / 2;
+                rig.Clock.Now += FakeClock.Lease / 2 - (row.Message.Kind == Kinds.GroupCreate ? spent : TimeSpan.Zero);
         };
         await using var again = await rig.Restart().WaitAsync(Patience.Token);
         Assert.Equal(CarriedOut, again.Store.Ending(stop.Seq)?.Reply?.Message.Kind);
