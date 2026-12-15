@@ -324,7 +324,7 @@ public sealed partial class RuntimeService
                 {
                     life = next;
                     life.Inherit(old, s, pending);
-                    await RecoverAsync([id], left.Select(a => (a.Read, a.Renewal)), previous: old).ConfigureAwait(false);
+                    await RecoverAsync([id], left, previous: old).ConfigureAwait(false);
                     recovered = Table()[id];
                     continue;
                 }

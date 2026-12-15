@@ -8,11 +8,11 @@ public sealed partial class RuntimeService
     async Task ReplayAsync()
     {
         await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true)).ConfigureAwait(false);
-        async Task<(Read, ITimer)?> ResumeAsync(long seq)
+        async Task<Receipt?> ResumeAsync(long seq)
         {
             var resume = ResumeTake(Requests, new(seq, Requests));
             var answer = await writes.RetryAsync(() => handle.CallAsync(resume)).ConfigureAwait(false);
-            return answer.Resumed is { } read ? (read, Renewing(handle, read, leases.Runtime)) : null;
+            return answer.Resumed is { } read ? new(read, Renewing(handle, read, leases.Runtime)) : null;
         }
         var (boot, held) = handle.AtOpen(new(Requests));
         var verbs = await Task.WhenAll(held.Select(ResumeAsync)).ConfigureAwait(false);
@@ -21,11 +21,11 @@ public sealed partial class RuntimeService
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
             Fold(SessionFact.Read(read.Message.Message), read.Message.Seq);
         await LeaveAsync(watch).ConfigureAwait(false);
-        await RecoverAsync([.. table.Keys.OrderBy(id => table[id].RequestedAt)], verbs.OfType<(Read, ITimer)>(), boot).ConfigureAwait(false);
+        await RecoverAsync([.. table.Keys.OrderBy(id => table[id].RequestedAt)], verbs.OfType<Receipt>(), boot).ConfigureAwait(false);
     }
 
     // The same passes over the whole table at open or over one dead life.
-    async Task RecoverAsync(string[] ids, IEnumerable<(Read, ITimer)> verbs, long boot = 0, Life? previous = null)
+    async Task RecoverAsync(string[] ids, IEnumerable<Receipt> verbs, long boot = 0, Life? previous = null)
     {
         var deadline = writes.Deadline;
         using var expiry = new CancellationTokenSource(leases.Runtime, clock);
@@ -49,12 +49,13 @@ public sealed partial class RuntimeService
             foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
                 await Commit(Machine.On(Table()[id], null, result)).ConfigureAwait(false);
         }
-        foreach (var (held, renewal) in verbs)
+        foreach (var receipt in verbs)
         {
+            var (held, renewal) = receipt;
             var verb = held.Message.Message;
             var s = Table().GetValueOrDefault(verb.Subject);
             var accepted = s?.Accepted(held.Message) == true;
-            if (accepted && s!.HasChildren && previous is not null) { living[s.Id].Hold(previous.InHand!); continue; }
+            if (accepted && s!.HasChildren && receipt is Asked ask) { living[s.Id].Hold(ask); continue; }
             var reply = accepted ? new Message(CarriedOut, verb.Subject) : Refusal(verb, "the runtime stopped before completing it");
             await writes.RetryAsync(() => handle.Acknowledge(held.Receipt, reply), until, deadline).ConfigureAwait(false);
             renewal.Dispose();

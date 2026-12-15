@@ -363,5 +363,5 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public sealed class SummaryDue() : TimeoutException("the summary timed out");
 }
 
-/// <summary>A verb the person asked, as its request was read.</summary>
-sealed record Asked(Read Read, Verb Verb, ITimer Renewal);
+record Receipt(Read Read, ITimer Renewal);
+sealed record Asked(Read Read, Verb Verb, ITimer Renewal) : Receipt(Read, Renewal);
