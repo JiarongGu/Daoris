@@ -173,8 +173,8 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
     }
 
     public Task<CallResult> StopAsync(string tree, CancellationToken ct) =>
-        writes.RetryAsync(() => hal.StopAsync(tree, writes.Deadline, ct), ct);
+        detached.IsCancellationRequested ? Task.FromCanceled<CallResult>(detached) : writes.RetryAsync(() => hal.StopAsync(tree, writes.Deadline, ct), ct);
 
     public Task<CallResult> KillAsync(string tree, CancellationToken ct) =>
-        writes.RetryAsync(() => hal.KillAsync(tree, writes.Deadline, ct), ct);
+        detached.IsCancellationRequested ? Task.FromCanceled<CallResult>(detached) : writes.RetryAsync(() => hal.KillAsync(tree, writes.Deadline, ct), ct);
 }

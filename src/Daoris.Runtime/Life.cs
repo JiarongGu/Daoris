@@ -100,7 +100,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public void Pull()
     {
         if (paused is not null || Reading is not null || Agent is not { } agent) return;
-        Reading = agent.ReadAsync();
+        Reading = agent.ReadAsync(Token);
         _ = AwaitAsync(agent, Reading);
     }
 
@@ -225,11 +225,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public IEnumerable<Asked> Left()
     {
         inbox.Writer.TryComplete();
-        if (Answered() is { } held)
-        {
-            if (Token.IsCancellationRequested && held.StopCommitted) held.Renewal.Dispose();
-            else yield return held;
-        }
+        if (Answered() is { } held) yield return held;
         while (inbox.Reader.TryRead(out var incoming)) deferred.AddLast(incoming);
         while (deferred.First is { Value: var next })
         {
@@ -314,6 +310,13 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
             return Closing = FinishAsync(policy, clock);
         }
 
+        public void Abandon()
+        {
+            Machine.Seal();
+            opening.Detach();
+            if (Closing is null) _ = Task.Run(EndAsync);
+        }
+
         async Task FinishAsync(Policy policy, TimeProvider clock)
         {
             try
@@ -328,7 +331,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
                 }, null, policy.Ending, Timeout.InfiniteTimeSpan);
                 await Task.WhenAny(Task.Run(EndAsync), expired.Task).ConfigureAwait(false);
                 opening.Detach();
-                await Machine.SettleAsync().ConfigureAwait(false);
+                if (!life.Token.IsCancellationRequested) await Machine.SettleAsync().ConfigureAwait(false);
             }
             finally { Send(new Proved()); }
         }
@@ -356,7 +359,4 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>
-sealed record Asked(Read Read, Verb Verb, ITimer Renewal)
-{
-    public bool StopCommitted { get; set; }
-}
+sealed record Asked(Read Read, Verb Verb, ITimer Renewal);

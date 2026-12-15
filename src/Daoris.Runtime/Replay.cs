@@ -9,7 +9,7 @@ public sealed partial class RuntimeService
     {
         await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true)).ConfigureAwait(false);
         const string watch = "runtime.facts";
-        var verbs = new Dictionary<long, (Message Request, bool Stopped)>();
+        var verbs = new List<Stored>();
         string[] recoverable = [Stop, Interrupt, Resume, ChangeLimit];
         long boot = 0;
         var through = await writes.RetryAsync(() =>
@@ -23,17 +23,9 @@ public sealed partial class RuntimeService
             }
             else if (recoverable.Contains(m.Kind))
             {
-                if (m.Request && m.Key is not null) verbs.Add(read.Message.Seq, (m, false));
+                if (m.Request && m.Key is not null) verbs.Add(read.Message);
             }
-            else
-            {
-                var fact = SessionFact.Read(m);
-                Fold(fact, read.Message.Seq);
-                // Only open keyed requests are visible to the replay watch.
-                if (fact is SessionFact.Became { State: SessionState.Stopping or SessionState.Stopped } stop
-                    && m.Re is { } seq && verbs.TryGetValue(seq, out var verb) && stop.StopKey == verb.Request.Key)
-                    verbs[seq] = (verb.Request, true);
-            }
+            else Fold(SessionFact.Read(m), read.Message.Seq);
         }
         await LeaveAsync(watch).ConfigureAwait(false);
         var parentsFirst = table.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
@@ -52,8 +44,10 @@ public sealed partial class RuntimeService
             foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
                 await WriteAsync(Machine.On(table[id], null, result), until: until).ConfigureAwait(false);
         }
-        foreach (var (seq, (verb, stopped)) in verbs)
+        foreach (var request in verbs)
         {
+            var (seq, verb) = (request.Seq, request.Message);
+            var stopped = table.GetValueOrDefault(verb.Subject)?.Accepted(request) == true;
             var resume = ResumeTake(verb.Subject, new(seq, Requests));
             var answer = await writes.RetryAsync(() => handle.CallAsync(resume, cancel: until), until).ConfigureAwait(false);
             if (answer.Resumed is not { } held) continue;

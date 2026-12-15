@@ -221,11 +221,11 @@ Before readiness the run holds reports for delivery after `Ready`. If it dies fi
 last lines go on `RunEnded`. Once close begins, `StreamRun.Route` stops decoding. Drained lines
 still reach the capture hook and diagnostic tail. They produce no new codec reports.
 
-The runtime routes `proc.ended@1` to the starter's `RunMachine` even during shutdown.
+The runtime routes `proc.ended@1` to the starter's `RunMachine` while serving.
 `run.closed` keeps the exit code and last lines from `RunEnded` when available.
 The life bounds disposal, then waits for [group proof](47-run-settlement.md#3-one-settlement-input).
-Shutdown still writes a synthetic close after proof without an exit code.
-A later exit can finish disposal but cannot change the record.
+A later exit can finish disposal but cannot change the record. At shutdown the
+runtime stops routing exits and leaves the trees to Hal without writing a close.
 
 On a runtime restart [the life](41-runtime.md#failures) needs proof from Hal for each unmatched
 `run.opening` before the runtime writes `run.closed` with reason `lost`, even before residency.

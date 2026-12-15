@@ -16,7 +16,7 @@ public static partial class Machine
         var lost = proof.Request is null;
         var death = proof.Request is { Unexpected: true };
         var interrupted = !death && (held is Verb.Interrupt or Verb.Stop ||
-            !proof.Shutdown && s.TakenQuestion is not null && proof.Request is { Failure: null });
+            s.TakenQuestion is not null && proof.Request is { Failure: null });
         var close = new SessionFact.RunClosed(s.Id, proof.Run, proof.End?.Reason ?? (lost ? "lost" : "closed by the runtime"),
             lost ? RunCause.Lost : death ? RunCause.Death : RunCause.Runtime)
         { Exit = proof.End?.Exit, LastLines = proof.End?.LastLines };
@@ -38,7 +38,7 @@ public static partial class Machine
             facts.Add(new SessionFact.Became(s.Id, Stopped));
             return FinishStop(after, held, facts, after.Why ?? proof.Request?.Failure);
         }
-        if (lost || proof.Shutdown) return new([.. facts], []);
+        if (lost) return new([.. facts], []);
         if (proof.Request!.Failure is { } why) return Fail(after, held, why, [.. facts]);
         if (HandBack(after) is { } result) return HandedBack(after, held, [.. facts], result);
         if (after.Inactive) return new([.. facts], [.. Release(after, held)]);

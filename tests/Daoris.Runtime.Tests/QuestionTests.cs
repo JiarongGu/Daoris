@@ -71,7 +71,7 @@ public sealed class QuestionTests
         Assert.Single(reviewer.Turns, t => t.Input.Kind == Entry.Question);
         var record = rig.Record();
         Assert.Equal(q, Assert.Single(record, Rig.Written(Answered, id).Invoke).Message.Re);
-        var call = Assert.Single(record, m => m.Message.Kind == kind);
+        var call = Assert.Single(record, m => m.Message.Kind == kind && m.Message.Re == q);
         var answer = Assert.Single(record, m => m.Message.Kind == WorkAnswer);
         Assert.Equal(call.Seq, answer.Message.Re);
         Assert.Equal(alreadyReplied ? call.From : Consumer(rig, id), answer.Message.About);
@@ -275,6 +275,24 @@ public sealed class QuestionTests
     }
 
     [Fact]
+    public async Task Shutdown_overtaking_a_question_death_leaves_the_question_for_one_continuation()
+    {
+        await using var rig = await Rig.Open(Settings, new Policy(2, Rig.Ending, Retries: 0), builder, reviewer);
+        var (id, q, target) = await Reviewing(rig);
+        rig.Store.FailOnce(RunClosed, new Rig.Recorded.Busy());
+        reviewer.Current.Report(new Report.RunEnded("death"));
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        await rig.Stop();
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is RunClosed or Closed or WorkInterrupted);
+        await using var again = await rig.Restart();
+        await again.Ran(target, 3);
+        Assert.Equal(Entry.Continue, reviewer.Turns.Last().Input.Kind);
+        await again.Until(Rig.Written(Opened, id));
+        Checked();
+        await AnsweredOnce(again, id, q);
+    }
+
+    [Fact]
     public async Task An_answerer_that_cannot_record_its_failure_releases_the_started_take()
     {
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = Closed }, Settings, null, [builder, reviewer]);
@@ -304,7 +322,14 @@ public sealed class QuestionTests
         await rig.Advance(rig.Park);
         await rig.Until(Rig.Written(RunClosed, target));
         var due = rig.Record().Single(Rig.Written(Reset, target)).Message.Due!.Value;
-        if (restart) await rig.Stop();
+        if (restart)
+        {
+            await rig.Stop();
+            var fresh = await rig.Window.SendAdmittedAsync(new Message(Role, "reviewer") { Request = true, Deadline = rig.Clock.Now + Rig.Ending });
+            await rig.Window.SendAdmittedAsync(new Message("tick", target));
+            await rig.Window.SendAdmittedAsync(new Message("tick", target));
+            Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Seq == fresh.Seq);
+        }
         else
         {
             // The older offer went back to let the park through. Wait for the next pause.
@@ -312,7 +337,7 @@ public sealed class QuestionTests
             await rig.Clock.UntilWaiting(due, Patience.Token);
         }
         await rig.PastLease(target, Rig.QueueLease);
-        var work = rig.Record().Single(m => m.Message.Kind == Role);
+        var work = rig.Record().Single(m => m.Message.Kind == Role && m.Message.Re == q);
         Assert.Null(rig.Store.Ending(work.Seq));
         Assert.Contains(rig.Store.Load().Takes, t => t.Seq == work.Seq && t.Started);
 

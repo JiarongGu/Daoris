@@ -66,7 +66,9 @@ public sealed record Session(string Id)
     }
     public int Run { get; init; }
     internal int LogicalRun => Resident ? Run : Run + 1;
-    internal bool OwnsRun => Resident || !Launches.IsEmpty || State == SessionState.Stopping;
+    internal bool OwnsRun => Resident || ExitWait || !Launches.IsEmpty || State == SessionState.Stopping;
+    (long? Re, string? Key) Stop { get; init; }
+    internal bool Accepted(Kernel.Stored request) => Stop == (request.Seq, request.Message.Key);
     public int Turn { get; init; }
     public bool Turning { get; init; }
     internal SessionFact.Entered? TakenQuestion { get; init; }
@@ -167,6 +169,7 @@ public sealed record Session(string Id)
     {
         var next = this with
         {
+            Stop = change is { State: SessionState.Stopping or SessionState.Stopped, Re: not null } ? (change.Re, change.StopKey) : Stop,
             State = change.State, Why = change.Why, QueuedAt = change.State == SessionState.Queued ? seq : 0,
             OpeningWork = OpeningWork && change.State is SessionState.Starting or SessionState.Queued,
         };

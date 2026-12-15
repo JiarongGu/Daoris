@@ -120,6 +120,38 @@ public sealed class LaunchTests
         Assert.Empty(Machine.Recover(idle, new Dictionary<string, Session>()).Written);
     }
 
+    [Fact]
+    public async Task A_withdrawal_before_registration_leaves_only_the_exit_notice_to_close()
+    {
+        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var script = new Scripted("second", handsBack: false, opened: (start, _) =>
+        {
+            if (start.Run == 2) { opening.SetResult(); release.Wait(Patience.Token); }
+        });
+        await using var rig = await Rig.Open(WaitFixture.Settings, Policy, script);
+        var (id, _) = await rig.Start("ready", role: "reviewer");
+        await WaitFixture.Park(rig, id);
+        using var cancel = new CancellationTokenSource();
+        var offer = rig.Window.CallAsync(new Message(WaitFixture.Role, "reviewer")
+            { Request = true, Deadline = rig.Clock.Now + FakeClock.Lease }, cancel: cancel.Token);
+        try
+        {
+            await opening.Task.WaitAsync(Patience.Token);
+            cancel.Cancel();
+            await offer.WaitAsync(Patience.Token);
+            rig.Store.FailOnce(RunClosed, new Rig.Recorded.Busy());
+            await rig.Advance(Policy.Ending);
+            await rig.Until(Rig.Written(RunWaiting, id));
+            await rig.DropRuntime();
+            await rig.RuntimeEnded;
+        }
+        finally { release.Set(); }
+        await using var again = await rig.Restart();
+        Assert.False(Rig.Body((await again.Call(Context, id)).Reply!)["exitWait"]!.GetValue<bool>());
+        Assert.Equal([1, 2], again.Record().Where(Rig.Written(RunClosed, id)).Select(m => Rig.Body(m)["run"]!.GetValue<int>()));
+    }
+
     static bool SecondOpening(Stored m) => m.Message.Kind == RuntimeService.RunOpening && Rig.Body(m)["run"]!.GetValue<int>() == 2;
 
     static async Task ParkAndHold(Rig rig, Launching driver)
@@ -358,22 +390,22 @@ public sealed class LaunchTests
     }
 
     [Fact]
-    public async Task Shutdown_asks_once_for_a_failing_group_and_leaves_it_for_replay()
+    public async Task Shutdown_leaves_the_tree_to_Hal_and_renews_the_committed_stop_until_replay()
     {
-        using var driver = new Launching(WaitFixture.Held());
+        using var driver = new Launching(new(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf));
         await using var rig = await Rig.Open(Policy, driver);
-        var id = await Start(rig);
+        var id = await Start(rig, (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token));
         await rig.Ran(id, 1);
-        var calls = 0;
-        rig.Store.Writing = changes =>
-        {
-            if (!changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup)) return;
-            calls++;
-            throw new SqliteException("busy", SQLITE_BUSY);
-        };
+        var stop = new Message(Stop, id) { Request = true, Key = "halt", Deadline = rig.Clock.Now + Rig.Ending };
+        var sent = await rig.Window.SendAdmittedAsync(stop);
+        await rig.Until(Rig.Became(id, SessionState.Stopping));
         await rig.Stop();
-        Assert.Equal(1, calls);
-        Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+        await rig.PastLease(id, FakeClock.Lease);
+        Assert.Null(rig.Store.Ending(sent.Seq));
+        Assert.Equal(1, rig.Processes.Alive);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is HalProtocol.EndGroup or RunClosed);
+        await using var again = await rig.Restart();
+        Assert.Equal(CarriedOut, again.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
     }
 
     [Fact]

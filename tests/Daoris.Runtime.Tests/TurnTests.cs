@@ -395,18 +395,16 @@ public sealed class TurnTests
     }
 
     [Fact]
-    public async Task A_turn_whose_call_never_returns_is_stopped_with_the_runtime_and_its_session_is_released()
+    public async Task Shutdown_cancels_a_stalled_turn_without_writing_any_session_fact()
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Ran(id, 1);
-        var consumer = WaitFixture.Consumer(rig, id);
-
+        var before = rig.Store.Load().LastSeq;
         await rig.Stop();
-
         Assert.True(Assert.Single(driver.Turns).Token.IsCancellationRequested);
-        await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
+        Assert.DoesNotContain(rig.Record(), m => m.Seq > before && SessionFact.Watched.Contains(m.Message.Kind));
     }
 
     [Fact]

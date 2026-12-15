@@ -85,7 +85,6 @@ public sealed partial class RuntimeService
     readonly ConcurrentDictionary<string, Life> living = new();
     readonly RunExits exits = new();
     readonly CancellationTokenSource stop = new();
-    readonly CancellationTokenSource detached = new();
     CancellationToken serving;
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
@@ -153,29 +152,16 @@ public sealed partial class RuntimeService
 
     Task ReturnAsync(Read read) => writes.RetryAsync(() => handle.GiveBack(read.Receipt, clock.GetUtcNow()));
 
-    /// <summary>Serves until it is stopped or the handle's reads end, then closes the runs and lets its lease go.</summary>
+    /// <summary>Leave the request group before stopping the lives. Hal drains the trees.</summary>
     public async Task RunAsync(CancellationToken stopping = default)
     {
-        // The reader can itself be waiting to commit a start or a direct answer.
-        // It has to leave the group before it can cancel the lives.
         serving = stopping;
-        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var registration = stopping.Register(() => requested.TrySetResult());
-        Task? ending = null;
         try
         {
             lock (gate)
                 foreach (var (id, life) in living) Begin(id, life);
-            while (ending is not { IsCompleted: true })
+            while (await handle.ReadAsync(stopping).ConfigureAwait(false) is { } read)
             {
-                var next = handle.ReadAsync();
-                if (ending is null && await Task.WhenAny(requested.Task, next).ConfigureAwait(false) == requested.Task)
-                {
-                    await LeaveAsync(Requests).ConfigureAwait(false);
-                    ending = StopAsync();
-                }
-                if (ending is not null && await Task.WhenAny(next, ending).ConfigureAwait(false) == ending) break;
-                if (await next.ConfigureAwait(false) is not { } read) break;
                 var m = read.Message.Message;
                 try
                 {
@@ -202,26 +188,14 @@ public sealed partial class RuntimeService
                     if (read.Request) await ReturnAsync(read).ConfigureAwait(false);
                 }
             }
+            if (stopping.IsCancellationRequested) await LeaveAsync(Requests).ConfigureAwait(false);
         }
         finally
-        {
-            detached.Cancel();
-            await (ending ?? StopAsync()).ConfigureAwait(false);
-            detached.Dispose();
-        }
-    }
-
-    async Task StopAsync()
-    {
-        try
         {
             await stop.CancelAsync().ConfigureAwait(false);
             Task[] tasks;
             lock (gate) tasks = [.. living.Values.Select(l => l.Ended)];
             await Task.WhenAll(tasks).ConfigureAwait(false);
-        }
-        finally
-        {
             foreach (var life in living.Values) life.Dispose();
             stop.Dispose();
             results.Dispose();
@@ -322,44 +296,35 @@ public sealed partial class RuntimeService
                     if (item is Life.FromRun { What: Life.Proved } end && end.From == life.Current) throw;
                     if (item is Life.FromRun { What: SessionFact.RunWaiting }) continue;
                     // A failed refusal belongs to this request, never to the stop already in the fold.
-                    if (item is Asked && life.InHand is { StopCommitted: false, Verb: Verb.Stop or Verb.ChangeLimit } && Table()[id].Inactive)
+                    if (item is Asked && life.InHand is { Verb: Verb.Stop or Verb.ChangeLimit } ask && Table()[id].Inactive && !Table()[id].Accepted(ask.Read.Message))
                         await Refuse(life.Answered()!).ConfigureAwait(false);
                     else await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
                 }
             } while (Table()[id] is not { Ended: true, HasChildren: false } || life.Agent is not null);
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            var stopping = life.Token.IsCancellationRequested;
-            var session = Table()[id];
-            Do release = stopping && (session.TakenQuestion is not null || session.Busy || session.HasChildren || session.Withdrawals.Any())
-                ? new Do.Leave() : new Do.Release();
-            if (life.Current is { } run)
+            life.Current?.Abandon();
+            if (life.Token.IsCancellationRequested)
             {
-                try
+                if (life.Agent is { } agent)
                 {
-                    await run.Close(policy, clock).ConfigureAwait(false);
-                    if (stopping && e is ObjectDisposedException or OperationCanceledException)
-                        await WriteAsync(Machine.On(session, null, new Input.Settled(run.Opened.Run, run.Request ?? new(), Shutdown: true))).ConfigureAwait(false);
+                    if (life.Work is not { Started: true }) await agent.DisposeAsync().ConfigureAwait(false);
+                    else if (life.Reading is { } reading && await reading.ConfigureAwait(false) is { Started: false } last)
+                        await agent.GiveBack(last.Receipt, clock.GetUtcNow()).ConfigureAwait(false);
                 }
-                catch (Exception) { } // An unproved opening stays for replay.
-                life.Detach();
             }
-            try { await CarryAsync(id, life, release).ConfigureAwait(false); }
-            catch (Exception) { }
-            // Detaching returns unstarted takes, including a read still on its way to the inbox.
-            // A started question stays attached for recovery unless we were releasing it anyway.
-            if (life.Agent is { } agent && (release is Do.Release
-                || life.Work is { Started: false } || life.Work is null && life.Reading is not null))
+            else
             {
-                life.Release();
-                await agent.DisposeAsync().ConfigureAwait(false);
+                try { await CarryAsync(id, life, new Do.Release()).ConfigureAwait(false); }
+                catch (Exception) { }
+                EndChildren(Table()[id]);
             }
-            if (!stopping) EndChildren(session);
         }
         foreach (var left in life.Left())
-            try { await Refuse(left, life.Token.IsCancellationRequested ? "the runtime is stopping" : null).ConfigureAwait(false); }
-            catch (Exception) { }
+            if (Table()[id].Accepted(left.Read.Message)) left.Read.Ended.Register(left.Renewal.Dispose);
+            else try { await Refuse(left, life.Token.IsCancellationRequested ? "the runtime is stopping" : null).ConfigureAwait(false); }
+                catch (Exception) { }
     }
 
     void EndChildren(Session s)
@@ -538,7 +503,7 @@ public sealed partial class RuntimeService
     void StartRun(Life life, RunPlan.Seed seed, IDriver driver, Card card)
     {
         life.Open(seed, driver, card,
-            send => new RunMachine(life.Agent!, exits, detached.Token, writes, send, name => EndLaunchAsync(name, life.Token)));
+            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, name => EndLaunchAsync(name, life.Token)));
         if (seed.Opened.Summary is not null)
             life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
     }
@@ -549,13 +514,10 @@ public sealed partial class RuntimeService
         var deadline = recovery ?? writes.Deadline;
         async Task<CallResult> End()
         {
-            // Shutdown still gets one attempt. Replay also cancels calls in flight.
-            if (recovery is not null) until.ThrowIfCancellationRequested();
-            var left = recovery is null ? deadline - clock.GetUtcNow() : policy.Ending;
-            if (left <= TimeSpan.Zero) return new(Fault.TimedOut);
-            using var bound = new CancellationTokenSource(left < policy.Ending ? left : policy.Ending, clock);
-            using var linked = recovery is null ? null : CancellationTokenSource.CreateLinkedTokenSource(until, bound.Token);
-            var token = linked?.Token ?? bound.Token;
+            until.ThrowIfCancellationRequested();
+            using var bound = new CancellationTokenSource(policy.Ending, clock);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(until, bound.Token);
+            var token = linked.Token;
             try { return await hal.EndGroupAsync(name, deadline, token).WaitAsync(token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (bound.IsCancellationRequested) { return new(Fault.TimedOut); }
         }

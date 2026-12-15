@@ -66,8 +66,8 @@ starting before the first end. Its expiry cancels calls in flight and backoff wa
 including waits to commit recovered closes, child returns and verb answers.
 Replay then leaves the unmatched openings for another restart. After success, recovery
 closes each lost run once, even one that never became resident. Before the first
-launch registration, `Stopping` alone establishes that the next run number belongs
-to an opening. Recovery settles that number before recording `Stopped`.
+launch registration, either `Stopping` or `run.waiting` establishes that the next run number belongs
+to an opening. Recovery closes that number and clears the exit notice, including after withdrawal.
 Older builds over a purged store are unsupported (D2).
 
 An opening cancelled before residency can leave no driver report. The life keeps
@@ -75,16 +75,10 @@ the opening until settlement even in that case. A lost runtime returns unstarted
 including when the consumer stays for recovery. Only started work retains its renewal.
 
 The required `cause` on `run.closed` records who initiated the end. Only `death`
-charges one retry. The `runtime` cause covers stop, shutdown, planned replacement,
+charges one retry. The `runtime` cause covers stop, planned replacement,
 cancelled opening, summary closure and other runtime requests. Only the typed `lost`
 cause resets the count on recovery. Reason text and exit code remain evidence.
 A cut work turn can need a continuation independently of that count.
-
-Until slice 5, shutdown still records a synthetic close after proof. The driver
-gets `Policy.Ending` to close gracefully before the runtime asks Hal to end the
-groups, including when the driver throws or times out. This follows the order in
-[Orca's process teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
-using Hal's existing groups. An unproved opening remains available to replay.
 
 ## 3. One settlement input
 
@@ -140,13 +134,17 @@ Shutdown leaves an accepted stop unanswered for replay, including one still wait
 for a child. A failed refusal cannot give a later verb credit for that stop.
 
 Resending a key during close joins the kernel's original wait. [Replay](../../src/Daoris.Runtime/Replay.cs)
-matches the sequence and key while folding the stop, before a later fact can
-change the state or policy. It answers the resumed receipt after recovering runs
+matches the request to the sequence and key saved by the fold. A later state or
+policy change leaves the link intact. It answers the resumed receipt after recovering runs
 and returning child outcomes. The kernel keeps the one answer for later resends.
 
 ## 5. Shutdown and restart checks
 
-Remove the synthetic shutdown close. Shutdown writes no session fact and leaves all
-trees to Hal's drain. A clean application stop and a crash leave the same record.
+Shutdown writes no session fact. A clean application stop and a crash leave the
+same session record. The runtime seals starts and cancels calls and reads. Hal
+drains the trees. [Orca's bounded teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
+applies to individual run replacement. At application exit a second tree owner
+would race Hal. The runtime renews started work and committed stops until the
+kernel ends their receipts. Replay can then answer under the original keys.
 Crash at every opening and closing boundary and restart twice. Check for one close,
 one continuation when eligible and no failure attributed to shutdown.

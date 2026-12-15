@@ -136,7 +136,7 @@ public abstract record SessionFact(string Session)
 
     internal static IEnumerable<string> Watched => Kept.Keys;
 
-    internal static SessionFact Read(Message m) => (SessionFact)JsonSerializer.Deserialize(m.Body, Kept[m.Kind], Wire)!;
+    internal static SessionFact Read(Message m) => ((SessionFact)JsonSerializer.Deserialize(m.Body, Kept[m.Kind], Wire)!) with { Re = m.Re };
 
     [JsonIgnore]
     public string Kind => Kinds[GetType()];

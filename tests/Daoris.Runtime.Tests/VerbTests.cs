@@ -37,53 +37,14 @@ public sealed class VerbTests
         Assert.Equal(Refused, (await rig.Call(Say, id, "again")).Reply?.Message.Kind);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Shutdown_leaves_a_start_for_the_next_runtime_while_still_routing_process_exits(bool stopAtTake)
-    {
-        var driver = new Scripted(Rig.Provider, handsBack: false, probe: true);
-        await using var rig = await Rig.Open(drivers: driver);
-        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
-        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.Processes.Register("probe", (_, ct) => exit.Task.WaitAsync(ct).WaitAsync(Patience.Token));
-        var (id, _) = await rig.Start("first");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-
-        if (stopAtTake) rig.Store.Taken = take => { if (take.Taker == rig.Runtime && take.Request) rig.RequestStop(); };
-        else
-        {
-            rig.RequestStop();
-            await driver.Closing.Task.WaitAsync(Patience.Token);
-        }
-        var start = await rig.Window.SendAdmittedAsync(rig.Starting("next"));
-        if (stopAtTake) await driver.Closing.Task.WaitAsync(Patience.Token);
-        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Hal.Protocol.HalProtocol.EndGroup);
-        exit.SetResult(17);
-        await rig.Stop();
-
-        Assert.True(driver.Disposed.Task.IsCompleted);
-        Assert.Contains(rig.Record(), m => m.Message.Kind == Hal.Protocol.HalProtocol.EndGroup);
-        Assert.Null(Rig.Body(rig.Record().Single(Rig.Written(RunClosed, id)))["exit"]);
-        Assert.Contains(rig.Store.Load().Requests, r => r.Seq == start.Seq && !r.Taken);
-    }
-
     [Fact]
-    public async Task Shutdown_forces_the_group_once_the_graceful_close_bound_expires()
+    public async Task Shutdown_returns_a_racing_start_to_the_next_runtime()
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false, probe: true);
-        await using var rig = await Rig.Open(drivers: driver);
-        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
-        rig.Processes.Register("probe", (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token));
-        var (id, _) = await rig.Start("build");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        var stopping = rig.Stop();
-        await driver.Closing.Task.WaitAsync(Patience.Token);
-        Assert.Equal(1, rig.Processes.Alive);
-        await rig.Advance(Rig.Ending);
-        await stopping;
-        Assert.Equal(0, rig.Processes.Alive);
-        Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+        await using var rig = await Rig.Open();
+        rig.Store.Taken = take => { if (take.Taker == rig.Runtime && take.Request) rig.RequestStop(); };
+        var start = await rig.Window.SendAdmittedAsync(rig.Starting("next"));
+        await rig.RuntimeEnded;
+        Assert.Contains(rig.Store.Load().Requests, r => r.Seq == start.Seq && !r.Taken);
     }
 
     readonly Scripted deaf = new(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);

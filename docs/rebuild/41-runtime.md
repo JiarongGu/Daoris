@@ -173,10 +173,11 @@ a replacement or records the session's end. An exit code is optional evidence.
   that dies opening can spend another retry. `Policy` allows two retries by default with two seconds' back-off.
   The timer names the attempt and run. A stop drops an undelivered continuation.
 - **Shutdown.** `RuntimeService.cs` leaves the request group and returns racing requests.
-  It routes exits to the machines that started the trees while lives close their drivers
-  under `Policy.Ending`, then end the groups. A stop or limit change that committed its
-  stop stays unanswered for replay. Other pending verbs are refused. Detaching a reader
-  returns unstarted role work. Only started work keeps its renewal for recovery.
+  It cancels the lives without writing any session facts. Hal drains the programs.
+  A committed stop or limit stop keeps its renewal for replay. Other pending verbs
+  are refused. Cancelling a pending kernel read prevents fresh takes even when the
+  handle stays attached to renew a started question. Unstarted role work goes back.
+  A detached caller can rejoin its keyed door and retrieve a later answer.
 - **Restart.** `Replay.cs` folds broadcasts through the position at open. For each launch
   still unmatched since the kernel last opened, it asks the same Hal to end the named group.
   All these ends share [one recovery lease](47-run-settlement.md#2-one-owner-and-one-way-to-start).

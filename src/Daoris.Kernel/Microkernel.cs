@@ -115,11 +115,12 @@ public sealed class Microkernel : IAsyncDisposable
         return unit.Done.Task;
     }
 
-    internal Task<Read?> Read(Handle handle, (string Watch, long Through)? replay = null)
+    internal async Task<Read?> Read(Handle handle, (string Watch, long Through)? replay = null, CancellationToken until = default)
     {
-        var read = new Waits.Reader(new Command.Read(handle.Consumer, replay));
+        var read = new Waits.Reader(new Command.Read(handle.Consumer, replay), until);
+        using var wake = until.Register(() => queue.Writer.TryWrite(new Work.Wake()));
         if (!queue.Writer.TryWrite(new Work.Reading(handle, read))) read.Interrupt(Stopped());
-        return read.Done.Task;
+        return await read.Done.Task.ConfigureAwait(false);
     }
 
     internal async Task<Answer> Call(Handle handle, Message message, IDisposable? attachment, CancellationToken cancel)
@@ -288,7 +289,7 @@ public sealed class Microkernel : IAsyncDisposable
             bool Detached(Work w) => w switch
             {
                 Work.Do { By: { } by } => !handles.Contains(by),
-                Work.Reading r => !handles.Contains(r.Handle),
+                Work.Reading r => !handles.Contains(r.Handle) || r.Reader.Until.IsCancellationRequested,
                 Work.Cancel c => !handles.Contains(c.Caller.Handle),
                 Work.Commit c => !handles.Contains(c.By) || c.Members.Any(m => !handles.Contains(m.By)),
                 _ => false,
@@ -299,7 +300,8 @@ public sealed class Microkernel : IAsyncDisposable
                 work.RemoveAll(Detached);
             }
             DropDetached(batch);
-            if (retries.Count > 0 && batch.Any(w => w is Work.Leave)) DropDetached(retries);
+            if (retries.Count > 0 && batch.Any(w => w is Work.Leave or Work.Wake)) DropDetached(retries);
+            if (batch.Any(w => w is Work.Wake)) Serve(now);
             var committed = false;
             try
             {
@@ -399,7 +401,7 @@ public sealed class Microkernel : IAsyncDisposable
     void Serve(DateTimeOffset now)
     {
         bool Ready(Handle handle, List<Waits.Reader> pending) => !state.Live(handle.Consumer)
-            || pending.Any(r => r.Command.Replay is not null) || Core.Readable(state, handle.Consumer, now).Any();
+            || pending.Any(r => r.Until.IsCancellationRequested || r.Command.Replay is not null) || Core.Readable(state, handle.Consumer, now).Any();
         foreach (var (handle, reads) in waits.Waiting(Ready).ToList())
             foreach (var read in reads)
                 if (!state.Live(handle.Consumer) || !queue.Writer.TryWrite(new Work.Reading(handle, read)))
@@ -450,6 +452,7 @@ public sealed class Microkernel : IAsyncDisposable
         public sealed record Cancel(Waits.Caller Caller, long Seq) : Work;
         public sealed record Join(Handle Handle) : Work;
         public sealed record Leave(Handle Handle) : Work;
+        public sealed record Wake : Work;
     }
 }
 
@@ -515,8 +518,8 @@ public sealed class Handle : IAsyncDisposable
         Attached(attachment).Call(this, message, attachment, cancel);
 
     /// <summary>Takes the next message the consumer may read, waiting until there is one, and hands it over once the take is in the record; a take the record
-    /// refuses waits on. None once the handle is detached, its consumer ended or the kernel stopped.</summary>
-    public Task<Read?> ReadAsync() => Detached ? Task.FromResult<Read?>(null) : kernel.Read(this);
+    /// refuses waits on. None once detached, ended, or cancelled before the take. A racing committed take still belongs to the reader.</summary>
+    public Task<Read?> ReadAsync(CancellationToken until = default) => Detached ? Task.FromResult<Read?>(null) : kernel.Read(this, until: until);
 
     /// <summary>Reads only the named watch from the start, through its declaration's position inclusive. Returns null as soon as the watch has
     /// caught up, even if the last position belongs to another kind. Later broadcasts stay for <see cref="ReadAsync"/>.</summary>

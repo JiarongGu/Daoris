@@ -62,7 +62,7 @@ sealed class Waits
     }
 
     /// <summary>A waiting read keeps its bound across a refused batch. Only reaching that bound can end a replay with null.</summary>
-    public sealed record Reader(Command.Read Command)
+    public sealed record Reader(Command.Read Command, CancellationToken Until)
     {
         public TaskCompletionSource<Read?> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

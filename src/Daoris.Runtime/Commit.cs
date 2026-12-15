@@ -30,6 +30,7 @@ public sealed partial class RuntimeService
         // staged facts on each attempt, keeping any large result just once.
         Task<Sent[]> Submit()
         {
+            (until ?? stop.Token).ThrowIfCancellationRequested();
             using var unit = handle.BeginUnit();
             foreach (var fact in facts) unit.Send(fact.ToMessage());
             lastWithdrawal = -1;
@@ -164,7 +165,6 @@ public sealed partial class RuntimeService
             step = step with { Written = step.Written.Replace(stop, stop with { Re = request.Seq, StopKey = request.Message.Key }) };
 
         if (!await WriteAsync(step, Add, agent, retry: proof).ConfigureAwait(false)) return;
-        if (stop is not null) life.InHand!.StopCommitted = true;
         if (input is Input.Settled) life.Detach();
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;
