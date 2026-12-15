@@ -146,7 +146,7 @@ public static partial class Machine
         (Stopping or Stopped, Verb.Resume) => DoorOpen(s) ? "a door of its last attempt is still open" : null,
         (_, Verb.Resume) => "it is not stopped",
         (Stopped or Stopping, _) => "it is stopped",
-        (_, Verb.Stop) when s.Result is not null => "it has already handed back",
+        (_, Verb.Stop or Verb.Say) when s.Result is not null => "it has already handed back",
         (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => "it is handing back",
         (_, Verb.Interrupt) when !s.Turning => "no turn of it is running",
         (_, Verb.ChangeLimit) when s.Limits.Wait is null => "it is not waiting at a limit",

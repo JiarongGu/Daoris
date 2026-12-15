@@ -100,7 +100,9 @@ resident hand-back. A stop with a run records `Stopping` until settlement can wr
 
 The inbox stays open during cleanup. Messages and outcomes join the fold while
 admission, moves, retries, compaction and resume wait. Settlement chooses the next
-step from that fold. The [store](../../src/Daoris.Kernel/Store.cs) classifies
+step from that fold. A recorded result already bars Say. On final close the
+transcript marks outstanding inputs as undelivered. Stop keeps messages for Resume.
+The [store](../../src/Daoris.Kernel/Store.cs) classifies
 only exceptions from its own commit through the kernel handle. SQLite includes busy and locked.
 [RecordWrites](../../src/Daoris.Runtime/RecordWrites.cs) retries a rolled-back
 write after `Policy.Backoff` within the service lease. The life schedules live

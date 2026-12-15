@@ -96,7 +96,8 @@ public sealed class HostWindow
                 || press.Field("answer") is not { } choice) return PressReply.Denied("views.invalid");
             var sent = await asks.AnswerAsync(seq, press.Version, choice, press.Field("scope"), press.Field("text")).ConfigureAwait(false);
             if (sent.Verdict == Verdict.Admitted) return new(Outcome: new("views.pending"), Sequence: sent.Seq);
-            return Closing.IsCancellationRequested ? Closed() : PressReply.Denied("views.stale");
+            return Closing.IsCancellationRequested ? Closed() : !asks.IsOpen(seq, press.Version)
+                ? PressReply.Denied("views.stale") : PressReply.Denied("views.refused", sent.Reason, retryable: true);
         }
         if (!Initial.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try

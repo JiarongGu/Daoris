@@ -34,6 +34,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     HostRuntime host = null!;
     FakeProcesses programs = null!;
     int failures;
+    bool failAnswer;
 
     public async Task InitializeAsync()
     {
@@ -69,6 +70,11 @@ public sealed class LifetimeTests : IAsyncLifetime
         readonly SqliteStore store = new(path);
         public void Commit(Changes changes)
         {
+            if (test.failAnswer && changes.Messages.Any(m => m.Message.Kind == ConfigurationService.Answer))
+            {
+                test.failAnswer = false;
+                throw new IOException("busy");
+            }
             if (test.failures > 0 && changes.Messages.Any(m => m.Message.Kind == ConfigurationService.Prepare))
             {
                 test.failures--;
@@ -407,6 +413,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         var refused = await Press(again, $"ask/{card.Message.Seq}", "answer", new { answer = "missing" }, version: card.Version);
         Assert.Equal("the ask did not offer that answer", refused.Refusal?.Text);
         Assert.True(refused.Retryable);
+        failAnswer = true;
+        Assert.True(await Allow(card) is { Retryable: true, Refusal.Text: "busy" });
         Assert.Null((await Allow(card)).Refusal);
         await Written(TurnRan);
         replay.Set();

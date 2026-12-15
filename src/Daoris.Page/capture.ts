@@ -117,13 +117,16 @@ async function checkDraft(ask: boolean) {
   }
   const draft = document.querySelector("textarea")!;
   if (!draft?.value) throw Error("Missing refused draft");
-  const enter = (isComposing: boolean) => draft.dispatchEvent(new KeyboardEvent("keydown", {
-    key: "Enter", bubbles: true, cancelable: true, isComposing,
+  const enter = (isComposing: boolean, repeat = false) => draft.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "Enter", bubbles: true, cancelable: true, isComposing, repeat,
   }));
   const original = draft.value;
   if (!enter(true)) throw Error("The IME lost Enter");
   await frame();
   if (draft.value !== original) throw Error("Composition submitted the draft");
+  enter(false, true);
+  await frame();
+  if (draft.value !== original) throw Error("Key repeat submitted the draft");
   if (enter(false)) throw Error("Enter did not submit");
   await frame();
   if (draft.value || !document.querySelector('[role="status"]')) throw Error("A successful Send did not clear the draft");

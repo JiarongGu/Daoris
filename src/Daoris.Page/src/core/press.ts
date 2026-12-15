@@ -20,10 +20,8 @@ export function controls(row: Row) {
 }
 
 export const askRow = (card: Permission) => "ask/" + card.seq;
-const groups = [["stop", "resume"], ["interrupt", "send"]];
 
-// While the row exists, only a new press can supersede an unresolved
-// operation. Retry keeps the original slot, payload and key.
+// Retry keeps the original slot, payload and key while the act is offered.
 class Presses {
   private verbs = new Map<string, Operation>();
 
@@ -32,8 +30,8 @@ class Presses {
 
   begin(request: PressRequest, draft: Draft) {
     const operation: Operation = { request, draft };
-    const group = groups.find(names => names.includes(request.verb));
-    if (group) for (const name of group) this.retire(name);
+    if (request.verb === "resume") this.retire("stop");
+    if (request.verb === "stop") this.retire("resume");
     this.verbs.set(request.verb, operation);
     return operation;
   }
@@ -47,9 +45,10 @@ class Presses {
   }
 
   // Feedback for a finished act describes the snapshot it came from.
-  advance(version: number) {
+  advance(row: Row) {
     for (const [verb, { request, reply, destination }] of this.verbs)
-      if (request.version < version && reply && !reply.retryable && !destination) this.retire(verb);
+      if (row.kind === "session" && !row.acts.includes(verb) ||
+          request.version < row.version && reply && !reply.retryable && !destination) this.retire(verb);
     return this.verbs.size;
   }
 }
@@ -112,7 +111,7 @@ export class Actions {
         this.presses.delete(row);
       } else {
         const id = row === "home" ? "place/home" : row;
-        const current = rows?.get(id)?.version;
+        const current = rows?.get(id);
         if (current !== undefined && !presses.advance(current)) this.presses.delete(row);
       }
     }
@@ -127,7 +126,7 @@ export class Actions {
   async run(row: string, version: number, verb: string, payload?: unknown) {
     let current = this.presses.get(row);
     if (!current) this.presses.set(row, current = new Presses());
-    if (current.get(verb)?.request.version === version && this.busy(row, verb)) return;
+    if (this.busy(row, verb)) return;
     const draft = this.draft(row);
     const writing = verb === "start" || verb === "send";
     const request = { row, version, verb, payload: payload ?? (writing || verb === "preview" ? draft : undefined),

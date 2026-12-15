@@ -11,9 +11,9 @@ export async function connect() {
     session => bridge.invoke<ContextReply, ContextRequest>("VIEWS", "CONTEXT", { payload: { session } }),
     payload => bridge.invoke<PressReply, PressRequest>("VIEWS", "PRESS", {
       payload,
-      // Match Shenora's file dialogs. The host still ends the wait on quit
-      // or restart, and starts the Hal deadline only after a choice.
-      timeoutMs: payload.row === "home" && payload.verb === "folder" ? Infinity : undefined,
+      // The host owns the dialog and run settlement waits, including a
+      // Resume queued behind Stop. Detach still ends the call.
+      timeoutMs: ["folder", "stop", "interrupt", "resume"].includes(payload.verb) ? Infinity : undefined,
     }),
   );
   eventBus.subscribe<WindowChange>("VIEWS", "CHANGE", event => { if (event.payload) store.receive(event.payload); });

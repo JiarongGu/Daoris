@@ -157,7 +157,7 @@ leaves earlier entries in the transcript.
 
 After each fact the fold's waiting and offered inputs read *queued* and *offered*.
 Delivery changes an input to *taken*. A returned offer reads *queued* again and keeps the
-turn it was offered to. An input dropped before delivery loses its queue mark. Later
+turn it was offered to. A final close marks outstanding inputs *Not delivered*. Later
 compaction leaves those receipts intact.
 
 On a cut, interruption, limit or provider failure the runtime commits unfinished work fragments
@@ -247,7 +247,8 @@ on full timestamps because the first scheduled attempt can follow a reset by fiv
 - **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
   Only this press waits for a person. The page uses Shenora's dialog timeout setting
   (`Infinity`). The desktop still observes bridge disposal and the host's closing token.
-  Hal's deadline starts after selection. Other presses keep the ordinary request timeout.
+  Hal's deadline starts after selection. Stop, Interrupt and Resume can wait on
+  settlement and also have no bridge deadline. Detach ends the wait.
   The page has one open dialog across reader replacements. A fresh Choose while it is
   open joins it under a new key. The host keeps only the current key and its dialog.
   Retry returns that key's choice even after the dialog closes and checks it with the current Hal.
@@ -282,7 +283,8 @@ renewing each at half lease. When `Ended` signals withdrawal the reader releases
 `WindowAsk.Closed` tells Views to drop the card. On a stop or fault the kernel
 [interrupts every take](../../src/Daoris.Kernel/Waits.cs) and fires `Ended` without a clock tick.
 A press after detach gets a denial even before the hold sees that signal.
-A stale press cannot answer a replacement. Replay supplies evidence alone.
+A stale press cannot answer a replacement. A live card keeps the reason and Retry
+after a failed answer write. Replay supplies evidence alone.
 
 Follow `Re` from the card to the gate ask and from there to the held input. Show the deadline,
 doors and offered choices. As in Orca, carry the action name from the card to the receipt.
@@ -366,9 +368,10 @@ independently.
 
 The [page](../../src/Daoris.Page/src/core/press.ts) keeps drafts and pending presses
 by row across navigation and host replacement. Each new press has a fresh key. Only Retry
-reuses the submitted payload and key. A later press in the same group immediately
-overtakes the earlier one, even when replies cross. A row change can clear finished
-feedback. Pending and retryable presses survive version changes, including during restart.
+reuses the submitted payload and key. Stop and Resume supersede one another.
+Send and Interrupt have independent waits. A row change can clear finished
+feedback. Pending and retryable presses survive version changes while their act
+remains offered. Keyboard and button share one busy check and ignore key repeat.
 A removed session row loses its presses. An answer expires with its take.
 If Start succeeds before its session row arrives, the press keeps the destination.
 A new Start replaces it immediately. Leaving Home cancels the visit even before the

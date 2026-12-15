@@ -170,7 +170,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Closed c) => s with
         {
             Result = c.Result, PendingBrief = null, Questions = s.Questions.Clear(), RefusedKeys = [],
-            Close = (c, seq),
+            Close = (c, seq), Waiting = [], Offered = [],
         },
         ({ } s, SessionFact.RunWaiting w) => s with { ExitWaitRun = w.Run },
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with

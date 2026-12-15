@@ -162,6 +162,7 @@
   "status.queued": "排队中",
   "status.offered": "已提供",
   "status.taken": "已接收",
+  "status.notDelivered": "未送达 · 会话已结束",
   "status.work.answer@1": "已回复",
   "status.kernel.timed_out": "已超时",
   "status.kernel.interrupted": "已中断",

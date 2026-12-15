@@ -162,6 +162,7 @@
   "status.queued": "Queued",
   "status.offered": "Offered",
   "status.taken": "Taken",
+  "status.notDelivered": "Not delivered · session ended",
   "status.work.answer@1": "Answered",
   "status.kernel.timed_out": "Timed out",
   "status.kernel.interrupted": "Interrupted",

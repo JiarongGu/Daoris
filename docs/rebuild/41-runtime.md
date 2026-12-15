@@ -127,7 +127,8 @@ sessions refuse verbs. Stopping and stopped sessions can offer only Resume.
   `Stopped`. Its answer waits for the required facts including started children's outcomes.
   Resending the key joins that wait or retrieves its answer, even after a later state change.
   The turn, close and queue read can each take `Policy.Ending` before forced cleanup. Group proof
-  can take longer. An open hand-back bars stop and interrupt. Success bars stop too.
+  can take longer. An open hand-back bars stop and interrupt. Success bars stop and Say
+  even while the run awaits exit. A session close clears its undelivered inputs.
 - **Resume** can queue behind Stop. An open door or a stop that already records a failure
   bars it. The life holds it through settlement and checks again before preparing the next
   attempt from `Stopped`. It answers at opening. A preparation refusal leaves the session

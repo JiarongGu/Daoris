@@ -123,13 +123,17 @@ public sealed class WindowAsks
         finally { live.TryRemove((take.Message.Seq, take.Receipt), out _); }
     }
 
+    Pending? Open(long seq, long version) => live.TryGetValue((seq, version), out var pending)
+        && !pending.Take.Ended.IsCancellationRequested && !pending.Done.Task.IsCompleted ? pending : null;
+
+    public bool IsOpen(long seq, long version) => Open(seq, version) is not null;
+
     /// <summary>Only the displayed choice can spend this receipt. A press racing detach receives the
     /// same denial as a press after Closed. Configuration rechecks a grant against settings in force now.</summary>
     public async Task<Sent> AnswerAsync(long seq, long version, string answer, string? scope = null, string? text = null)
     {
         Sent Closed() => new(seq, Verdict.Denied, "the ask is no longer open");
-        if (!live.TryGetValue((seq, version), out var pending) || pending.Take.Ended.IsCancellationRequested)
-            return Closed();
+        if (Open(seq, version) is not { } pending) return Closed();
         if (closeReason is { } reason) return new(seq, Verdict.Denied, reason);
         if (!WindowCard.Read(pending.Take.Message.Message).Offered().Contains((answer, scope)))
             return new(seq, Verdict.Denied, "the ask did not offer that answer");
@@ -142,6 +146,7 @@ public sealed class WindowAsks
             if (sent.Verdict == Verdict.Admitted) pending.Done.TrySetResult();
             return sent;
         }
+        catch (Exception e) when (window.IsTransient(e)) { return new(seq, Verdict.Denied, e.Message); }
         catch (ObjectDisposedException)
         {
             // Detach closes the handle immediately. Only the kernel processing its leave

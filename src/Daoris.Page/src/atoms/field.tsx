@@ -7,7 +7,7 @@ export function Field({ label, value, edit, submit }: Props) {
   return <label className="field">{label}
     <input value={value ?? ""} onChange={event => edit(event.currentTarget.value)}
       onKeyDown={event => {
-        if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) submit?.();
+        if (event.key === "Enter" && !event.repeat && !event.nativeEvent.isComposing && event.keyCode !== 229) submit?.();
       }} />
   </label>;
 }
@@ -22,6 +22,6 @@ export function DraftField({ label, value, edit, submit }: Props) {
       if (!submit || event.key !== "Enter" || event.shiftKey || composing.current ||
           event.nativeEvent.isComposing || event.keyCode === 229) return;
       event.preventDefault();
-      submit();
+      if (!event.repeat) submit();
     }} />;
 }

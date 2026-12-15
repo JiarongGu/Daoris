@@ -285,12 +285,12 @@ test("only a later press overtakes Retry, even before its reply", async () => {
   assert.equal(keys.length, 3);
   assert.equal(actions.operation(id, "stop"), undefined);
   await actions.run(id, 1, "stop");
-  store.receive({ stream: 1, change: { seq: 2, upsert: [{ ...session, version: 2 }], remove: [] } });
+  store.receive({ stream: 1, change: { seq: 2, upsert: [{ ...session, version: 2, acts: ["stop"] }], remove: [] } });
   await actions.retry(id, "stop");
   assert.equal(keys[3], keys[4]);
 });
 
-for (const verb of ["folder", "start"]) test("a retired " + verb + " cannot overtake the next press", async () => {
+for (const verb of ["folder", "start"]) test("a busy " + verb + " keeps its key across Home versions", async () => {
   const first = Promise.withResolvers<string>();
   const visits: string[] = [];
   const actions = new Actions(async press => ({
@@ -301,8 +301,8 @@ for (const verb of ["folder", "start"]) test("a retired " + verb + " cannot over
   await actions.run("home", 2, verb);
   first.resolve("old");
   await old;
-  if (verb === "folder") assert.equal(actions.draft("home").folder, "new");
-  else assert.deepEqual(visits, ["session/new"]);
+  if (verb === "folder") assert.equal(actions.draft("home").folder, "old");
+  else assert.deepEqual(visits, ["session/old"]);
 });
 
 for (const retry of [false, true]) test("leaving Home during Start cancels navigation, including on Retry: " + retry, async () => {
