@@ -135,7 +135,8 @@ establishes `Ran`. Take the model from the thread reply and refine it on `model/
 
 An `error` with `willRetry: true` ends nothing. Never replay the item summaries embedded in
 `turn/completed` as new observations. Unknown methods, unknown items and contradictory ids
-give `Malformed`. A foreign thread or an unsolicited turn breaks the launch.
+give `Malformed`. Drop late notifications for ended turns and answer their requests with an
+error. A foreign thread or an unsolicited turn breaks the launch.
 Return `SayNotTaken` for `Say` until mid-turn delivery is built.
 
 ## The window and its mark

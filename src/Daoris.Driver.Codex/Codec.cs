@@ -138,7 +138,7 @@ public sealed partial class Codec
 
     void Bind(string id)
     {
-        if (Current.Id is { } bound && id != bound) throw new Broken("foreign turn");
+        if (state.EndedTurns.Contains(id) || Current.Id is { } bound && id != bound) throw new Broken("foreign turn");
         Current = Current with { Id = id };
     }
 

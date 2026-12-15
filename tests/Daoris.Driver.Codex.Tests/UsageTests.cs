@@ -14,6 +14,23 @@ public sealed class UsageTests : Rows
         Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = Counts(8, 1, 2), modelContextWindow = 99 } }));
 
     [Fact]
+    public void Ended_turns_cannot_publish_late_items_output_or_usage_or_cut_the_next_turn()
+    {
+        var idle = End(Begin().State).State;
+        var late = Item(idle, new { type = "agentMessage", id = "a", text = "late" });
+        Assert.Empty(late.Reports);
+        var next = Begin(late.State, 8, "next").State;
+        var output = Codec.Read(next, Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId, itemId = "c", delta = "late" }));
+        var usage = Snapshot(output.State, Counts(100, 5, 1));
+        var duplicate = End(usage.State);
+        Assert.Empty(output.Reports.Concat(usage.Reports).Concat(duplicate.Reports));
+        Assert.Equal(next, duplicate.State);
+        var ended = End(Snapshot(next, Counts(8, 1, 2), "next").State, id: "next");
+        Assert.Equal(new Usage(8, 7, 2), ended.Reports.First());
+        Assert.Empty(End(ended.State).Reports);
+    }
+
+    [Fact]
     public void Replay_sets_the_baseline_and_only_the_final_delta_counts_for_each_turn()
     {
         var replay = Snapshot(Open().State, Counts(50, 20, 12), "earlier");

@@ -9,10 +9,17 @@ public sealed partial class Codec
     void Receive(string method, JsonElement p, string line)
     {
         if (p.Optional("threadId") is { } thread && thread != state.Thread) throw new Broken("foreign thread");
-        if (p.Has("turnId") && !(method == "thread/tokenUsage/updated" && state.First && state.Turn == null))
+        var turnId = method is "turn/started" or "turn/completed" ? p.GetProperty("turn").Name("id") : p.Optional("turnId");
+        if (turnId != null && state.EndedTurns.Contains(turnId))
+        {
+            if (request is { } late) lines.Add(Error(late, -32602));
+            return;
+        }
+        if (turnId != null && method is not ("turn/started" or "turn/completed")
+            && !(method == "thread/tokenUsage/updated" && state.First && state.Turn == null))
         {
             if (!Current.Accepted) throw new Broken("event before turn/start reply");
-            Bind(p.Name("turnId"));
+            Bind(turnId);
         }
         if (request is { } rpc)
         {
@@ -35,7 +42,7 @@ public sealed partial class Codec
                 p.Name("threadId");
                 var turn = p.GetProperty("turn");
                 if (method == "turn/completed" && !Current.Accepted) throw new Broken("end before turn/start reply");
-                Bind(turn.Name("id"));
+                Bind(turnId!);
                 if (method == "turn/completed") End(turn);
                 break;
             case "account/rateLimits/updated": Quotas(p); break;
@@ -165,6 +172,6 @@ public sealed partial class Codec
         Flush();
         Account(end.Reason == "overflow");
         reports.Add(end);
-        state = state with { Turn = null };
+        state = state with { Turn = null, EndedTurns = state.EndedTurns.Add(Current.Id!) };
     }
 }

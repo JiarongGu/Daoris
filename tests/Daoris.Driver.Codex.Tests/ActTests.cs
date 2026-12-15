@@ -114,6 +114,18 @@ public sealed class ActTests : Rows
     }
 
     [Fact]
+    public void An_ended_turn_request_gets_an_error_and_leaves_the_current_turn_live()
+    {
+        var next = Begin(End(Begin().State).State, 8, "next");
+        var late = Ask(next.State, true);
+        var response = JsonElement.Parse(Assert.Single(late.Lines));
+        Assert.Equal("rpc", response.GetProperty("id").GetString());
+        Assert.True(response.TryGetProperty("error", out _));
+        Assert.Empty(late.Reports);
+        Assert.Equal(new TurnEnded(8, "yielded"), Assert.Single(End(late.State, id: "next").Reports));
+    }
+
+    [Fact]
     public void A_repeated_approval_callback_or_RPC_id_cannot_accept_the_same_command_twice()
     {
         var command = Item(Begin().State, Command("inProgress"), true);
