@@ -163,10 +163,12 @@ behind a long one on their path can fill every place, and the rest wait. One act
 end, the service waits for the acts in flight, then ends all it holds (sections 6 and 8).
 
 ## 6. Groups and programs
-- **Names and order.** The caller supplies the full group name. A nested name starts with its parent's name and
-  a slash, as in `session/launch`. A tree's name uses its start's seq, under its group when given
-  (`session/launch/5140`). If a generated name for a tree, lease or watch is held or barred, Hal appends
-  `~` until it is free. The name returned by Hal identifies the resource.
+- **Names and order.** The caller supplies the full group name. A top-level name has one component.
+  A nested name appends a slash and exactly one component to its immediate parent, as in
+  `session/launch`. Components are nonempty. A leading `~` belongs to Hal in every component.
+  Hal names a tree, lease or watch with `~` and its request's sequence number. A grouped tree
+  carries the group's name too, as in `session/launch/~5140`. A caller can use `5140` even when
+  an ungrouped start is about to claim `~5140`.
   Section 5 orders acts whose names coincide or one lies under the other. An open reaches both its new
   name and its parent, a start its group. An end therefore waits for an earlier open or start through
   acceptance or rejection of its answer. A program's act never overlaps a file's.
@@ -175,7 +177,8 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   refused `BadName`.
   `tell`, a consumer's id, makes an act's events about the consumer the asker names, which a rule reading `msg.tell` on
   the ask limits:
-  - `group.open@1` requires `group`, a nonempty name. A held or barred name answers `Taken`.
+  - `group.open@1` requires `group`. A malformed name or a mismatch with `in` answers `BadName`.
+    A held or barred group name answers `Taken`.
     Optional attributes are `in` (the parent, absent for the machine's place), `tell`, `memory_notice`,
     `processors` and `processes`. Done carries `{group, caps}`, the caps as the platform holds them.
   - `group.cap@1`: `group` and the three caps, the whole set replacing the last; an invalid cap (at or below zero, a
@@ -183,7 +186,7 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   - Each names its `group`. `group.stop@1` asks every program in the group and its groups to stop.
     `group.kill@1` ends them and the group goes on. `group.end@1` never answers `NotFound`. It answers done
     for an absent name or after [successful disposal](37-platform.md#the-parts), barring the name for
-    this Hal's lifetime in either case. A name held by anything else, including a tree, answers `BadName`.
+    this Hal's lifetime in either case. A generated name answers `BadName` even when unheld.
     A failed end keeps the group for another end and starts are refused as `GroupEnded`.
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the
     environment's PATH, or a path in the system's spelling); `args` (a list of texts), `cwd` (a path, as a file act's),
@@ -216,7 +219,7 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   disposed before the answer leaves the streams, with the answer, to its consumer's next handle to read; the consumer's
   end ends the program.
 - **The table.** Each entry holds the group, tree, lease or watch (section 8) and its consumer. An end,
-  a consumer sweep, a rejected answer and shutdown share a release in flight. The table holds the group
+  stream disposal, a consumer sweep, a rejected answer and shutdown share a release in flight. The table holds the group
   through disposal even if the caller withdraws the end. Only success replaces the entry with a barred
   name. An accepted tree leaves at exit, a lease or watch on release.
 - **Each end reaches the programs.** A tree never outlives the Hal that started it.

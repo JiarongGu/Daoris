@@ -123,7 +123,7 @@ public sealed class HalService
     /// none.</summary>
     static object[] Reach(Message m) => HalProtocol.ProgramActs.Contains(m.Kind) ? Programs.Reach(m) : Files.Reach(m);
 
-    /// <summary>Two places overlap where one is the other or under it, a path a path's, a name a name's (`5120/5133` under `5120`); a path and a name never.</summary>
+    /// <summary>Two places overlap where one is the other or under it, a path a path's, a name a name's (`launch/~5133` under `launch`); a path and a name never.</summary>
     static bool Overlap(object a, object b) => (a, b) switch
     {
         (FilePath p, FilePath q) => p.IsUnder(q) || q.IsUnder(p),

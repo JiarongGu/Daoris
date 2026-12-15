@@ -21,7 +21,7 @@ public sealed class ProgramStreams(Stream input, Stream output, Stream error, Ac
 /// Denied for a change on a lease that only looks, Ended once the lease ended, else the platform's kind. Disposing it lets the lease go.</summary>
 public interface ILease : IDisposable
 {
-    /// <summary>Its open's seq, as its end names it.</summary>
+    /// <summary>Its generated name, `~` followed by the open's sequence number.</summary>
     string Name { get; }
 
     /// <summary>None where nothing is.</summary>
@@ -43,7 +43,7 @@ public sealed class FolderWatch(string name, IAsyncEnumerable<FolderChange> chan
 {
     int released;
 
-    /// <summary>Its open's seq, as its end names it.</summary>
+    /// <summary>Its generated name, `~` followed by the open's sequence number.</summary>
     public string Name => name;
 
     public IAsyncEnumerator<FolderChange> GetAsyncEnumerator(CancellationToken ct = default) => changes.GetAsyncEnumerator(ct);

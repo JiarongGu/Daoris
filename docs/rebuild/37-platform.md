@@ -119,7 +119,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   zero count the single reader must pass a marker behind the queued notices. Hal reads the count again
   and requires zero. It checks the handles and detaches the watcher under one lock. A vanished process
   needs no handle. A refused lookup is retried and fails the end if membership or exit remains unknown.
-  Windows can omit a notice, so the count is required even when no handle remains.
+  If Windows drops a grandchild's join notice entirely, only the job count covers that grandchild.
+  The count reaches zero only after its last thread exits. Handle rundown can still lag at zero.
+  No code of that grandchild can still run.
   Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). A group holds its programs to the caps a layer above gives it
   (`Caps`, `IGroup.Cap`; the platform has none of its own), each told once until it is set to another value

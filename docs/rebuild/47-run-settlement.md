@@ -14,14 +14,18 @@ verification, retry and start refusal, and [note 38](38-hal-service.md#6-groups-
 for ordering and ownership of the name.
 
 The caller uses the launch's name for `group.open@1`. An end on an unknown name
-answers done and bars the name for Hal's lifetime, one entry per launch. This lets
-recovery settle a launch even if its open never reached Hal. Starting with an empty
+answers done and bars the name for Hal's lifetime. Each Hal keeps one bar entry per
+distinct ended name, including names it never opened. Repeated ends share the entry.
+Recovery can settle a launch even if its open never reached Hal. Starting with an empty
 table after Hal dies relies on its death killing everything it started.
 
 On Windows the [grandchild check](../../tests/Daoris.Hal.Windows.Tests/SystemProcessesTests.cs)
 caught two early answers in seven runs. The grandchild's handle was still unsignalled
 even with zero active processes in the group's last reading. In seven runs after
 the fix the handle had signalled and the count was zero at every answer.
+If Windows drops a grandchild's join notice entirely, the job count alone covers it.
+Zero requires its last thread to have exited. Handle rundown may lag, but none of
+the grandchild's code can still be running.
 One second covers the whole end across all nesting and rejected starts.
 At the bound Hal answers failed, never done. This keeps the bounded
 verification in [Orca's teardown](../entries/orca-index.md#processes-supervision-and-shutdown)

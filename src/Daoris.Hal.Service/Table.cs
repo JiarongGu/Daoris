@@ -16,33 +16,29 @@ sealed class Table(Handle handle)
         public Task? Releasing;
     }
 
-    // The open owns the name in read order. Reserve it against generated names too, without holding the table across a system call.
+    const char Marker = '~';
+
+    public static string Generated(long seq, string? group = null) =>
+        group is null ? $"{Marker}{seq}" : $"{group}/{Marker}{seq}";
+
+    public static string GroupName(string? name) =>
+        name is null || name.Split('/').Any(part => part.Length == 0 || part[0] == Marker)
+            ? throw new ArgumentException("group components must be nonempty and cannot start with '~'") : name;
+
+    // The service orders acts on this group. No unrelated act can generate its name.
     public IGroup? Open(string name, long holder, Func<IGroup> open)
     {
-        lock (held) if (held.ContainsKey(name) || !barred.Add(name)) return null;
-        try
-        {
-            var group = open();
-            lock (held)
-            {
-                barred.Remove(name);
-                held.Add(name, new(name, holder, group));
-            }
-            return group;
-        }
-        catch { lock (held) barred.Remove(name); throw; }
+        lock (held) if (held.ContainsKey(name) || barred.Contains(name)) return null;
+        var group = open();
+        Hold(name, holder, group);
+        return group;
     }
 
-    public string Hold(string name, long holder, IAsyncDisposable thing, Action<string>? rename = null)
+    public void Hold(string name, long holder, IAsyncDisposable thing) => Add(new(name, holder, thing));
+
+    void Add(Held entry)
     {
-        lock (held)
-        {
-            var proposed = name;
-            while (held.ContainsKey(name) || barred.Contains(name)) name += "~";
-            if (proposed != name) rename?.Invoke(name);
-            held.Add(name, new(name, holder, thing));
-            return name;
-        }
+        lock (held) held.Add(entry.Name, entry);
     }
 
     /// <summary>A group or tree by its name: one unknown is NotFound.</summary>
@@ -66,14 +62,26 @@ sealed class Table(Handle handle)
             }
     }
 
-    // The reply is rejected. Register cleanup before the next act, without holding up the group's own kill.
-    public void RejectTree(string name, ITree tree)
+    // The streams retain the entry even after exit removes it from the table. A rejected
+    // reply marks the same release for the group end before the next overlapping act.
+    public delegate void DropTree(bool rejected);
+
+    public DropTree HoldTree(string name, long holder, ITree tree)
     {
-        lock (held)
+        var entry = new Held(name, holder, tree);
+        Add(entry);
+        return rejected => _ = DropAsync(rejected);
+
+        async Task DropAsync(bool rejected)
         {
-            if (!held.TryGetValue(name, out var h) || h.Thing != tree) return;
-            h.Rejected = true;
-            _ = Release(h);
+            Task release;
+            lock (held)
+            {
+                entry.Rejected |= rejected;
+                release = Release(entry);
+            }
+            try { await release.ConfigureAwait(false); }
+            catch (Exception) { }   // The group end or drain retries a failed release.
         }
     }
 
@@ -86,7 +94,6 @@ sealed class Table(Handle handle)
                 barred.Add(name);
                 return Task.CompletedTask;
             }
-            if (h.Thing is not IGroup) throw new ArgumentException($"'{name}' is not a group");
             return Release(h);
         }
     }
@@ -141,11 +148,5 @@ sealed class Table(Handle handle)
     Task[] Sweep(Func<Held, bool> which)
     {
         lock (held) return [.. held.Values.Where(which).Select(Release)];
-    }
-
-    public static async Task DropStreams(ITree tree)
-    {
-        try { await new GroupDeadline().WaitAsync(tree.DisposeAsync().AsTask()).ConfigureAwait(false); }
-        catch (Exception) { }   // the tree is still held until exit or a successful release
     }
 }

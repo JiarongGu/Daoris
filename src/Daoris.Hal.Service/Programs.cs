@@ -28,15 +28,15 @@ sealed class Programs(Table table, IProcesses processes)
                 case HalProtocol.OpenGroup: return await Open(m, seq, asker).ConfigureAwait(false);
                 case HalProtocol.CapGroup:
                     var caps = CapsOf(m);
-                    return new(null, HalProtocol.ToBody(Answered(Named<IGroup>(m, HalProtocol.AttrNames.Group).Cap(caps))));
-                case HalProtocol.StopGroup: Named<IGroup>(m, HalProtocol.AttrNames.Group).RequestStop(); break;
-                case HalProtocol.KillGroup: Named<IGroup>(m, HalProtocol.AttrNames.Group).Kill(); break;
+                    return new(null, HalProtocol.ToBody(Answered(table.Find<IGroup>(GroupName(m)).Cap(caps))));
+                case HalProtocol.StopGroup: table.Find<IGroup>(GroupName(m)).RequestStop(); break;
+                case HalProtocol.KillGroup: table.Find<IGroup>(GroupName(m)).Kill(); break;
                 case HalProtocol.EndGroup:
                     await table.EndGroup(GroupName(m)).ConfigureAwait(false);
                     break;
                 case HalProtocol.Start: return Start(m, seq, asker);
-                case HalProtocol.StopTree: Named<ITree>(m, HalProtocol.AttrNames.Tree).RequestStop(); break;
-                case HalProtocol.KillTree: Named<ITree>(m, HalProtocol.AttrNames.Tree).Kill(); break;
+                case HalProtocol.StopTree: Tree(m).RequestStop(); break;
+                case HalProtocol.KillTree: Tree(m).Kill(); break;
                 case HalProtocol.Environment: return new(null, HalProtocol.ToBody(processes.RequiredEnvironment));
                 default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
@@ -48,14 +48,14 @@ sealed class Programs(Table table, IProcesses processes)
         catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
     }
 
-    static string GroupName(Message m) => Text(m, HalProtocol.AttrNames.Group) is { Length: > 0 } name
-        ? name : throw new ArgumentException("the act names no group");
+    static string GroupName(Message m) => Table.GroupName(Text(m, HalProtocol.AttrNames.Group));
 
     async Task<Reply> Open(Message m, long seq, long asker)
     {
         var name = GroupName(m);
         var within = Text(m, HalProtocol.AttrNames.In);
-        if (within is not null && (name == within || !Within(name, within))) throw new ArgumentException("the name must be under its parent");
+        var slash = name.LastIndexOf('/');
+        if ((slash < 0 ? null : name[..slash]) != within) throw new ArgumentException("the name must give its immediate parent");
         var (caps, tell) = (CapsOf(m), Told(m, asker));
         if (table.Open(name, asker, () => Place(within).OpenGroup()) is not { } group)
             return Reply.Failed(FileFaultKind.Taken, $"'{name}' is held or barred");
@@ -86,13 +86,15 @@ sealed class Programs(Table table, IProcesses processes)
         var started = place.Start(new StartSpec(program, args, variables, cwd));
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
-        var name = table.Hold(group is null ? $"{seq}" : $"{group}/{seq}", asker, tree);
-        return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Table.DropStreams(tree)),
+        var name = Table.Generated(seq, group);
+        var release = table.HoldTree(name, asker, tree);
+        var streams = new ProgramStreams(tree.Input, tree.Output, tree.Error, () => release(rejected: false));
+        return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), streams,
             accepted =>
             {
                 if (!accepted)
                 {
-                    table.RejectTree(name, tree);
+                    release(rejected: true);
                     return Task.CompletedTask;
                 }
                 _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, name)
@@ -112,9 +114,9 @@ sealed class Programs(Table table, IProcesses processes)
     }
 
     /// <summary>The group an act opens or starts in, or the machine's place.</summary>
-    IProcesses Place(string? group) => group is null ? processes : table.Find<IGroup>(group);
+    IProcesses Place(string? group) => group is null ? processes : table.Find<IGroup>(Table.GroupName(group));
 
-    T Named<T>(Message m, string attribute) where T : class => table.Find<T>(Text(m, attribute) ?? throw new ArgumentException($"the act names no {attribute}"));
+    ITree Tree(Message m) => table.Find<ITree>(Text(m, HalProtocol.AttrNames.Tree) ?? throw new ArgumentException("the act names no tree"));
 
     /// <summary>A start's environment, its `env` each `NAME=value` split at its first `=`, as a process's environment block is.</summary>
     static Dictionary<string, string> Variables(Message m) => Texts(m, HalProtocol.AttrNames.Env)

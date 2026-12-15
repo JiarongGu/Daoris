@@ -15,14 +15,14 @@ sealed class Leases(IFiles files, Table table)
         var (m, seq) = (taken.Message.Message, taken.Message.Seq);
         try
         {
-            var (path, name, lease) = (PathOf(m, HalProtocol.AttrNames.Path), $"{seq}", m.Kind == HalProtocol.OpenLease);
+            var (path, name, lease) = (PathOf(m, HalProtocol.AttrNames.Path), Table.Generated(seq), m.Kind == HalProtocol.OpenLease);
             var named = lease ? HalProtocol.AttrNames.Lease : HalProtocol.AttrNames.Watch;
             var ended = new Message(lease ? HalProtocol.LeaseEnded : HalProtocol.WatchEnded, name)
             {
                 About = Told(m, asker), Re = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.AttrNames.Path, path.Text).With(HalProtocol.AttrNames.For, asker),
             };
             var kept = lease ? await Lease(m, path, ended).ConfigureAwait(false) : Watch(m, path, ended);
-            table.Hold(name, asker, kept, replacement => kept.Rename(named, replacement));
+            table.Hold(name, asker, kept);
             return new(null, "", kept.Hand(), kept.Answered);
         }
         catch (FileFault f) { return Reply.Failed(f.Kind, f.Message); }
@@ -57,8 +57,6 @@ sealed class Leases(IFiles files, Table table)
         bool? accepted;
 
         public string Name => ended.Subject;
-
-        public void Rename(string attribute, string name) => ended = ended with { Subject = name, Attrs = ended.Attrs.With(attribute, name) };
 
         protected bool Over
         {

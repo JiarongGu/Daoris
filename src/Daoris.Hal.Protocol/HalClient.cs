@@ -24,7 +24,7 @@ public sealed class HalClient(Handle handle)
     public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool recursive = false, DateTimeOffset? due = null, CancellationToken cancel = default) =>
         Plain(File(HalProtocol.Delete, path, (HalProtocol.AttrNames.Recursive, recursive ? Value.Of("true") : null)), deadline, due, null, cancel);
 
-    /// <summary>Open the caller's name once in this Hal. A nested name includes its parent and slash. A cap reached
+    /// <summary>Open once in this Hal. Append one nonempty component without a leading '~' to the parent, separated by '/'. A cap reached
     /// is told the consumer `tell` names, or the caller.</summary>
     public Task<CallResult<GroupOpened>> OpenGroupAsync(string group, DateTimeOffset deadline, string? within = null, GroupCaps? caps = null, long? tell = null,
         CancellationToken cancel = default) =>

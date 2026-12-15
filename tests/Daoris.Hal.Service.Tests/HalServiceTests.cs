@@ -393,16 +393,19 @@ public sealed class HalServiceTests
         Assert.True((await hal.OpenGroupAsync("a/b/c", rig.Until, within: "a/b")).Done);
     }
 
-    [Fact]
-    public async Task A_generated_tree_name_cannot_take_an_existing_group_name()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_numeric_group_and_the_start_with_that_sequence_can_arrive_in_either_order(bool groupFirst)
     {
         await using var rig = await Rig.Open();
-        var group = $"{rig.Record().Count + 3}";   // the next start after the open and its answer
-        Assert.True((await rig.Hal.OpenGroupAsync(group, rig.Until)).Done);
+        var group = $"{rig.Record().Count + (groupFirst ? 3 : 1)}";
+        if (groupFirst) Assert.True((await rig.Hal.OpenGroupAsync(group, rig.Until)).Done);
         var program = (await rig.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!;
         using var streams = program.Streams!;
+        if (!groupFirst) Assert.True((await rig.Hal.OpenGroupAsync(group, rig.Until)).Done);
         Assert.Equal(group, $"{rig.Record().FindIndex(m => m.Kind == HalProtocol.Start) + 1}");
-        Assert.NotEqual(group, program.Tree);
+        Assert.Equal($"~{group}", program.Tree);
         Assert.True((await rig.Hal.EndGroupAsync(group, rig.Until)).Done);
         await Echoes(streams, "still");
     }
@@ -552,7 +555,7 @@ public sealed class HalServiceTests
         var record = rig.Record();
         var tree = record.FindIndex(m => m.Kind == HalProtocol.Start) + 1;   // a tree in no group is named by its start
         Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Re == tree);
-        Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync($"{tree}", rig.Until)).Fault);
+        Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync($"~{tree}", rig.Until)).Fault);
     }
 
     [Fact]
@@ -585,7 +588,7 @@ public sealed class HalServiceTests
         var ending = record.FindIndex(m => m.Kind == HalProtocol.EndGroup) + 1;
         var rejected = record.FindIndex(m => m.Kind == HalProtocol.Done && m.Re == seq && m.About is null);
         Assert.InRange(rejected, 0, record.FindIndex(m => m.Kind == HalProtocol.Done && m.Re == ending) - 1);
-        Assert.Equal(Fault.NotFound, (await hal.KillAsync($"{group}/{seq}", rig.Until).WaitAsync(Patience.Token)).Fault);
+        Assert.Equal(Fault.NotFound, (await hal.KillAsync($"{group}/~{seq}", rig.Until).WaitAsync(Patience.Token)).Fault);
         await rig.StopHal();
         Assert.DoesNotContain(rig.Record(), m => m.Kind == HalProtocol.ProcEnded && m.Re == seq);
     }
