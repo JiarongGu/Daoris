@@ -45,9 +45,9 @@ public sealed record Session(string Id)
     SessionFact.Limited? Reported { get; init; }
     internal Limit? LastLimit { get; init; }
     internal DateTimeOffset LimitedAt { get; private init; }
-    (string? Provider, string? Account, string? Family)? Probe { get; init; }
-    (string? Provider, string? Account, string? Family)? ScheduledProbe => Wait is { Probe: true } wait
-        ? (wait.OnReset?.To.Provider ?? Limit?.Provider, wait.Account, wait.Family) : null;
+    (string? Provider, string? Account)? Probe { get; init; }
+    (string? Provider, string? Account)? ScheduledProbe => Wait is { Probe: true } wait
+        ? (wait.OnReset?.To.Provider ?? Limit?.Provider, wait.Account) : null;
     public SessionState State { get; init; }
     public bool Resident { get; init; }
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];

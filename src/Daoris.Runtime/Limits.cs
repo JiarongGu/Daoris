@@ -6,18 +6,18 @@ using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
 
-public sealed record Limit(string? Provider, string? Account, string? Family, bool Summary, DateTimeOffset? Resets, int Attempts, int FailedProbes)
+public sealed record Limit(string? Provider, string? Account, bool Summary, DateTimeOffset? Resets, int Attempts, int FailedProbes)
 {
-    internal (string? Provider, string? Account, string? Family) Scope => (Provider, Account, Family);
+    internal (string? Provider, string? Account) Scope => (Provider, Account);
 
     internal static IEnumerable<LimitStep> Moves(ImmutableArray<LimitStep> steps) => steps.TakeWhile(step => step is LimitStep.Account or LimitStep.Agent);
 
     internal static Limit From(Limit? previous, SessionFact.Limited? hit, SessionFact.RunOpened? run)
     {
         var account = hit?.Account ?? run?.Cast.Account;
-        if (previous is not null && previous.Scope != (run?.Provider, account, hit?.Family))
+        if (previous is not null && previous.Scope != (run?.Provider, account))
             previous = null;
-        return new(run?.Provider, account, hit?.Family, run?.Summary is not null, hit?.Resets, previous?.Attempts ?? 0, previous?.FailedProbes ?? 0);
+        return new(run?.Provider, account, run?.Summary is not null, hit?.Resets, previous?.Attempts ?? 0, previous?.FailedProbes ?? 0);
     }
 
     internal Limit End(bool probe) => this with

@@ -10,7 +10,7 @@ public sealed partial class RuntimeService
     IEnumerable<Spent> Excluded(Cast cast, DateTimeOffset now)
     {
         foreach (var ((provider, account), usage) in Accounts)
-            if (provider == cast.Provider && usage.For(cast.Model) is { } reset && reset.Next > now)
+            if (provider == cast.Provider && usage.Limit is { } reset && reset.Next > now)
                 yield return new(account, reset);
     }
 
@@ -48,7 +48,7 @@ public sealed partial class RuntimeService
             if (RunPlan.Excess(pinned, Machine.Continue(s).Entry, resolved.Limit) is not null) continue;
             var target = resolved.Cast;
             var spent = Excluded(target, now).ToList();
-            if (current.Provider == target.Provider && (s.Limit!.Family is null || target.Model == current.Model))
+            if (current.Provider == target.Provider)
             {
                 spent.RemoveAll(a => a.Account == current.Account);
                 spent.Add(new(current.Account, wait));

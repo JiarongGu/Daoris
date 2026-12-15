@@ -618,7 +618,7 @@ A driver translates and decides nothing. It holds no session state. There is one
   | `Quota(status, resets?, overage?, utilization?, window?)` | `account.usage` with the run's account and the reading |
   | `Fill(tokens, window)` | `context.fill` with the live count and capacity. Only work counts towards session fill, cleared on compaction or close |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |
-  | `LimitHit(account?, resets?, family?)` | `account.limited` with the reported or cast account, reset and model family where known |
+  | `LimitHit(account?, resets?)` | `account.limited` with the reported or cast account and any known reset |
   | `Malformed(raw)` | `run.malformed` keeps the line whole |
   | `TurnEnded(reason, detail?)` | The end of this turn alone, including a provider failure |
   | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence even on the last retry |

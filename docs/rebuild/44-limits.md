@@ -98,9 +98,8 @@ While the limit stands only the matching reset or a person's message can start a
 message during the wait means “continue now”. Its turn may answer the held question. Other inputs
 wait.
 
-The account fold counts consecutive limits and failed probes per provider, account and reported
-family across moves and restarts. When the policy reaches `wait`, commit the limited turn end,
-`session.waiting { reason, account, family?, until?, probe, attempt, next }`
+The account fold counts consecutive limits and failed probes per provider and account across moves and restarts. When the policy reaches `wait`, commit the limited turn end,
+`session.waiting { reason, account, until?, probe, attempt, next }`
 and a due `work.reset` about the consumer in [one unit](43-once.md). The reason is `limit`.
 For a known reset, `until` is the provider's time. Allow five seconds for clock skew. If that
 due time has already passed, treat the reset as unknown. For an unknown reset omit `until`,
@@ -123,8 +122,7 @@ work, wait or queues releases the consumer the wait kept.
 ## Moving and measuring (10c)
 
 Only a committed `limited` end spends an account, once per turn even with several reports.
-Only an uninterrupted yield with evidence that the turn ran clears the account-wide limit
-and the limit for the run's model family.
+Only an uninterrupted yield with evidence that the turn ran clears the limit for that provider and account.
 Only the `account` and `agent` steps of `onLimit` exclude spent accounts when checking a
 candidate's provider and model with explain. Ordinary starts, retries and recovery send no
 exclusions. Configuration keeps no usage state. Skip a candidate if its window cannot fit the
@@ -154,9 +152,7 @@ by commit sequence for each scope, including a provider's unnamed home. The driv
 turn totals in `turn.usage` and quota readings in `account.usage@1`. Both remain on the bus.
 
 The account's `limitedUntil` is the reset or, when unknown, the next probe. A limited end records
-its time so replay computes the same delay. A named family has its own reset, shared by models
-reported in that family. The fold associates the run's model with the reported family. A limit
-without a family applies to every model. A quota warning alone excludes nothing.
+its time so replay computes the same delay. A quota warning alone excludes nothing.
 
 In layer 6 the window reads `account.limited`, `session.waiting`, `session.moved`, `account.usage`
 and `turn.ran`. Show the wait, its next wake and what ran. Offer a message to continue now, stop,

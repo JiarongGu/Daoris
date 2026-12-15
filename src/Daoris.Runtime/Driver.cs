@@ -124,7 +124,7 @@ public abstract record Report
     public sealed record Quota(string Status, DateTimeOffset? Resets = null, string? Overage = null, double? Utilization = null, string? Window = null) : Report;
     public sealed record Fill(long Tokens, int Window) : Report;
     public sealed record ProviderCompacted : Report;
-    public sealed record LimitHit(string? Account = null, DateTimeOffset? Resets = null, string? Family = null) : Report;
+    public sealed record LimitHit(string? Account = null, DateTimeOffset? Resets = null) : Report;
     public sealed record Malformed(string Raw) : Report;
     public sealed record TurnEnded(string Reason, string? Detail = null) : Report
     {

@@ -42,9 +42,9 @@ public sealed class WaitTests
 
     static readonly string Accounts = Settings.Replace("\"version\": 1", $"\"version\":1,\"accounts\":{Rig.Accounts}");
 
-    static void Limit(Scripted driver, DateTimeOffset until, string? family = null)
+    static void Limit(Scripted driver, DateTimeOffset until)
     {
-        driver.Current.Report(new Report.LimitHit(Resets: until, Family: family));
+        driver.Current.Report(new Report.LimitHit(Resets: until));
         driver.Current.Report(new Report.TurnEnded("limited"));
     }
 
@@ -170,82 +170,32 @@ public sealed class WaitTests
     }
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData(null, false)]
-    [InlineData("large", true)]
-    [InlineData("large", false)]
-    public async Task A_late_fold_preserves_the_latest_limit_or_clear(string? family, bool clearLast)
+    [InlineData("yielded", true, null, true)]
+    [InlineData("yielded", false, null, false)]
+    [InlineData("yielded", true, InterruptSource.Person, false)]
+    [InlineData("cut", true, null, false)]
+    [InlineData("interrupted", true, null, false)]
+    public async Task Only_a_confirmed_uninterrupted_yield_clears_an_older_limit(string reason, bool ran, InterruptSource? source, bool clears)
     {
         await using var rig = await Rig.Open();
         var service = rig.Service;
-        long seq = 0;
-        foreach (var id in new[] { "hit", "clear" })
+        foreach (var id in new[] { "hit", "later" })
         {
-            service.Fold(new SessionFact.Requested(id, "builder", new(), "build", null), ++seq);
-            service.Fold(new SessionFact.RunOpened(id, 1, new("p", "m"), null, Opening.Cold, Seeding.Native, [], 100, 0), ++seq);
+            service.Fold(new SessionFact.Requested(id, "builder", new(), "build", null), 1);
+            service.Fold(new SessionFact.RunOpened(id, 1, new("p", id), null, Opening.Cold, Seeding.Native, [], 100, 0), 2);
         }
-        service.Fold(new SessionFact.Limited("hit", 1, null, null, family), 10);
         var hit = new SessionFact.TurnEnded("hit", 1, 1, null, "limited") { LimitedAt = rig.Clock.Now };
-        var clear = new SessionFact.TurnEnded("clear", 1, 1, new("p", null, "m", null), "yielded");
-        service.Fold(clearLast ? clear : hit, 12);
-        service.Fold(clearLast ? hit : clear, 11);
-        var account = service.Accounts[("p", null)];
-        Assert.Equal(clearLast, account.For("m") is null);
+        var end = new SessionFact.TurnEnded("later", 1, 1, ran ? new("p", null, "later", null) : null, reason) { InterruptedBy = source };
+        service.Fold(end, 4);
+        service.Fold(hit, 3);
+        Assert.Equal(clears, service.Accounts[("p", null)].Limit is null);
+        service.Fold(hit, 6);
+        service.Fold(end, 5);
+        Assert.NotNull(service.Accounts[("p", null)].Limit);
     }
 
-    [Theory]
-    [InlineData("cut")]
-    [InlineData("interrupted")]
-    [InlineData("stopped")]
-    public async Task An_unfinished_turn_keeps_the_accounts_limit_history(string end)
-    {
-        await using var rig = await Rig.Open(Accounts, drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
-        var until = rig.Clock.Now.AddHours(1);
-        Limit(builder, until);
-        await rig.Ran(id, 2);
-        var (other, _) = await rig.Start("other");
-        await rig.Ran(other, 1);
-        if (end == "cut") builder.Current.Report(new Report.RunEnded("lost"));
-        else await rig.Call(end == "stopped" ? Stop : Interrupt, other);
-        await rig.Until(Rig.Written(TurnEnded, other));
-        await using var again = await rig.Restart();
-        Assert.Equal(until, again.Service.Accounts[(Rig.Provider, "day")].LimitedUntil);
-    }
-
-    [Theory]
-    [InlineData("large", "asked", true)]
-    [InlineData("large", null, false)]
-    [InlineData(null, "asked", false)]
-    public async Task A_normal_end_clears_only_matching_limits(string? family, string? model, bool stillLimited)
-    {
-        await using var rig = await Rig.Open(Accounts, drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
-        var until = rig.Clock.Now.AddHours(1);
-        Limit(builder, until, family);
-        await Decision(rig, id, Moved);
-        await rig.Ran(id, 2);
-        builder.Current.Report(new Report.TurnEnded("yielded"));
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        var (other, _) = await rig.Start("other", new(Rig.Provider, model));
-        await rig.Ran(other, 1);
-        Assert.Equal("day", builder.Starts.Last().Cast.Account);
-        builder.Current.Report(new Report.TurnEnded("yielded"));
-        await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
-        await using var again = await rig.Restart();
-        var accounts = again.Service.Accounts;
-        var day = accounts[(Rig.Provider, "day")];
-        Assert.Null(day.LimitedUntil);
-        if (stillLimited) Assert.Equal(until, day.Families["large"].Until);
-        else Assert.Empty(day.Families);
-    }
-
-    [Theory]
-    [InlineData("large", "scripted", "spare")]
-    [InlineData(null, "second", "night")]
-    public async Task A_listed_model_inherits_the_pin_on_its_provider_only(string? family, string provider, string account)
+    [Fact]
+    public async Task A_listed_model_inherits_the_pin_on_its_provider_only()
     {
         var settings = Accounts.Replace("\"provider\": \"scripted\"", """
             "provider":"scripted","account":"spare","next":[{"provider":"scripted","account":"day","model":"model-asked"},
@@ -254,10 +204,10 @@ public sealed class WaitTests
         await using var rig = await Rig.Open(settings, null, builder, reviewer);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
-        Limit(builder, rig.Clock.Now.AddHours(1), family);
+        Limit(builder, rig.Clock.Now.AddHours(1));
         var move = Rig.Body(await Decision(rig, id, Moved));
-        Assert.Equal(new Cast(provider, "asked", Account: account), move["to"].Deserialize<Cast>(JsonSerializerOptions.Web));
-        Assert.Equal(family is not null, move["pinned"]!.GetValue<bool>());
+        Assert.Equal(new Cast("second", "asked", Account: "night"), move["to"].Deserialize<Cast>(JsonSerializerOptions.Web));
+        Assert.False(move["pinned"]!.GetValue<bool>());
     }
 
     [Theory]
@@ -660,10 +610,8 @@ public sealed class WaitTests
         Assert.Equal((due, Entry.Reset), ((await rig.Ran(id, 2)).At, builder.Turns.Last().Input.Kind));
     }
 
-    [Theory]
-    [InlineData(null, 30)]
-    [InlineData("large", 15)]
-    public async Task Restart_rearms_only_the_unspent_wait_and_only_a_probe_of_the_same_scope_doubles(string? family, int minutes)
+    [Fact]
+    public async Task Restart_rearms_the_unspent_wait_and_keeps_the_probe_count()
     {
         var settings = $$$"""{"version":1,"accounts":{{{Rig.Accounts}}},"defaults":{"cast":{"provider":"scripted"},"onLimit":["stop"]}}""";
         await using var rig = await Rig.Open(settings, drivers: builder);
@@ -674,7 +622,7 @@ public sealed class WaitTests
         var start = rig.Starting("build");
         var id = (await rig.Window.CallAsync(start with { Attrs = start.Attrs.With("onLimit", Value.List("wait")) }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
         await rig.Ran(id, 1);
-        builder.Current.Report(new Report.LimitHit(Family: family));
+        builder.Current.Report(new Report.LimitHit());
         builder.Current.Report(new Report.TurnEnded("limited"));
         await rig.Until(Rig.Written(TurnEnded, id));
         Assert.Equal("day", Rig.Body(Assert.Single(rig.Record(), Rig.Written(Waiting, id).Invoke))["account"]!.ToString());
@@ -689,7 +637,7 @@ public sealed class WaitTests
         builder.Current.Report(new Report.TurnEnded("limited"));
         await again.Until(Rig.Written(TurnEnded, id));
         Assert.Equal(2, again.Record().Count(Rig.Written(Waiting, id)));
-        Assert.Equal(again.Clock.Now.AddMinutes(minutes), again.Record().Last(Rig.Written(Reset, id)).Message.Due);
+        Assert.Equal(again.Clock.Now.AddMinutes(30), again.Record().Last(Rig.Written(Reset, id)).Message.Due);
         var change = new Message(ChangeLimit, id) { Request = true, Deadline = again.Clock.Now + Rig.Ending };
         Assert.Equal(Refused, (await again.Window.CallAsync(change with { Attrs = Attrs.None.With("onLimit", Value.List()) }).WaitAsync(Patience.Token)).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await again.Window.CallAsync(change with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) }).WaitAsync(Patience.Token)).Reply?.Message.Kind);

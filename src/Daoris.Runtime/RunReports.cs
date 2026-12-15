@@ -34,7 +34,7 @@ static class RunReports
             Report.Quota quota => new SessionFact.AccountUsed(s.Id, run, opening.Cast.Account, quota),
             Report.Fill fill => new SessionFact.Filled(s.Id, run, fill),
             Report.ProviderCompacted => new SessionFact.Compacted(s.Id, run, s.Turn),
-            Report.LimitHit limit => new SessionFact.Limited(s.Id, run, limit.Account ?? opening.Cast.Account, limit.Resets, limit.Family),
+            Report.LimitHit limit => new SessionFact.Limited(s.Id, run, limit.Account ?? opening.Cast.Account, limit.Resets),
             Report.Malformed bad => new SessionFact.Malformed(s.Id, run, s.Turn, bad.Raw),
             Report.TurnEnded end => s.EndTurn(end.Reason, end.Detail) with { LimitedAt = end.Reason == "limited" ? now : null },
             _ => throw new InvalidOperationException($"{sent.What} is no input from a run"),
