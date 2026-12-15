@@ -1,25 +1,50 @@
-import { show, ui } from "../core/translate.ts";
-import { useRow } from "../core/views.tsx";
-import { Heading, Paragraph } from "../atoms/text.tsx";
-import { Bar } from "../molecules/bar.tsx";
-import { RowList } from "../organisms/row-list.tsx";
-import { RowView } from "../organisms/row-view.tsx";
-import { SideList } from "../organisms/side-list.tsx";
-import { Reading } from "../templates/reading.tsx";
-import { Shell } from "../templates/shell.tsx";
+import type { Permission, Row } from "../gen/views.ts";
+import { ui } from "../core/translate.ts";
+import { Box } from "../atoms/box.tsx";
+import { Button } from "../atoms/button.tsx";
+import { Heading, Paragraph, Text } from "../atoms/text.tsx";
+import { Icon } from "../atoms/icon.tsx";
+import { Time } from "../atoms/time.tsx";
+import { cast, Facts, Fold } from "../molecules/facts.tsx";
 
-/// Home: the core's greeting, then what waits on the owner (the one list the strip counts, soonest deadline first, each wait a line that opens in place with its card inside it), with the composer docked under the column so
-/// the first thing the owner can do is type. The side panel holds the conversations, the right panel Machine and Usage; the bar is titled with the place's own row.
-export function Home({ place }: { place: string }) {
-  const root = useRow(`place/${place}`);
-  const main = useRow("region/main");
-  const dock = useRow("region/composer");
+function Ask({ card }: { card: Permission }) {
   return (
-    <Shell place={place} side={<SideList region="region/side" place={place} />} kind="home">
-      <Reading bar={<Bar title={root ? show(root.title) : ui("home.connecting")} />} dock={(dock?.children ?? []).length > 0 ? <RowList parentId="region/composer" /> : undefined}>
-        {main ? <Heading level={1}>{show(main.title)}</Heading> : <Paragraph tone="faint">{ui("home.connecting")}</Paragraph>}
-        {(main?.children ?? []).map((id) => <RowView key={id} id={id} />)}
-      </Reading>
-    </Shell>
+    <Box as="article" className="ask">
+      <Fold summary={<Text tone="strong">{card.kind} · {card.subject}</Text>}>
+        <Facts items={[
+          [ui("record"), card.seq], [ui("doors"), card.doors.join(", ")],
+          [ui("deadline"), card.deadline && <Time iso={card.deadline} />],
+        ]} />
+        <Paragraph tone="soft">{[ui("once"), ui("refuse"), ...card.scopes.map(scope => ui("always", { scope }))].join(" · ")}</Paragraph>
+      </Fold>
+      <Text tone="small">{card.doors.join(" · ")}{card.deadline && <> · <Time iso={card.deadline} /></>}</Text>
+    </Box>
+  );
+}
+
+export function Home({ latest, asks, visit }: { latest?: Row; asks: Permission[]; visit: (id: string) => void }) {
+  const role = latest?.evidence.request?.role;
+  const resolved = latest?.evidence.resolved ?? latest?.evidence.opening?.cast;
+  const missing = !latest?.folder ? "missingFolder" : !role ? "missingRole" : !resolved?.provider ? "missingCast" : null;
+  return (
+    <Box className="home scroll">
+      <Box className="column">
+        <Heading level={1}>{ui("views.home")}</Heading>
+        <Box as="section">
+          <Heading>{ui("asks")} <Text tone="faint">{asks.length}</Text></Heading>
+          {asks.length ? asks.map(card => <Ask key={card.version} card={card} />) : <Paragraph tone="soft">{ui("clear")}</Paragraph>}
+        </Box>
+        <Box as="section">
+          <Heading>{ui("latest")}</Heading>
+          {latest ? <>
+            <Button variant="ghost" className="latest" onClick={() => visit(latest.id)}>
+              <Text tone="title">{latest.text || ui("views.session")}</Text><Icon name="chevron" />
+            </Button>
+            <Facts items={[[ui("folder"), latest.folder], [ui("role"), role], [ui("resolved"), cast(resolved)]]} />
+          </> : <Paragraph tone="soft">{ui("empty")}</Paragraph>}
+          {missing && <Paragraph tone="faint">{ui(missing)}</Paragraph>}
+        </Box>
+      </Box>
+    </Box>
   );
 }

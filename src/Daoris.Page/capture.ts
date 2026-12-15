@@ -4,12 +4,12 @@
 // `node src/Daoris.Page/capture.ts [--to <name>] [id...]` writes `_fixtures/gallery/<name>/<id>/<frame>.png` (`captures` unless named, so a slice can keep `before` beside
 // `after`), every fixture unless ids are named; a name that is not one folder, or an id the gallery does not hold, is refused.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { killTree } from "../../tools/timed.mjs";
-import { fixtureId, frameAddress, frames, height, type Frame } from "./src/gallery/frames.ts";
+import { frameAddress, frames, height, states as known, type Frame } from "./src/gallery/frames.ts";
 
 const page = import.meta.dirname;
 const scratch = join(page, "..", "..", "_fixtures", "gallery");
@@ -18,7 +18,6 @@ const shotMs = 60_000;    // one picture's deadline, from opening the frame to t
 const together = 4;       // frames drawn at once, each in its own window of the one Edge
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { to: { type: "string", default: "captures" } } });
-const known = readdirSync(join(page, "src"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".fixture.tsx")).map(fixtureId).sort();
 const unknown = positionals.filter((id) => !known.includes(id));
 if (!/^[\w-]+$/.test(values.to) || unknown.length > 0) {
   console.log(unknown.length > 0 ? `no fixture is called ${unknown.join(", ")}; the gallery holds ${known.join(", ")}` : `--to names one folder under _fixtures/gallery (letters, digits, - and _)`);
@@ -123,7 +122,7 @@ const missed: string[] = [];
 mkdirSync(scratch, { recursive: true });
 const profile = mkdtempSync(join(scratch, ".edge-"));
 try {
-  const port = await freePort();
+  const port = await within(startMs, freePort());
   const server = start(process.execPath, [join(page, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--clearScreen", "false"]);
   if (!(await heard(server, /ready in/i, startMs))) throw new Error(`the dev server did not say it was ready within ${startMs / 1000} s`);
   const browser = start(edge(), ["--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
@@ -131,10 +130,10 @@ try {
   const socket = await heard(browser, /DevTools listening on (ws:\/\/\S+)/, startMs);
   if (!socket) throw new Error(`Edge did not open its DevTools within ${startMs / 1000} s`);
   const tools = devtools(socket[1]!);
-  await tools.open;
+  await within(startMs, tools.open);
   const queue = [...shots];
   await Promise.all(Array.from({ length: together }, async () => {
-    const sessionId = await openWindow(tools);
+    const sessionId = await within(startMs, openWindow(tools));
     for (let shot = queue.shift(); shot; shot = queue.shift()) {
       const name = `${shot.id} ${shot.frame.name}`;
       try {

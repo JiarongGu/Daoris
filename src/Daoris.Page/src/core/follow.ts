@@ -10,12 +10,12 @@ export function useFollow(): { ref: (el: HTMLElement | null) => void; content: (
 
   const toFoot = useCallback(() => {
     const el = area.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el) el.scrollTop = el.scrollHeight;
   }, []);
   const onScroll = useCallback(() => {
     const el = area.current;
     if (!el) return;
-    atFoot.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    atFoot.current = el.scrollHeight - el.scrollTop - el.clientHeight < 2;
     setBehind(!atFoot.current);
   }, []);
 
@@ -26,6 +26,7 @@ export function useFollow(): { ref: (el: HTMLElement | null) => void; content: (
       if (scroller && atFoot.current) scroller.scrollTop = scroller.scrollHeight;
     });
     watch.observe(grows);
+    if (area.current) watch.observe(area.current);
     return () => watch.disconnect();
   }, [grows]);
 

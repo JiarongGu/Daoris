@@ -10,8 +10,7 @@ Keep [D7](../decisions/D7.md)'s single desktop process. `Daoris.Desktop` runs a 
 (Windows first) with `Daoris.Host` as a library. The React page reaches `Daoris.Views` through
 Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP server or CLI.
 
-The desktop cannot build until slice 5. The old [shell](../../src/Daoris.Desktop/Program.cs)
-still calls removed Host APIs and the page imports the untracked `gen/contract.ts`.
+The old [shell](../../src/Daoris.Desktop/Program.cs) still calls removed Host APIs.
 The rebuild solution leaves the desktop out.
 
 Keep the lifetime in Host so a test can open the desktop's actual services with fake programs
@@ -161,9 +160,8 @@ separately. Only the verb-specific payload is opaque.
 
 Run `dotnet run --project src/Daoris.Views.Generator -- --write` after changing a record.
 Commit the result. `--check` and the [contract tests](../../tests/Daoris.Views.Generator.Tests/ContractTests.cs)
-compare the bytes without writing them. Neither needs a desktop build. The old page's
-ignored `gen/contract.ts` and `gen/catalogue.ts` belong to the previous shell. Slice 5
-connects the page to `gen/views.ts` and the page's own catalogues.
+compare the bytes without writing them. Neither needs a desktop build. The page imports
+only `gen/views.ts` for the contract. Its translator reads the two JSON catalogues directly.
 
 ## Presses
 
@@ -236,8 +234,12 @@ at `94436098b37`, leaving its worktree cards, tabs and panes out.
 Views keeps the flat snapshot and versioned change envelopes. The page owns the
 [English](../../src/Daoris.Page/locales/en.json) and [Chinese](../../src/Daoris.Page/locales/zh-Hans.json)
 catalogues, including the exit wait shared by the session and run rows.
-The rebuilt unit has no IPC dependency, actor checks, workflow rows or subscriptions
-to the old units. The desktop shell and page subscriptions follow the in-process host.
+Views has no IPC dependency. The [page receiver](../../src/Daoris.Page/src/core/store.ts)
+buffers changes during every open and schedules a single render per animation frame.
+Home shows the most recently updated session's recorded choices until there is a composer.
+The [gallery](../../src/Daoris.Page/src/gallery/main.tsx) shows all three surfaces from
+the same generated types. Run `npm run dev` in `src/Daoris.Page` and open
+`http://localhost:3920/gallery.html`. Each state has English, Chinese, light, dark and narrow frames.
 
 ## Slices to first use
 

@@ -2,19 +2,13 @@ import "../tokens.css";
 import "../base.css";
 import "./gallery.css";
 import { configureBridge } from "@shenora/react";
-import type { ComponentType } from "react";
 import { createRoot } from "react-dom/client";
-import type { Row, SnapshotMsg } from "../gen/contract.ts";
 import { holdClock } from "../core/clock.ts";
 import { setLanguage } from "../core/translate.ts";
-import { ViewsProvider } from "../core/views.tsx";
-import { fixtureId, frameAddress, frames, height } from "./frames.ts";
-import { held } from "./rows.ts";
+import { Window } from "../places/window.tsx";
+import { states, frameAddress, frames, height } from "./frames.ts";
+import { held, fixture } from "./rows.ts";
 
-/// A fixture: the piece in its variants and states, and the rows it reads, as the C# contract sends them.
-type Fixture = { Fixture: ComponentType; rows?: Row[] };
-
-const fixtures = new Map(Object.entries(import.meta.glob<Fixture>("../**/*.fixture.tsx")).map(([file, load]) => [fixtureId(file), load]));
 const query = new URLSearchParams(location.search);
 const id = query.get("id");
 const root = createRoot(document.getElementById("root")!);
@@ -24,7 +18,7 @@ function Index() {
   return (
     <main className="gallery">
       <h1>Gallery</h1>
-      <ul>{[...fixtures.keys()].sort().map((id) => <li key={id}><a href={`?id=${id}`}>{id}</a></li>)}</ul>
+      <ul>{states.map((id) => <li key={id}><a href={`?id=${id}`}>{id}</a></li>)}</ul>
     </main>
   );
 }
@@ -39,21 +33,16 @@ function Frames({ id }: { id: string }) {
   );
 }
 
-/// One frame: the theme and the language on the root, as the window sets them, the clock held at the gallery's instant, and the fixture's rows answered through the bridge's
-/// fallback, so `useRow` reads them as it reads the host's. Once the rows are drawn, the fonts loaded and two frames painted, the root says `data-fixture-state="ready"` (or
-/// `error`), which the capture waits for.
 async function draw(id: string, theme: string, lang: string) {
-  const load = fixtures.get(id);
-  if (!load) throw new Error(`No fixture is called ${id}.`);
-  const { Fixture, rows = [] } = await load();
+  if (!states.includes(id)) throw new Error(`No fixture is called ${id}.`);
   document.documentElement.dataset.theme = theme;
   setLanguage(lang);
   holdClock(held);
-  let opened = () => {};
-  const asked = new Promise<void>((done) => { opened = done; });
-  configureBridge({ fallback: (request) => (request.type === "OPEN" ? (opened(), { place: "gallery", seq: 1, rows } satisfies SnapshotMsg) : {}) });
-  root.render(<ViewsProvider place="gallery"><div className="gallery-frame"><Fixture /></div></ViewsProvider>);
-  await asked;
+  configureBridge({ fallback: () => ({}) });
+  const store = fixture(id);
+  await store.open({ place: ["home", "empty", "sessions", "replay"].includes(id) ? "home" : "session/7" });
+  if (id !== "replay" && store.read().refusal) throw new Error("Could not open the fixture.");
+  root.render(<Window store={store} />);
   await document.fonts.ready;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 }

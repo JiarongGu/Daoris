@@ -1,31 +1,57 @@
-import { show, ui } from "../core/translate.ts";
-import { useRow } from "../core/views.tsx";
-import { Bar } from "../molecules/bar.tsx";
-import { StateLine } from "../molecules/state-line.tsx";
-import { Dock } from "../organisms/dock.tsx";
-import { Parts } from "../organisms/parts.tsx";
-import { RailChip } from "../organisms/rail.tsx";
-import { SideList } from "../organisms/side-list.tsx";
+import { useState } from "react";
+import type { ContextReply, Row } from "../gen/views.ts";
+import { unavailable, type Store } from "../core/store.ts";
+import { say, ui } from "../core/translate.ts";
+import { Box } from "../atoms/box.tsx";
+import { Button } from "../atoms/button.tsx";
+import { Heading, Paragraph, Text } from "../atoms/text.tsx";
+import { Age } from "../atoms/time.tsx";
+import { Evidence } from "../molecules/evidence.tsx";
+import { cast, Fold, Wait } from "../molecules/facts.tsx";
 import { Transcript } from "../organisms/transcript.tsx";
-import { Reading } from "../templates/reading.tsx";
-import { Shell } from "../templates/shell.tsx";
 
-/// One session's page: her own (the line of class `main`: the bar names who is cast, her stream with a handout card where she opened sessions, her asks and her composer, and the panel's Sessions and Decisions), or a line's transcript: a bar with the line's title, where it stands (its state, the cause its unit worded and how long), and its parts; the story
-/// in time order with its delivery run inline as one card and a digest where the owner left off; under it the open waits, the queued words and the composer (with the line's acts: hand over, finish, stop the turn, stop); and
-/// beside it the panel (Changes, Checks, Agents, Decisions). The column follows the newest entry while the reader is at the foot.
-export function Session({ place }: { place: string }) {
-  const header = useRow("section/session");
-  const line = useRow(header?.children[0] ?? "");
-  const hers = line?.class === "main";
-  return (
-    <Shell place={place} side={<SideList region="region/side" place={place} />} kind={hers ? "main" : "session"}>
-      <Reading
-        follow
-        bar={<Bar title={line ? show(line.title) : ui("home.connecting")} sub={line?.detail ? show(line.detail) : undefined} mark={line ? <StateLine row={line} /> : undefined} parts={line && !hers ? <Parts ids={line.children} /> : undefined} end={hers ? undefined : <RailChip />} />}
-        dock={line ? <Dock line={line} /> : undefined}
-      >
-        <Transcript id="section/story" />
-      </Reading>
-    </Shell>
-  );
+function Context({ session, store }: { session: string; store: Store }) {
+  const [result, setResult] = useState<ContextReply>();
+  const [expanded, setExpanded] = useState(false);
+  function toggle() {
+    setExpanded(!expanded);
+    if (!expanded) {
+      setResult(undefined);
+      store.context(session).then(setResult, () => setResult({ entries: [], waiting: [], fill: 0, refusal: unavailable }));
+    }
+  }
+  return <>
+    <Button onClick={toggle} aria-expanded={expanded}>{ui("context")}</Button>
+    {expanded && (!result ? <Paragraph>{ui("loading")}</Paragraph> :
+      result.refusal ? <Paragraph>{say(result.refusal.words)} {result.refusal.text}</Paragraph> :
+      <Box className="context">
+        <Text tone="strong">{ui("fill")} · {result.fill}{result.limit && ` / ${result.limit}`}</Text>
+        {[result.entries, result.waiting].map((items, group) => items.map(item =>
+          <Paragraph key={item.n} lines>
+            <Text tone="soft">{group === 1 && ui("status.queued")} #{item.n} · {say({ key: "views.entry." + item.source })} · {item.size}</Text>
+            {"\n"}{item.text}
+          </Paragraph>))}
+      </Box>)}
+  </>;
+}
+
+export function Session({ session, rows, store }: { session: Row; rows: ReadonlyMap<string, Row>; store: Store }) {
+  const entries = rows.get("place/" + session.id)?.children.flatMap(id => rows.get(id) ?? []) ?? [];
+  const e = session.evidence;
+  return <>
+    <Box as="header" className="session-head">
+      <Box className="column">
+        <Heading level={1} title={session.text}>{session.text || ui("views.session")}</Heading>
+        <Box className="byline">
+          <Text>{session.folder}</Text><Text>{cast(e.resolved ?? e.opening?.cast)}</Text>
+          {session.detail && <Text>{say(session.detail)}</Text>}<Wait row={session} /><Age iso={session.at} />
+        </Box>
+        <Fold summary={ui("evidence")}>
+          <Evidence row={session} />
+          {e.request && <Context session={e.request.session} store={store} />}
+        </Fold>
+      </Box>
+    </Box>
+    <Transcript entries={entries} more={store.more} />
+  </>;
 }

@@ -1,4 +1,22 @@
-.transcript { display: flex; flex-direction: column; gap: var(--space-5); }
-.transcript-earlier { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
-.said-to { align-self: flex-end; max-width: 85%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-overlay); background: var(--sunken); font-size: var(--text-read); line-height: var(--leading-read); overflow-wrap: anywhere; }
-.said-agent { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.session-head { flex: none; max-height: 42%; overflow: auto; border-bottom: 1px solid var(--line-subtle); }
+.session-head .column { padding-block: var(--space-3); }
+.session-head .heading { font-size: var(--text-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.byline, .writing, .disclosure > summary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); color: var(--ink-soft); font-size: var(--text-small); }
+.byline { margin: var(--space-1) 0; column-gap: var(--space-3); }
+.session-head summary { color: var(--accent-ink); }
+.disclosure > summary { border-radius: var(--radius-control); width: fit-content; }
+.disclosure > summary:hover { background: var(--hover); }
+.disclosed { padding: var(--space-1) 0; }
+.context { margin-top: var(--space-2); padding: var(--space-3); background: var(--page); }
+.context p { margin-top: var(--space-2); }
+.transcript { flex: 1; min-height: 0; position: relative; }
+.transcript .column { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-7); }
+.transcript .column > .button { align-self: center; }
+.transcript .jump { position: absolute; bottom: var(--space-3); left: 50%; transform: translateX(-50%); box-shadow: var(--shadow-popover); border-radius: var(--radius-pill); }
+.entry { min-width: 0; }
+.entry .paragraph { font-size: var(--text-read); line-height: var(--leading-read); margin-top: var(--space-1); }
+.entry:is([data-kind="brief"], [data-kind="message"]) { align-self: flex-end; max-width: 88%; border-radius: var(--radius-overlay); padding: var(--space-2) var(--space-4); background: var(--sunken); }
+.entry[data-kind="stream"] .strong { color: var(--accent-ink); }
+.entry[data-kind="partial"] .strong { color: var(--you-ink); }
+.entry[data-kind="thought"] .paragraph { color: var(--ink-soft); font-size: var(--text-small); }
+.entry .facts { border-left: var(--size-edge) solid var(--line); padding-left: var(--space-3); }

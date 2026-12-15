@@ -15,8 +15,3 @@ export function Heading({ children, level = 2, title }: { children: ReactNode; l
   const H = `h${level}` as const;
   return <H className={`heading level-${level}`} title={title}>{children}</H>;
 }
-
-/// Inline code and a block of it: mono ink on the sunken ground.
-export function Code({ children, block = false }: { children: ReactNode; block?: boolean }) {
-  return block ? <pre className="code-block"><code>{children}</code></pre> : <code className="code">{children}</code>;
-}

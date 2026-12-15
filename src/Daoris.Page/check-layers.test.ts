@@ -44,6 +44,16 @@ test("core imports no layer, and a layer may import core", () => {
   assert.match(found[0], /core\/store\.ts/);
 });
 
+test("only the translator can read the two window catalogues from outside the layers", () => {
+  const root = page({
+    "core/translate.ts": 'import en from "../../locales/en.json"; import other from "../../other.json";',
+    "core/store.ts": 'import zh from "../../locales/zh-Hans.json";',
+  });
+  const found = violations(root);
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.some(v => v.includes("other.json")) && found.some(v => v.includes("store.ts")));
+});
+
 test("a raw element outside the atoms is a violation, inside them it is not, and a generic is not an element", () => {
   const root = page({
     "atoms/text.tsx": `export const Text = ({ words }: { words: string }) => <span>{words}</span>;

@@ -1,5 +1,0 @@
-/* An entry opened over a decision card: each thing is said once, so the line over a card that waits does not say the wait again while it is open. */
-.entry-card.entry > .disclosure[open]:has(> .disclosed .decision-card:not(.settled)) > summary .entry-sentence { visibility: hidden; }
-@container entry (max-width: 45rem) {
-  .entry-card.entry > .disclosure[open]:has(> .disclosed .decision-card:not(.settled)) > summary .entry-glance:not(:has(.glance)) { display: none; }
-}

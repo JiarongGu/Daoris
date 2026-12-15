@@ -1,2 +1,0 @@
-.frame { display: grid; grid-template-rows: var(--size-strip) minmax(0, 1fr); height: 100vh; }
-.frame-place { min-height: 0; }

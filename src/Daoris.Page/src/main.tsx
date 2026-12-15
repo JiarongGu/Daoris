@@ -1,43 +1,12 @@
 import "./tokens.css";
 import "./base.css";
 import { createRoot } from "react-dom/client";
-import { useAppearance } from "./core/appearance.ts";
-import { useLook } from "./core/host.ts";
-import { useKeys } from "./core/use-keys.ts";
-import { usePlace } from "./core/router.ts";
-import { ViewsProvider } from "./core/views.tsx";
-import { Board } from "./places/board.tsx";
-import { Home } from "./places/home.tsx";
-import { Session } from "./places/session.tsx";
-import { Palette } from "./organisms/palette.tsx";
-import { Shortcuts } from "./organisms/shortcuts.tsx";
-import { Frame } from "./templates/frame.tsx";
-import { Boundary } from "./organisms/boundary.tsx";
-import { Silent } from "./organisms/silent.tsx";
-import { Toasts } from "./organisms/toasts.tsx";
+import { connect } from "./core/host.ts";
+import { setLanguage, ui } from "./core/translate.ts";
+import { Window } from "./places/window.tsx";
+import { Paragraph } from "./atoms/text.tsx";
 
-function Shown({ place }: { place: string }) {
-  if (place.startsWith("repository/") || place === "settings" || place.startsWith("settings/")) return <Board place={place} />;
-  switch (place) {
-    case "home": return <Home place={place} />;
-    default: return <Session key={place} place={place} />;   // a new place starts its rail afresh: no detail of the last line stays open
-  }
-}
-
-function Chrome({ place }: { place: string }) {
-  useKeys();
-  useLook();
-  return <><Frame><Shown place={place} /></Frame><Palette /><Shortcuts /><Toasts /><Silent /></>;
-}
-
-/// The window under the owner's theme and language: a language chosen draws everything again, so no word of the old one stays.
-function Window({ place }: { place: string }) {
-  return <Chrome key={useAppearance()} place={place} />;
-}
-
-function App() {
-  const place = usePlace();
-  return <ViewsProvider place={place}><Window place={place} /></ViewsProvider>;
-}
-
-createRoot(document.getElementById("root")!).render(<Boundary><App /></Boundary>);
+setLanguage("system");
+const root = createRoot(document.getElementById("root")!);
+connect().then(store => root.render(<Window store={store} />),
+  () => root.render(<Paragraph>{ui("views.unavailable")}</Paragraph>));

@@ -1,38 +1,40 @@
-.shell { display: grid; grid-template-columns: var(--size-side) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--size-statusbar); grid-template-areas: "side pane" "status status"; height: 100%; background: var(--raised); }
-.shell-side { grid-area: side; min-height: 0; }
-.shell-pane { grid-area: pane; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.shell > .status-bar { grid-area: status; }
-.shell-rail { display: none; }
-.shell-scrim { display: none; position: fixed; inset: var(--size-strip) 0 0 0; z-index: calc(var(--z-sheet) - 1); background: var(--scrim); }
-/* The owner may hide the side panel (the strip's toggle, Ctrl+B); the pane takes its room. */
-.shell[data-side="hidden"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pane" "status"; }
-.shell[data-side="hidden"] .shell-side { display: none; }
-/* The panel is a column beside the pane wherever its least (220px) and the pane's floor (320px) fit, with the side panel a column (64rem and up, its 18.75rem kept) or not: its column is the width the owner kept, no
-   less than 220px and no more than what leaves the pane 320px, so it shrinks toward its least before anything else gives way, and the side panel never does. Narrower than 33.75rem (220 + 320) it opens as the sheet below.
-   `core/rail.ts` says the same width and `core/pane.ts` the same two limits. The width kept is set on the root by `core/panel.ts`, over the panel's own until then. */
-:root { --panel-width: var(--size-panel); }
-.shell { --panel-col: clamp(var(--size-panel-min), var(--panel-width), calc(100vw - var(--size-side) - var(--size-pane-floor))); }
-.shell[data-side="hidden"] { --panel-col: clamp(var(--size-panel-min), var(--panel-width), calc(100vw - var(--size-pane-floor))); }
-@media not all and (min-width: 64rem) { .shell { --panel-col: clamp(var(--size-panel-min), var(--panel-width), calc(100vw - var(--size-pane-floor))); } }
-@media (min-width: 33.75rem) {
-  .shell[data-rail="shown"] .shell-rail { display: block; }
-  .shell[data-rail="shown"] { grid-template-columns: minmax(0, 1fr) var(--panel-col); grid-template-areas: "pane rail" "status status"; }
+.shell { height: 100dvh; display: flex; flex-direction: column; }
+.shell > header { flex: none; }
+.notice { display: flex; justify-content: space-between; gap: var(--space-3); align-items: center; background: var(--you-soft); color: var(--you-ink); padding: var(--space-2) var(--space-4); max-height: 25vh; overflow: auto; overflow-wrap: anywhere; }
+.workspace { display: flex; flex: 1; min-height: 0; }
+.main { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.main:focus-visible, .scroll:focus-visible { outline-offset: calc(-1 * var(--size-edge)); }
+.main > .paragraph { margin: var(--space-5); }
+.scroll { height: 100%; overflow: auto; }
+.column { max-width: var(--size-column); margin: auto; padding: var(--space-5) var(--space-6); }
+.time { font-size: var(--text-caption); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sessions { flex: 0 0 var(--size-side); background: var(--page); border-right: 1px solid var(--line-subtle); overflow: auto; padding: var(--space-2); }
+.sessions .button { width: 100%; text-align: left; }
+.sessions .home-link { justify-content: flex-start; height: var(--size-control); font-weight: var(--weight-strong); }
+.sessions .heading, .sessions .paragraph { margin: var(--space-4) var(--space-2) var(--space-1); }
+.sessions .level-3 { font-size: var(--text-caption); color: var(--ink-soft); }
+.sessions .level-3 .text { margin-left: var(--space-1); font-weight: var(--weight-regular); }
+.sessions [data-section="needsYou"] .level-3, .sessions [data-section="needsYou"] .state, .wait { color: var(--you-ink); }
+.sessions .session-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: var(--space-2); gap: var(--space-0) var(--space-2); align-items: baseline; }
+.session-item .title { color: var(--ink); }
+.session-item .preview, .session-item .meta { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.session-item .preview { grid-column: 1 / -1; }
+.session-item .state, .session-item .meta { font-size: var(--text-caption); color: var(--ink-faint); line-height: var(--leading-caption); }
+.session-item .state, .session-item .time { text-align: right; }
+.session-item[aria-current] .title, .session-item[aria-current] .text, .session-item[aria-current] .time { color: var(--accent-ink); }
+.home .column { padding-top: var(--space-7); }
+.home section { margin-top: var(--space-5); border-top: 1px solid var(--line-subtle); padding-top: var(--space-5); }
+.home .level-2 { margin-bottom: var(--space-3); }
+.home .latest { max-width: 100%; color: var(--accent-ink); padding-left: 0; }
+.home .paragraph { margin-top: var(--space-2); }
+.ask { padding: var(--space-3) var(--space-4); margin-top: var(--space-2); border-radius: var(--radius-card); background: var(--you-soft); color: var(--you-ink); }
+.ask > .text { display: block; margin-top: var(--space-1); }
+.facts { display: grid; gap: var(--space-1); font-size: var(--text-small); margin: var(--space-2) 0; }
+.facts > div { display: grid; grid-template-columns: min(35%, var(--size-facts-label)) minmax(0, 1fr); gap: var(--space-3); }
+.facts dt { color: var(--ink-soft); }
+.facts dd { color: var(--ink); margin: 0; white-space: pre-wrap; }
+@media (max-width: 44rem) {
+  .column { padding: var(--space-4); }
+  .sessions { position: absolute; z-index: var(--z-sheet); width: var(--size-side); height: 100%; box-shadow: var(--shadow-sheet); }
+  .workspace { position: relative; }
 }
-@media (min-width: 64rem) {
-  .shell[data-rail="shown"][data-side="shown"] { grid-template-columns: var(--size-side) minmax(0, 1fr) var(--panel-col); grid-template-areas: "side pane rail" "status status status"; }
-}
-.shell-rail { position: relative; }
-.shell[data-rail="shown"] .shell-rail { grid-area: rail; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--page); }
-/* Under a phone's width the side panel goes: the transcript is the page. */
-@media not all and (min-width: 64rem) { .shell, .shell[data-side="hidden"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pane" "status"; } .shell-side { display: none; } }
-@media (min-width: 33.75rem) and (not (min-width: 64rem)) { .shell[data-rail="shown"], .shell[data-rail="shown"][data-side="hidden"] { grid-template-columns: minmax(0, 1fr) var(--panel-col); grid-template-areas: "pane rail" "status status"; } }
-/* Under 64rem the side panel is a drawer over the pane, under the strip (the strip's sidebar toggle, Esc or a press beside it puts it away). */
-@media not all and (min-width: 64rem) { .shell[data-drawer="open"] .shell-side { display: block; position: fixed; top: var(--size-strip); bottom: var(--size-statusbar); left: 0; z-index: var(--z-sheet); width: var(--size-side); max-width: 100%; overflow-y: auto; border-right: 1px solid var(--line); background: var(--page); box-shadow: var(--shadow-sheet); } .shell[data-drawer="open"] .shell-scrim { display: block; } }
-/* Where the rail would not leave the pane its column it opens over the pane, under the strip, as a modal sheet (scrim and focus trap), from the bar's chip or the strip's toggle. */
-.shell[data-sheet="open"] .shell-rail { display: block; position: fixed; top: var(--size-strip); right: 0; bottom: var(--size-statusbar); z-index: var(--z-sheet); width: var(--size-inspector); max-width: 100%; overflow-y: auto; border-left: 1px solid var(--line); background: var(--page); box-shadow: var(--shadow-sheet); }
-.shell[data-sheet="open"] .shell-scrim { display: block; }
-@media not all and (min-width: 45rem) { .shell[data-drawer="open"] .shell-side { bottom: 0; width: 100%; max-width: var(--size-side); } .shell[data-sheet="open"] .shell-rail { bottom: 0; width: 100%; } .shell, .shell[data-side="hidden"] { grid-template-rows: minmax(0, 1fr); grid-template-areas: "pane"; } .shell > .status-bar { display: none; } }
-/* A sheet has its close press; the bar's chip, which opens it, shows wherever the panel has no room beside the pane (the same width). */
-.shell[data-sheet="open"] .rail-close { display: block; }
-.shell[data-sheet="open"] .pane-edge { display: none; }
-@media not all and (min-width: 33.75rem) { .rail-chip { display: block; } }

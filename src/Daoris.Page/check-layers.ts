@@ -71,6 +71,7 @@ export function violations(src: string): string[] {
     for (const m of text.matchAll(importing)) {
       const target = pointsAt(src, file, m[1]);
       if (target === undefined) continue;
+      if (name === "core/translate.ts" && ["../locales/en.json", "../locales/zh-Hans.json"].includes(target)) continue;
       const into = target.split("/")[0];
       if (isGallery(target) && layer !== "gallery") found.push(`${name} imports ${target}: only the gallery imports the gallery`);
       if (isGallery(target) || layer === "gallery") continue;

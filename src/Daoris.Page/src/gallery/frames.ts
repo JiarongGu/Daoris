@@ -14,8 +14,7 @@ export const frames: Frame[] = [
 /// How tall a frame is, in the gallery and in a capture.
 export const height = 720;
 
-/// A fixture's id: its file under `src` without `.fixture.tsx` (`molecules/menu`).
-export const fixtureId = (file: string): string => file.replaceAll("\\", "/").replace(/^(?:\.\.?\/)+/, "").replace(/\.fixture\.tsx$/, "");
+export const states = ["home", "empty", "sessions", "session", "stream", "exit", "restart", "replay"];
 
 /// One fixture in one frame, beside `gallery.html`.
 export const frameAddress = (id: string, frame: Frame): string => `gallery.html?id=${id}&theme=${frame.theme}&lang=${frame.lang}`;
