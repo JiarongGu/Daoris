@@ -202,6 +202,7 @@ this turn, using the replayed snapshot as the baseline on resume. Accept replay 
 `thread/resume`. Once its reply arrives, recognise history by the ids in `thread.turns`, even
 on either side of the first `turn/start` reply. Ignore history after the first turn ends.
 Successive replay totals must advance consistently. A bad replay invalidates the baseline.
+Ignore further replay even before the resume reply or while a cold thread awaits its first turn.
 Without a baseline, leave the first turn's usage unknown and use its final snapshot for the next turn. Report the input delta
 less the cached input delta, and the output delta. Reject inconsistent counters as `Malformed`,
 including a backwards total or a cached delta larger than the input delta. Overflow overwrites

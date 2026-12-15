@@ -10,12 +10,13 @@ public sealed partial class Codec
     {
         if (p.Optional("threadId") is { } thread && thread != state.Thread) throw new Broken("foreign thread");
         var turnId = method is "turn/started" or "turn/completed" ? p.GetProperty("turn").Name("id") : p.Optional("turnId");
-        // The server can replay before it sends the thread, or while our first turn is already in flight.
-        if (request == null && method == "thread/tokenUsage/updated" && turnId != null && state.ReplayTurns is { } history
-            && (state.Stage == Stage.Thread || history.Contains(turnId) || state.Launch.ResumeThread == null && state.Turn == null))
+        // A bad snapshot invalidates the baseline. Later replay still belongs to history.
+        if (request == null && method == "thread/tokenUsage/updated" && turnId != null
+            && (state.Stage == Stage.Thread || state.ReplayTurns?.Contains(turnId) == true
+                || state is { Launch.ResumeThread: null, First: true, Turn: null }))
         {
             p.Name("threadId");
-            Snapshot(p, line, replay: true);
+            if (state.ReplayTurns != null) Snapshot(p, line, replay: true);
             return;
         }
         // Until the next start, the first unseen id on this thread identifies the rejected turn.
