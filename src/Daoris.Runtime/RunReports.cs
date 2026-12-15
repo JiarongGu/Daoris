@@ -22,12 +22,10 @@ static class RunReports
         }) return null;
         return new Input.FromRun(run, sent.What switch
         {
-            TimeoutException timeout when !s.Resident && s.Continuing => new Report.RunEnded(timeout.Message),
             Exception error => new Input.Failed(error.Message),
             Life.Due due => new Input.Overdue(s.EndTurn("interrupted") with { Turn = due.Turn }),
             Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
-            Report.RunEnded => sent.What,
-            Report.Text or Report.Thought or Report.ActDone => sent.What,
+            Report.RunEnded or Report.Text or Report.Thought or Report.ActDone => sent.What,
             Report.Ran ran => new SessionFact.TurnRan(s.Id, run, ran.Turn, ran),
             Report.Partial part => new SessionFact.Streamed(s.Id, part.Part),
             Report.SayTaken taken => new SessionFact.Taken(s.Id, taken.Entry),
