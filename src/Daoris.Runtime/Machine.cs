@@ -244,7 +244,7 @@ public static partial class Machine
         if (s.Turning && s.TakenQuestion is not null && s.State != Stopped && s.Result is null)
             return InterruptEnded(s, held, s.EndTurn("cut") with { QuestionEnded = true }, death.Closed);
         var launchingRetry = !s.Resident && s.State == Starting && s.Continuing;
-        if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
+        if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || death.Closed.Exit is null || s.Cuts >= death.Retries)
             return Then(s, held, death.Closed);
         return Write(s, [.. Closed(s, death.Closed)], Starting,
             [new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, death.Closed.Run)]);

@@ -308,9 +308,9 @@ the mark only for a loss detected before `Ready` and before close begins. Wait f
 confirm the tree's exit before throwing `MarkRefusedException`. If the exit remains unknown
 after the kill and final wait, fail the opening. Only a refusal permits the
 [runtime's cold reopening](41-runtime.md#context).
-An initialize timeout with a confirmed exit gives `RunEnded`. If a warm opening times out
-and exit is unconfirmed, fail it without a report so a continuing session cannot retry beside
-the old tree. A successful `--resume <uuid>` gets just the suffix.
+An initialize timeout gives `RunEnded`. Without a confirmed exit the
+[runtime rules out a retry](41-runtime.md#failures) even for a continuing session.
+A successful `--resume <uuid>` gets just the suffix.
 Advance coverage on `Ran` from provider output confirming the turn input and any seed sent with it.
 The first capture confirms delivery of the combined frame. Recall of the seed and the warm path
 still await capture.

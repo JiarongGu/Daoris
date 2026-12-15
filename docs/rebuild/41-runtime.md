@@ -141,9 +141,10 @@ unfinished descendants. A recorded child close suffices to supply a missing retu
 - **Provider death.** Unexpected death at first launch or between turns fails the session.
   During work it cuts the turn and records the exit and last lines where known. A person's
   interrupt ends the turn interrupted. A cut question interrupts its request. Neither retries.
-  Otherwise a retry frees the place, keeps the attempt and seeks admission after back-off.
-  `Policy` allows two retries by default with two seconds' back-off. A retry launch can spend
-  one. The timer names the attempt and run. A stop drops an undelivered continuation.
+  Otherwise a retry requires a confirmed exit, including when a continuation dies opening.
+  Without an exit code the attempt fails. A retry frees the place, keeps the attempt and seeks
+  admission after back-off. `Policy` allows two retries by default with two seconds' back-off.
+  The timer names the attempt and run. A stop drops an undelivered continuation.
 - **Shutdown.** `RuntimeService.cs` leaves the request group and returns racing requests.
   It keeps routing Hal exits while lives close their runs and refuse pending verbs. Consumers
   holding calls, children or work stay attached until kernel stop. Other attempts release.

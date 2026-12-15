@@ -36,8 +36,6 @@ public abstract partial class StreamRun
         var output = ReadLines(streams.Output, true, reading.Token);
         var writes = WriteLines(output, reading.Token);
         var reason = await closing.Task.ConfigureAwait(false);
-        // RunEnded can retry a continuing session. Never send it beside a possibly live resume.
-        var confirmExit = refused || (warm && !ready && reason == TimedOut);
         int? exit = null;
         try
         {
@@ -63,11 +61,12 @@ public abstract partial class StreamRun
             streams.Dispose();
             lock (gate)
             {
-                if (!cancelled && !refused && (!confirmExit || exit != null)) sink.Report(new Report.RunEnded(reason, exit, [.. tail]));
+                if (!cancelled && !refused) sink.Report(new Report.RunEnded(reason, exit, [.. tail]));
             }
         }
-        if (confirmExit && exit is null) throw new InvalidOperationException($"could not resume ({reason}) and the tree's exit was not confirmed");
-        if (refused) throw new MarkRefusedException();
+        if (!refused) return;
+        if (exit is null) throw new InvalidOperationException($"could not resume ({reason}) and the tree's exit was not confirmed");
+        throw new MarkRefusedException();
     }
 
     static async Task<bool> Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
