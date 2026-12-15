@@ -5,7 +5,7 @@ using static Daoris.Runtime.Report;
 namespace Daoris.Driver.Claude;
 
 sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
-    ProgramStarted program, TimeProvider clock, ICapture? capture) : StreamRun(sink, machine, program, clock)
+    ProgramStarted program, TimeProvider clock, ICapture? capture) : StreamRun(sink, machine, program, clock, warm)
 {
     Protocol state = initial;
     bool interrupted;
@@ -87,6 +87,6 @@ sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRu
         if (read.Initialized is { } session) Publish(new Ready(session, Tree));
         if (read.Request is { } request) Request(request);
         foreach (var report in read.Reports) Publish(report);
-        if (read.EndOfStream || read.ControlError != null) Lost(read.ControlError ?? loss, warm);
+        if (read.EndOfStream || read.ControlError != null) Lost(read.ControlError ?? loss);
     }
 }

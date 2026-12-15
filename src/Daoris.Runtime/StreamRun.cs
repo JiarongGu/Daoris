@@ -4,7 +4,7 @@ namespace Daoris.Runtime;
 
 /// <summary>One Hal tree speaking lines. Calls, incoming lines, readiness and opening cancellation
 /// share a lock. The driver owns the protocol and supplies the interrupt for a still active turn.</summary>
-public abstract partial class StreamRun(IRunSink sink, IMachine machine, ProgramStarted program, TimeProvider clock) : IRun
+public abstract partial class StreamRun(IRunSink sink, IMachine machine, ProgramStarted program, TimeProvider clock, bool warm) : IRun
 {
     readonly ProgramStreams streams = program.Streams ?? throw new InvalidOperationException("the program has no streams");
     readonly Lock gate = new();
@@ -128,7 +128,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         else early.Add(report);
     }
 
-    protected void Lost(string reason, bool warm)
+    protected void Lost(string reason)
     {
         refused = !Closing && !ready && warm;
         Close(reason);

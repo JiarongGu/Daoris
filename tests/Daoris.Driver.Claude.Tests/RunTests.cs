@@ -379,16 +379,23 @@ public sealed class RunTests : IRunSink
         Finished(machine);
     }
 
-    [Fact]
-    public async Task An_unconfirmed_kill_fails_the_warm_opening_without_permitting_a_cold_retry()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_unconfirmed_kill_fails_the_warm_opening_without_permitting_a_retry(bool timeout)
     {
         var id = JsonElement.Parse(Initialize.Wire).GetProperty("request_id").GetString();
         var failed = Out($$$"""{"type":"control_response","response":{"request_id":"{{{id}}}","subtype":"error","error":"no history"}}""");
-        await using var machine = new Replay(Tape(Initialize, failed))
+        await using var machine = new Replay(timeout ? Tape(Initialize) : Tape(Initialize, failed))
         {
             Transcript = $"/account/projects/-work/{Mark}.jsonl", Stubborn = true, IgnoreKill = true
         };
         var opening = Driver.Open(Start with { Mark = Mark }, this, machine, ct);
+        if (timeout)
+        {
+            await machine.Launched.WaitAsync(ct);
+            clock.Now = clock.Now.AddMinutes(1);
+        }
         await ExpireExit(machine);
         await AdvanceGrace(); // Kill request.
         await AdvanceGrace(); // Exit after kill.
