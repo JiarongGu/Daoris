@@ -57,8 +57,10 @@ including a refused warm launch whose end may already have succeeded. Earlier la
 are covered by the previous Hal's successful drain or death on application restart.
 Live settlement dispatches all outstanding ends for the run together. Replay does
 the same across sessions before recovering facts in parent order. Each name stays
-pending until its own successful answer. A failed send, unsuccessful reply or call
-timeout retries that name after `Policy.Backoff`. Each call has a `Policy.Ending` bound.
+pending until its own successful answer. A transient write failure, recoverable reply
+or call timeout retries that name after `Policy.Backoff` within the original lease.
+Each call has a `Policy.Ending` bound. A cancellation counts as timeout only when
+that bound fires.
 One runtime service lease (`TakeLeases.Runtime`) covers the entire replay settlement,
 starting before the first end. Its expiry cancels calls in flight and backoff waits,
 including waits to commit recovered closes, child returns and verb answers.
@@ -103,10 +105,10 @@ resident hand-back. A stop with a run records `Stopping` until settlement can wr
 The inbox stays open during cleanup. Messages and outcomes join the fold while
 admission, moves, retries, compaction and resume wait. Settlement chooses the next
 step from that fold. The [store](../../src/Daoris.Kernel/Store.cs) classifies
-write failures through the kernel handle. SQLite includes busy and locked.
+only exceptions from its own commit through the kernel handle. SQLite includes busy and locked.
 [RecordWrites](../../src/Daoris.Runtime/RecordWrites.cs) retries a rolled-back
 write after `Policy.Backoff` within the service lease. The life schedules live
-settlement retries in its inbox so it can still fold incoming facts.
+settlement retries in its inbox with the same deadline so it can still fold incoming facts.
 
 The [life](../../src/Daoris.Runtime/Life.cs) keeps blocked verbs, admissions,
 retries and proof in one list. A notice keeps its place ahead of proof during

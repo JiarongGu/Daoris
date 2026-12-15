@@ -770,7 +770,9 @@ public sealed class MicrokernelTests : IDisposable
         var failed = tester.BeginUnit();
         var pending = failed.Call(Act(reader.Consumer), caller, cancel: stop.Token);
         store.Refuse = true;
-        await Assert.ThrowsAsync<IOException>(() => failed.CommitAsync().WaitAsync(Patience.Token));
+        var error = await Assert.ThrowsAsync<IOException>(() => failed.CommitAsync().WaitAsync(Patience.Token));
+        Assert.True(tester.IsTransient(error));
+        Assert.False(tester.IsTransient(new IOException(error.Message)));
         await Assert.ThrowsAsync<IOException>(() => pending.Answer.WaitAsync(Patience.Token));
         store.Refuse = false;
         stop.Cancel();

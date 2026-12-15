@@ -116,8 +116,8 @@ sealed class Rig : IAsyncDisposable
         return await next.StartAsync(machine, runtimeLease: runtimeLease).WaitAsync(Patience.Token);
     }
 
-    internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null) =>
-        new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening);
+    internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null,
+        TimeSpan? runtimeLease = null) => new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening, runtimeLease);
 
     async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null)
     {
@@ -293,7 +293,12 @@ sealed class Rig : IAsyncDisposable
     public sealed class Recorded : CommitStore
     {
         public sealed class Busy : Exception;
-        public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
+        public ConcurrentQueue<Exception> Classified { get; } = new();
+        public override bool IsTransient(Exception failure)
+        {
+            Classified.Enqueue(failure);
+            return failure is Busy || base.IsTransient(failure);
+        }
 
         public void FailOnce(string kind, Exception error) => Writing = changes =>
         {

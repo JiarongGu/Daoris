@@ -2,28 +2,35 @@ using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
-/// <summary>Retry a single rolled-back bus write. A service reply, refusal handler,
-/// fold or driver action may have effects of its own and stays outside the retry.</summary>
+/// <summary>Retry one rolled-back write or an explicitly repeatable reply.
+/// A deferred retry returns no result and resumes in the inbox under the original deadline.</summary>
 sealed record RecordWrites(Handle Handle, TimeProvider Clock, TimeSpan Lease, TimeSpan Backoff)
 {
     public DateTimeOffset Deadline => Clock.GetUtcNow() + Lease;
 
-    public async Task<T> RetryAsync<T>(Func<Task<T>> write, CancellationToken until = default)
+    public async Task<T> RetryAsync<T>(Func<Task<T>> write, CancellationToken until = default, DateTimeOffset? deadline = null, Predicate<T>? repeat = null) =>
+        (await TryAsync(write, until, deadline, repeat).ConfigureAwait(false))!;
+
+    public async Task<T?> TryAsync<T>(Func<Task<T>> write, CancellationToken until, DateTimeOffset? deadline,
+        Predicate<T>? repeat = null, Action<Task, DateTimeOffset>? defer = null)
     {
-        var deadline = Deadline;
-        while (true)
+        var by = deadline ?? Deadline;
+        while (Clock.GetUtcNow() < by)
         {
-            try { return await write().ConfigureAwait(false); }
-            catch (Exception failure) when (Handle.IsTransient(failure))
+            try
             {
-                // A caller can have less than a service lease left, in particular
-                // when replay has already waited for proof from several groups.
-                if (Clock.GetUtcNow() + Backoff >= deadline) throw;
-                await Task.Delay(Backoff, Clock, until).ConfigureAwait(false);
-                until.ThrowIfCancellationRequested();
-                if (Clock.GetUtcNow() >= deadline) throw;
+                var result = await write().ConfigureAwait(false);
+                if (repeat?.Invoke(result) != true) return result;
             }
+            catch (Exception failure) when (Handle.IsTransient(failure)) { }
+            if (Clock.GetUtcNow() + Backoff >= by) break;
+            var delay = Task.Delay(Backoff, Clock, until);
+            if (defer is not null) { defer(delay, by); return default; }
+            await delay.ConfigureAwait(false);
+            until.ThrowIfCancellationRequested();
         }
+        until.ThrowIfCancellationRequested();
+        throw new TimeoutException("the runtime write lease expired");
     }
 
     public Task RetryAsync(Func<Task> write, CancellationToken until = default) =>

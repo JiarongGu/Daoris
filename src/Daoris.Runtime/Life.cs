@@ -127,18 +127,9 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);
     }
 
-    sealed record Retrying(FromRun Notice);
+    FromRun? retryingNotice;
 
-    public void Backoff(object retry, TimeSpan span, TimeProvider clock)
-    {
-        // Keep the failed notice in front of its proof, including on a second
-        // failure when the proof may already be waiting in the list.
-        if (retry is FromRun { What: SessionFact.RunWaiting } notice)
-            deferred.AddFirst(new Retrying(notice));
-        _ = AfterAsync(retry, Task.Delay(span, clock, Token));
-    }
-
-    async Task AfterAsync(object input, Task delay)
+    public async Task AfterAsync(object input, Task delay)
     {
         try
         {
@@ -172,17 +163,13 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     {
         var closing = Current?.Closing is not null;
         var holdVerbs = InHand is not null;
-        var holdProof = false;
 
         bool Blocked(object item)
         {
             switch (item)
             {
-                case Retrying:
-                    holdProof = true;
-                    return true;
                 case FromRun { What: Proved }:
-                    return holdProof;
+                    return retryingNotice is not null;
                 case Asked asked:
                     if (closing && asked.Verb is Verb.Resume or Verb.Interrupt) holdVerbs = true;
                     return holdVerbs;
@@ -215,8 +202,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
             var next = await ReadyAsync().ConfigureAwait(false);
             // The timer posts the original item. Preparation may already have
             // buffered it, so release its place only when it is actually taken.
-            if (deferred.First?.Value is Retrying due && ReferenceEquals(next, due.Notice))
-                deferred.RemoveFirst();
+            if (ReferenceEquals(next, retryingNotice)) retryingNotice = null;
             if (next is FromRun sent && (sent.From != Current || sent.From.Closing is not null && sent.What is not (Proved or SessionFact.RunWaiting))) continue;
             if (next is RetryRead retry)
             {
@@ -294,6 +280,13 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
         void Send(object what) => life.inbox.Writer.TryWrite(new FromRun(this, what));
 
+        public void Retry(FromRun item, Task delay)
+        {
+            // A repeated notice must still precede proof already waiting in the list.
+            if (item.What is SessionFact.RunWaiting) life.retryingNotice = item;
+            _ = life.AfterAsync(item, delay);
+        }
+
         // Enter driver calls in inbox order off the inbox. Only their synchronous parts
         // queue behind one another, so an interrupt can reach a turn still in flight.
         public void Call(Func<IRun, CancellationToken, Task> call) =>
@@ -357,7 +350,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     }
 
     public sealed record Proved;
-    public sealed record FromRun(Running From, object What);
+    public sealed record FromRun(Running From, object What, DateTimeOffset? Deadline = null);
     public sealed record Due(int Turn);
     public sealed class SummaryDue() : TimeoutException("the summary timed out");
 }

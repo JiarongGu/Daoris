@@ -1,5 +1,6 @@
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Testing;
 using Microsoft.Data.Sqlite;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
@@ -302,6 +303,55 @@ public sealed class LaunchTests
     }
 
     [Theory]
+    [InlineData(HalProtocol.EndGroup)]
+    [InlineData(RunWaiting)]
+    [InlineData(RunClosed)]
+    public async Task Live_settlement_retries_keep_the_first_lease(string kind)
+    {
+        var script = WaitFixture.Held();
+        var release = new TaskCompletionSource();
+        if (kind == RunWaiting) script.Disposing = () => release.Task.Wait(Patience.Token);
+        using var driver = new Launching(script);
+        var policy = Policy with { Retries = 0 };
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [kind == HalProtocol.EndGroup ? driver : script],
+            runtimeLease: policy.Backoff * 2.5);
+        var id = await Start(rig);
+        await rig.Ran(id, 1);
+        var attempts = 0;
+        rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(m => m.Message.Kind == kind)) return;
+            attempts++;
+            throw new Rig.Recorded.Busy();
+        };
+        var ended = rig.Until(m => m.Message.Kind is Kinds.ConsumerEnded or RunClosed);
+        script.Current.Report(new Report.RunEnded("death"));
+        try
+        {
+            await script.Closing.Task.WaitAsync(Patience.Token);
+            if (kind == RunWaiting) await rig.Advance(policy.Ending);
+            await rig.Advance(rig.Backoff, ended);
+            await rig.Advance(rig.Backoff, ended);
+            await Task.WhenAny(ended, rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token)).WaitAsync(Patience.Token);
+            Assert.True(ended.IsCompletedSuccessfully, $"another backoff after {attempts} attempts to write {kind}");
+            Assert.Equal(kind == RunWaiting ? RunClosed : Kinds.ConsumerEnded, (await ended)[^1].Message.Kind);
+            Assert.Equal(3, attempts);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Fact]
+    public async Task A_failure_building_the_unit_never_reaches_the_store_retry()
+    {
+        await using var rig = await Rig.Open();
+        var failure = new IOException("could not stage the call");
+        var write = rig.Service.WriteAsync(Machine.Nothing, (_, _) => throw failure);
+        await Task.WhenAny(write, rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token)).WaitAsync(Patience.Token);
+        Assert.True(write.IsFaulted);
+        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => write));
+    }
+
+    [Theory]
     [InlineData("refused")]
     [InlineData("read only")]
     [InlineData("cancelled")]
@@ -319,6 +369,7 @@ public sealed class LaunchTests
         Assert.True(stop.IsCompletedSuccessfully);
         Assert.Equal(Refused, (await stop).Reply?.Message.Kind);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is RunClosed or Closed);
+        Assert.Equal(store.Deny is null ? 1 : 0, store.Classified.Count);
     }
 
     [Fact]
@@ -433,7 +484,8 @@ public sealed class LaunchTests
         var record = await rig.Until(Rig.Written(RunClosed, id));
         Assert.Equal("death", Rig.Body(record[^1])["cause"]!.ToString());
         if (kind == RunWaiting) Assert.Single(rig.Record(), Rig.Written(RunWaiting, id).Invoke);
-        Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
+        var group = Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
+        if (kind == HalProtocol.EndGroup) Assert.Equal(group.At - Policy.Backoff + FakeClock.Lease, group.Message.Deadline);
         await rig.Advance(Policy.Backoff);
         await rig.Ran(id, 2);
     }
@@ -487,6 +539,7 @@ public sealed class LaunchTests
             rig.Clock.Now = deadline;
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => recovery.WaitAsync(Patience.Token));
             Assert.True(recovery.IsCanceled);
+            Assert.Empty(rig.Store.Classified);
             Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
         }
         finally

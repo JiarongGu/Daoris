@@ -151,8 +151,9 @@ child close suffices to supply a missing return on replay.
 
 **The life waits for Hal to prove every launch over before replacing a run.** The driver
 gets `Policy.Ending` for graceful close. At the bound the life seals its sink and reports
-`run.waiting` for the window. It asks Hal to end every outstanding group, retrying
-unsuccessful ends after `Policy.Backoff`. A late answer wakes the inbox. Only
+`run.waiting` for the window. It asks Hal to end every outstanding group. Each end
+retries recoverable faults after `Policy.Backoff` within one runtime lease.
+A late answer wakes the inbox. Only
 [settlement](47-run-settlement.md#3-one-settlement-input) releases the place, admits
 a replacement or records the session's end. An exit code is optional evidence.
 

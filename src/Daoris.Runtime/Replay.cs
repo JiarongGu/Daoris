@@ -40,7 +40,7 @@ public sealed partial class RuntimeService
         var parentsFirst = table.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
         // A new kernel follows the old Hal's drain or death. A new handle alone proves neither.
         // Dispatch across sessions before waiting for any retry. Only facts need parent order.
-        var deadline = clock.GetUtcNow() + leases.Runtime;
+        var deadline = writes.Deadline;
         using var recovery = new CancellationTokenSource(leases.Runtime, clock);
         var until = recovery.Token;
         var pending = parentsFirst.SelectMany(id => table[id].Launches).Where(l => l.Seq > boot);
