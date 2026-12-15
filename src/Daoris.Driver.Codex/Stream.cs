@@ -145,7 +145,7 @@ public sealed partial class Codec
         var code = info.ValueKind switch
         {
             JsonValueKind.String => info.GetString(),
-            JsonValueKind.Object => info.EnumerateObject().Single().Name,
+            JsonValueKind.Object when info.GetPropertyCount() == 1 => info.EnumerateObject().First().Name,
             _ => null
         };
         var n = Current.Number;

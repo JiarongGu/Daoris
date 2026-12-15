@@ -73,6 +73,18 @@ public sealed class StreamTests : Rows
     }
 
     [Fact]
+    public void An_ambiguous_error_variant_preserves_the_message_and_the_turn_end()
+    {
+        foreach (object code in new object[] { new { }, new { usageLimitExceeded = true, another = 1 } })
+        {
+            var turn = WireTurn("failed", Failure(code));
+            var raw = JsonSerializer.Serialize(new { method = "turn/completed", @params = new { threadId, turn } });
+            var end = Codec.Read(Begin().State, raw);
+            Assert.Equal(TurnEnded.ProviderFailure(7, "failed"), Assert.Single(end.Reports));
+        }
+    }
+
+    [Fact]
     public void A_structured_error_names_its_variant()
     {
         var error = Failure(new { httpConnectionFailed = new { httpStatusCode = 500 } });
