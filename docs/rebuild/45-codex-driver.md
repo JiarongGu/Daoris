@@ -175,9 +175,11 @@ Return `SayNotTaken` for `Say` until mid-turn delivery is built.
 
 Seed in plain text with the first input [as Claude does](42-claude-driver.md#the-window-and-its-mark),
 with `Ready.Seeded = false`. The mark pairs the thread id with a fingerprint of the offered
-doors and launch settings. Refuse a changed fingerprint with `MarkRefusedException` because
-resume has no tools field. Otherwise send `thread/resume` with `threadId` and the matching
-settings. A resume error (including a missing rollout) or end of stream during resume also
+doors and launch settings. Check the fingerprint before launching, then compare the recorded
+sandbox level with the one from `config/read`. Refuse a change with `MarkRefusedException`
+because resume has no tools field. Otherwise send `thread/resume` with `threadId` and the matching
+settings. Only the current mark shape is read (D2). Older builds over a purged store are unsupported.
+A resume error (including a missing rollout) or end of stream during resume also
 refuses the mark under [note 41's exit and reopening rules](41-runtime.md#context).
 The driver never falls back to cold itself. It has only the suffix, so the runtime reseeds.
 
@@ -220,8 +222,7 @@ driver only when Codex becomes its second user.
    including doors, seen writes, interrupt, death and close. Both drivers use one stream
    lifetime and Claude's tapes replay unchanged. [CodexContract](../../tests/Daoris.Driver.Codex.Tests/CodexContract.cs)
    runs `DriverContract`. [SessionTests](../../tests/Daoris.Driver.Codex.Tests/SessionTests.cs)
-   opens a role on Codex through configuration, the runtime and Hal in memory. The card
-   leaves resume off until slice 4.
+   opens a role on Codex through configuration, the runtime and Hal in memory.
 4. Test resume and refusal. Move one session from Claude to Codex and back at limits,
    restarting during a wait. Then build the thin window (D32).
 5. Make the capture tool's `Machine`, recording, scrub and findings provider-neutral.

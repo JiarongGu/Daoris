@@ -38,7 +38,9 @@ public sealed partial class Codec
     {
         if (state.Stage != Stage.Rules) throw new InvalidOperationException("no rules check outstanding");
         if (!Home.Clear(state.RuleFolders, files)) return Stop(state, "unverified exec policy or allow rule");
-        return new(state with { Stage = Stage.Thread }, [], [Call("thread/start", state.Launch.ThreadSettings())]);
+        var launch = state.Launch;
+        return new(state with { Stage = Stage.Thread, Thread = launch.ResumeThread }, [],
+            [Call(launch.ThreadMethod, launch.ThreadSettings(launch.ResumeThread))]);
     }
 
     public static Reading Turn(Protocol state, int number, Entry input, string clientId)
@@ -126,7 +128,7 @@ public sealed partial class Codec
     {
         var id = frame.Name("id");
         openingReply = (state.Stage, id) is (Stage.Initialize, "initialize") or (Stage.Config, "config/read")
-            or (Stage.Thread, "thread/start") or (Stage.Mcp, "mcpServerStatus/list");
+            or (Stage.Mcp, "mcpServerStatus/list") || state.Stage == Stage.Thread && id == state.Launch.ThreadMethod;
         if (state.Stage != Stage.Ready && !openingReply) throw new JsonException();
         // A receipt can follow completion and even the next turn. Only turn/completed settles a successful interrupt.
         if (state.Interrupts.Contains(id))
@@ -147,6 +149,7 @@ public sealed partial class Codec
             if (id == "account/rateLimits/read" && state.AwaitingLimits)
                 return new(state with { AwaitingLimits = false }, [], []);
             if (turnReply) return RejectTurn(why);
+            if (openingReply && id == "thread/resume") return Refuse(why);
             if (openingReply) return Stop(state, why);
             throw new JsonException();
         }
@@ -162,8 +165,9 @@ public sealed partial class Codec
                     ["""{"method":"initialized"}""", Call("config/read", new { includeLayers = true, cwd = launch.Folder })]);
             case "config/read" when state.Stage == Stage.Config:
                 var (level, folders) = Home.Inspect(launch, result, state.Windows);
+                if (launch.ExpectedSandbox is { } expected && expected != (level ?? "")) return Refuse("changed sandbox");
                 return new(state with { Stage = Stage.Rules, Sandbox = level, RuleFolders = folders }, [], []) { RuleFolders = folders };
-            case "thread/start" when state.Stage == Stage.Thread:
+            case "thread/start" or "thread/resume" when state.Stage == Stage.Thread:
                 var started = result.GetProperty("thread");
                 if (!Home.SameFolder(result.Name("cwd"), launch.Folder, state.Windows)
                     || !Home.SameFolder(started.Name("cwd"), launch.Folder, state.Windows))
@@ -193,6 +197,8 @@ public sealed partial class Codec
         }
         return Finish();
     }
+
+    Reading Refuse(string why) => new(state with { Stage = Stage.Ended }, [], []) { Refusal = why };
 
     void Bind(string id)
     {

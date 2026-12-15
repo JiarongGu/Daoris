@@ -20,7 +20,7 @@ sealed class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramSta
     {
         var read = Codec.Read(state, line);
         Apply(read);
-        if (read.EndOfStream) Close(loss);
+        if (read.EndOfStream || read.Refusal != null) Lost(read.Refusal ?? loss, launch.ResumeThread != null);
         if (!read.RuleFolders.IsEmpty) OpeningCheck = Task.Run(() => CheckRules(read), Stopping);
     }
 

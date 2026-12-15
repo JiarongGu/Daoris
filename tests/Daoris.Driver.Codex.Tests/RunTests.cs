@@ -23,7 +23,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     }
 
     async Task<T> Next<T>() where T : Report => Assert.IsType<T>(await reports.Reader.ReadAsync(ct));
-    Task<IRun> Launch() => Server.Driver(clock).Open(Start, this, server.Machine, ct).WaitAsync(ct);
+    Task<IRun> Launch(RunStart? start = null) => Server.Driver(clock).Open(start ?? Start, this, server.Machine, ct).WaitAsync(ct);
 
     async Task<IRun> Turn(Func<Server, Task> play)
     {
@@ -53,8 +53,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         {
             await s.BeginTurn("seed\n\ngo");
             await s.Complete(new { type = "agentMessage", id = "answer", text = "violet" });
-            var total = new { inputTokens = 8, cachedInputTokens = 3, outputTokens = 2, reasoningOutputTokens = 0, totalTokens = 10 };
-            await s.Send(Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = total } }));
+            await s.Usage(turnId, 8, 3, 2);
             await s.Finish();
         });
         var spec = server.Machine.Start;
@@ -67,6 +66,60 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         await run.Say(7, new(8, Entry.Message, "late"), ct).WaitAsync(ct);
         Assert.Equal(new SayNotTaken(8), await Next<SayNotTaken>());
         await Ended(run);
+    }
+
+    [Fact]
+    public async Task Resume_keeps_the_original_alias_and_charges_only_usage_since_replay()
+    {
+        var warm = await Marked();
+        server.Turns = async s =>
+        {
+            await s.BeginTurn("suffix\n\nagain");
+            await s.Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "c",
+                tool = s.Doors.Single(d => d != "hand_back"), arguments = new { result = "done" } }, 3));
+            Assert.True((await s.Read()).Field("result").Flag("success"));
+            await s.Usage(turnId, 60, 23, 14);
+            await s.Finish();
+        };
+        var run = await Launch(warm);
+        Assert.Equal(warm.Mark, (await Next<Ready>()).Mark);
+        await run.Turn(8, new(2, Entry.Message, "again"), ct).WaitAsync(ct);
+        await Next<Ran>();
+        var call = await Next<ActProposed>();
+        Assert.Equal(("hand.back", "done"), (call.Door, call.Input));
+        await run.Result(call.Act, ActEnd.Done, "ok", ct).WaitAsync(ct);
+        Assert.Equal(new Usage(8, 7, 2), await Next<Usage>());
+        await Next<TurnEnded>();
+        await Ended(run);
+        Assert.Equal(1, server.Resumes);
+    }
+
+    async Task<RunStart> Marked()
+    {
+        var run = await Launch();
+        var mark = (await Next<Ready>()).Mark;
+        await Ended(run);
+        return Start with { Mark = mark, Run = Start.Run + 1, Plain = "suffix" };
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("eof")]
+    [InlineData("sandbox")]
+    [InlineData("unconfirmed")]
+    public async Task Refusal_after_launch_requires_a_confirmed_exit_and_reports_nothing(string failure)
+    {
+        var warm = await Marked();
+        server.LoseExit = failure == "unconfirmed";
+        server.MissingRollout = failure is "missing" or "unconfirmed";
+        if (failure == "eof") server.Exit = 17;
+        if (failure == "sandbox") server.Sandbox = "disabled";
+        if (server.LoseExit) await Assert.ThrowsAsync<InvalidOperationException>(() => Launch(warm));
+        else await Assert.ThrowsAsync<MarkRefusedException>(() => Launch(warm));
+        Assert.Equal(2, server.Launches);
+        Assert.Equal(failure == "sandbox" ? 0 : 1, server.Resumes);
+        Assert.False(reports.Reader.TryRead(out _));
+        if (!server.LoseExit) Assert.Equal(0, server.Processes.Alive);
     }
 
     [Fact]

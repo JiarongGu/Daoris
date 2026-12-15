@@ -13,13 +13,73 @@ namespace Daoris.Driver.Codex.Tests;
 
 public sealed class SessionTests
 {
+    static JsonNode Settings()
+    {
+        var settings = JsonNode.Parse(Rig.Machine())!;
+        settings["roles"] = JsonNode.Parse("""{"builder":{"cast":{"provider":"codex"},"env":{"CODEX_HOME":"/cast"}}}""");
+        return settings;
+    }
+
+    [Theory]
+    [InlineData("warm")]
+    [InlineData("doors")]
+    [InlineData("missing")]
+    public async Task A_stopped_session_recalls_its_thread_or_reseeds_once_on_refusal(string scenario)
+    {
+        var settings = Settings();
+        var clock = new FakeClock();
+        await using var first = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(1, Rig.Ending, Retries: 0),
+            [new Scripted(Rig.Provider), Server.Driver(clock)], clock: clock).WaitAsync(Patience.Token);
+        var server = new Server
+        {
+            Turns = async s =>
+            {
+                await s.BeginTurn("[instructions]\n\n\nremember");
+                await s.Complete(new { type = "agentMessage", id = "a", text = "violet" });
+                await s.Finish();
+            }
+        };
+        await first.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
+        first.Processes.Register("codex", server.Play);
+        var (id, _) = await first.Start("remember");
+        await first.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) || m.Message.Kind is RunClosed or Closed);
+        await first.Call(Stop, id);
+        server.Verify();
+
+        if (scenario == "doors") settings["doors"]!["ask"] = JsonNode.Parse("""{"kind":"act.ask@1","is":"tool"}""");
+        await using var rig = await first.Restart(machine: settings.ToJsonString());
+        server.MissingRollout = scenario == "missing";
+        server.Turns = async s =>
+        {
+            await s.BeginTurn(scenario == "warm" ? "recall" : "[instructions]\n\n\n[brief]\nremember\n\n[text]\nviolet\n\nrecall");
+            await s.Complete(new { type = "agentMessage", id = "b", text = "violet" });
+            await s.Finish();
+        };
+        rig.Processes.Register("codex", server.Play);
+        await rig.Call(Resume, id);
+        var opened = (await rig.Until(m => m.Message.Subject == id && m.Message.Kind is RunOpened or Closed))[^1];
+        server.Verify();
+        Assert.Equal(scenario == "warm" ? "warm" : "refused", Rig.Body(opened)["how"]?.ToString());
+        Assert.Equal(scenario == "missing" ? 3 : 2, server.Launches);
+        Assert.Equal(scenario == "doors" ? 0 : 1, server.Resumes);
+        if (scenario == "doors") Assert.Contains(Session.Ask, server.Doors);
+        var said = await rig.Call(Say, id, "recall");
+        Assert.Equal(CarriedOut, said.Reply?.Message.Kind);
+        var messages = await rig.Until(m => m.Seq > said.Seq && m.Message.Subject == id && m.Message.Kind is TurnEnded or RunClosed);
+        server.Verify();
+        Assert.True(messages[^1].Message.Kind == TurnEnded, messages[^1].Message.Body);
+        Assert.Contains(messages.Where(Rig.Written(Entered, id)), m => Rig.Body(m)["entry"]!["text"]!.ToString() == "violet");
+        await rig.Call(Stop, id);
+        server.Verify();
+        Assert.Equal(0, rig.Processes.Alive);
+    }
+
     [Theory]
     [InlineData("prompt")]
     [InlineData("allow")]
     public async Task The_role_launches_in_its_configured_home_and_only_a_checked_project_takes_a_turn(string decision)
     {
-        var settings = JsonNode.Parse(Rig.Machine())!;
-        settings["roles"] = JsonNode.Parse("""{"builder":{"cast":{"provider":"codex"},"env":{"CODEX_HOME":"/cast"}}}""");
+        var settings = Settings();
         var clock = new FakeClock();
         await using var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(1, Rig.Ending, Retries: 0),
             [new Scripted(Rig.Provider), Server.Driver(clock)], clock: clock).WaitAsync(Patience.Token);

@@ -18,6 +18,10 @@ sealed partial class Server : Rows
     public readonly Claude.Machine Machine;
     public readonly TaskCompletionSource Launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int Launches;
+    public int Resumes;
+    public bool MissingRollout, LoseExit;
+    public string Sandbox = "elevated";
+    JsonElement original;
     public string[] Doors = [];
     public readonly List<ActId> Effects = [];
     public Func<Server, Task>? Turns;
@@ -39,6 +43,9 @@ sealed partial class Server : Rows
 
     sealed class StandIn(Server server, MemoryFiles files, FakeProcesses processes) : Claude.Machine(files, processes)
     {
+        public override Task<int> EndedAsync(string name, CancellationToken ct) =>
+            server.LoseExit ? Task.FromCanceled<int>(new(true)) : base.EndedAsync(name, ct);
+
         public override async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
         {
             if (server.Reading is { } reading)
@@ -92,12 +99,33 @@ sealed partial class Server : Rows
     {
         Assert.Equal("initialized", (await Read()).Name("method"));
         var config = await Request("config/read");
-        await Send(ReplyLine(config, new { config = new { windows = new { sandbox = "elevated" } }, origins = new { },
+        await Send(ReplyLine(config, new { config = new { windows = new { sandbox = Sandbox } }, origins = new { },
             layers = new[] { Layer(new { type = "system", file = "/system/config.toml" }) } }));
         if (await input.ReadLineAsync(ct) is not { } line) return; // A rules refusal closes stdin here.
         var start = JsonElement.Parse(line);
-        Assert.Equal("thread/start", start.Name("method"));
-        Doors = [.. start.Field("params").GetProperty("dynamicTools").EnumerateArray().Select(t => t.Name("name"))];
+        Check("ClientRequest", start);
+        var settings = start.Field("params");
+        if (start.Name("method") == "thread/resume")
+        {
+            Resumes++;
+            Assert.Equal(threadId, settings.Name("threadId"));
+            Assert.False(settings.TryGetProperty("dynamicTools", out _));
+            foreach (var field in original.EnumerateObject().Where(f => f.Name != "dynamicTools"))
+                Assert.True(JsonElement.DeepEquals(field.Value, settings.GetProperty(field.Name)), field.Name);
+            if (Exit != null) return;
+            if (MissingRollout)
+            {
+                await Send(JsonSerializer.Serialize(new { id = start.GetProperty("id"), error = new { code = -1, message = "no rollout" } }));
+                return;
+            }
+            await Usage("previous", 50, 20, 12);
+        }
+        else
+        {
+            Assert.Equal("thread/start", start.Name("method"));
+            original = settings;
+            Doors = [.. settings.GetProperty("dynamicTools").EnumerateArray().Select(t => t.Name("name"))];
+        }
         var cwd = io.WorkingFolder.Text;
         await Send(ReplyLine(start, ThreadResult("user", null, "readOnly", cwd, cwd, null, [])));
         await Send(ReplyLine(await Request("mcpServerStatus/list"), new { data = Array.Empty<object>() }));
@@ -116,6 +144,12 @@ sealed partial class Server : Rows
     }
 
     public Task Send(string line) => io.Output.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct).AsTask();
+
+    public Task Usage(string turnId, int inputTokens, int cachedInputTokens, int outputTokens)
+    {
+        var total = new { inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens = 0, totalTokens = inputTokens + outputTokens };
+        return Send(Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = total } }));
+    }
 
     public async Task BeginTurn(string text = "go", Task? beforeReply = null)
     {

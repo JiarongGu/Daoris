@@ -100,7 +100,7 @@ public abstract class Rows
         {
             "initialize" => "InitializeResponse",
             "config/read" => "ConfigReadResponse",
-            "thread/start" => "ThreadStartResponse",
+            "thread/start" or "thread/resume" => "ThreadStartResponse", // Shared thread and effective settings.
             "mcpServerStatus/list" => "ListMcpServerStatusResponse",
             "account/rateLimits/read" => "GetAccountRateLimitsResponse",
             "turn/start" => "TurnStartResponse",

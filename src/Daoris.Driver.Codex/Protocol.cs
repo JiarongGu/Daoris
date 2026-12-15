@@ -7,6 +7,7 @@ namespace Daoris.Driver.Codex;
 public sealed record Reading(Protocol State, ImmutableArray<Report> Reports, ImmutableArray<string> Lines, bool EndOfStream = false)
 {
     public ImmutableArray<string> RuleFolders { get; init; } = [];
+    internal string? Refusal { get; init; }
 }
 
 internal enum Stage { Initialize, Config, Rules, Thread, Mcp, Ready, Ended }
@@ -27,7 +28,7 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal bool AwaitingEndedTurnId { get; init; }
     internal ImmutableHashSet<string> Requests { get; init; } = [];
     internal ImmutableHashSet<string> Interrupts { get; init; } = [];
-    internal Counts? Total { get; init; } = new(0, 0, 0, 0, 0);
+    internal Counts? Total { get; init; } = Launch.ResumeThread == null ? new(0, 0, 0, 0, 0) : null;
     internal ImmutableDictionary<(string Bucket, string Window), Report.Quota> Limits { get; init; }
         = ImmutableDictionary<(string, string), Report.Quota>.Empty;
 }
