@@ -37,6 +37,7 @@ sealed partial class Server : Rows
     ExceptionDispatchInfo? failure;
     StreamReader input = null!;
     ProgramIo io = null!;
+    public IReadOnlyDictionary<string, string> LaunchEnvironment => io.Environment;
     CancellationToken ct;
 
     public Server()
@@ -177,14 +178,14 @@ sealed partial class Server : Rows
         return Send(Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = total } }));
     }
 
-    public async Task BeginTurn(string text = "go", Task? beforeReply = null)
+    public async Task BeginTurn(string text = "go", Task? beforeReply = null, bool confirm = true)
     {
         var request = await Request("turn/start");
         var p = request.Field("params");
         Assert.Equal((threadId, text), (p.Name("threadId"), p.Field("input")[0].Text("text")));
         if (beforeReply != null) await beforeReply.WaitAsync(ct);
         await Send(ReplyLine(request, new { turn = WireTurn("inProgress", id: TurnId) }));
-        await Complete(new { type = "userMessage", id = "user", clientId = p.Name("clientUserMessageId"), content = Array.Empty<object>() });
+        if (confirm) await Complete(new { type = "userMessage", id = "user", clientId = p.Name("clientUserMessageId"), content = Array.Empty<object>() });
     }
 
     public Task Complete(object item) =>

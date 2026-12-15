@@ -1,0 +1,100 @@
+# First use with a signed-in Codex account
+
+This is the manual run for [slice 7](46-thin-window.md#slices-to-first-use).
+The [automated run](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses a scripted
+app-server. A person still needs to check the installed CLI. Use an empty working
+folder. Only Daoris doors wait for decisions. Native writes are still
+[observed](45-codex-driver.md#when-an-act-is-proposed).
+
+## Open the window and make one edit
+
+1. Use Windows with WebView2, the .NET 10 SDK, Node 26 and the native Codex CLI
+   (the driver's schema is from 0.177.4). Have a dedicated, already signed-in
+   Codex home, a model ID available to that account with high reasoning effort,
+   and the directory containing `codex.exe`. Leave the account's files alone.
+   The [launch checks](45-codex-driver.md#checking-a-home-before-the-run-exists)
+   reject extra instructions, hooks, MCP servers and permissive execution rules.
+2. In PowerShell at the repository root, use a fresh Daoris home. Keep this shell
+   for the second launch. The two printed paths are the settings file and the
+   empty working folder. The GUID keeps each run separate.
+
+   ```powershell
+   $run = Join-Path $PWD "_fixtures/first-use-$([guid]::NewGuid())"
+   $env:DAORIS_HOME = Join-Path $run "desktop"
+   $env:DOTNET_ENVIRONMENT = "Production"
+   $work = (New-Item -ItemType Directory -Path (Join-Path $run "work") -Force).FullName
+   Join-Path $env:DAORIS_HOME "settings/machine.json"
+   $work
+   npm ci --prefix src/Daoris.Page
+   dotnet run --project src/Daoris.Desktop
+   ```
+
+3. Wait for **Home** and **New session**. In an editor create the printed
+   `settings/machine.json` using [the complete JSON in note 46](46-thin-window.md#first-codex-turn).
+   Replace `<signed-in home>` with the account directory, `<available model id>`
+   with the exact model ID and `<tool directories>` with the directory containing
+   the executable. Use forward slashes and save as UTF-8 without a BOM.
+   Daoris reloads the file while open. No second file, login or restart is needed.
+4. Click **Choose folder**, select the printed working folder and confirm.
+   Its path appears beside **Folder**. Type `builder` in **Role**, leave
+   **Named scopes** empty and click **Preview role**. **Resolved cast** should
+   show `codex`, your model, `high` and `day`. Expand **Settings and origins**.
+   Check the account home, launch path and `hand_back` set to `ask`. If any
+   value differs, correct the same file and preview again.
+
+## Ask and keep the session open
+
+1. In **What should the agent do?** paste the following and click **Start**.
+
+   > Remember the word violet. Call hand_back once with the result violet. If refused, reply only “Kept violet” and wait. Use no other tools.
+
+   The new session opens under its brief. Check its folder and open **Session
+   evidence** to note the **Session ID**. A turn summary updates when the
+   provider confirms the input. The permission card can arrive first.
+2. When `hand_back` replaces the composer, check that it shows `violet` and
+   click **Refuse** before the displayed deadline (about 30 seconds). Leave
+   **Always allow** untouched so the next call also asks. The receipt should
+   settle to **Refused**. The action should also read **Refused**. Look for
+   the reply and **Waiting for you**. If the card expired, send the same prompt again.
+3. Expand **Turn 1**. Compare **Requested** with **Actually ran**, **Model** and
+   **Effort**. Record the observed values even if they differ from your request.
+   A missing field reads **Unreported**. With neither field the summary says
+   **Model and effort unreported**. The session header shows the cast.
+4. In **Write a message**, enter the following and click **Send**.
+
+   > Count from 1 to 500, one number per line. Use no tools.
+
+   The message appears as **You**. Click **Interrupt** while the turn is
+   working. The turn should end **Interrupted**. Unfinished text, if any,
+   remains as **Partial response**. If it finished first, send the prompt again
+   and interrupt as soon as the button appears.
+5. Click **Stop**. Wait for **Stopped** in **Earlier**, then click **Resume**.
+   When **Send** returns, send the following.
+
+   > Reply with the word I asked you to remember. Use no tools.
+
+   Check for the remembered word in the same conversation and wait for **Waiting
+   for you**. Expand the new run to check whether Codex resumed its thread or
+   the runtime sent the conversation again after a refused resume.
+
+## Reopen and finish
+
+1. Close the window with **×**. Once the command returns, run
+   `dotnet run --no-build --project src/Daoris.Desktop` in the same shell.
+   Home opens. Select the original brief under **Needs you** or **Latest session**.
+   Use **Toggle sidebar** if the list is hidden.
+2. Check the session ID, folder, earlier messages, interrupted turn, reported
+   model and effort, and refusal receipt. The old card has no answer buttons.
+3. Send the following and click **Allow once** on the new `hand_back` card.
+
+   > Call hand_back now with the result violet. Use no other tools.
+
+   The receipt settles to **Allowed once**. The action reads **Done**, the
+   session moves to **Earlier** and the composer goes away. Check **Output**
+   under **Session evidence** for `violet`. Reopen once more and select the same
+   brief to confirm the result and both receipts, the older one under **Session
+   evidence**. Close the window.
+
+If a turn fails to open, expand its run and **Session evidence** for the exit
+and reason. Record the CLI version and the first step that differed. Keep
+machine paths, account data and raw provider traffic out of tracked files.

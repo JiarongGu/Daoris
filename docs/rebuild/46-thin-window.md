@@ -388,9 +388,12 @@ Run `npm run capture` there to refresh `_fixtures/gallery/captures/`.
    exercise the composer and receipts. Headless Edge
    checks that answering restores a draft, that IME Enter preserves a refused draft
    and that the next Enter submits it.
-7. Codex is registered. On an already signed-in home, pick a folder, ask, see actual model evidence,
-   answer a configured `hand_back` door ask, say, interrupt, stop, resume and reopen.
-   Repeat on Claude when quota permits.
+7. The [desktop host test](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses the
+   Codex driver's scripted app-server, a hand edit and a temporary record. It checks the
+   selected folder and account, requested and reported tiers, both answers to a configured
+   `hand_back`, Send, Interrupt without a report, Stop, warm Resume and the conversation
+   and receipts after quit and reopen. Follow [the first-use steps](46-first-use.md)
+   for the outstanding signed-in run. Repeat on Claude when quota permits.
 
 The [Codex driver's shared stream and in-memory work](45-codex-driver.md#slices-and-proof)
 precede these slices. Moving the capture tool waits for the capture. Capture and `turn/steer`
