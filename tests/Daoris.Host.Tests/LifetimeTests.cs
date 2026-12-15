@@ -443,6 +443,9 @@ public sealed class LifetimeTests : IAsyncLifetime
     public async Task A_restart_reports_the_loss_drains_Hal_and_reopens_the_same_tail_on_a_new_stream()
     {
         var first = await Open();
+        var picker = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var choose = new Views.PressRequest("home", 1, "folder", null, "choose");
+        var picking = first.PressAsync(choose, () => picker.Task);
         var id = await StartSession(first);
         await Written(TurnRan);
         while (!first.Open(new("home")).Snapshot!.Rows.Any(r => r.Id == $"session/{id}")) await first.Changed.WaitAsync(bound.Token);
@@ -466,6 +469,12 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Equal("views.restarting", denied.Refusal?.Words.Key);
         Assert.Equal("views.restarting", first.Open(place).Refusal?.Words.Key);
         var initial = await next.Initial.WaitAsync(bound.Token);
+        Assert.True((await picking.WaitAsync(bound.Token)).Retryable);
+        Task<Views.PressReply> Retry() => next.PressAsync(choose, () => throw new Exception("second picker")).WaitAsync(bound.Token);
+        var joined = Retry();
+        picker.SetResult("/work");
+        Assert.Equal("/work", (await joined).Folder);
+        Assert.Equal("/work", (await Retry()).Folder);
         Assert.Equal((before.Place, 1L), (initial.Place, initial.Seq));
         Assert.Contains(initial.Rows, r => r.Kind == "earlier");
         await next.CallAsync(Request(Say, id) with { Body = "more" }).WaitAsync(bound.Token);

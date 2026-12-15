@@ -19,7 +19,6 @@ static class Presses
     {
         static (Message?, PressReply?) Reject(string key) => (null, PressReply.Denied(key));
         const string prefix = "session/";
-        if (string.IsNullOrWhiteSpace(press.OperationId)) return Reject("views.invalid");
         var text = press.Field("text");
         var attrs = Attrs.None;
         string kind, subject;

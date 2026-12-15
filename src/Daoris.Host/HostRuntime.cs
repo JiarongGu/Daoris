@@ -23,12 +23,13 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
     public async Task RunAsync(Action<HostWindow> opened, Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var held = home.TakeLock();
+        var picker = new FolderPicker();
         OpenRequest? place = new("home");
         while (place is not null && !quit.IsCancellationRequested)
-            place = await RunOnceAsync(place, opened, report, quit).ConfigureAwait(false);
+            place = await RunOnceAsync(place, picker, opened, report, quit).ConfigureAwait(false);
     }
 
-    async Task<OpenRequest?> RunOnceAsync(OpenRequest place, Action<HostWindow> opened,
+    async Task<OpenRequest?> RunOnceAsync(OpenRequest place, FolderPicker picker, Action<HostWindow> opened,
         Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
@@ -65,7 +66,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock).ConfigureAwait(false);
             var configuring = configuration.RunAsync();
             readers.Add(configuring);
-            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store, place, closing.Token).ConfigureAwait(false);
+            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store, place, closing.Token, picker).ConfigureAwait(false);
             var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             readers.Add(stream.ReadAsync(recovered.Task));
             var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock).ConfigureAwait(false);

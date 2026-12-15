@@ -8,12 +8,33 @@ using OpenRequest = Daoris.Views.OpenRequest;
 
 namespace Daoris.Host;
 
+/// <summary>The dialog belongs to the page, across replacements of the
+/// record reader. Only the latest folder press can still be retried.</summary>
+sealed class FolderPicker
+{
+    readonly Lock gate = new();
+    string? key;
+    Task<string?>? answer;
+
+    public Task<string?> Choose(string id, Func<Task<string?>> pick)
+    {
+        lock (gate)
+        {
+            if (key == id && answer is not null) return answer;
+            answer = pick();
+            key = id;
+            return answer;
+        }
+    }
+}
+
 /// <summary>One connection to the record. Only the window reader touches the watch or
 /// takes a card. The desktop schedules paints and stops listening when Closing fires.</summary>
 public sealed class HostWindow
 {
     readonly Handle window;
     readonly WindowAsks asks;
+    readonly FolderPicker picker;
     readonly ViewService views;
     readonly PermissionReceipts receipts;
     readonly TimeProvider clock;
@@ -27,8 +48,9 @@ public sealed class HostWindow
     OpenRequest place;
 
     HostWindow(Handle window, WindowAsks asks, IStore store, OpenRequest place, CancellationToken closing,
-        TimeProvider clock, TimeSpan lease)
+        TimeProvider clock, TimeSpan lease, FolderPicker picker)
     {
+        this.picker = picker;
         this.window = window;
         this.asks = asks;
         views = new(store.Ending);
@@ -41,10 +63,10 @@ public sealed class HostWindow
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, TimeSpan lease, TimeProvider clock,
-        IStore store, OpenRequest place, CancellationToken closing)
+        IStore store, OpenRequest place, CancellationToken closing, FolderPicker? picker = null)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock).ConfigureAwait(false);
-        return new HostWindow(window, asks, store, place, closing, clock, lease);
+        return new HostWindow(window, asks, store, place, closing, clock, lease, picker ?? new());
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -70,6 +92,7 @@ public sealed class HostWindow
     {
         PressReply Closed() => PressReply.Denied($"views.{ClosingAction}", retryable: Restarting);
         if (Closing.IsCancellationRequested) return Closed();
+        if (string.IsNullOrWhiteSpace(press.OperationId)) return PressReply.Denied("views.invalid");
         // Recovery itself can need approval before the initial snapshot.
         if (press.Verb == "answer")
         {
@@ -84,7 +107,7 @@ public sealed class HostWindow
         {
             if (press is { Row: "home", Verb: "folder" })
             {
-                var path = await pick().WaitAsync(Closing).ConfigureAwait(false);
+                var path = await picker.Choose(press.OperationId, pick).WaitAsync(Closing).ConfigureAwait(false);
                 if (path is null) return new(Outcome: new("views.cancelled"));
                 var stat = await new HalClient(window).StatAsync(path, clock.GetUtcNow() + lease, cancel: Closing).ConfigureAwait(false);
                 if (Closing.IsCancellationRequested) return Closed();

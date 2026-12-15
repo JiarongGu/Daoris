@@ -30,7 +30,7 @@ export function Feedback({ actions, row, names }: { actions: Actions; row: strin
     if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
     return <Box key={name} className="toolbar" role="status">
       {!operation.reply?.outcome && name !== "answer" && <Text tone="strong">{say({ key: "press." + name })}</Text>}
-      <Result reply={operation.reply} retry={() => void actions.retry(row, name)} />
+      <Result reply={operation.reply} retry={() => void actions.retry(row, name, operation.request.operationId)} />
     </Box>;
   });
 }

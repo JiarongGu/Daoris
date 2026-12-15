@@ -56,6 +56,7 @@ export class Store {
   };
 
   private show(values: Partial<Screen>) {
+    this.actions.reconcile(values.rows, values.status?.asks, this.removed);
     this.screen = { ...this.screen, ...values };
     if (values.rows) this.visitStarted();
     if (this.pending) return;

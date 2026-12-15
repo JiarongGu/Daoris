@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { Store } from "./src/core/store.ts";
+import { Actions } from "./src/core/press.ts";
 import type { OpenRequest, Row, WindowStatus } from "./src/gen/views.ts";
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, root: import.meta.dirname });
@@ -196,6 +197,48 @@ test("retry rejoins the same press after restart and a refused or newer draft su
   await next;
   assert.notEqual(writes[1], writes[2]);
   assert.equal(actions.draft(id).text, "new");
+});
+
+test("only Retry repeats an id and a later success or row version retires it", async () => {
+  const keys: string[] = [];
+  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [session] } }), f => f(), context,
+    async press => {
+      keys.push(press.operationId);
+      if (press.verb === "stop") throw Error("lost");
+      return { retryable: false, outcome: { key: "views.done.resume" } };
+    });
+  await store.open({ place: id });
+  const { actions } = store;
+  await actions.run(id, 1, "stop");
+  await actions.run(id, 1, "stop");
+  assert.notEqual(keys[0], keys[1]);
+  const resume = actions.run(id, 1, "resume");
+  await actions.retry(id, "stop");
+  await resume;
+  assert.equal(keys[1], keys[3]);
+  assert.equal(actions.operation(id, "stop"), undefined);
+  await actions.run(id, 1, "stop");
+  store.receive({ stream: 1, change: { seq: 2, upsert: [{ ...session, version: 2 }], remove: [] } });
+  await actions.retry(id, "stop");
+  assert.equal(keys.length, 5);
+  await actions.run(id, 2, "stop");
+  store.receive({ stream: 1, change: { seq: 3, upsert: [], remove: [{ id, version: 3 }] } });
+  assert.equal(actions.operation(id, "stop"), undefined);
+});
+
+for (const verb of ["folder", "start"]) test("a retired " + verb + " cannot overtake the next press", async () => {
+  const first = Promise.withResolvers<string>();
+  const visits: string[] = [];
+  const actions = new Actions(async press => ({
+    [verb === "folder" ? "folder" : "session"]: press.version === 1 ? await first.promise : "new", retryable: false,
+  }), id => visits.push(id));
+  const old = actions.run("home", 1, verb);
+  actions.reconcile(new Map([["place/home", row("place/home", "page", { version: 2 })]]));
+  await actions.run("home", 2, verb);
+  first.resolve("old");
+  await old;
+  if (verb === "folder") assert.equal(actions.draft("home").folder, "new");
+  else assert.deepEqual(visits, ["session/new"]);
 });
 
 test("an older Stop reply cannot describe a session that has already resumed", async () => {
