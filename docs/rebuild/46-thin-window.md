@@ -80,8 +80,9 @@ signed-in, dedicated account meeting [the launch checks](45-codex-driver.md#the-
 Give `PATH` the directory containing the native `codex.exe`. Separate additional
 tool directories with semicolons. Hal searches this launch path for `codex`.
 It supplies `SystemRoot` on Windows. It does not copy the desktop's environment.
-If a turn's tools fail, check those three variables first. Whether tools need
-`TEMP` or more remains open until the [signed-in run](46-first-use.md).
+If a turn's tools fail, check those three variables first. The
+[signed-in run](46-first-use.md#signed-in-result) used only `hand_back`.
+Whether other tools need `TEMP` or more remains open.
 
 ```json
 {
@@ -417,8 +418,14 @@ Run `npm run capture` there to refresh `_fixtures/gallery/captures/`.
    `hand_back`, Send, Interrupt without a report, Stop and warm Resume. It reopens the
    same session, sends again, allows the next call once and reopens again to check the
    result and both receipts. The [page tests](../../src/Daoris.Page/window.test.ts)
-   check the older refusal under Session evidence. Follow [the first-use steps](46-first-use.md)
-   for the outstanding signed-in run. Repeat on Claude when quota permits.
+   check the older refusal under Session evidence. The [signed-in desktop run](46-first-use.md)
+   passed with Codex CLI 0.177.4. It confirmed reported usage, the interrupted partial
+   reply, warm recall, context capacity, both receipts and clean exits across two reopens.
+   The slow picker now survives the page timeout and cancels silently. The driver
+   recognises `turn/moderationMetadata`. Typed settings replace the JSON dump and
+   action names with card numbers replace the repeated kind and session headings.
+   A libpng colour warning at start came from an installed input method, not from Daoris.
+   Repeat on Claude when quota permits.
 
 The [Codex driver's shared stream and in-memory work](45-codex-driver.md#slices-and-proof)
 precede these slices. Moving the capture tool waits for the capture. Capture and `turn/steer`

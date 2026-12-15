@@ -3,10 +3,33 @@
 This is the manual run for [slice 7](46-thin-window.md#slices-to-first-use).
 The [automated run](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses the settings
 example with a scripted app-server through both reopens. The [page tests](../../src/Daoris.Page/window.test.ts)
-check the two receipt positions in English and Chinese. A person still needs to
-check the installed CLI and the live window together. Use an empty working
-folder. Only Daoris doors wait for decisions. Native writes are still
+check the two receipt positions in English and Chinese. For a repeat, use an empty
+working folder. Only Daoris doors wait for decisions. Native writes are still
 [observed](45-codex-driver.md#when-an-act-is-proposed).
+
+## Signed-in result
+
+The signed-in desktop run passed with Codex CLI 0.177.4, `gpt-6.3-astra` and
+high effort. Preview matched the settings. The first turn reported model,
+effort and tokens. Interrupt kept the partial reply and the model read
+**Unreported**. After Stop, the run read **Resumed**, context showed fill over the reported
+capacity and the agent recalled `violet`. The refusal and later allowance
+matched their receipts. Both reopens preserved the session and each close
+left no processes running.
+
+Five differences came out of that run. The first four have regression checks.
+
+| Observed | Follow-up |
+|---|---|
+| A slow folder choice or cancellation showed a connection failure | Choose folder waits for the person. Cancel leaves the draft alone without a message. |
+| One or two unreadable responses per turn | The driver validates [moderation metadata](45-codex-driver.md#reading-the-stream) and ignores its opaque value. Unknown notifications still show up. |
+| Compiled JSON followed the settings | The preview shows the effective settings in words, including the answer time and limit policy. |
+| Two cards shared the protocol kind and session number as a heading | Each card and receipt names its action and card number. Expand it for the kind and IDs. |
+| A libpng colour warning at startup | It comes from an installed input method's image, not from Daoris; nothing to change here. |
+
+A separate desktop check with a temporary home held the picker open for 65 seconds
+before confirming and again before cancelling. The folder appeared on the first
+press and survived the second. Neither needed a retry. This check used no provider.
 
 ## Open the window and make one edit
 
@@ -39,9 +62,11 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    the executable. The signed-in home can be reached through a junction.
    Use absolute paths with forward slashes and save as UTF-8 without a BOM.
    Daoris reloads the file while open. No second file, login or restart is needed.
-4. Click **Choose folder**, select the printed working folder and confirm.
-   Its path appears beside **Folder**. Type `builder` in **Role**, leave
-   **Named scopes** empty and click **Preview role**. **Resolved cast** should
+4. Click **Choose folder**, wait longer than a minute, select the printed working
+   folder and confirm. Its path appears beside **Folder**. Open the picker again,
+   wait as long and cancel. The path stays, with no message or **Try again**.
+   Type `builder` in **Role**, leave **Named scopes** empty and click
+   **Preview role**. **Resolved cast** should
    show `codex`, your model, `high` and `day`. Look for `hand_back` beside
    **Ask before use**, the 300-second answer time and the steps under
    **On limit**. Expand **Settings and origins**.
@@ -111,8 +136,8 @@ folder. Only Daoris doors wait for decisions. Native writes are still
 If a turn's tools fail, check the launch environment first. With the single
 directory above, Windows gives the CLI only `SystemRoot`, `CODEX_HOME` and a
 one-directory `PATH`. The steward verified `codex --version` and `codex login status`
-in that environment. Whether a turn's tools also need `TEMP`, another directory
-on `PATH` or other variables remains open until the signed-in run.
+in that environment. The signed-in turns used only `hand_back`. Whether other
+tools need `TEMP`, more directories on `PATH` or other variables remains open.
 
 If a turn fails to open, expand its run and **Session evidence** for the exit
 and reason. Record the CLI version and the first step that differed. Keep
