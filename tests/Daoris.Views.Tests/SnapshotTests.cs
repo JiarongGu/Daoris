@@ -86,7 +86,7 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public async Task A_paused_card_decoder_holds_neither_the_record_nor_the_opening_snapshot()
+    public async Task A_paused_card_decoder_blocks_neither_record_writes_nor_permission_reads()
     {
         using var store = new SqliteStore(":memory:");
         var batch = Cards(1);
@@ -111,16 +111,24 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void Unwatched_publications_do_not_wake_the_permission_reader()
+    public async Task Unwatched_publications_do_not_wake_the_permission_reader()
     {
         using var store = new SqliteStore(":memory:");
-        var before = new ViewService(store).Permissions.Read([]);
-        Assert.Empty(before.Receipts);
-        var batch = Cards(32);
-        foreach (var (i, message) in batch.Messages.Index().Skip(2).ToArray())
-            batch.Messages[i] = message with { From = 7 };
-        store.Commit(batch);
+        var clock = new FakeClock();
+        await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var config = kernel.Attach(kernel.Members[1]);
+        await using var window = kernel.Attach(kernel.Members[3]);
+        var views = new ViewService(store);
+        var before = views.Permissions.Read([]);
+        var reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock);
+        await config.SendAdmittedAsync(new(ConfigurationService.Changed, "settings")).WaitAsync(Patience.Token);
+        var run = reader.RunAsync(_ => { }, _ => Assert.Fail(), views.Watch);
+        await views.Ready.WaitAsync(Patience.Token);
         Assert.False(before.Changed.IsCompleted);
+        await config.SendAdmittedAsync(await Configuration.Tests.GateCard.Question(kernel, config, clock)).WaitAsync(Patience.Token);
+        await before.Changed.WaitAsync(Patience.Token);
+        await reader.CloseAsync(Task.CompletedTask);
+        await run.WaitAsync(Patience.Token);
     }
 
     [Fact]
