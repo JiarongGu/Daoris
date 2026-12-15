@@ -53,8 +53,12 @@ sealed partial class Server : Rows
             return base.EnvironmentAsync(ct);
         }
 
-        public override Task<int> EndedAsync(string name, CancellationToken ct) =>
-            server.LoseExit ? Task.FromCanceled<int>(new(true)) : base.EndedAsync(name, ct);
+        public override async Task<int> EndedAsync(string name, CancellationToken ct)
+        {
+            // Lose the receipt only after Play has checked EOF. Cancelling earlier races its read with Kill.
+            var exit = await base.EndedAsync(name, ct);
+            return server.LoseExit ? throw new OperationCanceledException() : exit;
+        }
 
         public override async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
         {

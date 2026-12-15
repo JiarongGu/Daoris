@@ -114,12 +114,16 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         server.MissingRollout = failure is "missing" or "unconfirmed";
         if (failure == "eof") server.Exit = 17;
         if (failure == "sandbox") server.Sandbox = "disabled";
-        if (server.LoseExit) await Assert.ThrowsAsync<InvalidOperationException>(() => Launch(warm));
+        if (server.LoseExit)
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Launch(warm));
+            Assert.Contains("not confirmed", error.Message);
+        }
         else await Assert.ThrowsAsync<MarkRefusedException>(() => Launch(warm));
         Assert.Equal(2, server.Launches);
         Assert.Equal(failure == "sandbox" ? 0 : 1, server.Resumes);
         Assert.False(reports.Reader.TryRead(out _));
-        if (!server.LoseExit) Assert.Equal(0, server.Processes.Alive);
+        Assert.Equal(0, server.Processes.Alive);
     }
 
     static Task Ask(Server s) => s.Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "call",
