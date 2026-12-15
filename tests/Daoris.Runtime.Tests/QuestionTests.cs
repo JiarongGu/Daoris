@@ -34,12 +34,7 @@ public sealed class QuestionTests
         var (_, question, target) = await Reviewing(rig, Direct);
         Limit(reviewer, rig.Clock.Now + policy.Park);
         await Decision(rig, target, Waiting);
-        rig.Store.Writing = changes =>
-        {
-            if (changes.GivenBack.Count == 0) return;
-            rig.Store.Writing = null;
-            throw new Rig.Recorded.Busy();
-        };
+        rig.Store.FailOnce(c => c.GivenBack.Count != 0, new Rig.Recorded.Busy());
         var later = await rig.Window.SendAdmittedAsync(new Message(Direct, target)
             { About = Consumer(rig, target), Request = true, Deadline = rig.Clock.Now + policy.Park, Body = "later" });
         await rig.Clock.UntilWaiting(rig.Clock.Now + policy.Backoff, Patience.Token);

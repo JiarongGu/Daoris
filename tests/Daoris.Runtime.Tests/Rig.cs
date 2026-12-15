@@ -202,12 +202,7 @@ sealed class Rig : IAsyncDisposable
 
     public async Task WithdrawStop(string id)
     {
-        Store.Writing = changes =>
-        {
-            if (!changes.Messages.Any(Became(id, SessionState.Stopped))) return;
-            Store.Writing = null;
-            throw new Recorded.Busy();
-        };
+        Store.FailOnce(c => c.Messages.Any(Became(id, SessionState.Stopped)), new Recorded.Busy());
         using var cancel = new CancellationTokenSource();
         var stop = Window.CallAsync(new Message(RuntimeService.Stop, id) { Request = true, Deadline = Clock.Now + Ending }, cancel: cancel.Token);
         await Clock.UntilWaiting(Clock.Now + Backoff, Patience.Token).WaitAsync(TimeSpan.FromSeconds(10));
@@ -327,9 +322,11 @@ sealed class Rig : IAsyncDisposable
         public sealed class Busy : Exception;
         public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
 
-        public void FailOnce(string kind, Exception error) => Writing = changes =>
+        public void FailOnce(string kind, Exception error) => FailOnce(c => c.Messages.Any(m => m.Message.Kind == kind), error);
+
+        public void FailOnce(Func<Changes, bool> matches, Exception error) => Writing = changes =>
         {
-            if (!changes.Messages.Any(m => m.Message.Kind == kind)) return;
+            if (!matches(changes)) return;
             Writing = null;
             throw error;
         };
