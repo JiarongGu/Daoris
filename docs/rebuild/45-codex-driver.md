@@ -33,7 +33,9 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
 3. Send `thread/start` or `thread/resume`. Check the effective policy, the thread's
    `instructionSources` and MCP startup. Refuse a home whose behaviour Daoris cannot control.
    Never rewrite the provider's files. Report `Ready` only after the thread reply and these
-   checks, with the effective Windows sandbox level.
+   checks. With the Windows sandbox disabled every unmatched command asks, even a read.
+   In that case answer an ordinary command request as a seen `run`. Only evidence of
+   escalation makes the command a `write`.
 
 ## When an act is proposed
 
@@ -62,7 +64,7 @@ settles the class. This settles the late proposal left open in [note 42](42-clau
 |---|---|
 | `apply_patch` | `item/fileChange/requestApproval` as `write` |
 | Command escalating out of the sandbox | `item/commandExecution/requestApproval` as `write` |
-| Command inside the sandbox | First `item/commandExecution/outputDelta` or, if silent, completion as `run` |
+| Other command | First `item/commandExecution/outputDelta` or, if silent, completion as `run` |
 
 The initial card calls only `door` decided. All other classes are seen. Read-only still makes
 patches and escalations ask. Until promotion the driver reports `ActProposed`, answers each
@@ -138,8 +140,11 @@ window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and
    refusal after launch.
 2. Share stream lifetime and the capture tool's `Machine`, recording, scrub and findings
    across providers. Replay Claude's tapes unchanged.
-3. Build the codec and launch from schema rows for opening, text, usage, turn ends, limits,
-   malformed input and death. Start with the initial card above.
+3. Extend the [driver contract](41-runtime.md#the-driver-interface) with the effective Windows
+   sandbox level on `Ready` and a card capability saying whether a refusal reason reaches
+   the agent. In [DriverContract.Acts](../../tests/Daoris.Runtime.Tests/DriverContract.cs#L133)
+   check the reason only when the card promises delivery. Build the codec and launch from
+   schema rows for opening, text, usage, turn ends, limits, malformed input and death.
 4. Exercise the run through fake processes, including doors, interrupt, close and held
    writes on the wire. Run `DriverContract` for Codex.
 5. Test resume and refusal. Move one session from Claude to Codex and back at limits,
