@@ -57,11 +57,12 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    The new session opens under its brief. Check its folder and open **Session
    evidence** to note the **Session ID**. A turn summary updates when the
    provider confirms the input. The permission card can arrive first.
-2. When `hand_back` replaces the composer, check that it shows `violet` and
+2. When **Hand back** replaces the composer, note the number next to it.
+   Expand the heading to check the request kind and session ID. Check that the card shows `violet` and
    click **Refuse** before the displayed deadline (five minutes by default).
    To change the wait, set `askSeconds` inside `roles.builder` before the ask.
    Leave **Always allow** untouched so the next call also asks. The receipt should
-   settle to **Refused**. The action should also read **Refused**. Look for
+   keep that number and settle to **Refused**. The action should also read **Refused**. Look for
    the reply and **Waiting for you**. If the card expired, send the same prompt again.
 3. Expand the turn containing the **Refused** action. This is **Turn 1** if
    the first card was answered in time. Each retry has its own turn.
@@ -95,7 +96,8 @@ folder. Only Daoris doors wait for decisions. Native writes are still
    Use **Toggle sidebar** if the list is hidden.
 2. Check the session ID, folder, earlier messages, interrupted turn, reported
    model and effort, and refusal receipt. The old card has no answer buttons.
-3. Send the following and click **Allow once** on the new `hand_back` card.
+3. Send the following and click **Allow once** on the new **Hand back** card.
+   Its number should differ from the refusal's.
 
    > Call hand_back now with the result violet. Use no other tools.
 

@@ -9,17 +9,32 @@ import { Paragraph, Text } from "../atoms/text.tsx";
 import { Facts, Fold } from "./facts.tsx";
 import { Feedback, Panel } from "./press.tsx";
 
+// Views names the runtime's doors. For a workspace's own doors keep the
+// authored names, even when one happens to spell a catalogue key.
+function title(card: Permission) {
+  const name = card.action ? say(card.action) : card.doors.join(" · ") || ui("permission");
+  return name + " #" + card.seq;
+}
+
 function Details({ card, receipt }: { card: Permission; receipt?: PermissionReceipt }) {
   return <Fold summary={<>
-    <Text tone="strong">{card.kind} · {card.subject}</Text>
+    <Text tone="strong">{title(card)}</Text>
     {receipt && <Text tone="live">{say(receipt.outcome)}</Text>}
     {receipt?.late && <Text tone="warning">{ui("late")} #{receipt.late}</Text>}
   </>}>
     <Facts items={[
-      [ui("record"), card.seq], [ui("gate"), card.gate], [ui("held"), card.held],
-      [ui("sessionId"), card.session], [ui("doors"), card.doors.join(", ")],
-      [ui("input"), card.input], [ui("choice"), receipt?.choice && say(receipt.choice)],
-      [ui("end"), receipt?.word], [ui("deadline"), card.deadline && <Time iso={card.deadline} />],
+      [ui("record"), card.seq],
+      [ui("kind"), card.kind],
+      [ui("subject"), card.subject],
+      [ui("sessionId"), card.session],
+      [ui("gate"), card.gate],
+      [ui("held"), card.held],
+      [ui("take"), card.version || undefined],
+      [ui("doors"), card.doors.length > 0 && card.doors.join(", ")],
+      [ui("input"), card.input],
+      [ui("choice"), receipt?.choice && say(receipt.choice)],
+      [ui("end"), receipt?.word],
+      [ui("deadline"), card.deadline && <Time iso={card.deadline} />],
     ]} />
   </Fold>;
 }
@@ -35,11 +50,12 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
       <Details card={card} />
       {card.deadline && <Text tone="small">{ui("deadline")} · <Time iso={card.deadline} /></Text>}
     </Box>
-    <Box className="toolbar">
-      <Text tone="warning">{card.doors.join(" · ")}</Text>
-      {card.prompt && <Text tone="strong">{say(card.prompt)}</Text>}
-    </Box>
+    {card.prompt && <Text tone="strong">{say(card.prompt)}</Text>}
     {card.input && <Paragraph lines>{card.input}</Paragraph>}
+    {card.action && card.doors.length > 0 && <Box className="toolbar">
+      <Text tone="soft">{ui("doors")}</Text>
+      <Text tone="warning">{card.doors.join(" · ")}</Text>
+    </Box>}
     <Field label={ui("refusalReason")} value={reason} edit={text => actions.edit(row, { text })} />
     <Box className="toolbar">
       {card.choices.map(choice => <Button key={say(choice)} variant={choice.key === "once" ? "primary" : "default"}

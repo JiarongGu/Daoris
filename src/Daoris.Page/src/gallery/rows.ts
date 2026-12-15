@@ -61,10 +61,11 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     card.kind = "act.hand_back@1";
     card.subject = "7";
     card.doors = ["hand_back"];
+    card.action = { key: "door.handBack" };
     card.prompt = { key: "views.handBack" };
     card.input = "Move the autumn planting date to March 21.";
   }
-  const closedCard = { ...card, choices: [], prompt: undefined };
+  const closedCard = { ...card, version: 0, choices: [], prompt: undefined };
   const expired = state === "expired", pending = state === "pending";
   const choice = state === "denied" || state === "hand-back-refused" ? { key: "refuse" }
     : state === "hand-back-allowed" ? { key: "once" } : always;

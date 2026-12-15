@@ -171,16 +171,21 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void The_card_only_names_answers_in_the_ask()
+    public void The_card_names_only_offered_answers_and_its_action_survives_resolution()
     {
         using var store = new SqliteStore(":memory:");
         var batch = Cards(1);
         batch.Closed.Clear();
         store.Commit(batch);
         var book = new ViewService(store).Permissions;
-        var choices = Assert.Single(book.Read([new(batch.Messages.Last(), 2, new TaskCompletionSource().Task)]).Cards).Choices;
+        var card = Assert.Single(book.Read([new(batch.Messages.Last(), 2, new TaskCompletionSource().Task)]).Cards);
+        var choices = card.Choices;
         Assert.Equal(["refuse", "always"], choices.Select(c => c.Key));
         Assert.Equal("machine", choices.Last().Args!["scope"]);
+        var handBack = card with { Kind = RuntimeProtocol.HandBack };
+        var receipt = JsonSerializer.SerializeToElement(handBack with { Choices = [] }, Messages.Json);
+        Assert.False(receipt.TryGetProperty("prompt", out _));
+        Assert.Equal("door.handBack", receipt.GetProperty("action").GetProperty("key").GetString());
     }
 
     [Fact]

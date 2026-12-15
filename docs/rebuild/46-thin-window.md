@@ -284,7 +284,11 @@ A press after detach gets a denial even before the hold sees that signal.
 A stale press cannot answer a replacement. Replay supplies evidence alone.
 
 Follow `Re` from the card to the gate ask and from there to the held input. Show the deadline,
-doors and offered choices. The `hand_back` card explains that allowing the result finishes the
+doors and offered choices. As in Orca, carry the action name from the card to the receipt.
+Use the card's own record number for both headings, for example **Hand back #28**.
+Translate the runtime's three doors and keep workspace door names as written.
+Expand either heading for the kind, subject, session, request links and matching doors.
+The `hand_back` card explains that allowing the result finishes the
 session. Refusal returns a failed tool call to the agent, which can continue.
 `WindowAsks.AnswerAsync` follows [configuration's answer contract](39-configuration.md#asks-and-always).
 
