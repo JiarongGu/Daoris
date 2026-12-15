@@ -108,6 +108,17 @@ public sealed class SnapshotTests
             table = table.Fold(fact, seq);
             var session = table.Sessions[fact.Session];
             var row = views.Open(new("home")).Rows.Single(r => r.Id == $"session/{session.Id}");
+            if (fact is Waiting)
+            {
+                var history = views.Open(new("session/s")).Rows.Single(r => r.Kind == "limit");
+                Assert.Equal("views.probeAt", history.AttemptAt?.Key);
+                Assert.Equal(history.AttemptAt, row.AttemptAt);
+            }
+            if (fact is Entered)
+            {
+                Assert.Null(row.Limit);
+                Assert.Equal("wake", Assert.Single(row.Queue!).Text);
+            }
             var accepted = presses.Where(p => !Machine.On(session, p.Verb, p.Verb).Then.Any(a => a is Do.Refuse));
             Assert.Equal(accepted.Select(p => p.Name).Order(), row.Acts.Order());
         }

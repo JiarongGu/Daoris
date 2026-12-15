@@ -50,5 +50,6 @@ export function short(iso: string): string {
 }
 
 export function instant(iso: string): string {
-  return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  // A first retry can be only five seconds after the provider reset.
+  return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(iso));
 }

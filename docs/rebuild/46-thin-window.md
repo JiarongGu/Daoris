@@ -193,7 +193,8 @@ The [host's request builder](../../src/Daoris.Host/Presses.cs) uses the same voc
 as the session header. It leaves state checks to the runtime so a retry can still reach an
 ending after the act disappears. Preview returns the effective givens and origins.
 Start returns the new session id. The header carries waiting and offered inputs outside
-the transcript tail. Its limit card retires when the fold accepts a wake.
+the transcript tail. Its limit card retires when the fold accepts a wake. Show seconds
+on full timestamps because the first scheduled attempt can follow a reset by five seconds.
 
 - **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
   Cancellation keeps the draft. **Choose role** previews givens, origins and any refusal with

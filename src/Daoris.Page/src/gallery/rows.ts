@@ -30,7 +30,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     number: 8 + i, text: i ? "Include the late frost." : "Check last year's notes.",
     state: { key: "status." + stage }, author: { key: "views.entry.message" },
   }));
-  const next = "2026-12-01T13:00:00Z";
+  const next = state === "probe" ? "2026-12-01T12:07:00Z" : "2026-12-01T13:00:05Z";
   if (evidence || state === "limit" || state === "probe") {
     const probe = state === "probe";
     active.acts = ["send", "stop"];
@@ -40,7 +40,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     active.evidence.waitReason = { key: "status.limit" };
     active.until = next;
     active.limit = active.evidence.waiting = { session: "7", account: "team", reason: "limit", next,
-      until: probe ? undefined : "2026-12-01T12:55:00Z", attempt: 1, probe };
+      until: probe ? undefined : "2026-12-01T13:00:00Z", attempt: 1, probe };
   }
   const sessions = state === "empty" ? [] : [active,
     session("4", "整理花园笔记", "Should I include the greenhouse?", "needsYou", "WaitingOnPerson"),
@@ -96,6 +96,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       state === "stream" ? row("stream", "stream", { text: "I found the first frost date in…" }) :
         entry("partial", "The two dates differ by", 7),
       ...(active.limit ? [row("limit", "limit", { words: { key: "views.limit.waiting" }, wait: active.detail, until: next,
+        attemptAt: active.attemptAt, missingReset: active.missingReset,
         evidence: { seq: 10, waiting: active.evidence.waiting, waitReason: active.evidence.waitReason } })] : []),
     ];
     if (selected && state === "history") {

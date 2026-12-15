@@ -42,7 +42,8 @@ export function Evidence({ row }: { row: Row }) {
       [ui("reset"), quota.resets && instant(quota.resets)]);
   }
   if (e.hit || w) facts.push([ui("account"), e.hit?.account ?? w?.account], [ui("reason"), label(e.waitReason, w?.reason)],
-    [ui("reset"), e.hit?.resets ? instant(e.hit.resets) : w?.until && instant(w.until)], [ui("next"), w && instant(w.next)]);
+    [ui("reset"), e.hit?.resets ? instant(e.hit.resets) : label(row.missingReset, w?.until && instant(w.until))]);
+  if (w && row.attemptAt) facts.push([say(row.attemptAt), instant(w.next)]);
   if (move) facts.push([ui("from"), cast(move.from)], [ui("to"), cast(move.to)], [ui("policy"), label(e.moveReason)]);
   if (e.steps) facts.push([ui("policy"), e.steps.map(say).join(" → ")]);
   if (e.trim) facts.push([ui("reason"), e.trim.failed ?? label(e.trimStep, e.trim.step)],

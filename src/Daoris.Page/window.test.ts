@@ -229,7 +229,7 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.equal(store.read().place, id);
   });
   test(lang + " a live ask replaces the draft and the receipt restores it beside the limit", async () => {
-    const current = { ...session, acts: ["send", "stop"], limit: { session: "7", reason: "limit", next: at, until: at, attempt: 1, probe: false },
+    const current = { ...session, acts: ["send", "stop"], limit: { session: "7", reason: "limit", next: "2026-12-01T04:12:05Z", until: at, attempt: 1, probe: false },
       attemptAt: { key: "views.attemptAt" } };
     const card = { ...status.asks[0]!, session: "7", input: "publish note" };
     const store = new Store(async () => ({ status: { ...status, asks: [card] },
@@ -241,6 +241,7 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.doesNotMatch(asking, /my draft/);
     store.status({ ...status, revision: 2, asks: [], receipts: [{ card, outcome: { key: "once" }, text: "edited", late: 18 }] });
     const approved = await render(store, lang);
+    assert.match(approved, /:\d\d:00\b.*:\d\d:05\b/s);
     for (const words of ["my draft", "edited", ...zh ? ["允许一次", "迟到", "下次尝试", "停止", "发送"] :
       ["Allow once", "Late", "Next attempt", "Stop", "Send"]]) assert.ok(approved.includes(words), words);
   });
