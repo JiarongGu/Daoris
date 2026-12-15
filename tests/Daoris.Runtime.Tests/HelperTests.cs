@@ -107,6 +107,9 @@ public sealed class HelperTests
         Assert.Equal("/spare", parent.Starts.Last().Env["WORK_HOME"]);
         await using var again = await rig.Restart();
         await again.Ran(helper, 3);
+        var explanation = again.Record().Last(Rig.Written(ConfigurationService.Explain, helper));
+        Assert.Equal(Value.Of("automatic"), explanation.Message.Attrs["selection"]);
+        Assert.False(Rig.Body(again.Record().Last(Rig.Written(RunOpened, helper)))["pinned"]!.GetValue<bool>());
         var recovered = parent.Starts.Last(s => s.Session == helper);
         Assert.Equal(("spare", "/spare"), (recovered.Cast.Account, recovered.Env["WORK_HOME"]));
     }
@@ -123,6 +126,7 @@ public sealed class HelperTests
         settings["defaults"]!["cast"]!["account"] = "spare";
         await using var again = await rig.Restart(machine: settings.ToJsonString());
         await again.Ran(helper, 2);
+        Assert.Null(again.Record().Last(Rig.Written(ConfigurationService.Explain, helper)).Message.Attrs["selection"]);
         Assert.Equal("day", parent.Starts.Last(s => s.Session == helper).Cast.Account);
     }
 

@@ -47,8 +47,13 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// refused; a queue's `false` leaves it unserved. Before all, the full harness, every declared door `"allow"`, no queue served and nothing in
     /// `env`. A door's narrower declaration replaces a wider one whole, and a queue's says the one kind every file gives it (`SettingsFile.Clash`); a
     /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
-    public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested = null, IReadOnlyCollection<string>? except = null)
-        => Resolve(files, place, role, requested, except, null);
+    public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested = null,
+        IReadOnlyCollection<string>? except = null, bool automatic = false)
+    {
+        // A recorded choice must still resolve to that exact account before it can be used without a pin.
+        var profile = Resolve(files, place, role, requested, except, null);
+        return automatic ? profile with { Pinned = false } : profile;
+    }
 
     internal static Profile Reload(IEnumerable<SettingsFile> files, Session live) =>
         Resolve(files, live.Place, live.Role, live.Given.Cast, null, live);

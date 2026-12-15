@@ -200,7 +200,7 @@ public sealed class ConfigurationService
         try
         {
             var (role, place) = Sessions.Where(m);
-            var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m));
+            var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m), Sessions.Text(m, "selection") == "automatic");
             answer = new(Explained, m.Subject) { Body = (Given.Of(null, profile, settings.Revision) with { Origins = profile.Origins, Files = settings.Hashed }).ToBody() };
         }
         catch (Exception e)

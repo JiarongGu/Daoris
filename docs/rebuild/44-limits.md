@@ -139,7 +139,7 @@ The move keeps the pin status and exclusions for prepare. Close the run before p
 attempt n+1. The work run opens cold from the same entries. A restart between these steps
 uses the recorded destination and pending input, without choosing or moving again. Recovery
 of a wait keeps its work cast until the wake. Recover a helper on its own last work cast with
-its recorded pin status, even if its parent changed accounts. For either prepare, `selection=automatic` on
+its recorded pin status, even if its parent changed accounts. For prepare and the helper's explain, `selection=automatic` on
 a named account distinguishes a recorded automatic choice from a person's pin. A reorder
 cannot redirect a committed move. A disabled or missing account still fails prepare.
 

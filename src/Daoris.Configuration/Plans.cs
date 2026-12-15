@@ -42,9 +42,8 @@ static class Plans
         IReadOnlyCollection<string>? except = null, long? reuse = null, bool helper = false, bool automatic = false)
     {
         if (live.TryGetValue(key, out var session)) return new([new Step.Keep(session)]);
-        var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except);
+        var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except, automatic);
         if (profile.Refusal is { } why) throw new InvalidOperationException(why);
-        if (automatic) profile = profile with { Pinned = false };
         var rules = Compiler.Compile(profile);
         var given = ForRun(reuse, profile, revision);
         if (reuse is not null && helper)

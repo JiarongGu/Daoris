@@ -130,7 +130,7 @@ by their attributes.
   and is answered with what its session is judged by at the resend: what is in force, unless a switch that failed left
   the session on an older profile (A change while running). Optional `provider`, `model`, `effort` and `account`
   attributes supply a whole cast in place of the role's. The role's `cast.next` still applies.
-  To prepare an already recorded automatic choice, the runtime names the selected account
+  To prepare or explain an already recorded automatic choice, the runtime names the selected account
   with `selection=automatic`. It must still be eligible. The given keeps `pinned` false.
   Configuration resolves the profile from the files in force. It selects the first enabled account for
   the provider outside the `except` list of names. A pin needs a provider and admits only its named account. With no eligible

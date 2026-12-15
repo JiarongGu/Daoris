@@ -45,7 +45,8 @@ public sealed class SessionTests
     [InlineData(null, "z a", null)]
     [InlineData("a", "a", null)]
     [InlineData("off", "", null)]
-    public async Task Prepare_walks_enabled_accounts_in_order_and_never_substitutes_for_an_unavailable_pin(string? pin, string except, string? chosen)
+    [InlineData("a", "", "a", true)]
+    public async Task Prepare_walks_enabled_accounts_in_order_and_never_substitutes_for_an_unavailable_pin(string? pin, string except, string? chosen, bool automatic = false)
     {
         const string machine = """
             { "version": 1, "accounts": { "p": [
@@ -56,6 +57,7 @@ public sealed class SessionTests
         await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
         var attrs = Attrs.None.With("session", "s").With("attempt", 1).With("role", "builder").With("provider", "p")
             .With("except", Value.List(except.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+        if (automatic) attrs = attrs.With("selection", "automatic");
         var request = new Message(Prepare, "s")
         {
             Request = true, Deadline = rig.Clock.Now.AddHours(1), Attrs = pin is null ? attrs : attrs.With("account", pin)
@@ -74,6 +76,7 @@ public sealed class SessionTests
         }
         var given = JsonNode.Parse(reply.Body)!;
         Assert.Equal(chosen, given["cast"]!["account"]?.GetValue<string>());
+        Assert.Equal(explained.GivenHash, given["givenHash"]!.GetValue<string>());
         Assert.False(given["pinned"]!.GetValue<bool>());
         Assert.Equal("/" + chosen, given["env"]!["HOME"]!.GetValue<string>());
         Assert.Equal(Value.Of(chosen), Assert.Single(rig.Opened()).Attrs["account"]);
