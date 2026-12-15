@@ -35,7 +35,7 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send, RunMa
             machine.Seal();
             lock (gate) forward?.Invoke(seed.Refused());
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { Cancelled = true; }
+        catch (OperationCanceledException) when (RunMachine.Cancelled(machine, ct)) { Cancelled = true; }
         catch (Exception error)
         {
             machine.Seal();

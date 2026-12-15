@@ -27,11 +27,32 @@ public interface IMachine
     Task<CallResult> KillAsync(string tree, CancellationToken ct);
 }
 
-sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, TimeProvider clock, TimeSpan lease,
+/// <summary>Each start has its own group. Its exit can arrive before the start reply or after
+/// the session has changed machines. The route holds only that start's promise.</summary>
+sealed class RunExits
+{
+    readonly ConcurrentDictionary<(long, string), TaskCompletionSource<int>> pending = new();
+
+    public Task<int> Expect(long owner, string launch)
+    {
+        var exit = pending[(owner, launch)] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        return exit.Task;
+    }
+
+    public void Forget(long owner, string launch) => pending.TryRemove((owner, launch), out _);
+
+    public void Ended(long owner, string tree, int code)
+    {
+        var slash = tree.LastIndexOf('/');
+        if (slash > 0 && pending.TryRemove((owner, tree[..slash]), out var exit)) exit.SetResult(code);
+    }
+}
+
+sealed class RunMachine(Handle agent, long runtime, RunExits routes, CancellationToken detached, TimeProvider clock, TimeSpan lease,
     Action<object> send, Func<string, Task> end) : IMachine
 {
     readonly HalClient hal = new(agent);
-    readonly ConcurrentDictionary<string, TaskCompletionSource<int>> exits = new();
+    readonly ConcurrentDictionary<string, Task<int>> exits = new();
     readonly CancellationTokenSource retired = new();
     readonly List<string> launches = [];
 
@@ -53,6 +74,9 @@ sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, 
     }
 
     public void Seal() => retired.Cancel();
+
+    internal static bool Cancelled(IMachine machine, CancellationToken ct) =>
+        ct.IsCancellationRequested || machine is RunMachine run && run.retired.IsCancellationRequested;
 
     public async Task SettleAsync()
     {
@@ -109,19 +133,28 @@ sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, 
         var name = await request.Task.WaitAsync(lease, clock, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         var group = await hal.OpenGroupAsync(name, Deadline, cancel: token).ConfigureAwait(false);
-        if (!group.Done) return new(group.Fault, group.Reason);
         token.ThrowIfCancellationRequested();
-        return await hal.StartAsync(program, args, folder, env, Deadline, group: name, tell: runtime, cancel: token).ConfigureAwait(false);
+        if (!group.Done) return new(group.Fault, group.Reason);
+        var exit = routes.Expect(agent.Consumer, name);
+        ProgramStarted? started = null;
+        try
+        {
+            var start = await hal.StartAsync(program, args, folder, env, Deadline, group: name, tell: runtime, cancel: token).ConfigureAwait(false);
+            started = start.Value;
+            if (started is null) token.ThrowIfCancellationRequested();
+            else exits[started.Tree] = exit;
+            return start;
+        }
+        finally
+        {
+            if (started is null) routes.Forget(agent.Consumer, name);
+        }
     }
-
-    TaskCompletionSource<int> Exit(string tree) => exits.GetOrAdd(tree, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
-
-    public void Ended(string tree, int code) => Exit(tree).TrySetResult(code);
 
     public async Task<int> EndedAsync(string tree, CancellationToken ct)
     {
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct, detached);
-        var code = await Exit(tree).Task.WaitAsync(waiting.Token).ConfigureAwait(false);
+        var code = await exits[tree].WaitAsync(waiting.Token).ConfigureAwait(false);
         exits.TryRemove(tree, out _);
         return code;
     }

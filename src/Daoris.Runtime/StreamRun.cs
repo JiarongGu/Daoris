@@ -70,14 +70,15 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         });
         ProgramStarted program;
         try { program = Value(await started.Task.ConfigureAwait(false)); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException) when (RunMachine.Cancelled(machine, token))
         {
             // Allow for withdrawal, kill and exit. Beyond that bound the worker still owns any late tree.
             bool ended;
             try { ended = await launching.WaitAsync(3 * Grace, clock).ConfigureAwait(false); }
             catch (TimeoutException) { ended = false; }
-            if (!ended) throw Unconfirmed(ct.IsCancellationRequested ? "opening cancelled" : TimedOut);
-            ct.ThrowIfCancellationRequested();
+            var cancelled = RunMachine.Cancelled(machine, ct);
+            if (!ended) throw Unconfirmed(cancelled ? "opening cancelled" : TimedOut);
+            if (cancelled) throw;
             throw new TimeoutException(TimedOut);
         }
         StreamRun run;

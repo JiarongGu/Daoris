@@ -82,6 +82,7 @@ public sealed partial class RuntimeService
     readonly Lock gate = new();
     readonly Admission admission;
     readonly ConcurrentDictionary<string, Life> living = new();
+    readonly RunExits exits = new();
     readonly CancellationTokenSource stop = new();
     readonly CancellationTokenSource detached = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
@@ -167,7 +168,7 @@ public sealed partial class RuntimeService
                 {
                     if (!read.Request && m.Kind == HalProtocol.ProcEnded && m.Attrs[HalProtocol.AttrNames.For] is Value.Number owner
                         && m.Attrs[HalProtocol.AttrNames.Tree] is Value.Text tree && m.Attrs[HalProtocol.AttrNames.Code] is Value.Number code)
-                        living.Values.FirstOrDefault(l => l.Agent?.Consumer == owner.V)?.Current?.Machine?.Ended(tree.V, (int)code.V);
+                        exits.Ended((long)owner.V, tree.V, (int)code.V);
                     await (!read.Request ? handle.Acknowledge(read.Receipt)
                         : stopping.IsCancellationRequested ? handle.GiveBack(read.Receipt, clock.GetUtcNow())
                         : m.Kind switch
@@ -320,12 +321,15 @@ public sealed partial class RuntimeService
             }
             foreach (var action in cleanup.Then)
                 try { await CarryAsync(id, life, action).ConfigureAwait(false); }
-                catch (Exception)
-                {
-                    // A lost runtime handle cannot prove the group gone. Leave its opening for
-                    // replay, but detach a releasing reader so it cannot strand an unstarted take.
-                    if (action is Do.Release && life.Agent is { } agent) await agent.DisposeAsync().ConfigureAwait(false);
-                }
+                catch (Exception) { }   // A lost runtime handle leaves any unproved opening for replay.
+            // Detaching returns unstarted takes, including a read still on its way to the inbox.
+            // A started question stays attached for recovery unless we were releasing it anyway.
+            if (life.Agent is { } agent && (cleanup.Then.Any(a => a is Do.Release)
+                || life.Work is { Started: false } || life.Work is null && life.Reading is not null))
+            {
+                life.Release();
+                await agent.DisposeAsync().ConfigureAwait(false);
+            }
             if (!stopping)
             {
                 var sessions = Table();
@@ -506,7 +510,7 @@ public sealed partial class RuntimeService
             return;
         }
         life.Open((RunPlan.Seed)plan, driver!, card!,
-            send => new RunMachine(life.Agent!, handle.Consumer, detached.Token, clock, leases.Runtime, send, name => EndLaunchAsync(name, life.Token)));
+            send => new RunMachine(life.Agent!, handle.Consumer, exits, detached.Token, clock, leases.Runtime, send, name => EndLaunchAsync(name, life.Token)));
         if (opening.Summary is not null)
             life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
     }

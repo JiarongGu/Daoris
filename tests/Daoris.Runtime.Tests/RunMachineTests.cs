@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Xunit;
 
@@ -5,6 +7,23 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class RunMachineTests
 {
+    [Fact]
+    public async Task Sealing_an_in_flight_registration_cancels_the_opening_before_its_caller_cancels()
+    {
+        await using var rig = await Rig.Open();
+        RunMachine machine = null!;
+        machine = new(rig.Window, rig.Runtime, new(), default, rig.Clock, Rig.Ending, _ => machine.Seal(), _ => Task.CompletedTask);
+        var cast = new Cast(Rig.Provider);
+        var start = new RunStart("s", 1, cast, Harness.Full, ImmutableSortedDictionary<string, RunDoor>.Empty,
+            [], null, null, "/work", ImmutableSortedDictionary<string, string>.Empty);
+        var seed = new RunPlan.Seed(new Session("s").Assemble(), new("s", 1, cast, null, Opening.Cold, Seeding.Native, [], 100, 0), start);
+        var sent = new List<object>();
+        var opening = new RunOpening(seed.Opened, sent.Add, machine);
+        await opening.StartAsync(seed, new Scripted(Rig.Provider, probe: true), Patience.Token).WaitAsync(Patience.Token);
+        Assert.Empty(sent);
+        Assert.True(opening.Cancelled);
+    }
+
     [Fact]
     public async Task Cancellation_drains_the_current_read_and_starts_no_next_file()
     {

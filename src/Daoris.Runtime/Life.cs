@@ -201,8 +201,8 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
     public void Dispose()
     {
-        // A take left for recovery still needs its lease until the kernel ends its handle.
-        if (Token.IsCancellationRequested && Work is { } work && renewal is { } timer)
+        // Only started work needs its lease until the kernel ends its handle.
+        if (Token.IsCancellationRequested && Work is { Started: true } work && renewal is { } timer)
         {
             work.Ended.Register(timer.Dispose);
             renewal = null;

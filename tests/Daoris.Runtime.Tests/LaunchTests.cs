@@ -12,7 +12,7 @@ public sealed class LaunchTests
     // The driver can report an exit or refuse a mark while Hal still holds a live program.
     sealed class Launching(Scripted script) : IDriver, IDisposable
     {
-        readonly List<ProgramStreams> streams = [];
+        public List<ProgramStarted> Programs { get; } = [];
         public List<IMachine> Machines { get; } = [];
         public Task? BeforeReady { get; set; }
         public Card Describe() => script.Describe();
@@ -21,14 +21,14 @@ public sealed class LaunchTests
         {
             Machines.Add(machine);
             var program = StreamRun.Value(await machine.StartAsync("probe", [], start.Folder, start.Env, ct));
-            streams.Add(program.Streams!);
+            Programs.Add(program);
             if (BeforeReady is { } wait) await wait.WaitAsync(ct).WaitAsync(Patience.Token);
             return await script.Open(start, sink, machine, ct);
         }
 
         public void Dispose()
         {
-            foreach (var stream in streams) stream.Dispose();
+            foreach (var program in Programs) program.Streams!.Dispose();
         }
     }
 
@@ -37,6 +37,53 @@ public sealed class LaunchTests
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         rig.Processes.Register("probe", probe ?? ((_, _) => Task.FromResult(0)));
         return (await rig.Start("build")).Id;
+    }
+
+    [Fact]
+    public async Task A_late_exit_reaches_the_original_machine_after_replacement()
+    {
+        // Hold Hal's notification back until a new machine shares the same consumer.
+        var store = new Rig.Recorded { Deny = HalProtocol.ProcEnded, DenyWhen = [new("consumer.service", Op.Eq, Value.Of("hal"))] };
+        var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver]);
+        var id = await Start(rig);
+        await rig.Ran(id, 1);
+        var tree = Assert.Single(driver.Programs).Tree;
+        var owner = WaitFixture.Consumer(rig, id);
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(Patience.Token);
+        var exit = driver.Machines[0].EndedAsync(tree, waiting.Token);
+        script.Current.Report(new Report.RunEnded("death", 1));
+        await rig.Until(Rig.Written(RunClosed, id));
+        await rig.Advance(Policy.Backoff);
+        await rig.Ran(id, 2);
+        await rig.Window.SendAdmittedAsync(new Message(HalProtocol.ProcEnded, tree)
+        {
+            About = rig.Runtime,
+            Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, tree).With(HalProtocol.AttrNames.For, owner).With(HalProtocol.AttrNames.Code, 17),
+        }).WaitAsync(Patience.Token);
+        Assert.Equal(17, await exit.WaitAsync(Patience.Token));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => driver.Machines[1].EndedAsync(tree, waiting.Token));
+    }
+
+    [Fact]
+    public async Task Losing_the_runtime_during_a_parked_opening_returns_unstarted_role_work()
+    {
+        var script = new Scripted("second", handsBack: false);
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(WaitFixture.Settings, Policy, driver);
+        await ParkAndHold(rig, driver);
+        var answer = rig.Call(WaitFixture.Role, "reviewer", "check");
+        var opening = (await rig.Until(SecondOpening))[^1];
+        await rig.DropRuntime();
+        await rig.RuntimeEnded;
+        await rig.Window.SendAdmittedAsync(new Message("tick", opening.Message.Subject)).WaitAsync(Patience.Token);
+        var request = rig.Record().Single(m => m.Message.Kind == WaitFixture.Role);
+        Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Seq == request.Seq);
+        driver.BeforeReady = null;
+        await rig.RestartRuntime();
+        Assert.Equal(WorkAnswer, (await answer).Reply?.Message.Kind);
+        Assert.Equal(["ready", "check"], script.Turns.Select(t => t.Input.Text));
     }
 
     [Fact]
