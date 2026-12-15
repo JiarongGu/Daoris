@@ -90,8 +90,11 @@ with that decision and its state change.
 - A wait records `session.waiting` and a due `work.reset` about that consumer. Kernel open
   ends old timers. A listening attempt's opening re-arms an outstanding reset at the recorded
   `next`, even without queues.
-- Accepting the timer acknowledges it with the reset entry, any move and the transition to
-  work or admission. An accepted input survives a crash in the queue. No further timer is due.
+- Accepting the timer commits its acknowledgement with the reset entry and any move.
+  A parked session enters `Starting` in that commit. If the limited run is still resident,
+  the runtime starts closing it after the commit and waits for `run.closed` before seeking
+  admission. The accepted input survives a crash during close or in the queue. No further
+  timer is due.
 
 ## Where the guarantee ends
 

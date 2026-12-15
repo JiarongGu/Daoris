@@ -104,8 +104,9 @@ verbs. Only a stopped session accepts resume, and it accepts only that verb.
   each take `Policy.Ending`. An open hand-back bars stop and interrupt. Success bars stop too.
 - **Resume** is refused while a door remains open. Otherwise it prepares the next
   attempt and answers at opening. Refusal leaves the session stopped. Resume adds no input.
-- **Say** follows the input table. **Limit** changes [the order of steps](44-limits.md#what-to-do-at-a-limit).
-  **Context** reads the window even for an ended session.
+- **Say** follows the input table.
+- **Change limit policy** (`Verb.ChangeLimit`, `session.limit@1`) replaces
+  [the order of steps](44-limits.md#what-to-do-at-a-limit).
 
 ### Acts and children
 
@@ -163,8 +164,10 @@ a consumer without a run. Other idle sessions prepare on a message or direct que
 `Window.Assemble` in `Window.cs` reads entries in delivery order. Mid-turn messages join only
 on confirmation. A miss restores the original entry to the queue. A cut or close returns
 outstanding offers in message order. A confirmation or miss without an offer breaks the card.
-`SessionContext.cs` answers `session.context@1` with `session.window@1` showing the entries,
-waiting inputs, estimated and live fill, each opening's cast and sent ranges, and compactions.
+
+**Context** (`session.context@1`) reads the window even for an ended session.
+`SessionContext.cs` returns `session.window@1` showing the entries, waiting inputs,
+estimated and live fill, each opening's cast and sent ranges, and compactions.
 
 `RunPlan.cs` selects the named model or the first on the card. The hard limit is its window
 less `Policy.Reserve` (4,096 tokens). Native entries use reported counts where available and
