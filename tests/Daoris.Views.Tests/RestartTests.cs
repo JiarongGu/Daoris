@@ -19,7 +19,7 @@ public sealed class RestartTests
               "defaults": { "cast": { "provider": "scripted" }, "queues": { "build": true } } }
             """;
         var store = new Rig.Recorded();
-        var views = new ViewService(store.Ending);
+        var views = new ViewService(store);
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(store, settings, null, [driver], watch: views.Watch).WaitAsync(Patience.Token);
         const string folder = "/work/chosen folder";
@@ -47,7 +47,7 @@ public sealed class RestartTests
     public async Task A_runtime_restart_under_an_open_window_cuts_once_and_live_rows_match_a_fresh_replay()
     {
         var store = new Rig.Recorded();
-        var views = new ViewService(store.Ending);
+        var views = new ViewService(store);
         var changes = new ConcurrentQueue<ChangeMsg>();
         var watch = views.Watch with
         {
@@ -99,7 +99,7 @@ public sealed class RestartTests
 
         // A new kernel assigns the watch a different replay boundary. Only the layout rows
         // are measured there. Compare the evidence, versions and order from the record.
-        var replay = new ViewService(store.Ending);
+        var replay = new ViewService(store);
         SnapshotMsg snapshot = null!;
         await using var reopened = await rig.Restart(quit: true, watch: replay.Watch with
         {

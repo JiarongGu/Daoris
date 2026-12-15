@@ -6,42 +6,29 @@ namespace Daoris.Kernel.Tests;
 public sealed class StoreTests
 {
     [Fact]
-    public void A_linked_tail_follows_endings_per_subject_and_only_wakes_for_its_requests()
+    public void A_link_wakes_only_for_its_request_and_tracks_a_late_take_to_release()
     {
         using var store = new SqliteStore(":memory:");
-        var publisher = Attrs.None.With("member", "reader");
-        var selection = new RequestSelection(publisher, "ask@1", "answer@1", "$.group", Tail: 2);
-        var batch = new Changes();
-        batch.Consumers.Add(new(2, null, publisher, default));
-        batch.Messages.Add(new(1, 7, default, new("publish", "work")));
-        batch.Messages.Add(new(2, null, default, new(Kinds.Ask, "work") { Request = true, Re = 1 }));
-        for (int i = 3; i < 9; ++i)
+        var take = new Take(1, 1, "one", 1, 2, true, 1, default, true);
+        store.Commit(new Changes
         {
-            batch.Messages.Add(new(i, 2, default, new("ask@1", "work") { Re = 2, Request = true,
-                Body = i == 4 ? """{"group":"other"}""" : "{}" }));
-            batch.Decisions.Add(new(i, default, "allowed", []));
-            if (i > 3 && i < 8) batch.Closed.Add(i, new(i, null, Kinds.Interrupted, null, null));
-        }
-        store.Commit(batch);
-        var reader = store.History.Follow(selection);
-        var (_, signal) = reader.Read();
-        var (_, other) = store.History.Follow(selection with { Kind = "different@1" }).Read();
+            Messages = { new(2, 1, default, new("ask", "work") { Re = 1, Request = true }) },
+            Taken = { take },
+        });
+        var pending = store.History.Link(2);
+        Assert.Equal(1, pending.Re);
         store.Commit(new Changes { Closed = { [9] = new(9, null, Kinds.Ended, null, null) } });
-        Assert.False(signal.IsCompleted);
-        store.Commit(new Changes { Closed = { [3] = new(3, null, Kinds.Interrupted, null, null) } });
-        Assert.True(signal.IsCompleted);
-        Assert.False(other.IsCompleted);
-        Assert.Equal([3L, 7, 4, 8], reader.Read().Links.Select(l => l.Seq));
-        // A new request can end between reads without ever reaching a taker.
-        var wake = reader.Read().Changed;
-        var later = new Changes();
-        later.Messages.Add(batch.Messages.Last() with { Seq = 10 });
-        later.Decisions.Add(new(10, default, "allowed", []));
-        later.Closed.Add(10, new(10, null, Kinds.Ended, null, null));
-        store.Commit(later);
-        Assert.True(wake.IsCompleted);
-        Assert.Equal([10L, 3, 4, 8], reader.Read().Links.Select(l => l.Seq));
-        Assert.False(other.IsCompleted);
+        Assert.False(pending.Changed!.IsCompleted);
+        store.Commit(new Changes { Closed = { [2] = new(2, null, Kinds.Ended, null, null) } });
+        Assert.True(pending.Changed.IsCompleted);
+        var ended = store.History.Link(2);
+        store.Commit(new Changes
+        {
+            Messages = { new(3, 1, default, new("reply", "work") { Re = 2 }) },
+            Decisions = { new(3, default, "late", []) }, Untaken = { take },
+        });
+        Assert.True(ended.Changed!.IsCompleted);
+        Assert.Equal(ended with { Late = 3, Changed = null }, store.History.Link(2));
     }
 
     [Fact]

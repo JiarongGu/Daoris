@@ -13,7 +13,8 @@ public sealed class SnapshotTests
     [Fact]
     public void Home_names_the_latest_session_only_after_replay_and_supplies_its_own_empty_words()
     {
-        var views = new ViewService(_ => null);
+        using var store = new SqliteStore(":memory:");
+        var views = new ViewService(store);
         views.Watch.CaughtUp(0);
         var empty = views.Open(new("home")).Rows.Single(r => r.Kind == "page");
         Assert.Equal("empty", empty.Detail?.Key);
@@ -50,6 +51,98 @@ public sealed class SnapshotTests
         return batch;
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Admissions_after_a_timer_or_hold_reach_the_watch_even_when_already_ended(bool timer)
+    {
+        using var store = new SqliteStore(":memory:");
+        var clock = new FakeClock();
+        var charter = Services.Charter;
+        if (!timer) charter = charter with { Rules = charter.Rules.Add(new(0, Effect.Ask, new(ConfigurationService.Ask, []))) };
+        await using var kernel = Microkernel.Open(store, clock, charter, FakeClock.Retry, FakeClock.Lease);
+        await using var config = kernel.Attach(kernel.Members[1]);
+        await using var window = kernel.Attach(kernel.Members[3]);
+        var reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock);
+        var question = await Configuration.Tests.GateCard.Question(kernel, config, clock);
+        var due = clock.Now + FakeClock.Lease / 4;
+        var sent = await config.SendAsync(question with { Due = timer ? due : null });
+        Assert.Equal(timer ? Verdict.Scheduled : Verdict.Held, sent.Verdict);
+        if (timer) clock.Now = due;
+        else
+        {
+            var take = await config.ReadAsync().WaitAsync(Patience.Token);
+            await config.Acknowledge(take!.Receipt, new(ConfigurationService.Answer, "work") { Attrs = Attrs.None.With("answer", "once") });
+        }
+        clock.Now = question.Deadline!.Value;
+        await config.SendAdmittedAsync(new("tick", "work"));
+        Assert.Equal(Kinds.TimedOut, store.Ending(sent.Seq)?.Word);
+        var views = new ViewService(store);
+        var run = reader.RunAsync(_ => Assert.Fail(), _ => { }, views.Watch);
+        await views.Ready.WaitAsync(Patience.Token);
+        await reader.CloseAsync(Task.CompletedTask);
+        await run.WaitAsync(Patience.Token);
+        Assert.Equal(sent.Seq, Assert.Single(views.Permissions.Read([]).Receipts).Card.Seq);
+    }
+
+    [Fact]
+    public async Task A_paused_card_decoder_holds_neither_the_record_nor_the_opening_snapshot()
+    {
+        using var store = new SqliteStore(":memory:");
+        var batch = Cards(1);
+        store.Commit(batch);
+        using var resume = new ManualResetEventSlim();
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var views = new ViewService(store, message =>
+        {
+            reading.SetResult();
+            resume.Wait(Patience.Token);
+            return WindowCard.Read(message);
+        });
+        var row = Task.Run(() => views.Watch.Row(new(batch.Messages.Last(), 1, 0, 0, null, false, default, false)));
+        try
+        {
+            await reading.Task.WaitAsync(Patience.Token);
+            await Task.Run(() => store.Commit(new Changes { Messages = { new(4, 7, default, new("work", "next")) } })).WaitAsync(Patience.Token);
+            Assert.Empty(views.Permissions.Read([]).Receipts);
+        }
+        finally { resume.Set(); await row.WaitAsync(Patience.Token); }
+        Assert.Single(views.Permissions.Read([]).Receipts);
+    }
+
+    [Fact]
+    public void Unwatched_publications_do_not_wake_the_permission_reader()
+    {
+        using var store = new SqliteStore(":memory:");
+        var before = new ViewService(store).Permissions.Read([]);
+        Assert.Empty(before.Receipts);
+        var batch = Cards(32);
+        foreach (var (i, message) in batch.Messages.Index().Skip(2).ToArray())
+            batch.Messages[i] = message with { From = 7 };
+        store.Commit(batch);
+        Assert.False(before.Changed.IsCompleted);
+    }
+
+    [Fact]
+    public void Only_delivered_rows_occupy_a_tail_and_one_new_resolution_leaves_other_sessions_intact()
+    {
+        using var store = new SqliteStore(":memory:");
+        var batch = Cards(12);
+        var other = batch.Messages[2];
+        batch.Messages[2] = other with { Message = other.Message with { Body = other.Message.Body.Replace("\"s\"", "\"other\"") } };
+        batch.Closed.Remove(4);
+        store.Commit(batch);
+        var views = new ViewService(store);
+        foreach (var message in batch.Messages.Where(m => views.Watch.Kinds.Contains(m.Message.Kind)).SkipLast(1))
+            views.Watch.Row(new(message, message.Seq, 0, 0, null, false, default, false));
+        var first = views.Permissions.Read([]).Receipts;
+        Assert.Equal([13L, 12, 11, 10, 9, 8, 7, 6, 3], first.Select(r => r.Card.Seq));
+        store.Commit(new Changes { Closed = { [4] = new(4, null, Kinds.Ended, null, null) } });
+        var next = views.Permissions.Read([]).Receipts;
+        Assert.Equal([4L, 13, 12, 11, 10, 9, 8, 7, 3], next.Select(r => r.Card.Seq));
+        Assert.Same(first.Last(), next.Last());
+    }
+
     [Fact]
     public void The_card_only_names_answers_in_the_ask()
     {
@@ -57,30 +150,33 @@ public sealed class SnapshotTests
         var batch = Cards(1);
         batch.Closed.Clear();
         store.Commit(batch);
-        var book = new PermissionReceipts(store.History);
-        book.Read();
-        var choices = Assert.Single(book.Live([new(batch.Messages.Last(), 2, new TaskCompletionSource().Task)])).Choices;
+        var book = new ViewService(store).Permissions;
+        var choices = Assert.Single(book.Read([new(batch.Messages.Last(), 2, new TaskCompletionSource().Task)]).Cards).Choices;
         Assert.Equal(["refuse", "always"], choices.Select(c => c.Key));
         Assert.Equal("machine", choices.Last().Args!["scope"]);
     }
 
     [Fact]
-    public void A_receipt_waits_for_the_gate_and_a_late_acknowledgement_cannot_replace_the_reduction()
+    public async Task A_receipt_waits_for_the_gate_and_a_late_acknowledgement_cannot_replace_the_reduction()
     {
         using var store = new SqliteStore(":memory:");
-        var book = new PermissionReceipts(store.History);
-        Assert.Empty(book.Read());
+        var views = new ViewService(store);
+        var book = views.Permissions;
+        var opening = book.Read([]);
+        Assert.Empty(opening.Receipts);
         var first = Cards(2);
         var requested = new Stored(5, 3, default, new(ConfigurationService.Answer, "window")
             { Re = 4, Attrs = Attrs.None.With("answer", "always").With("scope", "machine") });
         first.Messages.Add(requested);
         first.Closed[4] = new(4, requested, null, null, null);
         store.Commit(first);
-        Assert.True(book.Changed.IsCompleted);
-        var pending = book.Read().First();
+        foreach (var row in first.Messages.Where(m => views.Watch.Kinds.Contains(m.Message.Kind)))
+            views.Watch.Row(new(row, row.Seq, 0, 0, null, false, default, false));
+        await opening.Changed.WaitAsync(Patience.Token);
+        var pending = book.Read([]).Receipts.First();
         Assert.Equal("views.pending", pending.Outcome.Key);
-        Assert.Equal(pending, book.Read().First());
-        var changed = book.Changed;
+        var (_, receipts, changed) = book.Read([]);
+        Assert.Same(pending, receipts.First());
         var second = new Changes();
         var final = new Stored(6, 2, default, new(ConfigurationService.Answer, "work")
             { Re = 2, Text = "edited", Attrs = Attrs.None.With("answer", "once") });
@@ -89,16 +185,17 @@ public sealed class SnapshotTests
         second.Messages.Add(requested with { Seq = 7 });
         second.Decisions.Add(new(7, default, "late", []));
         store.Commit(second);
-        Assert.True(changed.IsCompleted);
-        var receipt = book.Read().First();
+        await changed.WaitAsync(Patience.Token);
+        var receipt = book.Read([]).Receipts.First();
         Assert.Equal(("once", "edited", 7L, "held"), (receipt.Outcome.Key, receipt.Text, receipt.Late, receipt.Card.Input));
-        Assert.Equal(Kinds.Interrupted, book.Read().Last().Word);
+        Assert.Equal(Kinds.Interrupted, book.Read([]).Receipts.Last().Word);
     }
 
     [Fact]
     public void Only_protocol_reasons_get_catalogue_words()
     {
-        var views = new ViewService(_ => null);
+        using var store = new SqliteStore(":memory:");
+        var views = new ViewService(store);
         views.Watch.CaughtUp(0);
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "work", "build", null),
@@ -121,7 +218,8 @@ public sealed class SnapshotTests
     [Fact]
     public void The_session_row_offers_exactly_the_verbs_the_machine_accepts_after_each_fact()
     {
-        var views = new ViewService(_ => null);
+        using var store = new SqliteStore(":memory:");
+        var views = new ViewService(store);
         views.Watch.CaughtUp(0);
         var act = new ActId(1, 1, "return");
         (string Name, Verb Verb)[] presses = [
@@ -172,7 +270,7 @@ public sealed class SnapshotTests
         await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var runtime = kernel.Attach(kernel.Members[2]);
         await using var window = kernel.Attach(kernel.Members[3]);
-        var views = new ViewService(store.Ending);
+        var views = new ViewService(store);
         var reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(Patience.Token);
         var act = new ActId(1, 1, "same");
         var ask = new Cast("provider", "requested", "low");

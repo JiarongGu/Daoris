@@ -249,13 +249,15 @@ Configuration refuses role queues matching it. The window can take every card im
 Giving back a lookalike after taking it would let a crash interrupt someone else's question.
 The configuration card names the session from the level asked, since the act can have
 a different subject. Keep pending cards and the latest eight resolutions per session.
-The store builds each selection's index once in ending order. Each selection has its own signal. New admissions
-wake it even if the card closes before the window takes it. Outstanding endings
-and late answers on visible links wake it too. Reads refresh the affected ids and
-return the pending and recent links. Closing drains these reads
+Views folds `config.ask@1` alongside session facts on its one watch. Even a card that closed
+before the first take appears there. During recovery a live take can reach Views first.
+Both paths use the same projection, decoding outside the store lock. A request link wakes
+the reader for that card or its gate ending, including a losing take's late answer.
+Views keeps the receipts in ending order and updates only the affected session's tail.
+Closing drains these reads
 under the same lock as opening a place. Receipts travel with the
-live cards in `STATUS`. Replay supplies no buttons for a receipt. The ending order
-changes the record shape. Purge earlier stores before use. Older builds over a purged
+live cards in `STATUS`. Replay supplies no buttons for a receipt. The watch's kinds and
+the charter's publication rules changed. Purge earlier stores before use. Older builds over a purged
 store are unsupported.
 
 ## What appears where

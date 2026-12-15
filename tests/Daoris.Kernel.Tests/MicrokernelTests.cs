@@ -607,10 +607,10 @@ public sealed class MicrokernelTests : IDisposable
         using var db = new SqliteConnection($"Data Source={path};Pooling=False");
         await db.OpenAsync();
         using var stamp = db.CreateCommand();
-        stamp.CommandText = "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES('version','1')";
+        stamp.CommandText = "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES('version','2')";
         stamp.ExecuteNonQuery();
         db.Close();
-        Assert.Throws<EarlierBuildException>(() => new SqliteStore(path));
+        Assert.Throws<EarlierBuildException>(() => { using var unexpected = new SqliteStore(path); });
         db.Open();
         stamp.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name!='meta'";
         Assert.Null(stamp.ExecuteScalar());

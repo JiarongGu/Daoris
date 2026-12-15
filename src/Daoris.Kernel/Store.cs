@@ -81,7 +81,7 @@ public interface IStore : IDisposable
     /// <summary>Whether a failed write may succeed if the caller repeats it after backoff.</summary>
     bool IsTransient(Exception failure);
     Loaded Load();
-    /// <summary>Admitted broadcasts in (after, through] in read order, excluding ended requests.</summary>
+    /// <summary>Admitted broadcasts in (after, through] in read order, including ended requests.</summary>
     IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through);
     /// <summary>Writes the whole batch, or throws and writes nothing.</summary>
     void Commit(Changes changes);
@@ -101,7 +101,7 @@ public sealed partial class SqliteStore : IStore
     public bool IsTransient(Exception failure) => failure is IOException or TimeoutException
         or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
 
-    const int Version = 2;
+    const int Version = 3;
     readonly SqliteConnection db;
     readonly Lock use = new();
     public IRequestHistory History { get; }
@@ -165,6 +165,7 @@ public sealed partial class SqliteStore : IStore
           CHECK ((reply IS NULL) <> (word IS NULL)));
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
           taker INTEGER NOT NULL, until INTEGER NOT NULL, started INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS takes_seq ON takes(seq);
         CREATE TABLE IF NOT EXISTS given_back (grp TEXT NOT NULL, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempts INTEGER NOT NULL, retry INTEGER,
           PRIMARY KEY (grp, pos));
         """;
@@ -197,7 +198,7 @@ public sealed partial class SqliteStore : IStore
                 r => new Take(r.GetInt64(0), r.GetInt64(1), S(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetBoolean(5),
                     r.GetInt32(6), Time(r.GetInt64(7)), r.GetBoolean(8)));
             var rows = Rows("SELECT grp, pos, seq, attempts, retry FROM given_back", r => (r.GetString(0), r.GetInt64(1), new Row(r.GetInt64(2), (int)r.GetInt64(3), T(r, 4))));
-            var admitted = Scalar("SELECT MIN(cursor) FROM groups WHERE watches=0") is long lowest ? Broadcasts(lowest, lastPos) : [];
+            var admitted = Scalar("SELECT MIN(cursor) FROM groups WHERE watches=0") is long lowest ? Broadcasts(lowest, lastPos, taking: true) : [];
             // what waits: a message an open ask holds, and a timer whose last decision scheduled it, with what that decision approved
             const string holds = "SELECT holds FROM requests WHERE holds IS NOT NULL";
             var waiting = Rows($"SELECT {Prefixed}, d.approved, m.key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM endings WHERE seq=m.seq) "
@@ -208,11 +209,13 @@ public sealed partial class SqliteStore : IStore
         }
     }
 
-    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
+    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through) => Broadcasts(after, through, taking: false);
+
+    List<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through, bool taking)
     {
         lock (use) return Rows("SELECT d.pos, m.seq, m.kind FROM decisions d JOIN messages m ON m.seq = d.seq "
             + "WHERE d.pos > $after AND d.pos <= $through AND m.about IS NULL "
-            + "AND (m.request = 0 OR m.seq IN (SELECT seq FROM requests)) ORDER BY d.pos",
+            + (taking ? "AND (m.request = 0 OR m.seq IN (SELECT seq FROM requests)) " : "") + "ORDER BY d.pos",
             r => (r.GetInt64(0), r.GetInt64(1), r.GetString(2)), ("$after", after), ("$through", through));
     }
 
@@ -264,7 +267,8 @@ public sealed partial class SqliteStore : IStore
                 else Exec(tx, "INSERT OR REPLACE INTO given_back(grp, pos, seq, attempts, retry) VALUES ($grp,$pos,$seq,$attempts,$retry)",
                     ("$grp", group), ("$pos", pos), ("$seq", row.Seq), ("$attempts", row.Attempts), ("$retry", Ms(row.NextAt)));
             tx.Commit();
-            foreach (var reader in histories.Values) reader.Committed(c);
+            foreach (var seq in c.Closed.Keys) Wake(seq);
+            foreach (var take in c.Untaken) if (take.Request) Wake(take.Seq);
         }
     }
 

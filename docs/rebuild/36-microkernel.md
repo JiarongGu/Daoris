@@ -98,7 +98,11 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   and what it gave back (`given_back`). A watch holds rows only while it has members. The first join or a reset
   of an active `fromStart` watch holds reads of that watch until the loop commits the batch and rebuilds the rows past
   the cursor. Each turn loads at most one batch of positions, leaving room for renewals and reads of takes alone.
-  Broadcasts during the rebuild join the same reading at later positions. Unread rows about a consumer stay in memory.
+  Broadcasts during the rebuild join the same reading at later positions. A watch keeps each admission even
+  when its request ends before the read. Only taking groups skip ended work. Unread rows about a consumer stay in memory.
+  [Request history](../../src/Daoris.Kernel/RequestHistory.cs) looks up one sequence at a time. It supplies the
+  predecessor, ending order, latest late answer, ending, admission and direct start. The link and its wake
+  are read together. The reader chooses what to follow and decodes bodies outside the store lock.
   A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
   once the batch commits. Cancelling the wait before the take returns no message. A racing committed

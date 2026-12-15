@@ -12,6 +12,23 @@ public sealed class GroupTests
     static Message FromStart() => Verb(Kinds.GroupCreate, new { name = "history", kinds = new[] { "work.*" }, watches = true, fromStart = true });
 
     [Fact]
+    public void An_ending_removes_work_but_preserves_the_admission_for_live_and_replayed_watches()
+    {
+        var b = new Bench();
+        b.Group("workers", ["work.*"]);
+        var observer = b.Start();
+        b.Send(b.Tester, FromStart());
+        b.Join("history", observer);
+        var sent = b.Send(b.Tester, Request(Broadcast("work.task@1"), b.Now.AddSeconds(1)));
+        b.Pass(TimeSpan.FromSeconds(2));
+        Assert.Empty(b.Waiting("workers"));
+        Assert.Equal(sent.Seq, b.Read(observer)?.Seq);
+        b.Send(b.Tester, FromStart());
+        Assert.Equal(sent.Seq, b.Read(observer)?.Seq);
+        b.WithRecord(store => Assert.DoesNotContain(store.Load().Admitted, r => r.Seq == sent.Seq));
+    }
+
+    [Fact]
     public void A_direct_notice_has_no_take_writes_and_leaves_nothing_to_resume()
     {
         var b = new Bench();

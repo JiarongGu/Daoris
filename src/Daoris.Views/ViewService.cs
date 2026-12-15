@@ -19,12 +19,14 @@ public sealed class ViewService
     long position, painted, seq;
     DateTimeOffset at;
 
-    public ViewService(Func<long, Answer?> ending)
+    public ViewService(IStore store, Func<Message, WindowCard>? decodeCard = null)
     {
-        this.ending = ending;
-        Watch = new(SessionFact.Watched, Apply, CaughtUp);
+        ending = store.Ending;
+        Permissions = new(store.History, decodeCard ?? WindowCard.Read);
+        Watch = new(SessionFact.Watched.Append(ConfigurationService.Ask), Apply, CaughtUp);
     }
 
+    public PermissionReceipts Permissions { get; }
     public WindowWatch Watch { get; }
     public Task<long> Ready => ready.Task;
 
@@ -42,6 +44,12 @@ public sealed class ViewService
         lock (gate)
         {
             if (read.Pos <= position) return;
+            if (read.Message.Message.Kind == ConfigurationService.Ask)
+            {
+                Permissions.Admit(read.Message);
+                position = read.Pos;
+                return;
+            }
             var fact = SessionFact.Read(read.Message.Message);
             var after = table.Fold(fact, read.Message.Seq);
             void Update(string id)

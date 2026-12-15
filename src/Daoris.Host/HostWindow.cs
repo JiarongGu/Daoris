@@ -36,8 +36,6 @@ public sealed class HostWindow
     readonly WindowAsks asks;
     readonly FolderPicker picker;
     readonly ViewService views;
-    readonly IRequestHistory history;
-    PermissionReceipts? receipts;
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
@@ -54,8 +52,7 @@ public sealed class HostWindow
         this.picker = picker;
         this.window = window;
         this.asks = asks;
-        views = new(store.Ending);
-        history = store.History;
+        views = new(store);
         this.place = place;
         this.clock = clock;
         this.lease = lease;
@@ -76,18 +73,13 @@ public sealed class HostWindow
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
 
-    /// <summary>The history read arms its signal under the record lock. A queued paint
-    /// can outlive its stream, so enter the same gate as Open and the close drain.</summary>
+    /// <summary>A queued paint can outlive its stream, so enter the same gate as Open and the close drain.</summary>
     public (Permission[] Cards, PermissionReceipt[] Receipts, Task Changed) Permissions(IEnumerable<WindowAsk> held)
     {
         lock (gate)
         {
             Closing.ThrowIfCancellationRequested();
-            // The first reader opens the history index. Start taking cards
-            // and let the runtime claim its receipts before doing that work.
-            receipts ??= new(history);
-            var resolved = receipts.Read();
-            return (receipts.Live(held), resolved, receipts.Changed);
+            return views.Permissions.Read(held);
         }
     }
 

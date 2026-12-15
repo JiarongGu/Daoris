@@ -70,7 +70,7 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
     ([note 43](43-once.md#when-work-starts), D29). The group then returns lost takes until their start commits.
   - Only a watching group may set `fromStart`. It has one member. Each declaration by that member resets the
     in-memory cursor to the start. The watch reads the admitted broadcasts of its kinds in read-position order,
-    skips ended requests as usual and follows new broadcasts. Joining leaves the cursor alone.
+    including requests that have since ended, and follows new broadcasts. Joining leaves the cursor alone.
   - `DeclareAndJoinAsync(group, kinds, fromStart: true)` returns the record's last read position at the reset,
     before the join. The reader calls `ReadThroughAsync(group, end)` until it returns null. Each call reads
     only that watch, up to and including `end`. The last position may belong to another kind, so even an empty
@@ -169,7 +169,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **The taker learns it by its token.** When a taken request ends without its taker's answer (withdrawn, its maker
   ended, or another taker's ending came first), its take's token fires, so an act nobody waits for can stop. The kernel
   records `kernel.ended` about the live taker. No read takes that notice and no call ends with it.
-  A hold awaiting resume ends with the request. A request that ends untaken is skipped by every group.
+  A hold awaiting resume ends with the request. A request that ends untaken is skipped by every taking group.
+  A watch still sees its admission, including one recorded when a timer fired or a hold was released.
 - **A call** waits for the request's answer or the kernel's word (refused, timed out, ended, interrupted).
   Another permitted call with its key waits on the same request or returns its recorded ending, even from another
   consumer after a restart. Ordinary messages with the same `about` and `re` never answer the call.
@@ -299,7 +300,9 @@ for the patrolling agents to come.
   reads it is woken once. A message is one row, however many groups read it.
 - **A take** writes the take and any group cursor. Direct non-requests are taken and acknowledged in memory.
   Each ending has a record-wide id in commit order. This also orders requests that ended
-  without an answer message. The first take of a request records `started` if work
+  without an answer message. A request link can wake its readers when the request ends or a take
+  is released. An ended request with no takes left can receive no further late answer.
+  The first take of a request records `started` if work
   starts at take, otherwise `taken`. A group that starts at take also records `started` when it joins
   only unstarted takes. A separate start updates its receipt's row and records `started` for a request.
   At open, a held direct request carries its latest `started` decision's position. Giving

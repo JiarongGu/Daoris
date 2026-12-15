@@ -1,99 +1,129 @@
 using Daoris.Configuration;
 using Daoris.Kernel;
+using Order = (long End, long Seq);
 
 namespace Daoris.Views;
 
-/// <summary>Configuration's question, the gate ask and the held message are
-/// three different sequences. Only a live take has a spendable version.</summary>
-public sealed class PermissionReceipts(IRequestHistory history)
+/// <summary>Admission comes from the window watch. Only open requests and
+/// outstanding takes can change without another admission.</summary>
+public sealed class PermissionReceipts(IRequestHistory history, Func<Message, WindowCard> decode)
 {
-    readonly IRequestReader reader = history.Follow(new(Attrs.None.With(Services.Attr, Services.Config),
-        ConfigurationService.Ask, ConfigurationService.Answer, "$.session", 8));
+    sealed record Pending(Permission Card, Order? Position, Task Changed);
+    readonly Lock gate = new();
+    readonly Dictionary<long, Pending> waiting = [];
+    readonly Dictionary<string, SortedSet<Order>> tails = [];
+    readonly SortedDictionary<Order, PermissionReceipt> receipts = new(Comparer<Order>.Create((a, b) => b.CompareTo(a)));
+    TaskCompletionSource admitted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    Task? changed;
 
     static Words Always(string scope) => new("always", new Dictionary<string, string> { ["scope"] = scope });
 
-    Permission Describe(RequestLink link)
+    internal void Admit(Stored row)
     {
-        var message = history.Get(link.Seq)!.Message;
-        var asked = WindowCard.Read(message);
-        var held = history.Get(history.Get(link.Ask)!.Message.Re!.Value)!;
-        return new Permission(
-            Seq: link.Seq,
-            Version: 0,
-            Kind: asked.Kind,
-            Subject: asked.Subject,
-            Doors: asked.Doors,
-            Choices: link.End is null ? [.. asked.Offered().Select(o => o.Scope is null ? new Words(o.Answer) : Always(o.Scope))] : [],
-            Deadline: message.Deadline,
-            Session: asked.Session ?? held.Message.Subject,
-            Gate: link.Ask,
-            Held: held.Seq,
-            Input: held.Message.Body);
-    }
-
-    sealed record Item(RequestLink Link, Permission Card, PermissionReceipt? Receipt);
-    Dictionary<long, Item> cards = [];
-    public Task Changed { get; private set; } = Task.CompletedTask;
-
-    public Permission[] Live(IEnumerable<WindowAsk> held)
-    {
-        var live = new List<Permission>();
-        foreach (var take in held)
+        var asked = decode(row.Message);
+        lock (gate)
         {
-            // Only a take of this open request supplies a spendable version.
-            if (take.Closed.IsCompleted || !cards.TryGetValue(take.Message.Seq, out var item)) continue;
-            if (item.Receipt is not null) continue;
-            live.Add(item.Card with { Version = take.Version });
+            // A live take can precede this watch row during recovery.
+            if (waiting.ContainsKey(row.Seq)) return;
+            Include(row, asked);
+            admitted.TrySetResult();
         }
-        return [.. live.OrderBy(card => card.Deadline)];
     }
 
-    public PermissionReceipt[] Read()
+    void Include(Stored row, WindowCard asked)
     {
-        var (links, changed) = reader.Read();
-        cards = Project(links);
-        Changed = changed;
-        return [.. links.Select(link => cards[link.Seq].Receipt).OfType<PermissionReceipt>()];
+        var ask = row.Message.Re!.Value;
+        var held = history.Get(history.Get(ask)!.Message.Re!.Value)!;
+        Refresh(new(row.Seq, 0, asked.Kind, asked.Subject, asked.Doors,
+            [.. asked.Offered().Select(o => o.Scope is null ? new Words(o.Answer) : Always(o.Scope))],
+            row.Message.Deadline, asked.Session ?? held.Message.Subject, ask, held.Seq, held.Message.Body));
     }
 
-    Dictionary<long, Item> Project(IReadOnlyList<RequestLink> links)
+    public (Permission[] Cards, PermissionReceipt[] Receipts, Task Changed) Read(IEnumerable<WindowAsk> held)
     {
-        var next = new Dictionary<long, Item>();
-        foreach (var link in links)
+        lock (gate)
         {
-            // Unchanged links keep the same evidence, including an Always
-            // scope's argument dictionary while the gate is pending.
-            if (!cards.TryGetValue(link.Seq, out var item) || item.Link != link)
+            foreach (var item in waiting.Values.Where(w => w.Changed.IsCompleted).ToArray())
             {
-                // The input and offered choices are immutable. An ending
-                // only removes the buttons, and a late answer only adds evidence.
-                var card = item?.Card ?? Describe(link);
-                if (link.End is not null && card.Choices.Count > 0) card = card with { Choices = [] };
-                item = new(link, card, link.End is null ? null : Resolve(link, card));
+                waiting.Remove(item.Card.Seq);
+                if (item.Position is { } was) receipts.Remove(was);
+                Refresh(item.Card);
+                admitted.TrySetResult();
             }
-            next.Add(link.Seq, item);
+            List<Permission> live = [];
+            foreach (var take in held)
+            {
+                if (take.Closed.IsCompleted) continue;
+                var row = take.Message;
+                if (!waiting.ContainsKey(row.Seq))
+                {
+                    Include(row, decode(row.Message));
+                    admitted.TrySetResult();
+                }
+                if (waiting.GetValueOrDefault(row.Seq) is { Position: null } open)
+                    live.Add(open.Card with { Version = take.Version });
+            }
+
+            if (admitted.Task.IsCompleted)
+            {
+                admitted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                changed = null;
+            }
+            changed ??= waiting.Count == 0 ? admitted.Task : Task.WhenAny(waiting.Values.Select(w => w.Changed).Append(admitted.Task));
+            return ([.. live.OrderBy(card => card.Deadline)], [.. receipts.Values], changed);
         }
-        return next;
     }
 
-    PermissionReceipt Resolve(RequestLink link, Permission card)
+    void Refresh(Permission card)
     {
-        var response = history.Ending(link.Seq)!;
-        // An interrupted or withdrawn card has its own final word. The
-        // gate can remain open for a replacement with another answer.
+        var link = history.Link(card.Seq);
+        if (link.End is not long end)
+        {
+            waiting[card.Seq] = new(card, null, link.Changed!);
+            return;
+        }
+
+        card = card with { Choices = [] };
+        var response = history.Ending(card.Seq)!;
+        // A withdrawal or interruption belongs to this card even if a
+        // replacement goes on to answer the same gate ask.
+        var ask = response.Reply is null ? null : history.Link(link.Re!.Value);
+        Order position = (ask?.End ?? end, card.Seq);
+        if (ask is not { End: null })
+        {
+            if (!tails.TryGetValue(card.Session!, out var tail)) tails[card.Session!] = tail = [];
+            if (tail.Add(position) && tail.Count > 8)
+            {
+                var oldest = tail.Min;
+                tail.Remove(oldest);
+                receipts.Remove(oldest);
+                waiting.Remove(oldest.Seq);
+                if (oldest == position) return;
+            }
+        }
+
+        var late = ask?.Late is long seq && seq > (link.Late ?? 0) ? seq : link.Late;
+        receipts[position] = Resolve(card, response, ask, late);
+        var next = link.Changed is { } first && ask?.Changed is { } second
+            ? Task.WhenAny(first, second) : link.Changed ?? ask?.Changed;
+        if (next is not null) waiting[card.Seq] = new(card, position, next);
+    }
+
+    PermissionReceipt Resolve(Permission card, Answer response, RequestLink? ask, long? late)
+    {
         if (response.Reply is null)
-            return new(card, new("views.ended"), response.Reason, link.Late, null, response.Word);
+            return new(card, new("views.ended"), response.Reason, late, null, response.Word);
 
         var choice = Choice(response.Reply);
-        if (link.Resolution is null)
-            return new(card, new("views.pending"), null, link.Late, choice, null);
+        if (ask!.End is null)
+            return new(card, new("views.pending"), null, late, choice, null);
 
-        var ending = history.Ending(link.Ask)!;
+        var ending = history.Ending(card.Gate!.Value)!;
         var reply = ending.Reply;
         var outcome = Choice(reply) ?? new("views.ended");
         if (choice is { Key: "always" } && reply?.Message.Text is null && outcome.Key == "once")
             outcome = choice;
-        return new(card, outcome, reply?.Message.Text, link.Late, choice, ending.Word);
+        return new(card, outcome, reply?.Message.Text, late, choice, ending.Word);
     }
 
     static Words? Choice(Stored? response)

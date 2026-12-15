@@ -702,7 +702,7 @@ public static partial class Core
         s.Beside = s.Beside.Remove(seq);
     }
 
-    /// <summary>A request ends, owed no more where it waits: its rows go from every reading. Each take of it but the one whose answer ended it ends without its
+    /// <summary>A request ends, owed no more where it waits. Only watches keep its admission. Each take of it but the one whose answer ended it ends without its
     /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save the takes going with it (<see cref="Abandon"/>); the
     /// notice is its take's, read by no read and never ending a call, so a taker that also calls on the request has its call end by the answer or its own word
     /// as maker. A take lasts, and holds its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
@@ -711,7 +711,8 @@ public static partial class Core
     {
         if (!s.Requests.TryGetValue(seq, out var r)) return;
         s.Requests = s.Requests.Remove(seq);
-        foreach (var at in r.About is { } about ? new[] { new Reading(null, about) } : [.. s.Groups.Keys.Select(g => new Reading(g))]) Clear(s, x, at, r.Pos);
+        if (r.About is { } about) Clear(s, x, new(null, about), r.Pos);
+        else foreach (var group in s.Groups.Values) if (!group.Watches) Clear(s, x, new(group.Name), r.Pos);
         foreach (var take in s.Takes.Values.Where(t => t.Seq == seq && t.Receipt != answered).OrderBy(t => t.Receipt).ToList())
         {
             x.Fired.Add(take.Receipt);
