@@ -14,7 +14,7 @@ public abstract class Rows
         .ToDictionary(path => Path.GetFileNameWithoutExtension(path), path => JsonElement.Parse(File.ReadAllText(path)));
 
     // Only the kept schemas. All references are local. Ignore $schema, title, description, default and numeric format hints.
-    static void Check(string name, JsonElement data)
+    protected static void Check(string name, JsonElement data)
     {
         var root = Schemas[name];
         Assert.True(Matches(root, data), $"Invalid {name} row {data}");
@@ -93,9 +93,9 @@ public abstract class Rows
         return reply;
     }
 
-    protected static Reading Reply(Reading request, object result)
+    protected static string ReplyLine(JsonElement request, object result)
     {
-        var method = JsonElement.Parse(request.Lines.Last()).GetProperty("method").GetString();
+        var method = request.Name("method");
         Check(method switch
         {
             "initialize" => "InitializeResponse",
@@ -106,8 +106,11 @@ public abstract class Rows
             "turn/start" => "TurnStartResponse",
             _ => throw new InvalidOperationException(method)
         }, JsonSerializer.SerializeToElement(result));
-        return RawReply(request, result);
+        return JsonSerializer.Serialize(new { id = request.GetProperty("id"), result });
     }
+
+    protected static Reading Reply(Reading request, object result) =>
+        Codec.Read(request.State, ReplyLine(JsonElement.Parse(request.Lines.Last()), result));
 
     protected static Reading RawReply(Reading request, object result) => Codec.Read(request.State,
         JsonSerializer.Serialize(new { id = JsonElement.Parse(request.Lines.Last()).GetProperty("id"), result }));

@@ -10,6 +10,10 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Schema\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\src\Daoris.Claude.Capture\Machine.cs" Link="Machine.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
+    <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,131 @@
+using System.Runtime.ExceptionServices;
+using System.Text;
+using System.Text.Json;
+using Daoris.Hal;
+using Daoris.Hal.Protocol;
+using Daoris.Runtime;
+using Daoris.Testing;
+using Xunit;
+
+namespace Daoris.Driver.Codex.Tests;
+
+// The provider side of the pipes. The same program runs on the driver's machine and behind the Hal service.
+sealed class Server : Rows
+{
+    public static IDriver Driver(TimeProvider clock) => new CodexDriver([new("requested", 200_000)], clock);
+    public readonly MemoryFiles Files = new();
+    public readonly FakeProcesses Processes;
+    public readonly Claude.Machine Machine;
+    public readonly TaskCompletionSource Launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public int Launches;
+    public string[] Doors = [];
+    public readonly List<ActId> Effects = [];
+    public Func<Server, Task>? Turns;
+    public bool Silent, RejectHome;
+    public int? Exit;
+    public string TurnId = turnId;
+    ExceptionDispatchInfo? failure;
+    StreamReader input = null!;
+    ProgramIo io = null!;
+    CancellationToken ct;
+
+    public Server()
+    {
+        Processes = new(Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "required" } };
+        Processes.Register("codex", Play);
+        Machine = new StandIn(Files, Processes);
+    }
+
+    sealed class StandIn(MemoryFiles files, FakeProcesses processes) : Claude.Machine(files, processes)
+    {
+        public override async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
+            IReadOnlyDictionary<string, string> env, CancellationToken ct)
+        {
+            await files.CreateFolderAsync(FilePath.Parse(folder));
+            return await base.StartAsync(program, args, folder, env, ct);
+        }
+    }
+
+    public void Verify() => failure?.Throw();
+
+    public async Task<int> Play(ProgramIo program, CancellationToken killed)
+    {
+        using var bound = CancellationTokenSource.CreateLinkedTokenSource(killed, Patience.Token);
+        ct = bound.Token;
+        io = program;
+        io.TakeStopSignal(() => { }); // Observe EOF on stdin even when stop arrives first.
+        Interlocked.Increment(ref Launches);
+        Launched.TrySetResult();
+        using var reader = input = new StreamReader(io.Input, leaveOpen: true);
+        try
+        {
+            var init = await Request("initialize");
+            if (!Silent)
+            {
+                await Send(ReplyLine(init, new { codexHome = RejectHome ? "/other" : "/cast", platformFamily = "windows",
+                    platformOs = "windows", userAgent = "codex" }));
+                if (!RejectHome) await Handshake();
+            }
+            if (Exit is { } code) return code;
+            Assert.Null(await input.ReadLineAsync(ct));
+            return 0;
+        }
+        catch (Exception error)
+        {
+            failure = ExceptionDispatchInfo.Capture(error);
+            return 1;
+        }
+    }
+
+    async Task Handshake()
+    {
+        Assert.Equal("initialized", (await Read()).Name("method"));
+        var config = await Request("config/read");
+        await Send(ReplyLine(config, new { config = new { windows = new { sandbox = "elevated" } }, origins = new { },
+            layers = new[] { Layer(new { type = "system", file = "/system/config.toml" }) } }));
+        if (await input.ReadLineAsync(ct) is not { } line) return; // A rules refusal closes stdin here.
+        var start = JsonElement.Parse(line);
+        Assert.Equal("thread/start", start.Name("method"));
+        Doors = [.. start.Field("params").GetProperty("dynamicTools").EnumerateArray().Select(t => t.Name("name"))];
+        var cwd = io.WorkingFolder.Text;
+        await Send(ReplyLine(start, ThreadResult("user", null, "readOnly", cwd, cwd, null, [])));
+        await Send(ReplyLine(await Request("mcpServerStatus/list"), new { data = Array.Empty<object>() }));
+        await Send(ReplyLine(await Request("account/rateLimits/read"), new { rateLimits = new { } }));
+        if (Turns != null) await Turns(this);
+    }
+
+    public async Task<JsonElement> Read() => JsonElement.Parse(Assert.IsType<string>(await input.ReadLineAsync(ct)));
+
+    public async Task<JsonElement> Request(string method)
+    {
+        var request = await Read();
+        Assert.Equal(method, request.Name("method"));
+        Check("ClientRequest", request);
+        return request;
+    }
+
+    public Task Send(string line) => io.Output.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct).AsTask();
+
+    public async Task BeginTurn(string text = "go", Task? beforeReply = null)
+    {
+        var request = await Request("turn/start");
+        var p = request.Field("params");
+        Assert.Equal((threadId, text), (p.Name("threadId"), p.Field("input")[0].Text("text")));
+        if (beforeReply != null) await beforeReply.WaitAsync(ct);
+        await Send(ReplyLine(request, new { turn = WireTurn("inProgress", id: TurnId) }));
+        await Complete(new { type = "userMessage", id = "user", clientId = p.Name("clientUserMessageId"), content = Array.Empty<object>() });
+    }
+
+    public Task Complete(object item) =>
+        Send(Event("ItemCompletedNotification", new { threadId, turnId = TurnId, item, completedAtMs = 2 }));
+
+    public async Task<JsonElement> Interrupt()
+    {
+        var stop = await Request("turn/interrupt");
+        Assert.Equal((threadId, TurnId), (stop.Field("params").Name("threadId"), stop.Field("params").Name("turnId")));
+        return stop.GetProperty("id");
+    }
+
+    public Task Finish(string status = "completed") =>
+        Send(Event("TurnCompletedNotification", new { threadId, turn = WireTurn(status, id: TurnId) }));
+}
