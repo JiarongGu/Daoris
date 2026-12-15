@@ -450,98 +450,7 @@ public sealed partial class RuntimeService
         }
     }
 
-    async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening)
-    {
-        Life.Attempt? attempt = null;
-        if (!opening.IsCancellationRequested && living.TryGetValue(parent.Session, out var owner))
-        {
-            var lookup = owner.AttemptAsync();
-            while (!opening.IsCancellationRequested)
-                try
-                {
-                    attempt = await lookup.WaitAsync(leases.Runtime, clock, opening).ConfigureAwait(false);
-                    break;
-                }
-                catch (TimeoutException) { }
-                catch (OperationCanceledException) when (opening.IsCancellationRequested) { break; }
-        }
-        if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
-        var session = Table()[id];
-        var given = attempt.Given;
-        if (LimitState.Selected(session) is { } selected)
-        {
-            var (choice, error) = await ExplainAsync(session, selected.Cast, session.Limits.Moving?.Except, opening,
-                automatic: selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
-            if (choice is null) return (null, null, error);
-            given = given with { Cast = choice.Cast, Env = choice.Env, Pinned = choice.Pinned, Refusal = choice.Refusal };
-        }
-        else given = await given.ForRunAsync(asked, ExplainCast(session, opening)).ConfigureAwait(false);
-        if (given.Refusal is { } why) return (null, null, why);
-        var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
-        var answer = await attempt.Agent.CallAsync(open, cancel: opening).ConfigureAwait(false);
-        if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
-        return (given with { Consumer = consumer, Queues = given.Queues.Clear() }, opening.IsCancellationRequested ? null : attach(consumer), null);
-    }
-
     Input.Offer Offer(Life life, Read read) => life.Offer(read, Renewing(life.Agent!, read, read.Group is null ? leases.Direct : leases.Queue));
-
-    async Task PrepareAsync(string id, Life life, Do.Prepare p)
-    {
-        Given given;
-        Handle agent;
-        var session = Table()[id];
-        var reuse = session.Limits.Moving is null ? null : life.Agent;
-        if (session.Parent is { } parent && reuse is null)
-        {
-            var (opened, stopped) = await life.PrepareAsync(ct => OpenHelperAsync(id, parent, p.Asked, ct)).ConfigureAwait(false);
-            if (stopped)
-            {
-                if (opened.Agent is { } late) await late.DisposeAsync().ConfigureAwait(false);
-                if (opened.Given?.Consumer is { } consumer)
-                    await ConfigurationService.EndConsumerAsync(handle, consumer, id, "the open was stopped").ConfigureAwait(false);
-                life.Token.ThrowIfCancellationRequested();
-                if (life.InHand?.Verb is Verb.Resume) await StepAsync(id, life, new Input.Unprepared("the open was stopped")).ConfigureAwait(false);
-                return;
-            }
-            if (opened.Why is { } why)
-            {
-                await StepAsync(id, life, new Input.Unprepared(why)).ConfigureAwait(false);
-                return;
-            }
-            (given, agent) = (opened.Given!, opened.Agent!);
-        }
-        else
-        {
-            var selected = LimitState.Selected(session);
-            var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
-                session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
-            if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
-            {
-                if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
-                await StepAsync(id, life, new Input.Unprepared(prepared.Reply?.Message.Text ?? Machine.Why(prepared))).ConfigureAwait(false);
-                return;
-            }
-            given = Given.FromBody(reply.Body);
-            agent = reuse ?? attach(given.Consumer!.Value);
-            if (session.Parent is not null)
-                given = life.Given! with { Cast = given.Cast, Env = given.Env, Pinned = given.Pinned };
-        }
-        life.Prepared = p.Attempt;
-        life.Summary = null;
-        if (reuse is null) life.Machine = new RunMachine(agent, handle.Consumer, detached.Token, clock, leases.Runtime);
-        if (reuse is null && p.Work is { } work)
-        {
-            var resume = ResumeTake(id, work);
-            var (answer, _) = await life.PrepareAsync(ct => agent.CallAsync(resume, cancel: ct)).ConfigureAwait(false);
-            if (answer.Resumed is { } read) Offer(life, read);
-        }
-        life.Given = given;
-        life.Provider = Provider(given.Cast);
-        life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, given, policy) : null;
-        life.Token.ThrowIfCancellationRequested();
-        await StepAsync(id, life, new Input.Prepared(new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)))
-            .ConfigureAwait(false);
-    }
 
     (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name && drivers.TryGetValue(name, out var driver)
         ? (driver, driver.Describe()) : default;
@@ -587,26 +496,7 @@ public sealed partial class RuntimeService
         catch (ObjectDisposedException) { }
     }
 
-    Func<Cast, Task<Answer>> ExplainCast(Session session, CancellationToken stopped) =>
-        cast => Configured(ConfigurationService.Explain, session.Id, session.Attempt, session.Role, session.Place, stopped, cast);
-
-    /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>
-    Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default, Cast? cast = null,
-        IEnumerable<string>? except = null, long? reuse = null, bool helper = false, bool automatic = false)
-    {
-        var attrs = Attrs.None.With("session", id).With("attempt", attempt);
-        foreach (var (name, value) in (ReadOnlySpan<(string, string?)>)[("role", role), ("workspace", place?.Workspace), ("repository", place?.Repository),
-            ("room", place?.Room), ("provider", cast?.Provider), ("model", cast?.Model), ("effort", cast?.Effort), ("account", cast?.Account)])
-            if (value is not null) attrs = attrs.With(name, value);
-        if (except is not null) attrs = attrs.With("except", Value.List(except));
-        if (automatic) attrs = attrs.With("selection", "automatic");
-        if (reuse is { } consumer) attrs = attrs.With("reuse", consumer).With("kind", helper ? "helper" : "agent");
-        return handle.CallAsync(new Message(kind, id) { Request = true, Deadline = clock.GetUtcNow() + leases.Runtime, Attrs = attrs }, cancel: stopped);
-    }
-
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
-
-    static Message ResumeTake(string id, WorkItem work) => new(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
 
     internal static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
 }

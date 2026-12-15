@@ -54,9 +54,14 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
         var answer = await explain(requested).ConfigureAwait(false);
         if (answer.Reply?.Message is not { Kind: ConfigurationService.Explained } reply)
             return this with { Cast = requested, Refusal = answer.Reply?.Message.Text ?? answer.Reason ?? "configuration could not resolve the cast" };
-        var other = FromBody(reply.Body);
-        return this with { Cast = other.Cast, Env = other.Env, Pinned = other.Pinned, Refusal = other.Refusal };
+        return WithCastFrom(FromBody(reply.Body));
     }
+
+    /// <summary>Keep the attempt's permissions and queues when binding a separately resolved cast.</summary>
+    public Given WithCastFrom(Given choice) => this with
+    {
+        Cast = choice.Cast, Env = choice.Env, Pinned = choice.Pinned, Refusal = choice.Refusal,
+    };
 
     public Task<Given> ForSummaryAsync(Cast? fallback, Func<Cast, Task<Answer>> explain) =>
         ForRunAsync(Compaction?.Cast ?? fallback, explain);

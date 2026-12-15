@@ -7,13 +7,6 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
-    async Task<(Given? Choice, string? Error)> ExplainAsync(Session s, Cast cast, IEnumerable<string>? except, CancellationToken ct, bool automatic = false)
-    {
-        var answer = await Configured(ConfigurationService.Explain, s.Id, s.Attempt, s.Role, s.Place, ct, cast, except, automatic: automatic).ConfigureAwait(false);
-        if (answer.Reply?.Message is { Kind: ConfigurationService.Explained } reply) return (Given.FromBody(reply.Body), null);
-        return (null, answer.Reply?.Message.Text ?? Machine.Why(answer));
-    }
-
     async ValueTask<(Session Before, object? Transition)> LimitInputAsync(Session s, Life life, object? input)
     {
         if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "limited" } end } && s.Turning)
