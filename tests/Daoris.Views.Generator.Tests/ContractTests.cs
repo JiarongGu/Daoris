@@ -10,6 +10,18 @@ public sealed class ContractTests
     public void The_page_has_the_current_Views_contract() =>
         Assert.True(TypeGenerator.Current(), "Run dotnet run --project src/Daoris.Views.Generator -- --write");
 
+    sealed record Lists(IReadOnlyList<string> Names, IReadOnlyList<string?> Aliases,
+        IReadOnlyDictionary<string, IReadOnlyList<int?>?>? Counts);
+
+    [Fact]
+    public void Null_collection_members_stay_on_the_wire_while_null_properties_are_omitted()
+    {
+        var contract = TypeGenerator.Generate([typeof(Lists)]);
+        Assert.Contains("names: string[]", contract);
+        Assert.Contains("aliases: (string | null)[]", contract);
+        Assert.Contains("counts?: Record<string, (number | null)[] | null>", contract);
+    }
+
     [Fact]
     public void Nested_evidence_includes_inherited_fields_and_omits_ignored_routing_data_like_the_wire()
     {

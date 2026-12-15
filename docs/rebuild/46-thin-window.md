@@ -10,6 +10,10 @@ Keep [D7](../decisions/D7.md)'s single desktop process. `Daoris.Desktop` runs a 
 (Windows first) with `Daoris.Host` as a library. The React page reaches `Daoris.Views` through
 Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP server or CLI.
 
+The desktop cannot build until slice 5. The old [shell](../../src/Daoris.Desktop/Program.cs)
+still calls removed Host APIs and the page imports the untracked `gen/contract.ts`.
+The rebuild solution leaves the desktop out.
+
 Keep the lifetime in Host so a test can open the desktop's actual services with fake programs
 and a clock it controls. Shenora supplies activation and presentation in slice 5. Follow
 [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks) after the home
@@ -140,7 +144,9 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 [`gen/views.ts`](../../src/Daoris.Page/src/gen/views.ts) directly from the
 [Views messages](../../src/Daoris.Views/Messages.cs). It follows `OpenRequest`, `SnapshotMsg`,
 `ChangeMsg`, `PressRequest` and `PressReply` through every row, removal, refusal and nested
-observation. It uses `Messages.Json` for field names, omissions and enum spellings. Use the
+observation. It uses `Messages.Json` for field names, omissions and enum spellings. A null
+property is omitted. Nullable list elements and dictionary values keep `| null` at their
+own depth, so changing an element's nullability changes the generated contract. Use the
 same options at the IPC boundary. A refusal carries catalogue words and any authored text
 separately. Only the verb-specific payload is opaque.
 

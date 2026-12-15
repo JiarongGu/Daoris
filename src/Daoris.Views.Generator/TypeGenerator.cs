@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -44,13 +45,14 @@ static class TypeGenerator
         return File.Exists(file) && File.ReadAllBytes(file).AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(Generate()));
     }
 
-    public static string Generate()
+    public static string Generate(Type[]? roots = null)
     {
         var text = new StringBuilder("// Generated from Daoris.Views by Daoris.Views.Generator. Do not edit.\n");
         var seen = new Dictionary<string, Type>(StringComparer.Ordinal);
         var pending = new Queue<Type>();
+        var nullability = new NullabilityInfoContext();
 
-        string Ts(Type type)
+        string Ts(Type type, NullabilityInfo? info = null)
         {
             type = Nullable.GetUnderlyingType(type) ?? type;
             if (type == typeof(string) || type == typeof(DateTimeOffset)) return "string";
@@ -61,9 +63,17 @@ static class TypeGenerator
             {
                 var definition = type.GetGenericTypeDefinition();
                 var args = type.GetGenericArguments();
-                if (definition == typeof(IReadOnlyDictionary<,>) && args[0] == typeof(string)) return $"Record<string, {Ts(args[1])}>";
+                // Only properties are omitted when null. A collection keeps every slot.
+                string Member(int index, bool element = false)
+                {
+                    var child = info?.GenericTypeArguments[index];
+                    var ts = Ts(args[index], child);
+                    if (child?.ReadState != NullabilityState.Nullable) return ts;
+                    return element ? $"({ts} | null)" : $"{ts} | null";
+                }
+                if (definition == typeof(IReadOnlyDictionary<,>) && args[0] == typeof(string)) return $"Record<string, {Member(1)}>";
                 if (definition == typeof(IReadOnlyList<>) || definition == typeof(ImmutableArray<>) || definition == typeof(IEnumerable<>))
-                    return Ts(args[0]) + "[]";
+                    return Member(0, element: true) + "[]";
             }
             if (type.IsGenericType || !type.IsEnum && Messages.Json.GetTypeInfo(type).Kind != JsonTypeInfoKind.Object)
                 throw new NotSupportedException($"No TypeScript representation for {type}.");
@@ -72,7 +82,7 @@ static class TypeGenerator
             return type.Name;
         }
 
-        foreach (var root in Roots) Ts(root);
+        foreach (var root in roots ?? Roots) Ts(root);
         while (pending.TryDequeue(out var type))
         {
             if (type.IsEnum)
@@ -85,7 +95,8 @@ static class TypeGenerator
             foreach (var field in Messages.Json.GetTypeInfo(type).Properties.Where(p => p.Get is not null).OrderBy(p => p.Name, StringComparer.Ordinal))
             {
                 var optional = field.IsGetNullable || field.ShouldSerialize is not null;
-                text.Append($"  {field.Name}{(optional ? "?" : "")}: {Ts(field.PropertyType)};\n");
+                var info = nullability.Create((PropertyInfo)field.AttributeProvider!);
+                text.Append($"  {field.Name}{(optional ? "?" : "")}: {Ts(field.PropertyType, info)};\n");
             }
             text.Append("}\n");
         }
