@@ -1,0 +1,227 @@
+using Daoris.Configuration;
+using Daoris.Kernel;
+using Daoris.Runtime;
+using F = Daoris.Runtime.SessionFact;
+
+namespace Daoris.Views;
+
+/// <summary>One transcript in first appearance order. The runtime owns current state. These rows keep
+/// what the person can inspect later, including evidence that drops out of the model window.</summary>
+sealed class SessionRows
+{
+    readonly List<string> order = [];
+    readonly Dictionary<string, Row> rows = [];
+    readonly Dictionary<long, string> questions = [];
+    string? stream;
+
+    public Row Header { get; private set; } = null!;
+    public int Count => order.Count;
+
+    public IEnumerable<Row> Tail(int count, Session session)
+    {
+        for (int i = Math.Max(0, order.Count - count); i < order.Count; i++)
+        {
+            var row = rows[order[i]];
+            yield return row.Id == stream ? row with { Text = string.Concat(session.Fragments) } : row;
+        }
+    }
+
+    public void Apply(Session? before, Session session, F fact, Read read, IStore store)
+    {
+        var (seq, _, at, message) = read.Message;
+        var evidence = new Evidence(seq, message.Re);
+        var id = $"session/{session.Id}";
+        Row New(string key, string kind, Words? words = null) =>
+            new(key, kind, read.Pos, words ?? new($"views.{kind}"), at, at, evidence);
+        Row Touch(Row row) => row with
+        {
+            Version = read.Pos, At = at, Evidence = row.Evidence with { Seq = seq, Re = message.Re },
+        };
+        Row Item(string kind, string key, Words? words = null)
+        {
+            var name = $"{id}/{kind}/{key}";
+            return rows.TryGetValue(name, out var row) ? Touch(row) : New(name, kind, words);
+        }
+        void Put(Row row)
+        {
+            if (!rows.ContainsKey(row.Id)) order.Add(row.Id);
+            rows[row.Id] = row;
+        }
+        Row Run(int n) => Item("run", $"{n}", Words.Number("views.run", n));
+        Row Turn(int n) => Item("turn", $"{n}", Words.Number("views.turn", n));
+        Row Act(ActId act) => Item("act", $"{act.Run}/{act.Turn}/{act.Id}");
+        Row Limit(string key) => Item("limit", $"{seq}", new($"views.limit.{key}"));
+
+        if (before is null)
+        {
+            var start = (F.Requested)fact;
+            Header = New(id, "session") with { Text = start.Brief, Evidence = evidence with { Request = start } };
+        }
+        var wait = session.Limits.Wait;
+        Header = Header with
+        {
+            Version = read.Pos, At = at, Detail = new($"views.state.{session.State}"),
+            Latest = session.Entries.LastOrDefault()?.Text,
+            State = session.State.ToString(),
+            Wait = session.ExitWait ? new("views.exit") : wait is not null ? Waiting(wait) : null,
+            Until = wait?.Next,
+            Evidence = Header.Evidence with
+            {
+                Seq = seq, Re = message.Re, Why = session.Why, Waiting = wait,
+                Requested = session.Asked, Opening = session.Runs.LastOrDefault(), Close = fact as F.Closed ?? Header.Evidence.Close,
+            },
+        };
+
+        void EntryRow(Entry entry, string? state = null, Evidence? source = null)
+        {
+            var row = Item("entry", $"{entry.N}", new($"views.entry.{entry.Kind}"));
+            Put(row with
+            {
+                Text = entry.Text, State = state ?? (session.Waiting.Contains(entry.N) ? "queued" : null),
+                Evidence = (source ?? evidence) with { Entry = entry },
+            });
+        }
+        void Delivery(int n, string state)
+        {
+            var row = Item("entry", $"{n}");
+            if (rows.ContainsKey(row.Id)) Put(row with { State = state });
+        }
+
+        if (stream is not null && session.Fragments.IsEmpty)
+        {
+            order.Remove(stream);
+            rows.Remove(stream);
+            stream = null;
+        }
+        switch (fact)
+        {
+            case F.Requested { Parent: { } parent } start when parent.Session == session.Id:
+                var helper = Act(parent.Act);
+                Put(helper with { State = "started", Evidence = helper.Evidence with { Child = start.Session, Entry = session.Entries[^1] } });
+                break;
+            case F.Opened opened:
+                var reply = message.Re is { } request ? store.Ending(request)?.Reply?.Message : null;
+                var given = reply?.Kind == ConfigurationService.Prepared ? Given.FromBody(reply.Body) : null;
+                Put(Item("attempt", $"{opened.Attempt}", Words.Number("views.attempt", opened.Attempt)) with
+                {
+                    Evidence = evidence with { Attempt = opened, ProfileHash = given?.ProfileHash, GivenHash = given?.GivenHash },
+                });
+                break;
+            case F.RunOpening launch:
+                var launching = Run(launch.Run);
+                Put(launching with
+                {
+                    State = "opening",
+                    Evidence = launching.Evidence with { AttemptNumber = launch.Attempt, Launches = [.. launching.Evidence.Launches ?? [], launch.Launch] },
+                });
+                break;
+            case F.RunOpened opening:
+                var openedRun = Run(opening.Run);
+                Put(openedRun with { State = "open", Evidence = openedRun.Evidence with { Opening = opening } });
+                break;
+            case F.RunWaiting closing:
+                Put(Run(closing.Run) with { Wait = new("views.exit") });
+                break;
+            case F.RunClosed exit:
+                var run = Run(exit.Run);
+                Put(run with { State = "closed", Wait = null, Evidence = run.Evidence with { Exit = exit } });
+                break;
+            case F.TurnStarted turn:
+                Put(Turn(turn.Turn) with
+                {
+                    State = "running", Detail = Unreported(null),
+                    Evidence = evidence with { Turn = turn, Requested = session.Runs[^1].Cast },
+                });
+                if (before!.Waiting.Contains(turn.Input)) Delivery(turn.Input, "taken");
+                break;
+            case F.TurnRan observed:
+                var ran = Turn(observed.Turn);
+                Put(ran with { Detail = Unreported(session.Ran), Evidence = ran.Evidence with { Ran = session.Ran } });
+                break;
+            case F.Used used:
+                var usage = Turn(used.Turn);
+                Put(usage with { Evidence = usage.Evidence with { Usage = used.Usage } });
+                break;
+            case F.TurnEnded end:
+                var ended = Turn(end.Turn);
+                Put(ended with
+                {
+                    State = end.Reason, Detail = Unreported(end.Ran),
+                    Evidence = ended.Evidence with { End = end, Ran = end.Ran },
+                });
+                break;
+            case F.Streamed:
+                var fragment = New(stream ??= $"{id}/stream/{seq}", "stream");
+                Put(rows.TryGetValue(stream, out var previous) ? Touch(previous) : fragment);
+                break;
+            case F.Entered e:
+                EntryRow(e.Entry, e.Turn is null ? null : "offered", evidence with { OfferedTo = e.Turn, Work = e.Work });
+                break;
+            case F.Taken taken:
+                Delivery(taken.Entry, "taken");
+                break;
+            case F.Deferred deferred:
+                Delivery(deferred.Entry, "deferred");
+                break;
+            case F.ActIntended intent:
+                Put(Act(intent.Act) with { State = "pending", Evidence = evidence with { Intent = intent, IntentSeq = seq } });
+                break;
+            case F.ActEnded outcome:
+                var act = Act(outcome.Act);
+                Put(act with
+                {
+                    State = outcome.End.ToString(),
+                    Evidence = act.Evidence with { Entry = session.Entries[^1], Question = outcome.Question },
+                });
+                if (outcome.Question is { } question) questions[question] = act.Id;
+                if (outcome.Result.Kind == Entry.Answer) EntryRow(outcome.Result);
+                break;
+            case F.CutOff cut:
+                var lost = Act(cut.Act);
+                Put(lost with { State = "cutoff", Detail = new("views.unknown"), Evidence = lost.Evidence with { Entry = session.Entries[^1] } });
+                break;
+            case F.QuestionSent sent:
+                var asked = Touch(rows[questions[sent.Question]]);
+                Put(asked with { Evidence = asked.Evidence with { Sent = sent } });
+                break;
+            case F.Answered answer:
+                EntryRow(answer.Input, source: evidence with { Answer = answer, Question = answer.Question });
+                break;
+            case F.AccountUsed reading:
+                Put(Limit("reading") with { Evidence = evidence with { Reading = reading } });
+                break;
+            case F.Limited hit:
+                Put(Limit("hit") with { Until = hit.Resets, Evidence = evidence with { Hit = hit } });
+                break;
+            case F.Waiting waiting:
+                Put(Limit("waiting") with { Wait = Waiting(waiting), Until = waiting.Next, Evidence = evidence with { Waiting = waiting } });
+                break;
+            case F.Moved move:
+                Put(Limit("move") with { Evidence = evidence with { Move = move } });
+                break;
+            case F.LimitChanged policy:
+                Put(Limit("policy") with { Evidence = evidence with { Policy = policy } });
+                break;
+            case F.Filled fill:
+                var measured = Run(fill.Run);
+                Put(measured with { Evidence = measured.Evidence with { Fill = fill } });
+                break;
+            case F.Compacted compacted:
+                Put(Item("compaction", $"{seq}") with { Evidence = evidence with { Compaction = compacted } });
+                break;
+            case F.Trimmed trim:
+                Put(Item("compaction", $"{seq}") with { Evidence = evidence with { Trim = trim } });
+                break;
+            case F.Malformed bad:
+                Put(Item("diagnostic", $"{seq}") with { Text = bad.Raw, Evidence = evidence with { Diagnostic = bad } });
+                break;
+        }
+
+        // Cuts and closes can return several outstanding offers with no individual deferred facts.
+        if (before is not null && fact is F.TurnEnded or F.RunClosed)
+            foreach (var n in before.Offered.Except(session.Offered)) Delivery(n, "deferred");
+    }
+
+    static Words? Unreported(Report.Ran? ran) => ran is { Model: not null, Effort: not null } ? null : new("views.unreported");
+    static Words Waiting(F.Waiting wait) => new(wait.Probe ? "views.probe" : "views.reset");
+}

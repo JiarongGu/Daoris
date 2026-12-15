@@ -44,6 +44,15 @@ Views keeps the rows in memory. `SessionFact.Watched`, `SessionFact.Read` and
 decoder and immutable fold used by [runtime replay](../../src/Daoris.Runtime/Replay.cs).
 The record is the only session database.
 
+[`ViewService.Watch`](../../src/Daoris.Views/ViewService.cs) goes to the sole reader.
+`Ready` gives the caught-up position. Before then an open would show a partial list and is refused.
+Each session has one list row and a transcript in order of first appearance. A helper start
+changes the parent's act and adds the child in the same step. The attempt uses the
+[`Re` on its opening](41-runtime.md#following-one-session) to read the prepare reply through
+`IStore.Ending`. A helper opened by its parent has no separate hashes. Expanding context uses
+`SessionContext.Of` on the folded session. A trim changes this answer and leaves earlier entries
+in the transcript.
+
 `OPEN(place, tail)` returns the shell, list and current page together. Serialize that snapshot
 with consecutive `CHANGE(seq, upsert, remove)` events. Buffer early events, ignore old versions
 and reopen on a gap. Coalesce changes to a streaming row between paints. Keep a bounded tail
@@ -122,9 +131,10 @@ at `94436098b37`, leaving its worktree cards, tabs and panes out.
 | Composer | Queue above the draft. Separate Send and Interrupt. Preserve IME composition | `NativeChatQueuedMessageList`, `NativeChatComposerToolbar` |
 | Limit | Dock the card with the provider reset and the runtime's actual next attempt or probe. Keep Send and Stop available | `NativeChatUsageLimitCard` |
 
-Keep Host's home and lifetime wiring, Views' envelopes, Page's subscriptions and Desktop's
-shell and type generation. Rewrite their dependencies inward. Retire the pipe, actor checks,
-scheduler, old unit composition and workflow-specific rows as their replacements arrive.
+Views keeps the flat snapshot and versioned change envelopes, web JSON settings and embedded
+catalogue. The rebuilt unit has no IPC dependency, actor checks, workflow rows or subscriptions
+to the old units. Keep Host's home and lifetime wiring, Page's subscriptions and Desktop's
+shell and type generation as those units enter the rebuild.
 
 ## Slices to first use
 

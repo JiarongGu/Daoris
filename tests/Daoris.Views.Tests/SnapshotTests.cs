@@ -1,0 +1,74 @@
+using System.Text.Json;
+using Daoris.Configuration;
+using Daoris.Kernel;
+using Daoris.Runtime;
+using Daoris.Testing;
+using Xunit;
+using static Daoris.Runtime.SessionFact;
+
+namespace Daoris.Views.Tests;
+
+public sealed class SnapshotTests
+{
+    [Fact]
+    public async Task The_page_keeps_conversation_evidence_after_a_trim_and_the_list_includes_other_sessions()
+    {
+        using var store = new SqliteStore(":memory:");
+        var clock = new FakeClock();
+        await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var runtime = kernel.Attach(kernel.Members[2]);
+        await using var window = kernel.Attach(kernel.Members[3]);
+        var views = new ViewService(store);
+        var reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(Patience.Token);
+        var act = new ActId(1, 1, "same");
+        var ask = new Cast("provider", "requested", "low");
+        SessionFact[] facts = [
+            new Requested("a", "builder", new(), "保留 {brief}", ask),
+            new Opened("a", 1, "builder", new(), ask, 7),
+            new Entered("a", new(1, Entry.Brief, "保留 {brief}")),
+            new RunOpening("a", 1, 1, "first"), new RunOpening("a", 1, 1, "retry"),
+            new RunOpened("a", 1, ask, null, Opening.Refused, Seeding.Native, [], 100, 0) { Pinned = true },
+            new TurnStarted("a", 1, 1, 1), new Became("a", SessionState.Working),
+            new TurnRan("a", 1, 1, new(1, "provider", null, "actual", null)),
+            new TurnRan("a", 1, 1, new(1, "provider", null, null, "high")),
+            new Used("a", 1, 1, new(1, 100, 20)),
+            new ActIntended("a", act, ActClass.Other, null, "input", Catch.Seen),
+            new ActEnded("a", act, ActEnd.Done, new(2, Entry.ActResult, "result", "kept")),
+            new Entered("a", new(3, Entry.Thought, "thinking")),
+            new Entered("a", new(4, Entry.Message, "next"), 1), new Deferred("a", 4),
+            new Trimmed("a", 1, 1, "thoughts", new(90, 0, 80, null), [new(3, 3)]),
+            new Requested("b", "reviewer", new(), "review", null),
+        ];
+        foreach (var fact in facts) await runtime.SendAdmittedAsync(fact.ToMessage()).WaitAsync(Patience.Token);
+        Assert.Throws<InvalidOperationException>(() => views.Open(new("home")));
+        var run = reader.RunAsync(_ => Assert.Fail(), _ => Assert.Fail(), views.Watch);
+        await views.Ready.WaitAsync(Patience.Token);
+        await reader.CloseAsync(Task.CompletedTask);
+        await run.WaitAsync(Patience.Token);
+
+        var rows = views.Open(new("session/a")).Rows;
+        Row Only(string kind) => Assert.Single(rows, r => r.Kind == kind);
+        Assert.Equal(["sessions", "place/session/a"], Only("shell").Children);
+        Assert.Equal(["session/b", "session/a"], Only("list").Children);
+        Assert.Equal("保留 {brief}", rows.Single(r => r.Id == "session/a").Text);
+        Assert.Equal("views.state.Working", rows.Single(r => r.Id == "session/a").Detail?.Key);
+        Assert.Equal(["first", "retry"], Only("run").Evidence.Launches);
+        Assert.True(Only("run").Evidence.Opening!.Pinned);
+        var turn = Only("turn").Evidence;
+        Assert.Equal((ask, "actual", "high", 20L), (turn.Requested, turn.Ran!.Model, turn.Ran.Effort, turn.Usage!.Output));
+        Assert.Equal(("input", "kept"), (Only("act").Evidence.Intent!.Input, Only("act").Evidence.Entry!.Kept));
+        Assert.Empty(Only("act").Acts);
+        Assert.Equal("deferred", rows.Single(r => r.Text == "next").State);
+        Assert.Contains(rows, r => r.Text == "thinking");
+        Assert.DoesNotContain("thinking", views.Context("a"));
+        var shortPage = views.Open(new("session/a", 2));
+        Assert.Equal(3, shortPage.Rows.Single(r => r.Kind == "page").Children.Count);
+        Assert.Single(shortPage.Rows, r => r.Kind == "earlier");
+        Assert.Equal(Only("page").Children, views.Open(new("session/a", rows.Count)).Rows.Single(r => r.Kind == "page").Children);
+        Assert.DoesNotContain(views.Open(new("home")).Rows, r => r.Kind == "entry");
+        using var words = typeof(Row).Assembly.GetManifestResourceStream("Daoris.Views.Words.json");
+        var catalogue = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(words!)!;
+        foreach (var key in rows.Select(r => r.Words.Key).Concat(Enum.GetNames<SessionState>().Select(s => $"views.state.{s}")))
+            Assert.All(new[] { "en", "zh" }, language => Assert.NotEmpty(catalogue[key][language]));
+    }
+}

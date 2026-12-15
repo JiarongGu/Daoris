@@ -1,0 +1,64 @@
+using Daoris.Configuration;
+using Daoris.Runtime;
+
+namespace Daoris.Views;
+
+/// <summary>Only catalogue words are translated. Authored text travels separately, including braces and line breaks.</summary>
+public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null)
+{
+    internal static Words Number(string key, int number) =>
+        new(key, new Dictionary<string, string> { ["number"] = number.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+}
+
+/// <summary>A whole row. Since is the first observation, At the last. Children are in display order.</summary>
+public sealed record Row(string Id, string Kind, long Version, Words Words, DateTimeOffset Since, DateTimeOffset At, Evidence Evidence)
+{
+    public string? Text { get; init; }
+    public string? Latest { get; init; }
+    public string? State { get; init; }
+    public Words? Detail { get; init; }
+    public Words? Wait { get; init; }
+    public DateTimeOffset? Until { get; init; }
+    public IReadOnlyList<string> Acts { get; init; } = [];
+    public IReadOnlyList<string> Children { get; init; } = [];
+}
+
+/// <summary>Seq and Re refer to the kernel record. Keep the typed observations needed to inspect
+/// a row, including both sides of a completed operation. Never fill in a missing report from a cast.</summary>
+public sealed record Evidence(long Seq, long? Re = null)
+{
+    public SessionFact.Requested? Request { get; init; }
+    public SessionFact.Closed? Close { get; init; }
+    public string? Why { get; init; }
+    public SessionFact.Opened? Attempt { get; init; }
+    public string? ProfileHash { get; init; }
+    public string? GivenHash { get; init; }
+    public int? Run { get; init; }
+    public int? AttemptNumber { get; init; }
+    public IReadOnlyList<string>? Launches { get; init; }
+    public SessionFact.RunOpened? Opening { get; init; }
+    public SessionFact.RunClosed? Exit { get; init; }
+    public SessionFact.TurnStarted? Turn { get; init; }
+    public Cast? Requested { get; init; }
+    public Report.Ran? Ran { get; init; }
+    public Report.Usage? Usage { get; init; }
+    public SessionFact.TurnEnded? End { get; init; }
+    public Entry? Entry { get; init; }
+    public WorkItem? Work { get; init; }
+    public int? OfferedTo { get; init; }
+    public long? Question { get; init; }
+    public SessionFact.QuestionSent? Sent { get; init; }
+    public SessionFact.Answered? Answer { get; init; }
+    public SessionFact.ActIntended? Intent { get; init; }
+    public long? IntentSeq { get; init; }
+    public string? Child { get; init; }
+    public SessionFact.AccountUsed? Reading { get; init; }
+    public SessionFact.Limited? Hit { get; init; }
+    public SessionFact.Waiting? Waiting { get; init; }
+    public SessionFact.Moved? Move { get; init; }
+    public SessionFact.LimitChanged? Policy { get; init; }
+    public SessionFact.Trimmed? Trim { get; init; }
+    public SessionFact.Compacted? Compaction { get; init; }
+    public SessionFact.Filled? Fill { get; init; }
+    public SessionFact.Malformed? Diagnostic { get; init; }
+}

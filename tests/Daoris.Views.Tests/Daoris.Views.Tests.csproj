@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\..\src\Rebuild.props" />
-  <Import Project="..\..\src\Banned.props" />
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
@@ -11,8 +10,14 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Views\Daoris.Views.csproj" />
-    <Compile Include="..\Daoris.Testing\FakeClock.cs" Link="FakeClock.cs" />
-    <Using Include="Daoris.Testing" />
+    <ProjectReference Include="..\..\src\Daoris.Runtime\Daoris.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
+    <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
+    <Compile Include="..\Daoris.Runtime.Tests\Rig.cs" Link="Rig.cs" />
+    <Compile Include="..\Daoris.Runtime.Tests\DriverContract.cs" Link="DriverContract.cs" />
+    <Compile Include="..\Daoris.Runtime.Tests\Scripted.cs" Link="Scripted.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
 </Project>

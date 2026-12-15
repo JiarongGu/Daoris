@@ -1,14 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
-    <InternalsVisibleTo Include="Daoris.Views.Tests" />
-  </ItemGroup>
-  <ItemGroup>
     <EmbeddedResource Include="Words.json" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The window's IPC module is Shenora's (D7); the version is pinned in Rebuild.props. -->
-    <PackageReference Include="Shenora" Version="$(ShenoraVersion)" />
+    <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
+    <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
   </ItemGroup>
 </Project>
