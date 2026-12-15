@@ -143,7 +143,7 @@ public sealed record Session(string Id)
                 || s.Entries[t.Input - 1].Kind == Entry.Reset ? s.TakenQuestion : null,
             Limits = s.Limits.Start(s.Entries[t.Input - 1].Kind == Entry.Reset),
         },
-        ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
+        ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran, r.FullTier) },
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live, Capacity = f.Live.Window },
         ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
@@ -262,11 +262,11 @@ public sealed record Session(string Id)
         };
     }
 
-    Report.Ran Refine(Report.Ran evidence) => evidence with
+    Report.Ran Refine(Report.Ran evidence, bool fullTier) => evidence with
     {
         Account = evidence.Account ?? Ran?.Account,
-        Model = evidence.Model ?? Ran?.Model,
-        Effort = evidence.Effort ?? Ran?.Effort,
+        Model = fullTier ? evidence.Model : evidence.Model ?? Ran?.Model,
+        Effort = fullTier ? evidence.Effort : evidence.Effort ?? Ran?.Effort,
     };
 
     Session Finish(SessionFact.TurnEnded end)

@@ -46,6 +46,9 @@ public sealed record Card(string Provider)
     public required ImmutableArray<Model> Models { get; init; }
     /// <summary>The provider can check an explicit name at launch and report capacity with Fill.</summary>
     public bool AcceptsNamedModels { get; init; }
+    /// <summary>Each Ran gives the entire model and effort pair, including fields now unknown.
+    /// Otherwise a driver may supply the two fields in separate observations.</summary>
+    public bool ReportsFullTier { get; init; }
     /// <summary>Environment names to check in a role preview. The driver and Hal
     /// still resolve the actual launch when the attempt opens.</summary>
     public ImmutableArray<string> LaunchVariables { get; init; } = [];

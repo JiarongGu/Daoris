@@ -69,6 +69,7 @@ public sealed class SessionTests
         server.Turns = async s =>
         {
             await s.BeginTurn(scenario == "warm" ? "recall" : "[instructions]\n\n\n[brief]\nremember\n\n[text]\nviolet\n\nrecall");
+            await s.Send(Rows.Tier("changed", null));
             await s.Complete(new { type = "agentMessage", id = "b", text = "violet" });
             await s.Finish();
         };
@@ -85,6 +86,8 @@ public sealed class SessionTests
         var messages = await rig.Until(m => m.Seq > said.Seq && m.Message.Subject == id && m.Message.Kind is TurnEnded or RunClosed);
         server.Verify();
         Assert.True(messages[^1].Message.Kind == TurnEnded, messages[^1].Message.Body);
+        var ran = Rig.Body(messages[^1])["ran"]!;
+        Assert.Equal(("changed", null), (ran["model"]?.ToString(), ran["effort"]?.ToString()));
         Assert.Contains(messages.Where(Rig.Written(Entered, id)), m => Rig.Body(m)["entry"]!["text"]!.ToString() == "violet");
         await rig.Call(Stop, id);
         server.Verify();

@@ -140,6 +140,12 @@ public abstract class Rows
         granular = new { sandbox_approval = true, rules = true, request_permissions = false, mcp_elicitations = false, skill_approval = false }
     };
     protected const string threadId = "thread", turnId = "turn";
+
+    internal static string Tier(string model, string? effort, object? activePermissionProfile = null) =>
+        Event("ThreadSettingsUpdatedNotification", new { threadId,
+            threadSettings = new { model, effort, modelProvider = "provider", cwd = "/work", approvalPolicy = Policy,
+                activePermissionProfile, approvalsReviewer = "user", sandboxPolicy = new { type = "readOnly" },
+                collaborationMode = new { mode = "default", settings = new { model } } } });
     protected static Reading Thread(Reading start, string reviewer = "user", object? policy = null, string sandbox = "readOnly",
         string cwd = "/work", string threadCwd = "/work", object? profile = null, params string[] sources) =>
         Reply(start, ThreadResult(reviewer, policy, sandbox, cwd, threadCwd, profile, sources));

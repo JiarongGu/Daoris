@@ -162,7 +162,8 @@ Bind the turn id from `turn/start` to the runtime's turn number. `turn/started` 
 local acceptance. A `userMessage` item whose `clientId` matches our `clientUserMessageId`
 establishes `Ran`. The thread reply supplies `model` and `reasoningEffort` for the first
 turn. Take `model` and `effort` from `thread/settings/updated` for the active turn or,
-while idle, the next turn. A reroute changes the active model. Publish refinements only
+while idle, the next turn. Each settings report replaces the pair. A null effort clears
+any earlier effort on that turn. A reroute changes the active model. Publish refinements only
 after confirmation. Clear both fields at turn end so a later silent turn reads unreported.
 A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec currently
 refuses an item before the reply, even after `turn/started`. The slice 5 capture checks

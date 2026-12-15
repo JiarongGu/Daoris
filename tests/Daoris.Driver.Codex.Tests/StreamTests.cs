@@ -14,17 +14,13 @@ public sealed class StreamTests : Rows
     {
         var user = new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() };
         var first = Item(Begin().State, user);
-        string Settings(string model, string? effort) => Event("ThreadSettingsUpdatedNotification", new { threadId,
-            threadSettings = new { model, effort, modelProvider = "provider", cwd = "/work", approvalPolicy = Policy,
-                approvalsReviewer = "user", sandboxPolicy = new { type = "readOnly" },
-                collaborationMode = new { mode = "default", settings = new { model } } } });
         if (updated)
         {
-            first = Codec.Read(first.State, Settings("live", "low"));
+            first = Codec.Read(first.State, Tier("live", "low"));
             Assert.Equal(new Ran(7, "codex", null, "live", "low"), Assert.Single(first.Reports));
         }
         var idle = End(first.State).State;
-        if (updated) idle = Codec.Read(idle, Settings("next", null)).State;
+        if (updated) idle = Codec.Read(idle, Tier("next", null)).State;
         var second = Begin(idle, 8, "second");
         var confirmed = Codec.Read(second.State, Event("ItemCompletedNotification", new { threadId, turnId = "second", item = user, completedAtMs = 2 }));
         Assert.Equal(new Ran(8, "codex", null, updated ? "next" : null, null), Assert.Single(confirmed.Reports));

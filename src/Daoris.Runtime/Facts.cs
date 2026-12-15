@@ -51,7 +51,12 @@ public abstract record SessionFact(string Session)
     }
     /// <summary>A turn of the run started, its input the entry of that number.</summary>
     public sealed record TurnStarted(string Session, int Run, int Turn, int Input) : SessionFact(Session);
-    public sealed record TurnRan(string Session, int Run, int Turn, Report.Ran Ran) : SessionFact(Session);
+    public sealed record TurnRan(string Session, int Run, int Turn, Report.Ran Ran) : SessionFact(Session)
+    {
+        // Replay has the observation, without the driver's card.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool FullTier { get; init; }
+    }
     public sealed record Used(string Session, int Run, int Turn, Report.Usage Usage) : SessionFact(Session);
     public sealed record AccountUsed(string Session, int Run, string? Account, Report.Quota Quota) : SessionFact(Session);
     public sealed record Filled(string Session, int Run, Report.Fill Live) : SessionFact(Session);

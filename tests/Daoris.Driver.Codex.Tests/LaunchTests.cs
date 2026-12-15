@@ -120,13 +120,7 @@ public sealed class LaunchTests : Rows
     [Fact]
     public void A_settings_update_cannot_replace_the_active_read_only_profile()
     {
-        var threadSettings = new
-        {
-            activePermissionProfile = new { id = ":workspace" }, sandboxPolicy = new { type = "readOnly" },
-            approvalPolicy = Policy, approvalsReviewer = "user", cwd = "/work", model = "actual", modelProvider = "provider",
-            collaborationMode = new { mode = "default", settings = new { model = "actual" } }
-        };
-        Broken(Codec.Read(Open().State, Event("ThreadSettingsUpdatedNotification", new { threadId, threadSettings })));
+        Broken(Codec.Read(Open().State, Tier("actual", null, new { id = ":workspace" })));
     }
 
     [Fact]

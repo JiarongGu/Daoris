@@ -326,7 +326,7 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | Report | Where it goes |
   |---|---|
   | `Ready(mark, tree?, seeded, windowsSandbox?)` | The opening with its mark, launched tree, seed confirmation and effective Windows sandbox level where applicable |
-  | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran`, the latest known fields together at turn end |
+  | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran`. A driver declaring `ReportsFullTier` replaces the model and effort together, even when a field becomes unknown. Other drivers can supply one field at a time. The fact carries this distinction through replay. |
   | `Partial(turn, part)`, `Text(turn, said, tokens?)`, `Thought(turn, content, tokens?)` | Live text to the stream, completed texts and thoughts to entries by the agent |
   | `SayTaken(entry)` | `context.taken` records the provider's confirmation of this offer |
   | `SayNotTaken(entry)` | `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |

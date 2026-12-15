@@ -26,7 +26,7 @@ static class RunReports
             Life.Due due => new Input.Overdue(s.EndTurn("interrupted") with { Turn = due.Turn }),
             Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
             Report.RunEnded or Report.Text or Report.Thought or Report.ActDone => sent.What,
-            Report.Ran ran => new SessionFact.TurnRan(s.Id, run, ran.Turn, ran),
+            Report.Ran ran => new SessionFact.TurnRan(s.Id, run, ran.Turn, ran) { FullTier = sent.From.Card.ReportsFullTier },
             Report.Partial part => new SessionFact.Streamed(s.Id, part.Part),
             Report.SayTaken taken => new SessionFact.Taken(s.Id, taken.Entry),
             Report.SayNotTaken missed => new SessionFact.Deferred(s.Id, missed.Entry),
