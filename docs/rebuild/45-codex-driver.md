@@ -78,9 +78,11 @@ A decline carries no reason. The card says the agent is not told until a capture
 agent receives the reason in a following `turn/steer`.
 
 While `write` is seen, exercise the hold through [Claude's capture hook](42-claude-driver.md#the-card-in-full-mode).
-Promote it only on evidence
-from a person-started Windows capture that **both** paths wait for the answer on allow and
-refusal and that each refusal leaves its target alone.
+Promote `write` only for a Windows sandbox level where a person-started capture proves all three.
+
+1. Patches and command escalations both wait for the answer on allow and refusal.
+2. Each refusal leaves its target untouched.
+3. The Windows sandbox itself blocks a shell write attempted without escalation.
 
 ### Doors
 
