@@ -65,7 +65,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock).ConfigureAwait(false);
             var configuring = configuration.RunAsync();
             readers.Add(configuring);
-            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store.Ending, place, closing.Token).ConfigureAwait(false);
+            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store, place, closing.Token).ConfigureAwait(false);
             var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             readers.Add(stream.ReadAsync(recovered.Task));
             var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock).ConfigureAwait(false);

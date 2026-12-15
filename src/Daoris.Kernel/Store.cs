@@ -87,6 +87,10 @@ public interface IStore : IDisposable
     void Commit(Changes changes);
     Sent? Find(string key);
     Answer? Ending(long seq);
+    /// <summary>Record evidence outside broadcast order. Capture the signal before reading.
+    /// An ending or late answer committed during the read will signal another pass.</summary>
+    Task EndingsChanged { get; }
+    IReadOnlyList<Stored> Decided(string kind, string outcome, long after);
     Stored? Get(long seq);
 }
 
@@ -101,6 +105,11 @@ public sealed class SqliteStore : IStore
     const int Version = 1;
     readonly SqliteConnection db;
     readonly Lock use = new();
+    TaskCompletionSource? endings;
+    public Task EndingsChanged
+    {
+        get { lock (use) return (endings ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task; }
+    }
 
     public SqliteStore(string path)
     {
@@ -252,6 +261,11 @@ public sealed class SqliteStore : IStore
                 else Exec(tx, "INSERT OR REPLACE INTO given_back(grp, pos, seq, attempts, retry) VALUES ($grp,$pos,$seq,$attempts,$retry)",
                     ("$grp", group), ("$pos", pos), ("$seq", row.Seq), ("$attempts", row.Attempts), ("$retry", Ms(row.NextAt)));
             tx.Commit();
+            if (endings is not null && (c.Closed.Count != 0 || c.Decisions.Any(d => d.Outcome == "late")))
+            {
+                endings.TrySetResult();
+                endings = null;
+            }
         }
     }
 
@@ -298,6 +312,13 @@ public sealed class SqliteStore : IStore
     public Stored? Get(long seq)
     {
         lock (use) return Rows($"SELECT {Columns} FROM messages WHERE seq=$seq", ReadStored, ("$seq", seq)).FirstOrDefault();
+    }
+
+    public IReadOnlyList<Stored> Decided(string kind, string outcome, long after)
+    {
+        lock (use) return Rows($"SELECT {Prefixed} FROM messages m WHERE m.kind=$kind AND m.seq>$after "
+            + "AND EXISTS (SELECT 1 FROM decisions d WHERE d.seq=m.seq AND d.outcome=$outcome) ORDER BY m.seq",
+            ReadStored, ("$kind", kind), ("$after", after), ("$outcome", outcome));
     }
 
     public void Dispose()

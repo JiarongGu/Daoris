@@ -125,7 +125,7 @@ sealed class ViewsModule
         {
             current = window;
             stream = status.Stream + 1;
-            Publish(status with { Stream = stream, Ready = false, Asks = [] });
+            Publish(status with { Stream = stream, Ready = false, Asks = [], Receipts = null });
         }
 
         void Ready()
@@ -134,10 +134,10 @@ sealed class ViewsModule
                 if (!window.Closing.IsCancellationRequested) Publish(status with { Ready = true });
         }
 
-        void Replace(Permission[] cards)
+        void Replace(Permission[] cards, PermissionReceipt[] receipts)
         {
             lock (gate)
-                if (!window.Closing.IsCancellationRequested) Publish(status with { Asks = cards });
+                if (!window.Closing.IsCancellationRequested) Publish(status with { Asks = cards, Receipts = receipts });
         }
 
         void Paint(ChangeMsg change)

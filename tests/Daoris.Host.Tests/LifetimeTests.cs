@@ -103,6 +103,8 @@ public sealed class LifetimeTests : IAsyncLifetime
             return rows;
         }
         public Stored? Get(long seq) => store.Get(seq);
+        public Task EndingsChanged => store.EndingsChanged;
+        public IReadOnlyList<Stored> Decided(string kind, string outcome, long after) => store.Decided(kind, outcome, after);
         public void Dispose() { store.Dispose(); Assert.Equal(0, test.programs.Alive); }
     }
 
@@ -293,7 +295,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         var stream = await HostWindow.JoinAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock,
-            store.Ending, new("session/missing"), quit.Token).WaitAsync(bound.Token);
+            store, new("session/missing"), quit.Token).WaitAsync(bound.Token);
         var reading = stream.ReadAsync();
         try
         {
@@ -344,7 +346,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         {
             Body = """{"kind":"publish","subject":"7","doors":[],"refuse":"no","always":{"garden":"yes"}}""",
         };
-        var card = HostWindow.Describe(new(new(1, null, default, ask), 2, Task.CompletedTask));
+        var card = Views.PermissionReceipts.Describe(new(new(1, null, default, ask), 2, Task.CompletedTask));
         Assert.Equal(["refuse", "always"], card.Choices.Select(c => c.Key));
         Assert.Equal("garden", card.Choices.Last().Args!["scope"]);
     }
@@ -378,7 +380,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         await Written(ConfigurationService.Ask);
         await Quit();
         await old.Closed.WaitAsync(bound.Token);
-        Assert.Equal("the window is quitting", (await shown.AnswerAsync(old, "once").WaitAsync(bound.Token)).Reason);
+        Assert.Equal("views.quitting", (await Press(shown, $"ask/{old.Message.Seq}", "answer", new { answer = "once" }, version: old.Version)).Refusal?.Words.Key);
         folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
         replay.Reset();
         var arriving = Open(waitForSnapshot: false);
@@ -389,19 +391,26 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.False(again.Initial.IsCompleted);
         Assert.Equal("views.replaying", again.Open(new("home")).Refusal?.Words.Key);
         var card = await again.Asks.ReadAsync(bound.Token);
-        var permission = HostWindow.Describe(card);
+        var permission = again.Receipts.Live(card);
         Assert.Equal(["resume"], permission.Doors);
         Assert.Equal(card.Message.Message.Deadline, permission.Deadline);
         Assert.Equal(card.Version, permission.Version);
         Assert.NotEqual(old.Version, card.Version);
-        Assert.Equal(Verdict.Denied, (await again.AnswerAsync(old, "once").WaitAsync(bound.Token)).Verdict);
-        Assert.Equal(Verdict.Admitted, (await again.AnswerAsync(card, "once").WaitAsync(bound.Token)).Verdict);
+        Task<Views.PressReply> Allow(WindowAsk ask) =>
+            Press(again, $"ask/{ask.Message.Seq}", "answer", new { answer = "once" }, version: ask.Version);
+        Assert.NotNull((await Allow(old)).Refusal);
+        Assert.Null((await Allow(card)).Refusal);
         await Written(TurnRan);
         replay.Set();
         driver.Current.Text("checked");
         driver.Current.End("yielded");
         var result = await again.CallAsync(question).WaitAsync(bound.Token);
         Assert.Equal((original.Seq, "checked"), (result.Seq, result.Reply?.Message.Body));
+        await Quit();
+        var reopened = await Open();
+        var receipt = reopened.Receipts.Read().Single(r => r.Card.Seq == card.Message.Seq);
+        Assert.Equal(("once", id), (receipt.Outcome.Key, receipt.Card.Session));
+        Assert.NotNull(receipt.Card.Input);
     }
 
     [Fact]
@@ -428,8 +437,9 @@ public sealed class LifetimeTests : IAsyncLifetime
         var before = first.Open(place).Snapshot!;
         var waiting = first.CallAsync(Request(ConfigurationService.Ask, id));
         var card = await first.Asks.ReadAsync(bound.Token);
-        Task<Sent>? press = null;
-        using var listener = first.Closing.Register(() => press = first.AnswerAsync(card, "once"));
+        Task<Views.PressReply>? press = null;
+        using var listener = first.Closing.Register(() =>
+            press = Press(first, $"ask/{card.Message.Seq}", "answer", new { answer = "once" }, version: card.Version));
         failures = 2;
         var lost = await StartSession(first);
         var next = await windows.Reader.ReadAsync(bound.Token);
@@ -440,7 +450,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         var interrupted = await waiting.WaitAsync(bound.Token);
         var denied = await press!.WaitAsync(bound.Token);
         Assert.Equal("the window is restarting", interrupted.Reason);
-        Assert.Equal("the window is restarting", denied.Reason);
+        Assert.Equal("views.restarting", denied.Refusal?.Words.Key);
         Assert.Equal("views.restarting", first.Open(place).Refusal?.Words.Key);
         var initial = await next.Initial.WaitAsync(bound.Token);
         Assert.Equal((before.Place, 1L), (initial.Place, initial.Seq));

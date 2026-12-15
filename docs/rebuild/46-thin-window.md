@@ -99,7 +99,7 @@ close together on the run row. The exit wait appears on the session and only the
 by `run.waiting`. Both clear when the fold ends the wait. A helper start changes the parent's
 act and adds the child in the same step.
 
-The host gives Views only the `IStore.Ending` lookup. For a prepared attempt Views follows
+For a prepared attempt Views uses `IStore.Ending`. It follows
 [`Re` on its opening](41-runtime.md#following-one-session) to the hashes in the prepare reply.
 A helper opened directly by its parent has no separate hashes. On a helper move the opening
 itself carries the hashes of the combined settings. The helper uses the new cast and
@@ -235,7 +235,12 @@ reply has no broadcast position, so the watch alone cannot supply that sentence.
 
 If an acknowledgement reaches the kernel on a held receipt after its request ended, the kernel
 records a [`late` decision](40-bus.md#requests-answers-and-notices) against the answer's sequence.
-The Views fold must read that decision separately as evidence. The original ending stands.
+The original ending stands. [PermissionReceipts](../../src/Daoris.Views/PermissionReceipts.cs)
+reads admitted cards and late answers by kind and decision, following the two links
+with `Get`. The configuration card names the session from the level asked, since the
+act can have a different subject. The desktop takes the store's ending signal before
+reading, then checks outstanding endings on each signal. Receipts travel with the
+live cards in `STATUS`. Replay supplies no buttons for a receipt.
 
 ## What appears where
 

@@ -594,6 +594,8 @@ public sealed class MicrokernelTests : IDisposable
         var late = (await Reply())[1];
         var decision = Assert.Single(store.Last!.Decisions);
         Assert.Equal(("late", late.Seq, late.Reason), (decision.Outcome, decision.Seq, decision.Error));
+        var earlier = inner.Decided(Answered().Kind, "late", 0).First();
+        Assert.Equal(late.Seq, Assert.Single(inner.Decided(Answered().Kind, "late", earlier.Seq)).Seq);
         Assert.Equal(Answered() with { Re = act.Seq }, Assert.Single(store.Last.Messages).Message);
         Assert.Equal(Verdict.Denied, (await reader.Acknowledge(take.Receipt).WaitAsync(Patience.Token)).Verdict);
     }
@@ -1560,6 +1562,8 @@ public sealed class MicrokernelTests : IDisposable
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public Sent? Find(string key) => Found ?? inner.Find(key);
         public Answer? Ending(long seq) => inner.Ending(seq);
+        public Task EndingsChanged => inner.EndingsChanged;
+        public IReadOnlyList<Stored> Decided(string kind, string outcome, long after) => inner.Decided(kind, outcome, after);
         public Action<long, long>? Scanned { get; set; }
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
         {

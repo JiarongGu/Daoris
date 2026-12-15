@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Runtime;
 using Daoris.Configuration;
@@ -26,12 +25,13 @@ public sealed class HostWindow
 
     OpenRequest place;
 
-    HostWindow(Handle window, WindowAsks asks, ViewService views, OpenRequest place, CancellationToken closing,
+    HostWindow(Handle window, WindowAsks asks, IStore store, OpenRequest place, CancellationToken closing,
         TimeProvider clock, TimeSpan lease)
     {
         this.window = window;
         this.asks = asks;
-        this.views = views;
+        views = new(store.Ending);
+        Receipts = new(store);
         this.place = place;
         this.clock = clock;
         this.lease = lease;
@@ -40,10 +40,10 @@ public sealed class HostWindow
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, TimeSpan lease, TimeProvider clock,
-        Func<long, Answer?> ending, OpenRequest place, CancellationToken closing)
+        IStore store, OpenRequest place, CancellationToken closing)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock).ConfigureAwait(false);
-        return new HostWindow(window, asks, new ViewService(ending), place, closing, clock, lease);
+        return new HostWindow(window, asks, store, place, closing, clock, lease);
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -51,11 +51,21 @@ public sealed class HostWindow
 
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
+    public PermissionReceipts Receipts { get; }
 
     public async Task<PressReply> PressAsync(PressRequest press, Func<Task<string?>> pick)
     {
         PressReply Closed() => PressReply.Denied($"views.{ClosingAction}", retryable: Restarting);
         if (Closing.IsCancellationRequested) return Closed();
+        // Recovery itself can need approval before the initial snapshot.
+        if (press.Verb == "answer")
+        {
+            if (!press.Row.StartsWith("ask/", StringComparison.Ordinal) || !long.TryParse(press.Row.AsSpan(4), out var seq)
+                || press.Field("answer") is not { } choice) return PressReply.Denied("views.invalid");
+            var sent = await asks.AnswerAsync(seq, press.Version, choice, press.Field("scope"), press.Field("text")).ConfigureAwait(false);
+            if (sent.Verdict == Verdict.Admitted) return new(Outcome: new("views.pending"), Sequence: sent.Seq);
+            return Closing.IsCancellationRequested ? Closed() : PressReply.Denied("views.stale");
+        }
         if (!Initial.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
@@ -80,21 +90,6 @@ public sealed class HostWindow
         {
             return PressReply.Denied("views.unavailable", e.Message, retryable: true);
         }
-    }
-
-    sealed record Choices(string Kind, string Subject, string[] Doors, string? Once, string? Refuse, Dictionary<string, string>? Always);
-
-    public static Permission Describe(WindowAsk card)
-    {
-        var message = card.Message.Message;
-        var asked = JsonSerializer.Deserialize<Choices>(message.Body, Messages.Json)!;
-        List<Words> choices = [];
-        if (asked.Once is not null) choices.Add(new("once"));
-        if (asked.Refuse is not null) choices.Add(new("refuse"));
-        if (asked.Always is not null)
-            foreach (var scope in asked.Always.Keys)
-                choices.Add(new("always", new Dictionary<string, string> { ["scope"] = scope }));
-        return new(card.Message.Seq, card.Version, asked.Kind, asked.Subject, asked.Doors, choices, message.Deadline);
     }
 
     /// <summary>Read the runtime's current model window only on disclosure. A trim
@@ -150,18 +145,6 @@ public sealed class HostWindow
     }
 
     internal Task CloseAsync(Task runtimeClosed) => asks.CloseAsync(runtimeClosed, CloseReason);
-
-    /// <summary>Only the displayed receipt can be spent. Closing takes priority even when
-    /// the last card has closed but the desktop has yet to remove it.</summary>
-    public async Task<Sent> AnswerAsync(WindowAsk card, string answer, string? scope = null, string? text = null)
-    {
-        if (!Closing.IsCancellationRequested)
-        {
-            var sent = await asks.AnswerAsync(card.Message.Seq, card.Version, answer, scope, text).ConfigureAwait(false);
-            if (sent.Verdict == Verdict.Admitted || !Closing.IsCancellationRequested) return sent;
-        }
-        return new Sent(card.Message.Seq, Verdict.Denied, CloseReason);
-    }
 
     // A committed request belongs to its key. Cancelling the caller here would withdraw it
     // from the kernel, even when the next window should be able to rejoin it.

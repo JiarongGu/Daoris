@@ -13,10 +13,14 @@ public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows
 // A live take has no watch position. Its lifetime and version are independent of the
 // transcript. A status replaces all cards, including on reconnect after page load.
 public sealed record Permission(long Seq, long Version, string Kind, string Subject, IReadOnlyList<string> Doors,
-    IReadOnlyList<Words> Choices, DateTimeOffset? Deadline);
+    IReadOnlyList<Words> Choices, DateTimeOffset? Deadline, string? Session = null, long? Gate = null, long? Held = null,
+    string? Input = null);
+
+public sealed record PermissionReceipt(Permission Card, Words Outcome, string? Text, long? Late, Words? Choice, string? Word);
 
 public sealed record RestartNotice(long Revision, string Text, IReadOnlyList<RestartNotice>? Previous = null);
-public sealed record WindowStatus(long Stream, long Revision, bool Ready, IReadOnlyList<Permission> Asks, RestartNotice? Restart);
+public sealed record WindowStatus(long Stream, long Revision, bool Ready, IReadOnlyList<Permission> Asks, RestartNotice? Restart,
+    IReadOnlyList<PermissionReceipt>? Receipts = null);
 public sealed record OpenReply(WindowStatus Status, SnapshotMsg? Snapshot, Refusal? Refusal);
 public sealed record WindowChange(long Stream, ChangeMsg Change);
 

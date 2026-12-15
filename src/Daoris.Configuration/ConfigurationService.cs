@@ -229,6 +229,9 @@ public sealed class ConfigurationService
             Body = JsonSerializer.Serialize(new
             {
                 kind, subject, doors,
+                // The subject belongs to the act and can differ from the session
+                // whose permission is being asked, especially for a helper.
+                session = (asked.Session?.Attrs["session"] as Value.Text)?.V,
                 once = $"{kind} on {subject} goes ahead this time, and the next is asked again",
                 refuse = $"{kind} on {subject} is refused, with your sentence if you give one",
                 always = asked.Offered.ToDictionary(s => s.Name,

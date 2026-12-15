@@ -158,6 +158,7 @@ public sealed class AskTests
         var sent = await agent.SendAsync(Act);
         var asked = await rig.Asked();
         var body = JsonNode.Parse(asked.Message.Message.Body)!;
+        Assert.Equal("s", body["session"]?.GetValue<string>());
         Assert.Equal((Verdict.Held, Ask, (long?)sent.Seq), (sent.Verdict, asked.Message.Message.Kind, rig.Record().Single(m => m.Seq == asked.Message.Message.Re).Message.Re));
         Assert.Equal("door.ask@1 work k machine workspaces/w repositories/r", string.Join(" ", new[] { body["kind"]!, body["subject"]!, body["doors"]!.AsArray().Single()! }
             .Select(n => n.GetValue<string>()).Concat(body["always"]!.AsObject().Select(s => s.Key))));

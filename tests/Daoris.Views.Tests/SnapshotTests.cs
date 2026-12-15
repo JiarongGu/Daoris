@@ -25,6 +25,37 @@ public sealed class SnapshotTests
     }
 
     [Fact]
+    public void A_receipt_waits_for_the_gate_and_a_late_acknowledgement_cannot_replace_the_reduction()
+    {
+        using var store = new SqliteStore(":memory:");
+        var book = new PermissionReceipts(store);
+        var first = new Changes();
+        first.Messages.Add(new(1, 7, default, new("publish", "work") { Body = "held" }));
+        first.Messages.Add(new(2, null, default, new(Kinds.Ask, "work") { Re = 1 }));
+        first.Messages.Add(new(3, 2, default, new(ConfigurationService.Ask, "work") { Re = 2,
+            Body = """{"session":"s","kind":"publish","subject":"work","doors":["post"],"always":{"machine":"yes"}}""" }));
+        var requested = new Stored(4, 3, default, new(ConfigurationService.Answer, "window")
+            { Re = 3, Attrs = Attrs.None.With("answer", "always").With("scope", "machine") });
+        first.Messages.Add(requested);
+        first.Decisions.Add(new(3, default, "allowed", []));
+        first.Closed.Add(3, new(3, requested, null, null, null));
+        store.Commit(first);
+        Assert.Equal("views.pending", Assert.Single(book.Read()).Outcome.Key);
+        var changed = book.Changed;
+        var second = new Changes();
+        var final = new Stored(5, 2, default, new(ConfigurationService.Answer, "work")
+            { Re = 2, Text = "edited", Attrs = Attrs.None.With("answer", "once") });
+        second.Messages.Add(final);
+        second.Closed.Add(2, new(2, final, null, null, null));
+        second.Messages.Add(requested with { Seq = 6 });
+        second.Decisions.Add(new(6, default, "late", []));
+        store.Commit(second);
+        Assert.True(changed.IsCompleted);
+        var receipt = Assert.Single(book.Read());
+        Assert.Equal(("once", "edited", 6L, "held"), (receipt.Outcome.Key, receipt.Text, receipt.Late, receipt.Card.Input));
+    }
+
+    [Fact]
     public void Only_protocol_reasons_get_catalogue_words()
     {
         var views = new ViewService(_ => null);

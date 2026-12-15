@@ -6,7 +6,7 @@ namespace Daoris.Desktop;
 
 /// <summary>One recovered host window. Cards can arrive while the record is
 /// replaying, and can close while the transcript is waiting for its next paint.</summary>
-sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[]> replace, Action<ChangeMsg> send)
+sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], PermissionReceipt[]> replace, Action<ChangeMsg> send)
 {
     public async Task ListenAsync()
     {
@@ -25,18 +25,29 @@ sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[]> re
     {
         var held = new List<WindowAsk>();
         var available = window.Asks.WaitToReadAsync(token).AsTask();
+        var changes = window.Receipts.Changed;
+        var receipts = window.Receipts.Read();
+        if (receipts.Length > 0) replace([], receipts);
         while (!token.IsCancellationRequested)
         {
-            var signal = await Task.WhenAny([available, .. held.Select(c => c.Closed)]).WaitAsync(token).ConfigureAwait(false);
+            var signal = await Task.WhenAny([available, changes, .. held.Select(c => c.Closed)]).WaitAsync(token).ConfigureAwait(false);
             if (signal == available)
             {
                 if (!await available.ConfigureAwait(false)) return;
                 while (window.Asks.TryRead(out var card)) held.Add(card);
                 available = window.Asks.WaitToReadAsync(token).AsTask();
             }
-            held.RemoveAll(c => c.Closed.IsCompleted);
+            var removed = held.RemoveAll(c => c.Closed.IsCompleted);
+            if (changes.IsCompleted || removed != 0)
+            {
+                var onlyEndings = signal == changes && removed == 0;
+                changes = window.Receipts.Changed;
+                var next = window.Receipts.Read();
+                if (onlyEndings && receipts.SequenceEqual(next)) continue;
+                receipts = next;
+            }
             if (!token.IsCancellationRequested)
-                replace([.. held.Select(HostWindow.Describe).OrderBy(c => c.Deadline)]);
+                replace([.. held.Select(window.Receipts.Live).OrderBy(c => c.Deadline)], receipts);
         }
     }
 

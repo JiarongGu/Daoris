@@ -61,6 +61,7 @@ export interface SnapshotMsg {
 export interface WindowStatus {
   asks: Permission[];
   ready: boolean;
+  receipts?: PermissionReceipt[];
   restart?: RestartNotice;
   revision: number;
   stream: number;
@@ -123,10 +124,23 @@ export interface Permission {
   choices: Words[];
   deadline?: string;
   doors: string[];
+  gate?: number;
+  held?: number;
+  input?: string;
   kind: string;
   seq: number;
+  session?: string;
   subject: string;
   version: number;
+}
+
+export interface PermissionReceipt {
+  card: Permission;
+  choice?: Words;
+  late?: number;
+  outcome: Words;
+  text?: string;
+  word?: string;
 }
 
 export interface RestartNotice {
