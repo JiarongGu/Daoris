@@ -159,9 +159,10 @@ If one life ends with work outstanding, the [supervisor](../../src/Daoris.Runtim
 cancels its calls, seals its machine and swaps inboxes before waiting for a read or return.
 [Recovery](../../src/Daoris.Runtime/Replay.cs) takes the whole table at open and just
 that session after a loss. One deadline covers group proof, recovered facts, child
-returns and answers. Parents recover first. A replacement inbox accepts posts while
-recovery reads the parent state and child closes from the table. This also covers a
-post that missed both inboxes. Work begins after recovery.
+returns and answers. Parents recover first. Parent and child posts use the same gate
+as the inbox swap. Recovery reads parent state and child closes from the table for
+posts that reached the old inbox. The replacement accepts posts throughout recovery
+and begins work after it.
 
 The replacement keeps the consumer and started work with its renewal, including
 a direct question committed as the read was cancelled. A second offer keeps its receipt
@@ -172,11 +173,13 @@ A held verb brings its original receipt and renewal.
 Only a restart needs to resume one. The folded sequence and key identify a
 committed stop even if its helper has since failed. The answer waits for any
 remaining child returns. A refusal that exhausted its write attempts gets no
-second submission from the life.
+second submission from the life. Shutdown gives a queued verb's refusal its own
+write lease. It can retry a rolled-back write until the receipt ends or the lease expires.
 
-A stop withdrawn before acceptance can have cancelled a helper opening, a question
-resume or a summary lookup. The same life retries the interrupted preparation
-without spending a recovery.
+A stop behind a limit change lets the recovering helper finish opening so the
+change can use its cast. A stop withdrawn before acceptance can have cancelled a
+helper opening, a question resume or a summary lookup. The same life retries the
+interrupted preparation without spending a recovery.
 
 All sessions share one in-place recovery per runtime lease. The lease begins
 when the supervisor installs a replacement. Even after it expires, the same

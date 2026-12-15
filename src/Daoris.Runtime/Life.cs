@@ -111,9 +111,9 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         try
         {
             if (await pending.ConfigureAwait(false) is { } item)
-                inbox.Writer.TryWrite(new FromAttempt(agent, item));
+                Post(new FromAttempt(agent, item));
         }
-        catch (Exception e) { inbox.Writer.TryWrite(new FromAttempt(agent, new Input.Failed(e.Message))); }
+        catch (Exception e) { Post(new FromAttempt(agent, new Input.Failed(e.Message))); }
     }
 
     public void Release()
@@ -197,8 +197,8 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         var left = new List<Asked>();
         foreach (var item in deferred)
             if (item is Asked ask && (replacement is null || session.Accepted(ask.Read.Message))) left.Add(ask);
-            else if (item is Asked verb) replacement!.Post(verb with { Interrupted = null });
-            else if (item is Lookup && replacement is not null) replacement.Post(item);
+            else if (replacement is not null && item is Lookup or Asked)
+                replacement.Post(item is Asked verb ? verb with { Interrupted = null } : item);
             else if (item is Lookup pending) pending.TrySetResult(null);
         return [.. left];
     }
@@ -240,7 +240,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         public CancellationToken Token => closed.Token;
         public Report.RunEnded? End => opening.End;
 
-        void Send(object what) => life.inbox.Writer.TryWrite(new FromRun(this, what));
+        void Send(object what) => life.Post(new FromRun(this, what));
 
         public void Retry(FromRun item, Task delay)
         {
@@ -326,6 +326,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
 }
 
 record Receipt(Read Read, ITimer? Renewal);
+/// <summary>A verb the person asked, as its request was read, with the preparation it interrupted in this inbox.</summary>
 sealed record Asked(Read Read, Verb Verb, ITimer? Renewal) : Receipt(Read, Renewal)
 {
     public Do? Interrupted { get; set; }
