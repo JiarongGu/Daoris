@@ -15,6 +15,7 @@ public sealed partial class Codec
     readonly ImmutableArray<string>.Builder lines = ImmutableArray.CreateBuilder<string>();
     JsonElement? request;
     bool openingReply;
+    bool turnReply;
     TurnState Current
     {
         get => state.Turn ?? throw new Broken("unsolicited turn");
@@ -87,8 +88,22 @@ public sealed partial class Codec
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {
             if (codec.openingReply) return Stop(state, $"invalid {state.Stage} reply", line);
+            if (codec.turnReply) return codec.RejectTurn("invalid turn/start reply", line);
             return new(state, [new Malformed(line)], codec.request is { } id ? [Error(id, -32602)] : []);
         }
+    }
+
+    void ReleaseTurn() => state = state with
+    {
+        Turn = null, EndedTurns = Current.Id is { } id ? state.EndedTurns.Add(id) : state.EndedTurns
+    };
+
+    Reading RejectTurn(string why, string? raw = null)
+    {
+        if (raw != null) reports.Add(new Malformed(raw));
+        reports.Add(TurnEnded.ProviderFailure(Current.Number, why));
+        ReleaseTurn();
+        return Finish();
     }
 
     Reading Reply(JsonElement frame)
@@ -97,13 +112,13 @@ public sealed partial class Codec
         openingReply = (state.Stage, id) is (Stage.Initialize, "initialize") or (Stage.Config, "config/read")
             or (Stage.Thread, "thread/start") or (Stage.Mcp, "mcpServerStatus/list");
         if (state.Stage != Stage.Ready && !openingReply) throw new JsonException();
+        turnReply = state.Turn is { Accepted: false } turn && id == $"turn:{turn.Number}";
         if (frame.Has("error"))
         {
             var why = frame.GetProperty("error").Text("message");
             if (id == "account/rateLimits/read" && state.AwaitingLimits)
                 return new(state with { AwaitingLimits = false }, [], []);
-            if (state.Turn is { Accepted: false } t && id == $"turn:{t.Number}")
-                return new(state with { Turn = null }, [TurnEnded.ProviderFailure(t.Number, why)], []);
+            if (turnReply) return RejectTurn(why);
             if (openingReply) return Stop(state, why);
             throw new JsonException();
         }
@@ -135,7 +150,7 @@ public sealed partial class Codec
                 state = state with { AwaitingLimits = false };
                 Quotas(result);
                 break;
-            case var _ when state.Turn is { Accepted: false } turn && id == $"turn:{turn.Number}":
+            case var _ when turnReply:
                 Bind(result.GetProperty("turn").Name("id"));
                 state = state with { First = false, Turn = Current with { Accepted = true } };
                 break;

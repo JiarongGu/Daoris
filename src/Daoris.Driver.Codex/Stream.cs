@@ -172,6 +172,6 @@ public sealed partial class Codec
         Flush();
         Account(end.Reason == "overflow");
         reports.Add(end);
-        state = state with { Turn = null, EndedTurns = state.EndedTurns.Add(Current.Id!) };
+        ReleaseTurn();
     }
 }

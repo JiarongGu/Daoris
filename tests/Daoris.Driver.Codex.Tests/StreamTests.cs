@@ -81,6 +81,17 @@ public sealed class StreamTests : Rows
     }
 
     [Fact]
+    public void A_start_reply_without_a_turn_id_fails_only_that_turn_and_keeps_the_seed()
+    {
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
+        var bad = RawReply(sent, new { turn = new { status = "inProgress" } });
+        var end = Assert.Single(bad.Reports.OfType<TurnEnded>());
+        Assert.Equal((7, "providerFailed"), (end.Turn, end.Reason));
+        var retry = Codec.Turn(bad.State, 8, new(1, Entry.Message, "go"), "retry");
+        Assert.Equal("seed\n\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
+    }
+
+    [Fact]
     public void A_rejected_first_turn_does_not_spend_the_seed()
     {
         var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
