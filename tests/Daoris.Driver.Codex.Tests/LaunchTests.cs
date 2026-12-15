@@ -93,6 +93,7 @@ public sealed class LaunchTests : Rows
         Broken(Thread(start, cwd: "/other"));
         Broken(Thread(start, threadCwd: "/other"));
         Request(Thread(start, cwd: "/WORK/"), "ListMcpServerStatusParams");
+        Broken(Thread(Checked(os: "linux"), cwd: "/WORK/"));
     }
 
     [Fact]

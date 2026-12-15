@@ -103,6 +103,17 @@ public sealed class ActTests : Rows
         Accepted(Ask(command.State, true), "rpc", ActClass.Write);
     }
 
+    [Theory]
+    [InlineData("linux", "disabled")]
+    [InlineData("macos", "elevated")]
+    public void Outside_Windows_the_configured_Windows_level_has_no_effect(string os, string level)
+    {
+        var ready = Open(level, os: os);
+        Assert.Null(Assert.IsType<Ready>(Assert.Single(ready.Reports)).WindowsSandbox);
+        var command = Item(Begin(ready.State).State, Command("inProgress"), true);
+        Accepted(Ask(command.State, false), "rpc", ActClass.Write);
+    }
+
     [Fact]
     public void Each_ordinary_callback_on_one_command_gets_a_seen_act_and_its_own_answer()
     {

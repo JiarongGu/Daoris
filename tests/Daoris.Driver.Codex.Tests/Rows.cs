@@ -74,17 +74,17 @@ public abstract class Rows
         ImmutableSortedDictionary<string, string>.Empty.Add("codex_home", "/cast").Add("PATH", "given"));
     protected static readonly Launch Launching = Launch.For(Start, new Dictionary<string, string> { ["SystemRoot"] = "required", ["Path"] = "base" });
 
-    protected static Reading Initialized(Launch? launch = null) => Reply(Codec.Open(launch ?? Launching, "tree"),
-        new { codexHome = "/cast", platformFamily = "windows", platformOs = "windows", userAgent = "codex" });
+    protected static Reading Initialized(Launch? launch = null, string os = "windows") => Reply(Codec.Open(launch ?? Launching, "tree"),
+        new { codexHome = "/cast", platformFamily = os == "windows" ? "windows" : "unix", platformOs = os, userAgent = "codex" });
     protected static object Layer(object name, object? config = null, string? disabledReason = null) =>
         new { name, config = config ?? new { }, version = "1", disabledReason };
     protected static Reading Config(object config, params object[] layers) =>
         Reply(Initialized(), new { config, origins = new { }, layers });
-    protected static Reading Checked(string? level = "elevated", Launch? launch = null)
+    protected static Reading Checked(string? level = "elevated", Launch? launch = null, string os = "windows")
     {
         object config = level is null ? new { } : new { windows = new { sandbox = level } };
         object[] layers = [Layer(new { type = "user", file = "/cast/config.toml" }), Layer(new { type = "project", dotCodexFolder = "/work/.codex" })];
-        var folders = Reply(Initialized(launch), new { config, origins = new { }, layers });
+        var folders = Reply(Initialized(launch, os), new { config, origins = new { }, layers });
         return Codec.Rules(folders.State, folders.RuleFolders.ToDictionary(f => f, _ => Array.Empty<string>()));
     }
 
@@ -104,8 +104,8 @@ public abstract class Rows
             modelProvider = "provider", preview = "", projectId = (string?)null, source = "appServer", status = new { type = "idle" }, turns = Array.Empty<object>()
         }
     });
-    protected static Reading Open(string? level = "elevated", Launch? launch = null) =>
-        Reply(Thread(Checked(level, launch)), new { data = Array.Empty<object>() });
+    protected static Reading Open(string? level = "elevated", Launch? launch = null, string os = "windows") =>
+        Reply(Thread(Checked(level, launch, os)), new { data = Array.Empty<object>() });
 
     // Turn summaries are deliberately populated.
     protected static object WireTurn(string status, object? error = null, string id = turnId) =>

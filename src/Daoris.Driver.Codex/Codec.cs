@@ -136,7 +136,7 @@ public sealed partial class Codec
                     ["""{"method":"initialized"}""", Call("config/read", new { includeLayers = true, cwd = launch.Folder })]);
             case "config/read" when state.Stage == Stage.Config:
                 var (level, folders) = Home.Inspect(launch, result);
-                return new(state with { Stage = Stage.Rules, Sandbox = level, RuleFolders = folders }, [], []) { RuleFolders = folders };
+                return new(state with { Stage = Stage.Rules, Sandbox = state.Windows ? level : null, RuleFolders = folders }, [], []) { RuleFolders = folders };
             case "thread/start" when state.Stage == Stage.Thread:
                 var started = result.GetProperty("thread");
                 if (!Home.SameFolder(result.Name("cwd"), launch.Folder, state.Windows)

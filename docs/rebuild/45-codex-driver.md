@@ -47,7 +47,9 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
 environment. Only the givens can supply the chosen account's `CODEX_HOME`. Check the home in
 `InitializeResponse` against it. Send the worked folder as `cwd` on `config/read` so the reply
 includes the project layers. Check the merged config and each enabled layer for instructions,
-hooks, MCP servers and settings that undo the launch overrides. Take `windows.sandbox` from the
+hooks, MCP servers and settings that undo the launch overrides. Off Windows, as reported by
+`InitializeResponse.platformOs`, leave the Windows level absent and treat command approvals
+as sandbox escalations. On Windows take `windows.sandbox` from the
 merged config, then fall back to the [CLI's legacy flags](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core/src/windows_sandbox.rs)
 and finally `disabled`. The [CLI config schema](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core/config.schema.json)
 gives the override names.
