@@ -55,8 +55,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    folder, including after replay.
 2. **Prepare.** `Preparation.cs` obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `session.opened` identifies the attempt,
-   role, place, consumer, requested cast and whether it serves queues. When configuration
-   prepared the attempt, `Re` links to its prepare request. A helper opened directly by
+   role, place, consumer, requested and resolved casts and whether it serves queues.
+   When configuration prepared the attempt, the opening includes its effective profile
+   and given hashes and `Re` links to its prepare request. A helper opened directly by
    its parent has no such request. A helper move takes the new cast, pin and environment
    from the reply. Its opening records the effective profile and given hashes after the
    runtime combines these with the helper's retained settings. The first opening or an

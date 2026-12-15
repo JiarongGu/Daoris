@@ -11,7 +11,7 @@ public sealed class ViewService
     readonly Lock gate = new();
     readonly TaskCompletionSource<long> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly Dictionary<string, SessionRows> histories = [];
-    readonly Func<long, Answer?> ending;
+    readonly PermissionReceipts receipts = new();
     SessionTable table = new();
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
@@ -19,14 +19,8 @@ public sealed class ViewService
     long position, painted, seq;
     DateTimeOffset at;
 
-    public ViewService(IStore store, Func<Message, WindowCard>? decodeCard = null)
-    {
-        ending = store.Ending;
-        Permissions = new(store.History, decodeCard ?? WindowCard.Read);
-        Watch = new(SessionFact.Watched.Append(ConfigurationService.Ask), Apply, CaughtUp);
-    }
+    public ViewService() => Watch = new([.. SessionFact.Watched, ConfigurationService.Ask, Kinds.RequestClosed, Kinds.RequestLate], Apply, CaughtUp);
 
-    public PermissionReceipts Permissions { get; }
     public WindowWatch Watch { get; }
     public Task<long> Ready => ready.Task;
 
@@ -44,10 +38,11 @@ public sealed class ViewService
         lock (gate)
         {
             if (read.Pos <= position) return;
-            if (read.Message.Message.Kind == ConfigurationService.Ask)
+            position = read.Pos;
+            at = read.Message.At;
+            if (read.Message.Message.Kind is ConfigurationService.Ask or Kinds.RequestClosed or Kinds.RequestLate)
             {
-                Permissions.Admit(read.Message);
-                position = read.Pos;
+                if (receipts.Fold(read) && shown is not null) changed.TrySetResult();
                 return;
             }
             var fact = SessionFact.Read(read.Message.Message);
@@ -56,13 +51,11 @@ public sealed class ViewService
             {
                 if (!histories.TryGetValue(id, out var history))
                     histories[id] = history = new((SessionFact.Requested)fact, read.Message.At);
-                history.Apply(table.Sessions.GetValueOrDefault(id), after.Sessions[id], fact, read, ending);
+                history.Apply(table.Sessions.GetValueOrDefault(id), after.Sessions[id], fact, read);
             }
             if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
             Update(fact.Session);
             table = after;
-            position = read.Pos;
-            at = read.Message.At;
             if (shown is not null) changed.TrySetResult();
         }
     }
@@ -155,6 +148,7 @@ public sealed class ViewService
             }
         }
         var home = request.Place == "home";
+        rows.AddRange(receipts.Shown(request.Place));
         rows.Add(Group(page, "page", children, new(home ? "views.home" : "views.session"),
             children.Count == 0 ? new(home ? "empty" : "emptyTranscript") : null));
         return rows;

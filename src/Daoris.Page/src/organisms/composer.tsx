@@ -63,17 +63,20 @@ export function Composer({ session, store, receipt }: { session: Row; store: Sto
   const { actions } = store;
   const row = session.id, id = session.evidence.request?.session;
   const { status } = store.read();
-  const asks = status?.asks.filter(card => card.session === id) ?? [];
+  const asks = status?.asks ?? [];
   const { composer } = controls(session);
   const send = composer.includes("send") ? () => void actions.run(row, session.version, "send") : undefined;
   if (!send && !asks.length && !receipt && !session.limit &&
       !actions.operation(row, "send") && !actions.operation(row, "interrupt")) return null;
   return <Box region="dock" edge="top">
     <Box column="compact" className="stack">
+      {asks.map(card => <Box key={card.version}>
+        {card.session !== id && <Text tone="strong">{ui("sessionId")} · {card.session ?? card.subject}</Text>}
+        <Ask card={card} actions={actions} />
+      </Box>)}
       <LimitCard session={session} />
       {receipt && <Receipt receipt={receipt} />}
-      {asks.length ? asks.map(card => <Ask key={card.version} card={card} actions={actions} />) :
-        send && <>
+      {!asks.some(card => card.session === id) && send && <>
           {!!session.queue?.length && <Box region="queue">{session.queue.map(item =>
             <Box key={item.number} className="toolbar">
               <Text tone="caption">{say(item.state)} · {say(item.author)}</Text>

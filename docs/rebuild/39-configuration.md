@@ -319,10 +319,9 @@ Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A 
 with a sentence, the session found by a level the ask names (a rule asked there, or none allowing there), so a helper's
 is found by its session's level. Otherwise configuration sends `config.ask@1` with `re` pointing to the ask.
 The [window's entry](46-thin-window.md#permission-answers) takes it through `window.asks`.
-Its body says what the act is (the held message's `kind` and `subject`, and the `doors` its rules reached),
-what yes and no do (`once` and `refuse`, a sentence each), and the scopes "always" may take (`always`, each by its name
-with what it does): this role at the machine, this role in this workspace, or this role in this repository or room, each
-offered only where the session's cell resolves to `allow` with the grant written there, since a cell set after it, in a
+Its body records the held input and sequence, kind, subject, session, names and declarations
+of the doors reached, flags for `once`, `refuse` and delivery of refusal reasons, and the
+names of the scopes for `always`. The page supplies the labels. Each scope is offered only where the session's cell resolves to `allow` with the grant written there, since a cell set after it, in a
 narrower file, overrides it. An ask that names no session configuration prepared is offered no scope. The window
 acknowledges its take with `config.answer@1`. Its `answer` is `once`, `refuse` or `always`. Only `always` carries
 `scope`, one of those offered. The optional text is the person's sentence. The window uses the same
@@ -335,8 +334,12 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   the lease), reloads, its cause the grant and its ask, and discharges the ask: the held act is judged again by the
   session's new set. The scopes are offered again from the settings in force when always is carried out, with the doors
   the ask reached when it was asked: an edit while the person thought may have set a narrower cell, which would override
-  the grant, and then no grant is written and the ask is discharged once, its sentence saying why. Configuration answers
-  the kernel's ask `once` for always too: what always stores is the grant in the settings, the one place a permission
+  the grant. In that case configuration writes nothing and reports the reduction to once.
+  It compares each named declaration's kind and type with the original. A changed declaration
+  gets no grant. The reply marks `changed` and the kernel judges the act again under the new rules,
+  asking again for a new asking rule. A written grant puts its scope in `grant` on the gate reply.
+  `inForce` records whether reload succeeded and the session has those declarations allowed.
+  A later reload leaves that receipt intact. The gate answer for always is `once` too. What always stores is the grant in the settings, the one place a permission
   lives. Rejected: the kernel's own `always`, a rule for that exact act which would allow it for the run whatever the
   settings say after.
 - **The loop stays free.** The window's answer is waited for beside the loop, a third thing `RunAsync` waits on, so

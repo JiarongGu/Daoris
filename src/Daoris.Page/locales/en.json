@@ -78,6 +78,8 @@
   "take": "Card version",
   "views.allowedOnce": "Allowed once",
   "views.allowedAlways": "Always allowed in {scope}",
+  "views.grantInactive": "Allowed once · grant saved in {scope} but inactive at the time",
+  "views.declarationChanged": "Door changed · no grant made",
   "views.declined": "Refused",
   "views.ended": "Request ended",
   "views.done.send": "Sent",

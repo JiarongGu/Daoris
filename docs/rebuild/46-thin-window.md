@@ -66,7 +66,7 @@ receipts. Close the store last. Leave sessions to recovery. Quitting sends no St
 The [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) use a temporary SQLite
 record, fake clock and fake programs. They advance the clock past a committed stop's opening
 lease during replay and check its recorded reply. They answer a question's resume card while
-the window's prepare lookup is still blocked. Quitting
+the window's watch is still paused. Quitting
 with that card still showing leaves the original question for the next open. A fresh
 take gives it a fresh card. The expired card cannot answer it.
 
@@ -147,11 +147,10 @@ close together on the run row. The exit wait appears on the session and only the
 by `run.waiting`. Both clear when the fold ends the wait. A helper start changes the parent's
 act and adds the child in the same step.
 
-For a prepared attempt Views uses `IStore.Ending`. It follows
-[`Re` on its opening](41-runtime.md#following-one-session) to the hashes in the prepare reply.
-A helper opened directly by its parent has no separate hashes. On a helper move the opening
-itself carries the hashes of the combined settings. The helper uses the new cast and
-environment, keeps its inherited permissions and serves no role queues.
+Views reads the resolved cast and effective hashes on the attempt's
+[`session.opened`](41-runtime.md#following-one-session). A helper opened directly
+by its parent has no separate hashes. On a helper move the hashes cover the combined
+settings. The helper uses the new cast and environment, keeps its inherited permissions and serves no role queues.
 Expanding context calls the runtime's `session.context@1`. A trim changes this answer and
 leaves earlier entries in the transcript.
 
@@ -202,7 +201,7 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 | Row | What the person can inspect |
 |---|---|
 | Session | Brief, folder, parent, latest entry and [runtime state](41-runtime.md#following-one-session) |
-| Attempt and run | Effective hashes from `config.session.prepared` or the helper move's `session.opened`, cast and pin from `run.opened`, opening and exit |
+| Attempt and run | Effective hashes from `session.opened`, cast and pin from `run.opened`, opening and exit |
 | Turn | The summary names the model and reasoning effort the driver reported. Open it for the requested cast, actual provider, model, effort, usage and end. Each missing field reads *Unreported* |
 | Conversation | Entries, questions, answers and offers taken or deferred. Completed text replaces fragments. Interrupted work stays partial. Expanding `session.context` shows the current model window. Compaction leaves the conversation intact |
 | Act | Intent and outcome or cut-off by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A seen act offers no approval |
@@ -280,14 +279,15 @@ Only an ask checks the pressed version. Follow Orca's
 and bind the answer to the exact sequence and version shown.
 `WindowAsks` uses the live take's unique receipt as that version. It takes other asks while
 renewing each at half lease. When `Ended` signals withdrawal the reader releases the take.
-`WindowAsk.Closed` tells Views to drop the card. On a stop or fault the kernel
+`WindowAsk.Closed` tells the desktop to drop the live card. On a stop or fault the kernel
 [interrupts every take](../../src/Daoris.Kernel/Waits.cs) and fires `Ended` without a clock tick.
 A press after detach gets a denial even before the hold sees that signal.
 A stale press cannot answer a replacement. A live card keeps the reason and Retry
 after a failed answer write. Replay supplies evidence alone.
 
-Follow `Re` from the card to the gate ask and from there to the held input. Show the deadline,
-doors and offered choices. As in Orca, carry the action name from the card to the receipt.
+The card links the gate ask and held input and carries the door declarations.
+Show the deadline, doors and offered choices. Offer a refusal sentence only when
+the driver reports that it delivers reasons. As in Orca, carry the action name from the card to the receipt.
 Use the card's own record number for both headings, for example **Hand back #28**.
 Translate the runtime's three doors and keep workspace door names as written.
 Expand either heading for the kind, subject, session, request links and matching doors.
@@ -295,33 +295,21 @@ The `hand_back` card explains that allowing the result finishes the
 session. Refusal returns a failed tool call to the agent, which can continue.
 `WindowAsks.AnswerAsync` follows [configuration's answer contract](39-configuration.md#asks-and-always).
 
-For the receipt, Views reads the card's own ending first. A kernel word ends that card
-even if a replacement eventually answers the same gate ask. Only an answered card
-waits for the linked gate ending. Its summary names the outcome in the past tense.
-The original choice stays in the details. Show the kernel's `Word` if there was no reply. Otherwise
-`Reply.Message.Text` carries the explanation when an edit reduced Always to Once. The gate
-reply has no broadcast position, so the watch alone cannot supply that sentence.
+[PermissionReceipts](../../src/Daoris.Views/PermissionReceipts.cs) folds each
+`config.ask@1` and the [watched endings](40-bus.md#requests-answers-and-notices)
+of its card and gate on the session watch. A kernel word on the card settles it even
+if a replacement later answers the same gate. An answered card shows its choice while
+waiting for the gate. If the gate ended first, keep that ending until the card ends.
+The gate reply records the scope granted and whether the session received it.
+A late reply changes the evidence and row version while the original ending and order stand.
 
-If an acknowledgement reaches the kernel on a held receipt after its request ended, the kernel
-records a [`late` decision](40-bus.md#requests-answers-and-notices) against the answer's sequence.
-The original ending stands. [PermissionReceipts](../../src/Daoris.Views/PermissionReceipts.cs)
-uses the read-only request history. The charter reserves `config.ask@1` to configuration.
-Configuration refuses role queues matching it. The window can take every card immediately.
-Giving back a lookalike after taking it would let a crash interrupt someone else's question.
-The configuration card names the session from the level asked, since the act can have
-a different subject. Keep pending cards and the latest eight resolutions per session.
-Views folds `config.ask@1` alongside session facts on its one watch. Even a card that closed
-before the first take appears there. During recovery a live take can reach Views first.
-Both paths use the same projection, decoding outside the store lock. A request link wakes
-the reader for that card or its gate ending, including a losing take's late answer.
-Views keeps the receipts in ending order and updates only the affected session's tail.
-Closing drains these reads
-under the same lock as opening a place. Receipts travel with the
-live cards in `STATUS`. The session puts the latest receipt by the composer and older
-ones first under Session evidence, above the session fields. Replay supplies no
-buttons for a receipt. The watch's kinds and
-the charter's publication rules changed. Purge earlier stores before use. Older builds over a purged
-store are unsupported.
+The charter reserves `config.ask@1` to configuration. A live take can arrive before the
+watch catches up. Only live cards have buttons and travel in `STATUS`. Each snapshot
+and change carries receipt rows for the open place. Home shows the latest one. A session
+keeps pending answers and its latest eight resolutions in ending order. Put the newest
+beside the draft and older ones under Session evidence. A replacement leaves those rows
+together until the new snapshot is ready. The recorded openings, watch kinds, charter
+and card shape changed. Purge earlier stores before use.
 
 ## What appears where
 
@@ -360,9 +348,9 @@ Views keeps the flat snapshot and versioned change envelopes. The page owns the
 catalogues, including the exit wait shared by the session and run rows.
 Views has no IPC dependency. The [page receiver](../../src/Daoris.Page/src/core/store.ts)
 buffers changes during every open and schedules a single render per animation frame.
-Home shows live cards with the choices each ask offered, even during replay. A receipt
-stays visible when the card closes before the first snapshot. Its page row
-names the latest session or supplies the empty message after replay. The latest session
+Every place shows live cards with their offered choices, including asks from other
+sessions during replay. Home names the latest session or supplies the empty message
+after replay. The latest session
 shows its recorded choices. Preview resolves the draft's role and optional named scopes
 independently.
 

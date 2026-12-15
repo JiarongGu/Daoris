@@ -61,7 +61,6 @@ export interface SnapshotMsg {
 export interface WindowStatus {
   asks: Permission[];
   ready: boolean;
-  receipts?: PermissionReceipt[];
   restart?: RestartNotice;
   revision: number;
   stream: number;
@@ -116,6 +115,7 @@ export interface Row {
   limit?: Waiting;
   missingReset?: Words;
   queue?: PendingInput[];
+  receipt?: PermissionReceipt;
   section?: SessionSection;
   since: string;
   state?: Words;
@@ -131,6 +131,8 @@ export interface Permission {
   action?: Words;
   choices: Words[];
   deadline?: string;
+  declarations?: Record<string, Declaration>;
+  deliversRefusalReason: boolean;
   doors: string[];
   gate?: number;
   held?: number;
@@ -141,15 +143,6 @@ export interface Permission {
   session?: string;
   subject: string;
   version: number;
-}
-
-export interface PermissionReceipt {
-  card: Permission;
-  choice?: Words;
-  late?: number;
-  outcome: Words;
-  text?: string;
-  word?: string;
 }
 
 export interface RestartNotice {
@@ -254,7 +247,21 @@ export interface PendingInput {
   text: string;
 }
 
+export interface PermissionReceipt {
+  card: Permission;
+  choice?: Words;
+  late?: number;
+  outcome: Words;
+  text?: string;
+  word?: string;
+}
+
 export type SessionSection = "needsYou" | "active" | "earlier";
+
+export interface Declaration {
+  is: DoorIs;
+  kind: string;
+}
 
 export interface Answered {
   end: string;
@@ -267,8 +274,9 @@ export interface Opened {
   asked?: Cast;
   attempt: number;
   consumer: number;
-  helperHashes?: AttemptHashes;
+  hashes?: AttemptHashes;
   place: Place;
+  resolved?: Cast;
   role: string;
   serves: boolean;
   session: string;
@@ -443,6 +451,8 @@ export interface WorkItem {
   group?: string;
   seq: number;
 }
+
+export type DoorIs = "tool" | "mcp" | "plugin" | "own";
 
 export interface AttemptHashes {
   givenHash: string;

@@ -43,6 +43,11 @@ export class Store {
   }
 
   read = () => this.screen;
+  receipts() {
+    // A late acknowledgement advances the row version, keeping the original ending in order.
+    return [...this.screen.rows.values()].filter(row => row.receipt)
+      .sort((a, b) => b.evidence.seq - a.evidence.seq).map(row => row.receipt!);
+  }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };

@@ -20,7 +20,8 @@ public sealed record Row(long Seq, int Attempts = 0, DateTimeOffset? NextAt = nu
 /// taken; for an ask, the message it holds, the rules it asks, each with the level of the chain it stood at, and the levels no rule allowed; and whether a
 /// take holds it (its deadline stops until the last take goes back, whether or not work started).</summary>
 public sealed record OpenRequest(long Seq, long? Maker, long? About, long Pos, string Subject, DateTimeOffset Deadline, long? Holds = null,
-    ImmutableArray<(long Rule, long Level)> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, bool Keyed = false);
+    ImmutableArray<(long Rule, long Level)> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, bool Keyed = false,
+    bool WatchEnd = false);
 
 /// <summary>What one batch writes, in one transaction: the facts (messages and decisions) and the kernel's state beside them; and, in memory only for the
 /// loop once the batch is in the record, the calls it ended, the takes whose tokens fire and the takes it ended.</summary>
@@ -161,7 +162,7 @@ public sealed partial class SqliteStore : IStore
           lim INTEGER NOT NULL, lease INTEGER NOT NULL, start_at_commit INTEGER NOT NULL, cursor INTEGER);
         CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
           deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS endings (id INTEGER PRIMARY KEY, seq INTEGER NOT NULL UNIQUE, reply INTEGER, word TEXT, reason TEXT, made INTEGER,
+        CREATE TABLE IF NOT EXISTS endings (seq INTEGER PRIMARY KEY, reply INTEGER, word TEXT, reason TEXT, made INTEGER,
           CHECK ((reply IS NULL) <> (word IS NULL)));
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
           taker INTEGER NOT NULL, until INTEGER NOT NULL, started INTEGER NOT NULL);
@@ -189,10 +190,10 @@ public sealed partial class SqliteStore : IStore
             var groups = Rows("SELECT name, kinds, watches, from_start, lim, lease, start_at_commit, cursor FROM groups",
                 r => new Group(r.GetString(0), [.. JsonSerializer.Deserialize<string[]>(r.GetString(1))!], r.GetBoolean(2), r.GetBoolean(3),
                     r.GetInt32(4), TimeSpan.FromMilliseconds(r.GetInt64(5)), r.GetBoolean(6), N(r, 7) ?? 0));
-            var requests = Rows("SELECT r.seq, asker, r.about, pos, r.subject, r.deadline, holds, asking, lacking, taken, m.key IS NOT NULL "
+            var requests = Rows("SELECT r.seq, asker, r.about, pos, r.subject, r.deadline, holds, asking, lacking, taken, m.key IS NOT NULL, m.attrs "
                 + "FROM requests r JOIN messages m ON m.seq = r.seq", r => new OpenRequest(r.GetInt64(0),
                 N(r, 1), N(r, 2), r.GetInt64(3), r.GetString(4), Time(r.GetInt64(5)), N(r, 6), [.. JsonSerializer.Deserialize<long[][]>(r.GetString(7))!.Select(p => (p[0], p[1]))],
-                [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetBoolean(9), r.GetBoolean(10)));
+                [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetBoolean(9), r.GetBoolean(10), Attrs.FromJson(r.GetString(11))["watchEnd"] is Value.Text("true")));
             var takes = Rows("SELECT t.receipt, t.taker, t.grp, t.pos, t.seq, m.request, t.attempt, t.until, t.started "
                 + "FROM takes t JOIN messages m ON m.seq = t.seq",
                 r => new Take(r.GetInt64(0), r.GetInt64(1), S(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetBoolean(5),
@@ -267,8 +268,6 @@ public sealed partial class SqliteStore : IStore
                 else Exec(tx, "INSERT OR REPLACE INTO given_back(grp, pos, seq, attempts, retry) VALUES ($grp,$pos,$seq,$attempts,$retry)",
                     ("$grp", group), ("$pos", pos), ("$seq", row.Seq), ("$attempts", row.Attempts), ("$retry", Ms(row.NextAt)));
             tx.Commit();
-            foreach (var seq in c.Closed.Keys) Wake(seq);
-            foreach (var take in c.Untaken) if (take.Request) Wake(take.Seq);
         }
     }
 

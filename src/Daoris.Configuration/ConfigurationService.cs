@@ -37,8 +37,8 @@ public sealed class ConfigurationService
     internal static IEnumerable<string> Served => handlers.Keys;
 
     /// <summary>Configuration's request to whoever is at the window, read by the window's group (note 39), `re` the kernel's ask and its deadline the ask's:
-    /// its body the act (`kind`, `subject`), the doors its rules reached (`doors`), what once and refuse do (`once`, `refuse`, a sentence each) and each scope
-    /// "always" may take, by its name, with what it does (`always`). Its answer's `answer` is `once`, `refuse` or `always`, an always's `scope` one of those
+    /// its body the act, its input and declarations, flags for once and refuse and the offered scope names.
+    /// Its answer's `answer` is `once`, `refuse` or `always`, an always's `scope` one of those
     /// names, and its text the person's sentence.</summary>
     public const string Ask = "config.ask@1";
 
@@ -161,8 +161,9 @@ public sealed class ConfigurationService
         }
     }
 
-    Task ServeAsync(Read read) => read.Request && handlers.TryGetValue(read.Message.Message.Kind, out var serve)
-        ? serve(this, read) : handle.Acknowledge(read.Receipt);
+    Task ServeAsync(Read read) => !read.Request ? handle.Acknowledge(read.Receipt)
+        : handlers.TryGetValue(read.Message.Message.Kind, out var serve) ? serve(this, read)
+        : handle.Acknowledge(read.Receipt, Refusal(read.Message.Message, "configuration does not serve it"));
 
     /// <summary>A write, whoever the gate let send it: the file it names, a scope's or its grants, written whole through the lease where the hash it replaces
     /// is the file's on disk now, not the one in force, so an edit on disk before the write is not overwritten, and its text reads as that file; then a
@@ -225,18 +226,11 @@ public sealed class ConfigurationService
         var (kind, subject, doors) = (act["kind"]!.GetValue<string>(), act["subject"]!.GetValue<string>(), asked.Doors);
         var answer = await AnswerAsync(ask, new Message(Ask, m.Subject)
         {
-            Request = true, Deadline = m.Deadline, Re = ask.Message.Seq,
-            Body = JsonSerializer.Serialize(new
-            {
-                kind, subject, doors,
-                // The subject belongs to the act and can differ from the session
-                // whose permission is being asked, especially for a helper.
-                session = (asked.Session?.Attrs["session"] as Value.Text)?.V,
-                once = $"{kind} on {subject} goes ahead this time, and the next is asked again",
-                refuse = $"{kind} on {subject} is refused, with your sentence if you give one",
-                always = asked.Offered.ToDictionary(s => s.Name,
-                    s => $"{string.Join(", ", doors)} allowed to {asked.Session!.Role} at {s.Name} from now on, in {s.File(grants: true)}"),
-            }),
+            Request = true, Deadline = m.Deadline, Re = ask.Message.Seq, Attrs = Attrs.None.With("watchEnd", "true"),
+            Body = JsonSerializer.Serialize(new WindowCard(kind, subject, [.. doors], true, true,
+                [.. asked.Offered.Select(s => s.Name)], (asked.Session?.Attrs["session"] as Value.Text)?.V,
+                m.Re!.Value, act["body"]!.GetValue<string>(), act["attrs"]?["deliversRefusalReason"]?.ToString() == "true",
+                asked.Declarations), JsonSerializerOptions.Web),
         }).ConfigureAwait(false);
         return () => CarryAsync(ask, answer, asked);
     }
@@ -272,19 +266,21 @@ public sealed class ConfigurationService
             await handle.Acknowledge(ask.Receipt).ConfigureAwait(false);
             return;
         }
-        var (grant, answering, text, now) = Plans.Answered(asked, settings.Files, answer);
+        var (answering, text, grant, now, changed) = Plans.Answered(asked, settings.Files, answer);
+        var effect = changed ? Attrs.None.With("changed", "true") : Attrs.None;
         if (grant is not null)
         {
             await settings.WriteAsync(grant.File(grants: true), SettingsFile.Granted(settings.Files, grant, asked.Session!.Role, asked.Doors)).ConfigureAwait(false);
-            await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
+            var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
+            effect = effect.With("grant", grant.Name).With("inForce", loaded && sessions.InForce(asked) ? "true" : "false");
         }
-        if (answering is not null) await Answering(ask, answering, text).ConfigureAwait(false);
+        if (answering is not null) await Answering(ask, answering, text, effect).ConfigureAwait(false);
         else await handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
     }
 
     /// <summary>The kernel's ask answered `refuse` or `once`, with its sentence.</summary>
-    Task<Sent> Answering(Read ask, string answer, string? text) =>
-        handle.Acknowledge(ask.Receipt, new Message(Answer, ask.Message.Message.Subject) { Attrs = Attrs.None.With("answer", answer), Text = text });
+    Task<Sent> Answering(Read ask, string answer, string? text, Attrs? effect = null) =>
+        handle.Acknowledge(ask.Receipt, new Message(Answer, ask.Message.Message.Subject) { Attrs = (effect ?? Attrs.None).With("answer", answer), Text = text });
 
     static async Task Then(Task<Func<Task>> asked) => await (await asked.ConfigureAwait(false))().ConfigureAwait(false);
 

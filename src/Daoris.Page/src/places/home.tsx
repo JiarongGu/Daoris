@@ -11,7 +11,7 @@ import { NewSession } from "../organisms/composer.tsx";
 
 export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row; store: Store; visit: (id: string) => void }) {
   const { status } = store.read();
-  const asks = status?.asks ?? [], receipt = status?.receipts?.[0];
+  const asks = status?.asks ?? [], receipt = store.receipts()[0];
   return (
     <Box scroll>
       <Box column="regular">

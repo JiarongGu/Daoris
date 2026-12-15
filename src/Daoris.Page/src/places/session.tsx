@@ -45,7 +45,7 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
   const entries = page?.children.flatMap(id => rows.get(id) ?? []) ?? [];
   const e = session.evidence;
   const { header } = controls(session);
-  const [latest, ...older] = store.read().status?.receipts?.filter(r => r.card.session === e.request?.session) ?? [];
+  const [latest, ...older] = store.receipts();
   return <>
     <Box as="header" region="session-head" edge="bottom">
       <Box column="compact">

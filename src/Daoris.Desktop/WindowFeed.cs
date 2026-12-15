@@ -6,7 +6,7 @@ namespace Daoris.Desktop;
 
 /// <summary>One recovered host window. Cards can arrive while the record is
 /// replaying, and can close while the transcript is waiting for its next paint.</summary>
-sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], PermissionReceipt[]> replace, Action<ChangeMsg> send)
+sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[]> replace, Action<ChangeMsg> send)
 {
     public async Task ListenAsync()
     {
@@ -25,11 +25,9 @@ sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], Pe
     {
         var held = new List<WindowAsk>();
         var available = window.Asks.WaitToReadAsync(token).AsTask();
-        var (cards, receipts, changes) = window.Permissions(held);
-        if (receipts.Length > 0) replace([], receipts);
         while (!token.IsCancellationRequested)
         {
-            var signal = await Task.WhenAny([available, changes, .. held.Select(c => c.Closed)]).WaitAsync(token).ConfigureAwait(false);
+            var signal = await Task.WhenAny([available, .. held.Select(c => c.Closed)]).WaitAsync(token).ConfigureAwait(false);
             if (signal == available)
             {
                 if (!await available.ConfigureAwait(false)) return;
@@ -37,13 +35,7 @@ sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], Pe
                 available = window.Asks.WaitToReadAsync(token).AsTask();
             }
             held.RemoveAll(c => c.Closed.IsCompleted);
-            var next = window.Permissions(held);
-            changes = next.Changed;
-            // A history wake and a take can describe the same card.
-            if (cards.SequenceEqual(next.Cards) && receipts.SequenceEqual(next.Receipts)) continue;
-            cards = next.Cards;
-            receipts = next.Receipts;
-            if (!token.IsCancellationRequested) replace(cards, receipts);
+            if (!token.IsCancellationRequested) replace([.. held.Select(Permission.Live).OrderBy(c => c.Deadline)]);
         }
     }
 

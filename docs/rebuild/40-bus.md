@@ -139,6 +139,10 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **The answer.** The taker acknowledges the request with its answer. The kernel ends the request answered and appends
   the answer about the request's maker, `re` the request. The ending records the answer's sequence.
   An answer to a request already ended is refused `late`, and what it carried beside it is disposed.
+- **Watched endings.** A gate ask or a request carrying `watchEnd=true` publishes
+  `kernel.request.closed` in the ending's commit. Its `re` names the request. It carries the reply's
+  attributes and text, or the kernel word in its body. A late answer publishes `kernel.request.late`
+  with the request link and the losing answer's sequence. Both use ordinary broadcast positions.
 - **The take-by time.** If nobody has taken the request by its deadline, the kernel records
   `kernel.timed_out` and tells the maker if it lives (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its
@@ -299,9 +303,6 @@ for the patrolling agents to come.
   runs over rules in memory, indexed by kind; the kind is matched once against each group's kinds, and each group that
   reads it is woken once. A message is one row, however many groups read it.
 - **A take** writes the take and any group cursor. Direct non-requests are taken and acknowledged in memory.
-  Each ending has a record-wide id in commit order. This also orders requests that ended
-  without an answer message. A request link can wake its readers when the request ends or a take
-  is released. An ended request with no takes left can receive no further late answer.
   The first take of a request records `started` if work
   starts at take, otherwise `taken`. A group that starts at take also records `started` when it joins
   only unstarted takes. A separate start updates its receipt's row and records `started` for a request.

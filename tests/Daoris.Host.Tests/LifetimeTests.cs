@@ -56,7 +56,15 @@ public sealed class LifetimeTests : IAsyncLifetime
 
     HostRuntime WithDriver(TimeSpan lease) =>
         new(home, files, programs, [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
-            { OpenStore = path => new Record(this, path) };
+            { OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
+            {
+                if (read.Message.Message.Kind == Opened && !replay.IsSet)
+                {
+                    folding.TrySetResult();
+                    replay.Wait(bound.Token);
+                }
+                watch.Row(read);
+            } } };
 
     Task<HostWindow> Interactive()
     {
@@ -93,16 +101,7 @@ public sealed class LifetimeTests : IAsyncLifetime
             if (test.recovering is long seq && changes.Closed.TryGetValue(seq, out var end)) test.recovered = end;
             foreach (var message in changes.Messages) test.writes.Writer.TryWrite(message);
         }
-        public Answer? Ending(long seq)
-        {
-            var result = store.Ending(seq);
-            if (result?.Reply?.Message.Kind == ConfigurationService.Prepared && !test.replay.IsSet)
-            {
-                test.folding.TrySetResult();
-                test.replay.Wait(test.bound.Token);
-            }
-            return result;
-        }
+        public Answer? Ending(long seq) => store.Ending(seq);
         public bool IsTransient(Exception e) => store.IsTransient(e);
         public Loaded Load() => store.Load();
         public Sent? Find(string key) => key == "lost" ? throw new IOException("record unavailable") : store.Find(key);
@@ -320,7 +319,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         var stream = await HostWindow.JoinAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock,
-            store, new("session/missing"), quit.Token).WaitAsync(bound.Token);
+            new("session/missing"), quit.Token).WaitAsync(bound.Token);
         var reading = stream.ReadAsync();
         try
         {
@@ -396,7 +395,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         await Written(ConfigurationService.Ask);
         await Quit();
         await old.Closed.WaitAsync(bound.Token);
-        Assert.ThrowsAny<OperationCanceledException>(() => shown.Permissions([]));
+        Assert.Equal("views.quitting", shown.Open(new("home")).Refusal?.Words.Key);
         Assert.Equal("views.quitting", (await Press(shown, $"ask/{old.Message.Seq}", "answer", new { answer = "once" }, version: old.Version)).Refusal?.Words.Key);
         folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
         replay.Reset();
@@ -408,7 +407,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.False(again.Initial.IsCompleted);
         Assert.Equal("views.replaying", again.Open(new("home")).Refusal?.Words.Key);
         var card = await again.Asks.ReadAsync(bound.Token);
-        var permission = again.Permissions([card]).Cards.Single();
+        var permission = Views.Permission.Live(card);
         Assert.Equal(["resume"], permission.Doors);
         Assert.Equal(card.Message.Message.Deadline, permission.Deadline);
         Assert.Equal(card.Version, permission.Version);
@@ -433,7 +432,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         using (var record = new SqliteStore(Path.Combine(home.Folder, "record.db")))
             word = record.Ending(old.Message.Seq)!.Word;
         var reopened = await Open();
-        var receipts = reopened.Permissions([]).Receipts;
+        var receipts = reopened.Open(new($"session/{id}")).Snapshot!.Rows.Select(r => r.Receipt).OfType<Views.PermissionReceipt>();
         Assert.Equal(word, receipts.Single(r => r.Card.Seq == old.Message.Seq).Word);
         var receipt = receipts.Single(r => r.Card.Seq == card.Message.Seq);
         Assert.Equal(("views.allowedOnce", id), (receipt.Outcome.Key, receipt.Card.Session));
@@ -481,6 +480,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         var waiting = first.CallAsync(Request(WorkAsk, id) with { About = consumer, Body = "check" });
         driver.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit"));
         var card = await first.Asks.ReadAsync(bound.Token);
+        Assert.True(Views.Permission.Live(card).DeliversRefusalReason);
         Task<Views.PressReply>? press = null;
         using var listener = first.Closing.Register(() =>
             press = Press(first, $"ask/{card.Message.Seq}", "answer", new { answer = "once" }, version: card.Version));

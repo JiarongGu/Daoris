@@ -316,6 +316,7 @@ public static partial class Core
         if (followsMember && m.Re > s.LastSeq) m = m with { Re = null };
         var kept = Record(s, x, message.From, m, message.At);
         x.Decisions.Add(decision with { Seq = kept.Seq });
+        if (decision.Outcome == "late" && m.Re is long request && !s.Requests.ContainsKey(request)) Late(s, x, kept);
         return Remember(s, kept, sent with { Seq = kept.Seq, Reason = decision.Error });
     }
 
@@ -482,7 +483,7 @@ public static partial class Core
         if (m.Request)
         {
             Keep(s, x, new OpenRequest(st.Seq, st.From, m.About, pos, m.Subject, m.Deadline!.Value, ask is null ? null : m.Re,
-                ask?.Rules ?? [], ask?.Lacking ?? [], Keyed: m.Key is not null));
+                ask?.Rules ?? [], ask?.Lacking ?? [], Keyed: m.Key is not null, WatchEnd: m.Attrs["watchEnd"] is Value.Text("true")));
         }
         return Fact(x, st.Seq, now, outcome, Verdict.Admitted, by, pos: pos);
     }
@@ -722,7 +723,16 @@ public static partial class Core
             else Untake(s, x, take, now);
         }
         Tell(s, x, new Answer(seq, reply, reply is null ? word : null, null, null), r.Maker, r.Subject, now, recordEnding: true);
+        if (r.Holds is not null || r.WatchEnd)
+            Emit(s, x, new Message(Kinds.RequestClosed, r.Subject)
+            {
+                Re = seq, Body = reply is null ? word : "", Attrs = reply?.Message.Attrs ?? Attrs.None, Text = reply?.Message.Text,
+            }, now);
     }
+
+    static void Late(State s, Changes x, Stored reply) =>
+        Emit(s, x, new Message(Kinds.RequestLate, reply.Message.Subject)
+            { Re = reply.Message.Re, Body = JsonSerializer.Serialize(reply.Seq) }, reply.At);
 
     // ---- time ----
 

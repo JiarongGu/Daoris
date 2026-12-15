@@ -1,4 +1,4 @@
-import type { OpenReply, Permission, PressReply, Row, SessionSection, WindowStatus, Words } from "../gen/views.ts";
+import type { OpenReply, Permission, PermissionReceipt, PressReply, Row, SessionSection, WindowStatus, Words } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 
 export const held = "2026-12-01T12:00:00Z";
@@ -54,6 +54,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const settled = (choice: Words): Words => choice.key === "always" ? { key: "views.allowedAlways", args: choice.args }
     : { key: choice.key === "once" ? "views.allowedOnce" : "views.declined" };
   const card: Permission = { seq: 28, version: 101, gate: 27, held: 26, kind: "act.publish", subject: "calendar",
+    deliversRefusalReason: !codex,
     session: state === "home" ? "4" : "7", input: "Publish the autumn planting dates.", doors: ["publish"],
     deadline: "2026-12-01T12:10:00Z", choices: [{ key: "once" }, { key: "refuse" }, always] };
   if (handBack) {
@@ -73,17 +74,17 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     stream: 1, revision: 1, ready: state !== "replay" && state !== "approval-replay",
     restart: state === "restart" ? { revision: 1, text: "Session 7 · Record unavailable" } : undefined,
     asks: ["home", "ask", "approval-replay", "hand-back"].includes(state) ? [card] : [],
-    receipts: ["pending", "receipt", "denied", "reduced", "late", "expired", "hand-back-refused", "hand-back-allowed"].includes(state) ? [{
+  };
+  let receipts: PermissionReceipt[] = ["pending", "receipt", "denied", "reduced", "late", "expired", "hand-back-refused", "hand-back-allowed"].includes(state) ? [{
       card: closedCard, choice: expired ? undefined : choice, late: state === "late" ? 33 : undefined,
       outcome: expired ? { key: "views.ended" } : pending ? { key: "views.pending" } : settled(state === "reduced" ? { key: "once" } : choice),
       word: expired ? "kernel.timed_out" : undefined,
       text: state === "denied" ? "Check the dates first." : state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
-    }] : [],
-  };
+    }] : [];
   if (state === "hand-back-allowed") {
     const earlier = { ...closedCard, seq: 18, gate: 17, held: 16, input: "Move the date to April 1." };
     const refusal = { key: "refuse" };
-    status.receipts!.push({ card: earlier, choice: refusal, outcome: settled(refusal) });
+    receipts.push({ card: earlier, choice: refusal, outcome: settled(refusal) });
   }
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
@@ -125,7 +126,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         evidence: { seq: 10, waiting: active.evidence.waiting, waitReason: active.evidence.waitReason } })] : []),
     ];
     if (selected === active && handBack) {
-      const answer = status.receipts?.[0]?.choice;
+      const answer = receipts[0]?.choice;
       const returned = answer && answer.key !== "refuse";
       active.detail = { key: returned ? "views.state.Done" : answer ? "views.state.WaitingOnPerson" : "views.state.Acting" };
       active.acts = returned ? [] : answer ? ["send", "stop"] : ["send"];
@@ -170,6 +171,8 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const rows = [row("sessions", "list", { children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: (selected ? transcript : sessions.slice(0, 1)).map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];
+    for (const receipt of selected ? receipts.filter(r => r.card.session === session) : receipts.slice(0, 1))
+      rows.push(row("receipt/" + receipt.card.seq, "receipt", { receipt, evidence: { seq: receipt.card.seq } }));
     return { status, snapshot: { place, seq: 1, rows } };
   }, frame, async () => ({
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
@@ -209,9 +212,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (verb === "answer") {
       if (row !== "ask/" + card.seq || version !== card.version) return { ...ok, refusal: { words: { key: "views.stale" } } };
       const choice = card.choices.find(c => c.key === (payload as { answer: string }).answer)!;
-      status = { ...status, revision: status.revision + 1, asks: [], receipts: [{ card: closedCard, outcome: settled(choice), choice }] };
+      receipts = [{ card: closedCard, outcome: settled(choice), choice }, ...receipts];
+      status = { ...status, revision: status.revision + 1, asks: [] };
       store.status(status);
-      if (handBack) await store.retry();
+      await store.retry();
       return ok;
     }
     if (state === "retry" && verb === "send" && retries++ === 0) throw Error("Lost reply");

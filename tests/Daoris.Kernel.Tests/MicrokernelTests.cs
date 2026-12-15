@@ -595,9 +595,10 @@ public sealed class MicrokernelTests : IDisposable
         await Assert.ThrowsAsync<IOException>(Reply);
         store.Refuse = false;
         var late = (await Reply())[1];
-        var decision = Assert.Single(store.Last!.Decisions);
+        var decision = Assert.Single(store.Last!.Decisions, d => d.Seq == late.Seq);
         Assert.Equal(("late", late.Seq, late.Reason), (decision.Outcome, decision.Seq, decision.Error));
-        Assert.Equal(Answered() with { Re = act.Seq }, Assert.Single(store.Last.Messages).Message);
+        Assert.Equal(Answered() with { Re = act.Seq }, store.Last.Messages.Single(m => m.Seq == late.Seq).Message);
+        Assert.Equal(late.Seq.ToString(), store.Last.Messages.Single(m => m.Message.Kind == Kinds.RequestLate).Message.Body);
         Assert.Equal(Verdict.Denied, (await reader.Acknowledge(take.Receipt).WaitAsync(Patience.Token)).Verdict);
     }
 

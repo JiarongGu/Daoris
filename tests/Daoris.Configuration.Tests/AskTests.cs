@@ -25,6 +25,41 @@ public sealed class AskTests
         rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body)!["consumer"]!.GetValue<long>());
 
     [Fact]
+    public async Task Always_cannot_widen_the_declaration_while_the_card_is_open()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var first = await rig.Asked();
+        await rig.Edit(Machine, Asking.Replace("act.k@1", "act.*"));
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        await rig.Answer(first, "always", "machine");
+        var next = rig.Asked().AsTask();
+        var released = agent.ReadAsync().WaitAsync(Patience.Token);
+        Assert.Same(next, await Task.WhenAny(next, released).WaitAsync(Patience.Token));
+        Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / Scope.Machine.File(grants: true)));
+        await rig.Answer(await next, "refuse");
+        Assert.Equal(Kinds.Refused, (await released)!.Message.Message.Kind);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_gate_reply_records_the_grant_scope_and_whether_it_took_effect(bool held)
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var card = await rig.Asked();
+        if (held) rig.Platform.FailNextRead("machine.json");
+        await rig.Answer(card, "always", "machine");
+        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        var reply = rig.Store.Ending(card.Message.Message.Re!.Value)!.Reply!.Message;
+        Assert.Equal(Value.Of("machine"), reply.Attrs["grant"]);
+        Assert.Equal(Value.Of(held ? "false" : "true"), reply.Attrs["inForce"]);
+    }
+
+    [Fact]
     public async Task Concurrent_asks_keep_their_own_receipts_and_only_the_version_shown_can_answer()
     {
         await using var rig = await Running();
@@ -182,7 +217,8 @@ public sealed class AskTests
         Assert.Equal("s", body["session"]?.GetValue<string>());
         Assert.Equal((Verdict.Held, Ask, (long?)sent.Seq), (sent.Verdict, asked.Message.Message.Kind, rig.Record().Single(m => m.Seq == asked.Message.Message.Re).Message.Re));
         Assert.Equal("act.k@1 work k machine workspaces/w repositories/r", string.Join(" ", new[] { body["kind"]!, body["subject"]!, body["doors"]!.AsArray().Single()! }
-            .Select(n => n.GetValue<string>()).Concat(body["always"]!.AsObject().Select(s => s.Key))));
+            .Select(n => n.GetValue<string>()).Concat(body["always"]!.AsArray().Select(s => s!.GetValue<string>()))));
+        Assert.True(body["once"]!.GetValue<bool>() && body["refuse"]!.GetValue<bool>());
         Assert.Equal(Prepared, (await rig.Served(Prepare, "session=t attempt=1 role=builder workspace=w")).Kind);   // while the person thinks
         await PastLease(rig, asked);
         if (edited)   // a narrower cell, set after a machine grant would be

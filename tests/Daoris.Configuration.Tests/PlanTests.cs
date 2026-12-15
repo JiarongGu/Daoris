@@ -124,6 +124,17 @@ public sealed class PlanTests
             Words(asked.Offered.Select(s => s.Name)), asked.Refused }.OfType<string>()));
     }
 
+    [Fact]
+    public void An_always_plan_cannot_grant_a_different_type_of_door_under_the_same_name()
+    {
+        var asked = Ask("""{ "asked": [{ "rule": 100, "level": 1 }], "lacking": [] }""");
+        var changed = SettingsFile.Read("""
+            { "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "tool" } }, "defaults": { "doors": { "k": "ask" } } }
+            """, Scope.Machine);
+        var said = new Message("config.answer@1", "window") { Attrs = Attrs.None.With("answer", "always").With("scope", "machine") };
+        Assert.Null(Plans.Answered(asked, [changed], new(0, new Stored(0, null, default, said), null, null, null)).Grant);
+    }
+
     [Theory]
     [InlineData("once", null, false, "once")]
     [InlineData("refuse", null, false, "refuse not now")]
@@ -141,7 +152,7 @@ public sealed class PlanTests
         var attrs = Attrs.None.With("answer", answer);
         var said = new Message("config.answer@1", "window") { Attrs = scope is null ? attrs : attrs.With("scope", scope), Text = "not now" };
 
-        var (grant, kernel, text, back) = Plans.Answered(asked, now,
+        var (kernel, text, grant, back, _) = Plans.Answered(asked, now,
             answer.StartsWith("kernel.", StringComparison.Ordinal) ? new(0, null, answer, "unread", null) : new(0, new Stored(0, null, default, said), null, null, null));
 
         Assert.Equal(carried, kernel is null ? $"back {(back ? "now" : "at its deadline")}" : string.Join(" ", new[] { grant?.Name, kernel,

@@ -91,6 +91,7 @@ sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given G
     public ImmutableArray<string> Joined { get; } = [.. Given.Queues.Keys];
     public long Consumer => Given.Consumer!.Value;
     public string Profile => Given.ProfileHash;
+    public ImmutableSortedDictionary<string, Door> Doors { get; init; } = Given.Doors;
 }
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: a consumer can stay across a move, with the
@@ -196,6 +197,8 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     }
 
     public Asking Ask(JsonNode ask, IReadOnlyList<SettingsFile> settings) => Plans.Ask(live, sets, settings, ask);
+
+    public bool InForce(Asking asked) => live.Values.Any(s => s.Consumer == asked.Session!.Consumer && asked.Matches(s.Doors, Cell.Allow));
 
     /// <summary>A plan's steps carried out in its order on the attempt's consumer, the one its open makes or the live session's, each recorded as it comes to: a
     /// set by the id the kernel gave its first rule, the consumer by its id, the attempt as kept. A step refused throws its sentence; one after an open first

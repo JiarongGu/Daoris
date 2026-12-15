@@ -30,7 +30,10 @@ function Details({ card, receipt }: { card: Permission; receipt?: PermissionRece
       [ui("gate"), card.gate],
       [ui("held"), card.held],
       [ui("take"), card.version || undefined],
-      [ui("doors"), card.doors.length > 0 && card.doors.join(", ")],
+      [ui("doors"), card.doors.length > 0 && card.doors.map(name => {
+        const declaration = card.declarations?.[name];
+        return declaration ? name + " · " + declaration.kind + " · " + declaration.is : name;
+      }).join(", ")],
       [ui("input"), card.input],
       [ui("choice"), receipt?.choice && say(receipt.choice)],
       [ui("end"), receipt?.word],
@@ -43,7 +46,7 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
   const row = askRow(card);
   const reason = actions.draft(row).text;
   const answer = (choice: Words) => actions.run(row, card.version, "answer", {
-    answer: choice.key, scope: choice.args?.scope, text: choice.key === "refuse" && reason || undefined,
+    answer: choice.key, scope: choice.args?.scope, text: card.deliversRefusalReason && choice.key === "refuse" && reason || undefined,
   });
   return <Panel tone="prompt">
     <Box className="split">
@@ -56,7 +59,8 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
       <Text tone="soft">{ui("doors")}</Text>
       <Text tone="warning">{card.doors.join(" · ")}</Text>
     </Box>}
-    <Field label={ui("refusalReason")} value={reason} edit={text => actions.edit(row, { text })} />
+    {card.deliversRefusalReason && card.choices.some(choice => choice.key === "refuse") &&
+      <Field label={ui("refusalReason")} value={reason} edit={text => actions.edit(row, { text })} />}
     <Box className="toolbar">
       {card.choices.map(choice => <Button key={say(choice)} variant={choice.key === "once" ? "primary" : "default"}
         disabled={actions.busy(row, "answer")} onClick={() => void answer(choice)}>{say(choice)}</Button>)}

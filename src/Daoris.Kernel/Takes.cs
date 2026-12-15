@@ -127,6 +127,7 @@ public static partial class Core
         if (open is null)
         {
             Untake(s, x, take, now);
+            Late(s, x, st);
             return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
         }
         if (open.Holds is not null) return Answer(s, x, st, open, take, now);

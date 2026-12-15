@@ -28,8 +28,8 @@ public abstract record SessionFact(string Session)
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session)
     {
-        /// <summary>Only a helper move combines a prepare reply with inherited settings.</summary>
-        public AttemptHashes? HelperHashes { get; init; }
+        public AttemptHashes? Hashes { get; init; }
+        public Cast? Resolved { get; init; }
     }
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null, WorkItem? Work = null) : SessionFact(Session);

@@ -6,29 +6,28 @@ namespace Daoris.Kernel.Tests;
 public sealed class StoreTests
 {
     [Fact]
-    public void A_link_wakes_only_for_its_request_and_tracks_a_late_take_to_release()
+    public void A_watch_sees_the_end_and_late_reply_in_the_same_order_live_and_on_replay()
     {
-        using var store = new SqliteStore(":memory:");
-        var take = new Take(1, 1, "one", 1, 2, true, 1, default, true);
-        store.Commit(new Changes
+        var b = new Bench();
+        var observer = b.Start();
+        b.Policy(Rule(Effect.Allow, Kinds.Withdraw));
+        string[] kinds = ["kernel.request.closed", "kernel.request.late"];
+        b.Group("watch", kinds, watches: true);
+        b.Join("watch", observer);
+        var held = b.Send(observer, Broadcast("work"));
+        var ask = b.Asks.Single().Seq;
+        var taken = b.Take(b.Tester, ask);
+        Assert.Equal(Verdict.Admitted, b.Send(observer, Verb(Kinds.Withdraw, new { seq = held.Seq })).Verdict);
+        var late = b.Ack(b.Tester, taken, Said("once"));
+        var live = b.Waiting("watch").ToArray();
+        Assert.Equal(2, live.Length);
+        b.WithRecord(store =>
         {
-            Messages = { new(2, 1, default, new("ask", "work") { Re = 1, Request = true }) },
-            Taken = { take },
+            Assert.Equal(live, store.Broadcasts(0, b.S.LastPos).Where(r => kinds.Contains(r.Kind)).Select(r => r.Seq));
+            Assert.Equal(store.Ending(ask)!.Word, store.Get(live[0])!.Message.Body);
+            Assert.Equal(late.Seq.ToString(), store.Get(live[1])!.Message.Body);
+            Assert.All(live, seq => Assert.Equal(ask, store.Get(seq)!.Message.Re));
         });
-        var pending = store.History.Link(2);
-        Assert.Equal(1, pending.Re);
-        store.Commit(new Changes { Closed = { [9] = new(9, null, Kinds.Ended, null, null) } });
-        Assert.False(pending.Changed!.IsCompleted);
-        store.Commit(new Changes { Closed = { [2] = new(2, null, Kinds.Ended, null, null) } });
-        Assert.True(pending.Changed.IsCompleted);
-        var ended = store.History.Link(2);
-        store.Commit(new Changes
-        {
-            Messages = { new(3, 1, default, new("reply", "work") { Re = 2 }) },
-            Decisions = { new(3, default, "late", []) }, Untaken = { take },
-        });
-        Assert.True(ended.Changed!.IsCompleted);
-        Assert.Equal(ended with { Late = 3, Changed = null }, store.History.Link(2));
     }
 
     [Fact]

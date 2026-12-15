@@ -56,7 +56,8 @@ public sealed partial class DesktopTests
         async Task<long> Answer(string answer)
         {
             var take = await window.Asks.ReadAsync(bound.Token);
-            var card = Assert.Single(window.Permissions([take]).Cards);
+            var card = Permission.Live(take);
+            Assert.False(card.DeliversRefusalReason);
             Assert.Equal(server.Processes.Clock.GetUtcNow().AddMinutes(5), card.Deadline);
             Assert.Equal((id, "hand_back", "violet"), ("session/" + card.Session, Assert.Single(card.Doors), card.Input));
             await Press($"ask/{card.Seq}", "answer", new { answer }, card.Version);
@@ -67,7 +68,7 @@ public sealed partial class DesktopTests
             Assert.Equal("violet", header.Evidence.Close?.Result);
             Assert.DoesNotContain("send", header.Acts);
             Assert.Equal([(allowed, "views.allowedOnce"), (refused, "views.declined")],
-                window.Permissions([]).Receipts.Select(r => (r.Card.Seq, r.Outcome.Key)));
+                window.Open(new(id)).Snapshot!.Rows.Where(r => r.Receipt != null).Select(r => (r.Receipt!.Card.Seq, r.Receipt.Outcome.Key)));
         }
 
         await Visit(async () =>
@@ -82,7 +83,7 @@ public sealed partial class DesktopTests
             id = "session/" + (await Press("home", "start", draft)).Session;
             refused = await Answer("refuse");
             var rows = await Until(r => r.Detail?.Key == "views.state.WaitingOnPerson");
-            Assert.Equal("views.declined", Assert.Single(window.Permissions([]).Receipts).Outcome.Key);
+            Assert.Equal("views.declined", Assert.Single(rows, r => r.Receipt != null).Receipt!.Outcome.Key);
             var turn = rows.Single(r => r.Kind == "turn").Evidence;
             Assert.Null(rows.Single(r => r.Kind == "run").Evidence.Opening!.Limit);
             Assert.Equal((preview.Cast, "actual", "medium"), (turn.Requested, turn.Ran?.Model, turn.Ran?.Effort));
@@ -114,7 +115,7 @@ public sealed partial class DesktopTests
             var header = (await window.Initial).Rows.Single(r => r.Id == id);
             var rows = window.Open(new(id)).Snapshot!.Rows;
             Assert.Equal("actual", rows.First(r => r.Kind == "turn").Evidence.Ran?.Model);
-            var older = Assert.Single(window.Permissions([]).Receipts);
+            var older = Assert.Single(rows, r => r.Receipt != null).Receipt!;
             Assert.Equal((refused, "views.declined"), (older.Card.Seq, older.Outcome.Key));
             Assert.Empty(older.Card.Choices);
             Assert.Equal(1, server.Resumes);

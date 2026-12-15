@@ -44,12 +44,12 @@ public sealed partial class RuntimeService
         if (!await life.Direct.ReclaimAsync(life, p, (work, ct) => ResumeAsync(agent, id, work, ct)).ConfigureAwait(false)) return;
         life.Provider = Provider(given.Cast);
         life.Token.ThrowIfCancellationRequested();
-        // The reply identifies a normal attempt. A helper takes only the new cast
-        // and environment from it, so record the hashes after combining the settings.
+        // Record the effective attempt after combining any inherited settings.
         var attempt = new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)
         {
             Re = opened.Prepare,
-            HelperHashes = session.Parent is not null && opened.Prepare is not null ? new(given.ProfileHash, given.GivenHash) : null,
+            Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash),
+            Resolved = given.Cast,
         };
         await StepAsync(id, life, new Input.Prepared(attempt)).ConfigureAwait(false);
     }

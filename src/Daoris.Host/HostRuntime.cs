@@ -13,6 +13,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
     Policy policy, TakeLeases leases, TimeProvider clock, TimeSpan retry)
 {
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
+    internal Func<WindowWatch, WindowWatch>? Watch { get; init; }
 
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
     /// original cause. A failed open or failed drain ends the host instead of racing a retry.</summary>
@@ -64,8 +65,8 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock).ConfigureAwait(false);
             configuring = configuration.RunAsync();
             readers.Add(configuring);
-            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store, place, closing.Token, picker).ConfigureAwait(false);
-            readers.Add(stream.ReadAsync(recovered.Task));
+            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, place, closing.Token, picker).ConfigureAwait(false);
+            readers.Add(stream.ReadAsync(recovered.Task, Watch));
         }
 
         try

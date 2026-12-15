@@ -82,6 +82,8 @@ public static class Kinds
     /// <summary>The kernel's broadcast that a consumer ended (`consumer`, `reason`): a service that holds things for consumers lets that one's go. The open's
     /// end of the last run's consumers is marked by <see cref="Opened"/> alone.</summary>
     public const string ConsumerEnded = "kernel.consumer.ended";
+    /// <summary>Gate asks and requests carrying watchEnd=true publish their ending in read order.</summary>
+    public const string RequestClosed = "kernel.request.closed", RequestLate = "kernel.request.late";
 
     public static readonly IReadOnlySet<string> Verbs = new HashSet<string>(StringComparer.Ordinal)
         { ConsumerOpen, ConsumerEnd, ConsumerAttrs, ConditionRegister, ConditionRetire, GroupCreate, GroupJoin, GroupLeave, Withdraw, TakeResume };

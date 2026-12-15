@@ -8,9 +8,10 @@ public sealed partial class RuntimeService
 {
     static string ActKey(SessionFact.ActIntended i) => FormattableString.Invariant($"act/{i.Session}/{i.Act.Run}/{i.Act.Turn}/{i.Act.Id}");
 
-    Message Publication(SessionFact.ActIntended i) => new(i.Door is { } door ? Act(door) : Own(i.Class), i.Session)
+    Message Publication(SessionFact.ActIntended i, Card? driver) => new(i.Door is { } door ? Act(door) : Own(i.Class), i.Session)
     {
         Key = ActKey(i), Body = i.Input,
+        Attrs = driver?.DeliversRefusalReason == true ? Attrs.None.With("deliversRefusalReason", "true") : Attrs.None,
         // The current gate rules own the person's wait, including after a reload.
         // Leave room for the service to take the request after even the longest ask.
         Request = i.Door is not null, Deadline = i.Door is null ? null : writes.Deadline + Core.AskWait,
@@ -155,7 +156,7 @@ public sealed partial class RuntimeService
                         on(unit.Send(new Message(WorkReady, s.Id) { About = agent!.Consumer }), NoWake);
                         break;
                     case Do.Publish p:
-                        Call(p, Publication(p.Intent), a => new Input.Published(p.Intent.Act, a, p.Index is null), p.Index);
+                        Call(p, Publication(p.Intent, life.Current?.Card), a => new Input.Published(p.Intent.Act, a, p.Index is null), p.Index);
                         break;
                     case Do.Send q:
                         Call(q, q.Route.Request, a => Question.Answered(q.Route.Question, a));

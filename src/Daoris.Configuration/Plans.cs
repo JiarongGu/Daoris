@@ -24,7 +24,17 @@ sealed record Plan(ImmutableArray<Step> Steps, string? Undo = null);
 
 /// <summary>What an ask reached: its session (none where it names no session configuration prepared) and the doors its rules reached, with the scopes
 /// "always" may take or the sentence it is refused with at once.</summary>
-sealed record Asking(Session? Session, ImmutableArray<string> Doors, IReadOnlyList<Scope> Offered, string? Refused = null);
+sealed record Asking(Session? Session, ImmutableArray<string> Doors, IReadOnlyList<Scope> Offered, string? Refused = null)
+{
+    public Dictionary<string, Declaration> Declarations => Doors.ToDictionary(name => name, name =>
+        new Declaration(Session!.Doors[name].Kind, Session.Doors[name].Is));
+
+    public bool Matches(IReadOnlyDictionary<string, Door> current, Cell? cell = null) =>
+        Doors.All(name => current.TryGetValue(name, out var door) && (cell is null || door.Cell == cell)
+            && Session!.Doors[name] is var original && (original.Kind, original.Is) == (door.Kind, door.Is));
+}
+
+readonly record struct Resolution(string? Answer, string? Text = null, Scope? Grant = null, bool Now = false, bool Changed = false);
 
 /// <summary>The sessions' decisions (note 39), pure over their state, which the bus never touches: the attempts live, the sets registered by their profiles'
 /// hashes and the queues declared. A set is registered where its profile holds a rule no live session carries, and retired once no live session does.</summary>
@@ -53,7 +63,7 @@ static class Plans
         }
         var attrs = given.ConsumerAttrs("agent", key.Session).With("role", at.Role).With("place", Value.List(at.Place.Names))
             .With("profile", profile.ProfileHash);
-        var keep = new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected));
+        var keep = new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected) { Doors = profile.Doors });
         var joins = profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused));
         if (reuse is not null)
         {
@@ -76,7 +86,8 @@ static class Plans
         if (was.Given.Revision == revision) return null;
         var profile = Profile.Reload(settings, was);
         var rules = Compiler.Compile(profile);
-        var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = ForRun(was.Consumer, profile, revision) };
+        var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty,
+            Given = ForRun(was.Consumer, profile, revision), Doors = profile.Doors };
         var switches = now.Profile != was.Profile;
         return new([.. If(switches, [.. Registers(live, profile, rules), new Step.Switch(now.Attrs)]), new Step.Keep(now),
             .. If(switches, Retires(live, key))]);
@@ -115,17 +126,18 @@ static class Plans
     /// granting the doors at the scope chosen where the settings in force now still offer it, or else saying why not; anything else refuses it with the
     /// person's sentence, and a request no window reads with <see cref="NoWindow"/>. Always stores the grant in the settings, never a rule of the
     /// kernel's.</summary>
-    public static (Scope? Grant, string? Answer, string? Text, bool Now) Answered(Asking asked, IReadOnlyList<SettingsFile> settings, Answer answer)
+    public static Resolution Answered(Asking asked, IReadOnlyList<SettingsFile> settings, Answer answer)
     {
         if (answer.Reply?.Message is not { } said)
-            return answer.Word == Kinds.Refused ? (null, "refuse", $"{NoWindow}: {answer.Reason}", false) : (null, null, null, answer.Word == Kinds.Interrupted);
+            return answer.Word == Kinds.Refused ? new("refuse", $"{NoWindow}: {answer.Reason}") : new(null, Now: answer.Word == Kinds.Interrupted);
         var scope = (said.Attrs["scope"] as Value.Text)?.V;
         return (said.Attrs["answer"] as Value.Text)?.V switch
         {
-            "once" => (null, "once", null, false),
-            "always" when Offered(asked.Session, asked.Doors, settings).FirstOrDefault(s => s.Name == scope) is { } grant => (grant, "once", null, false),
-            "always" => (null, "once", $"{Overridden} at {scope}; the act goes ahead this once", false),
-            _ => (null, "refuse", said.Text, false),
+            "once" => new("once"),
+            "always" when asked.Session is { } session && !asked.Matches(Profile.Reload(settings, session).Doors) => new("once", Changed: true),
+            "always" when Offered(asked.Session, asked.Doors, settings).FirstOrDefault(s => s.Name == scope) is { } grant => new("once", Grant: grant),
+            "always" => new("once", $"{Overridden} at {scope}; the act goes ahead this once"),
+            _ => new("refuse", said.Text),
         };
     }
 

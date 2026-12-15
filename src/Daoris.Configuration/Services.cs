@@ -21,7 +21,7 @@ public static class Services
 
     static readonly string[] Reserved = [
         .. Publications.Values.SelectMany(kinds => kinds).Except(RuntimeProtocol.Direct), Kinds.Ask, Kinds.ConsumerEnded, Kinds.Opened,
-        .. ConfigurationService.Served,
+        Kinds.RequestClosed, Kinds.RequestLate, .. ConfigurationService.Served,
         .. Protocol.FileActs, .. Protocol.ProgramActs, .. Protocol.LeaseAndWatchActs, .. RuntimeProtocol.Served,
     ];
 

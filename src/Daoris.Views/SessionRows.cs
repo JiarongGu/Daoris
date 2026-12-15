@@ -1,5 +1,3 @@
-using System.Text.Json;
-using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using F = Daoris.Runtime.SessionFact;
@@ -15,7 +13,6 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
     readonly Dictionary<string, Row> rows = [];
     readonly Dictionary<long, string> questions = [];
     string? stream;
-    sealed record Prepared(string ProfileHash, string GivenHash, Cast Cast);
 
     public Row Header => header.Row;
     public int Count => order.Count;
@@ -29,7 +26,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
         }
     }
 
-    public void Apply(Session? before, Session session, F fact, Read read, Func<long, Answer?> ending)
+    public void Apply(Session? before, Session session, F fact, Read read)
     {
         var (seq, _, at, message) = read.Message;
         var evidence = new Evidence(seq, message.Re);
@@ -86,13 +83,11 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 Put(helper with { State = new("status.started"), Evidence = helper.Evidence with { Child = start.Session, Entry = session.Entries[^1] } });
                 break;
             case F.Opened opened:
-                var prepared = message.Re is { } request && ending(request)?.Reply?.Message is { Kind: ConfigurationService.Prepared } reply
-                    ? JsonSerializer.Deserialize<Prepared>(reply.Body, Messages.Json) : null;
-                var hashes = opened.HelperHashes ?? (prepared is null ? null : new AttemptHashes(prepared.ProfileHash, prepared.GivenHash));
-                header.Prepared(hashes, prepared?.Cast);
+                var hashes = opened.Hashes;
+                header.Prepared(hashes, opened.Resolved);
                 Put(Item("attempt", $"{opened.Attempt}", Words.Number("views.attempt", opened.Attempt)) with
                 {
-                    Evidence = evidence with { Attempt = opened, Resolved = prepared?.Cast, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash },
+                    Evidence = evidence with { Attempt = opened, Resolved = opened.Resolved, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash },
                 });
                 break;
             case F.RunOpening launch:

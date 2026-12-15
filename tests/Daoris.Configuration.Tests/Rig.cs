@@ -167,7 +167,7 @@ sealed class Rig : IAsyncDisposable
         if (sent.Verdict != Verdict.Held) return sent.Verdict.ToString();
         await maker.ReadAsync().WaitAsync(Patience.Token);
         var ask = Record().Single(m => m.Message.Kind == Kinds.Ask && m.Message.Re == sent.Seq);
-        return Record().Single(m => m.Message.Re == ask.Seq).Message.Text ?? "";
+        return Store.Ending(ask.Seq)!.Reply!.Message.Text ?? "";
     }
 
     /// <summary>The consumers configuration opened, in their order.</summary>

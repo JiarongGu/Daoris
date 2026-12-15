@@ -16,7 +16,8 @@ static class GateCard
         return new(ConfigurationService.Ask, "work")
         {
             Request = true, Deadline = clock.Now + FakeClock.Lease, Re = gate!.Message.Seq,
-            Body = """{"kind":"work@1","subject":"work","doors":[],"once":"yes","refuse":"no"}""",
+            Attrs = Attrs.None.With("watchEnd", "true"),
+            Body = $$"""{"kind":"work@1","subject":"work","doors":[],"once":true,"refuse":true,"held":{{gate.Message.Message.Re}},"input":"held"}""",
         };
     }
 }

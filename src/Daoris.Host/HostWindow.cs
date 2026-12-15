@@ -35,7 +35,7 @@ public sealed class HostWindow
     readonly Handle window;
     readonly WindowAsks asks;
     readonly FolderPicker picker;
-    readonly ViewService views;
+    readonly ViewService views = new();
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
@@ -47,13 +47,12 @@ public sealed class HostWindow
 
     OpenRequest place;
 
-    HostWindow(Handle window, WindowAsks asks, IStore store, OpenRequest place, CancellationToken closing,
+    HostWindow(Handle window, WindowAsks asks, OpenRequest place, CancellationToken closing,
         TimeProvider clock, TimeSpan lease, FolderPicker picker)
     {
         this.picker = picker;
         this.window = window;
         this.asks = asks;
-        views = new(store);
         this.place = place;
         this.clock = clock;
         this.lease = lease;
@@ -62,10 +61,10 @@ public sealed class HostWindow
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, TimeSpan lease, TimeProvider clock,
-        IStore store, OpenRequest place, CancellationToken closing, FolderPicker? picker = null)
+        OpenRequest place, CancellationToken closing, FolderPicker? picker = null)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock).ConfigureAwait(false);
-        return new HostWindow(window, asks, store, place, closing, clock, lease, picker ?? new());
+        return new HostWindow(window, asks, place, closing, clock, lease, picker ?? new());
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -73,16 +72,6 @@ public sealed class HostWindow
 
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
-
-    /// <summary>A queued paint can outlive its stream, so enter the same gate as Open and the close drain.</summary>
-    public (Permission[] Cards, PermissionReceipt[] Receipts, Task Changed) Permissions(IEnumerable<WindowAsk> held)
-    {
-        lock (gate)
-        {
-            Closing.ThrowIfCancellationRequested();
-            return views.Permissions.Read(held);
-        }
-    }
 
     public async Task<PressReply> PressAsync(PressRequest press, Func<Task<string?>> pick)
     {
@@ -165,9 +154,9 @@ public sealed class HostWindow
         }
     }
 
-    internal async Task ReadAsync(Task? recovered = null)
+    internal async Task ReadAsync(Task? recovered = null, Func<WindowWatch, WindowWatch>? watch = null)
     {
-        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, views.Watch, recovered).ConfigureAwait(false); }
+        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, watch?.Invoke(views.Watch) ?? views.Watch, recovered).ConfigureAwait(false); }
         // A detached replay throws instead of giving CaughtUp a partial history.
         catch (ObjectDisposedException) when (Closing.IsCancellationRequested && !views.Ready.IsCompleted) { }
         finally { cards.Writer.TryComplete(); }
@@ -179,12 +168,7 @@ public sealed class HostWindow
         return views.Open(Place);
     }
 
-    internal Task CloseAsync(Task runtimeClosed)
-    {
-        // Closing has been cancelled. Wait out any in-flight record read
-        // before giving the host permission to dispose the store.
-        lock (gate) return asks.CloseAsync(runtimeClosed, CloseReason);
-    }
+    internal Task CloseAsync(Task runtimeClosed) => asks.CloseAsync(runtimeClosed, CloseReason);
 
     // A committed request belongs to its key. Cancelling the caller here would withdraw it
     // from the kernel, even when the next window should be able to rejoin it.

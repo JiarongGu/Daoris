@@ -24,7 +24,7 @@ const session = row(id, "session", {
 });
 const list = row("sessions", "list", { children: [id] });
 const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
-  { seq: 8, version: 9, kind: "pick", subject: "7", doors: ["basket"], choices: [{ key: "refuse" }], deadline: at },
+  { seq: 8, version: 9, kind: "pick", subject: "7", doors: ["basket"], choices: [{ key: "refuse" }], deadline: at, deliversRefusalReason: false },
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
 
@@ -202,6 +202,26 @@ test("retry rejoins the same press after restart and a refused or newer draft su
   assert.equal(actions.draft(id).text, "new");
 });
 
+test("a frozen session keeps its receipts and another session can ask for permission", async () => {
+  const receipt = { card: status.asks[0]!, outcome: { key: "views.allowedOnce" } };
+  const store = new Store(async () => ({ status: { ...status, asks: [] }, snapshot: { place: id, seq: 1,
+    rows: [session, row(page, "page"), row("receipt/8", "receipt", { receipt })] } }), f => f(), context);
+  await store.open({ place: id });
+  store.status({ ...status, stream: 2, ready: false, revision: 2,
+    asks: [{ ...status.asks[0]!, seq: 10, session: "8", input: "urgent" }] });
+  const frozen = await render(store, "en");
+  assert.match(frozen, /urgent/);
+  assert.match(frozen, /Allowed once/);
+});
+
+test("the driver must deliver refusal reasons for the card to ask for one", async () => {
+  const store = new Store(async () => ({ status }), f => f(), context);
+  await store.open({ place: "home" });
+  assert.doesNotMatch(await render(store, "en"), /Reason if refusing/);
+  store.status({ ...status, revision: 2, asks: [{ ...status.asks[0]!, deliversRefusalReason: true }] });
+  assert.match(await render(store, "en"), /Reason if refusing/);
+});
+
 test("a new fragment cannot submit the busy draft a second time", async () => {
   const sent = Promise.withResolvers<void>();
   const keys: string[] = [];
@@ -374,11 +394,12 @@ test("an older Stop reply cannot describe a session that has already resumed", a
 
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
-  test(lang + " a replay answer remains visible until the gate settles, even before the first snapshot", async () => {
-    const store = new Store(async () => ({ status: { ...status, ready: false } }), f => f(), context);
+  test(lang + " a pending answer stays visible across replacement until the next whole snapshot", async () => {
+    const receipt = { card: status.asks[0]!, outcome: { key: "views.pending" } };
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1,
+      rows: [row("receipt/8", "receipt", { receipt })] } }), f => f(), context);
     await store.open({ place: "home" });
-    store.status({ ...status, ready: false, revision: 2, asks: [],
-      receipts: [{ card: status.asks[0]!, outcome: { key: "views.pending" } }] });
+    store.status({ ...status, ready: false, stream: 2, revision: 2, asks: [] });
     assert.match(await render(store, lang), zh ? /等待确认/ : /Pending/);
   });
   test(lang + " a preview identifies the missing setting and a changed role retires the preview", async () => {
@@ -415,7 +436,9 @@ for (const lang of ["en", "zh-Hans"]) {
     const asking = await render(store, lang);
     assert.match(asking, zh ? /结束会话.*publish note/s : /finish the session.*publish note/s);
     assert.doesNotMatch(asking, /my draft/);
-    store.status({ ...status, revision: 2, asks: [], receipts: [{ card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18 }] });
+    store.status({ ...status, revision: 2, asks: [] });
+    const receipt = { card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18 };
+    store.receive({ stream: 1, change: { seq: 2, upsert: [row("receipt/8", "receipt", { receipt })], remove: [] } });
     const approved = await render(store, lang);
     assert.match(approved, /:\d\d:00\b.*:\d\d:05\b/s);
     for (const words of ["my draft", "edited", ...zh ? ["允许一次", "迟到", "下次尝试", "停止", "发送"] :

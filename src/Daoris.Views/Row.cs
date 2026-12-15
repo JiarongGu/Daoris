@@ -51,6 +51,7 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public IReadOnlyList<string> Acts { get; init; } = [];
     public IReadOnlyList<PendingInput>? Queue { get; init; }
     public SessionFact.Waiting? Limit { get; init; }
+    public PermissionReceipt? Receipt { get; init; }
     public Words? AttemptAt => Evidence.Waiting is { } wait ? new(wait.Probe ? "views.probeAt" : "views.attemptAt") : null;
     public Words? MissingReset => Evidence.Waiting is { Until: null } ? new("views.unreported") : null;
     public IReadOnlyList<string> Children { get; init; } = [];

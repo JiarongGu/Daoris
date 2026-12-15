@@ -10,17 +10,17 @@ namespace Daoris.Configuration;
 public sealed record WindowAsk(Stored Message, long Version, Task Closed);
 
 /// <summary>The choices shown and the answers accepted are the same pairs.</summary>
-public sealed record WindowCard(string Kind, string Subject, string[] Doors, string? Once, string? Refuse,
-    Dictionary<string, string>? Always, string? Session)
+public sealed record WindowCard(string Kind, string Subject, string[] Doors, bool Once, bool Refuse,
+    string[]? Always, string? Session, long Held, string Input, bool DeliversRefusalReason,
+    Dictionary<string, Declaration>? Declarations)
 {
     public static WindowCard Read(Message request) => JsonSerializer.Deserialize<WindowCard>(request.Body, JsonSerializerOptions.Web)!;
 
     public IEnumerable<(string Answer, string? Scope)> Offered()
     {
-        if (Once is not null) yield return ("once", null);
-        if (Refuse is not null) yield return ("refuse", null);
-        if (Always is not null)
-            foreach (var scope in Always.Keys) yield return ("always", scope);
+        if (Once) yield return ("once", null);
+        if (Refuse) yield return ("refuse", null);
+        foreach (var scope in Always ?? []) yield return ("always", scope);
     }
 }
 

@@ -14,8 +14,22 @@ public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows
 // transcript. A status replaces all cards, including on reconnect after page load.
 public sealed record Permission(long Seq, long Version, string Kind, string Subject, IReadOnlyList<string> Doors,
     IReadOnlyList<Words> Choices, DateTimeOffset? Deadline, string? Session = null, long? Gate = null, long? Held = null,
-    string? Input = null)
+    string? Input = null, bool DeliversRefusalReason = false, IReadOnlyDictionary<string, Declaration>? Declarations = null)
 {
+    public static Permission Live(WindowAsk take) => From(take.Message, take.Version);
+
+    internal static Permission From(Kernel.Stored row, long version = 0)
+    {
+        var card = WindowCard.Read(row.Message);
+        return new(row.Seq, version, card.Kind, card.Subject, card.Doors,
+            version == 0 ? [] : [.. card.Offered().Select(o => Scope(o.Answer, o.Scope))],
+            row.Message.Deadline, card.Session ?? card.Subject, row.Message.Re, card.Held, card.Input,
+            card.DeliversRefusalReason, card.Declarations);
+    }
+
+    internal static Words Scope(string key, string? scope) =>
+        new(key, scope is null ? null : new Dictionary<string, string> { ["scope"] = scope });
+
     // Several asking rules can cover one act. Its name survives resolution,
     // even when a rule has a different name or the card has no more choices.
     public Words? Action => Kind == RuntimeProtocol.HandBack ? new("door.handBack")
@@ -29,8 +43,7 @@ public sealed record Permission(long Seq, long Version, string Kind, string Subj
 public sealed record PermissionReceipt(Permission Card, Words Outcome, string? Text, long? Late, Words? Choice, string? Word);
 
 public sealed record RestartNotice(long Revision, string Text, IReadOnlyList<RestartNotice>? Previous = null);
-public sealed record WindowStatus(long Stream, long Revision, bool Ready, IReadOnlyList<Permission> Asks, RestartNotice? Restart,
-    IReadOnlyList<PermissionReceipt>? Receipts = null);
+public sealed record WindowStatus(long Stream, long Revision, bool Ready, IReadOnlyList<Permission> Asks, RestartNotice? Restart);
 public sealed record OpenReply(WindowStatus Status, SnapshotMsg? Snapshot, Refusal? Refusal);
 public sealed record WindowChange(long Stream, ChangeMsg Change);
 
