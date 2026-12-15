@@ -13,11 +13,7 @@ public abstract record Verb
     public sealed record Interrupt : Verb;
     public sealed record Stop : Verb;
     public sealed record Resume : Verb;
-    public sealed record ChangeLimit(ImmutableArray<LimitStep> Steps) : Verb
-    {
-        internal SessionFact.Moved? Move { get; init; }
-        internal SessionFact.Waiting? Earlier { get; init; }
-    }
+    public sealed record ChangeLimit(ImmutableArray<LimitStep> Steps) : Verb;
 }
 
 /// <summary>Events the session receives alongside verbs and run reports.</summary>
@@ -31,11 +27,8 @@ public abstract record Input
     public sealed record CloseFailed(string Why) : Input;
     public sealed record Shutdown : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
-    public sealed record FromRun(int Run, object What, DateTimeOffset At = default, ImmutableArray<LimitStep> OnLimit = default) : Input
-    {
-        internal SessionFact.Moved? Move { get; init; }
-        internal SessionFact.Waiting? Earlier { get; init; }
-    }
+    public sealed record FromRun(int Run, object What) : Input;
+    internal sealed record LimitDecided(object Cause, MovePlan.Decision Choice, ImmutableArray<LimitStep> Steps = default) : Input;
     public sealed record Died(SessionFact.RunClosed Closed, int Retries, bool Closing = false) : Input;
     public sealed record Retry(int Attempt, int Run) : Input;
     public sealed record Park(int Run, int Turn) : Input
@@ -103,7 +96,7 @@ public static partial class Machine
         internal Session? Resetting(Session s)
         {
             if (Written.Any(f => f is SessionFact.Waiting)) return After(s);
-            if (s.Wait is not null && s.Listening && Written.Any(f => f is SessionFact.Opened)) return After(s);
+            if (s.Limits.Wait is not null && s.Listening && Written.Any(f => f is SessionFact.Opened)) return After(s);
             return null;
         }
 
@@ -123,13 +116,13 @@ public static partial class Machine
     /// <summary>The note a cut-off act leaves (note 41).</summary>
     public const string CutOffNote = "this act was cut off; its effect is unknown; look before doing it again";
 
-    static Step Decide(Session? s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget) => (s, input) switch
+    static Step Decide(Session? s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget, Input.LimitDecided? decision = null) => (s, input) switch
     {
         (null, SessionFact.Requested start) => new([start], [Prepare(Session.Fold(null, start))]),
         ({ } at, Input.Prepared p) => Prepared(at, held, p.Opened),
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
-        ({ } at, Verb verb) => Asked(at, verb, midTurn, attached),
+        ({ } at, Verb verb) => Asked(at, verb, midTurn, attached, decision?.Choice),
         // Detaching abandons started takes. Ending a consumer also ends its calls and its children.
         ({ } at, Input.Shutdown) => new([.. Closed(at)], [new Do.Close(),
             at.TakenQuestion is not null || DoorOpen(at) || at.Withdrawals.Any() ? new Do.Leave() : new Do.Release()]),
@@ -170,12 +163,12 @@ public static partial class Machine
             Fail(at, held, $"the driver broke its card by reporting SayNotTaken for entry {d.Entry} with no offer pending"),
         ({ } at, Input.FromRun { What: SessionFact.Taken t }) when !at.Offered.Contains(t.Entry) =>
             Fail(at, held, $"the driver broke its card by reporting SayTaken for entry {t.Entry} with no offer pending"),
-        ({ } at, Input.FromRun { What: SessionFact fact } report) => Then(at, held, fact, budget: budget, report: report),
+        ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact, budget: budget, decision: decision),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };
 
     /// <summary>A verb can stay in hand across steps until the machine answers or refuses it.</summary>
-    static Step Asked(Session s, Verb verb, bool midTurn, bool attached) => (s.State, verb) switch
+    static Step Asked(Session s, Verb verb, bool midTurn, bool attached, MovePlan.Decision? choice = null) => (s.State, verb) switch
     {
         (Done, _) => Refused("it is done"),
         (Failed, _) => Refused("it failed"),
@@ -183,7 +176,7 @@ public static partial class Machine
         (Stopped, Verb.Resume) => new([], [Prepare(s)]),
         (_, Verb.Resume) => Refused("it is not stopped"),
         (Stopped, _) => Refused("it is stopped"),
-        (_, Verb.ChangeLimit change) => ChangeLimit(s, change),
+        (_, Verb.ChangeLimit change) => ChangeLimit(s, change, choice),
         (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
         (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
         (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => Refused("it is handing back"),
@@ -221,7 +214,7 @@ public static partial class Machine
     }
 
     /// <summary>Project the fact before deciding what follows in the same unit.</summary>
-    static Step Then(Session s, Verb? held, SessionFact fact, bool attached = false, WindowBudget? budget = null, Input.FromRun? report = null)
+    static Step Then(Session s, Verb? held, SessionFact fact, bool attached = false, WindowBudget? budget = null, Input.LimitDecided? decision = null)
     {
         var after = Session.Fold(s, fact);
         var cuts = fact is SessionFact.TurnEnded ended ? Cuts(s, ended).ToArray() : [];
@@ -232,7 +225,7 @@ public static partial class Machine
             (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after) is { } close =>
                 HandedBack(after, held, [fact, .. cuts], close),
             (Stopped, SessionFact.TurnEnded) => new([fact, .. cuts], [new Do.Close(DropReports: false)]),
-            (_, SessionFact.TurnEnded { Reason: "limited" }) => AtLimit(after, [fact, .. cuts], answering, report!),
+            (_, SessionFact.TurnEnded { Reason: "limited" }) => AtLimit(after, [fact, .. cuts], answering, decision?.Choice, decision?.Steps ?? default),
             (_, SessionFact.RunClosed c) when s.Turning && s.Result is not null => HandedBack(after, held, [.. Closed(s, c)]),
             (Stopped or Done, SessionFact.RunClosed c) => new([.. Closed(s, c)],
                 [.. s.Turning ? [new Do.Close()] : Array.Empty<Do>(), .. Release(s, held)]),
@@ -242,7 +235,7 @@ public static partial class Machine
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i, 0)] : []),
             (Stopped or Done or Failed, SessionFact.ActEnded) when !s.Resident => new([fact], [.. Release(after, held)]),
             (Stopped, _) => new([fact], []),
-            (WaitingOnPerson, SessionFact.Answered or SessionFact.ActEnded) when s.Wait is not null => new([fact], []),
+            (WaitingOnPerson, SessionFact.Answered or SessionFact.ActEnded) when s.Limits.Wait is not null => new([fact], []),
             (WaitingOnPerson, SessionFact.Entered { Entry.Kind: Entry.Message } or SessionFact.Answered or SessionFact.ActEnded) when s.Resident || attached && s.Idle =>
                 new([fact], [new Do.Notify(), .. Answered(held is Verb.Say)]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new([fact], [new Do.Answer()]),
@@ -258,10 +251,10 @@ public static partial class Machine
 
     static Step Between(Session s, SessionFact[] facts, Do[] then, WindowBudget? budget, bool admitted = false)
     {
-        if (HandingBack(s) || s.Wait is not null && s.NextInput is null)
+        if (HandingBack(s) || s.Limits.Wait is not null && s.NextInput is null)
             return Write(s, facts, WaitingOnPerson, admitted ? [.. then, new Do.Leave()] : then);
         // A run can be on its way out before it reports its exit. Only the replacement opens in Starting.
-        if (s.Limit is not null && s.Resident && s.State == WaitingOnPerson)
+        if (s.Limits.Current is not null && s.Resident && s.State == WaitingOnPerson)
             return new([.. facts], [.. then, new Do.Close(DropReports: false)]);
         if (!s.Resident && !admitted) return Write(s, facts, Starting, [.. then, new Do.Admit()]);
         if (!s.OpeningWork && Compact(s, facts, then, budget) is { } step) return step;
@@ -275,7 +268,7 @@ public static partial class Machine
 
     static Step Prepared(Session s, Verb? held, SessionFact.Opened opened)
     {
-        if (s.Moving is not null && s.Consumer == opened.Consumer)
+        if (s.Limits.Moving is not null && s.Consumer == opened.Consumer)
             return new([opened], [new Do.Admit()]);
         var settling = s.Inactive && held is not Verb.Resume;
         var state = settling ? s.State : s.Listening ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
@@ -298,12 +291,12 @@ public static partial class Machine
     /// <summary>A death cuts the turn, including its unfinished text and own acts. A retry keeps the attempt for its doors, giving up the run's place.</summary>
     static Step Died(Session s, Verb? held, Input.Died death)
     {
-        if (s is { Moving: not null, Resident: true, State: Starting })
+        if (s is { Limits.Moving: not null, Resident: true, State: Starting })
             return new([death.Closed], [new Do.Leave(), Prepare(s)]);
-        if (s.State == WaitingOnPerson && (death.Closing || s.Limit is not null))
+        if (s.State == WaitingOnPerson && (death.Closing || s.Limits.Current is not null))
         {
             var after = Session.Fold(s, death.Closed);
-            Do leave = s.Limit is not null && after.CanRelease ? new Do.Release() : new Do.Leave();
+            Do leave = s.Limits.Current is not null && after.CanRelease ? new Do.Release() : new Do.Leave();
             return new([death.Closing ? death.Closed with { Reason = "parked" } : death.Closed],
                 [.. death.Closing ? [] : new Do[] { new Do.Close() }, leave, .. after.NextInput is null ? [] : new Do[] { new Do.Notify() }]);
         }
@@ -336,7 +329,7 @@ public static partial class Machine
         {
             if (s.Inactive) return Settled(s, held, Outcome(s, act, ActEnd.Refused, "the parent has stopped or ended"), [], recovery);
             var helper = Helper.Read(open.Intent.Input);
-            var start = new SessionFact.Requested(text, s.Role, s.Place, helper.Brief, helper.Cast, new(s.Id, act), s.OnLimit);
+            var start = new SessionFact.Requested(text, s.Role, s.Place, helper.Brief, helper.Cast, new(s.Id, act), s.Limits.OnLimit);
             return Settled(s, held, start, [new Do.Start(text), .. then], recovery);
         }
         long? question = end == ActEnd.Done && open.Intent.Door == Session.Ask ? answer.Seq : null;

@@ -226,7 +226,7 @@ public sealed class MachineTests
         {
             State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident,
             Parent = words.Contains("helper") ? new("parent", Intent.Act) : null,
-            OnLimit = words.Contains("stop-on-limit") || happened == "helper started" ? [LimitStep.Stop] : null,
+            Limits = new(words.Contains("stop-on-limit") || happened == "helper started" ? [LimitStep.Stop] : null),
             Run = words.Contains("second-run") ? 2 : resident || words.Contains("after-cut") || words.Contains("cold") ? 1 : 0,
             Turn = 1, Turning = now is Working or Acting && !words.Contains("between") || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, ""), new Entry(2, Entry.Brief, "build it")],
@@ -256,7 +256,8 @@ public sealed class MachineTests
                 session = Session.Fold(session, new SessionFact.RunOpened("s", 1, new("recap"), null, Opening.Cold, Seeding.Native, [], 100, 0) { Summary = new(90, 0, 80, null) });
             else if (session.Turning || words.Contains("limited")) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
         }
-        var change = new Verb.ChangeLimit([LimitStep.Agent]) { Move = new("s", new("p"), new("q"), LimitStep.Agent, false, []) };
+        var change = new Verb.ChangeLimit([LimitStep.Agent]);
+        var decision = new Input.LimitDecided(change, new(new("s", new("p"), new("q"), LimitStep.Agent, false, []), null));
         if (words.Contains("limited"))
         {
             var work = session! with { State = Working, Turning = true, Resident = true };
@@ -265,7 +266,7 @@ public sealed class MachineTests
             if (words.Contains("lost-question"))
                 session = Machine.On(session, null, new Input.Withdrawn(), take: WorkTake.Lost).After(session);
             if (words.Contains("reset")) session = Machine.On(session, null, new Input.Reset(1, 1, "continue")).After(session);
-            if (words.Contains("moving")) session = Machine.On(session, change, change, take: WorkTake.Role).After(session);
+            if (words.Contains("moving")) session = Machine.On(session, change, decision, take: WorkTake.Role).After(session);
         }
         if (words.Contains("serves")) session = Session.Fold(session, new SessionFact.Opened("s", 1, "builder", new(), null, 7, true));
         if (words.Contains("said"))
@@ -296,7 +297,7 @@ public sealed class MachineTests
             "interrupt" => new Verb.Interrupt(),
             "stop" => new Verb.Stop(),
             "stop at limit" => new Verb.ChangeLimit([LimitStep.Stop]),
-            "move at limit" => change,
+            "move at limit" => decision,
             "resume" => new Verb.Resume(),
             "prepared" => new Input.Prepared(new SessionFact.Opened("s", session!.Attempt + 1, "builder", new Place("w"), null, 7)),
             "unprepared" => new Input.Unprepared("busy"),
@@ -346,7 +347,7 @@ public sealed class MachineTests
         if (words.Contains("taking") && happened == "died" && !words.Contains("lost-question"))
             Assert.Contains(new Do.Open(), Machine.On(after, null, new Input.Admission(after!.Attempt, true)).Then);
         if (happened == "helper started")
-            Assert.Equal(session!.OnLimit, Assert.Single(step.Written.OfType<SessionFact.Requested>()).OnLimit);
+            Assert.Equal(session!.Limits.OnLimit, Assert.Single(step.Written.OfType<SessionFact.Requested>()).OnLimit);
         if (happened == "limited" && words.Contains("summary")) Assert.Equal([4], after!.Waiting);
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
             Assert.Equal(words.Contains("waiting") ? [2] : Array.Empty<int>(), after!.Waiting);
@@ -380,7 +381,7 @@ public sealed class MachineTests
         var reports = limits.Split(' ');
         foreach (var report in reports)
         {
-            if (s.Wait is { } wait)
+            if (s.Limits.Wait is { } wait)
             {
                 var manual = report == "manual";
                 if (!manual) now = wait.Next;
@@ -393,11 +394,11 @@ public sealed class MachineTests
                 var reset = report == "known" ? now.AddSeconds(1) : now.AddHours(1).AddSeconds(-5);
                 s = Session.Fold(s, new SessionFact.Limited("s", s.Run, null, reset));
             }
-            s = Machine.On(s, null, new Input.FromRun(s.Run, s.EndTurn("limited"), now)).After(s);
+            s = Machine.On(s, null, new Input.FromRun(s.Run, s.EndTurn("limited") with { LimitedAt = now })).After(s);
         }
         var probe = reports[^1] is "unknown" or "manual";
-        Assert.Equal((reports.Length, probe, now.AddMinutes(minutes)), (s.Wait!.Attempt, s.Wait.Probe, s.Wait.Next));
-        Assert.Equal(s.Limit!.Resets, s.Wait.Until);
+        Assert.Equal((reports.Length, probe, now.AddMinutes(minutes)), (s.Limits.Wait!.Attempt, s.Limits.Wait.Probe, s.Limits.Wait.Next));
+        Assert.Equal(s.Limits.Current!.Resets, s.Limits.Wait.Until);
     }
 
     [Theory]
@@ -420,7 +421,7 @@ public sealed class MachineTests
         var lost = Machine.On(s, null, new Input.Withdrawn(), take: WorkTake.Lost);
         s = lost.After(s);
         Assert.Null(s.TakenQuestion);
-        if (wake is null) Assert.Null(s.Wait);
+        if (wake is null) Assert.Null(s.Limits.Wait);
         else
         {
             Assert.Contains(new Do.Notify(), lost.Then);
@@ -443,7 +444,7 @@ public sealed class MachineTests
             s = Session.Fold(s, new SessionFact.TurnStarted("s", 1, 1, 1));
         }
         s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("limited")), take: take).After(s);
-        if (moving) s = Session.Fold(s, s.Wait! with { OnReset = new("s", new("p"), new("q"), LimitStep.Agent, false, []) });
+        if (moving) s = Session.Fold(s, s.Limits.Wait! with { OnReset = new("s", new("p"), new("q"), LimitStep.Agent, false, []) });
         s = Session.Fold(s, new SessionFact.Entered("s", new(s.Entries.Count + 1, Entry.Answer, "reply")));
         s = Session.Fold(s, new SessionFact.RunClosed("s", 1, "parked"));
         s = Machine.On(s, null, new Input.Reset(1, 1, "continue"), take: take).After(s);

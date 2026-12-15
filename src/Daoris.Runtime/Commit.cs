@@ -135,7 +135,7 @@ public sealed partial class RuntimeService
                     About = idle.Consumer, Due = park.Value.Due, Body = JsonSerializer.Serialize(park.Value.Timer),
                 }), NoWake);
             }
-            if (step.Resetting(s) is { Wait: { } reset } waiting)
+            if (step.Resetting(s) is { Limits.Wait: { } reset } waiting)
                 on(unit.Send(new Message(Reset, s.Id)
                 {
                     About = waiting.Consumer, Due = reset.Next,
@@ -147,7 +147,7 @@ public sealed partial class RuntimeService
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;
         // A returned offer may have paused the reader until the old reset.
-        if (s.Wait is not null && step.Written.Any(f => f is SessionFact.Waiting or SessionFact.Moved)) life.ResumePull();
+        if (s.Limits.Wait is not null && step.Written.Any(f => f is SessionFact.Waiting or SessionFact.Moved)) life.ResumePull();
         if (pause is { } at)
         {
             var delay = at - clock.GetUtcNow();

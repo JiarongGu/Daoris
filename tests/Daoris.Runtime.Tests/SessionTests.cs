@@ -52,11 +52,11 @@ public sealed class SessionTests
     {
         var hit = new Limited("s", 1, null, null);
         var reported = Session.Fold(Running, hit);
-        Assert.Equal(("day", 0), (reported.Limit!.Account, reported.Limit.Attempts));
+        Assert.Equal(("day", 0), (reported.Limits.Current!.Account, reported.Limits.Current.Attempts));
         var limited = Rig.Fold(reported, hit, Running.EndTurn("limited"));
-        Assert.Equal(1, Rig.Fold(limited, new RunClosed("s", 1, "closed"), Reopen).Limit!.Attempts);
+        Assert.Equal(1, Rig.Fold(limited, new RunClosed("s", 1, "closed"), Reopen).Limits.Current!.Attempts);
         var other = Rig.Fold(limited, hit with { Account = "other" }, Running.EndTurn("limited"));
-        Assert.Equal(("other", 1), (other.Limit!.Account, other.Limit.Attempts));
-        Assert.Null(Session.Fold(limited, Running.EndTurn("yielded")).Limit);
+        Assert.Equal(("other", 1), (other.Limits.Current!.Account, other.Limits.Current.Attempts));
+        Assert.Null(Session.Fold(limited, Running.EndTurn("yielded")).Limits.Current);
     }
 }

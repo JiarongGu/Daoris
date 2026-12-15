@@ -20,13 +20,15 @@ public static partial class Machine
     public static Step On(Session? s, Verb? held, object input, bool midTurn = false, bool attached = false, WindowBudget? budget = null,
         bool closing = false, WorkTake take = WorkTake.None)
     {
+        var decision = input as Input.LimitDecided;
+        input = decision?.Cause ?? input;
         if (s is null) return Decide(s, held, input, midTurn, attached, budget);
         if (input is Input.Offer offer)
         {
-            if (!s.Idle || closing || !s.Waiting.IsEmpty || s.Wait is not null || s.TakenQuestion is not null || take == WorkTake.Lost)
+            if (!s.Idle || closing || !s.Waiting.IsEmpty || s.Limits.Wait is not null || s.TakenQuestion is not null || take == WorkTake.Lost)
             {
                 var wake = !closing && s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
-                Do back = s.Wait is null && s.TakenQuestion is null ? new Do.GiveBack() : new Do.ReturnOffer(s.Listening ? s.Wait?.Next : null);
+                Do back = s.Limits.Wait is null && s.TakenQuestion is null ? new Do.GiveBack() : new Do.ReturnOffer(s.Listening ? s.Limits.Wait?.Next : null);
                 return wake with { Then = [back, .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
             }
             if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)
@@ -37,16 +39,16 @@ public static partial class Machine
         if (input is Input.Wake) return s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
         if (input is Input.Reset reset)
         {
-            if (!s.Idle || !s.Listening || s.Wait is null || reset.Text != "continue" || (reset.Run, reset.Turn) != (s.Run, s.Turn)) return Nothing;
-            return s.Wait.OnReset is { } move ? Move(s, move, [], [], reset: true) : Wake(s, Next(s, Entry.Reset, reset.Text), budget);
+            if (!s.Idle || !s.Listening || s.Limits.Wait is null || reset.Text != "continue" || (reset.Run, reset.Turn) != (s.Run, s.Turn)) return Nothing;
+            return s.Limits.Wait.OnReset is { } move ? Move(s, move, [], [], reset: true) : Wake(s, Next(s, Entry.Reset, reset.Text), budget);
         }
         if (s.TakenQuestion is not null && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
             input = new Input.Withdrawn();
         if (input is Input.Withdrawn lost)
         {
             if (s.Ended || s.State == Stopped) return Nothing;
-            var step = s.Moving is not null && s.Resident && !s.Summarising ? Nothing
-                : s.Wait is not null && s.State == WaitingOnPerson ? new Step([LostQuestion(s)], [])
+            var step = s.Limits.Moving is not null && s.Resident && !s.Summarising ? Nothing
+                : s.Limits.Wait is not null && s.State == WaitingOnPerson ? new Step([LostQuestion(s)], [])
                 : s.Summarising ? Summary(s, held, lost, budget)!
                 : !s.Turning ? Moved(s, WaitingOnPerson, new Do.Close(), new Do.Leave())
                 : lost.BeforeTurn ? Then(s, held, MarkInterrupt(s.EndTurn("interrupted"), held, withdrawn: true), budget: budget)
@@ -56,8 +58,8 @@ public static partial class Machine
         }
         if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
             input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion is not null && take == WorkTake.None) };
-        var decided = Decide(s, held, input, midTurn, attached, budget);
-        if (input is Input.Prepared && s.Wait is not null && s.Listening && s.TakenQuestion is not null && take == WorkTake.None)
+        var decided = Decide(s, held, input, midTurn, attached, budget, decision);
+        if (input is Input.Prepared && s.Limits.Wait is not null && s.Listening && s.TakenQuestion is not null && take == WorkTake.None)
             return AfterWithdrawal(s, decided with { Written = decided.Written.Add(LostQuestion(s)) });
         return FinishTake(s, take, decided);
     }
@@ -80,7 +82,7 @@ public static partial class Machine
     {
         var after = step.After(s);
         if (after.NextInput is not null) return step with { Then = step.Then.Add(new Do.Notify()) };
-        return s.Wait is not null && after.CanRelease
+        return s.Limits.Wait is not null && after.CanRelease
             ? step with { Then = step.Then.Add(new Do.Release()) } : step;
     }
 

@@ -357,32 +357,34 @@ public sealed partial class RuntimeService
         var input = item switch
         {
             Asked asked => life.Hold(asked),
-            Read { Request: true } read when s.Wait is not null || life.Work is not null => new Input.Offer(read.Message.Message.Body),
+            Read { Request: true } read when s.Limits.Wait is not null || life.Work is not null => new Input.Offer(read.Message.Message.Body),
             Read { Request: true } read => Offer(life, read),
             Read { Message.Message: { Kind: Park } m } => JsonSerializer.Deserialize<Input.Park>(m.Body),
             Read { Message.Message.Kind: WorkReady } => new Input.Wake(),
-            Read { Message.Message: { Kind: Reset } m } when m.Subject == id && s.Wait is { } wait
+            Read { Message.Message: { Kind: Reset } m } when m.Subject == id && s.Limits.Wait is { } wait
                 && m.Due?.ToUnixTimeMilliseconds() == wait.Next.ToUnixTimeMilliseconds() => ReadReset(m.Body),
             Read => null,
-            Life.FromRun sent => RunReports.Read(s, sent, policy.Retries, clock.GetUtcNow(), life.Given!.OnLimit),
+            Life.FromRun sent => RunReports.Read(s, sent, policy.Retries, clock.GetUtcNow()),
             _ => item,
         };
-        if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "limited" } end } report && s.Turning)
+        var transition = input;
+        if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "limited" } end } && s.Turning)
         {
             s = BeforeEnd(s);
             if (!s.Summarising && !s.Inactive && s.Result is null)
             {
-                var decision = await ChooseAsync(Session.Fold(s, end), life, s.OnLimit ?? report.OnLimit, report.At).ConfigureAwait(false);
-                input = report with { Move = decision.Move, Earlier = decision.Earlier };
+                var steps = s.Limits.OnLimit ?? life.Given!.OnLimit;
+                var choice = await ChooseAsync(Session.Fold(s, end), life, steps, end.LimitedAt!.Value).ConfigureAwait(false);
+                transition = new Input.LimitDecided(input, choice, steps);
             }
         }
-        if (input is Verb.ChangeLimit change && s is { Wait: not null, Listening: true })
+        if (input is Verb.ChangeLimit change && s is { Limits.Wait: not null, Listening: true })
         {
-            var decision = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow()).ConfigureAwait(false);
-            input = change with { Move = decision.Move, Earlier = decision.Earlier };
+            var choice = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow()).ConfigureAwait(false);
+            transition = new Input.LimitDecided(change, choice, change.Steps);
         }
-        var step = input is null ? Machine.Nothing :
-            Machine.On(s, life.InHand?.Verb, input, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
+        var step = transition is null ? Machine.Nothing :
+            Machine.On(s, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
         await ApplyAsync(s, life, step, input, item as Read).ConfigureAwait(false);
     }
 
@@ -481,9 +483,9 @@ public sealed partial class RuntimeService
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
         var session = Table()[id];
         var given = attempt.Given;
-        if (session.Selected is { } selected)
+        if (LimitState.Selected(session) is { } selected)
         {
-            var (choice, error) = await ExplainAsync(session, selected.Cast, session.Moving?.Except, opening,
+            var (choice, error) = await ExplainAsync(session, selected.Cast, session.Limits.Moving?.Except, opening,
                 automatic: selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             if (choice is null) return (null, null, error);
             given = given with { Cast = choice.Cast, Env = choice.Env, Pinned = choice.Pinned, Refusal = choice.Refusal };
@@ -503,7 +505,7 @@ public sealed partial class RuntimeService
         Given given;
         Handle agent;
         var session = Table()[id];
-        var reuse = session.Moving is null ? null : life.Agent;
+        var reuse = session.Limits.Moving is null ? null : life.Agent;
         if (session.Parent is { } parent && reuse is null)
         {
             var (opened, stopped) = await life.PrepareAsync(ct => OpenHelperAsync(id, parent, p.Asked, ct)).ConfigureAwait(false);
@@ -525,9 +527,9 @@ public sealed partial class RuntimeService
         }
         else
         {
-            var selected = session.Selected;
+            var selected = LimitState.Selected(session);
             var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
-                session.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
+                session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
             {
                 if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();

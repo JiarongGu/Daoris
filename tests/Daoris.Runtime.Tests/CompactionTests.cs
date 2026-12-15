@@ -325,10 +325,10 @@ public sealed class CompactionTests
         var s = Summarising(WithOldResult("original result"), "brief");
         s = Session.Fold(s, new SessionFact.Limited("s", 2, account, null));
         var after = Machine.On(s, null, new Input.FromRun(2, s.EndTurn("limited")), budget: WindowLimit).After(s);
-        Assert.Null(after.Wait);
-        Assert.Equal(("recap", true), (after.Limit!.Provider, after.Limit.Summary));
+        Assert.Null(after.Limits.Wait);
+        Assert.Equal(("recap", true), (after.Limits.Current!.Provider, after.Limits.Current.Summary));
         var opening = new SessionFact.RunOpened("s", 3, new(provider, Account: account), null, Opening.Cold, Seeding.Native, [], 500, 5);
-        var work = Limit.From(after.Limit, null, opening).End(false);
+        var work = Limit.From(after.Limits.Current, null, opening).End(false);
         Assert.Equal((attempts, provider, false), (work.Attempts, work.Provider, work.Summary));
     }
 

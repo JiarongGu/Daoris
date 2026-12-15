@@ -24,7 +24,7 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
 
     internal (ImmutableArray<SessionFact.Trimmed> Changes, Do.Open? Summary) Plan(Session session, Window window)
     {
-        if (session.Wait is not null || session.Inputs.Count <= Retain) return ([], null);
+        if (session.Limits.Wait is not null || session.Inputs.Count <= Retain) return ([], null);
         var pressure = Measure(session, window);
         if (pressure is null) return ([], null);
         session = session.ReturnOffers();
