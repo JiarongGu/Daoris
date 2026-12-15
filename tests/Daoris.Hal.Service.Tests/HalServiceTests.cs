@@ -394,6 +394,41 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task A_group_end_waits_for_a_withdrawn_start_through_its_rejected_reply()
+    {
+        Loose loose = null!;
+        await using var rig = await Rig.Open(many: 3, around: processes => loose = new Loose(processes, hold: true));
+        var hal = rig.Hal;
+        var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
+        using var withdraw = new CancellationTokenSource();
+        var start = hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, cancel: withdraw.Token);
+        Task<CallResult> end;
+        try
+        {
+            await loose.Began.WaitAsync(Patience.Token);
+            withdraw.Cancel();
+            Assert.Equal(Fault.Ended, (await start.WaitAsync(Patience.Token)).Fault);
+            end = hal.EndGroupAsync(group, rig.Until);
+            Assert.True((await hal.StatAsync("/work", rig.Until).WaitAsync(Patience.Token)).Done);   // read after the end
+            Assert.False(end.IsCompleted);
+        }
+        finally { loose.LetGo(); }
+
+        var tree = await loose.Next();
+        Assert.True((await end.WaitAsync(Patience.Token)).Done);
+        Assert.True(tree.Exited.IsCompleted);
+        Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Patience.Token)).Kind);
+        var record = rig.Record();
+        var seq = record.FindIndex(m => m.Kind == HalProtocol.Start) + 1;
+        var ending = record.FindIndex(m => m.Kind == HalProtocol.EndGroup) + 1;
+        var rejected = record.FindIndex(m => m.Kind == HalProtocol.Done && m.Re == seq && m.About is null);
+        Assert.InRange(rejected, 0, record.FindIndex(m => m.Kind == HalProtocol.Done && m.Re == ending) - 1);
+        Assert.Equal(Fault.NotFound, (await hal.KillAsync($"{group}/{seq}", rig.Until).WaitAsync(Patience.Token)).Fault);
+        await rig.StopHal();
+        Assert.DoesNotContain(rig.Record(), m => m.Kind == HalProtocol.ProcEnded && m.Re == seq);
+    }
+
+    [Fact]
     public async Task An_act_taken_when_hals_handle_is_disposed_is_interrupted_and_a_starts_tree_is_released()
     {
         var held = new Held(new MemoryFiles());
@@ -715,7 +750,7 @@ public sealed class HalServiceTests
         public void LetGo() => go.SetResult();
     }
 
-    /// <summary>The processes, handing the test each tree started, in a group or in none; with `hold`, a start in no group waits as it begins until the
+    /// <summary>The processes, handing the test each tree started, in a group or in none; with `hold`, a start waits as it begins until the
     /// test lets it go, and one <see cref="EndsFirst"/> picks returns once its program has ended.</summary>
     sealed class Loose(IProcesses inner, bool hold = false) : IProcesses
     {
@@ -730,11 +765,13 @@ public sealed class HalServiceTests
 
         public Task<ITree> Next() => trees.Reader.ReadAsync(Patience.Token).AsTask();
 
-        public StartResult Start(StartSpec spec)
+        public StartResult Start(StartSpec spec) => Start(inner, spec);
+
+        StartResult Start(IProcesses place, StartSpec spec)
         {
             began.TrySetResult();
             if (hold) go.Task.Wait(Patience.Token);
-            var started = inner.Start(spec);
+            var started = place.Start(spec);
             if (started is StartResult.Started { Tree: var tree })
             {
                 trees.Writer.TryWrite(tree);
@@ -745,20 +782,15 @@ public sealed class HalServiceTests
 
         public IReadOnlyDictionary<string, string> RequiredEnvironment => inner.RequiredEnvironment;
 
-        public IGroup OpenGroup() => new Handing(inner.OpenGroup(), trees.Writer);
+        public IGroup OpenGroup() => new Handing(inner.OpenGroup(), this);
 
         /// <summary>A group as it is, handing the test each tree started in it and in its groups.</summary>
-        sealed class Handing(IGroup group, ChannelWriter<ITree> trees) : IGroup
+        sealed class Handing(IGroup group, Loose owner) : IGroup
         {
-            public StartResult Start(StartSpec spec)
-            {
-                var started = group.Start(spec);
-                if (started is StartResult.Started { Tree: var tree }) trees.TryWrite(tree);
-                return started;
-            }
+            public StartResult Start(StartSpec spec) => owner.Start(group, spec);
 
             public IReadOnlyDictionary<string, string> RequiredEnvironment => group.RequiredEnvironment;
-            public IGroup OpenGroup() => new Handing(group.OpenGroup(), trees);
+            public IGroup OpenGroup() => new Handing(group.OpenGroup(), owner);
             public void RequestStop() => group.RequestStop();
             public void Kill() => group.Kill();
             public Usage Measure() => group.Measure();
