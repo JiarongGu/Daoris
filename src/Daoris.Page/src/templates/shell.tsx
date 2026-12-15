@@ -14,6 +14,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   const [dismissed, dismiss] = useState<number>();
   const main = useRef<HTMLElement>(null);
   const { rows, place, status, refusal } = screen;
+  const restart = status?.restart;
   const sessions = rows.get("sessions")?.children.flatMap(id => rows.get(id) ?? []) ?? [];
   const visit = (next: string) => {
     if (narrow()) setShown(false);
@@ -25,9 +26,9 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       if (event.key === "Escape" && shown && narrow()) { setShown(false); main.current?.focus(); }
     }}>
       <TitleStrip shown={shown} toggle={() => setShown(!shown)} />
-      {status?.restart && dismissed !== status.stream && <Box className="notice" role="alert">
-        <Text>{ui("restart")} · {status.restart}</Text>
-        <Button onClick={() => dismiss(status.stream)}>{ui("dismiss")}</Button>
+      {restart && dismissed !== restart.revision && <Box className="notice" role="alert">
+        <Text>{ui("restart")} · {restart.text}</Text>
+        <Button onClick={() => dismiss(restart.revision)}>{ui("dismiss")}</Button>
       </Box>}
       {refusal && <Box className="notice" role="status">
         <Text>{say(refusal.words)} {refusal.text}</Text>

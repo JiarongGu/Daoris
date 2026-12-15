@@ -35,7 +35,7 @@ test("restart freezes the last complete place and drops late replies before acce
   }, f => f(), context);
   await store.open({ place: "home" });
   const old = store.open({ place: id });
-  store.status({ ...status, revision: 2, ready: false, asks: [], restart: "7 · lost" });
+  store.status({ ...status, revision: 2, ready: false, asks: [], restart: { revision: 2, text: "7 · lost" } });
   pending.resolve();
   await old;
   assert.equal(store.read().place, "home");

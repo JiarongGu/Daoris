@@ -55,7 +55,7 @@ export interface SnapshotMsg {
 export interface WindowStatus {
   asks: Permission[];
   ready: boolean;
-  restart?: string;
+  restart?: RestartNotice;
   revision: number;
   stream: number;
 }
@@ -108,6 +108,11 @@ export interface Permission {
   seq: number;
   subject: string;
   version: number;
+}
+
+export interface RestartNotice {
+  revision: number;
+  text: string;
 }
 
 export interface Gone {

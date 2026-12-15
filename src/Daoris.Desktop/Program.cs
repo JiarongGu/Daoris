@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Daoris.Host;
 using Microsoft.Extensions.DependencyInjection;
 using Shenora;
@@ -22,7 +23,7 @@ static class Program
         }
         catch (Exception e)
         {
-            MessageBox.Show(e.Message, "Daoris", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(ViewsModule.Describe(e), "Daoris", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -34,14 +35,21 @@ static class Program
             Args = args, ApplicationName = "Daoris", Paths = new() { DataDirectory = home.Folder },
         });
         using var quit = new CancellationTokenSource();
+        ExceptionDispatchInfo? failure = null;
         builder.Services.AddSingleton<ViewsModule>();
         // Shenora has acquired the profile before starting the host. Never let a
         // service continuation depend on the UI thread that waits for its drain.
         builder.OnStarting(app => app.Services.GetRequiredService<ViewsModule>().Start(host, quit.Token));
         builder.OnStopping(app =>
         {
-            quit.Cancel();
-            app.Services.GetRequiredService<ViewsModule>().Running.WaitAsync(TimeSpan.FromMinutes(1)).GetAwaiter().GetResult();
+            // Shenora finishes stopping even when a callback throws. Carry the
+            // original exception out of the message loop to the native dialog.
+            try
+            {
+                quit.Cancel();
+                app.Services.GetRequiredService<ViewsModule>().Running.WaitAsync(TimeSpan.FromMinutes(1)).GetAwaiter().GetResult();
+            }
+            catch (Exception error) { failure = ExceptionDispatchInfo.Capture(error); }
         });
         builder.Services.AddSingleton(sp => new WebViewHostOptions
         {
@@ -70,5 +78,6 @@ static class Program
         });
         using var app = builder.Build();
         app.Run();
+        failure?.Throw();
     }
 }

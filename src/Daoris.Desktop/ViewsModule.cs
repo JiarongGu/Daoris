@@ -69,11 +69,16 @@ sealed class ViewsModule
             catch { stop.Cancel(); throw; }
         }
 
-        try
-        {
-            await host.RunAsync(window => listener = Listen(window, listener), Report, stop.Token).ConfigureAwait(false);
-        }
-        finally { await listener.ConfigureAwait(false); }
+        var lifetime = host.RunAsync(window => listener = Listen(window, listener), failure => Report(failure, quit), stop.Token);
+        await DrainAsync(lifetime, () => listener).ConfigureAwait(false);
+    }
+
+    internal static async Task DrainAsync(Task host, Func<Task> lastListener)
+    {
+        // Only the host can install another listener. Join the final pair
+        // together so a cancellation cannot outrank a fault on either side.
+        await host.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await Task.WhenAll(host, lastListener()).ConfigureAwait(false);
     }
 
     void Publish(WindowStatus next)
@@ -82,11 +87,14 @@ sealed class ViewsModule
         events.Emit(Name, "STATUS", Wire(status));
     }
 
-    void Report(RuntimeService.RestartRequired failure)
+    internal void Report(RuntimeService.RestartRequired failure, CancellationToken quit)
     {
-        var detail = failure.InnerException is { } cause ? $"{failure.Message} · {cause.Message}" : failure.Message;
-        lock (gate) Publish(status with { Restart = detail, Asks = [], Ready = false });
+        if (quit.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        lock (gate) Publish(status with { Restart = new(status.Revision + 1, Describe(failure)), Asks = [], Ready = false });
     }
+
+    internal static string Describe(Exception failure) =>
+        failure is RuntimeService.RestartRequired { InnerException: { } cause } ? $"{failure.Message} · {cause.Message}" : failure.Message;
 
     internal void Send(WindowChange change) => events.Emit(Name, "CHANGE", Wire(change));
 

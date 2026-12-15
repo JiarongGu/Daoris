@@ -45,7 +45,11 @@ On quit or restart, stop accepting presses. A press on a card still shown or a c
 by detach gets *the window is quitting* or *the window is restarting*. A committed reply stands.
 `HostWindow.Open` returns a snapshot or a catalogue refusal for replay, restart or quit.
 If the initial snapshot fails, `Open` throws the original failure. A restart discovered
-during drain still says restarting. An explicit quit prevents another open.
+during drain still says restarting. An explicit quit prevents another open. A loss
+discovered then goes to the native caller with its cause. A running page receives
+restart notices. Dismissing one follows its revision across streams. A terminal
+host fault closes the form and reaches one native
+dialog after the listener drains, even if the listener was cancelled.
 Keep Hal reporting exits and the window joined and renewing
 until the [runtime has closed](41-runtime.md#failures). Detaching early can interrupt a pending
 ask and leave its replacement unread. Then detach the window, configuration and Hal

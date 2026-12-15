@@ -14,7 +14,8 @@ public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows
 public sealed record Permission(long Seq, long Version, string Kind, string Subject, IReadOnlyList<string> Doors,
     IReadOnlyList<Words> Choices, DateTimeOffset? Deadline);
 
-public sealed record WindowStatus(long Stream, long Revision, bool Ready, IReadOnlyList<Permission> Asks, string? Restart);
+public sealed record RestartNotice(long Revision, string Text);
+public sealed record WindowStatus(long Stream, long Revision, bool Ready, IReadOnlyList<Permission> Asks, RestartNotice? Restart);
 public sealed record OpenReply(WindowStatus Status, SnapshotMsg? Snapshot, Refusal? Refusal);
 public sealed record WindowChange(long Stream, ChangeMsg Change);
 

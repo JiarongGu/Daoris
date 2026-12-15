@@ -32,9 +32,9 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     session("4", "整理花园笔记", "Should I include the greenhouse?", "needsYou", "WaitingOnPerson"),
     session("2", "Irrigation log", "Recorded the new readings.", "earlier", "Done"),
     session("1", "Seed inventory", "Missing stock count", "earlier", "Failed")];
-  const status: WindowStatus = {
+  let status: WindowStatus = {
     stream: 1, revision: 1, ready: state !== "replay",
-    restart: state === "restart" ? "Session 7 · Record unavailable" : undefined,
+    restart: state === "restart" ? { revision: 1, text: "Session 7 · Record unavailable" } : undefined,
     asks: state === "home" ? [{ seq: 4, version: 5, kind: "act.publish", subject: "4", doors: ["publish"],
       deadline: "2026-12-01T12:10:00Z", choices: [{ key: "once" }, { key: "refuse" }, { key: "always", args: { scope: "garden" } }] }] : [],
   };
@@ -47,6 +47,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (state === "restart" && tail) {
       if (++retries === 1) return { status, refusal: { words: { key: "views.restarting" } } };
       if (retries === 2) throw Error("timeout");
+      if (retries === 3) status = { ...status, stream: 2, revision: 2 };
     }
     const selected = sessions.find(s => s.id === place);
     const session = selected?.evidence.request?.session ?? "";

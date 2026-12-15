@@ -112,6 +112,8 @@ async function checkHistory(restarting: boolean) {
   const area = document.querySelector<HTMLElement>(".transcript .scroll")!;
   const foot = () => Math.abs(area.scrollTop + area.clientHeight - area.scrollHeight) <= 2;
   if (restarting) {
+    document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    await frame();
     area.querySelector("button")!.click();
     for (const failure of ["refusal", "timeout"]) {
       await frame();
@@ -127,6 +129,7 @@ async function checkHistory(restarting: boolean) {
     }
     await frame();
     if (!area.querySelector('[data-row="entry/1"]')) throw Error("Retry lost the longer tail.");
+    if (document.querySelector('[role="alert"]')) throw Error("The new stream repeated the dismissed loss.");
     return true;
   }
   if (area.scrollHeight <= area.clientHeight || !foot()) throw Error("History did not open at the foot.");

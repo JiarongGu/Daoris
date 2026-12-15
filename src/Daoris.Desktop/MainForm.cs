@@ -89,14 +89,18 @@ sealed class MainForm : OptimizedForm
             Pin(view.CoreWebView2, Origin(host.IsDevelopment ? options.DevUrl! : "https://" + options.VirtualHost + "/"));
             bridge.Attach();   // after the core exists, before the page is navigated to
             host.Navigate();
-            await views.Running;
         }
         catch (Exception e)
         {
             if (IsDisposed) return;
             MessageBox.Show(e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
+            return;
         }
+        // The native caller observes the host result once, after shutdown.
+        // Here we only end the message loop when its service stops.
+        await views.Running.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (!IsDisposed) Close();
     }
 
     static string Origin(string url) => new Uri(url).GetLeftPart(UriPartial.Authority);

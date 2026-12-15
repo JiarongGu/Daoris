@@ -120,7 +120,7 @@ public sealed class DesktopTests : IDisposable
         {
             var output = await process.StandardOutput.ReadToEndAsync(bound.Token);
             await process.WaitForExitAsync(bound.Token);
-            Assert.True(process.ExitCode == 0, output);
+            Assert.True(process.ExitCode == 0, $"Child exited with {process.ExitCode}. {output}");
         }
         finally { End(process); }
     }
@@ -128,6 +128,51 @@ public sealed class DesktopTests : IDisposable
     static void End(Process process)
     {
         if (!process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(3000); }
+    }
+
+    [Fact]
+    public async Task Listener_cancellation_cannot_replace_the_host_fault_and_a_listener_fault_also_surfaces()
+    {
+        var failure = new IOException("record lost");
+        var cancelled = Task.FromCanceled(new CancellationToken(true));
+        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
+            ViewsModule.DrainAsync(Task.FromException(failure), () => cancelled)));
+        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
+            ViewsModule.DrainAsync(Task.CompletedTask, () => Task.FromException(failure))));
+    }
+
+    [Fact]
+    public void A_loss_during_quit_reaches_the_native_caller_instead_of_the_closing_page()
+    {
+        var events = new EventBus();
+        var module = new ViewsModule(new MessageDispatcher(), events);
+        var sent = new List<JsonElement>();
+        using var listener = events.Subscribe("VIEWS", "STATUS", e =>
+        {
+            sent.Add(Assert.IsType<JsonElement>(e.Payload));
+            return Task.CompletedTask;
+        });
+        var loss = new RuntimeService.RestartRequired("7", new IOException("record lost"));
+        Assert.Same(loss, Assert.Throws<RuntimeService.RestartRequired>(() => module.Report(loss, new(true))));
+        Assert.Empty(sent);
+        module.Report(loss, default);
+        var notice = Assert.Single(sent).GetProperty("restart");
+        var detail = notice.GetProperty("text").GetString();
+        Assert.Equal(ViewsModule.Describe(loss), detail);
+        Assert.Contains("7", detail);
+        Assert.Contains("record lost", detail);
+        module.Report(loss, default);
+        Assert.NotEqual(notice.GetProperty("revision").GetInt64(), sent.Last().GetProperty("restart").GetProperty("revision").GetInt64());
+    }
+
+    [Fact]
+    public async Task A_failed_host_closes_the_form_and_reaches_the_native_caller_without_a_form_dialog()
+    {
+        using var held = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Create, FileAccess.Write, FileShare.Read);
+        held.Write(System.Text.Encoding.UTF8.GetBytes(Environment.ProcessId.ToString()));
+        held.Flush();
+        using var child = Start("dotnet", typeof(DesktopTests).Assembly.Location, "fault");
+        await Passed(child);
     }
 
     [Fact]
@@ -155,12 +200,18 @@ public sealed class DesktopTests : IDisposable
     {
         var profile = Home.Resolve();
         if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return 2;
-        bool restored = false, opened = false;
+        bool restored = false, opened = false, reported = false;
         Process? browser = null;
         Application.Idle += Inspect;
-        Program.Run(profile, Fake(profile), args);
+        try { Program.Run(profile, Fake(profile), args); }
+        catch (Exception error) when (args is ["fault"])
+        {
+            reported = error is IOException && error.Message.Contains("Another host");
+            if (!reported) Console.WriteLine(error);
+        }
         using (browser)
             if (browser is not null && !browser.WaitForExit(8000)) return 3;
+        if (args is ["fault"]) return reported ? 0 : 4;
         return args is ["second"] ? opened ? 1 : 0 : restored ? 0 : 1;
 
         async void Inspect(object? sender, EventArgs e)
@@ -168,6 +219,15 @@ public sealed class DesktopTests : IDisposable
             if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is not { } form) return;
             Application.Idle -= Inspect;
             opened = true;
+            if (args is ["fault"])
+            {
+                form.FormClosing += (_, _) =>
+                {
+                    if (form.Controls.OfType<WebView2>().Single().CoreWebView2 is { } core)
+                        browser = Process.GetProcessById((int)core.BrowserProcessId);
+                };
+                return;
+            }
             if (args is not ["first"]) { form.Close(); return; }
             using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var view = form.Controls.OfType<WebView2>().Single();
