@@ -19,7 +19,9 @@ toolchain's Codex CLI 0.177.4. Regenerate the fixtures from the repository root 
 `codex app-server generate-json-schema --experimental --out _fixtures/schema`. Copy only the
 schemas used by [Rows](../../tests/Daoris.Driver.Codex.Tests/Rows.cs) and record the CLI version
 in [Schema/VERSION](../../tests/Daoris.Driver.Codex.Tests/Schema/VERSION). The tests check
-synthetic requests, notifications and replies including their nested values. Live evidence waits for capture.
+synthetic requests, notifications and replies including their nested values. For resume they
+check the request against `ThreadResumeParams` and the shared fields of the reply against
+`ThreadStartResponse`. Check the full resume reply and notification order in the capture.
 
 ## The launch
 
@@ -58,14 +60,14 @@ gives the override names.
 config file and under each enabled project layer's `dotCodexFolder`. Include the account home
 even if its config file is absent. Include the worked folder's `.codex` unless disabled.
 Session flags have no directory. Refuse launch for managed layers (`mdm`, `enterpriseManaged`
-and legacy MDM, `legacyManagedConfigTomlFromMdm`), an unknown layer or a missing reading. Pass
-`Codec.Rules` one array of file contents per directory, empty for a confirmed absence.
+and legacy MDM, `legacyManagedConfigTomlFromMdm`), an unknown layer or a missing reading.
+Check one array of file contents per directory, empty for a confirmed absence.
 Accept empty files, comments and simple literal `prefix_rule` calls with an explicit `prompt`
 or `forbidden` decision. Refuse other forms because the codec cannot establish what they allow.
 
 Require the reply's `cwd` and `thread.cwd` to match the folder checked for rules. An omitted
-`instructionSources` means an empty list. Check the legacy read-only sandbox and the active permission profile at thread start
-and on settings updates. Accept an absent profile or the built-in `:read-only` without a parent.
+`instructionSources` means an empty list. Check the legacy read-only sandbox and the active permission profile
+at thread start, on resume and on settings updates. Accept an absent profile or the built-in `:read-only` without a parent.
 After checking the thread reply, request `mcpServerStatus/list` for that thread. Require an
 empty result with no next page. An MCP startup notification also breaks the launch. The
 [launch tests](../../tests/Daoris.Driver.Codex.Tests/LaunchTests.cs) supply the replies and file
@@ -184,7 +186,9 @@ because resume has no tools field. Otherwise send `thread/resume` with `threadId
 settings. Only the current mark shape is read (D2). Older builds over a purged store are unsupported.
 A resume error (including a missing rollout) or end of stream during resume also
 refuses the mark under [note 41's exit and reopening rules](41-runtime.md#context).
-The driver never falls back to cold itself. It has only the suffix, so the runtime reseeds.
+After launch the driver must confirm the tree's exit before refusing the mark. An unconfirmed
+exit fails the opening. A refusal reports nothing and lets the runtime open cold once under
+the same run number. Only the runtime can reseed because the driver has just the suffix.
 
 CLI 0.177.4 caps the automatic compaction threshold at 90% of the window and cannot disable
 it. A completed `contextCompaction` gives `ProviderCompacted`, retiring the mark. Accept the
@@ -193,7 +197,8 @@ deprecated `thread/compacted` for the same event and count it only once.
 ## Usage and limits
 
 On `thread/tokenUsage/updated`, `tokenUsage.total` is cumulative. Subtract the total before
-this turn, using the replayed snapshot as the baseline on resume. Report the input delta
+this turn, using the replayed snapshot as the baseline on resume. Without a replay, leave the
+first turn's usage unknown and use its final snapshot for the next turn. Report the input delta
 less the cached input delta, and the output delta. Reject inconsistent counters as `Malformed`,
 including a backwards total or a cached delta larger than the input delta. Overflow overwrites
 the total, so defer charging and diagnosing the cumulative counters until turn end.
@@ -226,12 +231,22 @@ driver only when Codex becomes its second user.
    lifetime and Claude's tapes replay unchanged. [CodexContract](../../tests/Daoris.Driver.Codex.Tests/CodexContract.cs)
    runs `DriverContract`. [SessionTests](../../tests/Daoris.Driver.Codex.Tests/SessionTests.cs)
    opens a role on Codex through configuration, the runtime and Hal in memory.
-4. Test resume and refusal. Move one session from Claude to Codex and back at limits,
-   restarting during a wait. Then build the thin window (D32).
+4. The card now offers resume. The shared contract checks local refusal. The fake app-server
+   recalls a thread with its original doors and replays usage. The session tests stop and
+   restart, then check the suffix on a warm turn and the full window after a changed door
+   offer or missing rollout. EOF during resume also requires exit confirmation.
+   [Claude's limit test](../../tests/Daoris.Driver.Claude.Tests/SessionTests.cs) replays
+   a recorded rejection, moves to Codex through `cast.next` and carries Codex's progress
+   back to Claude. The runtime restarts while both accounts are spent. One replacement
+   timer makes one return move, and each launch uses its own home. This proves the move
+   in memory. The thin window comes next (D32).
 5. Make the capture tool's `Machine`, recording, scrub and findings provider-neutral.
    Keep one person-started capture with its CLI version in
-   `tests/Daoris.Driver.Codex.Tests/Captures/`. Apply the evidence test above to the card.
-6. Implement mid-turn `Say` with `turn/steer`. Only a capture taken after this slice can
-   prove the agent receives the refusal reason sent by steer after a decline.
+   `tests/Daoris.Driver.Codex.Tests/Captures/`. Check the resumed tools, replay timing,
+   turn ordering and rejected interrupts against app-server. Keep writes seen until the
+   capture proves the hold and sandbox behaviour above.
+6. Implement mid-turn `Say` with `turn/steer`. Until then the driver returns `SayNotTaken`.
+   Keep refusal-reason delivery off until a later capture proves that the agent received
+   the reason sent by steer after a decline.
 
 Allow about 1,200–1,600 production lines. Claude took 1,110.
