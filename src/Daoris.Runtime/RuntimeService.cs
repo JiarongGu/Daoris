@@ -299,8 +299,15 @@ public sealed partial class RuntimeService
                     await StepAsync(id, life, item).ConfigureAwait(false);
                     if (Table()[id].Idle && life.Current?.Closing is null) life.Pull();
                 }
-                catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended && item is not Life.FromRun { What: Life.Proved })
+                catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended)
                 {
+                    // The close commit detaches this run. Its following actions are ordinary steps again.
+                    if (item is Life.FromRun { What: Life.Proved or SessionFact.RunWaiting } end && end.From == life.Current)
+                    {
+                        if (!Transient(e)) throw;
+                        life.RetryEnd(end, policy.Backoff, clock);
+                        continue;
+                    }
                     await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
                 }
             } while (Table()[id] is not { Ended: true, HasChildren: false } || life.Agent is not null);
@@ -544,7 +551,7 @@ public sealed partial class RuntimeService
                 if (result.Done) return;
                 if (result.Fault is Fault.Refused or Fault.Denied or Fault.BadName) throw new FactRefused(result.Reason);
             }
-            catch (Exception error) when (error is IOException or TimeoutException or OperationCanceledException) { }
+            catch (Exception error) when (error is OperationCanceledException || Transient(error)) { }
             await Task.Delay(policy.Backoff, clock, until).ConfigureAwait(false);
         }
     }

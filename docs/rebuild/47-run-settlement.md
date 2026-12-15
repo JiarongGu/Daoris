@@ -99,9 +99,11 @@ resident hand-back. A stop with a run records `Stopping` until settlement can wr
 
 The inbox stays open during cleanup. Messages and outcomes join the fold while
 admission, moves, retries, compaction and resume wait. Settlement chooses the next
-step from that fold. A failed group end retries after `Policy.Backoff`. A transient
-write error after proof retries settlement on the same clock without another group end.
-A permanent refusal leaves any unmatched opening for recovery.
+step from that fold. A failed group end, wait notice or close retries after
+`Policy.Backoff` on transient errors, including SQLite busy and locked. Proof waits
+behind a pending notice. Retrying a close reuses the proof. A permanent refusal
+leaves any unmatched opening for recovery. Once the close commits, a failure in
+the next action reaches the session as `Input.Failed`.
 
 An unexpected end is a death under [note 41's retry policy](41-runtime.md#failures),
 including a continuation that started late and had to be killed. A death in a question

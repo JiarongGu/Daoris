@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Daoris.Kernel;
+using Microsoft.Data.Sqlite;
+using static SQLitePCL.raw;
 
 namespace Daoris.Runtime;
 
@@ -14,6 +16,9 @@ public sealed partial class RuntimeService
     };
 
     sealed class FactRefused(string why) : InvalidOperationException(why);
+
+    static bool Transient(Exception error) => error is IOException or TimeoutException
+        or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
 
     internal delegate void Append(Unit unit, Action<int, Func<Task>> onRefusal);
 
@@ -143,15 +148,7 @@ public sealed partial class RuntimeService
                 }), NoWake);
         }
 
-        try
-        {
-            if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
-        }
-        catch (Exception error) when (input is Input.Settled && error is IOException or TimeoutException)
-        {
-            life.Backoff(new Life.FromRun(life.Current!, new Life.Proved()), policy.Backoff, clock);
-            return;
-        }
+        if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
         if (input is Input.Settled) life.Detach();
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;

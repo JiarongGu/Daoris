@@ -1,7 +1,9 @@
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Microsoft.Data.Sqlite;
 using Xunit;
 using static Daoris.Runtime.RuntimeService;
+using static SQLitePCL.raw;
 
 namespace Daoris.Runtime.Tests;
 
@@ -289,7 +291,7 @@ public sealed class LaunchTests
         rig.Store.Writing = changes =>
         {
             if (changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup) && failed.TrySetResult())
-                throw new IOException("unavailable");
+                throw new SqliteException("busy", SQLITE_BUSY);
         };
         await rig.Call(Interrupt, id);
         rig.Clock.Now += rig.Park;
@@ -324,7 +326,7 @@ public sealed class LaunchTests
         {
             if (!changes.Messages.Any(Rig.Written(RunClosed, id))) return;
             store.Writing = null;
-            throw new IOException("try again");
+            throw new SqliteException("locked", SQLITE_LOCKED);
         };
         var answer = rig.Call(Stop, id);
         await rig.Advance(Policy.Backoff);
@@ -358,7 +360,7 @@ public sealed class LaunchTests
         {
             if (!changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup)) return;
             calls++;
-            throw new IOException("unavailable");
+            throw new SqliteException("busy", SQLITE_BUSY);
         };
         await rig.Stop();
         Assert.Equal(1, calls);
@@ -430,31 +432,38 @@ public sealed class LaunchTests
     }
 
     [Theory]
-    [InlineData(HalProtocol.EndGroup)]
-    [InlineData(RunClosed)]
-    public async Task A_failed_end_write_retries_after_backoff_without_failing_the_session(string kind)
+    [InlineData(HalProtocol.EndGroup, SQLITE_BUSY)]
+    [InlineData(RunWaiting, SQLITE_LOCKED)]
+    [InlineData(RunClosed, SQLITE_BUSY)]
+    public async Task A_failed_end_write_retries_after_backoff_without_failing_the_session(string kind, int code)
     {
-        var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        var script = WaitFixture.Held();
+        var release = new TaskCompletionSource();
+        if (kind == RunWaiting) script.Disposing = () => release.Task.Wait(Patience.Token);
         using var driver = new Launching(script);
         await using var rig = await Rig.Open(Policy, driver);
         var id = await Start(rig);
         await rig.Ran(id, 1);
-        var second = new TaskCompletionSource<DateTimeOffset>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var first = true;
         rig.Store.Writing = changes =>
         {
             if (!changes.Messages.Any(m => m.Message.Kind == kind)) return;
-            if (!first) { second.TrySetResult(rig.Clock.Now); return; }
-            first = false;
-            throw new IOException("end not recorded");
+            rig.Store.Writing = null;
+            throw new SqliteException("end not recorded", code);
         };
-        var retry = rig.Clock.Now + Policy.Backoff;
         script.Current.Report(new Report.RunEnded("death", 1));
-        await Task.WhenAny(second.Task, rig.Clock.UntilWaiting(retry, Patience.Token)).WaitAsync(Patience.Token);
-        rig.Clock.Now = retry;
-        Assert.Equal(retry, await second.Task.WaitAsync(Patience.Token));
+        try
+        {
+            if (kind == RunWaiting) await rig.Advance(Policy.Ending);
+            var retry = rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token);
+            var ended = rig.Until(m => m.Message.Kind is Kinds.ConsumerEnded or RunClosed);
+            Assert.Same(retry, await Task.WhenAny(retry, ended).WaitAsync(Patience.Token));
+            rig.Clock.Now += Policy.Backoff;
+            await ended;
+        }
+        finally { release.TrySetResult(); }
         var record = await rig.Until(Rig.Written(RunClosed, id));
-        Assert.DoesNotContain(record, Rig.Written(Closed, id).Invoke);
+        Assert.Equal("death", Rig.Body(record[^1])["cause"]!.ToString());
+        if (kind == RunWaiting) Assert.Single(record, Rig.Written(RunWaiting, id).Invoke);
         Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
         await rig.Advance(Policy.Backoff);
         await rig.Ran(id, 2);

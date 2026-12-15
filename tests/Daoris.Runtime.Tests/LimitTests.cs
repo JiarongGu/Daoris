@@ -77,6 +77,23 @@ public sealed class LimitTests
     }
 
     [Fact]
+    public async Task A_failed_prepare_after_closing_for_a_move_records_the_session_failure()
+    {
+        await using var rig = await Rig.Open(Accounts, drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        rig.Store.Writing = changes =>
+        {
+            if (changes.Messages.Any(Rig.Written(ConfigurationService.Prepare, id)))
+                throw new Microsoft.Data.Sqlite.SqliteException("read only", SQLitePCL.raw.SQLITE_READONLY);
+        };
+        Limit(builder, null);
+        var record = await rig.Until(m => m.Message.Kind is Closed or Kinds.ConsumerEnded);
+        Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        Assert.Contains("read only", Rig.Body(Assert.Single(record, Rig.Written(Closed, id).Invoke))["failed"]!.ToString());
+    }
+
+    [Fact]
     public async Task A_move_only_exempts_the_departing_run_from_the_retry_limit()
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>

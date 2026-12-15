@@ -130,6 +130,15 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
     public void Backoff(object retry, TimeSpan span, TimeProvider clock) => _ = AfterAsync(retry, Task.Delay(span, clock, Token));
 
+    bool retryingWait;
+    FromRun? pendingProof;
+
+    public void RetryEnd(FromRun end, TimeSpan span, TimeProvider clock)
+    {
+        retryingWait = end.What is SessionFact.RunWaiting;
+        Backoff(end, span, clock);
+    }
+
     async Task AfterAsync(object input, Task delay)
     {
         try
@@ -163,9 +172,17 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     {
         while (true)
         {
+            // Only proof must stay behind a failed wait notice. The inbox still serves verbs.
+            if (!retryingWait && pendingProof is { } proof)
+            {
+                pendingProof = null;
+                return proof;
+            }
             if (InHand is null && Current?.Closing is null && behind.TryDequeue(out var waited)) return waited;
             var next = Current?.Closing is null && deferred.TryDequeue(out var earlier) ? earlier : await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
             if (next is FromRun sent && (sent.From != Current || sent.From.Closing is not null && sent.What is not (Proved or SessionFact.RunWaiting))) continue;
+            if (retryingWait && next is FromRun { What: Proved } early) { pendingProof = early; continue; }
+            if (next is FromRun { What: SessionFact.RunWaiting }) retryingWait = false;
             if (Current?.Closing is not null && next is Input.Admission or Input.Retry)
             {
                 deferred.Enqueue(next);
