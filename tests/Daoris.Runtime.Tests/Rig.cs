@@ -113,18 +113,20 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
-    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Action<long>? attached = null, bool quit = false)
+    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Action<long>? attached = null,
+        bool quit = false, WindowWatch? watch = null)
     {
         await CloseAsync(quit).WaitAsync(Patience.Token);
         dropped = true;
         var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]) { Attached = attached };
-        return await next.StartAsync(machine, runtimeLease: runtimeLease).WaitAsync(Patience.Token);
+        return await next.StartAsync(machine, runtimeLease: runtimeLease, watch: watch).WaitAsync(Patience.Token);
     }
 
     internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null,
-        TimeSpan? runtimeLease = null) => new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening, runtimeLease);
+        TimeSpan? runtimeLease = null, WindowWatch? watch = null) =>
+        new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening, runtimeLease, watch);
 
-    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null)
+    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null, WindowWatch? watch = null)
     {
         if (machine is not null)
         {
@@ -137,9 +139,13 @@ sealed class Rig : IAsyncDisposable
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
         var live = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void SeenNow(Read read) => incoming.Writer.TryWrite(new(read.Message, Other: read));
+        var followed = watch?.Kinds.ToHashSet();
         var reading = asks.RunAsync(ask => incoming.Writer.TryWrite(new(ask.Message, ask)), SeenNow,
-            new(["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded],
-                row => { if (live.Task.IsCompleted) SeenNow(row); }, _ => live.SetResult()));
+            new(["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded, .. followed ?? []], row =>
+            {
+                if (followed?.Contains(row.Message.Message.Kind) == true) watch!.Row(row);
+                if (live.Task.IsCompleted) SeenNow(row);
+            }, pos => { watch?.CaughtUp(pos); live.SetResult(); }));
         runs.Add(reading);
         await (await Task.WhenAny(live.Task, reading).WaitAsync(Patience.Token));
         opening?.Invoke(this);

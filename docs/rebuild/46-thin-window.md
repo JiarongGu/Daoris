@@ -67,6 +67,12 @@ changes have their own consecutive sequence. The receiving end,
 and applies them in sequence after the reply. It ignores superseded replies and old versions,
 including a removed row's version. A gap reopens the same place and tail.
 
+The [stream tests](../../tests/Daoris.Views.Tests/StreamTests.cs) commit during replay,
+deliver a burst between paints and drop a change. The [restart test](../../tests/Daoris.Views.Tests/RestartTests.cs)
+keeps the window open while the scripted runtime restarts. It compares the changes with
+the record in order, then the rows with a fresh replay at `CaughtUp`, before the new
+runtime can write recovery facts. Both use the kernel, in-memory SQLite and the fake clock.
+
 Each row carries its id, kind, version, words, state, wait, times, offered acts, evidence and
 ordered child ids. Generate the page's TypeScript from these .NET records. Translate catalogue
 keys and arguments for chrome, refusals and receipts in English and Chinese. Keep authored text
