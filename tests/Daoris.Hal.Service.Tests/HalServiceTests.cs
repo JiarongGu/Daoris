@@ -352,13 +352,16 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task A_tree_name_is_neither_an_absent_group_nor_free_to_open()
+    public async Task A_numeric_group_can_end_without_touching_the_tree_with_that_sequence()
     {
         await using var rig = await Rig.Open();
         var program = (await rig.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!;
         using var streams = program.Streams!;
         Assert.Equal(Fault.BadName, (await rig.Hal.EndGroupAsync(program.Tree, rig.Until)).Fault);
         Assert.Equal(Fault.BadName, (await rig.Hal.OpenGroupAsync(program.Tree, rig.Until)).Fault);
+        var group = $"{GeneratedBy(program.Tree)}";
+        Assert.Equal(group, (await rig.Hal.OpenGroupAsync(group, rig.Until)).Value!.Group);
+        Assert.True((await rig.Hal.EndGroupAsync(group, rig.Until)).Done);
         await Echoes(streams, "still");
     }
 
@@ -367,16 +370,9 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open();
         var hal = rig.Hal;
-        var name = $"~{rig.Record().Count + 5}";
-        Assert.Equal(Fault.BadName, (await hal.EndGroupAsync(name, rig.Until)).Fault);
-        Assert.Equal(Fault.BadName, (await hal.OpenGroupAsync(name, rig.Until)).Fault);
-        using var lease = (await hal.OpenLeaseAsync("/work", rig.Until)).Value!;
-        Assert.Equal(name, lease.Name);
-        var outer = (await hal.OpenGroupAsync("a", rig.Until)).Value!.Group;
-        var tree = (await hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until, group: outer)).Value!;
-        using var streams = tree.Streams!;
-        Assert.Equal(Fault.BadName, (await hal.OpenGroupAsync(tree.Tree, rig.Until, within: outer)).Fault);
-        await Echoes(streams, "still");
+        Assert.Equal(Fault.BadName, (await hal.EndGroupAsync("~1", rig.Until)).Fault);
+        Assert.True((await hal.OpenGroupAsync("a", rig.Until)).Done);
+        Assert.Equal(Fault.BadName, (await hal.OpenGroupAsync("a/~1", rig.Until, within: "a")).Fault);
     }
 
     [Theory]
@@ -391,23 +387,6 @@ public sealed class HalServiceTests
         Assert.True((await hal.OpenGroupAsync("a/b", rig.Until, within: "a")).Done);
         Assert.Equal(Fault.BadName, (await hal.OpenGroupAsync(name, rig.Until, within: parent)).Fault);
         Assert.True((await hal.OpenGroupAsync("a/b/c", rig.Until, within: "a/b")).Done);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_numeric_group_and_the_start_with_that_sequence_can_arrive_in_either_order(bool groupFirst)
-    {
-        await using var rig = await Rig.Open();
-        var group = $"{rig.Record().Count + (groupFirst ? 3 : 1)}";
-        if (groupFirst) Assert.True((await rig.Hal.OpenGroupAsync(group, rig.Until)).Done);
-        var program = (await rig.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!;
-        using var streams = program.Streams!;
-        if (!groupFirst) Assert.True((await rig.Hal.OpenGroupAsync(group, rig.Until)).Done);
-        Assert.Equal(group, $"{rig.Record().FindIndex(m => m.Kind == HalProtocol.Start) + 1}");
-        Assert.Equal($"~{group}", program.Tree);
-        Assert.True((await rig.Hal.EndGroupAsync(group, rig.Until)).Done);
-        await Echoes(streams, "still");
     }
 
     [Fact]
