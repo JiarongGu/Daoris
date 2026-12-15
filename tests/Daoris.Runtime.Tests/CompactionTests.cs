@@ -115,13 +115,10 @@ public sealed class CompactionTests
     static readonly WindowBudget WindowLimit = new(500, Seeding.Native, 80, 1, Budget.Head);
     static readonly Report.Ran Ran = new(Rig.Provider, null, "asked", null);
 
-    static Session Fold(Session session, params SessionFact[] facts) =>
-        facts.Aggregate(session, (s, f) => Session.Fold(s, f));
-
     static Session WithOldResult(string result, int thoughtTokens = 0)
     {
         var act = new ActId(1, 1, "a");
-        return Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
+        return Rig.Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
             new SessionFact.Entered("s", new(1, Entry.Brief, "build")),
             new SessionFact.TurnStarted("s", 1, 1, 1),
             new SessionFact.ActIntended("s", act, ActClass.Other, null, "read", Catch.Seen),
@@ -147,13 +144,13 @@ public sealed class CompactionTests
     [Fact]
     public void A_small_offer_cannot_hide_pressure_from_a_larger_missed_message()
     {
-        var session = Fold(WithOldResult(new string('r', 1200)),
+        var session = Rig.Fold(WithOldResult(new string('r', 1200)),
             new SessionFact.Entered("s", new(5, Entry.Message, "small"), 2),
             new SessionFact.Entered("s", new(6, Entry.Message, new string('m', 900)), 2),
             new SessionFact.Deferred("s", 6));
         var end = Machine.On(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: WindowLimit);
         Assert.Equal(225, Assert.Single(end.Written.OfType<SessionFact.Trimmed>()).Why.Next);
-        Assert.Equal([5, 6], Fold(session, [.. end.Written]).Waiting);
+        Assert.Equal([5, 6], Rig.Fold(session, [.. end.Written]).Waiting);
     }
 
     [Fact]
@@ -166,7 +163,7 @@ public sealed class CompactionTests
         var trims = end.Written.OfType<SessionFact.Trimmed>();
         Assert.Equal(["heads", "thoughts"], trims.Select(t => t.Step));
         Assert.Equal([0L, 200L], trims.Select(t => t.Why.Next));
-        var closed = Fold(session, [.. end.Written]);
+        var closed = Rig.Fold(session, [.. end.Written]);
         Assert.Equal(offer.N, Assert.Single(closed.Waiting));
         Assert.True(closed.Assemble().Fill + 200 <= WindowLimit.Limit);
         Assert.Null(Assert.Single(end.Then.OfType<Do.Open>()).Summary);
@@ -180,7 +177,7 @@ public sealed class CompactionTests
     {
         var act = new ActId(1, 1, "late");
         var result = step == "heads" ? new string('x', 600) : "late result";
-        var session = Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
+        var session = Rig.Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
             new SessionFact.Entered("s", new(1, Entry.Brief, "build")),
             new SessionFact.TurnStarted("s", 1, 1, 1),
             new SessionFact.ActIntended("s", act, ActClass.Door, "inspect", "read", Catch.Decided),
@@ -210,7 +207,7 @@ public sealed class CompactionTests
     {
         var act = new ActId(1, 1, "a");
         const string ask = """{"text":"ready?","role":"reviewer","deadline":"2030-01-01T00:00:00Z"}""";
-        var s = Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
+        var s = Rig.Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
             new SessionFact.Entered("s", new(1, Entry.Brief, "build")),
             new SessionFact.TurnStarted("s", 1, 1, 1),
             new SessionFact.ActIntended("s", act, ActClass.Door, door, ask, Catch.Decided),
@@ -230,7 +227,7 @@ public sealed class CompactionTests
     [InlineData(false)]
     public void A_live_overflow_fails_work_but_waits_for_an_open_hand_back(bool handingBack)
     {
-        var session = Fold(WithOldResult("small"), new SessionFact.Filled("s", 1, new(490, 32_000)),
+        var session = Rig.Fold(WithOldResult("small"), new SessionFact.Filled("s", 1, new(490, 32_000)),
             new SessionFact.Entered("s", new(5, Entry.Message, new string('m', 120))));
         if (handingBack) session = Session.Fold(session, new SessionFact.ActIntended("s", new(1, 2, "done"), ActClass.Door, Session.HandBack, "built", Catch.Decided));
         var step = Machine.On(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")),
@@ -335,7 +332,7 @@ public sealed class CompactionTests
         Assert.Equal("[message]\nsecond", driver.Starts.Last().Plain);
     }
 
-    static Session Summarising(Session work, string text) => Fold(work,
+    static Session Summarising(Session work, string text) => Rig.Fold(work,
         new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded"), new SessionFact.RunClosed("s", 1, "compaction"),
         new SessionFact.RunOpened("s", 2, new("recap"), null, Opening.Cold, Seeding.Native, [new(2, 2)], 500, 5) { Summary = new(450, 0, 400, null) },
         new SessionFact.Entered("s", new(5, Entry.Summarise, "summarise")),
@@ -363,7 +360,7 @@ public sealed class CompactionTests
         var work = WithOldResult("original result") with { Parent = new("parent", act) };
         var session = Summarising(Session.Fold(work, new SessionFact.ActIntended("s", act, ActClass.Door, "inspect", "read", Catch.Decided)), "brief");
         var settled = Machine.On(session, null, new Input.Published(act, new(7, null, Kinds.Refused, "denied", null)));
-        return Fold(session, [.. settled.Written]);
+        return Rig.Fold(session, [.. settled.Written]);
     }
 
     [Fact]

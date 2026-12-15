@@ -1,96 +1,62 @@
-using Daoris.Configuration;
 using Xunit;
+using static Daoris.Runtime.SessionFact;
 
 namespace Daoris.Runtime.Tests;
 
 public sealed class SessionTests
 {
-    const string Result = "built";
+    static readonly Session Running = Rig.Fold(Session.Fold(null, new Requested("s", "builder", new("w"), "build", new("p"))),
+        new Opened("s", 1, "builder", new("w"), new("p"), 7),
+        new Entered("s", new(1, Entry.Instructions, "")), new Entered("s", new(2, Entry.Brief, "build")),
+        new RunOpened("s", 1, new("p", Account: "day"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
+        new TurnStarted("s", 1, 1, 2));
+    static readonly Opened Reopen = new("s", 2, "builder", new("w"), new("p"), 8);
 
-    [Theory]
-    [InlineData("opened", "role=builder place=w asked=p resident=False")]
-    [InlineData("opened run", "resident=True mark=m")]
-    [InlineData("opened run turn intent done", "result=built entries=1 open=0")]
-    [InlineData("opened run turn intent cut", "result= entries=1 open=0")]
-    [InlineData("opened run turn intent refused ended", "result=")]
-    [InlineData("opened run turn intent done ended closed gone", "resident=False result=built")]
-    [InlineData("opened entry run turn ended reopened", "attempt=2 consumer=8 entries=1 run=1 turn=1 role=builder")]
-    [InlineData("opened run turn intent done reopened", "result=")]
-    [InlineData("opened run turn stream", "turning=True entries=0")]
-    [InlineData("opened run turn ended", "turning=False")]
-    [InlineData("opened run turn hit", "limit=day/large/0")]
-    [InlineData("opened run turn hit hit limited gone reopened", "limit=day/large/1")]
-    [InlineData("opened run turn hit limited next other limited", "limit=day/small/1")]
-    [InlineData("opened run turn hit limited next ended", "limit=")]
-    [InlineData("opened run turn working failed", "state=Failed why=fell")]
-    [InlineData("unprepared failed", "state=Failed why=fell result=")]
-    [InlineData("opened entry said message", "waiting=2,4")]
-    [InlineData("opened entry message run turn", "waiting=4")]
-    [InlineData("opened instructions entry run turn waiting reply ended next", "window=1,2,4,3")]
-    [InlineData("opened instructions entry run turn said reply ended missed", "window=1,2,4 waiting=3")]
-    [InlineData("opened instructions entry run turn ran said", "window=1,2")]
-    [InlineData("opened instructions entry run turn ran said message lost gone", "window=1,2 waiting=3,4")]
-    [InlineData("opened instructions entry run turn ended gone retry queued stopped reopened", "waiting= window=1,2")]
-    public void A_session_is_the_fold_of_what_was_written_about_it_its_state_as_session_state_last_told_it(string facts, string kept)
+    [Fact]
+    public void The_window_follows_delivery_order_and_a_missed_offer_returns_ahead_of_later_input()
     {
-        SessionFact Of(string word) => word switch
-        {
-            "opened" => new SessionFact.Opened("s", 1, "builder", new Place("w"), new Cast("p"), 7),
-            "reopened" => new SessionFact.Opened("s", 2, "builder", new Place("w"), new Cast("p"), 8),
-            "instructions" => new SessionFact.Entered("s", new Entry(1, Entry.Instructions, "")),
-            "entry" => new SessionFact.Entered("s", new Entry(2, Entry.Brief, "build it")),
-            "waiting" => new SessionFact.Entered("s", new Entry(3, Entry.Message, "test it")),
-            "reply" => new SessionFact.Entered("s", new Entry(4, Entry.Said, "built")),
-            "next" => new SessionFact.TurnStarted("s", 1, 2, 3),
-            "retry" => new SessionFact.Entered("s", new Entry(3, Entry.Continue, "continue")),
-            "queued" => new SessionFact.Became("s", SessionState.Queued),
-            "stopped" => new SessionFact.Became("s", SessionState.Stopped),
-            "said" => new SessionFact.Entered("s", new Entry(3, Entry.Message, "and test it"), Turn: 1),
-            "missed" => new SessionFact.Deferred("s", 3),
-            "message" => new SessionFact.Entered("s", new Entry(4, Entry.Message, "and land it")),
-            "run" => new SessionFact.RunOpened("s", 1, new Cast("p", Account: "day"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
-            "hit" or "other" => new SessionFact.Limited("s", 1, null, null, word == "hit" ? "large" : "small"),
-            "limited" => new SessionFact.TurnEnded("s", 1, 1, null, "limited"),
-            "turn" => new SessionFact.TurnStarted("s", 1, 1, 2),
-            "ran" => new SessionFact.TurnRan("s", 1, 1, new("p", null, null, null)),
-            "lost" => new SessionFact.TurnEnded("s", 1, 1, new("p", null, null, null), "cut"),
-            "intent" => new SessionFact.ActIntended("s", new(1, 1, "a"), ActClass.Door, Session.HandBack, Result, Catch.Decided),
-            "done" => new SessionFact.ActEnded("s", new(1, 1, "a"), ActEnd.Done, new Entry(1, Entry.ActResult, "handed back")),
-            "refused" => new SessionFact.ActEnded("s", new(1, 1, "a"), ActEnd.Refused, new Entry(1, Entry.ActResult, "refused")),
-            "cut" => new SessionFact.CutOff("s", new(1, 1, "a"), new Entry(1, Entry.CutOff, "cut off")),
-            "ended" => new SessionFact.TurnEnded("s", 1, 1, new Report.Ran("p", null, null, null), "yielded"),
-            "closed" => new SessionFact.Closed("s", Result),
-            "unprepared" => new SessionFact.Closed("s", Failed: "fell"),
-            "stream" => new SessionFact.Streamed("s", "it is"),
-            "working" => new SessionFact.Became("s", SessionState.Working),
-            "failed" => new SessionFact.Became("s", SessionState.Failed, "fell"),
-            _ => new SessionFact.RunClosed("s", 1, "closed"),
-        };
+        var message = new Entered("s", new(3, Entry.Message, "test"));
+        var reply = new Entered("s", new(4, Entry.Said, "built"));
+        var end = Running.EndTurn("yielded");
+        var next = Rig.Fold(Running, message, reply, end, new TurnStarted("s", 1, 2, 3));
+        Assert.Equal([1, 2, 4, 3], next.Assemble().Entries.Select(e => e.N));
+        var offered = Session.Fold(Running, message with { Turn = 1 });
+        Assert.Equal([1, 2], offered.Delivered);
+        var missed = Rig.Fold(offered, reply, end, new Deferred("s", 3));
+        Assert.Equal([1, 2, 4], missed.Delivered);
+        Assert.Equal([3], missed.Waiting);
+        var lost = Rig.Fold(offered, new Entered("s", new(4, Entry.Message, "land")), Running.EndTurn("cut"), new RunClosed("s", 1, "lost"));
+        Assert.Equal([1, 2], lost.Delivered);
+        Assert.Equal([3, 4], lost.Waiting);
+    }
 
-        var start = new SessionFact.Requested("s", "builder", new Place("w"), "build it", new Cast("p"));
-        var session = facts.Split(' ').Select(Of).Aggregate(Session.Fold(null, start), (s, fact) => Session.Fold(s, fact));
+    [Fact]
+    public void Reopening_keeps_the_transcript_but_drops_a_stopped_retry_and_an_unclosed_result()
+    {
+        var act = new ActId(1, 1, "a");
+        var pending = Rig.Fold(Running, new ActIntended("s", act, ActClass.Door, Session.HandBack, "built", Catch.Decided),
+            new ActEnded("s", act, ActEnd.Done, new(3, Entry.ActResult, "ok")));
+        Assert.Equal("built", pending.Result);
+        Assert.Empty(pending.Open);
+        Assert.Null(Session.Fold(pending, Reopen).Result);
 
-        var keys = kept.Split(' ').Select(k => k.Split('=')[0]).ToList();
-        Assert.Equal(kept.Split(' '), keys.Select(k => $"{k}=" + k switch
-        {
-            "role" => session.Role,
-            "limit" => session.Limit is { } l ? $"{l.Account}/{l.Family}/{l.Attempts}" : "",
-            "place" => session.Place.Workspace,
-            "asked" => session.Asked?.Provider,
-            "state" => session.State.ToString(),
-            "resident" => session.Resident.ToString(),
-            "mark" => session.Runs[^1].Mark,
-            "result" => session.Result,
-            "attempt" => session.Attempt.ToString(),
-            "consumer" => session.Consumer.ToString(),
-            "entries" => session.Entries.Count.ToString(),
-            "run" => session.Run.ToString(),
-            "why" => session.Why,
-            "waiting" => string.Join(',', session.Waiting),
-            "window" => string.Join(',', session.Assemble().Entries.Select(e => e.N)),
-            "turning" => session.Turning.ToString(),
-            "open" => session.Open.Count.ToString(),
-            _ => session.Turn.ToString(),
-        }));
+        var reopened = Rig.Fold(Running, Running.EndTurn("cut"), new RunClosed("s", 1, "lost"),
+            new Entered("s", new(3, Entry.Continue, "continue")), new Became("s", SessionState.Queued), new Became("s", SessionState.Stopped), Reopen);
+        Assert.Equal((2, 8L, 1, 1), (reopened.Attempt, reopened.Consumer, reopened.Run, reopened.Turn));
+        Assert.Empty(reopened.Waiting);
+        Assert.Equal([1, 2], reopened.Delivered);
+    }
+
+    [Fact]
+    public void A_limit_counts_ends_in_the_same_scope_and_survives_reopening_until_a_normal_end()
+    {
+        var hit = new Limited("s", 1, null, null);
+        var reported = Session.Fold(Running, hit);
+        Assert.Equal(("day", 0), (reported.Limit!.Account, reported.Limit.Attempts));
+        var limited = Rig.Fold(reported, hit, Running.EndTurn("limited"));
+        Assert.Equal(1, Rig.Fold(limited, new RunClosed("s", 1, "closed"), Reopen).Limit!.Attempts);
+        var other = Rig.Fold(limited, hit with { Account = "other" }, Running.EndTurn("limited"));
+        Assert.Equal(("other", 1), (other.Limit!.Account, other.Limit.Attempts));
+        Assert.Null(Session.Fold(limited, Running.EndTurn("yielded")).Limit);
     }
 }

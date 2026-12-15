@@ -243,6 +243,9 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The session's state changed to the one given.</summary>
     public static Func<Stored, bool> Became(string session, SessionState state) => m => Written(RuntimeService.Became, session)(m) && StateOf(m) == state;
 
+    public static Session Fold(Session session, params SessionFact[] facts) =>
+        facts.Aggregate(session, (s, f) => Session.Fold(s, f));
+
     public static JsonNode Body(Stored m) => JsonNode.Parse(m.Message.Body)!;
 
     /// <summary>The state a `session.state` fact tells.</summary>
