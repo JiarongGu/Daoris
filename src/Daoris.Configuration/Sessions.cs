@@ -219,9 +219,6 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                         if (reuse is not null) live.Remove((key.Session, key.Attempt - 1));
                         if (kept is null) live.Remove(key);
                         else live[key] = kept;
-                        if (k.Told)
-                            await handle.SendAdmittedAsync(new Message(ConfigurationService.GivenChanged, key.Session) { About = consumer, Body = kept!.Given.ToBody() })
-                                .ConfigureAwait(false);
                         break;
                     case Step.Retire r:
                         await Retire(r.Profile).ConfigureAwait(false);

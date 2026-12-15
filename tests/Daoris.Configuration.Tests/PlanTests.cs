@@ -34,12 +34,12 @@ public sealed class PlanTests
     [InlineData("prepare a, prepare b, end a, end b", "register:allow open join:q keep undo:allow | open join:q keep | end forget | end forget retire:allow")]
     [InlineData("prepare a, prepare a, late a", "register:allow open join:q keep undo:allow | keep | end forget retire:allow")]
     [InlineData("prepare a, accept a, late a, end b", "register:allow open join:q keep undo:allow | - | -")]
-    [InlineData("settings none, prepare a, settings allow, end a", "open keep | register:allow switch keep tell | end forget retire:allow")]
-    [InlineData("prepare a, settings env", "register:allow open join:q keep undo:allow | keep tell")]
+    [InlineData("settings none, prepare a, settings allow, end a", "open keep | register:allow switch keep | end forget retire:allow")]
+    [InlineData("prepare a, settings env", "register:allow open join:q keep undo:allow | keep")]
     [InlineData("prepare a, prepare b, settings false, settings false",
         "register:allow open join:q keep undo:allow | open join:q keep | register:false switch keep | switch keep retire:allow | - | -")]
     [InlineData("prepare a, settings false, prepare b, settings env",
-        "register:allow open join:q keep undo:allow | register:false switch keep retire:allow | open join:q keep | register:allow switch keep tell | switch keep tell retire:false")]
+        "register:allow open join:q keep undo:allow | register:false switch keep retire:allow | open join:q keep | register:allow switch keep | switch keep retire:false")]
     [InlineData("refuse q, prepare a", "register:allow open refuse keep undo:allow")]
     [InlineData("prepare b, refuse q, prepare a", "register:allow open join:q keep undo:allow | open refuse keep")]
     public void A_set_is_registered_before_the_act_that_makes_a_session_carry_it_where_none_live_does_and_retired_after_the_one_that_leaves_none_and_a_prepare_undoes_only_its_own(
@@ -64,7 +64,7 @@ public sealed class PlanTests
                 {
                     Step.Register r => $"register:{Named[r.Profile]}",
                     Step.Join j => j.Refused is null ? $"join:{j.Queue}" : "refuse",
-                    Step.Keep k => (k.Session is null ? "forget" : "keep") + (k.Told ? " tell" : ""),
+                    Step.Keep k => k.Session is null ? "forget" : "keep",
                     Step.Retire r => $"retire:{Named[r.Profile]}",
                     _ => step.GetType().Name.ToLowerInvariant(),
                 }).Concat(plan.Undo is { } undo ? [$"undo:{Named[undo]}"] : [])));
@@ -76,20 +76,20 @@ public sealed class PlanTests
     }
 
     [Fact]
-    public void A_prepare_opens_about_its_subject_with_the_sessions_attributes_a_switch_sets_them_whole_with_the_new_profile_and_a_given_change_keeps_and_tells_what_is_given_now()
+    public void A_prepare_opens_about_its_subject_with_the_sessions_attributes_a_switch_sets_them_whole_with_the_new_profile_and_a_given_change_keeps_what_is_given_now()
     {
         var (live, key) = (new Dictionary<(string, double), Session>(), ("a", 1.0));
         var open = Plans.Prepare(live, new Dictionary<string, (string, string?)>(), key, ("builder", Place), "subject", Settings("allow"), "allow");
         Carry(live, key, open);
 
-        var (switched, told) = (Plans.Switch(live, key, Settings("false"), "false")!, Plans.Switch(live, key, Settings("env"), "env")!);
+        var (switched, updated) = (Plans.Switch(live, key, Settings("false"), "false")!, Plans.Switch(live, key, Settings("env"), "env")!);
 
         var attrs = Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "repositories/r"])).With("session", "a");
         string Hash(string word) => Named.Single(n => n.Value == word).Key;
         Assert.Equal((new Step.Open(attrs.With("profile", Hash("allow")), "subject"), attrs.With("profile", Hash("false"))),
             (open.Steps.OfType<Step.Open>().Single(), switched.Steps.OfType<Step.Switch>().Single().Attrs));
-        var keep = told.Steps.OfType<Step.Keep>().Single();
-        Assert.Equal((true, live[key].Consumer, "2", "env"), (keep.Told, keep.Session!.Given.Consumer!.Value, keep.Session.Given.Env["A"], keep.Session.Given.Revision));
+        var keep = updated.Steps.OfType<Step.Keep>().Single();
+        Assert.Equal((live[key].Consumer, "2", "env"), (keep.Session!.Given.Consumer!.Value, keep.Session.Given.Env["A"], keep.Session.Given.Revision));
     }
 
     /// <summary>The settings asks are put under: the door `k` asked, and the reviewer restricted.</summary>

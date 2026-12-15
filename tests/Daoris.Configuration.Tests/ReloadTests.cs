@@ -167,7 +167,7 @@ public sealed class ReloadTests
 
         Assert.Equal(Changed, (await rig.Told()).Kind);
         Assert.Equal(nameof(Verdict.Denied), await rig.Judged(agent, Act));
-        var given = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
-        Assert.Equal((GivenChanged, (long?)consumer, "2"), (given.Kind, given.About, JsonNode.Parse(given.Body)!["env"]!["A"]!.GetValue<string>()));
+        var kept = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        Assert.Equal((consumer, "2"), (kept.Consumer!.Value, kept.Env["A"]));
     }
 }

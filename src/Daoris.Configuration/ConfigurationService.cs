@@ -15,8 +15,8 @@ public sealed class ConfigurationService
     public const string Requests = "config", Asks = "config.asks";
     public const string Loaded = "config.loaded@1", Rejected = "config.rejected@1", Answer = "config.answer@1";
     /// <summary>What a reload tells: what is in force changed since it was last told, its body as `config.loaded@1`'s with the cause and each file that
-    /// differs whole; and, about a session's consumer, what it is given changed, its body <see cref="Given"/>.</summary>
-    public const string Changed = "config.changed@1", GivenChanged = "config.given.changed@1";
+    /// differs whole.</summary>
+    public const string Changed = "config.changed@1";
     /// <summary>The runtime's requests, each carrying its session's id (`session`, a text) and attempt (`attempt`, a number), a prepare its role and its
     /// place (`role`, `workspace`, and `repository` or `room`), requested cast and `except` account names. Answers: prepared, its body <see cref="Given"/>; released; or refused, its text
     /// the sentence.</summary>

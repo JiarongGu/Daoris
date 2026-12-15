@@ -7,7 +7,7 @@ namespace Daoris.Configuration;
 
 /// <summary>A plan's step: a set registered with its doors in their rules' order, the consumer opened about the request's subject or its attributes set
 /// whole (the one switch), joined to a queue (refused with the sentence where its declaration was), ended (one already ended counts), the attempt kept as it
-/// now is (none once forgotten) and, where what it is given changed, that told, or a set retired.</summary>
+/// now is (none once forgotten), or a set retired.</summary>
 abstract record Step
 {
     public sealed record Register(string Profile, ImmutableArray<Condition> Rules, ImmutableArray<string> Doors) : Step;
@@ -15,7 +15,7 @@ abstract record Step
     public sealed record Switch(Attrs Attrs) : Step;
     public sealed record Join(string Queue, string? Refused, bool Leave = false) : Step;
     public sealed record End(string Reason) : Step;
-    public sealed record Keep(Session? Session, bool Told = false) : Step;
+    public sealed record Keep(Session? Session) : Step;
     public sealed record Retire(string Profile) : Step;
 }
 
@@ -69,7 +69,7 @@ static class Plans
     }
 
     /// <summary>A reload's switch, none for a session resolved from this revision: where its profile changed, the new set registered, its attributes set
-    /// with the new profile, the attempt kept and the old set retired, and otherwise only kept; where what it is given changed, that told.</summary>
+    /// with the new profile, the attempt kept and the old set retired, and otherwise only kept.</summary>
     public static Plan? Switch(IReadOnlyDictionary<Key, Session> live, Key key, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var was = live[key];
@@ -78,7 +78,7 @@ static class Plans
         var rules = Compiler.Compile(profile);
         var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty, Given = ForRun(was.Consumer, profile, revision) };
         var switches = now.Profile != was.Profile;
-        return new([.. If(switches, [.. Registers(live, profile, rules), new Step.Switch(now.Attrs)]), new Step.Keep(now, now.Given.GivenHash != was.Given.GivenHash),
+        return new([.. If(switches, [.. Registers(live, profile, rules), new Step.Switch(now.Attrs)]), new Step.Keep(now),
             .. If(switches, Retires(live, key))]);
     }
 

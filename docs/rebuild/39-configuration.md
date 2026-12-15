@@ -29,7 +29,7 @@ by their attributes.
   are functions with no bus, tested alone. A plan (`Plans`) says, from the sessions' state (the attempts live, the sets
   registered, the queues declared), what a prepare, a release, a reply refused late and a reload's switch are to do,
   its steps in order: the set to register or retire, the consumer to open, switch or end, the queues to join, the
-  attempt as it is then kept, what to tell, and the set a step refused after the open retires once that consumer is
+  attempt as it is then kept, and the set a step refused after the open retires once that consumer is
   ended. An ask's plan is the session it reached, its doors, and the scopes offered or the sentence it is refused with
   at once; the window's answer, or the kernel's word where none came, comes to the grant to write and how the kernel's
   ask is answered or given back. `Sessions` carries a plan out on the bus and records what each step came to (a set's
@@ -276,10 +276,8 @@ Then the queues new since the last read are declared (Sessions, Queues), and eac
 revision now in force is resolved again, at its role and place. Where its profile hash changed, configuration
 registers the new set if no live session carries it, sets the session's `profile` attribute with `kernel.consumer.attrs`, its attributes whole as the open gave them (the one switch: the next
 message is judged by the new set, never by both or neither), and retires the set no one carries any more; sessions on
-one profile switch together, in one reload. The runtime is told `config.given.changed@1` about the session's consumer,
-what is given now, where the given hash changed: what a harness was started with applies at its next attempt, or live
-where its driver can, and the record says which; a change in what is given registers no rule, and the consumer's
-`provider` and `account` stay as its last prepare set them. A reload keeps the
+one profile switch together, in one reload. Configuration keeps the updated given for a resend.
+A running harness keeps the settings it launched with. A reload keeps the
 [attempt's whole cast and home](44-limits.md#which-account-runs) while applying ordinary environment and permission changes.
 A change to the role's queues is a given change: it applies at the session's next
 attempt, whose prepare joins the queues then in force. A reload leaves the consumer in its
@@ -291,11 +289,10 @@ profile. A program already running behind a door later closed is the runtime's t
 A reload that fails partway leaves every session on one set. The new set is registered before the switch, and the
 switch is one verb, so a session is on its old set until its switch is admitted and on the new from then. A step that
 fails before the switch leaves its session as it was, on its old set (the set it registered judges no one, as at a
-prepare); one after it (the given change's tell, then the old set's retirement) leaves it on the new. Either is told
-`config.rejected@1` with its sentence, its subject the session, naming the profile the session is judged by; the files
-read stay in force, so later prepares resolve from them. Only a failed switch is tried again at the next reload, since
-its session keeps its old revision; a refused tell of a given change is not, its session's revision being current
-already. A switch refused because the session's consumer ended (a session may end itself) is told as any other; the
+prepare). A failed retirement leaves the session on the new set. Either failure produces
+`config.rejected@1` with the session, reason and effective profile. Later prepares resolve from the files
+in force. The next reload retries a failed switch because the session still carries the old revision.
+A switch refused because the session's consumer ended (a session may end itself) is told as any other; the
 session is forgotten at its release, which finds the consumer ended. Rejected: undoing the sessions already switched
 when a later one fails, which adds steps that can fail and leaves the new settings in force for no one; and stopping
 at the first failure, which leaves every later session on its old set for one session's refusal.
@@ -385,8 +382,8 @@ back) are to move into a protocol project, as Hal's did. The runtime (layer 3), 
    until slice 7; and configuration's start registers the allow a helper (`kind=helper`) passes by at its own level.
 6. A change while running. Built 2026-12-13: `ConfigurationService` opens its watch at its start and reloads in its one
    loop; `Folder` reads the settings again, a broken file keeping its last good; `Sessions` keeps each session's role,
-   place and attributes, resolves each live session again, switches the one whose profile changed and tells
-   `config.given.changed@1` where what it is given changed; `config.changed@1` carries the cause, `edit` (writes come
+   place and attributes, resolves each live session again, switches the one whose profile changed and updates
+   the reply it keeps. `config.changed@1` carries the cause, `edit` (writes come
    with slice 8, which reload the same way).
 7. Asks: configuration's request `config.ask@1`, which the window's group reads, and "always". Built 2026-12-13:
    `ConfigurationService` puts each ask that is not a restricted session's to the window and waits for the answer beside
@@ -410,8 +407,7 @@ back) are to move into a protocol project, as Hal's did. The runtime (layer 3), 
 At configuration's end (2026-12-13) the decisions those slices built into `Sessions` and the ask's loop became the
 plans (Its shape): `Plans.Prepare`, `End`, `Late` and `Switch`, which `Sessions` carries out step by step, and
 `Plans.Ask` and `Answered`, which find what an ask reached and what the window's answer or the kernel's word comes
-to; the sentences an ask is answered with (`Never`, `NoWindow`, `Overridden`) moved into `Plans` with them. What they
-do is as it was, but for a switch's tell of a given change, which now goes before the old set's retirement. Their bus
+to; the sentences an ask is answered with (`Never`, `NoWindow`, `Overridden`) moved into `Plans` with them. Their bus
 cases became tables, a bus case or a table row kept per promise of the service.
 
 ## Left out, and to whom
