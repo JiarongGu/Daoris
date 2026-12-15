@@ -66,7 +66,7 @@ public sealed partial class RuntimeService
         }
         foreach (var close in facts.OfType<SessionFact.Closed>())
             if (Table()[close.Session] is { Parent: { } parent } child)
-                LifeOf(parent.Session)?.Post(Returned(child)!);
+                Post(parent.Session, Returned(child)!);
         return true;
     }
 

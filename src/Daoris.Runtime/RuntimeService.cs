@@ -372,7 +372,7 @@ public sealed partial class RuntimeService
     void EndChildren(Session s)
     {
         foreach (var act in s.Open.Values)
-            if (act.Child is { } child) LifeOf(child)?.Post(new Input.ParentEnded());
+            if (act.Child is { } child) Post(child, new Input.ParentEnded());
     }
 
     async Task StepAsync(string id, Life life, object item)
