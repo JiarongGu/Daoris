@@ -15,11 +15,10 @@ public static partial class Machine
         if (!Waits(s.Limits.OnLimit ?? steps))
         {
             if (s.Parent is not null) return LimitedHelper(s, facts, then);
-            Do[] close = s.Resident ? [new Do.Close(DropReports: false)] : [new Do.Close(), .. Release(s)];
-            return Write(s, facts, Stopped, [.. then, .. close]);
+            return Write(s, facts, Stopped, [.. then, .. s.Resident ? [new Do.Close()] : Release(s)]);
         }
         var wait = choice?.Earlier ?? s.Limits.Reset.Waiting(s.Id);
-        if (!s.Resident) then = [.. then, new Do.Close(), new Do.Leave()];
+        if (!s.Resident) then = [.. then, new Do.Leave()];
         if (Session.Fold(s, wait).NextInput is not null) then = [.. then, new Do.Notify()];
         return Write(s, [.. facts, wait], WaitingOnPerson, then);
     }
@@ -44,7 +43,7 @@ public static partial class Machine
     static Step Move(Session s, SessionFact.Moved move, SessionFact[] facts, Do[] then, bool reset = false)
     {
         var input = reset ? new SessionFact.Entered(s.Id, Next(s, Entry.Reset, "continue")) : Continue(s);
-        Do next = s.Resident ? new Do.Close(DropReports: false) : Prepare(Session.Fold(s, move));
+        Do next = s.Resident ? new Do.Close() : Prepare(Session.Fold(s, move));
         return Write(s, [.. facts, move, input], Starting, [.. then, next]);
     }
 }

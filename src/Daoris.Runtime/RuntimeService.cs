@@ -39,7 +39,7 @@ public sealed partial class RuntimeService
     public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
         CarriedOut = "runtime.done@1";
     public const string Requested = "session.requested@1", Opened = "session.opened@1", Entered = "context.entry@1",
-        RunOpening = "run.opening@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
+        RunWaiting = "run.waiting@1", RunOpening = "run.opening@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
         ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
         Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
     public const string Taken = "context.taken@1", Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
@@ -297,9 +297,9 @@ public sealed partial class RuntimeService
                 try
                 {
                     await StepAsync(id, life, item).ConfigureAwait(false);
-                    if (Table()[id].Idle && life.Current?.Closing != true) life.Pull();
+                    if (Table()[id].Idle && life.Current?.Closing is null) life.Pull();
                 }
-                catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended)
+                catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended && item is not Life.FromRun { What: Life.Proved })
                 {
                     await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
                 }
@@ -308,23 +308,25 @@ public sealed partial class RuntimeService
         catch (Exception e)
         {
             var stopping = life.Token.IsCancellationRequested;
-            var cleanup = stopping ? Machine.On(Table()[id], null, new Input.Shutdown())
-                : new Machine.Step([], [new Do.Close(), new Do.Release()]);
-            if (stopping && e is ObjectDisposedException or OperationCanceledException)
+            var session = Table()[id];
+            Do release = stopping && (session.TakenQuestion is not null || session.Busy || session.HasChildren || session.Withdrawals.Any())
+                ? new Do.Leave() : new Do.Release();
+            if (life.Current is { } run)
             {
                 try
                 {
-                    await CloseRunAsync(id, life, true).ConfigureAwait(false);
-                    await WriteAsync(cleanup).ConfigureAwait(false);
+                    await run.Close(policy, clock).ConfigureAwait(false);
+                    if (stopping && e is ObjectDisposedException or OperationCanceledException)
+                        await WriteAsync(Machine.On(session, null, new Input.Settled(run.Opened.Run, new(), Shutdown: true))).ConfigureAwait(false);
                 }
-                catch (Exception) { } // The record can be gone before the run.
+                catch (Exception) { } // An unproved opening stays for replay.
+                life.Detach();
             }
-            foreach (var action in cleanup.Then)
-                try { await CarryAsync(id, life, action).ConfigureAwait(false); }
-                catch (Exception) { }   // A lost runtime handle leaves any unproved opening for replay.
+            try { await CarryAsync(id, life, release).ConfigureAwait(false); }
+            catch (Exception) { }
             // Detaching returns unstarted takes, including a read still on its way to the inbox.
             // A started question stays attached for recovery unless we were releasing it anyway.
-            if (life.Agent is { } agent && (cleanup.Then.Any(a => a is Do.Release)
+            if (life.Agent is { } agent && (release is Do.Release
                 || life.Work is { Started: false } || life.Work is null && life.Reading is not null))
             {
                 life.Release();
@@ -365,8 +367,24 @@ public sealed partial class RuntimeService
         }
         if (item is Life.FromRun { From: var warm, What: RunPlan.Seed cold })
         {
-            await warm.ReseedAsync(cold).ConfigureAwait(false);
+            _ = warm.Close(policy, clock, cold: cold);
             return;
+        }
+        if (item is Life.FromRun { What: SessionFact.RunWaiting waiting })
+        {
+            await WriteAsync(new([waiting], [])).ConfigureAwait(false);
+            return;
+        }
+        if (item is Life.FromRun { From: var run, What: Life.Proved })
+        {
+            await run.Closing!.ConfigureAwait(false);
+            if (run.Request is null && run.Cold is { } seed)
+            {
+                life.Detach();
+                StartRun(life, seed, life.Provider.Driver!, run.Card);
+                return;
+            }
+            item = new Input.Settled(run.Opened.Run, run.Request, run.End, policy.Retries);
         }
         if (item is Life.Lookup ready)
         {
@@ -377,8 +395,6 @@ public sealed partial class RuntimeService
             finally { ready.TrySetResult(life.Agent is { } agent ? new(agent, life.Given!) : null); }
             return;
         }
-        if (!s.Resident && item is Life.FromRun { What: Life.SummaryDue, From: var opening })
-            await opening.CloseAsync(policy.Ending, clock).ConfigureAwait(false);
         var input = item switch
         {
             Asked asked => life.Hold(asked),
@@ -389,18 +405,12 @@ public sealed partial class RuntimeService
             Read { Message.Message: { Kind: Reset } m } when m.Subject == id && s.Limits.Wait is { } wait
                 && m.Due?.ToUnixTimeMilliseconds() == wait.Next.ToUnixTimeMilliseconds() => ReadReset(m.Body),
             Read => null,
-            Life.FromRun sent => RunReports.Read(s, sent, policy.Retries, clock.GetUtcNow()),
+            Life.FromRun sent => RunReports.Read(s, sent, clock.GetUtcNow()),
             _ => item,
         };
         var (before, transition) = await LimitInputAsync(s, life, input).ConfigureAwait(false);
         var step = transition is null ? Machine.Nothing :
-            Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
-        if (step.PendingClose is { } pending)
-        {
-            var run = life.Current!;
-            await run.CloseAsync(policy.Ending, clock).ConfigureAwait(false);
-            step = step.CheckExit(before, life.InHand?.Verb, life.Take, pending with { Exit = run.End?.Exit, LastLines = run.End?.LastLines });
-        }
+            Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing is not null, life.Take, life.Current is not null);
         await ApplyAsync(before, life, step, input, item as Read).ConfigureAwait(false);
     }
 
@@ -455,13 +465,12 @@ public sealed partial class RuntimeService
                 life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
                 break;
             case Do.Close close:
-                await CloseRunAsync(id, life, close.DropReports).ConfigureAwait(false);
+                _ = life.Current!.Close(policy, clock, close);
                 break;
             case Do.Backoff b:
                 life.Backoff(new Input.Retry(b.Attempt, b.Run), policy.Backoff, clock);
                 break;
             case Do.Leave or Do.Release:
-                await CloseRunAsync(id, life, true).ConfigureAwait(false);
                 admission.Leave(life);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
                 if (action is Do.Release { Drain: true } && life.Reading is { } reading && !life.Token.IsCancellationRequested
@@ -482,8 +491,6 @@ public sealed partial class RuntimeService
 
     async Task OpenRunAsync(string id, Life life, Do.Open opening)
     {
-        // A replacement cannot depend on the machine having issued a matching Close first.
-        await CloseRunAsync(id, life, true).ConfigureAwait(false);
         var session = Table()[id];
         var given = life.Given!;
         if (opening.Summary is not null)
@@ -509,30 +516,15 @@ public sealed partial class RuntimeService
                 ? new Input.NoSummary(pressure, given.Cast, failure.Why) : new Input.Failed(failure.Why)).ConfigureAwait(false);
             return;
         }
-        life.Open((RunPlan.Seed)plan, driver!, card!,
-            send => new RunMachine(life.Agent!, handle.Consumer, exits, detached.Token, clock, leases.Runtime, send, name => EndLaunchAsync(name, life.Token)));
-        if (opening.Summary is not null)
-            life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
+        StartRun(life, (RunPlan.Seed)plan, driver!, card!);
     }
 
-    async Task CloseRunAsync(string id, Life life, bool drop)
+    void StartRun(Life life, RunPlan.Seed seed, IDriver driver, Card card)
     {
-        if (life.Current is not { } run) return;
-        if (drop) run.Detach();
-        Exception? failed = null;
-        if (!run.Closing)
-        {
-            try { await run.CloseAsync(policy.Ending, clock).ConfigureAwait(false); }
-            catch (Exception error) { failed = error; }
-        }
-        // A driver failure is an input. Failure to prove the group empty must never take that path.
-        await run.Machine.SettleAsync().ConfigureAwait(false);
-        if (!drop)
-        {
-            if (failed is not null) await StepAsync(id, life, new Input.CloseFailed(failed.Message)).ConfigureAwait(false);
-            return;
-        }
-        life.Detach();
+        life.Open(seed, driver, card,
+            send => new RunMachine(life.Agent!, handle.Consumer, exits, detached.Token, clock, leases.Runtime, send, name => EndLaunchAsync(name, life.Token)));
+        if (seed.Opened.Summary is not null)
+            life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
     }
 
     async Task EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null)
@@ -550,8 +542,9 @@ public sealed partial class RuntimeService
                 var result = await hal.EndGroupAsync(name, recovery ?? clock.GetUtcNow() + leases.Runtime, token)
                     .WaitAsync(token).ConfigureAwait(false);
                 if (result.Done) return;
+                if (result.Fault is Fault.Refused or Fault.Denied or Fault.BadName) throw new FactRefused(result.Reason);
             }
-            catch (Exception) { }   // A failed send leaves the same launch outstanding as a failed reply.
+            catch (Exception error) when (error is IOException or TimeoutException or OperationCanceledException) { }
             await Task.Delay(policy.Backoff, clock, until).ConfigureAwait(false);
         }
     }

@@ -222,10 +222,10 @@ last lines go on `RunEnded`. Once close begins, `StreamRun.Route` stops decoding
 still reach the capture hook and diagnostic tail. They produce no new codec reports.
 
 The runtime routes `proc.ended@1` to the starter's `RunMachine` even during shutdown.
-`run.closed` keeps the exit code and last lines from `RunEnded`. When compaction or an expired
-interrupt forces a close, the life collects that report during disposal before committing the step.
-At shutdown the life writes a synthetic `run.closed` for a resident run before disposal. That
-close has no exit code. A later exit can finish disposal but cannot change the record.
+`run.closed` keeps the exit code and last lines from `RunEnded` when available.
+The life bounds disposal, then waits for [group proof](47-run-settlement.md#3-one-settlement-input).
+Shutdown still writes a synthetic close after proof without an exit code.
+A later exit can finish disposal but cannot change the record.
 
 On a runtime restart [the life](41-runtime.md#failures) needs proof from Hal for each unmatched
 `run.opening` before the runtime writes `run.closed` with reason `lost`, even before residency.

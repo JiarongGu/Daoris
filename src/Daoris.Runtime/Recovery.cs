@@ -15,7 +15,7 @@ public static partial class Machine
     {
         var interrupted = s.Turning || s.NeedsContinuation;
         var run = s.Launches.IsEmpty ? s.Run : s.Launches[^1].Fact.Run;
-        var lost = new Step([.. Closed(s, new SessionFact.RunClosed(s.Id, run, "lost", RunCause.Lost))], []);
+        var lost = Settlement(s, null, new(run, null));
         s = lost.After(s);
         if (s.Ended) return lost;
         if (HandBack(s) is { } close) return HandedBack(s, null, [.. lost.Written], close);

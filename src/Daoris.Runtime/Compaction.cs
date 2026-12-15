@@ -87,8 +87,8 @@ public static partial class Machine
         var window = s.Assemble(budget.Seeding);
         var (changes, summary) = budget.Plan(s, window);
         if (summary is not null || !changes.IsEmpty)
-            return Write(s, [.. facts, .. Closed(s, new SessionFact.RunClosed(s.Id, s.Run, "compaction", RunCause.Replacement)), .. changes], Starting,
-                [.. then, .. s.Resident ? [new Do.Close()] : Array.Empty<Do>(), summary ?? new Do.Open()]);
+            return s.Resident ? Write(s, facts, Starting, [.. then, new Do.Close()])
+                : Write(s, [.. facts, .. changes], Starting, [.. then, summary ?? new Do.Open()]);
         if (RunPlan.Excess(window, s.NextInput, budget.Limit, s.Live) is not { } why) return null;
         var failure = Fail(s, null, why, before: facts);
         return failure with { Then = [.. then, .. failure.Then] };
@@ -97,9 +97,8 @@ public static partial class Machine
     static Step? Summary(Session s, Verb? held, object input, WindowBudget? budget)
     {
         if (input is Input.NoSummary missing)
-            return new([.. missing.Closed is { } closed ? new SessionFact[] { closed with { Summary = true, Cause = RunCause.Summary } } : [],
-                new SessionFact.Trimmed(s.Id, missing.Closed?.Run, s.Turn, "summary", missing.Pressure, [], Cast: missing.Cast, Failed: missing.Why)],
-                [new Do.Close(), new Do.Open()]);
+            return new([new SessionFact.Trimmed(s.Id, missing.Run, s.Turn, "summary", missing.Pressure, [], Cast: missing.Cast, Failed: missing.Why)],
+                [missing.Run is null ? new Do.Open() : new Do.Close()]);
         if (input is Input.FromRun { What: SessionFact.RunOpened { Summary: not null } opening })
         {
             var prompt = RunPlan.Prompt(s.Entries.Count + 1);
@@ -111,7 +110,7 @@ public static partial class Machine
         var end = input switch
         {
             Input.Withdrawn => s.EndTurn("interrupted", "question withdrawn"),
-            Input.FromRun { What: Input.Died d } => s.EndTurn("cut", d.Closed.Reason),
+            Input.FromRun { What: Report.RunEnded d } => s.EndTurn("cut", d.Reason),
             Input.FromRun { What: Input.Failed e } => s.EndTurn("providerFailed", e.Why),
             Input.FromRun { What: SessionFact.TurnEnded t } => t,
             Input.FromRun { What: Input.Overdue o } when o.Ended.Turn == s.Turn => o.Ended,
@@ -123,15 +122,13 @@ public static partial class Machine
         var change = budget!.Finish(s, s.Runs[^1], end);
         var partial = Partial(s);
         var atEnd = partial is null ? s : Session.Fold(s, partial);
-        var close = input is Input.FromRun { What: Input.Died death } ? death.Closed with { Cause = RunCause.Summary }
-            : new SessionFact.RunClosed(s.Id, s.Run, "summary", RunCause.Summary);
-        SessionFact[] facts = [.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(atEnd, end), change, close with { Summary = true }];
+        SessionFact[] facts = [.. partial is null ? [] : new SessionFact[] { partial }, end, .. Cuts(atEnd, end), change];
         if (s.Parent is not null)
         {
             var after = facts.Aggregate(s, (at, fact) => Session.Fold(at, fact));
             if (HandBack(after) is { } result) return HandedBack(after, held, facts, result);
         }
         return Write(s, facts, withdrawn ? WaitingOnPerson : Starting,
-            [.. Answered(held is Verb.Interrupt), new Do.Close(), withdrawn ? new Do.Leave() : new Do.Open()]);
+            [.. Answered(held is Verb.Interrupt), new Do.Close()]);
     }
 }

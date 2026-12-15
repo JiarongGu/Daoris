@@ -36,6 +36,7 @@ public sealed record Session(string Id)
     public Cast? Asked { get; init; }
     public LimitState Limits { get; init; } = new();
     public SessionState State { get; init; }
+    public string? ExitWait { get; private init; }
     public bool Resident { get; init; }
     internal ImmutableList<(SessionFact.RunOpening Fact, long Seq)> Launches { get; init; } = [];
     public ImmutableList<SessionFact.RunOpened> Runs { get; init; } = [];
@@ -149,9 +150,10 @@ public sealed record Session(string Id)
             Result = c.Result, PendingBrief = null, Questions = s.Questions.Clear(), RefusedKeys = [],
             Close = (c, seq),
         },
+        ({ } s, SessionFact.RunWaiting) => s with { ExitWait = "state.waiting-for-exit" },
         ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
         {
-            Resident = false, Run = c.Run, Live = null,
+            Resident = false, ExitWait = null, Run = c.Run, Live = null,
             Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
             Cuts = c.Cause switch { RunCause.Death => s.Cuts + 1, RunCause.Lost => 0, _ => s.Cuts },
         },
@@ -257,7 +259,7 @@ public sealed record Session(string Id)
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
             TakenQuestion = (cut || end.Reason == "limited" || QuestionQueued) && !end.QuestionEnded ? TakenQuestion : null,
             NeedsContinuation = cut && !end.QuestionEnded && !Inactive,
-            Cuts = cut && !end.QuestionEnded ? Cuts : 0,
+            Cuts = cut ? Cuts : 0,
         };
     }
 

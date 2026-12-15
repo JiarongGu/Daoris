@@ -41,11 +41,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     /// <summary>The session's run, while one is open or opening.</summary>
     public Running? Current { get; private set; }
 
-    public void Detach()
-    {
-        Current?.Detach();
-        Current = null;
-    }
+    public void Detach() => Current = null;
 
     public bool Post(object item) => inbox.Writer.TryWrite(item);
 
@@ -132,7 +128,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);
     }
 
-    public void Backoff(Input.Retry retry, TimeSpan span, TimeProvider clock) => _ = AfterAsync(retry, Task.Delay(span, clock, Token));
+    public void Backoff(object retry, TimeSpan span, TimeProvider clock) => _ = AfterAsync(retry, Task.Delay(span, clock, Token));
 
     async Task AfterAsync(object input, Task delay)
     {
@@ -167,9 +163,14 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     {
         while (true)
         {
-            if (InHand is null && behind.TryDequeue(out var waited)) return waited;
-            var next = deferred.TryDequeue(out var earlier) ? earlier : await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
-            if (next is FromRun sent && sent.From != Current) continue;
+            if (InHand is null && Current?.Closing is null && behind.TryDequeue(out var waited)) return waited;
+            var next = Current?.Closing is null && deferred.TryDequeue(out var earlier) ? earlier : await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
+            if (next is FromRun sent && (sent.From != Current || sent.From.Closing is not null && sent.What is not (Proved or SessionFact.RunWaiting))) continue;
+            if (Current?.Closing is not null && next is Input.Admission or Input.Retry or Asked { Verb: Verb.Resume or Verb.Interrupt })
+            {
+                deferred.Enqueue(next);
+                continue;
+            }
             if (next is RetryRead retry)
             {
                 if (retry != paused) continue;
@@ -219,7 +220,9 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
         RunOpening opening = null!;
         Task launched = Task.CompletedTask;
-        Task? closing;
+        public Task? Closing { get; private set; }
+        public Do.Close? Request { get; private set; }
+        public RunPlan.Seed? Cold { get; private set; }
 
         public RunMachine Machine { get; private set; } = null!;
 
@@ -230,22 +233,11 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
             launched = Task.Run(() => next.StartAsync(seed, driver, closed.Token));
         }
 
-        public async Task ReseedAsync(RunPlan.Seed seed)
-        {
-            if (Closing) return;
-            opening.Detach();
-            await Machine.SettleAsync().ConfigureAwait(false);
-            life.Token.ThrowIfCancellationRequested();
-            Start(seed);
-        }
-
         public SessionFact.RunOpened Opened => opening.Opened;
         public Card Card { get; } = card;
         public CancellationToken Token => closed.Token;
-        public bool Closing => closing is not null;
         public Report.RunEnded? End => opening.End;
 
-        public void Detach() => opening.Detach();
 
         void Send(object what) => life.inbox.Writer.TryWrite(new FromRun(this, what));
 
@@ -262,18 +254,29 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         public void Bound(object expiry, TimeSpan span, TimeProvider clock) =>
             _ = life.AfterAsync(new FromRun(this, expiry), Task.Delay(span, clock, closed.Token));
 
-        public async Task CloseAsync(TimeSpan span, TimeProvider clock)
+        public Task Close(Policy policy, TimeProvider clock, Do.Close? request = null, RunPlan.Seed? cold = null)
         {
+            if (request is not null && (Request is null || request.Failure is not null)) Request = request;
+            if (Closing is not null) return Closing;
+            Cold = cold;
             Machine.Seal();
-            closing ??= EndAsync();
-            try { await closing.WaitAsync(span, clock).ConfigureAwait(false); }
-            catch (TimeoutException)
+            return Closing = FinishAsync(policy, clock);
+        }
+
+        async Task FinishAsync(Policy policy, TimeProvider clock)
+        {
+            try
             {
-                // EndAsync still owns the cancelled opening and any run it returns.
-                _ = closing.ContinueWith(t => _ = t.Exception, CancellationToken.None,
-                    TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-                throw;
+                using var grace = new CancellationTokenSource(policy.Ending, clock);
+                using var due = grace.Token.Register(() => Send(new SessionFact.RunWaiting(Opened.Session, Opened.Run)));
+                // Even entering DisposeAsync can block. Arm the bound before giving it a thread.
+                var dispose = Task.Run(EndAsync);
+                try { await dispose.WaitAsync(grace.Token).ConfigureAwait(false); }
+                catch (Exception) { }
+                opening.Detach();
+                await Machine.SettleAsync().ConfigureAwait(false);
             }
+            finally { Send(new Proved()); }
         }
 
         async Task EndAsync()
@@ -290,6 +293,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         }
     }
 
+    public sealed record Proved;
     public sealed record FromRun(Running From, object What);
     public sealed record Due(int Turn);
     public sealed class SummaryDue() : TimeoutException("the summary timed out");

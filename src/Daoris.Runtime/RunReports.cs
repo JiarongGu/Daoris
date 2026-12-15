@@ -4,18 +4,13 @@ namespace Daoris.Runtime;
 /// The machine settles acts and gives entries their next numbers.</summary>
 static class RunReports
 {
-    public static Input? Read(Session s, Life.FromRun sent, int retries, DateTimeOffset now)
+    public static Input? Read(Session s, Life.FromRun sent, DateTimeOffset now)
     {
         var opening = sent.From.Opened;
         if (!s.Resident && opening.Summary is { } pressure && sent.What is not Report.Ready)
         {
-            // A cancelled opening can return neither a run nor a death report.
-            var end = sent.What is Life.SummaryDue ? sent.From.End : sent.What as Report.RunEnded;
-            if (sent.What is Life.SummaryDue due && end is null)
-                return new Input.NoSummary(pressure, opening.Cast, due.Message);
-            var closed = end is not null ? Closed(opening, end)
-                : new SessionFact.RunClosed(s.Id, opening.Run, (sent.What as Exception)?.Message ?? "its run's first report was not Ready", RunCause.Summary);
-            return new Input.NoSummary(pressure, opening.Cast, closed.Reason, closed);
+            var why = (sent.What as Report.RunEnded)?.Reason ?? (sent.What as Exception)?.Message ?? "its run's first report was not Ready";
+            return new Input.NoSummary(pressure, opening.Cast, why, opening.Run);
         }
         var run = opening.Run;
         // Before Ready the machine must still see an out-of-order first report.
@@ -27,10 +22,11 @@ static class RunReports
         }) return null;
         return new Input.FromRun(run, sent.What switch
         {
+            TimeoutException timeout when !s.Resident && s.Continuing => new Report.RunEnded(timeout.Message),
             Exception error => new Input.Failed(error.Message),
             Life.Due due => new Input.Overdue(s.EndTurn("interrupted") with { Turn = due.Turn }),
             Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
-            Report.RunEnded end => new Input.Died(Closed(opening, end), retries, sent.From.Closing),
+            Report.RunEnded => sent.What,
             Report.Text or Report.Thought or Report.ActDone => sent.What,
             Report.Ran ran => new SessionFact.TurnRan(s.Id, run, ran.Turn, ran),
             Report.Partial part => new SessionFact.Streamed(s.Id, part.Part),
@@ -48,11 +44,4 @@ static class RunReports
             _ => throw new InvalidOperationException($"{sent.What} is no input from a run"),
         });
     }
-
-    static SessionFact.RunClosed Closed(SessionFact.RunOpened opening, Report.RunEnded end) =>
-        new(opening.Session, opening.Run, end.Reason, RunCause.Death)
-        {
-            Exit = end.Exit,
-            LastLines = end.LastLines,
-        };
 }

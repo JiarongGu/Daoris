@@ -12,7 +12,7 @@ public enum Opening { Cold, Warm, Refused }
 public enum InterruptSource { Person, Withdrawal }
 
 /// <summary>Who initiated a run's end. The driver's reason and exit are evidence only.</summary>
-public enum RunCause { Death, Stop, Shutdown, Replacement, Cancelled, Lost, Summary, Runtime }
+public enum RunCause { Death, Lost, Runtime }
 
 public sealed record WorkItem(long Seq, string? Group);
 
@@ -81,9 +81,9 @@ public abstract record SessionFact(string Session)
     }
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
     public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);
+    public sealed record RunWaiting(string Session, int Run) : SessionFact(Session);
     public sealed record RunClosed(string Session, int Run, string Reason, [property: JsonRequired] RunCause Cause) : SessionFact(Session)
     {
-        public bool Summary { get; init; }
         public int? Exit { get; init; }
         public ImmutableArray<string>? LastLines { get; init; }
     }
@@ -126,6 +126,7 @@ public abstract record SessionFact(string Session)
         [typeof(CutOff)] = RuntimeService.ActCutOff,
         [typeof(TurnEnded)] = RuntimeService.TurnEnded,
         [typeof(Closed)] = RuntimeService.Closed,
+        [typeof(RunWaiting)] = RuntimeService.RunWaiting,
         [typeof(RunClosed)] = RuntimeService.RunClosed,
         [typeof(Became)] = RuntimeService.Became,
         [typeof(Streamed)] = RuntimeService.Streamed,

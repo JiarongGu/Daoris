@@ -305,7 +305,7 @@ public sealed class TurnTests
         var record = await rig.Until(Rig.Written(Closed, id));
         Assert.Equal(Scripted.Parts, record.Where(Rig.Written(Streamed, id)).Select(m => Rig.Body(m)["text"]!.GetValue<string>()));
         var written = record.Where(m => m.From == rig.Runtime && m.Message.Kind is not (Became or Streamed)).ToList();
-        Assert.Equal([Requested, Opened, Entered, Entered, RunOpened, TurnStarted, TurnRan, Entered, ActIntent, ActOutcome, TurnEnded, Closed],
+        Assert.Equal([Requested, Opened, Entered, Entered, RunOpened, TurnStarted, TurnRan, Entered, ActIntent, ActOutcome, TurnEnded, RunClosed, Closed],
             written.Select(m => m.Message.Kind));
         var entries = written.Where(m => m.Message.Kind == Entered).Select(m => Rig.Body(m)["entry"]!).ToList();
         Assert.Equal([(Entry.Instructions, 1), (Entry.Brief, 2), (Entry.Said, 3)], entries.Select(e => (e["kind"]!.GetValue<string>(), e["n"]!.GetValue<int>())));
@@ -358,7 +358,7 @@ public sealed class TurnTests
     [InlineData("an unknown driver", Opened + " " + Entered + " " + Entered + " " + Closed, "no driver serves the provider nobody")]
     [InlineData("unknown model", Opened + " " + Entered + " " + Entered + " " + Closed, "no window for model missing")]
     [InlineData("a refused prepare", Closed, "its place names both a repository and a room")]
-    [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + Closed, "its run's first report was not Ready")]
+    [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + RunClosed + " " + Closed, "its run's first report was not Ready")]
     [InlineData(Scripted.OpenThrows, Opened + " " + Entered + " " + Entered + " " + RunClosed + " " + Closed, "died")]
     [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + TurnEnded + " " + RunClosed + " " + Closed, Scripted.Fell)]
     [InlineData(Restricted, Opened + " " + Entered + " " + Entered + " " + Closed, "cannot switch its provider's own tools off")]

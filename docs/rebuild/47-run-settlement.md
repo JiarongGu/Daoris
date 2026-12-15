@@ -65,15 +65,13 @@ Replay then leaves the unmatched openings for another restart. After success, re
 closes each lost run once, even one that never became resident.
 Older builds over a purged store are unsupported (D2).
 
-Until slice 3 the life waits for group proof alongside the existing exit checks.
-An opening cancelled before residency can leave no driver report. The life closes
-that recorded opening after proof, before a replacement or the terminal `session.closed`
-in the same step. A lost runtime returns unstarted role work through reader detach,
+An opening cancelled before residency can leave no driver report. The life keeps
+the opening until settlement even in that case. A lost runtime returns unstarted role work through reader detach,
 including when the consumer stays for recovery. Only started work retains its renewal.
 
 The required `cause` on `run.closed` records who initiated the end. Only `death`
-charges one retry. Stop, shutdown, planned replacement, cancelled opening, summary
-closure, other runtime requests and recovery loss spend none. Only the typed `lost`
+charges one retry. The `runtime` cause covers stop, shutdown, planned replacement,
+cancelled opening, summary closure and other runtime requests. Only the typed `lost`
 cause resets the count on recovery. Reason text and exit code remain evidence.
 A cut work turn can need a continuation independently of that count.
 
@@ -85,22 +83,26 @@ using Hal's existing groups. An unproved opening remains available to replay.
 
 ## 3. One settlement input
 
-When all launches are settled, the owner sends the machine one settlement input.
-Only that input writes `run.closed`, exactly once. While closing, queue admission,
-moves, retries, compaction and resume. On settlement decide what comes next from
-the current fold, including anything that arrived during the wait.
+The [owner](../../src/Daoris.Runtime/Life.cs) seals starts and gives disposal
+`Policy.Ending` before forcing group cleanup. The bound is armed before disposal
+can block. At expiry the sink seals and `run.waiting@1` gives the window “Waiting for
+program exit” through the two catalogues. A late successful answer wakes the life.
+Elapsed time neither permits replacement nor fails a session.
 
-At `Policy.Ending` force cleanup, seal the report sink and show “Waiting for program
-exit” in the window (English and Chinese catalogues before window slice 2). Re-ask
-the group end at `Policy.Backoff`. A late answer wakes the life. Elapsed time neither
-opens the start path nor fails the session.
+After every launch has proof, [`Input.Settled`](../../src/Daoris.Runtime/Settlement.cs)
+alone writes `run.closed`. It sets the cause once and keeps any driver evidence.
+The close covers every launch of that run and precedes `session.closed` even for a
+resident hand-back. The opening already says whether the run was a summary.
 
-Keep the typed cause through settlement. An unexpected end is a death under
-[note 41's retry policy](41-runtime.md#failures), including a continuation that
-started late and had to be killed with a confirmed exit.
+The inbox stays open during cleanup. Messages and outcomes join the fold while
+admission, moves, retries, compaction and resume wait. Settlement chooses the next
+step from that fold. A failed group end retries after `Policy.Backoff`. A transient
+write error after proof retries settlement on the same clock without another group end.
+A permanent refusal leaves any unmatched opening for recovery.
 
-Remove `Machine.Reopenable`, `Step.CheckExit`, `PendingClose`, `Input.CloseFailed`,
-and the unconfirmed-opening paths in `StreamRun` and `Streams`.
+An unexpected end is a death under [note 41's retry policy](41-runtime.md#failures),
+including a continuation that started late and had to be killed. A death in a question
+turn spends one retry. An exit caused by withdrawal spends none.
 
 ## 4. Answer the stop
 

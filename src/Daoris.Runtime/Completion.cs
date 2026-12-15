@@ -24,6 +24,6 @@ public static partial class Machine
     static Step HandedBack(Session s, Verb? held, SessionFact[] facts, SessionFact.Closed? close = null) =>
         close?.Failed is { } why ? Fail(s, held, why, before: facts) :
         Write(s, [.. facts, close ?? new SessionFact.Closed(s.Id, s.Result)], Done,
-            [.. Answered(held is Verb.Interrupt), new Do.Close(DropReports: !s.Resident), .. s.Resident ? [] : Release(s),
+            [.. Answered(held is Verb.Interrupt), .. Release(s),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Array.Empty<Do>()]);
 }

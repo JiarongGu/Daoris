@@ -23,13 +23,11 @@ public abstract record Input
     public sealed record Unprepared(string Why) : Input;
     public sealed record Admission(int Attempt, bool Given) : Input;
     public sealed record Failed(string Why) : Input;
-    public sealed record NoSummary(Pressure Pressure, Cast Cast, string Why, SessionFact.RunClosed? Closed = null) : Input;
-    public sealed record CloseFailed(string Why) : Input;
-    public sealed record Shutdown : Input;
+    public sealed record NoSummary(Pressure Pressure, Cast Cast, string Why, int? Run = null) : Input;
+    public sealed record Settled(int Run, Do.Close? Request, Report.RunEnded? End = null, int Retries = 0, bool Shutdown = false) : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
     public sealed record FromRun(int Run, object What) : Input;
     internal sealed record LimitDecided(object Cause, MovePlan.Decision Choice, ImmutableArray<LimitStep> Steps = default) : Input;
-    public sealed record Died(SessionFact.RunClosed Closed, int Retries, bool Closing = false) : Input;
     public sealed record Retry(int Attempt, int Run) : Input;
     public sealed record Park(int Run, int Turn) : Input
     {
@@ -61,7 +59,7 @@ public abstract record Do
     public sealed record Start(string Child) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
     public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
-    public sealed record Close(bool DropReports = true) : Do;
+    public sealed record Close(string? Failure = null, bool Unexpected = false) : Do;
     public sealed record Leave : Do;
     public sealed record Notify : Do;
     public sealed record Backoff(int Attempt, int Run) : Do;

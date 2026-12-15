@@ -41,10 +41,10 @@ public static partial class Machine
         var step = s.Limits.Moving is not null && s.Resident && !s.Summarising ? Nothing
             : s.Limits.Wait is not null && s.State == WaitingOnPerson ? new Step([LostQuestion(s)], [])
             : s.Summarising ? Summary(s, held, lost, budget)!
-            : !s.Turning ? Moved(s, WaitingOnPerson, new Do.Close(), new Do.Leave())
+            : !s.Turning ? Moved(s, WaitingOnPerson, new Do.Leave())
             : lost.BeforeTurn ? Then(s, held, MarkInterrupt(s.EndTurn("interrupted"), held, withdrawn: true), budget: budget)
             : held is Verb.Interrupt ? Nothing : new Step([], [new Do.Interrupt(s.Turn)]);
-        if (step != Nothing && (!s.Turning || s.Summarising)) step = AfterWithdrawal(s, step);
+        if (step != Nothing && !s.Turning) step = AfterWithdrawal(s, step);
         return take == WorkTake.None ? step : step with { Then = [new Do.GiveBack(), .. step.Then] };
     }
 

@@ -26,7 +26,8 @@ each starting from one input. Within a turn the agent can propose acts.
 
 ## Following one session
 
-Start in [Machine.cs](../../src/Daoris.Runtime/Machine.cs). `On` checks the step that `Plan` proposes.
+Start in [Machine.cs](../../src/Daoris.Runtime/Machine.cs). `On` routes group proof to
+[settlement](../../src/Daoris.Runtime/Settlement.cs) and holds replacement and session end until that proof.
 `Plan` handles offers, wakes and withdrawals before `Decide` dispatches the remaining inputs.
 `Then` projects a fact on the fold to decide what follows.
 `Between` chooses the next turn, a fresh opening, compaction or a wait. The result is a `Step`
@@ -59,9 +60,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    replaces live fragments. A cut or forced interruption saves unfinished text as one `partial`.
    `turn.ended` gives the reason and best evidence of what ran. A yield, overflow, interruption or
    provider failure can leave the run ready for more input.
-6. **Finish or wait.** A successful `hand_back(result)` closes the session at turn end, or
-   immediately if the turn has already ended. A pending hand-back holds input and compaction
-   until settlement. Hand-back and stop precede a [limit decision](44-limits.md) (D30). Otherwise
+6. **Finish or wait.** A successful `hand_back(result)` requests close at turn end, or
+   immediately if the turn has already ended. The owner's settlement writes `run.closed`
+   before `session.closed`. A pending hand-back holds input and compaction until settlement. Hand-back and stop precede a [limit decision](44-limits.md) (D30). Otherwise
    the session can work again or enter `WaitingOnPerson`. A parked session keeps that state.
 
 ## Inputs between turns
@@ -101,10 +102,10 @@ Send a broadcast request with the session as subject so replay can see it. The r
 verbs. Only a stopped session accepts resume, and it accepts only that verb.
 
 - **Interrupt** requires a running turn. A timely end can leave the work run warm. On expiry
-  the runtime closes the run before recording the interruption and answering the person.
+  the runtime records the interruption and closes the run before answering the person.
 - **Stop** records the stop, interrupts a running turn and closes the run. Its answer waits for
   the required facts including started children's outcomes. The turn, close and queue read can
-  each take `Policy.Ending`. An open hand-back bars stop and interrupt. Success bars stop too.
+  each take `Policy.Ending` before forced cleanup. Group proof can take longer. An open hand-back bars stop and interrupt. Success bars stop too.
 - **Resume** is refused while a door remains open. Otherwise it prepares the next
   attempt and answers at opening. Refusal leaves the session stopped. Resume adds no input.
 - **Say** follows the input table.
@@ -137,18 +138,23 @@ unfinished descendants. A recorded child close suffices to supply a missing retu
 
 ## Failures
 
-**The life waits for Hal to prove every launch over before replacing a run.** A failed
-group end holds the place through another attempt at `Policy.Backoff`. Until settlement
-slice 3 the machine also checks the driver's exit code. A missing code can still fail the
-attempt even when the next run would wait for a message, reset or resume.
+**The life waits for Hal to prove every launch over before replacing a run.** The driver
+gets `Policy.Ending` for graceful close. At the bound the life seals its sink and reports
+`run.waiting` for the window. It asks Hal to end every outstanding group, retrying
+unsuccessful ends after `Policy.Backoff`. A late answer wakes the inbox. Only
+[settlement](47-run-settlement.md#3-one-settlement-input) releases the place, admits
+a replacement or records the session's end. An exit code is optional evidence.
 
 - **Step or call failure.** The life feeds `Input.Failed` to the machine. A failed initial
   prepare, missing driver, broken card or unexpected call failure ends the session with a reason.
   If even the failure cannot be written, the life still tries to close and release.
-  A close failure detaches the run. A settled run's late reports cannot reach its replacement.
+  A throwing disposal still leads to group cleanup. A settled run's late reports cannot reach its replacement.
+  A transient store failure writing the close retries settlement after backoff with the same proof.
+  A permanent refusal leaves the opening for replay.
 - **Provider death.** Unexpected death at first launch or between turns fails the session.
   During work it cuts the turn and records the exit and last lines where known. A person's
-  interrupt ends the turn interrupted. A cut question interrupts its request. Neither retries.
+  interrupt or withdrawal that ends the run spends no retry. A death during a question
+  interrupts the request and arms backoff once. The next run skips the ended question.
   A retry frees the place, keeps the attempt and seeks admission after back-off. A continuation
   that dies opening can spend another retry. `Policy` allows two retries by default with two seconds' back-off.
   The timer names the attempt and run. A stop drops an undelivered continuation.
@@ -273,7 +279,7 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | `LimitHit(account?, resets?)` | `account.limited` with the reported or cast account and any known reset |
   | `Malformed(raw)` | `run.malformed` keeps the line whole |
   | `TurnEnded(turn, reason, detail?)` | The end of this turn alone, including a provider failure |
-  | `RunEnded(reason, exit?, last lines)` | `run.closed` keeps the evidence and the runtime's typed cause. Only a death spends a retry |
+  | `RunEnded(reason, exit?, last lines)` | The owner keeps the evidence until settlement writes `run.closed`. Only a death spends a retry |
 
 ## On the bus
 
@@ -285,7 +291,7 @@ use `@1`. The planned `session.move` and `runtime.drain` currently receive a ref
 |---|---|---|
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
-| `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opening`, `opened`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
+| `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opening`, `opened`, `waiting`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
 | `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited`, `account.usage` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |

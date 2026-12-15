@@ -540,6 +540,7 @@ public sealed class QuestionTests
             builder.Current.Report(new Report.ActProposed(new(1, 2, "finish"), ActClass.Door, Session.HandBack, "built"));
         }
         await builder.Disposed.Task.WaitAsync(Patience.Token);
+        await rig.Until(Rig.Became(id, end));
         var terminal = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Became(id, end)));
         Assert.DoesNotContain(terminal.Messages, m => m.Message.Kind == Kinds.Withdraw);
         if (end != SessionState.Stopped) Assert.Single(terminal.Messages, Rig.Written(Closed, id).Invoke);

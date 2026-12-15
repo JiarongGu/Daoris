@@ -143,14 +143,16 @@ public sealed partial class RuntimeService
                 }), NoWake);
         }
 
-        if (life.Current is { } run && step.Written.OfType<SessionFact.RunClosed>().FirstOrDefault() is { } close)
+        try
         {
-            if (run.Opened.Summary is not null && !close.Summary)
-                step = step with { Written = step.Written.Replace(close, close with { Summary = true }) };
-            if (!s.Resident) await CloseRunAsync(s.Id, life, true).ConfigureAwait(false);
-            else await run.Machine.SettleAsync().ConfigureAwait(false);
+            if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
         }
-        if (!await WriteAsync(step, Add, agent).ConfigureAwait(false)) return;
+        catch (Exception error) when (input is Input.Settled && error is IOException or TimeoutException)
+        {
+            life.Backoff(input, policy.Backoff, clock);
+            return;
+        }
+        if (input is Input.Settled) life.Detach();
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;
         // A returned offer may have paused the reader until the old reset.
