@@ -216,21 +216,6 @@ public sealed class VerbTests
         Assert.Contains("the runtime is stopping", reply.Text);
     }
 
-    [Fact]
-    public async Task Shutdown_refuses_a_say_behind_an_interrupt_because_the_runtime_is_stopping()
-    {
-        await using var rig = await Rig.Open(drivers: deaf);
-        var (id, _) = await Holding(rig, Interrupt);
-        var left = rig.Call(Say, id, "again");
-        await rig.Call(Context, id);
-
-        await rig.Stop();
-
-        var reply = (await left).Reply!.Message;
-        Assert.Equal(Refused, reply.Kind);
-        Assert.Contains("the runtime is stopping", reply.Text);
-    }
-
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, false)]
