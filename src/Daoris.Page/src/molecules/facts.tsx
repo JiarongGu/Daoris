@@ -16,6 +16,15 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
     <Box key={index}><Box as="dt">{label}</Box><Box as="dd">{value}</Box></Box>)}</Box>;
 }
 
+/// Adjacent short disclosures share a line until one opens.
+export function DetailRow({ id, kind, shape, children }: {
+  id: string; kind: string; shape?: "compact" | "bubble"; children: ReactNode;
+}) {
+  return <Box as="article" data={id} data-kind={kind} className={shape ? "detail-row " + shape : "detail-row"}>
+    {children}
+  </Box>;
+}
+
 export function Fold({ summary, children, onToggle }: { summary: ReactNode; children: ReactNode; onToggle?: (open: boolean) => void }) {
   return <Box as="details" className="disclosure" onToggle={onToggle && (event => onToggle(event.currentTarget.hasAttribute("open")))}>
     <Box as="summary"><Icon name="chevron" />{summary}</Box>

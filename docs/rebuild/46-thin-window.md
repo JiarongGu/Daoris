@@ -259,7 +259,12 @@ As the window gains features, keep more useful information in view and keep the 
 short. Give the person enough to scan the work and open the evidence where they need it.
 The look and layout can change. Every surface uses the same components and one
 specification for tokens, sizes, spacing and states, including keyboard focus. When a
-control needs to change, change the shared component. A surface only arranges it.
+control needs to change, change the shared component. Only `tokens.css` defines or
+registers tokens. The [CSS check](../../src/Daoris.Page/check-css.ts) permits an organism,
+template or place to lay out only its own named Box regions. Each selector is a single
+class used only by structural Boxes in the paired component. The same layout property list applies inside media
+queries. Shared components and tones own all treatment, including inherited type,
+control padding, focus and emphasis.
 
 Today a collapsible sidebar sits beside one conversation column. Short attempt, run and
 turn summaries share a line where they fit and wrap in record order. Each opens its

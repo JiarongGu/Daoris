@@ -14,15 +14,15 @@ export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row;
   const asks = status?.asks ?? [], receipt = status?.receipts?.[0];
   return (
     <Box className="home scroll">
-      <Box className="column">
+      <Box column="regular">
         <Heading level={1}>{ui("views.home")} · {ui("newSession")}</Heading>
-        {(asks.length > 0 || receipt) && <Box as="section">
+        {(asks.length > 0 || receipt) && <Box as="section" edge="section" className="stack">
           <Heading>{ui("asks")} <Text tone="faint">{asks.length}</Text></Heading>
           {asks.map(card => <Ask key={card.version} card={card} actions={store.actions} />)}
           {receipt && <Receipt receipt={receipt} />}
         </Box>}
         {page && <NewSession store={store} page={page} />}
-        {page && <Box as="section">
+        {page && <Box as="section" edge="section" className="stack">
           <Heading>{ui("latest")}</Heading>
           {latest && <>
             <Button variant="ghost" onClick={() => visit(latest.id)}>

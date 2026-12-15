@@ -1,5 +1,6 @@
 .button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--size-control-sm); max-width: 100%; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--raised); color: var(--ink-soft); font-size: var(--text-small); touch-action: manipulation; user-select: none; transition: background var(--duration-quick); }
 .button.square { width: var(--size-control); height: var(--size-control); padding: 0; }
+.button.full { width: 100%; text-align: left; }
 .button.ghost { border-color: transparent; background: transparent; }
 .button.ghost.sm { justify-content: flex-start; padding-block: var(--space-1); }
 .button:hover { background: var(--hover); color: var(--ink); }

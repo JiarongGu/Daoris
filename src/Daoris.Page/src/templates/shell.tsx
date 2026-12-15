@@ -11,7 +11,7 @@ import "./shell.css";
 function Notice({ role, children, action, onClick }: {
   role: "alert" | "status"; children: ReactNode; action: string; onClick: () => void;
 }) {
-  return <Box className="notice" role={role}>
+  return <Box className="notice" tone="warning" role={role}>
     <Text>{children}</Text>
     <Button onClick={onClick}>{action}</Button>
   </Box>;

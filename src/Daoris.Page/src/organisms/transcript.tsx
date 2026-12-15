@@ -8,7 +8,7 @@ import { Button } from "../atoms/button.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
 import { Evidence } from "../molecules/evidence.tsx";
-import { Fold, Wait } from "../molecules/facts.tsx";
+import { DetailRow, Fold, Wait } from "../molecules/facts.tsx";
 import "./transcript.css";
 
 const Entry = memo(function Entry({ row }: { row: Row }) {
@@ -24,16 +24,19 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
     <Time brief iso={row.since} />
   </>;
   const thought = entry?.kind === "thought" || row.kind === "diagnostic";
+  const kind = entry?.kind ?? row.kind;
+  const shape = ["attempt", "run", "turn"].includes(kind) ? "compact" :
+    ["brief", "message"].includes(kind) ? "bubble" : undefined;
   const body = row.text && <Paragraph tone={thought ? "soft" : "read"} lines>{row.text}</Paragraph>;
   return (
-    <Box as="article" data={row.id} className="entry" data-kind={entry?.kind ?? row.kind}>
-      {row.kind === "stream" ? <Box className="writing">{headline}</Box> :
+    <DetailRow id={row.id} kind={kind} shape={shape}>
+      {row.kind === "stream" ? <Box className="writing" tone="muted">{headline}</Box> :
         <Fold summary={headline}>
           {thought && body}
           <Evidence row={row} />
         </Fold>}
       {!thought && body}
-    </Box>
+    </DetailRow>
   );
 });
 
@@ -42,14 +45,14 @@ export function Transcript({ entries, detail, more }: { entries: Row[]; detail?:
   return (
     <Box className="transcript">
       <Box className="scroll" reference={ref} onScroll={onScroll} tabIndex={0} label={ui("views.session")}>
-        <Box className="column" reference={content}>
+        <Box column="reading" reference={content}>
           {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
             <Box className="earlier" key={row.id}><Button onClick={() => more(earlier)}>{say(row.words)}</Button></Box> :
             <Entry key={row.id} row={row} />)}
         </Box>
       </Box>
-      {behind && <Box className="jump"><Button onClick={toFoot}>{ui("latestMessage")} ↓</Button></Box>}
+      {behind && <Box className="jump" tone="popover"><Button onClick={toFoot}>{ui("latestMessage")} ↓</Button></Box>}
     </Box>
   );
 }

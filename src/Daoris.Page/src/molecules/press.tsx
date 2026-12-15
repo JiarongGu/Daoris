@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Actions } from "../core/press.ts";
 import { say, ui } from "../core/translate.ts";
 import type { PressReply } from "../gen/views.ts";
@@ -5,6 +6,10 @@ import { Button } from "../atoms/button.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Text } from "../atoms/text.tsx";
 import "./press.css";
+
+export function Panel({ tone, children }: { tone?: "accent" | "prompt"; children: ReactNode }) {
+  return <Box as={tone === "prompt" ? "article" : "div"} className={tone ? "panel " + tone : "panel"}>{children}</Box>;
+}
 
 type Target = { actions: Actions; row: string; version: number };
 export function Control({ actions, row, version, name }: Target & { name: string }) {

@@ -7,7 +7,7 @@ import { Field } from "../atoms/field.tsx";
 import { Time } from "../atoms/time.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
 import { Facts, Fold } from "./facts.tsx";
-import { Feedback } from "./press.tsx";
+import { Feedback, Panel } from "./press.tsx";
 
 function Details({ card, receipt }: { card: Permission; receipt?: PermissionReceipt }) {
   return <Fold summary={<>
@@ -30,7 +30,7 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
   const answer = (choice: Words) => actions.run(row, card.version, "answer", {
     answer: choice.key, scope: choice.args?.scope, text: choice.key === "refuse" && reason || undefined,
   });
-  return <Box as="article" className="panel prompt">
+  return <Panel tone="prompt">
     <Box className="split">
       <Details card={card} />
       {card.deadline && <Text tone="small">{ui("deadline")} · <Time iso={card.deadline} /></Text>}
@@ -43,7 +43,7 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
         disabled={actions.busy(row, "answer")} onClick={() => void answer(choice)}>{say(choice)}</Button>)}
     </Box>
     <Feedback actions={actions} row={row} names={["answer"]} />
-  </Box>;
+  </Panel>;
 }
 
 export function Receipt({ receipt }: { receipt: PermissionReceipt }) {

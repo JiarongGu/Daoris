@@ -1,0 +1,7 @@
+.sessions { flex: 0 0 var(--size-side); overflow: auto; }
+.group-title { margin: var(--space-3) var(--space-2) var(--space-1); }
+.session-item { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-0) var(--space-2); align-items: baseline; }
+.session-preview { grid-column: 1 / -1; min-width: 0; }
+@media (max-width: 44rem) {
+  .sessions { position: absolute; z-index: var(--z-sheet); width: var(--size-side); height: 100%; }
+}

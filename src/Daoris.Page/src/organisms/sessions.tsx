@@ -6,6 +6,7 @@ import { Button } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
 import { Heading, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
+import "./sessions.css";
 
 type Navigation = { place: string; visit: (place: string) => void };
 const sections: SessionSection[] = ["needsYou", "active", "earlier"];
@@ -14,11 +15,11 @@ const SessionItem = memo(function SessionItem({ row, place, visit }: Navigation 
   const title = label(row.title, row.text);
   const agent = label(row.evidence.missingProvider, row.evidence.resolved?.provider);
   return (
-    <Button variant="ghost" aria-current={place === row.id ? "page" : undefined}
+    <Button variant="ghost" full aria-current={place === row.id ? "page" : undefined}
       onClick={() => visit(row.id)} title={[title, row.folder, agent].join("\n")}>
       <Box as="span" className="session-item">
         <Text tone="title">{title}</Text><Time brief iso={row.at} />
-        {row.latest && <Text tone="preview">{row.latest}</Text>}
+        {row.latest && <Box as="span" className="session-preview"><Text tone="preview">{row.latest}</Text></Box>}
         <Text tone="meta">{row.folder} · {agent}</Text>
         <Text tone={row.section === "needsYou" ? "attention" : "state"}>{row.detail && say(row.detail)}</Text>
       </Box>
@@ -28,8 +29,8 @@ const SessionItem = memo(function SessionItem({ row, place, visit }: Navigation 
 
 export function Sessions({ sessions, place, visit }: Navigation & { sessions: Row[] }) {
   return (
-    <Box as="nav" className="sessions" label={ui("views.list")}>
-      <Button variant="ghost" aria-current={place === "home" ? "page" : undefined}
+    <Box as="nav" className="sessions" tone="sheet" label={ui("views.list")}>
+      <Button variant="ghost" full aria-current={place === "home" ? "page" : undefined}
         onClick={() => visit("home")}><Icon name="home" /><Text tone="strong">{ui("views.home")}</Text></Button>
       <Box className="group-title"><Heading>{ui("views.list")}</Heading></Box>
       {sections.map(section => {

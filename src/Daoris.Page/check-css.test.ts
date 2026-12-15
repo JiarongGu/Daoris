@@ -71,7 +71,7 @@ test("a var() with a fallback is a violation, even where both sides name tokens"
   assert.ok(found.every((f) => f.includes("atoms/bad.css") && f.includes("fallback")));
 });
 
-test("a var() naming a property neither tokens.css nor its own sheet defines is a violation", () => {
+test("only tokens.css can define or register properties, including a sheet's own defaults", () => {
   const root = page({
     "tokens.css": ":root { --space-2: 8px; }\n@media (prefers-color-scheme: dark) { :root { --ink: #fff; } }\n",
     "molecules/dialog.css": ".dialog { width: var(--dialog-width); color: var(--ink); }\n",
@@ -83,7 +83,7 @@ test("a var() naming a property neither tokens.css nor its own sheet defines is 
 
   const found = violations(root);
 
-  assert.equal(found.length, 2, found.join("\n"));
+  for (const file of ["palette", "shell", "spin"]) assert.ok(found.some(f => f.includes(file + ".css")), file);
   assert.ok(found.some((f) => f.includes("molecules/dialog.css") && f.includes("--dialog-width")));
   assert.ok(found.some((f) => f.includes("organisms/rail.css") && f.includes("--duration-fast")));
 });
@@ -133,11 +133,29 @@ test("surfaces can space a layout but cannot restyle shared components, even thr
   const root = page({
     "tokens.css": ":root { --ink: #17191c; --space: 0; }",
     "atoms/text.css": ".text.strong { color: var(--ink); } .paragraph { margin: 0; }",
+    "organisms/feed.tsx": '<Box className="feed" />',
     "organisms/feed.css": ".feed { gap: var(--space); } .feed .strong:hover { color: var(--ink); } .feed > p { margin-block: 0; }",
     "templates/window.css": "@media (width > 40rem) { .side :is(.text, .paragraph) { padding: var(--space); } }",
     "places/write.css": ".form label { row-gap: 0; } .nav [aria-current] { background-color: var(--ink); }",
   });
   assert.equal(violations(root).length, 5);
+});
+
+test("a surface only lays out its own regions, including inside a media query", () => {
+  const bad = ["color: var(--ink)", "font-size: var(--ink)", "font-weight: var(--ink)", "line-height: var(--ink)",
+    "opacity: .5", "box-shadow: none", "text-align: left", "padding: 0", "all: inherit", "--ink: inherit"];
+  const targets = ["div", "a", "dt", "summary", ".rail > :first-child", ".rail .button", ".button", ".foreign",
+    ".borrowed", ".choice", ".disclosure"];
+  const root = page({
+    "tokens.css": ":root { --ink: #17191c; }",
+    "atoms/button.css": ".button { color: var(--ink); }",
+    "places/home.tsx": '<Box className="borrowed" />',
+    "templates/shell.tsx": '<><Box className="rail borrowed choice" /><Button className="choice" /><Box as="summary" className="disclosure" /></>',
+    "templates/shell.css": "@media (width > 40rem) { .rail { display: grid; gap: 0; height: 100%; " + bad.join("; ") +
+      " } " + targets.map(selector => selector + " { width: 100%; }").join(" ") + " }",
+  });
+  const found = violations(root);
+  assert.equal(found.length, bad.length + targets.length, found.join("\n"));
 });
 
 test("the page's stylesheets as they stand hold no value outside tokens.css", () => {
