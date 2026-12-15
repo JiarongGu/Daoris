@@ -20,6 +20,7 @@ sealed partial class Server : Rows
     public int Launches;
     public int Resumes;
     public bool MissingRollout { get; set; }
+    public Action<System.Text.Json.Nodes.JsonNode>? Mismatch { get; set; }
     public bool LoseExit { get; set; }
     public string Sandbox = "elevated";
     JsonElement original;
@@ -110,6 +111,8 @@ sealed partial class Server : Rows
         var start = JsonElement.Parse(line);
         Check("ClientRequest", start);
         var settings = start.Field("params");
+        var cwd = io.WorkingFolder.Text;
+        var reply = ThreadResult("user", null, "readOnly", cwd, cwd, null, []);
         if (start.Name("method") == "thread/resume")
         {
             Resumes++;
@@ -123,6 +126,13 @@ sealed partial class Server : Rows
                 await Send(JsonSerializer.Serialize(new { id = start.GetProperty("id"), error = new { code = -1, message = "no rollout" } }));
                 return;
             }
+            if (Mismatch != null)
+            {
+                var changed = JsonSerializer.SerializeToNode(reply)!;
+                Mismatch(changed);
+                await Send(ReplyLine(start, changed));
+                return;
+            }
             await Usage("previous", 50, 20, 12);
         }
         else
@@ -131,8 +141,7 @@ sealed partial class Server : Rows
             original = settings;
             Doors = [.. settings.GetProperty("dynamicTools").EnumerateArray().Select(t => t.Name("name"))];
         }
-        var cwd = io.WorkingFolder.Text;
-        await Send(ReplyLine(start, ThreadResult("user", null, "readOnly", cwd, cwd, null, [])));
+        await Send(ReplyLine(start, reply));
         await Send(ReplyLine(await Request("mcpServerStatus/list"), new { data = Array.Empty<object>() }));
         await Send(ReplyLine(await Request("account/rateLimits/read"), new { rateLimits = new { } }));
         if (Turns != null) await Turns(this);

@@ -102,6 +102,10 @@ public sealed partial class Codec
             codec.Receive(frame.Name("method"), frame.GetProperty("params"), line);
             return codec.Finish();
         }
+        catch (Broken e) when (codec.openingReply && state.Stage == Stage.Thread && state.Launch.ResumeThread != null)
+        {
+            return codec.Refuse(e.Message);
+        }
         catch (Broken e) { return Stop(state, e.Message, line); }
         catch (Exception e) when (InvalidData(e))
         {

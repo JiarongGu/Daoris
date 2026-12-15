@@ -184,8 +184,9 @@ doors and launch settings. Check the fingerprint before launching, then compare 
 sandbox level with the one from `config/read`. Refuse a change with `MarkRefusedException`
 because resume has no tools field. Otherwise send `thread/resume` with `threadId` and the matching
 settings. Only the current mark shape is read (D2). Older builds over a purged store are unsupported.
-A resume error (including a missing rollout) or end of stream during resume also
-refuses the mark under [note 41's exit and reopening rules](41-runtime.md#context).
+A resume error (including a missing rollout), end of stream during resume or a resume reply
+with a different thread, working folder, policy or instruction sources also refuses the mark
+under [note 41's exit and reopening rules](41-runtime.md#context).
 After launch the driver must confirm the tree's exit before refusing the mark. An unconfirmed
 exit fails the opening. A refusal reports nothing and lets the runtime open cold once under
 the same run number. Only the runtime can reseed because the driver has just the suffix.

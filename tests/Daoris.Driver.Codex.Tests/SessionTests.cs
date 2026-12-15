@@ -24,6 +24,11 @@ public sealed class SessionTests
     [InlineData("warm")]
     [InlineData("doors")]
     [InlineData("missing")]
+    [InlineData("thread")]
+    [InlineData("cwd")]
+    [InlineData("thread.cwd")]
+    [InlineData("policy")]
+    [InlineData("instructions")]
     public async Task A_stopped_session_recalls_its_thread_or_reseeds_once_on_refusal(string scenario)
     {
         var settings = Settings();
@@ -49,6 +54,18 @@ public sealed class SessionTests
         if (scenario == "doors") settings["doors"]!["ask"] = JsonNode.Parse("""{"kind":"act.ask@1","is":"tool"}""");
         await using var rig = await first.Restart(machine: settings.ToJsonString());
         server.MissingRollout = scenario == "missing";
+        if (scenario is not ("warm" or "doors" or "missing"))
+            server.Mismatch = reply =>
+            {
+                switch (scenario)
+                {
+                    case "thread": reply["thread"]!["id"] = "foreign"; break;
+                    case "cwd": reply["cwd"] = "/other"; break;
+                    case "thread.cwd": reply["thread"]!["cwd"] = "/other"; break;
+                    case "policy": reply["approvalPolicy"] = "never"; break;
+                    case "instructions": reply["instructionSources"] = new JsonArray("/other"); break;
+                }
+            };
         server.Turns = async s =>
         {
             await s.BeginTurn(scenario == "warm" ? "recall" : "[instructions]\n\n\n[brief]\nremember\n\n[text]\nviolet\n\nrecall");
@@ -60,7 +77,7 @@ public sealed class SessionTests
         var opened = (await rig.Until(m => m.Message.Subject == id && m.Message.Kind is RunOpened or Closed))[^1];
         server.Verify();
         Assert.Equal(scenario == "warm" ? "warm" : "refused", Rig.Body(opened)["how"]?.ToString());
-        Assert.Equal(scenario == "missing" ? 3 : 2, server.Launches);
+        Assert.Equal(scenario is "warm" or "doors" ? 2 : 3, server.Launches);
         Assert.Equal(scenario == "doors" ? 0 : 1, server.Resumes);
         if (scenario == "doors") Assert.Contains(Session.Ask, server.Doors);
         var said = await rig.Call(Say, id, "recall");
