@@ -161,6 +161,25 @@ public sealed class LaunchTests : Rows
     }
 
     [Fact]
+    public void Routine_startup_notifications_leave_the_handshake_unchanged()
+    {
+        var config = Initialized();
+        foreach (var raw in new[]
+        {
+            Event("ConfigWarningNotification", new { summary = "warning" }),
+            Event("WindowsSandboxSetupCompletedNotification", new { mode = "elevated", success = true }),
+            Event("RemoteControlStatusChangedNotification", new { installationId = "id", serverName = "server", status = "disabled" }),
+            Event("AccountLoginCompletedNotification", new { success = true })
+        })
+        {
+            var read = Codec.Read(config.State, raw);
+            Assert.Empty(read.Reports);
+            Assert.Empty(read.Lines);
+            Assert.Equal(config.State, read.State);
+        }
+    }
+
+    [Fact]
     public void The_handshake_cannot_advance_without_layer_evidence_or_on_an_unrelated_error()
     {
         var config = Initialized();

@@ -51,6 +51,7 @@ public sealed partial class Codec
                 Resolved(RpcId(p.GetProperty("requestId")));
                 break;
             case "thread/status/changed" or "thread/name/updated" or "thread/readState/changed" or "thread/section/changed"
+                or "configWarning" or "windowsSandbox/setupCompleted" or "remoteControl/status/changed" or "account/login/completed"
                 or "account/updated" or "skills/changed" or "warning" or "deprecationNotice" or "app/list/updated": break;
             default:
                 p.Name("threadId");
