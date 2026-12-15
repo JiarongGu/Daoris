@@ -107,10 +107,28 @@ async function openWindow(browser: Devtools): Promise<string> {
 
 // Run in the page after saving the still. Only a laid-out transcript can
 // tell us whether Earlier and a growing last entry moved the reader.
-async function checkHistory() {
+async function checkHistory(restarting: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   const area = document.querySelector<HTMLElement>(".transcript .scroll")!;
   const foot = () => Math.abs(area.scrollTop + area.clientHeight - area.scrollHeight) <= 2;
+  if (restarting) {
+    area.querySelector("button")!.click();
+    for (const failure of ["refusal", "timeout"]) {
+      await frame();
+      const retry = document.querySelector<HTMLButtonElement>('[role="status"] button');
+      if (!retry) throw Error("Missing retry after " + failure);
+      if (!foot()) {
+        const jump = document.querySelector<HTMLButtonElement>(".jump");
+        if (!jump) throw Error("Earlier stranded the reader after " + failure);
+        jump.click();
+        await frame();
+      }
+      retry.click();
+    }
+    await frame();
+    if (!area.querySelector('[data-row="entry/1"]')) throw Error("Retry lost the longer tail.");
+    return true;
+  }
   if (area.scrollHeight <= area.clientHeight || !foot()) throw Error("History did not open at the foot.");
   area.scrollTop = 0;
   await frame();
@@ -142,8 +160,9 @@ async function shoot(browser: Devtools, sessionId: string, url: string, frame: F
   if (result.value !== "ready") throw new Error(`the page said ${result.value}`);
   const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(file, Buffer.from(data, "base64"));
-  if (new URL(url).searchParams.get("id") === "history") {
-    const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkHistory.toString() + ")()", awaitPromise: true }, sessionId);
+  const id = new URL(url).searchParams.get("id");
+  if (id === "history" || id === "restart") {
+    const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkHistory.toString() + ")(" + (id === "restart") + ")", awaitPromise: true }, sessionId);
     if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? "History check failed.");
   }
 }

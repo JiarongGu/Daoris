@@ -41,8 +41,13 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
   });
+  let retries = 0;
   const store = new Store(async ({ place, tail }): Promise<OpenReply> => {
     if (!status.ready) return { status, refusal: { words: { key: "views.replaying" } } };
+    if (state === "restart" && tail) {
+      if (++retries === 1) return { status, refusal: { words: { key: "views.restarting" } } };
+      if (retries === 2) throw Error("timeout");
+    }
     const selected = sessions.find(s => s.id === place);
     const session = selected?.evidence.request?.session ?? "";
     const transcript = !selected ? [] : [

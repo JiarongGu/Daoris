@@ -220,66 +220,12 @@ public sealed class StreamTests : IAsyncLifetime
         Assert.Equal(other, await live.Reader.ReadAsync(until));
         Assert.Equal(three, await live.Reader.ReadAsync(until));
         var change = views.Paint()!;
-        var client = new WindowRows((_, reply) => reply(before));
-        client.Open(new(before.Place));
-        client.Receive(change);
         var again = views.Open(new(before.Place));
-        var displayed = client.Rows["place/session/s"].Children.Select(id => client.Rows[id]).ToList();
-        Assert.Equal(["brief", "two", "three"], displayed.Select(r => r.Text));
-        Assert.Equal(again.Rows.Where(r => r.Kind == "entry").Select(r => r.Version), displayed.Select(r => r.Version));
-        Assert.Equal(again.Rows.Single(r => r.Id == "session/other").Version, client.Rows["session/other"].Version);
-    }
-
-    [Fact]
-    public async Task A_gap_reopens_the_same_tail_and_early_changes_survive_both_opens()
-    {
-        var initial = await OpenDuringReplay(new Entered("s", new(2, Entry.Message, "two")), 2);
-        var requests = new Queue<(OpenRequest Place, Action<SnapshotMsg> Reply)>();
-        var client = new WindowRows((place, reply) => requests.Enqueue((place, reply)));
-        var request = new OpenRequest(initial.Place, 2);
-        client.Open(request);
-        var second = views.Paint()!;
-        var third = await Change(new Entered("s", new(3, Entry.Message, "three")));
-        client.Receive(third);
-        client.Receive(second);
-        requests.Dequeue().Reply(initial);
-        string[] Visible() => client.Rows["place/session/s"].Children.Select(id => client.Rows[id].Text).OfType<string>().ToArray();
-        Assert.Equal(["two", "three"], Visible());
-        Assert.Empty(requests);
-
-        var dropped = await Change(new Entered("s", new(4, Entry.Message, "four")));
-        client.Receive(await Change(new Entered("s", new(5, Entry.Message, "five"))));
-        Assert.Equal(["two", "three"], Visible());
-        var (again, reply) = requests.Dequeue();
-        Assert.Equal(request, again);
-        var reopened = views.Open(again);
-        client.Receive(dropped);
-        var last = await Change(new Entered("s", new(6, Entry.Message, "six")));
-        client.Receive(last);
-        reply(reopened);
-        client.Receive(last);
-        Assert.Equal(["five", "six"], Visible());
-        Assert.Equal(last.Seq, client.Seq);
-        Assert.Empty(requests);
-    }
-
-    [Fact]
-    public async Task Old_versions_cannot_undo_a_replacement_remove_it_or_revive_a_removed_row()
-    {
-        var initial = await OpenDuringReplay(new Streamed("s", "writing"));
-        var client = new WindowRows((_, reply) => reply(initial));
-        client.Open(new(initial.Place));
-        var first = views.Paint()!;
-        client.Receive(first);
-        var stale = first.Upsert.Single(r => r.Kind == "stream");
-        client.Receive(await Change(new Streamed("s", " more")));
-        client.Receive(new(client.Seq + 1, [stale], [new(stale.Id, stale.Version)]));
-        Assert.Equal("writing more", client.Rows[stale.Id].Text);
-        var done = await Change(new Entered("s", new(2, Entry.Partial, "writing more")));
-        client.Receive(done with { Seq = client.Seq + 1 });
-        client.Receive(new(client.Seq + 1, [stale], []));
-        Assert.DoesNotContain(stale.Id, client.Rows.Keys);
-        Assert.Single(client.Rows.Values, r => r.Evidence.Entry?.Kind == Entry.Partial);
+        var entries = before.Rows.Concat(change.Upsert).Where(r => r.Kind == "entry").ToArray();
+        Assert.Equal(["brief", "two", "three"], entries.Select(r => r.Text));
+        Assert.Equal(entries.Select(r => r.Id), change.Upsert.Single(r => r.Kind == "page").Children);
+        Assert.Equal(again.Rows.Where(r => r.Kind == "entry").Select(r => r.Version), entries.Select(r => r.Version));
+        Assert.Equal(again.Rows.Single(r => r.Id == "session/other").Version, change.Upsert.Single(r => r.Id == "session/other").Version);
     }
 
     [Fact]

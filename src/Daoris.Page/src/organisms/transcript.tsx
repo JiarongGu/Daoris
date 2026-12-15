@@ -36,7 +36,7 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
   );
 });
 
-export function Transcript({ entries, detail, more }: { entries: Row[]; detail?: Words; more: () => void }) {
+export function Transcript({ entries, detail, more }: { entries: Row[]; detail?: Words; more: () => Promise<boolean> }) {
   const { ref, content, onScroll, behind, toFoot, earlier } = useFollow();
   return (
     <Box className="transcript">

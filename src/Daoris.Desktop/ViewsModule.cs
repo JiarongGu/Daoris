@@ -88,6 +88,8 @@ sealed class ViewsModule
         lock (gate) Publish(status with { Restart = detail, Asks = [], Ready = false });
     }
 
+    internal void Send(WindowChange change) => events.Emit(Name, "CHANGE", Wire(change));
+
     Task Follow(HostWindow window)
     {
         long stream;
@@ -110,12 +112,12 @@ sealed class ViewsModule
                 if (!window.Closing.IsCancellationRequested) Publish(status with { Asks = cards });
         }
 
-        void Send(ChangeMsg change)
+        void Paint(ChangeMsg change)
         {
             if (!window.Closing.IsCancellationRequested)
-                events.Emit(Name, "CHANGE", Wire(new WindowChange(stream, change)));
+                Send(new(stream, change));
         }
 
-        return new WindowFeed(window, Ready, Replace, Send).ListenAsync();
+        return new WindowFeed(window, Ready, Replace, Paint).ListenAsync();
     }
 }

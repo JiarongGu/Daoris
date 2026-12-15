@@ -31,7 +31,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       </Box>}
       {refusal && <Box className="notice" role="status">
         <Text>{say(refusal.words)} {refusal.text}</Text>
-        <Button onClick={() => visit(place || "home")}>{ui("retry")}</Button>
+        <Button onClick={store.retry}>{ui("retry")}</Button>
       </Box>}
       <Box className="workspace">
         {shown && <Sessions sessions={sessions} place={place} visit={visit} />}

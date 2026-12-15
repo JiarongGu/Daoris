@@ -12,13 +12,16 @@ export function useFollow() {
   // The Earlier button can disappear with the next snapshot. Keep the first
   // previously visible row in place through the prepend, even without native
   // scroll anchoring. A paint that only updates the tail doesn't consume it.
-  const earlier = (open: () => void) => {
+  const earlier = async (open: () => Promise<boolean>) => {
     const first = grows?.querySelector<HTMLElement>("[data-row]");
-    if (first) {
-      atFoot.current = false;
-      anchor.current = { first, top: first.getBoundingClientRect().top };
+    if (!first) return open();
+    const saved = { first, top: first.getBoundingClientRect().top };
+    atFoot.current = false;
+    anchor.current = saved;
+    if (!await open() && anchor.current === saved) {
+      anchor.current = null;
+      onScroll();
     }
-    open();
   };
   useLayoutEffect(() => {
     const saved = anchor.current, el = area.current;
@@ -27,12 +30,13 @@ export function useFollow() {
     if (!saved.first.isConnected) return;
     el.scrollTop += saved.first.getBoundingClientRect().top - saved.top;
     if (document.activeElement === document.body) el.focus({ preventScroll: true });
-    atFoot.current = el.scrollHeight - el.scrollTop - el.clientHeight < 2;
-    setBehind(!atFoot.current);
+    onScroll();
   });
 
   const toFoot = useCallback(() => {
     anchor.current = null;
+    atFoot.current = true;
+    setBehind(false);
     const el = area.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, []);

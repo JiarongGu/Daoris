@@ -63,13 +63,13 @@ public sealed class RestartTests
         await rig.Ran(id, 1);
         driver.Current.Report(new Report.Partial(1, "unfinished"));
         var last = (await rig.Until(Rig.Written(Streamed, id)))[^1];
-        var client = new WindowRows((place, reply) => reply(views.Open(place)));
         var place = new OpenRequest($"session/{id}");
-        client.Open(place);
-        Assert.Equal("unfinished", Assert.Single(client.Rows.Values, r => r.Kind == "stream").Text);
+        var opened = views.Open(place);
+        var fragment = Assert.Single(opened.Rows, r => r.Kind == "stream");
+        Assert.Equal("unfinished", fragment.Text);
         var prepare = rig.Record().Single(Rig.Written(ConfigurationService.Prepared, id));
         var given = Rig.Body(prepare);
-        var evidence = Assert.Single(client.Rows.Values, r => r.Kind == "attempt").Evidence;
+        var evidence = Assert.Single(opened.Rows, r => r.Kind == "attempt").Evidence;
         Assert.Equal((given["profileHash"]!.ToString(), given["givenHash"]!.ToString()), (evidence.ProfileHash, evidence.GivenHash));
 
         await rig.DropRuntime();
@@ -80,24 +80,22 @@ public sealed class RestartTests
         var settled = (await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson)))[^1];
         var record = rig.Record().Where(m => m.Seq > last.Seq && m.Seq <= settled.Seq && SessionFact.Watched.Contains(m.Message.Kind)).ToArray();
         Assert.Equal(record.Select(m => m.Seq), changes.Select(c => c.Upsert.Single(r => r.Kind == "session").Evidence.Seq));
-        foreach (var change in changes)
-        {
-            Assert.Equal(client.Seq + 1, change.Seq);
-            client.Receive(change);
-        }
-        var rows = client.Rows.Values;
+        Assert.Equal(changes.Select((_, i) => opened.Seq + i + 1), changes.Select(c => c.Seq));
+        Assert.Equal(fragment.Id, Assert.Single(changes.SelectMany(c => c.Remove)).Id);
+        var rows = views.Open(place).Rows;
         Assert.DoesNotContain(rows, r => r.Kind == "stream");
         Assert.Equal("unfinished", Assert.Single(rows, r => r.Evidence.Entry?.Kind == Entry.Partial).Text);
         Assert.Single(rows, r => r.Evidence.Exit?.Cause == RunCause.Lost);
         Assert.Single(rows, r => r.Evidence.Entry?.Kind == Entry.Continue);
         Assert.Equal("continued", Assert.Single(rows, r => r.Kind == "session").Latest);
         // Home and a short tail still identify the agent after the run parks.
-        var header = JsonSerializer.SerializeToElement(client.Rows[place.Place], Messages.Json);
+        var header = JsonSerializer.SerializeToElement(rows.Single(r => r.Id == place.Place), Messages.Json);
         Assert.Equal("needsYou", header.GetProperty("section").GetString());
         Assert.Equal(Rig.Provider, header.GetProperty("evidence").GetProperty("resolved").GetProperty("provider").GetString());
 
         static string Image(IEnumerable<Row> rows) => JsonSerializer.Serialize(rows.OrderBy(r => r.Id));
-        Assert.Equal(Image(views.Open(place).Rows), Image(rows));
+        var updates = changes.SelectMany(c => c.Upsert).GroupBy(r => r.Id).Select(g => g.Last()).ToDictionary(r => r.Id);
+        Assert.Equal(Image(rows.Where(r => updates.ContainsKey(r.Id))), Image(updates.Values));
 
         // A new kernel assigns the watch a different replay boundary. Only the layout rows
         // are measured there. Compare the evidence, versions and order from the record.
@@ -112,7 +110,7 @@ public sealed class RestartTests
             },
         });
         Assert.Equal(rows.Single(r => r.Kind == "session").Evidence.Seq, snapshot.Rows.Single(r => r.Kind == "session").Evidence.Seq);
-        Assert.Equal(client.Rows[$"place/{place.Place}"].Children, snapshot.Rows.Single(r => r.Kind == "page").Children);
+        Assert.Equal(rows.Single(r => r.Kind == "page").Children, snapshot.Rows.Single(r => r.Kind == "page").Children);
         Assert.Equal(Image(rows.Where(r => r.Evidence.Seq != 0)), Image(snapshot.Rows.Where(r => r.Evidence.Seq != 0)));
     }
 }

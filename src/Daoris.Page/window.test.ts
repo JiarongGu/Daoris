@@ -48,6 +48,74 @@ test("restart freezes the last complete place and drops late replies before acce
   assert.equal(store.read().rows.get(id)?.latest, "new");
 });
 
+for (const failure of ["refused", "timeout"]) {
+  test(failure + " replacement waits for its own snapshot and retries the requested place and tail", async () => {
+    const calls: OpenRequest[] = [];
+    const next = { ...status, revision: 2, stream: 2 };
+    const store = new Store(async request => {
+      calls.push(request);
+      if (calls.length === 1) return { status, snapshot: { place: id, seq: 10, rows: [session] } };
+      if (calls.length === 2) {
+        if (failure === "timeout") throw Error(failure);
+        return { status: next, refusal: { words: { key: "views.replaying" } } };
+      }
+      return { status: next, snapshot: { place: id, seq: 1, rows: [] } };
+    }, f => f(), context);
+    await store.open({ place: id, tail: 80 });
+    store.status(next);
+    await Promise.resolve();
+    assert.ok(store.read().refusal);
+    store.receive({ stream: 2, change: { seq: 11, remove: [{ id, version: 10 }], upsert: [] } });
+    assert.equal(store.read().rows.get(id), session);
+    const retry = store.retry();
+    store.receive({ stream: 2, change: { seq: 2, upsert: [list], remove: [] } });
+    await retry;
+    assert.deepEqual([...store.read().rows.values()], [list]);
+    assert.deepEqual(calls[2], calls[0]);
+    assert.equal(calls.length, 3);
+  });
+}
+
+test("retry preserves a failed navigation even while another place is visible", async () => {
+  const calls: OpenRequest[] = [];
+  const store = new Store(async request => {
+    if (calls.push(request) === 2) throw Error("timeout");
+    return { status, snapshot: { place: request.place, seq: calls.length, rows: [] } };
+  }, f => f(), context);
+  await store.open({ place: "home" });
+  await store.open({ place: id, tail: 123 });
+  assert.equal(store.read().place, "home");
+  await store.retry();
+  assert.deepEqual(calls[2], calls[1]);
+});
+
+test("early changes survive a gap reopen in sequence and old versions cannot remove or revive rows", async () => {
+  const calls: OpenRequest[] = [];
+  const store = new Store(async request => {
+    calls.push(request);
+    return { status, snapshot: { place: id, seq: calls.length === 1 ? 1 : 6, rows: [session] } };
+  }, f => f(), context);
+  const send = (seq: number, version: number, gone = 0) => store.receive({ stream: 1, change: {
+    seq, upsert: [{ ...session, version }], remove: gone ? [{ id, version: gone }] : [],
+  } });
+  const opening = store.open({ place: id, tail: 2 });
+  send(3, 5);
+  send(2, 4);
+  await opening;
+  send(4, 3, 4);
+  assert.equal(store.read().rows.get(id)?.version, 5);
+  send(6, 6);
+  assert.deepEqual(calls[1], calls[0]);
+  send(8, 7);
+  send(7, 6, 8);
+  await Promise.resolve();
+  send(8, 10);
+  assert.equal(store.read().rows.has(id), false);
+  send(9, 9);
+  assert.equal(store.read().rows.get(id)?.version, 9);
+  assert.equal(calls.length, 2);
+});
+
 async function render(store: Store, language: string) {
   const { Window } = await vite.ssrLoadModule("/src/places/window.tsx");
   const { setLanguage } = await vite.ssrLoadModule("/src/core/translate.ts");

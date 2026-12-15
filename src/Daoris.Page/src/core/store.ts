@@ -16,10 +16,10 @@ export class Store {
   private listeners = new Set<() => void>();
   private request: OpenRequest = { place: "home" };
   private generation = 0;
-  private opening = false;
-  private early: WindowChange[] = [];
+  private early?: WindowChange[];
   private removed = new Map<string, number>();
-  private seq = 0;
+  private installed?: { stream: number; seq: number };
+  private tail?: number;
   private pending = false;
   private ask: (request: OpenRequest) => Promise<OpenReply>;
   private schedule: (paint: () => void) => void;
@@ -54,47 +54,57 @@ export class Store {
     this.show({ status: next });
     if (!prior || next.stream !== prior.stream || prior.ready !== next.ready) {
       this.generation++;
-      this.early = [];
-      this.opening = false;
-      if (next.ready) void this.open(this.request);
+      this.installed = undefined;
+      this.early = undefined;
+      if (next.ready) void this.retry();
     }
   }
 
-  more = () => this.open({ ...this.request, tail: (this.request.tail ?? 50) + 50 });
+  retry = () => this.open(this.request);
+  more = () => this.open({ place: this.screen.place, tail: (this.tail ?? 50) + 50 });
 
   async open(request: OpenRequest) {
     this.request = request;
     const mine = ++this.generation;
-    this.opening = true;
+    // The server may have accepted an OPEN even when its reply is lost. The
+    // frozen picture is safe to read, but cannot be the base of another delta.
+    this.installed = undefined;
+    const early: WindowChange[] = [];
+    this.early = early;
     try {
       const { status, snapshot, refusal } = await this.ask(request);
-      if (mine !== this.generation) return;
-      this.opening = false;
+      if (mine !== this.generation) return false;
+      this.early = undefined;
       const current = this.screen.status;
       const latest = current && current.revision > status.revision ? current : status;
-      if (!snapshot) {
-        this.show({ status: latest, refusal });
-        return;
+      if (!snapshot || status.stream !== latest.stream || !latest.ready) {
+        this.show({ status: latest, refusal: refusal ?? unavailable });
+        return false;
       }
-      this.seq = snapshot.seq;
+      this.installed = { stream: status.stream, seq: snapshot.seq };
+      this.tail = request.tail;
       this.removed.clear();
       const rows = new Map(snapshot.rows.map(r => [r.id, r]));
       this.show({ place: snapshot.place, rows, status: latest, refusal: undefined });
-      for (const event of this.early.splice(0).sort((a, b) => a.change.seq - b.change.seq))
+      for (const event of early.sort((a, b) => a.change.seq - b.change.seq))
         this.receive(event);
+      return true;
     } catch {
-      if (mine !== this.generation) return;
-      this.opening = false;
+      if (mine !== this.generation) return false;
+      this.early = undefined;
+      this.installed = undefined;
       this.show({ refusal: unavailable });
+      return false;
     }
   }
 
   receive(event: WindowChange) {
     const { stream, change } = event;
-    if (this.opening) { this.early.push(event); return; }
-    if (!this.screen.status?.ready || stream !== this.screen.status.stream || change.seq <= this.seq) return;
-    if (change.seq !== this.seq + 1) { void this.open(this.request); return; }
-    this.seq = change.seq;
+    if (this.early) { this.early.push(event); return; }
+    const base = this.installed;
+    if (!base || stream !== base.stream || change.seq <= base.seq) return;
+    if (change.seq !== base.seq + 1) { void this.retry(); return; }
+    base.seq = change.seq;
     const rows = new Map(this.screen.rows);
     const version = (id: string) => rows.get(id)?.version ?? this.removed.get(id) ?? -1;
     for (const row of change.upsert) {

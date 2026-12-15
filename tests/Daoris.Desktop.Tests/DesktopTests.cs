@@ -43,6 +43,7 @@ public sealed class DesktopTests : IDisposable
         var writer = kernel.Attach(kernel.Members[2]);
         SessionFact[] facts = [
             new SessionFact.Requested("7", "builder", new(), "/garden", "Plant bulbs", null),
+            new SessionFact.Entered("7", new(1, Entry.Brief, "Plant bulbs")),
             new SessionFact.RunOpened("7", 1, new("orchard"), null, Opening.Cold, Seeding.Native, [], 100, 0),
             new SessionFact.RunClosed("7", 1, "done", RunCause.Runtime),
             new SessionFact.Became("7", SessionState.Done),
@@ -51,16 +52,22 @@ public sealed class DesktopTests : IDisposable
     }
 
     [Fact]
-    public async Task The_Shenora_reply_with_nested_enums_typechecks_as_the_generated_OpenReply()
+    public async Task Both_Shenora_replies_and_both_events_typecheck_against_the_generated_contract()
     {
         await Seed();
         var dispatcher = new MessageDispatcher();
         var events = new EventBus();
         var module = new ViewsModule(dispatcher, events);
-        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ready = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var change = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var updates = events.Subscribe("VIEWS", "CHANGE", e =>
+        {
+            change.TrySetResult(Assert.IsType<JsonElement>(e.Payload));
+            return Task.CompletedTask;
+        });
         using var listener = events.Subscribe("VIEWS", "STATUS", e =>
         {
-            if (e.Payload is JsonElement data && data.GetProperty("ready").GetBoolean()) ready.TrySetResult();
+            if (e.Payload is JsonElement data && data.GetProperty("ready").GetBoolean()) ready.TrySetResult(data);
             return Task.CompletedTask;
         });
         using var ipc = new IpcHostBridge(new() { Dispatcher = dispatcher });
@@ -75,9 +82,22 @@ public sealed class DesktopTests : IDisposable
             var run = data.GetProperty("snapshot").GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("kind").GetString() == "run");
             Assert.Equal("runtime", run.GetProperty("evidence").GetProperty("exit").GetProperty("cause").GetString());
             Assert.False(run.TryGetProperty("wait", out _));
+            var status = await ready.Task.WaitAsync(bound.Token);
+            var snapshot = data.Deserialize<OpenReply>(Messages.Json)!.Snapshot!;
+            module.Send(new(status.GetProperty("stream").GetInt64(), new(snapshot.Seq + 1, snapshot.Rows, [new("old", 3)])));
+            var update = await change.Task.WaitAsync(bound.Token);
+            const string expand = """{"module":"VIEWS","type":"CONTEXT","id":"second","payload":{"session":"7"}}""";
+            var context = JsonSerializer.Deserialize<JsonElement>((await ipc.HandleIncomingAsync(expand).WaitAsync(bound.Token))!).GetProperty("data");
+            Assert.False(context.TryGetProperty("refusal", out _));
+            Assert.NotEmpty(context.GetProperty("waiting").EnumerateArray());
             var file = Path.Combine(home.Folder, "wire.ts");
-            await File.WriteAllTextAsync(file, "import type { OpenReply } from '../../src/Daoris.Page/src/gen/views';\n" +
-                $"const wire: OpenReply = {data.GetRawText()};\n", bound.Token);
+            await File.WriteAllTextAsync(file, $$"""
+                import type { OpenReply, WindowStatus, WindowChange, ContextReply } from '../../src/Daoris.Page/src/gen/views';
+                const open: OpenReply = {{data.GetRawText()}};
+                const status: WindowStatus = {{status.GetRawText()}};
+                const change: WindowChange = {{update.GetRawText()}};
+                const context: ContextReply = {{context.GetRawText()}};
+                """, bound.Token);
             using var check = Start("node", Path.Combine(Root(), "src/Daoris.Page/node_modules/typescript/bin/tsc"),
                 "--strict", "--noEmit", "--skipLibCheck", "--target", "es2022", file);
             await Passed(check);

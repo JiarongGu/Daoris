@@ -123,16 +123,18 @@ snapshot. No difference consumes no sequence. The next read can signal during de
 Watch positions are sparse. They version rows, including a row returning after removal from
 the tail. The kernel sequence in the evidence identifies the original message. Opens and
 changes have their own consecutive sequence. The receiving end,
-[`WindowRows`](../../src/Daoris.Views/WindowRows.cs), buffers changes during every open
+[the page store](../../src/Daoris.Page/src/core/store.ts), buffers changes during every open
 and applies them in sequence after the reply. It ignores superseded replies and old versions,
-including a removed row's version. A gap reopens the same place and tail.
+including a removed row's version. A gap or retry reopens the same place and tail.
+After a refusal or timeout the last picture stays frozen until a snapshot succeeds.
 Replacing the service starts its sequence at zero. The host calls `opened` with a fresh
 [`HostWindow`](../../src/Daoris.Host/HostWindow.cs). Listen to `Asks` immediately and await
 `Initial` for the first complete snapshot of the last place and tail. End the old listener on
 `Closing` and start a fresh receiver with that snapshot. Neither the old sequence nor buffered replies carry over.
 
 The [stream tests](../../tests/Daoris.Views.Tests/StreamTests.cs) commit during replay,
-deliver a burst between paints and drop a change. The [restart test](../../tests/Daoris.Views.Tests/RestartTests.cs)
+and deliver a burst between paints. The [page tests](../../src/Daoris.Page/window.test.ts)
+drop and reorder changes. The [restart test](../../tests/Daoris.Views.Tests/RestartTests.cs)
 keeps the window open while the scripted runtime restarts. It compares the changes with
 the record in order, then the rows with a fresh replay at `CaughtUp`, before the new
 runtime can write recovery facts. Both use the kernel, in-memory SQLite and the fake clock.
@@ -267,10 +269,11 @@ the same generated types. Run `npm run dev` in `src/Daoris.Page` and open
    Its Windows factory takes the drivers, policy, leases and retry span from the desktop.
    The generator supplies the [page contract](#the-page-contract).
 5. The read-only desktop shows Home, the grouped list and a live transcript. The
-   [desktop tests](../../tests/Daoris.Desktop.Tests/DesktopTests.cs) check a Shenora reply
+   [desktop tests](../../tests/Daoris.Desktop.Tests/DesktopTests.cs) check both Shenora replies and both events
    against the generated TypeScript, render a seeded record with fake programs, restore
    the minimized reader from a second process on the same home and check the lock is free
-   after quit. The [page tests](../../src/Daoris.Page/window.test.ts) render both languages.
+   after quit. The page tests render both languages and [exercise Earlier](../../src/Daoris.Page/capture.test.ts)
+   in headless Edge, including a refusal, timeout and retry.
 6. Composer, session controls, permission receipts and limit card. Exercise reset races with
    the scripted runtime and fake clock.
 7. Register Codex. On an already signed-in home, pick a folder, ask, see actual model evidence,
