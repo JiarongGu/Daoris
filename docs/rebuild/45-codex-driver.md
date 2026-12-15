@@ -239,7 +239,7 @@ driver only when Codex becomes its second user.
    recalls a thread with its original doors and replays usage. The session tests stop and
    restart, then check the suffix on a warm turn and the full window after a changed door
    offer or missing rollout. EOF during resume also requires exit confirmation.
-   [Claude's limit test](../../tests/Daoris.Driver.Claude.Tests/SessionTests.cs) replays
+   [The cross-driver limit test](../../tests/Daoris.Driver.Cross.Tests/LimitTests.cs) replays
    a recorded rejection, moves to Codex through `cast.next` and carries Codex's progress
    back to Claude. The runtime restarts while both accounts are spent. One replacement
    timer makes one return move, and each launch uses its own home. This proves the move

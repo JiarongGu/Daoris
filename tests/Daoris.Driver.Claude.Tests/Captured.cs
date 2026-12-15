@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Daoris.Driver.Claude.Tests;
 
@@ -24,4 +25,15 @@ static partial class Recordings
     public static readonly Line Synthetic = CapturedLine(15);
     public static readonly Line ApiError = CapturedLine(16);
     public static readonly Line LimitExit = CapturedLine(18);
+    public static readonly Line[] Handshake = [Initialize, .. McpInitialize, Ready];
+    public static readonly DateTimeOffset ClaudeReset = DateTimeOffset.FromUnixTimeSeconds(1797660000);
+
+    public static Replay LimitedClaude()
+    {
+        var input = JsonNode.Parse(FirstInput.GetRawText())!;
+        input["message"]!["content"] = "[instructions]\n\n\ngo";
+        var lines = FirstLimit.Lines.ToArray();
+        lines[4] = lines[4] with { Wire = input.ToJsonString() };
+        return new Replay(FirstLimit with { Lines = lines });
+    }
 }

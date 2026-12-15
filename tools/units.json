@@ -18,7 +18,8 @@
     "configuration",
     "runtime",
     "driver-claude",
-    "driver-codex"
+    "driver-codex",
+    "driver-cross"
   ],
   "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census).",
   "units": [
@@ -148,8 +149,7 @@
       "id": "driver-claude",
       "references": [
         "runtime",
-        "hal-service",
-        "driver-codex"
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Driver.Claude/"
@@ -179,6 +179,23 @@
         "production": 944,
         "tests": 1620,
         "ratio": 1.72
+      }
+    },
+    {
+      "id": "driver-cross",
+      "references": [
+        "runtime",
+        "hal-service",
+        "driver-claude",
+        "driver-codex"
+      ],
+      "paths": [],
+      "tests": [
+        "tests/Daoris.Driver.Cross.Tests/"
+      ],
+      "ceiling": {
+        "production": 0,
+        "tests": 87
       }
     },
     {
