@@ -80,6 +80,20 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task A_helper_stopping_at_its_limit_returns_failure_after_closing_the_run()
+    {
+        var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "onLimit": ["stop"],""");
+        await using var rig = await Rig.Open(settings, null, parent, child);
+        var (id, helper) = await StartHelper(rig);
+        await rig.Ran(helper, 1);
+        child.Current.End("limited");
+        var close = await WaitFixture.Decision(rig, helper, Closed);
+        Assert.True(rig.Record().Single(Rig.Written(RunClosed, helper)).Seq < close.Seq);
+        await rig.Ran(id, 2);
+        Assert.Equal($"Helper {helper}\nlimited", parent.Turns.Last().Input.Text);
+    }
+
+    [Fact]
     public async Task A_helper_moves_without_changing_its_parents_account()
     {
         var settings = JsonNode.Parse(Settings)!;

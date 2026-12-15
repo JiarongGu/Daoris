@@ -9,21 +9,37 @@ namespace Daoris.Runtime.Tests;
 public sealed class VerbTests
 {
     [Theory]
-    [InlineData(TurnEnded)]
-    [InlineData(RunClosed)]
-    public async Task A_life_unable_to_record_a_turn_or_run_end_releases_the_attempt_and_place(string kind)
+    [InlineData(TurnEnded, false)]
+    [InlineData(RunClosed, false)]
+    [InlineData(RunClosed, true)]
+    public async Task A_life_unable_to_record_a_turn_or_run_end_releases_the_attempt_and_place(string kind, bool transientFirst)
     {
         var hold = new TaskCompletionSource();
         var driver = new Scripted(Rig.Provider, hold.Task);
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = kind }, Rig.Machine(), new Policy(1, Rig.Ending), [driver]);
+        var policy = new Policy(1, Rig.Ending);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = kind }, Rig.Machine(), policy, [driver]);
         var (id, _) = await rig.Start("first");
         await rig.Until(Rig.Written(TurnRan, id));
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
 
+        if (transientFirst) rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(Rig.Written(RunClosed, id))) return;
+            rig.Store.Writing = null;
+            throw new IOException("busy");
+        };
         if (kind == RunClosed) hold.SetResult();
         else Assert.Equal(Refused, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
-        await rig.Until(Rig.Written(TurnStarted, next));
+        var admitted = rig.Until(Rig.Written(TurnStarted, next));
+        if (transientFirst)
+        {
+            var retry = rig.Clock.UntilWaiting(rig.Clock.Now + policy.Backoff, Patience.Token);
+            Assert.Same(retry, await Task.WhenAny(retry, admitted).WaitAsync(Patience.Token));
+            rig.Clock.Now += policy.Backoff;
+        }
+        await admitted;
+        if (transientFirst) Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
         var consumer = Rig.Body(rig.Record().Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
         await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
         Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
@@ -255,7 +271,11 @@ public sealed class VerbTests
         var (id, interrupt) = await Holding(rig, Interrupt);
 
         if (refused) deaf.Current.Report(new Report.RunEnded("cannot interrupt", 1));
-        else await rig.Advance(Rig.Ending);
+        else
+        {
+            foreach (var part in Scripted.Parts) deaf.Current.Report(new Report.Partial(1, part));
+            await rig.Advance(Rig.Ending);
+        }
 
         var answer = await interrupt;
         Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
@@ -273,6 +293,7 @@ public sealed class VerbTests
         await rig.Until(m => Rig.Written(TurnRan, id)(m) && m.Seq > answer.Reply.Seq);
         Assert.Equal(2, deaf.Starts.Count);
         Assert.Equal("go on", deaf.Turns.Last().Input.Text);
+        if (!refused) Assert.Equal(Scripted.Said, Assert.Single(deaf.Starts.Last().Window, e => e.Kind == Entry.Partial).Text);
     }
 
     [Theory]

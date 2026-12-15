@@ -93,19 +93,30 @@ public sealed class LimitTests
         Assert.Contains("read only", Rig.Body(Assert.Single(record, Rig.Written(Closed, id).Invoke))["failed"]!.ToString());
     }
 
-    [Fact]
-    public async Task A_move_only_exempts_the_departing_run_from_the_retry_limit()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task A_move_only_exempts_the_departing_run_from_the_retry_limit(int retries)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>
         {
             if (start.Run == 2) sink.Report(new Report.RunEnded("died opening"));
         });
-        await using var rig = await Rig.Open(Accounts, new Policy(1, Rig.Ending, Retries: 0), driver);
+        var policy = new Policy(1, Rig.Ending, Retries: retries);
+        await using var rig = await Rig.Open(Accounts, policy, driver);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         Limit(driver, null);
         var record = await rig.Until(m => Rig.Written(RunClosed, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == 2);
         Assert.Equal(["runtime", "death"], record.Where(Rig.Written(RunClosed, id)).Select(m => Rig.Body(m)["cause"]!.ToString()));
+        if (retries > 0)
+        {
+            Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
+            await rig.Advance(policy.Backoff);
+            await rig.Ran(id, 2);
+            Assert.Equal(("spare", Entry.Continue), (driver.Starts.Last().Cast.Account, driver.Turns.Last().Input.Kind));
+            driver.Current.Report(new Report.RunEnded("fell again"));
+        }
         await rig.Until(Rig.Became(id, SessionState.Failed));
     }
 
