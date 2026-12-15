@@ -1,5 +1,5 @@
 import type { Permission, Row } from "../gen/views.ts";
-import { ui } from "../core/translate.ts";
+import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
@@ -15,35 +15,33 @@ function Ask({ card }: { card: Permission }) {
           [ui("record"), card.seq], [ui("doors"), card.doors.join(", ")],
           [ui("deadline"), card.deadline && <Time iso={card.deadline} />],
         ]} />
-        <Paragraph tone="soft">{[ui("once"), ui("refuse"), ...card.scopes.map(scope => ui("always", { scope }))].join(" · ")}</Paragraph>
+        <Paragraph tone="soft">{card.choices.map(say).join(" · ")}</Paragraph>
       </Fold>
       <Text tone="small">{card.doors.join(" · ")}{card.deadline && <> · <Time iso={card.deadline} /></>}</Text>
     </Box>
   );
 }
 
-export function Home({ latest, asks, visit }: { latest?: Row; asks: Permission[]; visit: (id: string) => void }) {
-  const role = latest?.evidence.request?.role;
-  const resolved = latest?.evidence.resolved ?? latest?.evidence.opening?.cast;
-  const missing = !latest?.folder ? "missingFolder" : !role ? "missingRole" : !resolved?.provider ? "missingCast" : null;
+export function Home({ page, latest, asks, visit }: { page?: Row; latest?: Row; asks: Permission[]; visit: (id: string) => void }) {
   return (
     <Box className="home scroll">
       <Box className="column">
         <Heading level={1}>{ui("views.home")}</Heading>
         <Box as="section">
           <Heading>{ui("asks")} <Text tone="faint">{asks.length}</Text></Heading>
-          {asks.length ? asks.map(card => <Ask key={card.version} card={card} />) : <Paragraph tone="soft">{ui("clear")}</Paragraph>}
+          {asks.map(card => <Ask key={card.version} card={card} />)}
         </Box>
-        <Box as="section">
+        {page && <Box as="section">
           <Heading>{ui("latest")}</Heading>
-          {latest ? <>
+          {latest && <>
             <Button variant="ghost" className="latest" onClick={() => visit(latest.id)}>
               <Text tone="title">{latest.text || ui("views.session")}</Text><Icon name="chevron" />
             </Button>
-            <Facts items={[[ui("folder"), latest.folder], [ui("role"), role], [ui("resolved"), cast(resolved)]]} />
-          </> : <Paragraph tone="soft">{ui("empty")}</Paragraph>}
-          {missing && <Paragraph tone="faint">{ui(missing)}</Paragraph>}
-        </Box>
+            <Facts items={[[ui("folder"), latest.folder], [ui("role"), latest.evidence.request?.role],
+              [ui("resolved"), cast(latest.evidence.resolved)]]} />
+          </>}
+          {page.detail && <Paragraph tone="soft">{say(page.detail)}</Paragraph>}
+        </Box>}
       </Box>
     </Box>
   );

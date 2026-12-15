@@ -112,19 +112,23 @@ public sealed class ViewService
 
     List<Row> Compose(OpenRequest request)
     {
-        Row Group(string id, string kind, IReadOnlyList<string> children, Words? title = null)
+        Row Group(string id, string kind, IReadOnlyList<string> children, Words? title = null, Words? detail = null)
         {
             var prior = sent.GetValueOrDefault(id);
             if (prior is not null && prior.Children.SequenceEqual(children) &&
                 prior.Words.Args?.GetValueOrDefault("number") == title?.Args?.GetValueOrDefault("number")) return prior;
-            return new(id, kind, position, title ?? new($"views.{kind}"), prior?.Since ?? at, at, new(0)) { Children = children };
+            return new(id, kind, position, title ?? new($"views.{kind}"), prior?.Since ?? at, at, new(0)) { Children = children, Detail = detail };
         }
 
         var page = $"place/{request.Place}";
         var sessions = histories.Values.Select(h => h.Header).OrderByDescending(s => s.Version).ToList();
         List<Row> rows = [Group("place/shell", "shell", ["sessions", page]), Group("sessions", "list", [.. sessions.Select(s => s.Id)]), .. sessions];
         var children = new List<string>();
-        if (request.Place != "home")
+        if (request.Place == "home")
+        {
+            if (sessions.Count > 0) children.Add(sessions[0].Id);
+        }
+        else
         {
             const string prefix = "session/";
             if (!request.Place.StartsWith(prefix, StringComparison.Ordinal) || !histories.TryGetValue(request.Place[prefix.Length..], out var history))
@@ -142,7 +146,9 @@ public sealed class ViewService
                 rows.Add(row);
             }
         }
-        rows.Add(Group(page, "page", children, new(request.Place == "home" ? "views.home" : "views.session")));
+        var home = request.Place == "home";
+        rows.Add(Group(page, "page", children, new(home ? "views.home" : "views.session"),
+            children.Count == 0 ? new(home ? "empty" : "emptyTranscript") : null));
         return rows;
     }
 }

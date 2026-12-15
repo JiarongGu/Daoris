@@ -38,9 +38,8 @@ export function say(words: Words): string {
   return ui(words.key as Key, words.args);
 }
 
-// Provider-specific reasons are recorded text.
-export function status(value: string): string {
-  return catalogue[`status.${value}` as Key] ?? value;
+export function label(words?: Words, text?: string) {
+  return words ? say(words) : text;
 }
 
 /// A time for a list: the clock when it is today, else the day, as the language writes them. Reading the clock to format is the core's; a wait is never judged by it.

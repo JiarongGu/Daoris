@@ -51,15 +51,19 @@ public sealed class HostWindow
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
 
-    // The choice labels belong to the page. Only the recorded act and the offered
-    // scope names cross the bridge, never a take, a handle or a caller-supplied verb.
-    sealed record Choices(string Kind, string Subject, string[] Doors, Dictionary<string, string> Always);
+    sealed record Choices(string Kind, string Subject, string[] Doors, string? Once, string? Refuse, Dictionary<string, string>? Always);
 
     public static Permission Describe(WindowAsk card)
     {
         var message = card.Message.Message;
         var asked = JsonSerializer.Deserialize<Choices>(message.Body, Messages.Json)!;
-        return new(card.Message.Seq, card.Version, asked.Kind, asked.Subject, asked.Doors, [.. asked.Always.Keys], message.Deadline);
+        List<Words> choices = [];
+        if (asked.Once is not null) choices.Add(new("once"));
+        if (asked.Refuse is not null) choices.Add(new("refuse"));
+        if (asked.Always is not null)
+            foreach (var scope in asked.Always.Keys)
+                choices.Add(new("always", new Dictionary<string, string> { ["scope"] = scope }));
+        return new(card.Message.Seq, card.Version, asked.Kind, asked.Subject, asked.Doors, choices, message.Deadline);
     }
 
     /// <summary>Read the runtime's current model window only on disclosure. A trim

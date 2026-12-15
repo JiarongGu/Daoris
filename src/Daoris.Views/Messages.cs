@@ -12,7 +12,7 @@ public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows
 // A live take has no watch position. Its lifetime and version are independent of the
 // transcript. A status replaces all cards, including on reconnect after page load.
 public sealed record Permission(long Seq, long Version, string Kind, string Subject, IReadOnlyList<string> Doors,
-    IReadOnlyList<string> Scopes, DateTimeOffset? Deadline);
+    IReadOnlyList<Words> Choices, DateTimeOffset? Deadline);
 
 public sealed record WindowStatus(long Stream, long Revision, bool Ready, IReadOnlyList<Permission> Asks, string? Restart);
 public sealed record OpenReply(WindowStatus Status, SnapshotMsg? Snapshot, Refusal? Refusal);
@@ -21,7 +21,10 @@ public sealed record WindowChange(long Stream, ChangeMsg Change);
 /// <summary>The visible part of session.context. The transcript and the model window
 /// can contain different entries after a trim.</summary>
 public sealed record ContextRequest(string Session);
-public sealed record ContextEntry(int N, string Source, string Text, long Size, int? Reference);
+public sealed record ContextEntry(int N, string Source, string Text, long Size, int? Reference)
+{
+    public Words Words => new($"views.entry.{Source}");
+}
 public sealed record ContextReply(IReadOnlyList<ContextEntry> Entries, IReadOnlyList<ContextEntry> Waiting,
     long Fill, int? Limit, Refusal? Refusal = null);
 

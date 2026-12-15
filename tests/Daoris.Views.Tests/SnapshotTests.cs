@@ -11,6 +11,41 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void Home_names_the_latest_session_only_after_replay_and_supplies_its_own_empty_words()
+    {
+        var views = new ViewService(_ => null);
+        views.Watch.CaughtUp(0);
+        var empty = views.Open(new("home")).Rows.Single(r => r.Kind == "page");
+        Assert.Equal("empty", empty.Detail?.Key);
+        var start = new Requested("s", "builder", new(), "work", "build", null);
+        views.Watch.Row(new(new(1, null, default, start.ToMessage()), 1, 0, 0, null, false, default, false));
+        var home = views.Paint()!.Upsert.Single(r => r.Kind == "page");
+        Assert.Null(home.Detail);
+        Assert.Equal(["session/s"], home.Children);
+    }
+
+    [Fact]
+    public void Only_protocol_reasons_get_catalogue_words()
+    {
+        var views = new ViewService(_ => null);
+        views.Watch.CaughtUp(0);
+        SessionFact[] facts = [
+            new Requested("s", "builder", new(), "work", "build", null),
+            new Entered("s", new(1, Entry.Brief, "build")),
+            new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0),
+            new TurnStarted("s", 1, 1, 1), new TurnEnded("s", 1, 1, null, "yielded"),
+            new RunClosed("s", 1, "stop", RunCause.Death),
+        ];
+        foreach (var (n, fact) in facts.Index())
+            views.Watch.Row(new(new(n + 1, null, default, fact.ToMessage()), n + 1, 0, 0, null, false, default, false));
+        var rows = views.Open(new("session/s")).Rows;
+        Assert.Equal("status.yielded", rows.Single(r => r.Kind == "turn").State?.Key);
+        var run = rows.Single(r => r.Kind == "run").Evidence;
+        Assert.Equal("status.death", run.Cause?.Key);
+        Assert.Null(run.ExitReason);
+    }
+
+    [Fact]
     public void The_session_row_offers_exactly_the_verbs_the_machine_accepts_after_each_fact()
     {
         var views = new ViewService(_ => null);
@@ -98,7 +133,7 @@ public sealed class SnapshotTests
         Assert.Equal(("input", "kept"), (Only("act").Evidence.Intent!.Input, Only("act").Evidence.Entry!.Kept));
         Assert.Empty(Only("act").Acts);
         Assert.Equal("next", rows.Single(r => r.Id == "session/a").Latest);
-        Assert.Equal("queued", rows.Single(r => r.Text == "next").State);
+        Assert.Equal("status.queued", rows.Single(r => r.Text == "next").State?.Key);
         Assert.DoesNotContain(rows, r => r.Evidence.Entry?.N == 5);
         Assert.Contains(rows, r => r.Text == "thinking");
         Assert.Contains(rows, r => r.Evidence.Trim?.Step == "thoughts");
@@ -107,7 +142,9 @@ public sealed class SnapshotTests
         Assert.Single(shortPage.Rows, r => r.Kind == "earlier");
         Assert.Equal(Only("page").Children, views.Open(new("session/a", rows.Count)).Rows.Single(r => r.Kind == "page").Children);
         Assert.DoesNotContain(views.Open(new("home")).Rows, r => r.Kind == "entry");
-        var keys = rows.Select(r => r.Words.Key).Concat(Enum.GetNames<SessionState>().Select(s => $"views.state.{s}"));
+        Type[] statuses = [typeof(Opening), typeof(RunCause), typeof(InterruptSource), typeof(ActClass), typeof(Catch), typeof(ActEnd), typeof(LimitStep)];
+        var keys = rows.Select(r => r.Words.Key).Concat(Enum.GetNames<SessionState>().Select(s => $"views.state.{s}"))
+            .Concat(statuses.SelectMany(Enum.GetNames).Select(s => $"status.{JsonNamingPolicy.CamelCase.ConvertName(s)}"));
         foreach (var language in new[] { "en", "zh-Hans" })
         {
             var file = Path.Combine(AppContext.BaseDirectory, "locales", $"{language}.json");

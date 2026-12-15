@@ -20,7 +20,7 @@ const session = row(id, "session", {
 });
 const list = row("sessions", "list", { children: [id] });
 const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
-  { seq: 8, version: 9, kind: "pick", subject: "7", doors: ["basket"], scopes: ["garden"], deadline: at },
+  { seq: 8, version: 9, kind: "pick", subject: "7", doors: ["basket"], choices: [{ key: "refuse" }], deadline: at },
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
 
@@ -62,14 +62,42 @@ test("the browser frame callback receives no store as its window", async () => {
   assert.equal(store.read().refusal, undefined);
 });
 
+test("live cards do not declare an empty history or missing settings during replay", async () => {
+  const store = new Store(async () => ({ status }), f => f(), context);
+  store.status({ ...status, ready: false });
+  const opening = await render(store, "en");
+  assert.match(opening, /basket/);
+  assert.doesNotMatch(opening, /No sessions|No folder|No role|resolved provider|Latest session|No outstanding/);
+});
+
+test("both session headings print the detail even when evidence retains the old wake", async () => {
+  const moving = { ...session, detail: { key: "views.state.Starting" },
+    evidence: { ...session.evidence, waiting: { session: "7", next: at, probe: true, reason: "limit", attempt: 1 } } };
+  const rows = [list, moving, row(page, "page")];
+  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
+  await store.open({ place: id });
+  assert.equal((await render(store, "en")).match(/Starting/g)?.length, 2);
+});
+
+test("authored exit and turn reasons survive a collision with unrelated catalogue keys", async () => {
+  const run = row("r", "run", { evidence: { seq: 1, cause: { key: "status.death" },
+    exit: { session: "7", run: 1, cause: "death", reason: "stop" } } });
+  const turn = row("t", "turn", { evidence: { seq: 2, turn: { session: "7", run: 1, turn: 1, input: 1 },
+    end: { session: "7", run: 1, turn: 1, reason: "failed" } } });
+  const rows = [list, session, row(page, "page", { children: ["r", "t"] }), run, turn];
+  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
+  await store.open({ place: id });
+  assert.match(await render(store, "zh-Hans"), /意外退出 · stop.*failed/s);
+});
+
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
   test(lang + " a limit wait never asks the reader for a reply, and receipts and summary tiers are readable", async () => {
-    const limited = { ...session, detail: { key: "views.state.WaitingOnPerson" }, wait: { key: "views.reset" },
+    const limited = { ...session, detail: { key: "views.reset" },
       evidence: { ...session.evidence, waiting: { session: "7", next: at, probe: false, reason: "limit", attempt: 1 } } };
     const input = { n: 9, text: "Later", kind: "answer", pinned: false };
     const receipt = row("a", "entry", { words: { key: "views.entry.answer" }, evidence: { seq: 9,
-      entry: input, answer: { session: "7", question: 3, end: "kernel.timed_out", input } } });
+      entry: input, delivery: { key: "status.kernel.timed_out" }, answer: { session: "7", question: 3, end: "kernel.timed_out", input } } });
     const trim = row("c", "compaction", { evidence: { seq: 10, trim: { session: "7", turn: 3, step: "summary",
       why: { fill: 90, threshold: 80, next: 10 }, dropped: [], cast: { model: "asked" }, ran: { provider: "orchard", model: "summary-model" } } } });
     const rows = [list, limited, row(page, "page", { children: ["a", "c"] }), receipt, trim];
@@ -91,11 +119,14 @@ for (const lang of ["en", "zh-Hans"]) {
   });
 
   test(lang + " Home shows live permissions, then the latest recorded choices and a grouped session", async () => {
-    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("sessions", "list")] } }), f => f(), context);
+    const homePage = row("place/home", "page", { detail: { key: "empty" } });
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("sessions", "list"), homePage] } }), f => f(), context);
     await store.open({ place: "home" });
     const empty = await render(store, lang);
-    assert.match(empty, zh ? /主页.*basket.*暂无会话/s : /Home.*basket.*No sessions/s);
-    store.receive({ stream: 1, change: { seq: 2, upsert: [session, { ...list, version: 2 }], remove: [] } });
+    assert.match(empty, zh ? /主页.*basket.*拒绝.*暂无会话/s : /Home.*basket.*Refuse.*No sessions/s);
+    assert.doesNotMatch(empty, /Allow once|允许一次|No folder|尚未记录/);
+    store.receive({ stream: 1, change: { seq: 2, upsert: [session, { ...list, version: 2 },
+      row("place/home", "page", { version: 2, children: [id] })], remove: [] } });
     store.status({ ...status, revision: 2, asks: [] });
     const home = await render(store, lang);
     assert.doesNotMatch(home, /basket/);
@@ -114,7 +145,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const store = new Store(async request => {
       calls.push(request);
       const tail = calls.length === 1 ? [earlier, turn, stream] : [first, turn, end];
-      const rows = [list, { ...session, wait: { key: "state.waiting-for-exit" } }, ...tail.toReversed(),
+      const rows = [list, { ...session, detail: { key: "state.waiting-for-exit" } }, ...tail.toReversed(),
         row(page, "page", { children: tail.map(r => r.id) })];
       return { status, snapshot: { place: id, seq: calls.length === 1 ? 1 : 8, rows } };
     }, f => paints.push(f), context);

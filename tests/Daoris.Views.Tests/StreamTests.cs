@@ -97,12 +97,12 @@ public sealed class StreamTests : IAsyncLifetime
         var warm = idle.Upsert.Single(r => r.Kind == "session");
         var parked = await Change(new RunClosed("s", 1, "parked", RunCause.Runtime));
         var cold = parked.Upsert.Single(r => r.Kind == "session");
-        Assert.Equal(warm.State, cold.State);
+        Assert.Equal(warm.Detail, cold.Detail);
         Assert.NotNull(warm.Evidence.Opening);
         Assert.Null(cold.Evidence.Opening);
         var transcript = views.Open(new("session/s")).Rows;
         Assert.Single(transcript, r => r.Evidence.Opening?.Run == 1);
-        Assert.Equal(["taken", "queued"], transcript.Where(r => r.Evidence.OfferedTo == 1).Select(r => r.State));
+        Assert.Equal(["status.taken", "status.queued"], transcript.Where(r => r.Evidence.OfferedTo == 1).Select(r => r.State?.Key));
     }
 
     [Theory]
@@ -113,10 +113,10 @@ public sealed class StreamTests : IAsyncLifetime
     {
         await OpenDuringReplay(new Entered("s", new(2, kind, "pending")));
         var queued = views.Paint()!.Upsert.Single(r => r.Text == "pending");
-        Assert.Equal("queued", queued.State);
+        Assert.Equal("status.queued", queued.State?.Key);
         var change = await Change(new Became("s", state));
         Assert.Null(Assert.Single(change.Upsert, r => r.Id == queued.Id).State);
-        Assert.Equal(["queued", null], views.Open(new("session/s")).Rows.Where(r => r.Kind == "entry").Select(r => r.State));
+        Assert.Equal(["status.queued", null], views.Open(new("session/s")).Rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
     }
 
     [Fact]
@@ -147,6 +147,21 @@ public sealed class StreamTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_retained_wake_is_evidence_only_while_the_session_is_moving()
+    {
+        await OpenDuringReplay(new Waiting("s", "day", null, true, 1, clock.Now));
+        views.Paint();
+        foreach (var state in new[] { SessionState.Starting, SessionState.Queued, SessionState.Stopping })
+        {
+            var header = (await Change(new Became("s", state))).Upsert.Single(r => r.Kind == "session");
+            Assert.NotNull(header.Evidence.Waiting);
+            Assert.Null(header.Wait);
+            Assert.Null(header.Until);
+            Assert.Equal($"views.state.{state}", header.Detail?.Key);
+        }
+    }
+
+    [Fact]
     public async Task An_exit_wait_hides_the_limit_timer_until_settlement_and_a_move_clears_it()
     {
         var reset = clock.Now.AddMinutes(10);
@@ -155,10 +170,12 @@ public sealed class StreamTests : IAsyncLifetime
         await OpenDuringReplay(new Waiting("s", "day", reset, false, 1, retry) { OnReset = move });
         var waiting = views.Paint()!.Upsert.Single(r => r.Kind == "limit");
         Assert.Equal((reset, retry), (waiting.Evidence.Waiting!.Until, waiting.Until));
+        var idle = (await Change(new Became("s", SessionState.WaitingOnPerson))).Upsert.Single(r => r.Kind == "session");
+        Assert.Equal(waiting.Wait, idle.Detail);
         var closing = await Change(new RunWaiting("s", 1));
         var header = closing.Upsert.Single(r => r.Kind == "session");
-        Assert.Equal("state.waiting-for-exit", header.Wait?.Key);
-        Assert.Equal(header.Wait, closing.Upsert.Single(r => r.Kind == "run").Wait);
+        Assert.Equal("state.waiting-for-exit", header.Detail?.Key);
+        Assert.Equal(header.Detail, closing.Upsert.Single(r => r.Kind == "run").Wait);
         Assert.Null(header.Until);
         clock.Now = retry;
         var closed = await Change(new RunClosed("s", 1, "lost", RunCause.Lost));

@@ -1,4 +1,5 @@
 using Daoris.Configuration;
+using Daoris.Kernel;
 using Daoris.Runtime;
 
 namespace Daoris.Views;
@@ -10,6 +11,8 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
 {
     internal static readonly Words ExitWait = new("state.waiting-for-exit");
     internal static Words Waiting(SessionFact.Waiting wait) => new(wait.Probe ? "views.probe" : "views.reset");
+    internal static Words Status<T>(T value) where T : struct, Enum =>
+        new($"status.{System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(value.ToString())}");
 
     internal static Words Number(string key, int number) =>
         new(key, new Dictionary<string, string> { ["number"] = number.ToString(System.Globalization.CultureInfo.InvariantCulture) });
@@ -22,7 +25,7 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public string? Folder => Evidence.Request?.Folder;
     public string? Latest { get; init; }
     public SessionSection? Section { get; init; }
-    public string? State { get; init; }
+    public Words? State { get; init; }
     public Words? Detail { get; init; }
     public Words? Wait { get; init; }
     public DateTimeOffset? Until { get; init; }
@@ -69,4 +72,24 @@ public sealed record Evidence(long Seq, long? Re = null)
     public SessionFact.Compacted? Compaction { get; init; }
     public SessionFact.Filled? Fill { get; init; }
     public SessionFact.Malformed? Diagnostic { get; init; }
+
+    // Only a field's own protocol can name its words. A provider's reason can
+    // spell a verb, a session state or even another protocol's reason.
+    public Words? How => Opening is null ? null : Words.Status(Opening.How);
+    public Words? Cause => Exit is null ? null : Words.Status(Exit.Cause);
+    public Words? ExitReason => Exit switch
+    {
+        { Cause: RunCause.Runtime, Reason: "closed by the runtime" } => new("status.closed by the runtime"),
+        { Cause: RunCause.Lost, Reason: "lost" } => new("status.lost"),
+        _ => null,
+    };
+    public Words? InterruptedBy => End?.InterruptedBy is { } source ? Words.Status(source) : null;
+    public Words? Action => Intent is null ? null : Words.Status(Intent.Class);
+    public Words? Caught => Intent is null ? null : Words.Status(Intent.Caught);
+    public Words? Delivery => Answer?.End is RuntimeService.WorkAnswer or Kinds.TimedOut or Kinds.Interrupted or Kinds.Refused
+        ? new($"status.{Answer.End}") : null;
+    public Words? WaitReason => Waiting is null ? null : new("status.limit");
+    public Words? MoveReason => (Move ?? Waiting?.OnReset) is { } move ? Words.Status(move.Why) : null;
+    public IEnumerable<Words>? Steps => Policy?.OnLimit.Select(Words.Status);
+    public Words? TrimStep => Trim?.Step is "thoughts" or "heads" or "summary" ? new($"status.{Trim.Step}") : null;
 }

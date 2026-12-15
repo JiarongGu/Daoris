@@ -9,12 +9,13 @@ import { Session } from "./session.tsx";
 export function Window({ store }: { store: Store }) {
   const screen = useSyncExternalStore(store.subscribe, store.read, store.read);
   const { place, rows, status } = screen;
-  const latest = rows.get("sessions")?.children[0];
+  const home = rows.get("place/home");
+  const latest = home?.children[0];
   const session = rows.get(place);
   return (
     <Shell screen={screen} store={store}>
       {place === "home" || !place && status?.asks.length
-        ? <Home latest={latest ? rows.get(latest) : undefined} asks={status?.asks ?? []}
+        ? <Home page={home} latest={latest ? rows.get(latest) : undefined} asks={status?.asks ?? []}
             visit={place => void store.open({ place })} />
         : session ? <Session key={place} session={session} rows={rows} store={store} />
         : !screen.refusal && <Paragraph tone="soft">{ui("views.replaying")}</Paragraph>}

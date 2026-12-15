@@ -46,10 +46,10 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
     Row Compose()
     {
         var (session, version, at, source) = latest;
-        var wait = session.Limits.Wait;
+        var wait = session.State == SessionState.WaitingOnPerson && !session.ExitWait ? session.Limits.Wait : null;
         var evidence = source with
         {
-            Request = start, Close = close, Why = session.Why, Waiting = wait,
+            Request = start, Close = close, Why = session.Why, Waiting = session.Limits.Wait,
             Requested = session.Asked, AttemptNumber = session.Attempt,
             Resolved = resolved, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash,
             Opening = session.Resident ? session.Runs[^1] : null,
@@ -58,16 +58,14 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
         {
             Text = start.Brief,
             Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
-            State = session.State.ToString(),
             Section = session.State switch
             {
-                SessionState.WaitingOnPerson when wait is null => SessionSection.NeedsYou,
+                SessionState.WaitingOnPerson when wait is null && !session.ExitWait => SessionSection.NeedsYou,
                 SessionState.Done or SessionState.Failed or SessionState.Stopped => SessionSection.Earlier,
                 _ => SessionSection.Active,
             },
-            Detail = new($"views.state.{session.State}"),
-            Wait = session.ExitWait ? Words.ExitWait : wait is not null ? Words.Waiting(wait) : null,
-            Until = session.ExitWait ? null : wait?.Next,
+            Detail = session.ExitWait ? Words.ExitWait : wait is not null ? Words.Waiting(wait) : new($"views.state.{session.State}"),
+            Until = wait?.Next,
             Acts = [.. Offered(session)],
         };
     }

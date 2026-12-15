@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Row } from "../gen/views.ts";
-import { instant, say, status, ui } from "../core/translate.ts";
+import { instant, label, say, ui } from "../core/translate.ts";
 import { cast, Facts } from "./facts.tsx";
 
 // Keep requested and observed tiers distinct even when the provider reported
@@ -20,32 +20,32 @@ export function Evidence({ row }: { row: Row }) {
   );
   if (requested || e.turn || e.attempt) facts.push([ui("requested"), cast(requested)]);
   if (e.launches) facts.push([ui("launch"), e.launches.join("\n")]);
-  if (o) facts.push([ui("views.run", { number: String(o.run) }), status(o.how)],
+  if (o) facts.push([ui("views.run", { number: String(o.run) }), label(e.how)],
     [ui("agent"), cast(o.cast)], [ui("pinned"), o.pinned && (o.cast.account ?? ui("views.unreported"))],
     [ui("fill"), `${e.fill?.live.tokens ?? o.fill} / ${e.fill?.live.window ?? o.limit}`]);
-  if (e.exit) facts.push([ui("exit"), [status(e.exit.cause), status(e.exit.reason), e.exit.exit, ...e.exit.lastLines ?? []]
+  if (e.exit) facts.push([ui("exit"), [label(e.cause), label(e.exitReason, e.exit.reason), e.exit.exit, ...e.exit.lastLines ?? []]
     .filter(value => value != null).join(" · ")]);
   if (e.turn || ran || e.trim?.cast) {
     const missing = ui("views.unreported");
     facts.push([ui("actual"), [ran?.provider, ran?.account, ran?.model ?? missing, ran?.effort ?? missing].filter(Boolean).join(" · ")],
       [ui("usage"), e.usage ? `${e.usage.input} / ${e.usage.output}` : missing],
-      [ui("end"), e.end && [status(e.end.reason), e.end.detail, e.end.interruptedBy && status(e.end.interruptedBy)].filter(Boolean).join(" · ")]);
+      [ui("end"), e.end && [label(row.state, e.end.reason), e.end.detail, label(e.interruptedBy)].filter(Boolean).join(" · ")]);
   }
   if (i) facts.push([ui("sessionId"), i.session], [ui("run"), i.act.run], [ui("turn"), i.act.turn],
-    [ui("call"), i.act.id], [ui("state"), status(i.caught)], [ui("input"), i.input],
+    [ui("call"), i.act.id], [ui("state"), label(e.caught)], [ui("input"), i.input],
     [ui("output"), row.detail ? say(row.detail) : a?.text], [ui("child"), e.child]);
   if (a) facts.push([ui("kept"), a.kept ?? a.notKept], [ui("reference"), a.reference], [ui("offered"), e.offeredTo],
-    [ui("question"), e.question], [ui("delivery"), e.answer && status(e.answer.end)]);
+    [ui("question"), e.question], [ui("delivery"), label(e.delivery, e.answer?.end)]);
   if (e.reading) {
     const { account, quota } = e.reading;
     facts.push([ui("account"), account], [ui("state"), [quota.window, quota.status, quota.utilization, quota.overage].filter(x => x != null).join(" · ")],
       [ui("reset"), quota.resets && instant(quota.resets)]);
   }
-  if (e.hit || w) facts.push([ui("account"), e.hit?.account ?? w?.account], [ui("reason"), w && status(w.reason)],
+  if (e.hit || w) facts.push([ui("account"), e.hit?.account ?? w?.account], [ui("reason"), label(e.waitReason, w?.reason)],
     [ui("reset"), e.hit?.resets ? instant(e.hit.resets) : w?.until && instant(w.until)], [ui("next"), w && instant(w.next)]);
-  if (move) facts.push([ui("from"), cast(move.from)], [ui("to"), cast(move.to)], [ui("policy"), status(move.why)]);
-  if (e.policy) facts.push([ui("policy"), e.policy.onLimit.map(status).join(" → ")]);
-  if (e.trim) facts.push([ui("reason"), e.trim.failed ?? status(e.trim.step)],
+  if (move) facts.push([ui("from"), cast(move.from)], [ui("to"), cast(move.to)], [ui("policy"), label(e.moveReason)]);
+  if (e.steps) facts.push([ui("policy"), e.steps.map(say).join(" → ")]);
+  if (e.trim) facts.push([ui("reason"), e.trim.failed ?? label(e.trimStep, e.trim.step)],
     [ui("dropped"), e.trim.dropped.map(span => `${span.first}–${span.last}`).join(", ") || undefined]);
   if (e.compaction) facts.push([ui("run"), e.compaction.run], [ui("turn"), e.compaction.turn]);
   return <Facts items={facts} />;

@@ -1,6 +1,6 @@
 import { memo } from "react";
-import type { Row } from "../gen/views.ts";
-import { ui, say, status } from "../core/translate.ts";
+import type { Row, Words } from "../gen/views.ts";
+import { ui, label, say } from "../core/translate.ts";
 import { useFollow } from "../core/follow.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -11,11 +11,12 @@ import { Fold, Wait } from "../molecules/facts.tsx";
 import "./transcript.css";
 
 const Entry = memo(function Entry({ row }: { row: Row }) {
-  const { entry, intent, ran } = row.evidence;
+  const { entry, intent, ran, end, action } = row.evidence;
+  const state = label(row.state, end?.reason);
   const headline = <>
     <Text tone="strong">{say(row.words)}</Text>
-    {intent && <Text>{intent.door ?? status(intent.class)}</Text>}
-    {row.state && <Text tone="soft">{status(row.state)}</Text>}
+    {intent && <Text>{intent.door ?? label(action)}</Text>}
+    {state && <Text tone="soft">{state}</Text>}
     {ran && <Text>{ran.model} {ran.effort}</Text>}
     {row.detail && <Text tone="soft">{say(row.detail)}</Text>}
     <Wait row={row} />
@@ -35,13 +36,13 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
   );
 });
 
-export function Transcript({ entries, more }: { entries: Row[]; more: () => void }) {
+export function Transcript({ entries, detail, more }: { entries: Row[]; detail?: Words; more: () => void }) {
   const { ref, content, onScroll, behind, toFoot, earlier } = useFollow();
   return (
     <Box className="transcript">
       <Box className="scroll" reference={ref} onScroll={onScroll} tabIndex={0} label={ui("views.session")}>
         <Box className="column" reference={content}>
-          {!entries.length && <Paragraph tone="soft">{ui("emptyTranscript")}</Paragraph>}
+          {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
             <Button key={row.id} onClick={() => earlier(more)}>{say(row.words)}</Button> :
             <Entry key={row.id} row={row} />)}

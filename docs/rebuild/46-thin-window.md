@@ -137,8 +137,11 @@ keeps the window open while the scripted runtime restarts. It compares the chang
 the record in order, then the rows with a fresh replay at `CaughtUp`, before the new
 runtime can write recovery facts. Both use the kernel, in-memory SQLite and the fake clock.
 
-Each row carries its id, kind, version, words, state, wait, times, offered acts, evidence and
-ordered child ids. Translate catalogue
+Each row carries its id, kind, version, words, times, offered acts, evidence and
+ordered child ids. The session's single detail names the exit wait first, the capacity
+wait only while waiting on the person, otherwise the current state. A retained wake
+remains evidence. Views names known values within their own fields. A provider reason
+that spells a verb stays as written. Translate catalogue
 keys and arguments for chrome, refusals and receipts in English and Chinese. Keep authored text
 as written. The page owns focus, drafts, scrolling and disclosure. The layers below judge acts.
 
@@ -243,7 +246,9 @@ Views keeps the flat snapshot and versioned change envelopes. The page owns the
 catalogues, including the exit wait shared by the session and run rows.
 Views has no IPC dependency. The [page receiver](../../src/Daoris.Page/src/core/store.ts)
 buffers changes during every open and schedules a single render per animation frame.
-Home shows the most recently updated session's recorded choices until there is a composer.
+Home shows live cards with the choices each ask offered, even during replay. Its page row
+names the latest session or supplies the empty message after replay. Until there is a
+composer, recorded choices describe that session alone and say nothing about setup.
 The [gallery](../../src/Daoris.Page/src/gallery/main.tsx) shows all three surfaces from
 the same generated types. Run `npm run dev` in `src/Daoris.Page` and open
 `http://localhost:3920/gallery.html`. Each state has English, Chinese, light, dark and narrow frames.

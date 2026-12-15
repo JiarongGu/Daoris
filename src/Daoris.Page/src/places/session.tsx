@@ -5,9 +5,9 @@ import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
-import { Age } from "../atoms/time.tsx";
+import { Age, Time } from "../atoms/time.tsx";
 import { Evidence } from "../molecules/evidence.tsx";
-import { cast, Fold, Wait } from "../molecules/facts.tsx";
+import { cast, Fold } from "../molecules/facts.tsx";
 import { Transcript } from "../organisms/transcript.tsx";
 
 function Context({ session, store }: { session: string; store: Store }) {
@@ -30,7 +30,7 @@ function Context({ session, store }: { session: string; store: Store }) {
         <Text tone="strong">{ui("fill")} · {result.fill}{result.limit && ` / ${result.limit}`}</Text>
         {[result.entries, result.waiting].map((items, group) => items.map(item =>
           <Paragraph key={item.n} lines>
-            <Text tone="soft">{group === 1 && ui("status.queued")} #{item.n} · {say({ key: "views.entry." + item.source })} · {item.size}</Text>
+            <Text tone="soft">{group === 1 && ui("status.queued")} #{item.n} · {say(item.words)} · {item.size}</Text>
             {"\n"}{item.text}
           </Paragraph>))}
       </Box>)}
@@ -38,15 +38,16 @@ function Context({ session, store }: { session: string; store: Store }) {
 }
 
 export function Session({ session, rows, store }: { session: Row; rows: ReadonlyMap<string, Row>; store: Store }) {
-  const entries = rows.get("place/" + session.id)?.children.flatMap(id => rows.get(id) ?? []) ?? [];
+  const page = rows.get("place/" + session.id);
+  const entries = page?.children.flatMap(id => rows.get(id) ?? []) ?? [];
   const e = session.evidence;
   return <>
     <Box as="header" className="session-head">
       <Box className="column">
         <Heading level={1} title={session.text}>{session.text || ui("views.session")}</Heading>
         <Box className="byline">
-          <Text>{session.folder}</Text><Text>{cast(e.resolved ?? e.opening?.cast)}</Text>
-          {!e.waiting && session.detail && <Text>{say(session.detail)}</Text>}<Wait row={session} /><Age iso={session.at} />
+          <Text>{session.folder}</Text><Text>{cast(e.resolved)}</Text>
+          {session.detail && <Text>{say(session.detail)}</Text>}{session.until && <Time iso={session.until} />}<Age iso={session.at} />
         </Box>
         <Fold summary={ui("evidence")}>
           <Evidence row={session} />
@@ -54,6 +55,6 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
         </Fold>
       </Box>
     </Box>
-    <Transcript entries={entries} more={store.more} />
+    <Transcript entries={entries} detail={page?.detail} more={store.more} />
   </>;
 }

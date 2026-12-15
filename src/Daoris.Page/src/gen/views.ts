@@ -72,6 +72,7 @@ export interface ContextEntry {
   size: number;
   source: string;
   text: string;
+  words: Words;
 }
 
 export interface Row {
@@ -86,7 +87,7 @@ export interface Row {
   latest?: string;
   section?: SessionSection;
   since: string;
-  state?: string;
+  state?: Words;
   text?: string;
   until?: string;
   version: number;
@@ -100,10 +101,10 @@ export interface Words {
 }
 
 export interface Permission {
+  choices: Words[];
   deadline?: string;
   doors: string[];
   kind: string;
-  scopes: string[];
   seq: number;
   subject: string;
   version: number;
@@ -115,23 +116,31 @@ export interface Gone {
 }
 
 export interface Evidence {
+  action?: Words;
   answer?: Answered;
   attempt?: Opened;
   attemptNumber?: number;
+  caught?: Words;
+  cause?: Words;
   child?: string;
   close?: Closed;
   compaction?: Compacted;
+  delivery?: Words;
   diagnostic?: Malformed;
   end?: TurnEnded;
   entry?: Entry;
   exit?: RunClosed;
+  exitReason?: Words;
   fill?: Filled;
   givenHash?: string;
   hit?: Limited;
+  how?: Words;
   intent?: ActIntended;
   intentSeq?: number;
+  interruptedBy?: Words;
   launches?: string[];
   move?: Moved;
+  moveReason?: Words;
   offeredTo?: number;
   opening?: RunOpened;
   policy?: LimitChanged;
@@ -146,9 +155,12 @@ export interface Evidence {
   run?: number;
   sent?: QuestionSent;
   seq: number;
+  steps?: Words[];
   trim?: Trimmed;
+  trimStep?: Words;
   turn?: TurnStarted;
   usage?: Usage;
+  waitReason?: Words;
   waiting?: Waiting;
   why?: string;
   work?: WorkItem;

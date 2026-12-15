@@ -83,7 +83,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
         {
             case F.Requested { Parent: { } parent } start when parent.Session == session.Id:
                 var helper = Act(parent.Act);
-                Put(helper with { State = "started", Evidence = helper.Evidence with { Child = start.Session, Entry = session.Entries[^1] } });
+                Put(helper with { State = new("status.started"), Evidence = helper.Evidence with { Child = start.Session, Entry = session.Entries[^1] } });
                 break;
             case F.Opened opened:
                 var prepared = message.Re is { } request && ending(request)?.Reply?.Message is { Kind: ConfigurationService.Prepared } reply
@@ -99,25 +99,25 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 var launching = Run(launch.Run);
                 Put(launching with
                 {
-                    State = "opening",
+                    State = new("status.opening"),
                     Evidence = launching.Evidence with { AttemptNumber = launch.Attempt, Launches = [.. launching.Evidence.Launches ?? [], launch.Launch] },
                 });
                 break;
             case F.RunOpened opening:
                 var openedRun = Run(opening.Run);
-                Put(openedRun with { State = "open", Evidence = openedRun.Evidence with { Opening = opening } });
+                Put(openedRun with { State = new("status.open"), Evidence = openedRun.Evidence with { Opening = opening } });
                 break;
             case F.RunWaiting closing:
                 Put(Run(closing.Run) with { Wait = Words.ExitWait });
                 break;
             case F.RunClosed exit:
                 var run = Run(exit.Run);
-                Put(run with { State = "closed", Evidence = run.Evidence with { Exit = exit } });
+                Put(run with { State = new("status.closed"), Evidence = run.Evidence with { Exit = exit } });
                 break;
             case F.TurnStarted turn:
                 Put(Turn(turn.Turn) with
                 {
-                    State = "running", Detail = Unreported(null),
+                    State = new("status.running"), Detail = Unreported(null),
                     Evidence = evidence with { Turn = turn, Requested = session.Runs[^1].Cast },
                 });
                 break;
@@ -133,7 +133,9 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 var ended = Turn(end.Turn);
                 Put(ended with
                 {
-                    State = end.Reason, Detail = Unreported(end.Ran),
+                    State = end.Reason is "yielded" or "interrupted" or "limited" or "cut" or "providerFailed" or "overflow"
+                        ? new($"status.{end.Reason}") : null,
+                    Detail = Unreported(end.Ran),
                     Evidence = ended.Evidence with { End = end, Ran = end.Ran },
                 });
                 break;
@@ -145,7 +147,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 EntryRow(e.Entry, evidence with { OfferedTo = e.Turn, Work = e.Work });
                 break;
             case F.ActIntended intent:
-                Put(Act(intent.Act) with { State = "pending", Evidence = evidence with { Intent = intent, IntentSeq = seq } });
+                Put(Act(intent.Act) with { State = new("status.pending"), Evidence = evidence with { Intent = intent, IntentSeq = seq } });
                 break;
             case F.ActEnded outcome:
                 var act = Act(outcome.Act);
@@ -155,14 +157,14 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 if (result.Kind == Entry.Answer) EntryRow(result);
                 Put(act with
                 {
-                    State = outcome.End.ToString(),
+                    State = Words.Status(outcome.End),
                     Evidence = act.Evidence with { Entry = act.Evidence.Entry ?? result, Question = outcome.Question },
                 });
                 if (outcome.Question is { } question) questions[question] = act.Id;
                 break;
             case F.CutOff cut:
                 var lost = Act(cut.Act);
-                Put(lost with { State = "cutoff", Detail = new("views.unknown"), Evidence = lost.Evidence with { Entry = session.Entries[^1] } });
+                Put(lost with { State = new("status.cutoff"), Detail = new("views.unknown"), Evidence = lost.Evidence with { Entry = session.Entries[^1] } });
                 break;
             case F.QuestionSent sent:
                 var asked = Touch(rows[questions[sent.Question]]);
@@ -216,7 +218,8 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
         foreach (var n in before.Waiting.Concat(before.Offered).Union(queued).Union(offered))
         {
             if (!rows.TryGetValue($"{id}/entry/{n}", out var row)) continue;
-            var state = queued.Contains(n) ? "queued" : offered.Contains(n) ? "offered" : session.Delivered.Contains(n) ? "taken" : null;
+            Words? state = queued.Contains(n) ? new("status.queued") : offered.Contains(n) ? new("status.offered")
+                : session.Delivered.Contains(n) ? new("status.taken") : null;
             if (row.State != state) Put(Touch(row) with { State = state });
         }
     }

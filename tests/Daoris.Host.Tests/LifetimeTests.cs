@@ -259,6 +259,18 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public void The_card_only_names_answers_in_the_ask()
+    {
+        var ask = new Message(ConfigurationService.Ask, "7")
+        {
+            Body = """{"kind":"publish","subject":"7","doors":[],"refuse":"no","always":{"garden":"yes"}}""",
+        };
+        var card = HostWindow.Describe(new(new(1, null, default, ask), 2, Task.CompletedTask));
+        Assert.Equal(["refuse", "always"], card.Choices.Select(c => c.Key));
+        Assert.Equal("garden", card.Choices.Last().Args!["scope"]);
+    }
+
+    [Fact]
     public async Task A_started_question_survives_quit_during_replay_and_again_with_its_permission_card_showing()
     {
         var window = await Open();
