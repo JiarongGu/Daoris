@@ -121,8 +121,8 @@
         "tests/Daoris.Configuration.Tests/"
       ],
       "ceiling": {
-          "production": 1508,
-          "tests": 1791,
+        "production": 1518,
+        "tests": 1793,
         "ratio": 1.19
       }
     },
@@ -141,8 +141,8 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-          "production": 4229,
-          "tests": 6489,
+        "production": 4241,
+        "tests": 6496,
         "ratio": 1.54
       }
     },
@@ -368,9 +368,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-          "production": 544,
-          "tests": 410,
-          "ratio": 0.76
+        "production": 530,
+        "tests": 472,
+        "ratio": 0.90
       }
     },
     {
