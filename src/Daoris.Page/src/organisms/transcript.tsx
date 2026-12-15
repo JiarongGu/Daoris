@@ -44,7 +44,7 @@ export function Transcript({ entries, detail, more }: { entries: Row[]; detail?:
   const { ref, content, onScroll, behind, toFoot, earlier } = useFollow();
   return (
     <Box region="transcript">
-      <Box className="scroll" reference={ref} onScroll={onScroll} tabIndex={0} label={ui("views.session")}>
+      <Box scroll reference={ref} onScroll={onScroll} tabIndex={0} label={ui("views.session")}>
         <Box column="reading" reference={content}>
           {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?

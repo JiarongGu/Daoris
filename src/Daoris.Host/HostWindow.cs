@@ -13,16 +13,16 @@ namespace Daoris.Host;
 sealed class FolderPicker
 {
     readonly Lock gate = new();
-    readonly Dictionary<string, Task<string?>> choices = [];
+    string? current;
     Task<string?>? active;
 
     public Task<string?> Choose(string id, Func<Task<string?>> pick)
     {
         lock (gate)
         {
-            if (choices.TryGetValue(id, out var choice)) return choice;
-            if (active is null || active.IsCompleted) active = pick();
-            choices.Add(id, active);
+            if (active is null || active.IsCompleted && (id != current || !active.IsCompletedSuccessfully))
+                active = pick();
+            current = id;
             return active;
         }
     }

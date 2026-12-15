@@ -15,9 +15,9 @@
 [data-padding="start"] { padding-inline-start: var(--space-2); }
 [data-selectable="false"] { user-select: none; }
 [data-shadow="floating"] { box-shadow: var(--shadow-popover); }
-.scroll { height: 100%; overflow: auto; }
-main { overflow-wrap: anywhere; }
-main:focus-visible, .scroll:focus-visible { outline-offset: calc(-1 * var(--size-edge)); }
+[data-scroll="true"] { height: 100%; overflow: auto; }
+[data-main] { overflow-wrap: anywhere; }
+[data-main]:focus-visible, [data-scroll="true"]:focus-visible { outline-offset: calc(-1 * var(--size-edge)); }
 @media (max-width: 44rem) {
   [data-column] { padding-inline: var(--space-4); }
   [data-shadow="overlay"] { box-shadow: var(--shadow-sheet); }

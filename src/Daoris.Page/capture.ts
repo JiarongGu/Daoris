@@ -132,7 +132,7 @@ async function checkDraft(ask: boolean) {
 
 async function checkHistory(restarting: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-  const area = document.querySelector<HTMLElement>("[data-region=transcript] .scroll")!;
+  const area = document.querySelector<HTMLElement>("[data-region=transcript] [data-scroll=true]")!;
   const foot = () => Math.abs(area.scrollTop + area.clientHeight - area.scrollHeight) <= 2;
   if (restarting) {
     const issues = [];

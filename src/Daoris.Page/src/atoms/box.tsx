@@ -9,7 +9,7 @@ type Structure =
 /// Shared treatments compose independently of the surface's region name.
 /// Only a structural Box emits the layout attribute.
 export function Box({ as: As = "div", region, className, label, data, reference, children,
-  fill, padding, shadow, selectable, edge, column, ...rest }: Structure & {
+  fill, padding, shadow, selectable, edge, column, scroll, ...rest }: Structure & {
   className?: string;
   label?: string;
   data?: string;
@@ -19,10 +19,12 @@ export function Box({ as: As = "div", region, className, label, data, reference,
   padding?: "small" | "compact" | "regular" | "wide" | "inline" | "start";
   shadow?: "floating" | "overlay";
   selectable?: boolean;
+  scroll?: boolean;
   edge?: "top" | "bottom" | "end" | "section";
   column?: "regular" | "compact" | "reading";
 } & Omit<HTMLAttributes<HTMLElement>, "className" | "children" | "style">) {
   return <As {...rest} className={className} aria-label={label} data-row={data} ref={reference as never}
-    data-region={region} data-fill={fill} data-padding={padding} data-shadow={shadow}
+    data-main={As === "main" || undefined} data-scroll={scroll} data-region={region}
+    data-fill={fill} data-padding={padding} data-shadow={shadow}
     data-selectable={selectable} data-edge={edge} data-column={column}>{children}</As>;
 }

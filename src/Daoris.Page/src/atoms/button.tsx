@@ -1,9 +1,12 @@
 import type { ComponentProps } from "react";
 import "./button.css";
 
-export function Button({ size = "sm", variant = "default", full, ...rest }: {
+export function Button({ size = "sm", variant = "default", full, children, title, disabled, onClick,
+  "aria-label": label, "aria-expanded": expanded, "aria-current": current }: {
   full?: boolean;
   size?: "sm" | "square"; variant?: "default" | "ghost" | "primary" | "danger";
-} & Omit<ComponentProps<"button">, "className" | "style">) {
-  return <button type="button" {...rest} className={`button ${variant} ${size}${full ? " full" : ""}`} />;
+} & Pick<ComponentProps<"button">, "children" | "title" | "disabled" | "onClick" | "aria-label" | "aria-expanded" | "aria-current">) {
+  return <button type="button" title={title} disabled={disabled} onClick={onClick}
+    aria-label={label} aria-expanded={expanded} aria-current={current}
+    className={`button ${variant} ${size}${full ? " full" : ""}`}>{children}</button>;
 }

@@ -201,8 +201,8 @@ on full timestamps because the first scheduled attempt can follow a reset by fiv
 
 - **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
   The page has one open dialog across reader replacements. A fresh Choose while it is
-  open joins it under a new key. Retry returns that key's choice even after the dialog
-  closes and checks it with the current Hal.
+  open joins it under a new key. The host keeps only the current key and its dialog.
+  Retry returns that key's choice even after the dialog closes and checks it with the current Hal.
   Cancellation keeps the draft. **Choose role** previews givens, origins and any refusal with
   `config.explain@1`. A raw folder uses machine settings unless a named scope is selected.
 - **Start** sends `session.start@1` with the brief as its body. Its attributes carry `role`,
@@ -270,10 +270,11 @@ control needs to change, change the shared component. Only `tokens.css` defines 
 registers tokens. The [CSS check](../../src/Daoris.Page/check-css.ts) treats every
 sheet outside atoms, molecules and the token sheet as a surface, including the
 gallery and files at the root. Each surface selector names one structural Box in
-its paired component through a literal `data-region`. The attribute keeps layout
-names separate from component classes, including dynamic variants. The same layout
+its paired component through a literal `region`. Only Box emits `data-region`.
+Its root forwards props before setting the attribute. The check rejects spreads on
+other elements so a button cannot acquire the same selector. The same layout
 properties apply inside media queries. The atoms own the reset and focus treatment.
-Box supplies fill, edges, padding and shadow. Text owns muted type and the resize
+Box supplies fill, edges, padding, shadow, wrapping and scrolling through its own attributes. Text owns muted type and the resize
 handle owns its cursor.
 
 Today a collapsible sidebar sits beside one conversation column. Short attempt, run and
@@ -306,8 +307,10 @@ The [page](../../src/Daoris.Page/src/core/press.ts) keeps drafts and pending pre
 by row across navigation and host replacement. Each new press has a fresh key. Only Retry
 reuses the submitted payload and key. A later press in the same group immediately
 overtakes the earlier one, even when replies cross. A row change can clear finished
-feedback. Pending and retryable presses survive it, including during restart.
-An answer expires with its take. The latest submission owns the draft and navigation.
+feedback. Pending and retryable presses survive version changes, including during restart.
+A removed session row loses its presses. An answer expires with its take.
+If Start succeeds before its session row arrives, the press keeps the destination.
+A new Start replaces it immediately. Leaving Home cancels the deferred visit.
 A successful submission clears only the edit that was sent. Enter submits outside
 IME composition and Shift + Enter inserts a line. The newest permission receipt stays
 beside the draft, with older ones under session evidence. The header keeps Stop or

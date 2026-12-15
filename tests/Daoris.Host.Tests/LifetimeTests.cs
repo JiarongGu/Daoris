@@ -434,6 +434,18 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_the_current_folder_press_keeps_a_choice_for_retry()
+    {
+        var picker = new FolderPicker();
+        var picks = 0;
+        Task<string?> Pick() => Task.FromResult<string?>((++picks).ToString());
+        var first = await picker.Choose("a", Pick);
+        Assert.Equal(first, await picker.Choose("a", Pick));
+        Assert.NotEqual(first, await picker.Choose("b", Pick));
+        Assert.NotEqual(first, await picker.Choose("a", Pick));
+    }
+
+    [Fact]
     public async Task A_restart_reports_the_loss_drains_Hal_and_reopens_the_same_tail_on_a_new_stream()
     {
         var first = await Open();

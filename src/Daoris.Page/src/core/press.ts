@@ -9,7 +9,7 @@ export type Draft = {
   room?: string;
 };
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
-type Operation = { request: PressRequest; reply?: PressReply; draft: Draft };
+type Operation = { request: PressRequest; reply?: PressReply; draft: Draft; destination?: string };
 
 // Only presentation belongs here. Draw each offered act in its slot, without
 // interpreting session state or deriving the availability of another act.
@@ -22,8 +22,8 @@ export function controls(row: Row) {
 export const askRow = (card: Permission) => "ask/" + card.seq;
 const groups = [["stop", "resume"], ["interrupt", "send"]];
 
-// Only the person can supersede an unresolved operation. Retry keeps the
-// original slot, payload and key, even across replacement snapshots.
+// While the row exists, only a new press can supersede an unresolved
+// operation. Retry keeps the original slot, payload and key.
 class Presses {
   private verbs = new Map<string, Operation>();
 
@@ -48,8 +48,8 @@ class Presses {
 
   // Feedback for a finished act describes the snapshot it came from.
   advance(version: number) {
-    for (const [verb, { request, reply }] of this.verbs)
-      if (request.version < version && reply && !reply.retryable) this.retire(verb);
+    for (const [verb, { request, reply, destination }] of this.verbs)
+      if (request.version < version && reply && !reply.retryable && !destination) this.retire(verb);
     return this.verbs.size;
   }
 }
@@ -88,15 +88,27 @@ export class Actions {
   }
   operation(row: string, verb: string) { return this.presses.get(row)?.get(verb); }
 
+  // A Start can succeed before its session arrives. Leaving Home discards
+  // the destination. A new Start replaces the entire operation.
+  takeDestination(rows?: ReadonlyMap<string, Row>) {
+    const press = this.operation("home", "start");
+    if (!press?.destination || rows && !rows.has(press.destination)) return;
+    const place = press.destination;
+    delete press.destination;
+    return place;
+  }
+
   // Only an answer spends a specific take. Its expiry ends the press.
-  reconcile(rows?: ReadonlyMap<string, Row>, cards?: Permission[], removed?: ReadonlyMap<string, number>) {
+  reconcile(rows?: ReadonlyMap<string, Row>, cards?: Permission[]) {
     const live = cards && new Map(cards.map(card => [askRow(card), card.version]));
     for (const [row, presses] of this.presses) {
       if (row.startsWith("ask/")) {
         if (live && live.get(row) !== presses.get("answer")?.request.version) this.presses.delete(row);
+      } else if (rows && row !== "home" && !rows.has(row)) {
+        this.presses.delete(row);
       } else {
         const id = row === "home" ? "place/home" : row;
-        const current = rows?.get(id)?.version ?? removed?.get(id);
+        const current = rows?.get(id)?.version;
         if (current !== undefined && !presses.advance(current)) this.presses.delete(row);
       }
     }
@@ -136,7 +148,10 @@ export class Actions {
 
     // An edit while this call was pending belongs to the next press.
     if (draft === this.draft(row)) this.drafts.set(row, { ...draft, text: "" });
-    if (reply.session) this.started("session/" + reply.session);
+    if (verb === "start" && reply.session) {
+      operation.destination = "session/" + reply.session;
+      this.started(operation.destination);
+    }
   }
 
   private async submit(operation: Operation) {

@@ -256,6 +256,41 @@ for (const verb of ["folder", "start"]) test("a retired " + verb + " cannot over
   else assert.deepEqual(visits, ["session/new"]);
 });
 
+test("a second Start supersedes a successful Start still waiting for its row", async () => {
+  const second = Promise.withResolvers<string>();
+  const places: string[] = [];
+  let count = 0;
+  const store = new Store(async ({ place }) => {
+    places.push(place);
+    return { status, snapshot: { place, seq: 1, rows: [] } };
+  }, f => f(), context, async () => ({ session: ++count === 1 ? "first" : await second.promise, retryable: false }));
+  await store.open({ place: "home" });
+  await store.actions.run("home", 1, "start");
+  const starting = store.actions.run("home", 1, "start");
+  const arrive = (seq: number, name: string) => store.receive({ stream: 1, change: {
+    seq, remove: [], upsert: [row("session/" + name, "session"), row("place/home", "page", { version: seq })],
+  } });
+  arrive(2, "first");
+  second.resolve("second");
+  await starting;
+  arrive(3, "second");
+  assert.deepEqual(places, ["home", "session/second"]);
+});
+
+for (const replacement of [false, true]) test("a removed row retires its Retry on " + (replacement ? "OPEN" : "CHANGE"), async () => {
+  let presses = 0, rows = [session];
+  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context,
+    async () => { presses++; throw Error("lost"); });
+  await store.open({ place: "home" });
+  await store.actions.run(id, 1, "stop");
+  rows = [];
+  if (replacement) await store.retry();
+  else store.receive({ stream: 1, change: { seq: 2, remove: [{ id, version: 2 }], upsert: [] } });
+  await store.actions.retry(id, "stop");
+  assert.equal(presses, 1);
+  assert.equal(store.actions.operation(id, "stop"), undefined);
+});
+
 test("an older Stop reply cannot describe a session that has already resumed", async () => {
   const stopped = Promise.withResolvers<void>();
   const store = new Store(async () => ({ status }), f => f(), context, async ({ verb }) => {

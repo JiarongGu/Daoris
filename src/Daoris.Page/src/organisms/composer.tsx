@@ -14,17 +14,17 @@ import "./composer.css";
 export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { actions } = store;
   const draft = actions.draft("home");
-  const target = { row: "home", version: page.version, actions };
+  const control = (name: string) => <Control row="home" version={page.version} actions={actions} name={name} />;
   const preview = actions.operation("home", "preview")?.reply?.preview;
   const submit = (name: string) => () => void actions.run("home", page.version, name);
   return <Box as="section" edge="section" className="stack">
     <Box className="split">
       <Box className="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
-      <Control {...target} name="folder" />
+      {control("folder")}
     </Box>
     <Box region="role-picker">
       <Field label={ui("role")} value={draft.role} edit={role => actions.edit("home", { role })} submit={submit("preview")} />
-      <Control {...target} name="preview" />
+      {control("preview")}
     </Box>
     <Fold summary={ui("scopes")}>
       <Box className="toolbar">
@@ -46,7 +46,7 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
     <Feedback actions={actions} row="home" names={["folder", "preview"]} />
     <DraftField label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={submit("start")} />
     <Box className="split">
-      <Text tone="caption">{ui("newLine")}</Text><Control {...target} name="start" />
+      <Text tone="caption">{ui("newLine")}</Text>{control("start")}
     </Box>
     <Feedback actions={actions} row="home" names={["start"]} />
   </Box>;

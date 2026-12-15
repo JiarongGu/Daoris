@@ -27,26 +27,19 @@ export class Store {
   private schedule: (paint: () => void) => void;
   readonly context: (session: string) => Promise<ContextReply>;
   readonly actions: Actions;
-  private started?: string;
 
   constructor(ask: Store["ask"], schedule: Store["schedule"], context: Store["context"],
     invoke: Invoke = async () => ({ refusal: unavailable, retryable: false })) {
     this.ask = ask;
     this.schedule = schedule;
     this.context = context;
-    this.actions = new Actions(invoke, id => {
-      if (this.request.place !== "home") return;
-      this.started = id;
-      this.visitStarted();
-    });
+    this.actions = new Actions(invoke, () => this.visitStarted());
   }
 
-  // session.started can reach the caller before the watch folds session.requested.
   private visitStarted() {
-    if (!this.started || !this.screen.rows.has(this.started)) return;
-    const place = this.started;
-    this.started = undefined;
-    void this.open({ place });
+    const home = this.request.place === "home";
+    const place = this.actions.takeDestination(home ? this.screen.rows : undefined);
+    if (home && place) void this.open({ place });
   }
 
   read = () => this.screen;
@@ -56,7 +49,7 @@ export class Store {
   };
 
   private show(values: Partial<Screen>) {
-    this.actions.reconcile(values.rows, values.status?.asks, this.removed);
+    this.actions.reconcile(values.rows, values.status?.asks);
     this.screen = { ...this.screen, ...values };
     if (values.rows) this.visitStarted();
     if (this.pending) return;
@@ -85,7 +78,7 @@ export class Store {
   more = (anchor?: Anchor) => this.open({ place: this.screen.place, tail: (this.tail ?? 50) + 50 }, anchor);
 
   open(request: OpenRequest, anchor?: Anchor) {
-    if (request.place !== "home") this.started = undefined;
+    if (request.place !== "home") this.actions.takeDestination();
     this.request = request;
     this.anchor = anchor;
     if (this.screen.refusal) this.show({ refusal: undefined });

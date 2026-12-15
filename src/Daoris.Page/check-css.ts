@@ -60,9 +60,10 @@ const components = /^(atoms|molecules)\//;
 // could supply another region or turn the Box into a disclosure control.
 function regionOf(node: Element, source: string, found: string[]) {
   const box = ts.isIdentifier(node.tagName) && node.tagName.text === "Box";
-  if (box && node.attributes.properties.some(ts.isJsxSpreadAttribute))
-    found.push(`${source} cannot spread props onto Box`);
-  if (source !== "atoms/box.tsx" && attribute(node, "data-region") !== undefined)
+  const root = source === "atoms/box.tsx" && ts.isIdentifier(node.tagName) && node.tagName.text === "As";
+  if (!root && node.attributes.properties.some(ts.isJsxSpreadAttribute))
+    found.push(`${source} cannot spread props that could carry a region`);
+  if (!root && attribute(node, "data-region") !== undefined)
     found.push(`${source} must use a Box region`);
 
   const name = attribute(node, "region");
@@ -127,6 +128,8 @@ export function violations(src: string): string[] {
         found.push(`${name} cannot use @${rule.name} ${rule.params}`);
     });
     root.walkRules(rule => {
+      if (name === "atoms/box.css" && rule.selectors.some(s => !/^\[data-[\w-]+(?:="[^"]+")?\](?::focus-visible)?$/.test(s)))
+        found.push(`${name} must select a Box attribute (${rule.selector})`);
       if (surface && (rule.parent?.type === "rule" || rule.selectors.some(s => owners.get(s) !== file))) {
         found.push(`${name} must select only its own regions (${rule.selector})`);
         invalid.add(rule);

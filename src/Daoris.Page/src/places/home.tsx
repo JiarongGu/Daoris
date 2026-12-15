@@ -13,7 +13,7 @@ export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row;
   const { status } = store.read();
   const asks = status?.asks ?? [], receipt = status?.receipts?.[0];
   return (
-    <Box className="scroll">
+    <Box scroll>
       <Box column="regular">
         <Heading level={1}>{ui("views.home")} · {ui("newSession")}</Heading>
         {(asks.length > 0 || receipt) && <Box as="section" edge="section" className="stack">

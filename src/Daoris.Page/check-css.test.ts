@@ -156,6 +156,22 @@ test("a surface only lays out its own regions, including inside a media query", 
   assert.ok(found.some(line => line.includes("spread")));
 });
 
+test("neither an inline nor a forwarded spread can give a button a Box region", () => {
+  const found = violations(page({
+    "places/home.tsx": `const props = { "data-region": "rail" };
+      <><Box region="rail" /><Button {...props} /><Button {...{"data-region":"rail"}} /></>`,
+    "places/home.css": '[data-region="rail"] { display: none; }',
+  }));
+  assert.equal(found.filter(line => line.includes("spread")).length, 2);
+});
+
+test("Box treatments cannot target an unrelated main or scroll class", () => {
+  const found = violations(page({
+    "atoms/box.css": "main { overflow-wrap: anywhere; } .scroll:focus-visible { height: 100%; }",
+  }));
+  assert.equal(found.length, 2);
+});
+
 test("the page's stylesheets as they stand hold no value outside tokens.css", () => {
   assert.deepEqual(violations(src), []);
 });
