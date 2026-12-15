@@ -115,8 +115,8 @@ public sealed class CompactionTests
     {
         var budget = WindowLimit with { Seeding = seeding, Head = 2 };
         var session = Session.Fold(WithOldResult("ab" + tail), new SessionFact.Filled("s", 1, new(2, 450, 32_000)));
-        var end = MachineTests.ThroughClose(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: budget);
-        Assert.Equal(shorter, end.Written.OfType<SessionFact.Trimmed>().Any(t => t.Step == "heads"));
+        var plan = budget.Plan(session, session.Assemble(seeding));
+        Assert.Equal(shorter, plan.Changes.Any(t => t.Step == "heads"));
     }
 
     [Fact]
@@ -126,9 +126,9 @@ public sealed class CompactionTests
             new SessionFact.Entered("s", new(5, Entry.Message, "small"), 2),
             new SessionFact.Entered("s", new(6, Entry.Message, new string('m', 900)), 2),
             new SessionFact.Deferred("s", 6));
-        var end = MachineTests.ThroughClose(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: WindowLimit);
-        Assert.Equal(225, Assert.Single(end.Written.OfType<SessionFact.Trimmed>()).Why.Next);
-        Assert.Equal([5, 6], Rig.Fold(session, [.. end.Written]).Waiting);
+        var plan = WindowLimit.Plan(session, session.Assemble());
+        Assert.Equal(225, Assert.Single(plan.Changes).Why.Next);
+        Assert.Equal([5, 6], session.ReturnOffers().Waiting);
     }
 
     [Fact]
@@ -136,15 +136,13 @@ public sealed class CompactionTests
     {
         var offer = new Entry(5, Entry.Message, new string('m', 800));
         var session = Session.Fold(WithOldResult(new string('r', 600), 250), new SessionFact.Entered("s", offer, 2));
-        var end = MachineTests.ThroughClose(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: WindowLimit);
-
-        var trims = end.Written.OfType<SessionFact.Trimmed>();
+        var (trims, summary) = WindowLimit.Plan(session, session.Assemble());
         Assert.Equal(["heads", "thoughts"], trims.Select(t => t.Step));
         Assert.Equal([0L, 200L], trims.Select(t => t.Why.Next));
-        var closed = Rig.Fold(session, [.. end.Written]);
+        var closed = Rig.Fold(session.ReturnOffers(), [.. trims]);
         Assert.Equal(offer.N, Assert.Single(closed.Waiting));
         Assert.True(closed.Assemble().Fill + 200 <= WindowLimit.Limit);
-        Assert.Null(Assert.Single(end.Then.OfType<Do.Open>()).Summary);
+        Assert.Null(summary);
     }
 
     [Theory]
@@ -171,11 +169,9 @@ public sealed class CompactionTests
             new SessionFact.TurnStarted("s", 2, 3, 5),
             new SessionFact.Filled("s", 2, new(3, 450, 32_000)));
 
-        var end = MachineTests.ThroughClose(session, null, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "yielded")), budget: WindowLimit);
-
-        Assert.Empty(end.Written.OfType<SessionFact.Trimmed>());
-        var summary = Assert.Single(end.Then.OfType<Do.Open>());
-        Assert.Equal(new EntrySpan(2, 2), Assert.Single(summary.Source));
+        var (changes, summary) = WindowLimit.Plan(session, session.Assemble());
+        Assert.Empty(changes);
+        Assert.Equal(new EntrySpan(2, 2), Assert.Single(summary!.Source));
     }
 
     [Theory]
@@ -196,22 +192,25 @@ public sealed class CompactionTests
             new SessionFact.Entered("s", new(4, Entry.Message, "next")),
             new SessionFact.TurnStarted("s", 1, 2, 4),
             new SessionFact.Filled("s", 1, new(2, 450, 32_000)));
-        var end = MachineTests.ThroughClose(s, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")), budget: WindowLimit);
-        Assert.Equal(new EntrySpan(3, 3), Assert.Single(Assert.Single(end.Then.OfType<Do.Open>()).Source));
+        var plan = WindowLimit.Plan(s, s.Assemble());
+        Assert.Equal(new EntrySpan(3, 3), Assert.Single(plan.Summary!.Source));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_live_overflow_fails_work_but_waits_for_an_open_hand_back(bool handingBack)
+    public async Task A_live_overflow_fails_work_but_waits_for_an_open_hand_back(bool handingBack)
     {
-        var session = Rig.Fold(WithOldResult("small"), new SessionFact.Filled("s", 1, new(2, 490, 32_000)),
-            new SessionFact.Entered("s", new(5, Entry.Message, new string('m', 120))));
-        if (handingBack) session = Session.Fold(session, new SessionFact.ActIntended("s", new(1, 2, "done"), ActClass.Door, Session.HandBack, "built", Catch.Decided));
-        var step = MachineTests.ThroughClose(session, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 2, Ran, "yielded")),
-            budget: handingBack ? WindowLimit : WindowLimit with { Retain = 2 });
-        if (handingBack) Assert.Empty(step.Then);
-        else Assert.Contains("limit", Assert.Single(step.Written.OfType<SessionFact.Closed>()).Failed);
+        var driver = Held();
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Fill(490, 32_000);
+        await rig.Call(Say, id, new string('m', 120));
+        if (handingBack) driver.Current.Report(new Report.ActProposed(new(1, 1, "done"), ActClass.Door, Session.HandBack, "built"));
+        driver.Current.End("yielded");
+        var close = Rig.Body((await rig.Until(Rig.Written(Closed, id)))[^1]);
+        if (handingBack) Assert.Equal("built", close["result"]?.ToString());
+        else Assert.Contains("limit", close["failed"]?.ToString());
     }
 
     [Fact]
@@ -332,36 +331,6 @@ public sealed class CompactionTests
         Assert.Equal((attempts, provider, false), (work.Attempts, work.Provider, work.Summary));
     }
 
-    static Session HelperWithSettledDoor()
-    {
-        var act = new ActId(1, 2, "inspect");
-        var work = WithOldResult("original result") with { Parent = new("parent", act) };
-        var session = Summarising(Session.Fold(work, new SessionFact.ActIntended("s", act, ActClass.Door, "inspect", "read", Catch.Decided)), "brief");
-        var settled = Machine.On(session, null, new Input.Published(act, new(7, null, Kinds.Refused, "denied", null)));
-        return Rig.Fold(session, [.. settled.Written]);
-    }
-
-    [Fact]
-    public void A_door_settled_during_a_summary_lets_the_helper_hand_back_instead_of_reopening_work()
-    {
-        var session = HelperWithSettledDoor();
-        var end = MachineTests.ThroughClose(session, null, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "yielded")), budget: WindowLimit);
-        Assert.Equal("", Assert.Single(end.Written.OfType<SessionFact.Closed>()).Result);
-        Assert.DoesNotContain(end.Then, action => action is Do.Open);
-        Assert.Contains(end.Then, action => action is Do.Release);
-    }
-
-    [Fact]
-    public void Interrupting_the_summary_holds_the_helper_after_its_door_settles()
-    {
-        var session = HelperWithSettledDoor();
-        var report = new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, Ran, "interrupted"));
-        var end = Machine.On(session, new Verb.Interrupt(), report, budget: WindowLimit);
-        var last = Assert.Single(end.Written.OfType<SessionFact.TurnEnded>());
-        Assert.DoesNotContain(end.Written, fact => fact is SessionFact.Closed);
-        Assert.Equal(InterruptSource.Person, last.InterruptedBy);
-    }
-
     [Theory]
     [InlineData("interrupted", "brief", true, "interrupted")]
     [InlineData("providerFailed", "brief", true, "providerFailed")]
@@ -372,17 +341,10 @@ public sealed class CompactionTests
     public void Only_a_shorter_confirmed_yield_replaces_the_source(string reason, string text, bool confirmed, string? failure)
     {
         var session = Summarising(WithOldResult("original result"), text);
-        var interrupt = reason == "interrupted" ? new Verb.Interrupt() : null;
-        var step = MachineTests.ThroughClose(session, interrupt, new Input.FromRun(2, new SessionFact.TurnEnded("s", 2, 3, confirmed ? Ran : null, reason)), budget: WindowLimit);
-        if (interrupt is not null) Assert.IsType<Do.Answer>(step.Then[0]);
-        var trim = Assert.Single(step.Written.OfType<SessionFact.Trimmed>());
+        var trim = WindowLimit.Finish(session, session.Runs[^1], new("s", 2, 3, confirmed ? Ran : null, reason));
         if (failure is null) Assert.Null(trim.Failed);
         else Assert.Contains(failure, trim.Failed);
         Assert.Equal(failure is null ? [new EntrySpan(2, 2, 6)] : Array.Empty<EntrySpan>(), trim.Dropped);
-        Assert.Null(Assert.Single(step.Then.OfType<Do.Open>()).Summary);
-        var replay = step.After(session);
-        var admitted = Machine.On(replay, null, new Input.Admission(replay.Attempt, true), budget: WindowLimit with { Threshold = 1 });
-        Assert.Null(Assert.Single(admitted.Then.OfType<Do.Open>()).Summary);
     }
 
     [Theory]
@@ -472,12 +434,18 @@ public sealed class CompactionTests
         Assert.Single(driver.Starts);
     }
 
-    [Fact]
-    public async Task A_stalled_summary_open_releases_its_place_for_the_original_input()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_summary_that_dies_or_stalls_opening_releases_its_place_for_the_original_input(bool dies)
     {
         var driver = Held();
         var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var recap = new Scripted("recap", launch: new TaskCompletionSource().Task, opened: (_, _) => opening.SetResult());
+        var recap = new Scripted("recap", launch: dies ? null : new TaskCompletionSource().Task, opened: (_, sink) =>
+        {
+            if (dies) sink.Report(new Report.RunEnded("died opening"));
+            opening.SetResult();
+        });
         var budget = Budget with { CompactionCast = new("recap"), Retain = 1 };
         await using var rig = await Rig.Open(budget, driver, recap);
         var id = await Begin(rig);
@@ -487,7 +455,7 @@ public sealed class CompactionTests
         var say = await rig.Call(Say, id, input);
         driver.Current.End("yielded");
         await opening.Task.WaitAsync(Patience.Token);
-        await rig.Advance(budget.SummaryTimeout);
+        if (!dies) await rig.Advance(budget.SummaryTimeout);
         await Next(rig, id, say.Reply!.Seq);
         Assert.True(recap.Opening.IsCancellationRequested);
         Assert.Equal(input, driver.Turns.Last().Input.Text);

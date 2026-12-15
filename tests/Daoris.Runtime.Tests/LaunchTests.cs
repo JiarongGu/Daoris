@@ -244,9 +244,10 @@ public sealed class LaunchTests
         try
         {
             await rig.Until(Rig.Written(Say, id));
+            Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
             await rig.Advance(Policy.Ending);
             await rig.Until(Rig.Written(RunWaiting, id));
-            Assert.Equal("state.waiting-for-exit", Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]?.ToString());
+            Assert.True(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]!.GetValue<bool>());
             Assert.False(stopped.IsCompleted);
             Assert.Single(driver.Machines);
         }
@@ -258,35 +259,11 @@ public sealed class LaunchTests
         Assert.Equal(CarriedOut, (await stopped).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await resumed).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await message).Reply?.Message.Kind);
-        Assert.Null(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]);
-        Assert.Null(Rig.Body(Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke))["exit"]);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_blocking_disposal_gets_its_grace_before_a_forced_group_end(bool launched)
-    {
-        var release = new TaskCompletionSource();
-        var script = WaitFixture.Held();
-        script.Disposing = () => release.Task.Wait(Patience.Token);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, launched ? driver : script);
-        var id = await Start(rig);
-        await rig.Ran(id, 1);
-        script.Current.Report(new Report.RunEnded("death", 1));
-        await script.Closing.Task.WaitAsync(Patience.Token);
-        try
-        {
-            Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
-            await rig.Advance(Rig.Ending);
-            await rig.Until(Rig.Written(RunClosed, id));
-            var record = rig.Record();
-            var close = record.Single(Rig.Written(RunClosed, id)).Seq;
-            Assert.True(record.Single(Rig.Written(RunWaiting, id)).Seq < close);
-            if (launched) Assert.True(Proof(record, record.Single(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject) < close);
-        }
-        finally { release.TrySetResult(); }
+        Assert.False(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]!.GetValue<bool>());
+        var record = rig.Record();
+        var close = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        Assert.True(record.Single(Rig.Written(RunWaiting, id)).Seq < close.Seq);
+        Assert.Null(Rig.Body(close)["exit"]);
     }
 
     [Fact]
@@ -322,33 +299,18 @@ public sealed class LaunchTests
         Assert.Equal("during close", script.Turns.Last().Input.Text);
     }
 
-    [Fact]
-    public async Task A_permanent_refusal_after_a_transient_close_write_releases_the_life()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_permanent_group_end_failure_leaves_the_opening_for_replay_without_a_retry_loop(bool readOnly)
     {
-        var clock = new Testing.FakeClock();
-        var next = clock.Now + Policy.Backoff;
-        var store = new Rig.Recorded { Deny = RunClosed, DenyWhen = [new("now", Op.Eq, Value.Of(next.ToUnixTimeMilliseconds()))] };
         using var driver = new Launching(new(Rig.Provider, handsBack: false));
-        await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver], clock: clock);
-        var id = await Start(rig);
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        store.Writing = changes =>
+        var store = new Rig.Recorded { Deny = readOnly ? null : HalProtocol.EndGroup };
+        if (readOnly) store.Writing = changes =>
         {
-            if (!changes.Messages.Any(Rig.Written(RunClosed, id))) return;
-            store.Writing = null;
-            throw new SqliteException("locked", SQLITE_LOCKED);
+            if (changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup)) throw new SqliteException("read only", SQLITE_READONLY);
         };
-        var answer = rig.Call(Stop, id);
-        await rig.Advance(Policy.Backoff);
-        Assert.Equal(Refused, (await answer.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Kind);
-        Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
-    }
-
-    [Fact]
-    public async Task A_refused_group_end_leaves_the_opening_for_replay_without_a_retry_loop()
-    {
-        using var driver = new Launching(new(Rig.Provider, handsBack: false));
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.EndGroup }, Rig.Machine(), Policy, [driver]);
+        await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver]);
         var id = await Start(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var stop = rig.Call(Stop, id);
@@ -473,7 +435,7 @@ public sealed class LaunchTests
         finally { release.TrySetResult(); }
         var record = await rig.Until(Rig.Written(RunClosed, id));
         Assert.Equal("death", Rig.Body(record[^1])["cause"]!.ToString());
-        if (kind == RunWaiting) Assert.Single(record, Rig.Written(RunWaiting, id).Invoke);
+        if (kind == RunWaiting) Assert.Single(rig.Record(), Rig.Written(RunWaiting, id).Invoke);
         Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
         await rig.Advance(Policy.Backoff);
         await rig.Ran(id, 2);

@@ -76,7 +76,7 @@ public static partial class Machine
             input = new Input.Withdrawn();
         if (input is Input.FromRun r)
         {
-            if (r.Run != s.LogicalRun || r.What is SessionFact.RunClosed or SessionFact.Closed) return Nothing;
+            if (r.Run != s.LogicalRun) return Nothing;
             if (r.What is Report.RunEnded && s.Turning && s.TakenQuestion is not null && take == WorkTake.None && !s.Summarising)
                 return new([], [new Do.Close()]);
         }

@@ -11,20 +11,6 @@ public sealed class MachineTests
     static readonly SessionFact.ActIntended Intent = new("s", new(1, 1, "a"), ActClass.Door, Session.HandBack, "built", Catch.Decided),
         Own = new("s", new(1, 1, "o"), ActClass.Run, null, "make test", Catch.Decided);
 
-    // Supply group proof only when the machine requests a close.
-    public static Machine.Step ThroughClose(Session s, Verb? held, object input, WindowBudget? budget = null, WorkTake take = WorkTake.None,
-        bool midTurn = false, bool closing = false, int retries = 1)
-    {
-        var step = Machine.On(s, held, input, midTurn, budget: budget, closing: closing, take: take);
-        if (step.Then.OfType<Do.Close>().SingleOrDefault() is not { } close) return step;
-        var current = step.After(s);
-        var end = (input as Input.FromRun)?.What as Report.RunEnded;
-        var proof = new Input.Settled(current.Resident ? current.Run : current.Run + 1, closing ? new() : close, end, retries);
-        if (step.Then.Any(a => a is Do.GiveBack or Do.Reply)) take = WorkTake.None;
-        var settled = Machine.On(current, step.VerbAnswer is null ? held : null, proof, budget: budget, take: take);
-        return new([.. step.Written, .. settled.Written], [.. step.Then.Remove(close), .. settled.Then]);
-    }
-
     /// <summary>A row: the session's state and what else it holds (an input waiting, a result handed back, a turn running, a second run or attempt, the verb in
     /// hand, the door's act `a` or the provider's own act `o` open), what happens, the state it comes to, and what is written, then, after the slash, what
     /// the runtime carries out.</summary>
@@ -39,24 +25,17 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson limited reset closing", "move at limit", "WaitingOnPerson", "/ refuse: its wait already accepted a wake")]
     [InlineData("WaitingOnPerson limited message", "stop at limit", "WaitingOnPerson", "/ refuse: its wait already accepted a wake")]
     [InlineData("WaitingOnPerson limited waiting", "wake", "WaitingOnPerson", "/")]
-    [InlineData("WaitingOnPerson limited waiting", "say missed", "WaitingOnPerson", "context.deferred run.closed / leave notify")]
-    [InlineData("WaitingOnPerson limited waiting", "park", "WaitingOnPerson", "run.closed / leave")]
     [InlineData("WaitingOnPerson limited role", "work", "WaitingOnPerson", "/ returnoffer pause")]
     [InlineData("WaitingOnPerson limited child", "returned", "WaitingOnPerson", "act.outcome:done /")]
     [InlineData("WaitingOnPerson limited asking", "reply", "WaitingOnPerson", "session.answered /")]
-    [InlineData("WaitingOnPerson limited", "died", "WaitingOnPerson", "run.closed / leave")]
-    [InlineData("WaitingOnPerson limited offered", "died", "WaitingOnPerson", "run.closed / leave notify")]
     [InlineData("WaitingOnPerson limited taking", "take withdrawn", "WaitingOnPerson", "session.state / giveback")]
     [InlineData("WaitingOnPerson limited taking cold", "take withdrawn", "WaitingOnPerson", "session.state / giveback release")]
     [InlineData("WaitingOnPerson limited taking cold serves", "take withdrawn", "WaitingOnPerson", "session.state / giveback")]
-    [InlineData("WaitingOnPerson limited taking lost-question waiting", "wake", "WaitingOnPerson", "run.closed / leave notify")]
-    [InlineData("WaitingOnPerson limited taking lost-question", "died", "WaitingOnPerson", "run.closed / release")]
     [InlineData("Working taking", "work", "Working", "/ returnoffer")]
     [InlineData("WaitingOnPerson limited taking moving", "take withdrawn", "Starting", "/ giveback")]
     [InlineData("WaitingOnPerson limited taking moving cold role", "stop", "Stopped", "session.state / reply:work.interrupted@1 release answer")]
     [InlineData("WaitingOnPerson closing", "park", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson cold waiting", "wake", "Starting", "session.state / admit")]
-    [InlineData("WaitingOnPerson", "park", "WaitingOnPerson", "run.closed / leave")]
     [InlineData("WaitingOnPerson", "old park", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson waiting", "park", "WaitingOnPerson", "/")]
     [InlineData("Stopped holding-stop asking", "routed", "Stopped", "/")]
@@ -79,16 +58,12 @@ public sealed class MachineTests
     [InlineData("Starting cold taking withdrawn", "admitted", "WaitingOnPerson", "session.state / leave")]
     [InlineData("Working taking", "take withdrawn", "Working", "/ giveback interrupt:1")]
     [InlineData("Working helper taking lost", "before turn", "WaitingOnPerson", "turn.ended session.state / giveback")]
-    [InlineData("Working taking summary waiting", "take withdrawn", "WaitingOnPerson", "turn.ended context.trimmed session.state run.closed / giveback leave notify")]
     [InlineData("Working taking summary", "stop", "Stopping", "session.state / interrupt:1")]
     [InlineData("WaitingOnPerson cold serves", "stop", "Stopped", "session.state / drain release answer")]
-    [InlineData("Working asking holding-interrupt", "overdue", "WaitingOnPerson", "turn.ended run.closed session.state / answer leave")]
     [InlineData("Working taking", "turn ended", "WaitingOnPerson", "turn.ended session.state / reply:work.answer@1")]
     [InlineData("Working taking", "overflow", "WaitingOnPerson", "turn.ended session.state / reply:work.interrupted@1")]
-    [InlineData("Working taking waiting", "died", "Starting", "turn.ended run.closed session.state / reply:work.interrupted@1 leave backoff:1,1")]
     [InlineData("Working taking lost", "turn ended", "WaitingOnPerson", "turn.ended session.state / giveback")]
     [InlineData("WaitingOnPerson", "work", "Working", "context.entry turn.started:3 session.state / turn:3")]
-    [InlineData("WaitingOnPerson small-window", "work", "Failed", "context.entry run.closed session.closed session.state / reply:work.interrupted@1 release")]
     [InlineData("WaitingOnPerson cold", "work", "Starting", "context.entry session.state / admit")]
     [InlineData("WaitingOnPerson closing", "work", "WaitingOnPerson", "/ giveback")]
     [InlineData("WaitingOnPerson cold role", "work", "WaitingOnPerson", "/ reserve")]
@@ -102,7 +77,6 @@ public sealed class MachineTests
     [InlineData("Stopped turning holding-stop", "take withdrawn", "Stopped", "/")]
     [InlineData("Done", "returned", "Done", "/")]
     [InlineData("Working a-open", "returned", "Working", "/")]
-    [InlineData("Working helper", "parent ended", "Failed", "turn.ended run.closed session.closed session.state / release")]
     [InlineData("Done helper", "parent ended", "Done", "/")]
     [InlineData("Failed helper", "close failed", "Failed", "/")]
     [InlineData("Done helper closed", "fault", "Done", "/")]
@@ -111,12 +85,9 @@ public sealed class MachineTests
     [InlineData("Working", "say", "Working", "context.entry / answer")]
     [InlineData("Working", "say mid-turn", "Working", "context.entry>1 / say:1 answer")]
     [InlineData("WaitingOnPerson", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
-    [InlineData("Working", "unknown miss", "Failed", "turn.ended run.closed session.closed session.state / release")]
-    [InlineData("Working", "second miss", "Failed", "turn.ended run.closed session.closed session.state / release")]
     [InlineData("Working", "interrupt", "Working", "/ interrupt:1")]
     [InlineData("WaitingOnPerson", "interrupt", "WaitingOnPerson", "/ refuse: no turn of it is running")]
     [InlineData("Working", "stop", "Stopping", "session.state / interrupt:1")]
-    [InlineData("WaitingOnPerson", "stop", "Stopped", "session.state run.closed session.state / release answer")]
     [InlineData("Queued", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Starting", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Starting after-cut", "stop", "Stopped", "session.state / release answer")]
@@ -127,7 +98,6 @@ public sealed class MachineTests
     [InlineData("Acting a-open", "interrupt", "Acting", "/ refuse: it is handing back")]
     [InlineData("Acting a-open waiting", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("WaitingOnPerson a-open waiting", "door refused", "WaitingOnPerson", "act.outcome:refused / notify")]
-    [InlineData("WaitingOnPerson a-open waiting", "outcome", "Done", "act.outcome:done run.closed session.closed session.state / release")]
     [InlineData("Stopped", "resume", "Stopped", "/ prepare:2")]
     [InlineData("Stopped a-open", "resume", "Stopped", "/ refuse: a door of its last attempt is still open")]
     [InlineData("WaitingOnPerson", "resume", "WaitingOnPerson", "/ refuse: it is not stopped")]
@@ -147,8 +117,6 @@ public sealed class MachineTests
     [InlineData("Starting waiting", "run opened", "Working", "run.opened turn.started:2 session.state / turn:2")]
     [InlineData("Starting", "run opened", "WaitingOnPerson", "run.opened session.state /")]
     [InlineData("Starting waiting", "no summary", "Starting", "context.trimmed / open")]
-    [InlineData("Starting waiting", "summary died opening", "Starting", "context.trimmed run.closed / open")]
-    [InlineData("Starting waiting", "summary exit unconfirmed", "Starting", "context.trimmed run.closed / open")]
     [InlineData("Starting", "text", "Failed", "session.closed session.state / release")]
     [InlineData("Working", "text", "Working", "context.entry /")]
     [InlineData("Working", "intent", "Acting", "act.intent session.state / publish")]
@@ -158,7 +126,6 @@ public sealed class MachineTests
     [InlineData("Acting a-open o-open", "outcome", "Acting", "act.outcome:done / result")]
     [InlineData("Stopped turning holding-stop", "seen intent", "Stopped", "act.intent /")]
     [InlineData("Stopped turning holding-stop o-open", "done", "Stopped", "act.outcome:done /")]
-    [InlineData("Stopped turning holding-stop", "interrupted", "Stopped", "turn.ended run.closed / release answer")]
     [InlineData("Working", "seen intent", "Acting", "act.intent session.state /")]
     [InlineData("Acting o-open", "allowed", "Acting", "/ decide:allow")]
     [InlineData("Stopped turning holding-stop o-open", "allowed", "Stopped", "/")]
@@ -166,64 +133,27 @@ public sealed class MachineTests
     [InlineData("Acting a-open o-open holding-interrupt", "turn ended", "WaitingOnPerson", "turn.ended act.cutoff session.state / answer")]
     [InlineData("Acting o-open", "refused", "Working", "act.outcome:refused session.state / decide:refuse")]
     [InlineData("Acting o-open", "done", "Working", "act.outcome:done session.state /")]
-    [InlineData("Stopped holding-stop o-open", "run closed", "Stopped", "run.closed act.cutoff / release answer")]
-    [InlineData("Stopped holding-stop a-open o-open", "run closed", "Stopped", "run.closed act.cutoff / leave answer")]
     [InlineData("Stopped a-open", "outcome", "Done", "act.outcome:done session.closed session.state / release")]
     [InlineData("Working second-run a-open", "outcome", "Working", "act.outcome:done /")]
-    [InlineData("Acting o-open holding-interrupt", "fault", "Failed", "turn.ended run.closed act.cutoff session.closed session.state / release refuse: it failed")]
-    [InlineData("Working handed-back", "turn ended", "Done", "turn.ended run.closed session.closed session.state / release")]
-    [InlineData("Working handed-back holding-interrupt", "overdue", "Done", "turn.ended run.closed session.closed session.state / answer release")]
-    [InlineData("Stopped turning handed-back holding-stop", "turn ended", "Done", "turn.ended run.closed session.closed session.state / release refuse: it has already handed back")]
     [InlineData("Working waiting holding-interrupt", "turn ended", "Working", "turn.ended turn.started:2 / turn:2 answer")]
     [InlineData("Working holding-interrupt", "turn ended", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
     [InlineData("Working taking", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
-    [InlineData("Working taking summary", "limited", "Starting", "turn.ended context.trimmed session.state run.closed / open")]
-    [InlineData("Stopped turning holding-stop", "limited", "Stopped", "turn.ended run.closed / release answer")]
-    [InlineData("Working handed-back", "limited", "Done", "turn.ended run.closed session.closed session.state / release")]
     [InlineData("Working", "overflow", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working", "providerFailed", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
-    [InlineData("Working helper", "turn ended", "Done", "turn.ended run.closed session.closed session.state / release")]
-    [InlineData("Working helper said", "turn ended", "Done", "turn.ended run.closed session.closed session.state / release")]
     [InlineData("Working helper", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
-    [InlineData("Working helper stop-on-limit", "limited", "Failed", "turn.ended run.closed session.closed session.state / release")]
-    [InlineData("WaitingOnPerson helper limited", "stop at limit", "Failed", "session.limit.changed run.closed session.closed session.state / answer release")]
-    [InlineData("Working helper", "overflow", "Failed", "turn.ended run.closed session.closed session.state / release")]
-    [InlineData("Acting helper o-open", "providerFailed", "Failed", "turn.ended act.cutoff run.closed session.closed session.state / release")]
     [InlineData("Working helper message holding-interrupt", "interrupted", "Working", "turn.ended turn.started:3 / turn:3 answer")]
     [InlineData("Working helper offered holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working helper holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
-    [InlineData("WaitingOnPerson helper interrupted a-open other-door", "outcome", "Failed", "act.outcome:done run.closed session.closed session.state / release")]
-    [InlineData("Working helper taking", "interrupted", "Failed", "turn.ended run.closed session.closed session.state / reply:work.interrupted@1 release")]
     [InlineData("Working helper taking withdrawn", "interrupted", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("Working helper waiting", "limited", "WaitingOnPerson", "turn.ended session.waiting session.state /")]
-    [InlineData("WaitingOnPerson helper yielded a-open", "door refused", "Done", "act.outcome:refused run.closed session.closed session.state / release")]
-    [InlineData("WaitingOnPerson helper yielded a-open other-door", "door refused", "Done", "act.outcome:refused run.closed session.closed session.state / release")]
     [InlineData("Working helper waiting", "turn ended", "Working", "turn.ended turn.started:2 / turn:2")]
     [InlineData("Working helper asking", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
-    [InlineData("Working helper offered", "offer taken after yield", "Done", "context.taken run.closed session.closed session.state / release")]
     [InlineData("Done handed-back offered", "offer taken", "Done", "context.taken /")]
-    [InlineData("Stopped turning waiting holding-stop", "turn ended", "Stopped", "turn.ended run.closed / release answer")]
     [InlineData("Stopped holding-stop", "turn ended", "Stopped", "/")]
     [InlineData("Done handed-back", "turn ended", "Done", "/")]
-    [InlineData("Stopped holding-stop", "run closed", "Stopped", "run.closed / release answer")]
-    [InlineData("Done", "run closed", "Done", "run.closed / release")]
-    [InlineData("WaitingOnPerson", "run closed", "Failed", "run.closed session.closed session.state / release")]
-    [InlineData("Stopped turning holding-stop", "died", "Stopped", "turn.ended run.closed / release answer")]
-    [InlineData("Acting o-open a-open", "died", "Starting", "turn.ended run.closed act.cutoff session.state / leave backoff:1,1")]
-    [InlineData("Working holding-interrupt", "died", "WaitingOnPerson", "turn.ended run.closed session.state / answer release")]
-    [InlineData("Working handed-back", "died", "Done", "turn.ended run.closed session.closed session.state / release")]
-    [InlineData("Working", "died exhausted", "Failed", "turn.ended run.closed session.closed session.state / release")]
-    [InlineData("Working", "exit unconfirmed", "Starting", "turn.ended run.closed session.state / leave backoff:1,1")]
-    [InlineData("Working taking summary", "exit unconfirmed", "Starting", "turn.ended context.trimmed session.state run.closed / open")]
-    [InlineData("WaitingOnPerson limited moving", "exit unconfirmed", "Starting", "run.closed / leave prepare:2")]
-    [InlineData("WaitingOnPerson limited", "exit unconfirmed", "WaitingOnPerson", "run.closed / leave")]
-    [InlineData("WaitingOnPerson closing", "exit unconfirmed", "WaitingOnPerson", "run.closed / leave")]
-    [InlineData("Stopped holding-stop", "exit unconfirmed", "Stopped", "run.closed / release answer")]
-    [InlineData("Working waiting holding-interrupt", "exit unconfirmed", "Starting", "turn.ended run.closed session.state / answer leave admit")]
-    [InlineData("Working taking", "exit unconfirmed", "Starting", "turn.ended run.closed session.state / reply:work.interrupted@1 leave backoff:1,1")]
     [InlineData("Starting after-cut", "backoff ended", "Starting", "context.entry / admit")]
     [InlineData("Starting continuing", "run opened", "Working", "run.opened turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson cold", "say", "WaitingOnPerson", "context.entry / answer prepare:2")]
@@ -233,13 +163,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson cold waiting", "helper started", "Starting", "session.requested session.state / start admit")]
     [InlineData("WaitingOnPerson cold a-open", "door refused", "WaitingOnPerson", "act.outcome:refused / release")]
     [InlineData("Working second-run", "fault", "Working", "/")]
-    [InlineData("Working waiting holding-interrupt", "overdue", "Starting", "turn.ended run.closed session.state / answer leave admit")]
-    [InlineData("Working offered holding-interrupt", "overdue", "Starting", "turn.ended run.closed session.state / answer leave admit")]
-    [InlineData("Acting a-open waiting holding-interrupt", "overdue", "WaitingOnPerson", "turn.ended run.closed session.state / answer leave")]
     [InlineData("Working holding-interrupt", "previous turn overdue", "Working", "/")]
-    [InlineData("Acting streaming o-open holding-interrupt", "overdue", "WaitingOnPerson", "context.entry:partial=still working turn.ended act.cutoff run.closed session.state / answer release")]
-    [InlineData("Stopped turning streaming holding-stop", "overdue", "Stopped", "context.entry:partial=still working turn.ended run.closed / release answer")]
-    [InlineData("Stopped turning holding-stop", "overdue", "Stopped", "turn.ended run.closed / release answer")]
     [InlineData("Stopped holding-stop", "overdue", "Stopped", "/")]
     public void Each_input_takes_a_session_from_its_state_to_the_next_writing_and_carrying_out_what_its_row_says(string state, string happened, string next,
         string written)
@@ -251,7 +175,7 @@ public sealed class MachineTests
         {
             State = now, Attempt = words.Contains("second-attempt") ? 2 : 1, Resident = resident,
             Parent = words.Contains("helper") ? new("parent", Intent.Act) : null,
-            Limits = new(words.Contains("stop-on-limit") || happened == "helper started" ? [LimitStep.Stop] : null),
+            Limits = new(happened == "helper started" ? [LimitStep.Stop] : null),
             Run = words.Contains("second-run") ? 2 : resident || words.Contains("after-cut") || words.Contains("cold") ? 1 : 0,
             Turn = 1, Turning = now is Working or Acting && !words.Contains("between") || words.Contains("turning"), Role = "builder", Place = new Place("w"),
             Entries = [new Entry(1, Entry.Instructions, ""), new Entry(2, Entry.Brief, "build it")],
@@ -264,14 +188,10 @@ public sealed class MachineTests
             session = session! with { Open = session.Open.Add(Intent.Act, new(6, Intent with { Door = Session.HelperStart }, "child")) };
         if (happened == "helper started")
             session = Session.Fold(session, Intent with { Door = Session.HelperStart, Input = """{"brief":"review"}""" });
-        if (words.Contains("offered") || happened is "say missed" or "second miss")
+        if (words.Contains("offered") || happened == "say missed")
             session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
         if (words.Contains("message")) session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Message, "finish")));
         if (words.Contains("asking")) session = session! with { Questions = session.Questions.Add(1, new("ready?", default, "builder", null)) };
-        if (words.Contains("yielded") || happened == "offer taken after yield")
-            session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "yielded"));
-        if (happened == "offer taken after yield") session = Session.Fold(session, new SessionFact.Became("s", WaitingOnPerson));
-        if (words.Contains("interrupted")) session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "interrupted"));
         if (words.Contains("closed")) session = Session.Fold(session, new SessionFact.Closed("s", "built"), 8);
         if (words.Contains("taking"))
         {
@@ -288,22 +208,14 @@ public sealed class MachineTests
             var work = session! with { State = Working, Turning = true, Resident = true };
             session = Machine.On(work, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, 1, null, "limited"))).After(work);
             if (!resident) session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "parked", RunCause.Runtime));
-            if (words.Contains("lost-question"))
-                session = Machine.On(session, null, new Input.Withdrawn(), take: WorkTake.Lost).After(session);
             if (words.Contains("reset")) session = Machine.On(session, null, new Input.Reset(1, 1, "continue")).After(session);
             if (words.Contains("moving")) session = Machine.On(session, change, decision, take: WorkTake.Role).After(session);
         }
         if (words.Contains("serves")) session = Session.Fold(session, new SessionFact.Opened("s", 1, "builder", new(), null, 7, true));
-        if (words.Contains("said"))
-            foreach (var text in new[] { "draft", "reviewed", "after" })
-                session = Session.Fold(session, new SessionFact.Entered("s", new(session!.Entries.Count + 1, text == "after" ? Entry.Thought : Entry.Said, text)));
-        if (happened == "second miss") session = Session.Fold(session, new SessionFact.Deferred("s", 3));
         if (at == Queued) session = Session.Fold(session, new SessionFact.Became("s", Queued), 4);
         if (words.Contains("continuing")) session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, "continue", "continue")));
         if (words.Contains("after-cut")) session = Rig.Fold(session!, new SessionFact.TurnEnded("s", 1, 1, null, "cut"),
             new SessionFact.RunClosed("s", 1, "fell", RunCause.Death));
-        if (words.Contains("streaming"))
-            foreach (var part in new[] { "still ", "working" }) session = Session.Fold(session, new SessionFact.Streamed("s", part));
         Verb? held = words.Contains("holding-stop") ? new Verb.Stop() : words.Contains("holding-interrupt") ? new Verb.Interrupt()
             : words.Contains("holding-resume") ? new Verb.Resume() : null;
         object what = happened switch
@@ -328,8 +240,7 @@ public sealed class MachineTests
             "prepared" => new Input.Prepared(new SessionFact.Opened("s", session!.Attempt + 1, "builder", new Place("w"), null, 7)),
             "unprepared" => new Input.Unprepared("busy"),
             "backoff ended" => new Input.Retry(1, 1),
-            "no summary" or "summary died opening" or "summary exit unconfirmed" => new Input.NoSummary(new(90, 5, 80, null), new("recap"), "missing",
-                happened == "no summary" ? null : 1),
+            "no summary" => new Input.NoSummary(new(90, 5, 80, null), new("recap"), "missing"),
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
             "admitted" => new Input.Admission(session!.Attempt, Given: true),
             "an earlier attempt's admission" => new Input.Admission(session!.Attempt - 1, Given: true),
@@ -343,8 +254,8 @@ public sealed class MachineTests
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
                 "text" => new Report.Text(1, "it is built"),
-                "offer taken" or "offer taken after yield" => new SessionFact.Taken("s", 3),
-                "say missed" or "unknown miss" or "second miss" => new SessionFact.Deferred("s", 3),
+                "offer taken" => new SessionFact.Taken("s", 3),
+                "say missed" => new SessionFact.Deferred("s", 3),
                 "intent" => Intent,
                 "seen intent" => Own with { Caught = Catch.Seen },
                 "done" => new Report.ActDone(Own.Act, "it ran"),
@@ -353,38 +264,23 @@ public sealed class MachineTests
                 "fault" => new Input.Failed("fell"),
                 "overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 1, null, "interrupted")),
                 "previous turn overdue" => new Input.Overdue(new SessionFact.TurnEnded("s", 1, 0, null, "interrupted")),
-                _ => new Report.RunEnded("fell", happened == "exit unconfirmed" ? null : 0),
+                _ => throw new ArgumentException(happened),
             }),
         };
 
-        var take = words.Contains("withdrawn") || words.Contains("lost-question") ? WorkTake.None : words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
+        var take = words.Contains("withdrawn") ? WorkTake.None : words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
             : words.Contains("taking") || what is Input.Offer ? WorkTake.Direct : WorkTake.None;
-        var budget = words.Contains("summary") || words.Contains("small-window")
-            ? new WindowBudget(words.Contains("small-window") ? 1 : 100, Seeding.Native, 80, 1, 10) : null;
-        var step = session is null ? Machine.On(null, held, what) :
-            ThroughClose(session, what as Verb ?? held, what, budget, take, happened == "say mid-turn", words.Contains("closing"),
-                happened == "died exhausted" ? 0 : 1);
+        var step = Machine.On(session, what as Verb ?? held, what, happened == "say mid-turn", closing: words.Contains("closing"), take: take);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
-        if (words.Contains("helper") && happened == "interrupted" && (words.Contains("offered") || words.Contains("message")))
-        {
-            var running = words.Contains("offered") ? Machine.On(after, null, new Input.FromRun(1, new SessionFact.Deferred("s", 3))).After(after!) : after!;
-            Assert.Equal(Done, ThroughClose(running, null, new Input.FromRun(1, running.EndTurn("yielded"))).After(running).State);
-        }
         if (words.Contains("limited") && happened == "take withdrawn" && !words.Contains("moving")) Assert.Null(after!.TakenQuestion);
-        if (words.Contains("taking") && happened == "died" && !words.Contains("lost-question"))
-            Assert.Contains(new Do.Open(), Machine.On(after, null, new Input.Admission(after!.Attempt, true)).Then);
         if (happened == "helper started")
             Assert.Equal(session!.Limits.OnLimit, Assert.Single(step.Written.OfType<SessionFact.Requested>()).OnLimit);
-        if (happened == "limited" && words.Contains("summary")) Assert.Equal([4], after!.Waiting);
         if (words.Contains("taking") && next is "Stopped" or "WaitingOnPerson")
             Assert.Equal(words.Contains("waiting") ? [2] : Array.Empty<int>(), after!.Waiting);
         if (take == WorkTake.Direct && happened == "turn ended") Assert.Empty(Assert.Single(step.Then.OfType<Do.Reply>()).Body);
-        if (words.Contains("helper") && happened == "turn ended" && next == "Done") Assert.Equal(words.Contains("said") ? "reviewed" : "", after!.Result);
         if (state is "Working" or "Working holding-interrupt" && happened is "limited" or "providerFailed" or "overflow" or "interrupted")
             Assert.Equal(after, step.Parking(session!));
-        if (next == "Failed" && happened is "limited" or "providerFailed" or "overflow")
-            Assert.Equal(happened, Assert.Single(step.Written.OfType<SessionFact.Closed>()).Failed);
         var actual = $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim();
         Assert.True((next, written) == (after?.State.ToString() ?? "none", actual), $"{state} + {happened} => {after?.State} | {actual}");
         if (after is not null) Assert.Equal(Enumerable.Range(1, after.Entries.Count), after.Entries.Select(e => e.N));
@@ -428,25 +324,6 @@ public sealed class MachineTests
         var probe = reports[^1] is "unknown" or "manual";
         Assert.Equal((reports.Length, probe, now.AddMinutes(minutes)), (s.Limits.Wait!.Attempt, s.Limits.Wait.Probe, s.Limits.Wait.Next));
         Assert.Equal(s.Limits.Current!.Resets, s.Limits.Wait.Until);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_terminal_step_closes_a_registered_opening_before_the_session(bool handBack)
-    {
-        var opening = Rig.Fold(new Session("s") { State = Starting, Run = 1 }, Intent,
-            new SessionFact.RunOpening("s", 2, 1, "launch"));
-        Input input = handBack
-            ? new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null))
-            : new Input.Failed("open failed");
-        var asked = Machine.On(opening, null, input);
-        Assert.DoesNotContain(asked.Written, f => f is SessionFact.Closed or SessionFact.RunClosed);
-        var step = Machine.On(asked.After(opening), null, new Input.Settled(2, Assert.Single(asked.Then.OfType<Do.Close>())));
-        Assert.Equal(handBack ? Done : Failed, step.After(asked.After(opening)).State);
-        var close = Assert.Single(step.Written.OfType<SessionFact.RunClosed>());
-        Assert.Equal(2, close.Run);
-        Assert.True(step.Written.IndexOf(close) < step.Written.IndexOf(Assert.Single(step.Written.OfType<SessionFact.Closed>())));
     }
 
     [Theory]
@@ -515,27 +392,6 @@ public sealed class MachineTests
         Assert.Same(change, Machine.Retry(change, lostWork: true));
     }
 
-    [Theory]
-    [InlineData("interrupted")]
-    [InlineData("yielded")]
-    public void A_persons_interrupt_holds_a_helper_through_direct_work_until_the_next_message(string reason)
-    {
-        var s = new Session("s") { Parent = new("parent", Intent.Act), State = Working, Turning = true, Resident = true, Run = 1, Turn = 1 };
-        void Apply(Machine.Step step) => s = step.Written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
-        Input.FromRun End(string why) => new(1, new SessionFact.TurnEnded("s", 1, s.Turn, null, why));
-        Apply(Machine.On(s, new Verb.Interrupt(), End("interrupted")));
-        Apply(Machine.On(s, null, new Input.Offer("check"), take: WorkTake.Direct));
-        var withdrawn = reason == "interrupted";
-        if (withdrawn) Apply(Machine.On(s, null, new Input.Withdrawn(), take: WorkTake.Lost));
-        var end = Machine.On(s, null, End(reason), take: withdrawn ? WorkTake.None : WorkTake.Direct);
-        Apply(end);
-        Assert.Equal(WaitingOnPerson, s.State);
-        Apply(Machine.On(s, null, new Verb.Say("finish")));
-        Apply(Machine.On(s, null, new Input.Wake()));
-        Apply(ThroughClose(s, null, End("yielded")));
-        Assert.Equal(Done, s.State);
-    }
-
     [Fact]
     public void Helpers_return_once_each_in_outcome_order()
     {
@@ -554,7 +410,6 @@ public sealed class MachineTests
     static string Word(SessionFact fact) => fact.Kind[..fact.Kind.IndexOf('@')] + fact switch
     {
         SessionFact.Entered { Turn: { } turn } => $">{turn}",
-        SessionFact.Entered { Entry.Kind: Entry.Partial } e => $":partial={e.Entry.Text}",
         SessionFact.TurnStarted t => $":{t.Input}",
         SessionFact.ActEnded o => $":{o.End.ToString().ToLowerInvariant()}",
         _ => "",
@@ -569,7 +424,6 @@ public sealed class MachineTests
         Do.ReturnOffer { Wake: not null } => "returnoffer pause",
         Do.Release { Drain: true } => "drain release",
         Do.Reply r => $"reply:{r.Kind}",
-        Do.Backoff b => $"backoff:{b.Attempt},{b.Run}",
         Do.Turn t => $"turn:{t.Input.N}",
         Do.Say s => $"say:{s.Running}",
         Do.Interrupt i => $"interrupt:{i.Running}",

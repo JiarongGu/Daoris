@@ -245,6 +245,72 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task An_unsuccessful_helper_turn_returns_its_reason_to_the_parent()
+    {
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, helper) = await StartHelper(rig);
+        await rig.Ran(helper, 1);
+        child.Current.End("providerFailed");
+        await rig.Ran(id, 2);
+        Assert.Equal($"Helper {helper}\nproviderFailed", parent.Turns.Last().Input.Text);
+    }
+
+    [Fact]
+    public async Task A_helper_held_by_interrupt_completes_direct_work_but_only_returns_after_a_message()
+    {
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, helper) = await StartHelper(rig);
+        await rig.Ran(helper, 1);
+        await rig.Call(Interrupt, helper);
+        var work = rig.Window.CallAsync(new Message(WorkAsk, helper)
+        {
+            Request = true, Deadline = rig.Clock.Now + Rig.DirectLease, About = WaitFixture.Consumer(rig, helper), Body = "question",
+        });
+        await rig.Ran(helper, 2);
+        child.Current.End("yielded");
+        Assert.Equal(WorkAnswer, (await work.WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await rig.Call(Say, helper, "finish")).Reply?.Message.Kind);
+        await rig.Ran(helper, 3);
+        child.Current.Text("reviewed");
+        child.Current.Thought("later");
+        child.Current.End("yielded");
+        await rig.Ran(id, 2);
+        Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_door_settled_during_a_summary_returns_the_helper_unless_interrupted(bool interrupt)
+    {
+        await using var rig = await Rig.Open(Settings, new Policy(2, Rig.Ending) { Retain = 1 }, parent, child);
+        var (id, helper) = await StartHelper(rig);
+        var door = await rig.Build(child, helper);
+        child.Current.Text("earlier");
+        await rig.Call(Say, helper, "next");
+        child.Current.End("yielded");
+        await rig.Ran(helper, 2);
+        child.Current.Text("result");
+        child.Current.Fill(200_000, 200_000);
+        child.Current.End("yielded");
+        await rig.Ran(helper, 3);
+        Assert.Equal(Entry.Summarise, child.Turns.Last().Input.Kind);
+        await rig.Window.Acknowledge(door.Receipt, new Message(Done, helper));
+        var outcome = (await rig.Until(Rig.Written(ActOutcome, helper)))[^1];
+        if (interrupt)
+        {
+            await rig.Call(Interrupt, helper);
+            await rig.Until(m => m.Seq > outcome.Seq && Rig.Became(helper, SessionState.WaitingOnPerson)(m));
+        }
+        else
+        {
+            child.Current.End("yielded");
+            await rig.Ran(id, 2);
+            Assert.Equal($"Helper {helper}\nresult", parent.Turns.Last().Input.Text);
+        }
+    }
+
+    [Fact]
     public async Task A_parent_receives_the_close_while_an_ordinary_door_is_still_out()
     {
         await using var rig = await Rig.Open(Settings, null, parent, child);

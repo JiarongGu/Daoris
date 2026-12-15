@@ -22,85 +22,15 @@ public sealed class SessionTests
         Assert.Equal(QuestionTurn.TakenQuestion, closed.TakenQuestion);
         Assert.True(closed.NeedsContinuation);
         Assert.Equal(0, closed.Cuts);
-    }
-
-    [Theory]
-    [InlineData(WorkTake.Direct)]
-    [InlineData(WorkTake.None)]
-    public void Only_a_death_during_a_taken_question_charges_and_arms_backoff(WorkTake take)
-    {
-        var work = QuestionTurn;
-        if (take == WorkTake.None)
-            Assert.Contains(new Do.Interrupt(2), Machine.On(work, null, new Input.Withdrawn(), take: WorkTake.Lost).Then);
-        var end = new Report.RunEnded("fell", 1);
-        var request = Machine.On(work, null, new Input.FromRun(1, end), take: take);
-        var step = Machine.On(work, null, new Input.Settled(1, Assert.Single(request.Then.OfType<Do.Close>()), end, 2), take: take);
-        var after = step.After(work);
-        if (take == WorkTake.Direct)
-        {
-            Assert.Equal(1, after.Cuts);
-            Assert.Contains(new Do.Backoff(work.Attempt, work.Run), step.Then);
-            Assert.Contains(new Do.Reply(RuntimeService.WorkInterrupted), step.Then);
-        }
-        else
-        {
-            Assert.Equal(0, after.Cuts);
-            Assert.DoesNotContain(step.Then, a => a is Do.Backoff);
-        }
+        var again = Machine.Recover(closed, new Dictionary<string, Session>()).After(closed);
+        Assert.True(again.Continuing);
+        Assert.Empty(Machine.Recover(again, new Dictionary<string, Session>()).Written);
     }
 
     [Fact]
-    public void A_withdrawal_after_death_does_not_interrupt_a_disposing_driver()
-    {
-        var work = QuestionTurn;
-        var lost = Machine.On(work, null, new Input.Withdrawn(), closing: true, take: WorkTake.Lost);
-        Assert.IsType<Do.GiveBack>(Assert.Single(lost.Then));
-    }
-
-    [Fact]
-    public void A_reset_received_during_park_runs_after_settlement()
-    {
-        var run = Running with { State = SessionState.Working };
-        var waiting = Machine.On(run, null, new Input.FromRun(1, run.EndTurn("limited"))).After(run);
-        var reset = Machine.On(waiting, null, new Input.Reset(1, 1, "continue"), closing: true);
-        Assert.DoesNotContain(reset.Then, a => a is Do.Open or Do.Turn or Do.Admit);
-        var step = Machine.On(reset.After(waiting), null, new Input.Settled(1, new()));
-        Assert.Contains(new Do.Notify(), step.Then);
-        Assert.Equal(Entry.Reset, step.After(reset.After(waiting)).NextInput?.Kind);
-    }
-
-    [Fact]
-    public void A_stop_during_disposal_does_not_interrupt_the_closed_driver_or_publish_stopped_before_proof()
-    {
-        var run = Running with { State = SessionState.Working };
-        var stop = new Verb.Stop();
-        var request = Machine.On(run, stop, stop, closing: true);
-        Assert.DoesNotContain(request.Then, a => a is Do.Interrupt or Do.Answer);
-        Assert.Null(request.Terminal);
-        var step = Machine.On(request.After(run), stop, new Input.Settled(1, new()));
-        Assert.IsType<RunClosed>(step.Written[^2]);
-        Assert.Equal(SessionState.Stopped, Assert.IsType<Became>(step.Written[^1]).State);
-        Assert.IsType<Do.Answer>(step.VerbAnswer);
-    }
-
-    [Fact]
-    public void Neither_a_resident_fault_nor_an_opening_fault_can_write_a_close_before_proof()
-    {
-        var opening = Session.Fold(new Session("s"), new SessionFact.RunOpening("s", 1, 1, "launch"));
-        foreach (var run in new[] { opening, Running })
-        {
-            var step = Machine.On(run, null, new Input.Failed("fault"));
-            Assert.DoesNotContain(step.Written, f => f is RunClosed or Closed);
-            Assert.Contains(step.Then, a => a is Do.Close);
-        }
-    }
-
-    [Fact]
-    public void A_driver_cannot_supply_a_close_fact_and_a_duplicate_settlement_does_nothing()
+    public void A_duplicate_settlement_does_nothing()
     {
         var work = Running with { State = SessionState.Working };
-        var falseClose = new RunClosed("s", 1, "early", RunCause.Runtime);
-        Assert.Empty(Machine.On(work, null, new Input.FromRun(1, falseClose)).Written);
         var proof = new Input.Settled(1, new(Unexpected: true), new("gone"), 2);
         var settled = Machine.On(work, null, proof).After(work);
         Assert.Empty(Machine.On(settled, null, proof).Written);
@@ -112,17 +42,6 @@ public sealed class SessionTests
         var work = Running with { State = SessionState.Working, Cuts = 1 };
         var step = Machine.On(work, null, new Input.Settled(1, new(Unexpected: true), new("lost"), 2));
         Assert.Equal(work.Cuts + 1, step.After(work).Cuts);
-    }
-
-    [Fact]
-    public void Shutdown_cuts_a_turn_without_charging_it_and_recovery_continues_it_once()
-    {
-        var work = Running with { State = SessionState.Working };
-        var stopped = Machine.On(work, null, new Input.Settled(1, new(), Shutdown: true)).After(work);
-        Assert.Equal(work.Cuts, stopped.Cuts);
-        var again = Machine.Recover(stopped, new Dictionary<string, Session>()).After(stopped);
-        Assert.True(again.Continuing);
-        Assert.Empty(Machine.Recover(again, new Dictionary<string, Session>()).Written);
     }
 
     [Fact]

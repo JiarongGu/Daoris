@@ -257,6 +257,24 @@ public sealed class QuestionTests
     }
 
     [Fact]
+    public async Task A_death_during_a_question_spends_one_retry_and_only_the_next_message_runs_after_backoff()
+    {
+        var policy = new Policy(2, Rig.Ending, Retries: 1);
+        await using var rig = await Rig.Open(Settings, policy, builder, reviewer);
+        var (id, q, target) = await Reviewing(rig);
+        await rig.Call(Say, target, "next");
+        reviewer.Current.Report(new Report.RunEnded("fell"));
+        await rig.Ran(id, 2);
+        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", builder.Turns.Last().Input.Text);
+        var due = rig.Clock.Now + policy.Backoff;
+        await rig.Advance(policy.Backoff);
+        Assert.Equal(due, (await rig.Ran(target, 3)).At);
+        Assert.Equal(["review", "what changed?", "next"], reviewer.Turns.Select(t => t.Input.Text));
+        reviewer.Current.Report(new Report.RunEnded("again"));
+        await rig.Until(Rig.Became(target, SessionState.Failed));
+    }
+
+    [Fact]
     public async Task An_answerer_that_cannot_record_its_failure_releases_the_started_take()
     {
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = Closed }, Settings, null, [builder, reviewer]);
@@ -546,16 +564,20 @@ public sealed class QuestionTests
         if (end != SessionState.Stopped) Assert.Single(terminal.Messages, Rig.Written(Closed, id).Invoke);
     }
 
-    [Fact]
-    public async Task Stopping_the_asker_interrupts_the_turn_and_resume_observes_that_ending()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stopping_the_asker_interrupts_the_turn_and_resume_observes_that_ending(bool exits)
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
+        if (exits) reviewer.Interrupting = () => reviewer.Current.Report(new Report.RunEnded("withdrawn"));
         await Withdraw(rig, id);
         await rig.Call(Resume, id);
         await reviewer.Interrupted.WaitAsync(Patience.Token);
         var prior = (await rig.Until(m => Rig.Written(TurnEnded, target)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2))[^1];
         Assert.Equal("interrupted", Rig.Body(prior)["reason"]!.GetValue<string>());
+        if (exits) Assert.Equal("runtime", Rig.Body((await rig.Until(Rig.Written(RunClosed, target)))[^1])["cause"]!.ToString());
         var successor = Consumer(rig, id);
         await rig.Until(m => Rig.Written(Answered, id)(m) || m.Message.Kind == Role && m.From == successor);
         Assert.Equal(q, Assert.Single(rig.Record(), m => m.Message.Kind == Role).Message.Re);

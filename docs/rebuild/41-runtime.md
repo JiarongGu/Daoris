@@ -190,7 +190,7 @@ outstanding offers in message order. A confirmation or miss without an offer bre
 
 **Context** (`session.context@1`) reads the window even for an ended session.
 `SessionContext.cs` returns `session.window@1` showing the entries, waiting inputs, the
-`exitWait` catalogue key during a slow close,
+`exitWait` flag for a slow close,
 estimated and live fill, each opening's cast and sent ranges, and compactions.
 
 `RunPlan.cs` selects the named model or the first on the card. The hard limit is its window

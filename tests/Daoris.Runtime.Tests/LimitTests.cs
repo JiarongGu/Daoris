@@ -285,6 +285,31 @@ public sealed class LimitTests
     }
 
     [Fact]
+    public async Task A_reset_due_during_park_runs_after_settlement()
+    {
+        var release = new TaskCompletionSource();
+        builder.Disposing = () => release.Task.Wait(Patience.Token);
+        await using var rig = await Rig.Open(drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        Limit(builder, rig.Clock.Now + rig.Park - TimeSpan.FromSeconds(4));
+        var wait = await Decision(rig, id, Waiting);
+        await rig.Call(Interrupt, id);
+        rig.Clock.Now += rig.Park;
+        await builder.Closing.Task.WaitAsync(Patience.Token);
+        try
+        {
+            rig.Clock.Now = Rig.Body(wait)["next"]!.GetValue<DateTimeOffset>();
+            await rig.Call(Context, id);
+            Assert.Single(builder.Turns);
+        }
+        finally { release.TrySetResult(); }
+        var ran = await rig.Ran(id, 2);
+        Assert.Equal(Entry.Reset, builder.Turns.Last().Input.Kind);
+        Assert.True(rig.Record().Single(Rig.Written(RunClosed, id)).Seq < ran.Seq);
+    }
+
+    [Fact]
     public async Task Cutting_the_limited_end_leaves_neither_wait_nor_wake()
     {
         await using var rig = await Rig.Open(drivers: builder);

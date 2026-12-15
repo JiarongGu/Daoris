@@ -339,33 +339,6 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task A_stalled_park_shows_the_wait_then_opens_for_a_message_after_group_proof()
-    {
-        var driver = new Scripted(Rig.Provider, handsBack: false, probe: true);
-        await using var rig = await Rig.Open(drivers: driver);
-        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
-        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.Processes.Register("probe", (_, ct) => exit.Task.WaitAsync(ct).WaitAsync(Patience.Token));
-        var (id, _) = await rig.Start("build");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        await rig.Call(Interrupt, id);
-        rig.Clock.Now = rig.Record().Single(Rig.Written(Park, id)).Message.Due!.Value;
-        try
-        {
-            await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Ending, Patience.Token);
-            Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
-            rig.Clock.Now += Rig.Ending;
-            var close = (await rig.Until(Rig.Written(RunClosed, id)))[^1];
-            var wait = Assert.Single(rig.Record(), Rig.Written("run.waiting@1", id).Invoke);
-            Assert.True(wait.Seq < close.Seq);
-            exit.TrySetResult(0);
-            await rig.Call(Say, id, "again");
-            await rig.Ran(id, 2);
-        }
-        finally { exit.TrySetResult(0); }
-    }
-
-    [Fact]
     public async Task A_say_whose_call_throws_is_answered_and_its_session_fails()
     {
         await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.SayThrows, midTurn: true));

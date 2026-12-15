@@ -384,12 +384,24 @@ public sealed class TurnTests
     }
 
     [Fact]
+    public async Task A_miss_without_an_offer_fails_the_session()
+    {
+        var driver = WaitFixture.Held();
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        driver.Current.Report(new Report.SayNotTaken(3));
+        Assert.Contains("no offer pending", Rig.Body((await rig.Until(Rig.Written(Closed, id)))[^1])["failed"]?.ToString());
+    }
+
+    [Fact]
     public async Task A_turn_whose_call_never_returns_is_stopped_with_the_runtime_and_its_session_is_released()
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(drivers: driver);
         var (id, _) = await rig.Start("build it");
-        var consumer = Rig.Body((await rig.Until(Rig.Written(TurnStarted, id))).Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
+        await rig.Ran(id, 1);
+        var consumer = WaitFixture.Consumer(rig, id);
 
         await rig.Stop();
 
