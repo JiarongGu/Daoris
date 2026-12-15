@@ -49,9 +49,9 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 712,
-        "tests": 2325,
-        "ratio": 3.27
+        "production": 723,
+        "tests": 2368,
+        "ratio": 3.28
       }
     },
     {
@@ -66,7 +66,7 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1841,
+        "production": 1842,
         "tests": 1156,
         "ratio": 0.63
       }
@@ -101,8 +101,8 @@
       ],
       "ceiling": {
         "production": 703,
-        "tests": 1189,
-        "ratio": 1.7
+        "tests": 1213,
+        "ratio": 1.73
       }
     },
     {
@@ -140,9 +140,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 4057,
-        "tests": 5411,
-        "ratio": 1.34
+        "production": 4124,
+        "tests": 5665,
+        "ratio": 1.38
       }
     },
     {
