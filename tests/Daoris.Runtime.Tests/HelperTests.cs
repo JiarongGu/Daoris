@@ -440,6 +440,7 @@ public sealed class HelperTests
         };
         var helper = await Spawn(rig, id, parent);
         var late = await attached.Task.WaitAsync(Patience.Token);
+        var original = rig.Service.LifeOf(helper);
         rig.Attached = null;
         using var cancel = new CancellationTokenSource();
         var stopping = loss == "shutdown" ? null : rig.Window.CallAsync(new Message(Stop, helper)
@@ -460,7 +461,11 @@ public sealed class HelperTests
         }
         finally { resume.Set(); }
         if (stopping is null) await rig.Stop();
-        else if (loss == "withdraw") await rig.Ran(helper, 1).WaitAsync(TimeSpan.FromSeconds(10));
+        else if (loss == "withdraw")
+        {
+            await rig.Ran(helper, 1).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(ReferenceEquals(original, rig.Service.LifeOf(helper)), "withdrawal replaced the helper's life");
+        }
         else Assert.Equal(CarriedOut, (await stopping.WaitAsync(Patience.Token)).Reply?.Message.Kind);
         var marker = await rig.Window.SendAdmittedAsync(new Message(WorkReady, id));
         var facts = await rig.Until(m => m.Seq == marker.Seq);
@@ -640,6 +645,7 @@ public sealed class HelperTests
     [InlineData("restart")]
     [InlineData("parent")]
     [InlineData("child")]
+    [InlineData("return")]
     public async Task Stopping_a_helper_during_disposal_then_its_parent_answers_both_after_their_runs_close(string loss)
     {
         var release = new TaskCompletionSource();
@@ -659,11 +665,17 @@ public sealed class HelperTests
             if (loss == "restart") reopening = rig.Restart();
             if (loss == "parent") rig.Service.LifeOf(id)!.Cancel();
             if (loss == "child") rig.Service.LifeOf(helper)!.Cancel();
+            if (loss == "return") rig.Store.FailOnce(ActOutcome, new InvalidOperationException("return failed"));
         }
         finally { release.TrySetResult(); }
         await using var again = reopening is null ? null : await reopening.WaitAsync(Patience.Token);
         if (again is not null)
             (first, replay, owner) = (again.Window.CallAsync(stop), again.Window.CallAsync(stop), again.Window.CallAsync(parentStop));
+        if (loss == "return")
+        {
+            await rig.Until(m => m.Message.Subject == id && m.Message.Kind is ActOutcome or Closed).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
+        }
         var answers = await Task.WhenAll(first, replay, owner).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(answers[0].Reply?.Seq, answers[1].Reply?.Seq);
         Assert.All(answers, a => Assert.Equal(CarriedOut, a.Reply?.Message.Kind));

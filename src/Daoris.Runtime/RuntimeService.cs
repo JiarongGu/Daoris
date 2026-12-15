@@ -348,7 +348,8 @@ public sealed partial class RuntimeService
             catch (Exception e) when (!life.Token.IsCancellationRequested && !Table()[id].Ended)
             {
                 if (item is Life.FromRun { What: SessionFact.RunWaiting }) continue;
-                if (e is RecordWrites.Expired || item is Life.FromRun { What: Life.Proved } end && end.From == life.Current) throw;
+                if (e is RecordWrites.Expired || item is Life.FromRun { What: Life.Proved } end && end.From == life.Current
+                    || item is Input.Returned child && Table()[id].Open.ContainsKey(child.Act)) throw;
                 await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
             }
         }
@@ -500,7 +501,7 @@ public sealed partial class RuntimeService
             if (life.Summary is { } cached) given = cached;
             else
             {
-                var (summary, stopped) = await life.PrepareAsync(ct => given.ForSummaryAsync(policy.CompactionCast, ExplainCast(session, ct))).ConfigureAwait(false);
+                var (summary, stopped) = await life.PrepareAsync(opening, ct => given.ForSummaryAsync(policy.CompactionCast, ExplainCast(session, ct))).ConfigureAwait(false);
                 if (stopped) return;
                 given = summary with { Doors = summary.Doors.Clear() };
                 if (given.Refusal is null) life.Summary = given;

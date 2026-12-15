@@ -129,7 +129,9 @@ Settlement puts `run.closed` before `Stopped`. A helper whose parent ended durin
 disposal also records its failure and returns its close to the parent. A helper
 stopping at a limit carries the failure reason through settlement. Each stop
 answers `CarriedOut` once its run and any started children's outcomes are settled.
-Only a committed child close supplies a return. A parked helper records a limit
+Only a committed child close supplies a return. If the parent cannot commit that
+return, recovery reads the close again and settles the outcome before answering.
+A parked helper records a limit
 stop directly on `Stopped` and waits for its children just like a resident helper.
 Shutdown leaves an accepted stop unanswered for replay, including one still waiting
 for a child. A failed refusal cannot give a later verb credit for that stop.
@@ -167,6 +169,10 @@ Only a restart needs to resume one. The folded sequence and key identify a
 committed stop even if its helper has since failed. The answer waits for any
 remaining child returns. A refusal that exhausted its write attempts gets no
 second submission from the life.
+
+A stop withdrawn before acceptance can have cancelled a helper opening, a question
+resume or a summary lookup. The same life retries the interrupted preparation
+without spending a recovery.
 
 One in-place recovery is allowed per runtime lease. A failed recovery, another
 loss within that lease or another loss without an intervening fact ends the

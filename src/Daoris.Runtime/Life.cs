@@ -46,10 +46,10 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     public bool Post(object item) => inbox.Writer.TryWrite(item);
 
-    Asked? preempted;
+    (long Receipt, Do Action)? preempted;
 
     // Notice a stop during preparation without overtaking earlier items.
-    public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Func<CancellationToken, Task<T>> open)
+    public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Do action, Func<CancellationToken, Task<T>> open)
     {
         static bool Stops(object item) => item is Asked { Verb: Verb.Stop } or Input.ParentEnded;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -65,7 +65,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
             if (pending.IsCompleted || stop.IsCancellationRequested) break;
             await Task.WhenAny(pending, inbox.Reader.WaitToReadAsync(stop.Token).AsTask()).ConfigureAwait(false);
         }
-        if (stop.IsCancellationRequested) preempted = deferred.FirstOrDefault(Stops) as Asked;
+        if (stop.IsCancellationRequested && deferred.FirstOrDefault(Stops) is Asked ask) preempted = (ask.Read.Receipt, action);
         try { return (await pending.ConfigureAwait(false), stop.IsCancellationRequested); }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return (default!, true); }
         finally { stop.Cancel(); }
@@ -162,11 +162,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     /// <summary>The verb in hand, let go to be answered.</summary>
     public void Answered(bool lost = false)
     {
-        if (InHand == preempted)
-        {
-            preempted = null;
-            if (lost) Cancel();
-        }
+        if (lost && preempted is { } p && InHand?.Read is { Started: false } held && held.Receipt == p.Receipt) Seed(p.Action);
         InHand?.Renewal.Dispose();
         InHand = null;
     }

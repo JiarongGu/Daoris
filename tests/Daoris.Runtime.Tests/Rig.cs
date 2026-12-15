@@ -195,6 +195,22 @@ sealed class Rig : IAsyncDisposable
     public Task<Answer> Call(string kind, string subject = "work", string body = "") =>
         Window.CallAsync(new Message(kind, subject) { Request = true, Deadline = clock.Now.AddHours(1), Body = body }).WaitAsync(Patience.Token);
 
+    public async Task WithdrawStop(string id)
+    {
+        Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(Became(id, SessionState.Stopped))) return;
+            Store.Writing = null;
+            throw new Recorded.Busy();
+        };
+        using var cancel = new CancellationTokenSource();
+        var stop = Window.CallAsync(new Message(RuntimeService.Stop, id) { Request = true, Deadline = Clock.Now + Ending }, cancel: cancel.Token);
+        await Clock.UntilWaiting(Clock.Now + Backoff, Patience.Token).WaitAsync(TimeSpan.FromSeconds(10));
+        cancel.Cancel();
+        if ((await stop.WaitAsync(Patience.Token)).Word != Kinds.Ended) throw new XunitException("stop committed before withdrawal");
+        Clock.Now += Backoff;
+    }
+
     public Message Starting(string brief, Cast? cast = null, bool both = false, string role = "builder")
     {
         var attrs = Attrs.None.With("role", role).With("workspace", "w");
