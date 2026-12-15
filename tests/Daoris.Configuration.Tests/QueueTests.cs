@@ -15,6 +15,18 @@ public sealed class QueueTests
 
     static async Task<Rig> Running() => await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Reviews))));
 
+    [Theory]
+    [InlineData(Ask)]
+    [InlineData("config.?sk@*")]
+    [InlineData("gate.ask")]
+    [InlineData("proc.ended@1")]
+    [InlineData("session.*")]
+    public void A_role_queue_cannot_take_a_services_kind(string kind)
+    {
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Reviews.Replace(Work, kind), Scope.Machine));
+        Assert.Contains("queues.reviews", why.Message);
+    }
+
     static async Task<Handle> Session(Rig rig, string session) =>
         rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, $"session={session} attempt=1 role=reviewer")).Body)!["consumer"]!.GetValue<long>());
 

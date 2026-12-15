@@ -178,7 +178,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   the consumer already ended (a session may end itself); an end refused otherwise is answered refused, the attempt
   kept. The consumer leaves its queues as it ends, and each queue stays.
 - **Queues.** A queue is a taking group `queue/<name>` on its kind (note 40), in a namespace of its own, so that no
-  queue named as a service's group (`hal.ends`, `config.asks`) takes its work. Configuration declares every queue the
+  queue named as a service's group (`hal.ends`, `config.asks`) takes its work. A role queue whose kind or glob
+  matches a reserved service kind, including `gate.ask`, fails the file read at the queue declaration. Configuration declares every queue the
   settings declare as it reads them: at its start, and at each reload for a queue new since the last read, before it
   resolves the live sessions again. The group starts work at commit so an agent can start its take
   with its work turn (D29). Made again with its kind, a group keeps its cursor and takes configuration's limit
@@ -234,7 +235,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
   no live session carries.
 - **The charter is fixed**, built from no file. A service's firm wildcard allow requires both membership
-  and the matching `service` attribute. The charter also gives every
+  and the matching `service` attribute. [Services](../../src/Daoris.Configuration/Services.cs) reserves each
+  service's publications with firm denies. Only configuration publishes cards and settings facts, only Hal
+  publishes its notices and only the runtime publishes session facts and its wake and timer messages.
+  Calls to a service remain subject to the caller's permissions. The charter also gives every
   consumer a standing allow for `kernel.withdraw`. The kernel limits it to the sender's own waits.
   A profile cannot block a stop by asking for approval or denying that withdrawal. Only the runtime
   can withdraw for another maker in a unit (`kernel.withdraw.for`, note 43), and the maker's stored
@@ -309,7 +313,8 @@ with what it does): this role at the machine, this role in this workspace, or th
 offered only where the session's cell resolves to `allow` with the grant written there, since a cell set after it, in a
 narrower file, overrides it. An ask that names no session configuration prepared is offered no scope. The window
 acknowledges its take with `config.answer@1`. Its `answer` is `once`, `refuse` or `always`. Only `always` carries
-`scope`, one of those offered. The optional text is the person's sentence.
+`scope`, one of those offered. The optional text is the person's sentence. The window uses the same
+offered answer and scope pairs to draw buttons and judge a press. An absent choice leaves the take open.
 - **From a rule to its door.** The compiler puts the doors' rules first, in the profile's order of its doors, and
   `Sessions` keeps the id the kernel gave each registered set's first rule, so an asked rule's place in its session's
   set names its door.

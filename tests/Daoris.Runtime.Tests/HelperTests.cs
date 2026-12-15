@@ -347,7 +347,7 @@ public sealed class HelperTests
         var body = JsonSerializer.Serialize(new { text = "check?", role = "reviewer", deadline = rig.Clock.Now.AddHours(1) });
         leaf.Current.Report(new Report.ActProposed(new(1, 1, "q"), ActClass.Door, Session.Ask, body));
         var work = (await rig.Until(m => m.Message.Kind == "work.ask.reviewer@1"))[^1];
-        await rig.Window.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
+        await rig.RuntimeHandle.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
 
         await using var again = await rig.Restart();
         var close = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Written(Closed, nested)));
@@ -498,7 +498,7 @@ public sealed class HelperTests
         finally { resume.Set(); }
         if (stopping is null) await rig.Stop();
         else Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
-        var marker = await rig.Window.SendAdmittedAsync(new Message(WorkReady, id));
+        var marker = await rig.RuntimeHandle.SendAdmittedAsync(new Message(WorkReady, id));
         var facts = await rig.Until(m => m.Seq == marker.Seq);
         Assert.Contains(facts, m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(late));
         Assert.DoesNotContain(facts, m => Rig.Written(Opened, helper)(m) && Rig.Body(m)["consumer"]!.GetValue<long>() == late);

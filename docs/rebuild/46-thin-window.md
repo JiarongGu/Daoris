@@ -244,15 +244,12 @@ reply has no broadcast position, so the watch alone cannot supply that sentence.
 If an acknowledgement reaches the kernel on a held receipt after its request ended, the kernel
 records a [`late` decision](40-bus.md#requests-answers-and-notices) against the answer's sequence.
 The original ending stands. [PermissionReceipts](../../src/Daoris.Views/PermissionReceipts.cs)
-uses the read-only request history. An admitted broadcast request must come from the
-configuration charter member of its run and link to a kernel gate ask and its held act.
-Configuration checks this chain and the offered body for both history and live takes.
-It gives an ordinary question or unreadable card back without renewal. The question
-can reach its own deadline or get an answer from another group.
+uses the read-only request history. The charter reserves `config.ask@1` to configuration.
+Configuration refuses role queues matching it. The window can take every card immediately.
+Giving back a lookalike after taking it would let a crash interrupt someone else's question.
 The configuration card names the session from the level asked, since the act can have
 a different subject. Keep pending cards and the latest eight resolutions per session.
-The store builds each selection's index once in ending order, skipping unreadable
-cards before counting the tail. Each selection has its own signal. New admissions
+The store builds each selection's index once in ending order. Each selection has its own signal. New admissions
 wake it even if the card closes before the window takes it. Outstanding endings
 and late answers on visible links wake it too. Reads refresh the affected ids and
 return the pending and recent links. Closing drains these reads

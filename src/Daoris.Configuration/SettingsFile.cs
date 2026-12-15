@@ -158,7 +158,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             if (version != "1") throw Refused($"version is {version}", "1");
             var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] : ScopeKeys);
             return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
-                Map(top.GetValueOrDefault("doors"), "doors", Declaration), Map(top.GetValueOrDefault("queues"), "queues", Kind),
+                Map(top.GetValueOrDefault("doors"), "doors", Declaration), Map(top.GetValueOrDefault("queues"), "queues", Queue),
                 Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));
         }
 
@@ -227,6 +227,13 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         {
             var keys = Fields(e, at, ["kind", "is"]);
             return new(Kind(keys.GetValueOrDefault("kind"), Join(at, "kind")), One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is")));
+        }
+
+        string Queue(JsonElement e, string at)
+        {
+            var kind = Kind(e, at);
+            return Services.Conflict(kind) is { } service
+                ? throw Refused($"{at} matches {service}", "a kind outside the services") : kind;
         }
 
         /// <summary>A kind a door or a queue declares: a kind or a glob, never empty (a rule and a group need a kind).</summary>

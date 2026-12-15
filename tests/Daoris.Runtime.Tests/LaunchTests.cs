@@ -153,7 +153,7 @@ public sealed class LaunchTests
     public async Task A_late_exit_reaches_the_original_machine_after_replacement()
     {
         // Hold Hal's notification back until a new machine shares the same consumer.
-        var store = new Rig.Recorded { Deny = HalProtocol.ProcEnded, DenyWhen = [new("consumer.service", Op.Eq, Value.Of("hal"))] };
+        var store = new Rig.Recorded { Deny = HalProtocol.ProcEnded, DenyWhen = [new("msg.delayed", Op.Missing)] };
         var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         using var driver = new Launching(script);
         await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver]);
@@ -167,10 +167,11 @@ public sealed class LaunchTests
         await rig.Until(Rig.Written(RunClosed, id));
         await rig.Advance(Policy.Backoff);
         await rig.Ran(id, 2);
-        await rig.Window.SendAdmittedAsync(new Message(HalProtocol.ProcEnded, tree)
+        await rig.HalHandle.SendAdmittedAsync(new Message(HalProtocol.ProcEnded, tree)
         {
             About = rig.Runtime,
-            Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, tree).With(HalProtocol.AttrNames.For, owner).With(HalProtocol.AttrNames.Code, 17),
+            Attrs = Attrs.None.With("delayed", "yes").With(HalProtocol.AttrNames.Tree, tree)
+                .With(HalProtocol.AttrNames.For, owner).With(HalProtocol.AttrNames.Code, 17),
         }).WaitAsync(Patience.Token);
         Assert.Equal(17, await exit.WaitAsync(Patience.Token));
         Assert.Equal(17, await driver.Machines[0].EndedAsync(tree, waiting.Token));

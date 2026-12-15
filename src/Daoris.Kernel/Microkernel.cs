@@ -495,9 +495,6 @@ public sealed class Handle : IAsyncDisposable
 
     public long Consumer { get; }
 
-    /// <summary>Check the recorded publisher and ask chain of a committed read.</summary>
-    public bool Matches(RequestSelection selection, Read read) => kernel.History.Matches(selection, read.Message.Seq);
-
     /// <summary>Ask this kernel's record whether a write that threw can be retried.</summary>
     public bool IsTransient(Exception failure) => kernel.IsTransient(failure);
 

@@ -9,32 +9,18 @@ namespace Daoris.Configuration;
 /// does not depend on another clock tick or lease renewal.</summary>
 public sealed record WindowAsk(Stored Message, long Version, Task Closed);
 
-/// <summary>The live reader and the receipt reader accept the same publisher,
-/// gate ask, held input and offered choices, including across kernel runs.</summary>
-public sealed record WindowCard(Message Request, Stored Held, WindowCard.Options Choices)
+/// <summary>The choices shown and the answers accepted are the same pairs.</summary>
+public sealed record WindowCard(string Kind, string Subject, string[] Doors, string? Once, string? Refuse,
+    Dictionary<string, string>? Always, string? Session)
 {
-    public sealed record Options(string Kind, string Subject, string[] Doors, string? Once, string? Refuse,
-        Dictionary<string, string>? Always, string? Session);
+    public static WindowCard Read(Message request) => JsonSerializer.Deserialize<WindowCard>(request.Body, JsonSerializerOptions.Web)!;
 
-    public static RequestSelection Selection { get; } = new(
-        Attrs.None.With(Services.Attr, Services.Config), ConfigurationService.Ask,
-        ConfigurationService.Answer, "$.session", 8, (history, link) => Read(history, link) is not null);
-
-    public static WindowCard? Read(IRequestHistory history, RequestLink link)
+    public IEnumerable<(string Answer, string? Scope)> Offered()
     {
-        if (history.Get(link.Seq)?.Message is not { } request ||
-            history.Get(link.Ask)?.Message is not { Re: long input } gate ||
-            history.Get(input) is not { } held || gate.Subject != request.Subject) return null;
-        try
-        {
-            var offered = JsonSerializer.Deserialize<Options>(request.Body, JsonSerializerOptions.Web);
-            if (offered is not { Kind.Length: > 0, Subject: not null, Doors: not null } ||
-                offered.Doors.Any(d => d is null) || offered.Kind != held.Message.Kind ||
-                offered.Subject != held.Message.Subject || offered.Subject != gate.Subject) return null;
-            if (offered.Once is null && offered.Refuse is null && offered.Always is not { Count: > 0 }) return null;
-            return new(request, held, offered);
-        }
-        catch (JsonException) { return null; }
+        if (Once is not null) yield return ("once", null);
+        if (Refuse is not null) yield return ("refuse", null);
+        if (Always is not null)
+            foreach (var scope in Always.Keys) yield return ("always", scope);
     }
 }
 
@@ -98,16 +84,6 @@ public sealed class WindowAsks
                     continue;
                 }
 
-                // The queue kind is shared. Giving back restores the deadline.
-                // Never retake this group's copy, even if another reader holds
-                // the question past that deadline.
-                if (!window.Matches(WindowCard.Selection, read))
-                {
-                    try { await window.GiveBack(read.Receipt, DateTimeOffset.MaxValue).ConfigureAwait(false); }
-                    catch (ObjectDisposedException) when (closeReason is not null) { return; }
-                    continue;
-                }
-
                 var pending = new Pending(read, new(TaskCreationOptions.RunContinuationsAsynchronously));
                 live[(read.Message.Seq, read.Receipt)] = pending;
                 var closed = HoldAsync(pending);
@@ -155,18 +131,10 @@ public sealed class WindowAsks
         if (!live.TryGetValue((seq, version), out var pending) || pending.Take.Ended.IsCancellationRequested)
             return Closed();
         if (closeReason is { } reason) return new(seq, Verdict.Denied, reason);
-        var attrs = Attrs.None.With("answer", answer);
-        if (answer == "always" && scope is not null)
-        {
-            using var body = JsonDocument.Parse(pending.Take.Message.Message.Body);
-            if (!body.RootElement.TryGetProperty("always", out var scopes) ||
-                scopes.ValueKind != JsonValueKind.Object || !scopes.TryGetProperty(scope, out _))
-                return new(seq, Verdict.Denied, "the ask did not offer that scope");
-            attrs = attrs.With("scope", scope);
-        }
-        else if (answer is not ("once" or "refuse") || scope is not null)
+        if (!WindowCard.Read(pending.Take.Message.Message).Offered().Contains((answer, scope)))
             return new(seq, Verdict.Denied, "the ask did not offer that answer");
-
+        var attrs = Attrs.None.With("answer", answer);
+        if (scope is not null) attrs = attrs.With("scope", scope);
         var reply = new Message(ConfigurationService.Answer, Services.Window) { Attrs = attrs, Text = text };
         try
         {

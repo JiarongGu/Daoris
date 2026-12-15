@@ -1,9 +1,6 @@
 namespace Daoris.Kernel;
 
-/// <summary>A charter member's broadcasts following kernel asks. The reader
-/// can reject an opaque body before it occupies a place in the tail.</summary>
-public sealed record RequestSelection(Attrs Publisher, string Kind, string Answer, string GroupPath, int Tail,
-    Func<IRequestHistory, RequestLink, bool>? Accept = null);
+public sealed record RequestSelection(Attrs Publisher, string Kind, string Answer, string GroupPath, int Tail);
 
 public sealed record RequestLink(long Seq, long Ask, long? End, bool Answered, long? Resolution, long? Late);
 
@@ -13,7 +10,6 @@ public interface IRequestHistory
     Answer? Ending(long seq);
     long AdmittedAt(long seq);
     long DirectStart(long seq);
-    bool Matches(RequestSelection selection, long seq);
     IRequestReader Follow(RequestSelection selection);
 }
 
@@ -47,12 +43,6 @@ public sealed partial class SqliteStore
             lock (store.use)
                 return store.Rows("SELECT id FROM decisions WHERE seq=$seq AND outcome='started' ORDER BY id DESC LIMIT 1",
                     r => r.GetInt64(0), ("$seq", seq)).Single();
-        }
-
-        public bool Matches(RequestSelection selection, long seq)
-        {
-            lock (store.use)
-                return store.Linked(selection, seq).Any(row => selection.Accept?.Invoke(this, row.Link) != false);
         }
 
         public IRequestReader Follow(RequestSelection selection)
@@ -119,7 +109,6 @@ public sealed partial class SqliteStore
                 visible.Remove(link.Seq);
                 return;
             }
-            if (!visible.ContainsKey(link.Seq) && selection.Accept?.Invoke(store.History, link) == false) return;
             if (!tails.TryGetValue(bucket, out var tail)) tails.Add(bucket, tail = []);
             if (link.Resolution is long end && tail.Add((end, link.Seq)) && tail.Count > selection.Tail)
             {

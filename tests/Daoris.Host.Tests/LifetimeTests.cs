@@ -326,7 +326,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         var window = await Open();
         var id = await StartSession(window);
         await Written(TurnRan);
-        var part = new SessionFact.Streamed(id, "part").ToMessage();
+        var part = new Message("note@1", id);
         await Task.WhenAll(Enumerable.Range(0, 1024).Select(_ => window.CallAsync(part))).WaitAsync(bound.Token);
         var stop = Request(Stop, id);
         var pending = window.CallAsync(stop);
@@ -441,11 +441,12 @@ public sealed class LifetimeTests : IAsyncLifetime
         var choose = new Views.PressRequest("home", 1, "folder", null, "choose");
         var picking = first.PressAsync(choose, () => picker.Task);
         var id = await StartSession(first);
+        var consumer = Assert.IsType<SessionFact.Opened>(SessionFact.Read((await Written(Opened)).Message)).Consumer;
         await Written(TurnRan);
         while (!first.Open(new("home")).Snapshot!.Rows.Any(r => r.Id == $"session/{id}")) await first.Changed.WaitAsync(bound.Token);
         var place = new Views.OpenRequest($"session/{id}", 1);
         var before = first.Open(place).Snapshot!;
-        var waiting = first.CallAsync(Request(ConfigurationService.Ask, id));
+        var waiting = first.CallAsync(Request(WorkAsk, id) with { About = consumer, Body = "check" });
         driver.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit"));
         var card = await first.Asks.ReadAsync(bound.Token);
         Task<Views.PressReply>? press = null;

@@ -7,30 +7,23 @@ namespace Daoris.Views;
 /// three different sequences. Only a live take has a spendable version.</summary>
 public sealed class PermissionReceipts(IRequestHistory history)
 {
-    readonly IRequestReader reader = history.Follow(WindowCard.Selection);
+    readonly IRequestReader reader = history.Follow(new(Attrs.None.With(Services.Attr, Services.Config),
+        ConfigurationService.Ask, ConfigurationService.Answer, "$.session", 8));
 
     static Words Always(string scope) => new("always", new Dictionary<string, string> { ["scope"] = scope });
 
-    static IReadOnlyList<Words> Offered(WindowCard.Options asked)
-    {
-        List<Words> choices = [];
-        if (asked.Once is not null) choices.Add(new("once"));
-        if (asked.Refuse is not null) choices.Add(new("refuse"));
-        if (asked.Always is not null)
-            foreach (var scope in asked.Always.Keys) choices.Add(Always(scope));
-        return choices;
-    }
-
     Permission Describe(RequestLink link)
     {
-        var (message, held, asked) = WindowCard.Read(history, link)!;
+        var message = history.Get(link.Seq)!.Message;
+        var asked = WindowCard.Read(message);
+        var held = history.Get(history.Get(link.Ask)!.Message.Re!.Value)!;
         return new Permission(
             Seq: link.Seq,
             Version: 0,
             Kind: asked.Kind,
             Subject: asked.Subject,
             Doors: asked.Doors,
-            Choices: link.End is null ? Offered(asked) : [],
+            Choices: link.End is null ? [.. asked.Offered().Select(o => o.Scope is null ? new Words(o.Answer) : Always(o.Scope))] : [],
             Deadline: message.Deadline,
             Session: asked.Session ?? held.Message.Subject,
             Gate: link.Ask,
@@ -49,7 +42,7 @@ public sealed class PermissionReceipts(IRequestHistory history)
         {
             // Only a take of this open request supplies a spendable version.
             if (take.Closed.IsCompleted || !cards.TryGetValue(take.Message.Seq, out var item)) continue;
-            if (item.Receipt is not null || item.Card.Gate != take.Message.Message.Re) continue;
+            if (item.Receipt is not null) continue;
             live.Add(item.Card with { Version = take.Version });
         }
         return [.. live.OrderBy(card => card.Deadline)];

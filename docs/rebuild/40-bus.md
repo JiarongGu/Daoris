@@ -98,7 +98,8 @@ Only the [window's entry](46-thin-window.md#presses) carries root.
 
 ## Where the gate sits
 A consumer appends and reads under one id, the one the kernel issued. Permissions govern these operations.
-- **appending**: whether a message may go onto the bus;
+- **appending**: whether a message may go onto the bus. A service's exclusive publications are
+  [charter rules](39-configuration.md). A deny still wins over another service's wildcard allow.
 - **subscribing**, which is joining a group: whether a consumer may read a kind. A join is judged over the group, the
   kinds it reads and the consumer joined, so a rule can say who may read what;
 - **taking**, and a watching group's read: allowed by the subscription the gate already judged, or because the message

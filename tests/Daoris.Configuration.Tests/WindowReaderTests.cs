@@ -31,19 +31,30 @@ public sealed class WindowReaderTests : IAsyncLifetime
     async Task<Sent> Ask() => await config.SendAdmittedAsync(await GateCard.Question(kernel, config, clock)).WaitAsync(Patience.Token);
 
     [Fact]
-    public async Task An_ordinary_question_keeps_its_deadline_even_with_the_card_kind_and_body()
+    public async Task Only_configuration_can_publish_a_card_even_with_its_exact_body_link_and_service_attribute()
     {
         var card = await GateCard.Question(kernel, config, clock);
-        var wrongPublisher = await window.SendAdmittedAsync(card);
-        var wrongLink = await config.SendAdmittedAsync(card with { Re = wrongPublisher.Seq });
-        var valid = await config.SendAdmittedAsync(card);
-        var offered = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = reader.RunAsync(c => offered.TrySetResult(c.Message.Seq), _ => { });
-        Assert.Equal(valid.Seq, await offered.Task.WaitAsync(Patience.Token));
-        clock.Now = card.Deadline!.Value;
-        await config.SendAdmittedAsync(new("tick@1", "work"));
-        Assert.Equal(Kinds.TimedOut, store.Ending(wrongPublisher.Seq)?.Word);
-        Assert.Equal(Kinds.TimedOut, store.Ending(wrongLink.Seq)?.Word);
+        var child = await config.SendAdmittedAsync(ConfigurationService.OpenConsumer("work", Attrs.None.With(Services.Attr, Services.Config)));
+        await using var fake = kernel.Attach(child.Made!.Value);
+        foreach (var sender in new[] { window, fake })
+            Assert.Equal(Verdict.Denied, (await sender.SendAsync(card)).Verdict);
+        Assert.Equal(Verdict.Admitted, (await config.SendAsync(card)).Verdict);
+    }
+
+    [Theory]
+    [InlineData("once", "refuse")]
+    [InlineData("refuse", "once")]
+    public async Task An_unoffered_answer_cannot_spend_the_take(string missing, string offered)
+    {
+        var question = await GateCard.Question(kernel, config, clock);
+        var body = System.Text.Json.Nodes.JsonNode.Parse(question.Body)!.AsObject();
+        body.Remove(missing);
+        var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = reader.RunAsync(c => shown.SetResult(c), _ => { });
+        var sent = await config.SendAdmittedAsync(question with { Body = body.ToJsonString() });
+        var card = await shown.Task.WaitAsync(Patience.Token);
+        Assert.Equal(Verdict.Denied, (await reader.AnswerAsync(sent.Seq, card.Version, missing)).Verdict);
+        Assert.Equal(Verdict.Admitted, (await reader.AnswerAsync(sent.Seq, card.Version, offered)).Verdict);
         await reader.CloseAsync(Task.CompletedTask);
         await run.WaitAsync(Patience.Token);
     }

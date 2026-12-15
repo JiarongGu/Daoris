@@ -25,22 +25,13 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void A_shared_queue_kind_and_unreadable_pending_or_ended_bodies_do_not_make_permission_cards()
+    public async Task A_window_cannot_publish_any_fact_its_watch_decodes()
     {
         using var store = new SqliteStore(":memory:");
-        var batch = Cards(14);
-        batch.Messages[2] = batch.Messages[2] with { From = 7 };
-        batch.Messages[3] = batch.Messages[3] with { Message = batch.Messages[3].Message with { Body = "ordinary" } };
-        batch.Messages[4] = batch.Messages[4] with { Message = batch.Messages[4].Message with { Re = 1 } };
-        foreach (var (i, record) in batch.Messages.Index().Skip(6).ToArray())
-            batch.Messages[i] = record with { Message = record.Message with { Body = """{"session":"s","doors":42}""" } };
-        var end = batch.Closed[7];
-        batch.Closed.Remove(7);
-        store.Commit(batch);
-        var receipts = new PermissionReceipts(store.History);
-        Assert.Equal(6, Assert.Single(receipts.Read()).Card.Seq);
-        store.Commit(new Changes { Closed = { [7] = end } });
-        Assert.False(receipts.Changed.IsCompleted);
+        await using var kernel = Microkernel.Open(store, new FakeClock(), Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var window = kernel.Attach(kernel.Members[3]);
+        foreach (var kind in SessionFact.Watched.Append(ConfigurationService.Loaded).Append(ConfigurationService.Ask))
+            Assert.Equal(Verdict.Denied, (await window.SendAsync(new(kind, "work")).WaitAsync(Patience.Token)).Verdict);
     }
 
     static Changes Cards(int count)

@@ -283,7 +283,7 @@ public sealed class LimitTests
             Assert.Equal((Consumer(rig, id), due), (timer.Message.About, timer.Message.Due));
             Assert.Equal(due, wait["next"]!.GetValue<DateTimeOffset>());
             Assert.Equal((1, 1), (Rig.Body(timer)["run"]!.GetValue<int>(), Rig.Body(timer)["turn"]!.GetValue<int>()));
-            await rig.Window.SendAdmittedAsync(new Message(Reset, id) { About = timer.Message.About, Body = """{"run":1,"turn":0,"text":"old"}""" });
+            await rig.RuntimeHandle.SendAdmittedAsync(new Message(Reset, id) { About = timer.Message.About, Body = """{"run":1,"turn":0,"text":"old"}""" });
             rig.Clock.Now = due;
         }
         else await rig.Call(Say, id, "ready");

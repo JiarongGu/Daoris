@@ -135,8 +135,8 @@ public sealed class QuestionTests
         await rig.Window.SendAdmittedAsync(ask with { Body = "second", Key = "second" });
         if (resumed)
         {
-            await rig.Window.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
-            await rig.Window.SendAdmittedAsync(new SessionFact.Became(id, SessionState.WaitingOnPerson).ToMessage());
+            await rig.RuntimeHandle.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
+            await rig.RuntimeHandle.SendAdmittedAsync(new SessionFact.Became(id, SessionState.WaitingOnPerson).ToMessage());
         }
         var deferred = await agent.ReadAsync().WaitAsync(Patience.Token);
         await rig.Window.SendAdmittedAsync(ask with { Body = "third", Key = "third" });

@@ -63,6 +63,7 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; }
 
     public long Runtime => runtime.Consumer;
+    public Handle HalHandle => hal;
     public Handle RuntimeHandle => runtime;
     public RuntimeService Service { get; private set; } = null!;
     public Action<long>? Attached { get; set; }
