@@ -18,7 +18,7 @@ Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP 
 3. Start Hal on the platform, then configuration. `WindowAsks.OpenAsync` declares and joins
    `window.asks` on `config.ask@1` **before opening the runtime**. Start the window reader.
    Recovery can itself cause an ask.
-4. Give the runtime its drivers, clock, policy, leases and folder resolver and run the recovered sessions.
+4. Give the runtime its drivers, clock, policy and leases and run the recovered sessions.
    If `RunAsync` faults with `RuntimeService.RestartRequired`, report the session
    and cause to the owner and use the quit order below before reopening.
 
@@ -122,9 +122,8 @@ pending row and complete through the stream.
 - **Start** sends `session.start@1` with the brief as its body. Its attributes carry `role`,
   the optional logical scopes (`workspace` and either `repository` or `room`) and the chosen
   `folder`. Omit the cast to inherit it. `session.started` supplies the id before preparation
-  can fail. The session row's `Folder` shows the choice recorded in `session.requested`.
-  Helpers record the same choice. On every opening, including recovery, the runtime gives
-  the logical place and that folder to `folderOf`.
+  can fail. The session row's `Folder` and the driver's working folder both come from
+  the trimmed choice in `session.requested`. Helpers inherit it and recovery preserves it.
 - **Send, Interrupt, Stop and Resume** use [the runtime's verbs](41-runtime.md#the-persons-verbs).
   At open or paint [the session header](../../src/Daoris.Views/SessionHeader.cs) builds `Acts`
   from `send`, `interrupt`, `stop` and `resume` using `Machine.Refusal` on the latest fold.

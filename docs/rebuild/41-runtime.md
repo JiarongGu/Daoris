@@ -50,9 +50,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
 1. **Request.** `session.start@1` takes the brief as its body and the role, logical place
    and chosen `folder` as attributes, optionally a whole cast and `onLimit`. A missing or
    blank folder gets a refusal. The start request's sequence is the session id. The starter
-   can later read the result by that id. `session.requested` records the folder separately
-   from the place that selects configuration. On each opening, including after replay,
-   `folderOf(session.Place, session.Folder)` gives the driver its working folder.
+   can later read the result by that id. `session.requested` records the trimmed folder
+   separately from the place that selects configuration. Every run opens in that recorded
+   folder, including after replay.
 2. **Prepare.** `Preparation.cs` obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `session.opened` identifies the attempt,
    role, place, consumer, requested cast and whether it serves queues. When configuration

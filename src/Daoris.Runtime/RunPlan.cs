@@ -31,7 +31,7 @@ public abstract record RunPlan
     internal static (Cast Cast, int Limit)? Resolve(Card card, Cast cast, int reserve) =>
         card.Resolve(cast.Model) is { } model ? (cast with { Model = model.Name }, model.Window - reserve) : null;
 
-    public static RunPlan Decide(Session session, Card card, Given given, int reserve, string folder, Do.Open? request = null)
+    public static RunPlan Decide(Session session, Card card, Given given, int reserve, Do.Open? request = null)
     {
         if (Resolve(card, given.Cast, reserve) is not { } resolved)
             return new Failure($"no window for model {given.Cast.Model} on {given.Cast.Provider}");
@@ -50,7 +50,7 @@ public abstract record RunPlan
 
         var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill)
             { Summary = summary, Next = summary is null ? input?.N : null, Pinned = given.Pinned };
-        var start = new RunStart(session.Id, opened.Run, cast, given.Harness, RunDoor.Offered(given), [], null, null, folder, given.Env);
+        var start = new RunStart(session.Id, opened.Run, cast, given.Harness, RunDoor.Offered(given), [], null, null, session.Folder, given.Env);
         if (summary is null && card.Resumes && session.Resume is { Mark: { } mark } last && last.Cast == cast
             && window.PrefixLength(session.Covered) is { } skip)
             return Send(window, opened with { How = Opening.Warm }, start, skip, mark);

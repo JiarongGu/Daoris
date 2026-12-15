@@ -71,7 +71,7 @@ public sealed class ContextTests
             session = Session.Fold(session, new SessionFact.TurnEnded("s", 2, 2, new(2, "p", null, null, null), "yielded"));
         }
 
-        var plan = RunPlan.Decide(session, card, given, reserve, "/work");
+        var plan = RunPlan.Decide(session, card, given, reserve);
 
         if (plan is RunPlan.Failure failure) Assert.Contains(expected, failure.Why);
         else

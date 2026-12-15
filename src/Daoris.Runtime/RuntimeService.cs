@@ -76,7 +76,6 @@ public sealed partial class RuntimeService
     readonly string home;
     readonly ILease results;
     readonly Func<long, Handle> attach;
-    readonly Func<Place, string, string> folderOf;
     readonly IReadOnlyDictionary<string, (IDriver Driver, Card Card)> drivers;
     readonly Policy policy;
     readonly TakeLeases leases;
@@ -96,14 +95,13 @@ public sealed partial class RuntimeService
     }
 
     RuntimeService(RecordWrites writes, string home, ILease results, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases, Func<Place, string, string> folderOf)
+        TakeLeases leases)
     {
         this.writes = writes;
         handle = writes.Handle;
         this.home = home;
         this.results = results;
         this.attach = attach;
-        this.folderOf = folderOf;
         this.drivers = drivers.Select(d => (Driver: d, Card: d.Describe())).ToDictionary(p => p.Card.Provider);
         this.policy = policy;
         this.leases = leases;
@@ -113,13 +111,12 @@ public sealed partial class RuntimeService
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its write lease on
     /// <see cref="Results"/>, its fold and its taking group, taking as many requests at once as come. <paramref name="attach"/> is the wiring's, which hands it a
-    /// session's consumer by its id. On every opening <paramref name="folderOf"/> takes the logical place and the
-    /// recorded folder and returns the driver's working folder.
+    /// session's consumer by its id.
     /// Each driver serves the provider its card names. <paramref name="leases"/> gives the runtime group's lease (also the service request bound),
     /// configuration's queue lease and the kernel's direct lease. <paramref name="clock"/> is the kernel's. A lease Hal does not
     /// give is refused.</summary>
     public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases, TimeProvider clock, Func<Place, string, string> folderOf)
+        TakeLeases leases, TimeProvider clock)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
@@ -141,7 +138,7 @@ public sealed partial class RuntimeService
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
-            var service = new RuntimeService(writes, home, results, attach, drivers, policy, leases, folderOf);
+            var service = new RuntimeService(writes, home, results, attach, drivers, policy, leases);
             await service.ReplayAsync().ConfigureAwait(false);
             return service;
         }
@@ -220,8 +217,8 @@ public sealed partial class RuntimeService
     {
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var m = read.Message.Message;
-        var folder = Text(m, "folder");
-        if (string.IsNullOrWhiteSpace(folder))
+        var folder = Text(m, "folder")?.Trim();
+        if (string.IsNullOrEmpty(folder))
         {
             await AnswerAsync(read, Refusal(m, "a start needs a folder")).ConfigureAwait(false);
             return;
@@ -540,7 +537,7 @@ public sealed partial class RuntimeService
         }
         var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
         var plan = RunPlan.Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
-            : RunPlan.Decide(session, card!, given, policy.Reserve, folderOf(session.Place, session.Folder), opening);
+            : RunPlan.Decide(session, card!, given, policy.Reserve, opening);
         if (plan is RunPlan.Seed { Opened: { Summary: not null, Cast: var cast } }
             && Accounts.GetValueOrDefault((cast.Provider!, cast.Account))?.Limit is { Last.Summary: true } reset && reset.Next > clock.GetUtcNow())
             plan = new RunPlan.Failure("the summary account is limited");
