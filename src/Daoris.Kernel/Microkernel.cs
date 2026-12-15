@@ -21,7 +21,7 @@ public sealed class Microkernel : IAsyncDisposable
     static readonly TimeSpan Nap = TimeSpan.FromMinutes(1);
 
     readonly IStore store;
-    readonly ConditionalWeakTable<Exception, IStore> failedWrites = new();
+    readonly ConditionalWeakTable<Exception, object?> failedWrites = new();
     readonly TimeProvider clock;
     readonly Charter charter;
     readonly TimeSpan retry, lease;
@@ -72,7 +72,7 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
     public ImmutableArray<long> Members { get; }
 
-    internal bool IsTransient(Exception failure) => failedWrites.TryGetValue(failure, out var record) && record.IsTransient(failure);
+    internal bool IsTransient(Exception failure) => failedWrites.TryGetValue(failure, out _) && store.IsTransient(failure);
 
     /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads what is about the consumer and
     /// what the groups it joins read. It names a live consumer: an id never issued, or one ended (every one of the last run among them), is refused.
@@ -236,7 +236,7 @@ public sealed class Microkernel : IAsyncDisposable
             try { store.Commit(changes); }
             catch (Exception e)
             {
-                failedWrites.AddOrUpdate(e, store);
+                failedWrites.TryAdd(e, null);
                 if (batch is [Work.Cancel cancel]) retries.Add(cancel);
                 var takers = changes.Taken.Select(t => t.Taker).ToHashSet();
                 foreach (var (work, _) in stepped)

@@ -48,7 +48,7 @@ public static partial class Machine
         if (step.Written.LastOrDefault() is SessionFact.Became { State: Stopped } stop)
         {
             if (owns) return new([.. step.Written.Remove(stop), stop with { State = Stopping }],
-                [.. Answered(held is Verb.Interrupt), !closing && s.Turning && input is Verb.Stop ? new Do.Interrupt(s.Turn) : new Do.Close()]);
+                [.. Answered(held is Verb.Interrupt), !closing && s.Resident && s.Turning && input is Verb.Stop ? new Do.Interrupt(s.Turn) : new Do.Close()]);
             return FinishTake(s, take, FinishStop(s, input as Verb, step.Written, stop.Why));
         }
         // Leave the run and its place in the owner's hands. Only settlement can release
@@ -243,7 +243,7 @@ public static partial class Machine
     static SessionFact.Entered? Partial(Session s) => s.Fragments.IsEmpty ? null : new(s.Id, Next(s, Entry.Partial, string.Concat(s.Fragments)));
 
     /// <summary>The run's place goes at once. Ending the consumer would interrupt a door still at work.</summary>
-    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(s.Serves && (s.State is Stopped or Stopping || held is Verb.Stop)),
+    static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(s.Serves && (s.State is Stopped or Stopping || held is Verb.Stop or Verb.ChangeLimit)),
         .. Answered(held is Verb.Stop or Verb.ChangeLimit && !s.HasChildren)];
 
     static Step Fail(Session s, Verb? held, string why, SessionFact[]? before = null) => s.Ended ? Nothing : new(

@@ -59,6 +59,8 @@ public sealed class MachineTests
     [InlineData("Working taking", "take withdrawn", "Working", "/ giveback interrupt:1")]
     [InlineData("Working helper taking lost", "before turn", "WaitingOnPerson", "turn.ended session.state / giveback")]
     [InlineData("Working taking summary", "stop", "Stopping", "session.state / interrupt:1")]
+    [InlineData("WaitingOnPerson cold serves limited", "stop at limit", "Stopped", "session.limit.changed session.state / drain release answer")]
+    [InlineData("Working cold opening", "stop", "Stopping", "session.state / close")]
     [InlineData("WaitingOnPerson cold serves", "stop", "Stopped", "session.state / drain release answer")]
     [InlineData("Working taking", "turn ended", "WaitingOnPerson", "turn.ended session.state / reply:work.answer@1")]
     [InlineData("Working taking", "overflow", "WaitingOnPerson", "turn.ended session.state / reply:work.interrupted@1")]
@@ -270,7 +272,7 @@ public sealed class MachineTests
 
         var take = words.Contains("withdrawn") ? WorkTake.None : words.Contains("lost") ? WorkTake.Lost : words.Contains("role") ? WorkTake.Role
             : words.Contains("taking") || what is Input.Offer ? WorkTake.Direct : WorkTake.None;
-        var step = Machine.On(session, what as Verb ?? held, what, happened == "say mid-turn", closing: words.Contains("closing"), take: take);
+        var step = Machine.On(session, what as Verb ?? held, what, happened == "say mid-turn", closing: words.Contains("closing"), take: take, opening: words.Contains("opening"));
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
         if (words.Contains("limited") && happened == "take withdrawn" && !words.Contains("moving")) Assert.Null(after!.TakenQuestion);
