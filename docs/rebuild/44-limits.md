@@ -82,7 +82,7 @@ wait it says “it is not waiting at a limit”.
 
 ## Moving and measuring
 
-`Accounts.cs` orders each provider and account's limits and clears by commit sequence across
+`SessionTable.cs` orders each provider and account's limits and clears by commit sequence across
 sessions, including a provider's unnamed home. `account.limited` takes the run's provider,
 whether it is a summary, and the reported account or the run's account. Only a committed
 `limited` end spends the account, once even after several reports. Only an uninterrupted

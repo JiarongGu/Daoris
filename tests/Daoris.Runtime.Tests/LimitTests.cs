@@ -186,23 +186,22 @@ public sealed class LimitTests
     [InlineData("yielded", true, InterruptSource.Person, false)]
     [InlineData("cut", true, null, false)]
     [InlineData("interrupted", true, null, false)]
-    public async Task Only_a_confirmed_uninterrupted_yield_clears_an_older_limit(string reason, bool ran, InterruptSource? source, bool clears)
+    public void Only_a_confirmed_uninterrupted_yield_clears_an_older_limit(string reason, bool ran, InterruptSource? source, bool clears)
     {
-        await using var rig = await Rig.Open();
-        var service = rig.Service;
+        var table = new SessionTable();
         foreach (var id in new[] { "hit", "later" })
         {
-            service.Fold(new SessionFact.Requested(id, "builder", new(), "build", null), 1);
-            service.Fold(new SessionFact.RunOpened(id, 1, new("p", id), null, Opening.Cold, Seeding.Native, [], 100, 0), 2);
+            table = table.Fold(new SessionFact.Requested(id, "builder", new(), "build", null), 1);
+            table = table.Fold(new SessionFact.RunOpened(id, 1, new("p", id), null, Opening.Cold, Seeding.Native, [], 100, 0), 2);
         }
-        var hit = new SessionFact.TurnEnded("hit", 1, 1, null, "limited") { LimitedAt = rig.Clock.Now };
+        var hit = new SessionFact.TurnEnded("hit", 1, 1, null, "limited") { LimitedAt = DateTimeOffset.UnixEpoch };
         var end = new SessionFact.TurnEnded("later", 1, 1, ran ? new(1, "p", null, "later", null) : null, reason) { InterruptedBy = source };
-        service.Fold(end, 4);
-        service.Fold(hit, 3);
-        Assert.Equal(clears, service.Accounts[("p", null)].Limit is null);
-        service.Fold(hit, 6);
-        service.Fold(end, 5);
-        Assert.NotNull(service.Accounts[("p", null)].Limit);
+        var first = table.Fold(end, 4).Fold(hit, 3);
+        Assert.Equal(clears, first.Accounts[("p", null)].Limit is null);
+        var second = first.Fold(hit, 6).Fold(end, 5);
+        Assert.NotNull(second.Accounts[("p", null)].Limit);
+        Assert.Empty(table.Accounts);
+        Assert.Equal(clears ? 1 : 2, second.Sessions["hit"].Limits.Current!.Attempts);
     }
 
     static async Task Change(Rig rig, string id, params string[] steps)

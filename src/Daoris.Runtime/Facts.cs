@@ -134,9 +134,9 @@ public abstract record SessionFact(string Session)
 
     static readonly Dictionary<string, Type> Kept = Kinds.ToDictionary(k => k.Value, k => k.Key);
 
-    internal static IEnumerable<string> Watched => Kept.Keys;
+    public static IEnumerable<string> Watched => Kept.Keys;
 
-    internal static SessionFact Read(Message m) => ((SessionFact)JsonSerializer.Deserialize(m.Body, Kept[m.Kind], Wire)!) with { Re = m.Re };
+    public static SessionFact Read(Message m) => ((SessionFact)JsonSerializer.Deserialize(m.Body, Kept[m.Kind], Wire)!) with { Re = m.Re };
 
     [JsonIgnore]
     public string Kind => Kinds[GetType()];

@@ -13,9 +13,9 @@ public sealed partial class RuntimeService
         const string watch = "runtime.facts";
         var through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true)).ConfigureAwait(false);
         while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
-            Fold(SessionFact.Read(read.Message.Message), read.Message.Seq);
+            table = table.Fold(SessionFact.Read(read.Message.Message), read.Message.Seq);
         await LeaveAsync(watch).ConfigureAwait(false);
-        await RecoverAsync([.. table.Keys.OrderBy(id => table[id].RequestedAt)], verbs.OfType<Receipt>(), boot).ConfigureAwait(false);
+        await RecoverAsync([.. table.Sessions.Values.OrderBy(s => s.RequestedAt).Select(s => s.Id)], verbs.OfType<Receipt>(), boot).ConfigureAwait(false);
     }
 
     // The same passes over the whole table at open or over one dead life.
@@ -71,19 +71,8 @@ public sealed partial class RuntimeService
     static Input.Returned? Returned(Session s) => s is { Parent: { } parent, Close: { } close }
         ? new(parent.Act, close.Fact, close.Seq) : null;
 
-    internal void Fold(SessionFact fact, long seq)
-    {
-        if (fact is SessionFact.Requested { Parent: { } parent })
-            table = table.SetItem(parent.Session, Session.Fold(table[parent.Session], fact, seq));
-        var before = table.GetValueOrDefault(fact.Session);
-        if (fact is SessionFact.TurnEnded { Reason: "limited" }) before = BeforeEnd(before!);
-        var session = Session.Fold(before, fact, seq);
-        if (fact is SessionFact.TurnEnded end) Measure(session, end, seq);
-        table = table.SetItem(fact.Session, session);
-    }
-
     ImmutableDictionary<string, Session> Table()
     {
-        lock (gate) return table;
+        lock (gate) return table.Sessions;
     }
 }

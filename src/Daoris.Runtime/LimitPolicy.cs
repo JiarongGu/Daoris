@@ -11,7 +11,7 @@ public sealed partial class RuntimeService
     {
         if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "limited" } end } && s.Turning)
         {
-            s = BeforeEnd(s);
+            lock (gate) s = table.BeforeEnd(s);
             if (!s.Summarising && !s.Inactive && s.Result is null)
             {
                 var steps = s.Limits.OnLimit ?? life.Given!.OnLimit;

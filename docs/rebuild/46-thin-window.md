@@ -39,9 +39,10 @@ passes replay rows to `Row` through the declaration's position with `ReadThrough
 callback and offers cards from the taking group. If any callback fails, the reader detaches the
 handle and waits for all holds to end before reporting the failure.
 
-Views keeps the rows in memory. The next slice will expose the pure decoding and folding that
-[`Replay.cs`](../../src/Daoris.Runtime/Replay.cs) uses so Views can build a snapshot and apply
-live changes. The record is the only session database.
+Views keeps the rows in memory. `SessionFact.Watched`, `SessionFact.Read` and
+[`SessionTable.Fold`](../../src/Daoris.Runtime/SessionTable.cs) are the public watch kinds,
+decoder and immutable fold used by [runtime replay](../../src/Daoris.Runtime/Replay.cs).
+The record is the only session database.
 
 `OPEN(place, tail)` returns the shell, list and current page together. Serialize that snapshot
 with consecutive `CHANGE(seq, upsert, remove)` events. Buffer early events, ignore old versions

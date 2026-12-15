@@ -42,7 +42,9 @@ The runtime reads each driver's card at registration. Run calls start in order o
 the inbox, with an interrupt's deadline armed before dispatch. A fault comes back
 as an input for that run.
 [Note 43](43-once.md) (D29) gives the commit boundaries in `Commit.cs`. `Facts.cs` names the facts.
-`Session.Fold` in `Session.cs` builds the live and recovered session from those same facts.
+`SessionTable.Fold` applies each fact to the same immutable table in live work and replay.
+It shares account history and applies a helper's start to its parent too. `Session.Fold` in
+`Session.cs` builds each session.
 Only `session.state` changes its state. `Resident` separately says whether it holds a run.
 
 1. **Request.** `session.start@1` takes a role, place and brief, optionally a whole cast and

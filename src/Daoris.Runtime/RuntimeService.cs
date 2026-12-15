@@ -87,7 +87,12 @@ public sealed partial class RuntimeService
     readonly CancellationTokenSource stop = new();
     DateTimeOffset recoveredUntil;
     RestartRequired? restart;
-    ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
+    SessionTable table = new();
+
+    public IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> Accounts
+    {
+        get { lock (gate) return table.Accounts; }
+    }
 
     RuntimeService(RecordWrites writes, string home, ILease results, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
         TakeLeases leases, Func<Place, string> folderOf)

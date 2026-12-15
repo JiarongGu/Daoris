@@ -51,7 +51,7 @@ public sealed partial class RuntimeService
             if (refused < 0)
             {
                 lock (gate)
-                    for (var i = 0; i < facts.Length; i++) Fold(facts[i], results[i].Seq);
+                    for (var i = 0; i < facts.Length; i++) table = table.Fold(facts[i], results[i].Seq);
                 break;
             }
             if (refused >= facts.Length && refused <= lastWithdrawal)

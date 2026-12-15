@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Daoris.Runtime;
 
 /// <summary>The session.window reply, including runs that have closed and changes to the window.</summary>
-internal static class SessionContext
+public static class SessionContext
 {
     public static string Of(Session session)
     {

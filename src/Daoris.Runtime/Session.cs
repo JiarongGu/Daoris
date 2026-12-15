@@ -53,7 +53,7 @@ public sealed record Session(string Id)
     internal ImmutableList<int> Covered { get; init; } = [];
     ImmutableList<int>? BeforeGap { get; init; }
     ImmutableList<int>? BeforeDoor { get; init; }
-    internal ImmutableList<int> Offered { get; init; } = [];
+    public ImmutableList<int> Offered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
     internal Entry? NextInput
     {
@@ -84,9 +84,9 @@ public sealed record Session(string Id)
     internal bool Listening => State == SessionState.WaitingOnPerson && NextInput is null;
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Limits.Wait is not null;
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
-    internal Report.Ran? Ran { get; init; }
+    public Report.Ran? Ran { get; init; }
     internal Report.Fill? Live { get; init; }
-    internal ImmutableList<string> Fragments { get; init; } = [];
+    public ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
     public string? Why { get; init; }

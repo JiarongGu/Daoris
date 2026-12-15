@@ -1,0 +1,61 @@
+using System.Collections.Immutable;
+
+namespace Daoris.Runtime;
+
+public sealed record AccountUsage
+{
+    public sealed record Reset(DateTimeOffset? Until, DateTimeOffset Next, Limit Last)
+    {
+        internal SessionFact.Waiting Waiting(string id, SessionFact.Moved? move = null) =>
+            new(id, Last.Account, Until, Until is null, Last.Attempts, Next) { OnReset = move };
+    }
+    public Reset? Limit { get; init; }
+    public DateTimeOffset? LimitedUntil => Limit?.Until ?? Limit?.Next;
+    // Sessions can resume out of commit order, even when a clear arrives before the limit.
+    internal long Sequence { get; init; }
+}
+
+/// <summary>The whole immutable fold of the session record. A helper's start also changes its parent,
+/// and a limit belongs to an account across sessions. Feed the facts in watch order, keeping the
+/// original record sequence for references and for account readings.</summary>
+public sealed record SessionTable
+{
+    public ImmutableDictionary<string, Session> Sessions { get; private init; } = ImmutableDictionary<string, Session>.Empty;
+    public ImmutableDictionary<(string Provider, string? Account), AccountUsage> Accounts { get; private init; }
+        = ImmutableDictionary<(string, string?), AccountUsage>.Empty;
+
+    public SessionTable Fold(SessionFact fact, long seq)
+    {
+        var sessions = Sessions;
+        if (fact is SessionFact.Requested { Parent: { } parent })
+            sessions = sessions.SetItem(parent.Session, Session.Fold(sessions[parent.Session], fact, seq));
+        var before = sessions.GetValueOrDefault(fact.Session);
+        if (fact is SessionFact.TurnEnded { Reason: "limited" }) before = BeforeEnd(before!);
+        var session = Session.Fold(before, fact, seq);
+        return this with
+        {
+            Sessions = sessions.SetItem(fact.Session, session),
+            Accounts = fact is SessionFact.TurnEnded end ? Measure(session, end, seq) : Accounts,
+        };
+    }
+
+    // Project the pending end and replay the committed end from the same scope's history.
+    internal Session BeforeEnd(Session session)
+    {
+        var hit = session.Limits.AtEnd;
+        var usage = Accounts.GetValueOrDefault((hit.Provider!, hit.Account));
+        return session with { Limits = session.Limits with { Last = usage?.Limit?.Last } };
+    }
+
+    ImmutableDictionary<(string, string?), AccountUsage> Measure(Session session, SessionFact.TurnEnded end, long seq)
+    {
+        if (session.Runs.LastOrDefault() is not { } run) return Accounts;
+        var key = (run.Provider, session.Limits.Current?.Account ?? run.Cast.Account);
+        if (Accounts.TryGetValue(key, out var previous) && seq <= previous.Sequence) return Accounts;
+        if (end is { Reason: "limited", LimitedAt: { } at })
+            return Accounts.SetItem(key, new() { Limit = session.Limits.Current!.Wait(at), Sequence = seq });
+        if (end is { Reason: "yielded", Ran: not null, InterruptedBy: null })
+            return Accounts.SetItem(key, new() { Sequence = seq });
+        return Accounts;
+    }
+}
