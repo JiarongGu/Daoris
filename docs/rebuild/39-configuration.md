@@ -64,8 +64,11 @@ actors. The kernel gives each consumer an id and records its parent and attribut
     A narrower summary cast replaces a wider one whole so a change of provider leaves no model from another.
   - `queues`: per queue, `true` (the role serves it) or `false` (it does not).
   Each declaration under `"doors"` at a scope's top names a bus entry by `kind` and says what it `is` (`"tool"`,
-  `"mcp"`, `"plugin"` or `"own"`). The kind may be a glob (`mcp.*`). An empty kind is refused when the file is read.
-  Doors may overlap (`mcp.*` and `mcp.call@1`): every
+  `"mcp"`, `"plugin"` or `"own"`). The runtime publishes an offered door as
+  `act.<name>@1` using its whole name. The file reader requires a tool, MCP or plugin
+  declaration to match that kind exactly or by glob. An `own` rule governs messages the
+  consumer sends directly, including native acts, kernel calls and questions. It offers no
+  tool. Every kind must be nonempty. Doors may overlap (`act.*` and `act.hand_back@1`): every
   door whose kind matches an act applies, and the strictest wins, a deny, then an ask, then an allow; a narrower kind
   does not win. To set a class of the provider's own acts, declare its kind there, for example
   `"run": { "kind": "act.own.run@1", "is": "own" }`, and set `run` in the role's or defaults' `doors` to
@@ -89,7 +92,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   declaration of a door replaces a wider one whole, its origin kept as `declared.doors.<door>`; every declaration of a
   queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`, kept whether the role serves it or
   not, as a door's is; a cell of a door, or a queue served, that no file of the place declares is not in the profile.
-- **Who changes them.** Root (the window), or a role the settings give `config.write@1` (a door on it, or `full`'s
+- **Who changes them.** Root (the window), or a role the settings give `config.write@1` (an `own` rule on it, or `full`'s
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
   empty for a file that does not exist yet) and the file's whole text as its body. The gate judges the sender, and
@@ -180,8 +183,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Queues.** A queue is a taking group `queue/<name>` on its kind (note 40), in a namespace of its own, so that no
   queue named as a service's group (`hal.ends`, `config.asks`) takes its work. A role queue whose kind or glob
   matches a reserved service kind, including `gate.ask`, fails the file read at the queue declaration.
-  A role can serve `work.*`. The runtime addresses its wake, reset and park notices directly
-  to a consumer, outside the taking groups, so those names need no queue reservation.
+  A role can serve `work.*`. The runtime addresses wake, reset and park directly to
+  a consumer, outside the taking groups. Refuse their exact names as queues because
+  a role question can publish a queue's exact kind and only the runtime may send these.
   Configuration declares every queue the
   settings declare as it reads them: at its start, and at each reload for a queue new since the last read, before it
   resolves the live sessions again. The group starts work at commit so an agent can start its take
@@ -205,7 +209,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `kind=helper`, which ends with configuration's consumer as every stored rule does. A helper's own level then passes
   and its session's level judges what it does, through the meet, so every ask a helper raises names its session's
   level. Opening a helper is the session's own act, judged by its set: `full`'s allow of everything else allows it,
-  and a restricted session opens one only through a door on `kernel.consumer.open`, since it works only through its
+  and a restricted session opens one only through an `own` rule on `kernel.consumer.open`, since it works only through its
   doors. Rejected: the chain's ids in `gate.ask`, which changes the kernel, mends only the ask's sentence and leaves a
   full session's helpers asked for every act; a helper given its session's `profile`, since a change while running
   switches only the session's, so its helpers would keep a retired hash; and a child taking its parent's attributes,

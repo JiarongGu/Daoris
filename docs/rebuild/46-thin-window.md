@@ -97,7 +97,10 @@ It supplies `SystemRoot` on Windows. It does not copy the desktop's environment.
 ```
 
 Pick a folder, enter `builder`, preview the role and start with a brief. Configuration
-reloads saved edits. Preview again to see them. Views lists doors set to ask and
+reloads saved edits. Preview again to see them. Views judges the offered publications
+through the kernel gate with the charter and compiled profile. It lists only doors
+that would put a question to a person. A deny wins over overlapping asks, and
+configuration refuses a restricted session's asks without a card. Views also
 checks the resolved model and environment against the runtime's driver card. It can
 flag a missing setting without opening a run or checking the account's credentials.
 A prepared attempt keeps its account

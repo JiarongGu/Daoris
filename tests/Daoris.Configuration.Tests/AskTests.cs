@@ -13,9 +13,9 @@ public sealed class AskTests
     const string Machine = $"{Scope.Folder}/machine.json";
 
     /// <summary>The machine's settings: one door, `k`, whose cell is "ask".</summary>
-    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""";
+    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""";
 
-    static Message Act => new("door.ask@1", "work");
+    static Message Act => new("act.k@1", "work");
 
     static async Task<Rig> Running((string Name, string Text)[]? files = null, bool window = true, TimeSpan? lease = null) =>
         await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(Asking)), .. (files ?? []).Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))]), window, lease);
@@ -160,7 +160,7 @@ public sealed class AskTests
         var body = JsonNode.Parse(asked.Message.Message.Body)!;
         Assert.Equal("s", body["session"]?.GetValue<string>());
         Assert.Equal((Verdict.Held, Ask, (long?)sent.Seq), (sent.Verdict, asked.Message.Message.Kind, rig.Record().Single(m => m.Seq == asked.Message.Message.Re).Message.Re));
-        Assert.Equal("door.ask@1 work k machine workspaces/w repositories/r", string.Join(" ", new[] { body["kind"]!, body["subject"]!, body["doors"]!.AsArray().Single()! }
+        Assert.Equal("act.k@1 work k machine workspaces/w repositories/r", string.Join(" ", new[] { body["kind"]!, body["subject"]!, body["doors"]!.AsArray().Single()! }
             .Select(n => n.GetValue<string>()).Concat(body["always"]!.AsObject().Select(s => s.Key))));
         Assert.Equal(Prepared, (await rig.Served(Prepare, "session=t attempt=1 role=builder workspace=w")).Kind);   // while the person thinks
         await PastLease(rig, asked);

@@ -134,6 +134,7 @@ public sealed class ContextTests
         var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run], probe: true);
         var settings = JsonNode.Parse(Rig.Machine())!;
         settings["defaults"]!["env"] = new JsonObject { ["MODE"] = "quick" };
+        settings["doors"]![Session.HandBack]!["kind"] = "act.hand_*";
         settings["doors"]!["hidden"] = new JsonObject { ["kind"] = Act("hidden"), ["is"] = "tool" };
         settings["defaults"]!["doors"]!["hidden"] = false;
         await using var rig = await Rig.Open(settings.ToJsonString(), drivers: driver);

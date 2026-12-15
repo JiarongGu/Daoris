@@ -13,7 +13,7 @@ public sealed class PlanTests
     /// <summary>The machine's settings by a word: `allow` or `false`, the builder's cell of the door `d`, and `env`, as `allow` with another variable, each
     /// with the queue `q` the builder serves; `none`, restricted with no door, so no rule.</summary>
     static SettingsFile[] Settings(string word) => [SettingsFile.Read(word == "none" ? """{ "version": 1, "defaults": { "harness": "restricted" } }""" : $$"""
-        { "version": 1, "doors": { "d": { "kind": "door.run@1", "is": "tool" } }, "queues": { "q": "work.q@1" },
+        { "version": 1, "doors": { "d": { "kind": "act.d@1", "is": "tool" } }, "queues": { "q": "work.q@1" },
           "roles": { "builder": { "doors": { "d": {{(word == "false" ? "false" : "\"allow\"")}} }, "env": { "A": "{{(word == "env" ? 2 : 1)}}" }, "queues": { "q": true } } } }
         """, Scope.Machine)];
 
@@ -94,7 +94,7 @@ public sealed class PlanTests
 
     /// <summary>The settings asks are put under: the door `k` asked, and the reviewer restricted.</summary>
     static readonly SettingsFile[] Asks = [SettingsFile.Read("""
-        { "version": 1, "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } }, "roles": { "reviewer": { "harness": "restricted" } } }
+        { "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } }, "roles": { "reviewer": { "harness": "restricted" } } }
         """, Scope.Machine)];
 
     /// <summary>What an ask of the kernel's reached, its body as given, with the builder's session `a` live as consumer 1, its set's first rule 100, and the

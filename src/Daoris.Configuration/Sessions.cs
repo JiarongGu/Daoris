@@ -28,6 +28,15 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 
     public string ToBody() => JsonSerializer.Serialize(this, Wire);
 
+    /// <summary>What a driver can offer. A declaration can cover several acts.
+    /// Each offered tool has just one concrete publication.</summary>
+    public IEnumerable<KeyValuePair<string, Door>> OfferedDoors()
+    {
+        foreach (var (name, door) in Doors)
+            if (door.Is != DoorIs.Own && door.Cell != Cell.Refused)
+                yield return new(name, door with { Kind = RuntimeProtocol.Act(name) });
+    }
+
     /// <summary>What is given, read back from a reply's body as <see cref="ToBody"/> wrote it: how the runtime reads prepare's reply.</summary>
     public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
 

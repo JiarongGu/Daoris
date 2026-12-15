@@ -5,9 +5,20 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class SettingsTests
 {
-    const string Declares = """ "doors": { "d": { "kind": "tool.run@1", "is": "tool" } } """;
+    const string Declares = """ "doors": { "d": { "kind": "act.d@1", "is": "tool" } } """;
 
     static string Text(params string[] parts) => "{ \"version\": 1" + string.Concat(parts.Select(p => ", " + p)) + " }";
+
+    [Theory]
+    [InlineData("hand_back", "act.hand_back@2", "tool")]
+    [InlineData("helper.start", "act.start@1", "mcp")]
+    [InlineData("send", "act.oth*", "plugin")]
+    public void An_offered_door_must_match_its_publication(string door, string kind, string type)
+    {
+        var text = Text($$""" "doors": { "{{door}}": { "kind": "{{kind}}", "is": "{{type}}" } } """);
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine));
+        Assert.Contains(RuntimeProtocol.Act(door), why.Message);
+    }
 
     static string Sets(string block, string cell) => block == "defaults"
         ? $$""" "defaults": { "doors": { "d": "{{cell}}" } } """
@@ -51,9 +62,9 @@ public sealed class SettingsTests
     }
 
     [Theory]
-    [InlineData(""" "doors": { "d": { "kind": "mcp.*", "is": "mcp" } } """, "d=mcp.* Mcp Allow", "declared.doors.d=settings/repositories/r.json doors.d")]
-    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=tool.run@1 Tool Allow", "declared.doors.d=settings/machine.json doors.d")]
-    [InlineData(""" "doors": { "e": { "kind": "mcp.call@1", "is": "mcp" } } """, "d=tool.run@1 Tool Allow; e=mcp.call@1 Mcp Allow",
+    [InlineData(""" "doors": { "d": { "kind": "act.d*", "is": "mcp" } } """, "d=act.d* Mcp Allow", "declared.doors.d=settings/repositories/r.json doors.d")]
+    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=act.d@1 Tool Allow", "declared.doors.d=settings/machine.json doors.d")]
+    [InlineData(""" "doors": { "e": { "kind": "act.e@1", "is": "mcp" } } """, "d=act.d@1 Tool Allow; e=act.e@1 Mcp Allow",
         "declared.doors.d=settings/machine.json doors.d; declared.doors.e=settings/repositories/r.json doors.e")]
     public void The_doors_are_the_declared_ones_each_as_its_narrowest_declaration_says_with_that_declarations_origin(string repository, string doors, string origins)
     {
@@ -92,7 +103,7 @@ public sealed class SettingsTests
     public void Always_is_offered_at_each_scope_of_the_place_where_a_grant_of_the_doors_would_make_them_allow_and_no_narrower_cell_overrides_it(
         string? workspace, string offered)
     {
-        List<SettingsFile> files = [SettingsFile.Read(Text(""" "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } """), Scope.Machine)];
+        List<SettingsFile> files = [SettingsFile.Read(Text(""" "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } """), Scope.Machine)];
         if (workspace is not null) files.Add(SettingsFile.Read(Text(workspace), Scope.Workspace("w")));
 
         Assert.Equal(offered, string.Join(" ", Profile.Offered(files, new Place("w", Repository: "r"), "builder", ["k"]).Select(s => s.Name)));
@@ -119,7 +130,7 @@ public sealed class SettingsTests
 
     const string Base = """
         { "version": 1,
-          "doors": { "d": { "kind": "tool.run@1", "is": "tool" }, "e": { "kind": "mcp.call@1", "is": "mcp" } },
+          "doors": { "d": { "kind": "act.d@1", "is": "tool" }, "e": { "kind": "act.e@1", "is": "mcp" } },
           "defaults": { "harness": "full", "doors": { "d": "ask" }, "env": { "A": "1", "B": "2" }, "cast": { "provider": "p", "model": "m1" } } }
         """;
 
@@ -127,8 +138,8 @@ public sealed class SettingsTests
         {
           "defaults": { "cast": { "model": "m1",   "provider": "p" }, "env": { "B": "2", "A": "1" },
                         "doors": { "d": "ask" }, "harness": "full" },
-          "doors": { "e": { "is": "mcp", "kind": "mcp.call@1" },
-                     "d": { "kind": "tool.run@1", "is": "tool" } },
+          "doors": { "e": { "is": "mcp", "kind": "act.e@1" },
+                     "d": { "kind": "act.d@1", "is": "tool" } },
           "version": 1
         }
         """;

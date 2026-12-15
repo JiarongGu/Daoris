@@ -14,7 +14,7 @@ public sealed class WriteTests
     const string Before = """{ "version": 1, "roles": { "before": {} } }""", After = """{ "version": 1, "roles": { "after": {} } }""";
 
     /// <summary>The machine's door `k`, asked, and the builder's grant of it.</summary>
-    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""",
+    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""",
         Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": "allow" } } } }""";
 
     static async Task<Rig> Running(params (string Name, string Text)[] files) =>
@@ -80,7 +80,7 @@ public sealed class WriteTests
     {
         await using var rig = await Running((Machine, Asking), (Grants, Granted));
         await using var agent = rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder")).Body)!["consumer"]!.GetValue<long>());
-        Assert.Equal(Verdict.Admitted, (await agent.SendAsync(new Message("door.ask@1", "work"))).Verdict);   // granted
+        Assert.Equal(Verdict.Admitted, (await agent.SendAsync(new Message("act.k@1", "work"))).Verdict);   // granted
         var (explained, name) = (JsonNode.Parse((await rig.Served(Explain, "role=builder")).Body)!, $"{Scope.Folder}/{scope}.json");
         if (held) rig.Platform.FailNextRead(Grants);   // an editor holds a sibling file as the write's reload reads
 
@@ -93,7 +93,7 @@ public sealed class WriteTests
         var answered = JsonNode.Parse(reply.Body)!;
         Assert.Equal(((held ? explained : changed)["revision"]!.GetValue<string>(), (bool?)!held), (answered["revision"]!.GetValue<string>(), answered["inForce"]?.GetValue<bool>()));
         Assert.Equal((text, text), (changed["changed"]![name]!.GetValue<string>(), await OnDisk(rig, name)));
-        Assert.Equal(next, (await agent.SendAsync(new Message("door.ask@1", "work"))).Verdict);   // a granted cell the write drops is asked again
+        Assert.Equal(next, (await agent.SendAsync(new Message("act.k@1", "work"))).Verdict);   // a granted cell the write drops is asked again
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class WriteTests
     {
         (string Name, string Text)[] files =
         [
-            (Machine, """{ "version": 1, "doors": { "d": { "kind": "door.run@1", "is": "tool" } }, "defaults": { "env": { "A": "1" } } }"""),
+            (Machine, """{ "version": 1, "doors": { "d": { "kind": "act.d@1", "is": "tool" } }, "defaults": { "env": { "A": "1" } } }"""),
             ($"{Scope.Folder}/repositories/r.json", """{ "version": 1, "roles": { "builder": { "env": { "A": "2" } }, "reviewer": { "harness": "restricted" } } }"""),
         ];
         await using var rig = await Running(files);

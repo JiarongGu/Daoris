@@ -14,12 +14,12 @@ public sealed class ReloadTests
 
     /// <summary>The machine's settings: one door, and its builder's cell and environment as given.</summary>
     static string Settings(string cell, string env = "1") => $$"""
-        { "version": 1, "doors": { "d": { "kind": "door.run@1", "is": "tool" } }, "roles": { "builder": { "doors": { "d": {{cell}} }, "env": { "A": "{{env}}" } } } }
+        { "version": 1, "doors": { "d": { "kind": "act.d@1", "is": "tool" } }, "roles": { "builder": { "doors": { "d": {{cell}} }, "env": { "A": "{{env}}" } } } }
         """;
 
     static async Task<Rig> Running(string machine) => await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(machine))));
 
-    static Message Act => new("door.run@1", "work");
+    static Message Act => new("act.d@1", "work");
 
     const string Day = """{"name":"day","env":{"HOME":"/day"}}""", Night = """{"name":"night","env":{"HOME":"/night"}}""";
 

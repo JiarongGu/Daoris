@@ -25,8 +25,7 @@ public sealed record RunDoor(string Kind, string Description, string? InputField
         throw new JsonException($"the call to {Kind} needs a string in {InputField}");
     }
 
-    internal static ImmutableSortedDictionary<string, RunDoor> Offered(Given given) => given.Doors
-        .Where(pair => pair.Value.Cell != Cell.Refused)
+    internal static ImmutableSortedDictionary<string, RunDoor> Offered(Given given) => given.OfferedDoors()
         .ToImmutableSortedDictionary(pair => pair.Key, pair => Of(pair.Key, pair.Value), StringComparer.Ordinal);
 
     public static RunDoor Of(string name, Door door) => name switch

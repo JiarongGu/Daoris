@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Configuration;
+using Daoris.Kernel;
 using Daoris.Runtime;
 
 namespace Daoris.Views;
@@ -13,15 +14,30 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
 {
     public static RolePreview From(Given given, Card? driver)
     {
-        // Explain includes native classes. Only the declared doors here are
-        // offered by the runtime and wait on a Daoris permission decision.
-        var asking = given.Doors.Where(d => d.Value is { Is: not DoorIs.Own, Cell: Cell.Ask })
-            .Select(d => d.Key).ToArray();
         var fields = JsonSerializer.Serialize(new
         {
             given.Harness, given.Doors, given.Queues, given.Pinned, given.OnLimit, given.Next, given.Compaction,
         }, Messages.Json);
-        return new(given.Cast, Settings(given), asking, fields, Guidance(given, driver));
+        return new(given.Cast, Settings(given), Questions(given), fields, Guidance(given, driver));
+    }
+
+    static readonly Conditions Charter = new(Services.Charter.Rules);
+
+    // Explain has every rule, including globs and own rules which can also
+    // match an offered door. Judge the same kind as the session will publish.
+    static string[] Questions(Given given)
+    {
+        if (given.Harness == Harness.Restricted) return []; // Configuration refuses without showing a card.
+        const string session = "preview";
+        var attrs = given.ConsumerAttrs("agent", session).With("profile", given.ProfileHash);
+        // Like the prepared session this consumer has a parent. A parentless
+        // consumer would be a charter member in the kernel.
+        var agent = new Consumer(1, 0, attrs, default);
+        var rules = new Authority(Charter, new(Compiler.Compile(given)), _ => []);
+        return [.. from door in given.OfferedDoors()
+                   let request = new Request([agent], door.Value.Kind, session, Attrs.None, default)
+                   where Gate.Decide(request, rules).Judged == Judged.Asked
+                   select door.Key];
     }
 
     // Keep each launch value next to its winning file and key. In particular

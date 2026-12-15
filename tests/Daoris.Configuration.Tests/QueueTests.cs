@@ -22,6 +22,9 @@ public sealed class QueueTests
     [InlineData("gate.ask")]
     [InlineData("proc.ended@1")]
     [InlineData("session.*")]
+    [InlineData(RuntimeProtocol.WorkReady)]
+    [InlineData(RuntimeProtocol.Reset)]
+    [InlineData(RuntimeProtocol.Park)]
     public void A_role_queue_cannot_take_a_services_kind(string kind)
     {
         var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Reviews.Replace(Work, kind), Scope.Machine));

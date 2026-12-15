@@ -11,6 +11,20 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void Preview_follows_overlapping_rules_and_only_offers_questions_a_person_can_answer()
+    {
+        var given = Given.FromBody("""
+            { "harness":"full", "profileHash":"p", "cast":{}, "env":{}, "origins":{}, "doors":{
+              "all":{"kind":"act.*","is":"own","cell":"ask"},
+              "send":{"kind":"act.send@1","is":"tool","cell":"allow"},
+              "stop":{"kind":"act.stop@1","is":"tool","cell":"ask"},
+              "deny":{"kind":"act.st*","is":"own","cell":"refused"} } }
+            """);
+        Assert.Equal(["send"], RolePreview.From(given, null).Asking);
+        Assert.Empty(RolePreview.From(given with { Harness = Harness.Restricted }, null).Asking);
+    }
+
+    [Fact]
     public void Home_names_the_latest_session_only_after_replay_and_supplies_its_own_empty_words()
     {
         using var store = new SqliteStore(":memory:");

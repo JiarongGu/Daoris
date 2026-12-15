@@ -25,7 +25,10 @@ public static class Services
         .. Protocol.FileActs, .. Protocol.ProgramActs, .. Protocol.LeaseAndWatchActs, .. RuntimeProtocol.Served,
     ];
 
-    internal static string? Conflict(string pattern) => Reserved.FirstOrDefault(kind => Glob.Word(pattern, kind));
+    // A direct notice never competes with a group. An exact queue kind also
+    // becomes a role question's publication, which the charter reserves.
+    internal static string? Conflict(string pattern) => RuntimeProtocol.Direct.Contains(pattern)
+        ? pattern : Reserved.FirstOrDefault(kind => Glob.Word(pattern, kind));
 
     public static Charter Charter { get; } = Of([Hal, Config, Runtime, Window]);
 

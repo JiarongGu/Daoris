@@ -220,18 +220,18 @@ public sealed class SessionTests
     }
 
     [Theory]
-    [InlineData("full", "session", "door.refused@1", nameof(Verdict.Denied))]
+    [InlineData("full", "session", "act.n@1", nameof(Verdict.Denied))]
     [InlineData("full", "session", "other.act@1", nameof(Verdict.Admitted))]
-    [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
-    [InlineData("restricted", "helper", "door.allow@1", nameof(Verdict.Admitted))]
+    [InlineData("restricted", "session", "act.allow@1", nameof(Verdict.Admitted))]
+    [InlineData("restricted", "helper", "act.allow@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "helper", "other.act@1", Plans.Never)]
     public async Task A_prepare_is_answered_with_what_is_given_opens_its_consumer_with_its_sessions_attributes_and_its_set_judges_it_and_its_helpers_a_restricted_ones_ask_refused_at_once(
         string harness, string by, string kind, string judged)
     {
         var machine = $$"""
             { "version": 1, "defaults": { "harness": "{{harness}}", "doors": { "k": "ask", "n": false }, "env": { "A": "1" }, "cast": { "provider": "p" }, "queues": { "q": true } },
-              "doors": { "a": { "kind": "door.*", "is": "tool" }, "k": { "kind": "door.ask@1", "is": "mcp" },
-                         "n": { "kind": "door.refused@1", "is": "plugin" }, "h": { "kind": "kernel.consumer.open", "is": "tool" } }, "queues": { "q": "work.q@1" } }
+              "doors": { "a": { "kind": "act.*", "is": "tool" }, "k": { "kind": "act.k@1", "is": "mcp" },
+                         "n": { "kind": "act.n@1", "is": "plugin" }, "h": { "kind": "kernel.consumer.open", "is": "own" } }, "queues": { "q": "work.q@1" } }
             """;
         await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
 
@@ -240,8 +240,8 @@ public sealed class SessionTests
         var consumer = Assert.Single(rig.Opened());
         var profile = Profile.Resolve([SettingsFile.Read(machine, Scope.Machine)], new Place("w", Room: "m"), "builder");
         var expected = JsonNode.Parse($$"""
-            { "harness": "{{harness}}", "doors": { "a": { "kind": "door.*", "is": "tool", "cell": "allow" }, "h": { "kind": "kernel.consumer.open", "is": "tool", "cell": "allow" },
-              "k": { "kind": "door.ask@1", "is": "mcp", "cell": "ask" }, "n": { "kind": "door.refused@1", "is": "plugin", "cell": "refused" } },
+            { "harness": "{{harness}}", "doors": { "a": { "kind": "act.*", "is": "tool", "cell": "allow" },
+              "k": { "kind": "act.k@1", "is": "mcp", "cell": "ask" }, "n": { "kind": "act.n@1", "is": "plugin", "cell": "refused" } },
               "env": { "A": "1" }, "cast": { "provider": "p" }, "pinned": false, "onLimit": ["account", "agent", "wait"], "next": [],
               "queues": { "q": "work.q@1" }, "consumer": {{consumer.Id}}, "profileHash": "{{profile.ProfileHash}}",
               "givenHash": "{{profile.GivenHash}}", "revision": "{{JsonNode.Parse(rig.Record().Single(m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!["revision"]!.GetValue<string>()}}" }

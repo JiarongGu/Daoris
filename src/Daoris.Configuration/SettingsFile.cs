@@ -226,7 +226,14 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         Declaration Declaration(JsonElement e, string at)
         {
             var keys = Fields(e, at, ["kind", "is"]);
-            return new(Kind(keys.GetValueOrDefault("kind"), Join(at, "kind")), One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is")));
+            var pattern = Kind(keys.GetValueOrDefault("kind"), Join(at, "kind"));
+            var type = One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is"));
+            // Own rules govern the consumer's messages directly, including work and kernel calls.
+            // Every offered door, including a dotted name, publishes by its whole key.
+            var publication = RuntimeProtocol.Act(at["doors.".Length..]);
+            if (type != DoorIs.Own && !Kernel.Glob.Word(pattern, publication))
+                throw Refused($"{at}.kind is \"{pattern}\"", $"{publication} or a glob matching it");
+            return new(pattern, type);
         }
 
         string Queue(JsonElement e, string at)
