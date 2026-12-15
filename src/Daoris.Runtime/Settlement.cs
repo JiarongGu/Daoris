@@ -10,7 +10,8 @@ public static partial class Machine
     {
         if (proof.Run != (s.Resident ? s.Run : s.Run + 1)) return Nothing;
         var lost = proof.Request is null;
-        var interrupted = held is Verb.Interrupt || s.Turning && s.TakenQuestion is not null && proof.Request is { Unexpected: false, Failure: null };
+        var interrupted = held is Verb.Interrupt or Verb.Stop ||
+            !proof.Shutdown && s.TakenQuestion is not null && proof.Request is { Unexpected: false, Failure: null };
         var death = proof.Request is { Unexpected: true } && !s.Inactive && !interrupted && s.Limits.Moving is null
             && !(s.State == WaitingOnPerson && s.Limits.Current is not null);
         var close = new SessionFact.RunClosed(s.Id, proof.Run, proof.End?.Reason ?? (lost ? "lost" : "closed by the runtime"),

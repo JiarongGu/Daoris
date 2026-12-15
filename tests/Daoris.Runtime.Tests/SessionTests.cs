@@ -12,13 +12,24 @@ public sealed class SessionTests
         new TurnStarted("s", 1, 1, 2));
     static readonly Opened Reopen = new("s", 2, "builder", new("w"), new("p"), 8);
 
+    static readonly Session QuestionTurn = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Question, "check")),
+        new TurnStarted("s", 1, 2, 3), new Became("s", SessionState.Working));
+
+    [Fact]
+    public void Shutdown_preserves_a_started_question_for_recovery()
+    {
+        var closed = Machine.On(QuestionTurn, null, new Input.Settled(1, new(), Shutdown: true)).After(QuestionTurn);
+        Assert.Equal(QuestionTurn.TakenQuestion, closed.TakenQuestion);
+        Assert.True(closed.NeedsContinuation);
+        Assert.Equal(0, closed.Cuts);
+    }
+
     [Theory]
     [InlineData(WorkTake.Direct)]
     [InlineData(WorkTake.None)]
     public void Only_a_death_during_a_taken_question_charges_and_arms_backoff(WorkTake take)
     {
-        var work = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Question, "check")),
-            new TurnStarted("s", 1, 2, 3), new Became("s", SessionState.Working));
+        var work = QuestionTurn;
         if (take == WorkTake.None)
             Assert.Contains(new Do.Interrupt(2), Machine.On(work, null, new Input.Withdrawn(), take: WorkTake.Lost).Then);
         var end = new Report.RunEnded("fell", 1);
@@ -41,8 +52,7 @@ public sealed class SessionTests
     [Fact]
     public void A_withdrawal_after_death_does_not_interrupt_a_disposing_driver()
     {
-        var work = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Question, "check")),
-            new TurnStarted("s", 1, 2, 3), new Became("s", SessionState.Working));
+        var work = QuestionTurn;
         var lost = Machine.On(work, null, new Input.Withdrawn(), closing: true, take: WorkTake.Lost);
         Assert.IsType<Do.GiveBack>(Assert.Single(lost.Then));
     }
