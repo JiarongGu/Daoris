@@ -57,11 +57,16 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
 `item/started` precedes an approval. Keep the item until the first observation below
 settles the class. This settles the late proposal left open in [note 42](42-claude-driver.md).
 
-| Act | When to send `ActProposed` | What waits |
-|---|---|---|
-| `apply_patch` | `item/fileChange/requestApproval` as `write` | A patch always asks under read-only and waits for `Decide` |
-| Command escalating out of the sandbox | `item/commandExecution/requestApproval` as `write` | The escalation waits for `Decide` |
-| Command inside the sandbox | First `item/commandExecution/outputDelta` or, if silent, completion as `run` | Seen, even when proposal and completion arrive together |
+| Act | When to send `ActProposed` |
+|---|---|
+| `apply_patch` | `item/fileChange/requestApproval` as `write` |
+| Command escalating out of the sandbox | `item/commandExecution/requestApproval` as `write` |
+| Command inside the sandbox | First `item/commandExecution/outputDelta` or, if silent, completion as `run` |
+
+The initial card calls only `door` decided. All other classes are seen. Read-only still makes
+patches and escalations ask. Until promotion the driver reports `ActProposed`, answers each
+request itself with `accept` and reports `ActDone` on completion. The runtime sends no
+`Decide` for a seen act. After promotion both paths wait for `Decide` on the proposed write.
 
 Track the JSON-RPC request and `approvalId` separately from `itemId`. Several callbacks can
 share a command item. Answer each decision with plain `accept` or `decline` only. Never grant
@@ -69,8 +74,8 @@ reusable permission or accept an exec-policy amendment that writes an allow rule
 A decline carries no reason. The card says the agent is not told until a capture proves the
 agent receives the reason in a following `turn/steer`.
 
-The initial card calls only `door` decided. All other classes are seen. While `write` is
-seen, exercise the hold through the capture hook as for Claude. Promote it only on evidence
+While `write` is seen, exercise the hold through [Claude's capture hook](42-claude-driver.md#the-card-in-full-mode).
+Promote it only on evidence
 from a person-started Windows capture that **both** paths wait for the answer on allow and
 refusal and that each refusal leaves its target alone.
 
