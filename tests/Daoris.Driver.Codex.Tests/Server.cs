@@ -19,15 +19,17 @@ sealed partial class Server : Rows
     public readonly TaskCompletionSource Launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int Launches;
     public int Resumes;
-    public bool MissingRollout, LoseExit;
+    public bool MissingRollout { get; set; }
+    public bool LoseExit { get; set; }
     public string Sandbox = "elevated";
     JsonElement original;
     public string[] Doors = [];
     public readonly List<ActId> Effects = [];
     public Func<Server, Task>? Turns;
-    public bool Silent, RejectHome;
-    public TaskCompletionSource<CancellationToken>? Reading;
-    public int? Exit;
+    public bool Silent { get; set; }
+    public bool RejectHome { get; set; }
+    public TaskCompletionSource<CancellationToken>? Reading { get; set; }
+    public int? Exit { get; set; }
     public string TurnId = turnId;
     ExceptionDispatchInfo? failure;
     StreamReader input = null!;
@@ -173,4 +175,11 @@ sealed partial class Server : Rows
 
     public Task Finish(string status = "completed") =>
         Send(Event("TurnCompletedNotification", new { threadId, turn = WireTurn(status, id: TurnId) }));
+
+    public async Task Limit(DateTimeOffset reset)
+    {
+        var primary = new { usedPercent = 100, resetsAt = reset.ToUnixTimeSeconds() };
+        await Send(Event("AccountRateLimitsUpdatedNotification", new { rateLimits = new { primary } }));
+        await Send(Event("TurnCompletedNotification", new { threadId, turn = WireTurn("failed", Failure("usageLimitExceeded"), TurnId) }));
+    }
 }

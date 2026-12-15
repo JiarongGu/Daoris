@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Daoris.Driver.Codex.Tests;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
@@ -16,20 +17,26 @@ public sealed class SessionTests
     static readonly Policy Policy = new(1, Rig.Ending);
     static readonly Line[] Handshake = [Initialize, .. McpInitialize, Ready];
 
-    static async Task<Rig> Open(bool accounts = false, bool spare = false)
+    static async Task<Rig> Open(bool accounts = false, bool spare = false, bool move = false)
     {
         var settings = JsonNode.Parse(Rig.Machine())!;
         settings["defaults"]!["cast"]!["provider"] = "claude";
         settings["defaults"]!["env"] = new JsonObject { ["PATH"] = "/tools" };
-        if (accounts)
+        if (accounts || move)
         {
             settings["accounts"] = JsonNode.Parse("""{"claude":[{"name":"day","env":{"CLAUDE_CONFIG_DIR":"/homes/day"}}]}""");
             if (spare) settings["accounts"]!["claude"]!.AsArray().Add(JsonNode.Parse("""{"name":"night","env":{"CLAUDE_CONFIG_DIR":"/homes/night"}}"""));
-            settings["defaults"]!["env"]!["CLAUDE_CONFIG_DIR"] = "/ordinary";
+            if (!move) settings["defaults"]!["env"]!["CLAUDE_CONFIG_DIR"] = "/ordinary";
         }
         var clock = new FakeClock();
+        if (move)
+        {
+            settings["accounts"]!["codex"] = JsonNode.Parse("""[{"name":"second","env":{"CODEX_HOME":"/cast"}}]""");
+            settings["defaults"]!["cast"]!["next"] = JsonNode.Parse("""[{"provider":"codex"},{"provider":"claude"}]""");
+            clock.Now = ClaudeReset.AddMinutes(-10);
+        }
         var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), Policy,
-            [new Scripted(Rig.Provider), RunTests.CreateDriver(clock)], clock: clock).WaitAsync(Patience.Token);
+            [new Scripted(Rig.Provider), RunTests.CreateDriver(clock), Server.Driver(clock)], clock: clock).WaitAsync(Patience.Token);
         await rig.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
         return rig;
     }
@@ -45,17 +52,24 @@ public sealed class SessionTests
         return id;
     }
 
+    static readonly DateTimeOffset ClaudeReset = DateTimeOffset.FromUnixTimeSeconds(1797660000);
+
+    static Replay LimitedClaude()
+    {
+        var input = JsonNode.Parse(FirstInput.GetRawText())!;
+        input["message"]!["content"] = "[instructions]\n\n\ngo";
+        var lines = FirstLimit.Lines.ToArray();
+        lines[4] = lines[4] with { Wire = input.ToJsonString() };
+        return new Replay(FirstLimit with { Lines = lines });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task The_recorded_rate_event_reaches_the_account_and_a_move_launches_in_the_next_home(bool spare)
     {
         await using var rig = await Open(accounts: true, spare);
-        var input = JsonNode.Parse(FirstInput.GetRawText())!;
-        input["message"]!["content"] = "[instructions]\n\n\ngo";
-        var lines = FirstLimit.Lines.ToArray();
-        lines[4] = lines[4] with { Wire = input.ToJsonString() };
-        var replay = new Replay(FirstLimit with { Lines = lines });
+        var replay = LimitedClaude();
         var next = new Replay(Tape([.. Handshake, User(@"[instructions]\n\n\n[brief]\ngo\n\ncontinue"), Ran, Yield]));
         var launches = 0;
         rig.Processes.Register("claude", (io, ct) => (++launches == 1 ? replay : next).Play(io, ct));
@@ -67,7 +81,7 @@ public sealed class SessionTests
         var reading = Rig.Body(Assert.Single(record, Rig.Written(AccountUsed, id).Invoke));
         Assert.Equal("day", reading["account"]!.ToString());
         Assert.Equal("rejected", reading["quota"]!["status"]!.ToString());
-        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), reading["quota"]!["resets"]!.GetValue<DateTimeOffset>());
+        Assert.Equal(ClaudeReset, reading["quota"]!["resets"]!.GetValue<DateTimeOffset>());
         Assert.Single(record, Rig.Written(spare ? Moved : Waiting, id).Invoke);
         if (spare)
         {
@@ -76,7 +90,57 @@ public sealed class SessionTests
         }
         await using var again = await rig.Restart();
         var account = again.Service.Accounts[("claude", "day")];
-        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), account.LimitedUntil);
+        Assert.Equal(ClaudeReset, account.LimitedUntil);
+    }
+
+    [Fact]
+    public async Task A_limit_moves_to_Codex_and_its_wait_rearms_once_to_return_to_Claude()
+    {
+        await using var rig = await Open(move: true);
+        var first = LimitedClaude();
+        var codex = new Server
+        {
+            Turns = async s =>
+            {
+                await s.BeginTurn("[instructions]\n\n\n[brief]\ngo\n\ncontinue");
+                await s.Complete(new { type = "agentMessage", id = "a", text = "progress" });
+                await s.Limit(ClaudeReset.AddHours(1));
+            }
+        };
+        rig.Processes.Register("claude", first.Play);
+        rig.Processes.Register("codex", codex.Play);
+        var (id, _) = await rig.Start("go");
+        var moved = await WaitFixture.Decision(rig, id, Moved);
+        var waiting = await WaitFixture.Decision(rig, id, Waiting, moved.Seq);
+        first.Verify();
+        codex.Verify();
+        Assert.Equal("claude", Rig.Body(waiting)["onReset"]!["to"]!["provider"]!.ToString());
+        var original = Assert.Single(rig.Record(), Rig.Written(Reset, id).Invoke).Message;
+        Assert.Equal(ClaudeReset.AddSeconds(5), original.Due);
+
+        await using var again = await rig.Restart();
+        var back = new Replay(Tape([.. Handshake,
+            User(@"[instructions]\n\n\n[brief]\ngo\n\n[continue]\ncontinue\n\n[text]\nprogress\n\ncontinue"), Ran, Yield]));
+        again.Processes.Register("claude", back.Play);
+        await again.Until(Rig.Written(Opened, id));
+        var copy = Assert.Single(again.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About != original.About);
+        Assert.Equal(original with { About = WaitFixture.Consumer(again, id) }, copy.Message);
+        again.Clock.Now = original.Due!.Value;
+        var returning = await WaitFixture.Decision(again, id, Moved);
+        await again.Until(m => m.Seq > returning.Seq && (Rig.Became(id, SessionState.WaitingOnPerson)(m) || m.Message.Kind is Closed or RunClosed));
+        back.Verify();
+        await again.Call(Stop, id);
+        back.Verify();
+        var record = again.Record();
+        Assert.Equal(2, record.Count(Rig.Written(Reset, id)));
+        Assert.Equal(["codex", "claude"], record.Where(Rig.Written(Moved, id)).Select(m => Rig.Body(m)["to"]!["provider"]!.ToString()));
+        Assert.Equal(["limited", "limited", "yielded"], record.Where(Rig.Written(TurnEnded, id)).Select(m => Rig.Body(m)["reason"]!.ToString()));
+        Assert.Equal(["cold", "cold", "cold"], record.Where(Rig.Written(RunOpened, id)).Select(m => Rig.Body(m)["how"]!.ToString()));
+        var homes = record.Where(m => m.Message.Kind == HalProtocol.Start).Select(m =>
+            Assert.Single(Assert.IsType<Value.Texts>(m.Message.Attrs[HalProtocol.AttrNames.Env]).V,
+                pair => pair.StartsWith("CODEX_HOME=") || pair.StartsWith("CLAUDE_CONFIG_DIR=")));
+        Assert.Equal(["CLAUDE_CONFIG_DIR=/homes/day", "CODEX_HOME=/cast", "CLAUDE_CONFIG_DIR=/homes/day"], homes);
+        Assert.Equal(0, again.Processes.Alive);
     }
 
     static async Task<string> ThroughRetry(Rig rig)
