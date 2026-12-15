@@ -35,7 +35,9 @@ of ordered facts and actions. `Vocabulary.cs` defines `Verb`, `Input` and `Do`.
 
 `Life.cs` gives each session one inbox across attempts. It orders admissions, calls, driver reports,
 timers and the person's verbs. While a verb awaits its answer other verbs queue behind it.
-Asynchronous calls can leave the inbox free. A fault comes back as an input for that run.
+The runtime reads each driver's card at registration. Run calls start in order off
+the inbox, with an interrupt's deadline armed before dispatch. A fault comes back
+as an input for that run.
 [Note 43](43-once.md) (D29) gives the commit boundaries in `Commit.cs`. `Facts.cs` names the facts.
 `Session.Fold` in `Session.cs` builds the live and recovered session from those same facts.
 Only `session.state` changes its state. `Resident` separately says whether it holds a run.

@@ -8,7 +8,8 @@ public sealed class GroupDeadline(TimeProvider clock)
     readonly long began = clock.GetTimestamp();
 
     TimeSpan Left => TimeSpan.FromSeconds(1) - clock.GetElapsedTime(began);
-    internal TimeSpan Remaining() => Left is var left && left > TimeSpan.Zero ? left : throw new TimeoutException("the group did not drain in time");
+    static TimeoutException Expired() => new("the group did not drain in time");
+    internal TimeSpan Remaining() => Left is var left && left > TimeSpan.Zero ? left : throw Expired();
 
     public async Task WaitAsync(Task work)
     {
@@ -17,7 +18,7 @@ public sealed class GroupDeadline(TimeProvider clock)
         // The clock can advance while the timer is being armed. Cancel and observe that same wait.
         if (!waiting.IsCompleted && Left <= TimeSpan.Zero) bound.Cancel();
         try { await waiting; }
-        catch (OperationCanceledException) when (bound.IsCancellationRequested) { Remaining(); throw; }
+        catch (OperationCanceledException) when (bound.IsCancellationRequested) { throw Expired(); }
         Remaining();   // a completed task wins WaitAsync even if the deadline has already passed
     }
 

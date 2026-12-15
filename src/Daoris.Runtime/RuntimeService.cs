@@ -75,7 +75,7 @@ public sealed partial class RuntimeService
     readonly ILease results;
     readonly Func<long, Handle> attach;
     readonly Func<Place, string> folderOf;
-    readonly IReadOnlyDictionary<string, IDriver> drivers;
+    readonly IReadOnlyDictionary<string, (IDriver Driver, Card Card)> drivers;
     readonly Policy policy;
     readonly TakeLeases leases;
     readonly TimeProvider clock;
@@ -87,7 +87,7 @@ public sealed partial class RuntimeService
     readonly CancellationTokenSource detached = new();
     ImmutableDictionary<string, Session> table = ImmutableDictionary<string, Session>.Empty;
 
-    RuntimeService(Handle handle, string home, ILease results, Func<long, Handle> attach, IReadOnlyDictionary<string, IDriver> drivers, Policy policy, TakeLeases leases,
+    RuntimeService(Handle handle, string home, ILease results, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy, TakeLeases leases,
         TimeProvider clock, Func<Place, string> folderOf)
     {
         this.handle = handle;
@@ -95,7 +95,7 @@ public sealed partial class RuntimeService
         this.results = results;
         this.attach = attach;
         this.folderOf = folderOf;
-        this.drivers = drivers;
+        this.drivers = drivers.Select(d => (Driver: d, Card: d.Describe())).ToDictionary(p => p.Card.Provider);
         this.policy = policy;
         this.leases = leases;
         this.clock = clock;
@@ -129,7 +129,7 @@ public sealed partial class RuntimeService
         var results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         try
         {
-            var service = new RuntimeService(handle, home, results, attach, drivers.ToDictionary(d => d.Describe().Provider), policy, leases, clock, folderOf);
+            var service = new RuntimeService(handle, home, results, attach, drivers, policy, leases, clock, folderOf);
             await service.ReplayAsync().ConfigureAwait(false);
             return service;
         }
@@ -459,8 +459,8 @@ public sealed partial class RuntimeService
                 life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));
                 break;
             case Do.Interrupt i:
-                life.Current!.Call((run, ct) => run.Interrupt(i.Running, ct));
-                life.Current.Bound(new Life.Due(i.Running), policy.Ending, clock);
+                life.Current!.Bound(new Life.Due(i.Running), policy.Ending, clock);
+                life.Current.Call((run, ct) => run.Interrupt(i.Running, ct));
                 break;
             case Do.Ask q:
                 _ = life.AwaitAsync(life.Agent!, RouteAsync(Table()[id], q.Question, life.Token));
@@ -493,8 +493,7 @@ public sealed partial class RuntimeService
 
     Input.Offer Offer(Life life, Read read) => life.Offer(read, Renewing(life.Agent!, read, read.Group is null ? leases.Direct : leases.Queue));
 
-    (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name && drivers.TryGetValue(name, out var driver)
-        ? (driver, driver.Describe()) : default;
+    (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name ? drivers.GetValueOrDefault(name) : default;
 
     async Task OpenRunAsync(string id, Life life, Do.Open opening)
     {

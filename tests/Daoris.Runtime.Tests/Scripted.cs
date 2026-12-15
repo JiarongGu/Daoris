@@ -54,6 +54,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Closing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Action? Disposing { get; set; }
+    public Action? Interrupting { get; set; }
 
     /// <summary>An act of its own happened, and is reported done with its output.</summary>
     void Did(IRunSink sink, ActId act)
@@ -161,6 +162,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public async Task Interrupt(int number, CancellationToken ct)
         {
             driver.interrupted.TrySetResult();
+            driver.Interrupting?.Invoke();
             if (breaks == Deaf || number != running) return;
             await interrupt!.CancelAsync();
             End("interrupted");

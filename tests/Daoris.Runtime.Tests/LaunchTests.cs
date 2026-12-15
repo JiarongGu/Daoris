@@ -17,7 +17,8 @@ public sealed class LaunchTests
         public List<ProgramStarted> Programs { get; } = [];
         public List<IMachine> Machines { get; } = [];
         public Task? BeforeReady { get; set; }
-        public Card Describe() => script.Describe();
+        public bool Registered { get; set; }
+        public Card Describe() => Registered ? throw new InvalidOperationException("driver busy") : script.Describe();
 
         public async Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct)
         {
@@ -39,6 +40,15 @@ public sealed class LaunchTests
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         rig.Processes.Register("probe", probe ?? ((_, _) => Task.FromResult(0)));
         return (await rig.Start("build")).Id;
+    }
+
+    [Fact]
+    public async Task Starting_uses_the_card_registered_before_the_inbox_opens()
+    {
+        using var driver = new Launching(new(Rig.Provider));
+        await using var rig = await Rig.Open(Policy, driver);
+        driver.Registered = true;
+        await rig.Ran(await Start(rig), 1);
     }
 
     [Fact]

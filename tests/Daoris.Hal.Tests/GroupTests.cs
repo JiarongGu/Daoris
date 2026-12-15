@@ -10,23 +10,28 @@ public sealed class GroupTests
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
     readonly FakeClock clock = new();
 
-    sealed class LateTimer(FakeClock time) : TimeProvider
+    sealed class SkewedTimer(FakeClock time, bool early) : TimeProvider
     {
         public override long TimestampFrequency => time.TimestampFrequency;
         public override long GetTimestamp() => time.GetTimestamp();
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan period)
         {
+            if (early) return time.CreateTimer(callback, state, due - TimeSpan.FromTicks(1), period);
             time.Now += due;
             return time.CreateTimer(callback, state, due, period);
         }
     }
 
-    [Fact]
-    public async Task Expiry_while_arming_the_group_wait_leaves_no_timer_behind()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Group_expiry_during_arming_or_a_tick_early_always_reports_timeout(bool early)
     {
-        var deadline = new GroupDeadline(new LateTimer(clock));
-        var pending = new TaskCompletionSource();
-        await Assert.ThrowsAsync<TimeoutException>(() => deadline.WaitAsync(pending.Task).WaitAsync(Bound));
+        var deadline = new GroupDeadline(new SkewedTimer(clock, early));
+        var waiting = deadline.WaitAsync(new TaskCompletionSource().Task);
+        if (early) clock.Now = clock.NextDue!.Value;
+        using var until = new CancellationTokenSource(Bound);
+        await Assert.ThrowsAsync<TimeoutException>(() => waiting.WaitAsync(until.Token));
         Assert.Null(clock.NextDue);
     }
 

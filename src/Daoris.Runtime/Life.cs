@@ -238,6 +238,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
         RunOpening opening = null!;
         Task launched = Task.CompletedTask;
+        Task dispatch = Task.CompletedTask;
         public Task? Closing { get; private set; }
         public Do.Close? Request { get; private set; }
         public RunPlan.Seed? Cold { get; private set; }
@@ -258,12 +259,14 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
         void Send(object what) => life.inbox.Writer.TryWrite(new FromRun(this, what));
 
-        /// <summary>A call of the run's, which no one waits on: if it fails, as it is called or later, its failure is read as the run's.</summary>
-        public void Call(Func<IRun, CancellationToken, Task> call) => _ = CallAsync(call);
+        // Enter driver calls in inbox order off the inbox. Only their synchronous parts
+        // queue behind one another, so an interrupt can reach a turn still in flight.
+        public void Call(Func<IRun, CancellationToken, Task> call) =>
+            dispatch = dispatch.ContinueWith(previous => { _ = CallAsync(call); }, TaskScheduler.Default);
 
         async Task CallAsync(Func<IRun, CancellationToken, Task> call)
         {
-            try { if (opening.Run is { } run) await call(run, Token).ConfigureAwait(false); }
+            try { if (!closed.IsCancellationRequested && opening.Run is { } run) await call(run, Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (closed.IsCancellationRequested) { }
             catch (Exception e) { Send(e); }
         }

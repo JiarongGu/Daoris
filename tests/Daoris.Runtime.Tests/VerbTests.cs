@@ -222,14 +222,21 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task A_stop_whose_turn_does_not_end_closes_the_run_itself_once_the_policys_span_has_passed()
+    public async Task A_stop_closes_the_run_at_its_bound_even_while_the_driver_blocks_in_interrupt()
     {
+        var release = new TaskCompletionSource();
+        deaf.Interrupting = () => release.Task.Wait(Patience.Token);
         await using var rig = await Rig.Open(drivers: deaf);
         var (id, stopping) = await Holding(rig, Stop);
 
-        await rig.Advance(Rig.Ending);
-
-        var answer = await stopping;
+        Answer answer;
+        try
+        {
+            Assert.Equal(rig.Clock.Now + Rig.Ending, rig.Clock.NextDue);
+            rig.Clock.Now += Rig.Ending;
+            answer = await stopping.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally { release.TrySetResult(); }
         await rig.Call(Interrupt, id);
         var record = rig.Record();
         var ended = record.Single(Rig.Written(TurnEnded, id));
