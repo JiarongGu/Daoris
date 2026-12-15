@@ -32,6 +32,10 @@ public sealed class RunTests : IRunSink
     readonly FakeClock clock = new();
     internal static IDriver CreateDriver(FakeClock clock) => new ClaudeDriver("/account", [new("requested", 200_000)], clock);
     IDriver Driver => CreateDriver(clock);
+
+    [Fact]
+    public void Claude_promises_the_reason_checked_on_the_refusal_tape() => Assert.True(Driver.Describe().DeliversRefusalReason);
+
     static readonly RunStart Start = new("s", 4, new("claude", "requested", "high"), Harness.Full,
         ImmutableSortedDictionary<string, RunDoor>.Empty, [], "", null, "/work",
         ImmutableSortedDictionary<string, string>.Empty.Add("SHELL", "given").Add("CLAUDE_CODE_DISABLE_CRON", "0")
@@ -55,7 +59,7 @@ public sealed class RunTests : IRunSink
     {
         machine.Failed = error => reports.Writer.TryWrite(error);
         var run = await Driver.Open(start ?? Start, this, machine, ct).WaitAsync(ct);
-        Assert.Equal(new Report.Ready(machine.Session, machine.Tree, false), await Next<Report.Ready>());
+        Assert.Equal(new Report.Ready(machine.Session, machine.Tree, false, WindowsSandbox: null), await Next<Report.Ready>());
         return run;
     }
 

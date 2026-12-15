@@ -13,7 +13,7 @@ namespace Daoris.Runtime.Tests;
 /// provider still at work does, and an interrupt of the running turn ends it there.</summary>
 sealed class Scripted(string provider, Task? stall = null, string? breaks = null, bool handsBack = true, bool midTurn = false, ActClass[]? acts = null,
     string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null, Task? launch = null,
-    bool resumes = false, bool plain = false, string model = "model-that-ran", bool probe = false) : IDriver
+    bool resumes = false, bool plain = false, string model = "model-that-ran", bool probe = false, bool deliversReason = true) : IDriver
 {
     public const string Said = "it is built", Result = DriverContract.HandBackResult, Output = "it ran", NotReady = "not ready", Throws = "turn throws",
         Fell = "the provider fell over", Deaf = "deaf to an interrupt", SayThrows = "say throws", Defies = "acts after a refusal",
@@ -31,7 +31,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     {
         Models = [new(Ran.Model!, 200_000), new("asked", 32_000), new("model-asked", 16_000), new("small", 12)],
         Resumes = resumes, Seeding = plain ? Seeding.Plain : Seeding.Native,
-        MidTurn = midTurn, Restrictable = restrictable,
+        MidTurn = midTurn, Restrictable = restrictable, DeliversRefusalReason = deliversReason,
         Catches = ImmutableDictionary.CreateRange(new Dictionary<ActClass, Catch>
         {
             [ActClass.Read] = Catch.Decided, [ActClass.Write] = Catch.Decided, [ActClass.Run] = Catch.Decided, [ActClass.Fetch] = Catch.Decided,
@@ -166,7 +166,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public Task Decide(ActId act, bool allow, string? reason, CancellationToken ct)
         {
             if (act.Run != start.Run || act.Turn != running) return Task.CompletedTask;
-            if (!allow) driver.Refusal = reason;
+            if (!allow && driver.Describe().DeliversRefusalReason) driver.Refusal = reason;
             if (allow && breaks == Unfinished)
             {
                 driver.Happened.Enqueue(act);

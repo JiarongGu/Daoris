@@ -129,6 +129,6 @@ public abstract class DriverContract : IRunSink
         Assert.Empty(outstanding);
         Assert.Equal(caught == Catch.Unseen ? 0 : door ? 1 : 2, ids.Count);
         if (caught != Catch.Unseen || restricted) Assert.Equivalent(done, trial.Happened().ToList(), strict: true);
-        if (caught == Catch.Decided) Assert.Equal(why, trial.Refusal());
+        if (caught == Catch.Decided && card.DeliversRefusalReason) Assert.Equal(why, trial.Refusal());
     }
 }

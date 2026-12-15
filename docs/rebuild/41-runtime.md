@@ -218,7 +218,8 @@ limit fails the session for size.
 
 `Driver.cs` defines `IDriver`, `IRun` and `IRunSink`. The wiring indexes drivers by
 `Describe().Provider`. The card gives model windows, seeding, marks, mid-turn messages,
-restriction and coverage of each act class. A decided class waits for permission or a door
+restriction, delivery of refusal reasons to the agent and coverage of each act class.
+A decided class waits for permission or a door
 result. A seen class reports without waiting. Unnamed classes are unseen. Doors are always
 decided. Restricted runs require a driver able to disable provider tools. Full runs leave
 them on. The driver suppresses automatic compaction where possible. When the provider compacts,
@@ -243,7 +244,7 @@ Quota, limits, provider compaction and diagnostics belong to the run.
 
   | Report | Where it goes |
   |---|---|
-  | `Ready(mark, tree?, seeded)` | The opening with its mark, the launched tree and whether the provider confirmed the seed |
+  | `Ready(mark, tree?, seeded, windowsSandbox?)` | The opening with its mark, launched tree, seed confirmation and effective Windows sandbox level where applicable |
   | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran`, the latest known fields together at turn end |
   | `Partial(turn, part)`, `Text(turn, said, tokens?)`, `Thought(turn, content, tokens?)` | Live text to the stream, completed texts and thoughts to entries by the agent |
   | `SayTaken(entry)` | `context.taken` records the provider's confirmation of this offer |

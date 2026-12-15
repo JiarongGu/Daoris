@@ -14,7 +14,7 @@ public sealed class ScriptedContract : DriverContract, IMachine
         var driver = new Scripted("scripted", scene == Scene.Interrupt ? new TaskCompletionSource().Task : null,
             scene switch { Scene.RefusedMark => Scripted.RefusesMark, Scene.Broken => Scripted.Broken, _ => null },
             midTurn: true, acts: act is { } own && own != ActClass.Door ? [own, own] : [], resumes: true, probe: true,
-            launch: scene == Scene.Cancel ? new TaskCompletionSource().Task : null);
+            launch: scene == Scene.Cancel ? new TaskCompletionSource().Task : null, deliversReason: act != ActClass.Write);
         return new(driver, this, () => launches.Single(), () => driver.Happened, () => driver.Refusal, () => launches.Count, launched.Task, () => live);
     }
 

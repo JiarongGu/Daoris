@@ -16,7 +16,7 @@ public interface IDriver
 /// <summary>One life of a provider's conversation. A turn, by its number, starts from its input and its reports follow, <see cref="Report.Ran"/> first and
 /// <see cref="Report.TurnEnded"/> last unless the run dies or an interrupt expires first. An act it proposes on one of Daoris's doors waits for its result.
 /// An act of the provider's own that its card calls decided waits for its decision. On allow the provider does it and reports it done.
-/// On refusal the act does not happen and the agent is told the reason. A message
+/// On refusal the act does not happen. The card says whether the reason reaches the agent. A message
 /// is reported as <see cref="Report.SayTaken"/> on provider confirmation or <see cref="Report.SayNotTaken"/> on a miss, even if the turn just ended.
 /// An interrupt honoured in time ends its turn as `interrupted` and keeps the run. A late interrupt or decision does nothing. Disposed, it closes and reports
 /// <see cref="Report.RunEnded"/> unless it already reported its death.</summary>
@@ -47,6 +47,7 @@ public sealed record Card(string Provider)
     public bool Resumes { get; init; }
     public bool MidTurn { get; init; }
     public bool Restrictable { get; init; }
+    public bool DeliversRefusalReason { get; init; }
     public ImmutableDictionary<ActClass, Catch> Catches { get; init; } = ImmutableDictionary<ActClass, Catch>.Empty;
 
     /// <summary>The requested model, or the first on the card when the cast leaves it open.</summary>
@@ -115,7 +116,8 @@ public abstract record Report
     public abstract record ForTurn([property: JsonIgnore] int Turn) : Report;
     public abstract record ForAct(ActId Act) : Report;
 
-    public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false) : Report;
+    /// <summary>WindowsSandbox is the effective level, absent for providers without one.</summary>
+    public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false, string? WindowsSandbox = null) : Report;
     /// <summary>Evidence from provider output that the turn input and any deferred seed reached the provider.</summary>
     public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn);
     public sealed record Partial(int Turn, string Part) : ForTurn(Turn);
