@@ -1,91 +1,158 @@
 namespace Daoris.Kernel;
 
-/// <summary>A charter member's requests following kernel asks. Only the record reader
-/// projects a grouping field from the body. Routing never depends on it.</summary>
-public sealed record RequestSelection(Attrs Publisher, string Kind, string Answer, string GroupPath, int Tail);
+/// <summary>A charter member's broadcasts following kernel asks. The reader
+/// can reject an opaque body before it occupies a place in the tail.</summary>
+public sealed record RequestSelection(Attrs Publisher, string Kind, string Answer, string GroupPath, int Tail,
+    Func<IRequestHistory, RequestLink, bool>? Accept = null);
 
-/// <summary>Ending ids order resolutions even when the request ended without a reply.
-/// An unanswered request ends independently of any other request on the same ask.</summary>
 public sealed record RequestLink(long Seq, long Ask, long? End, bool Answered, long? Resolution, long? Late);
 
 public interface IRequestHistory
 {
     Stored? Get(long seq);
     Answer? Ending(long seq);
-    // A reader can reject an opaque body. Omit its id before ranking and
-    // before registering interest in any endings.
-    (IReadOnlyList<RequestLink> Links, Task Changed) Read(RequestSelection selection, IReadOnlySet<long>? omit = null);
+    bool Matches(RequestSelection selection, long seq);
+    IRequestReader Follow(RequestSelection selection);
+}
+
+public interface IRequestReader
+{
+    (IReadOnlyList<RequestLink> Links, Task Changed) Read();
 }
 
 public sealed partial class SqliteStore
 {
-    // The window is the sole reader. Replace its interest set atomically with
-    // the read, so a commit during subsequent detail lookups cannot be missed.
-    sealed class HistoryReader(SqliteStore store) : IRequestHistory
-    {
-        readonly HashSet<long> open = [];
-        readonly HashSet<long> visible = [];
-        TaskCompletionSource? signal;
-        string? answer;
+    // Identical selections share the same immutable snapshot and wake. A
+    // reader never edits another selection's outstanding or visible links.
+    readonly Dictionary<RequestSelection, HistoryReader> histories = [];
 
+    sealed class HistorySource(SqliteStore store) : IRequestHistory
+    {
         public Stored? Get(long seq) => store.Get(seq);
         public Answer? Ending(long seq) => store.Ending(seq);
 
-        public void Committed(Changes batch)
+        public bool Matches(RequestSelection selection, long seq)
         {
-            if (signal is null) return;
-            if (!open.Overlaps(batch.Closed.Keys) && !batch.Decisions.Any(d => d.Outcome == "late" &&
-                batch.Messages.Any(m => m.Seq == d.Seq && m.Message.Kind == answer &&
-                    m.Message.Re is long seq && visible.Contains(seq)))) return;
-            signal.TrySetResult();
-            signal = null;
+            lock (store.use)
+                return store.Linked(selection, seq).Any(row => selection.Accept?.Invoke(this, row.Link) != false);
         }
 
-        public (IReadOnlyList<RequestLink> Links, Task Changed) Read(RequestSelection selection, IReadOnlySet<long>? omit)
+        public IRequestReader Follow(RequestSelection selection)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(selection.Tail);
+            lock (store.use)
+            {
+                if (store.histories.TryGetValue(selection, out var index)) return index;
+                index = new HistoryReader(store, selection);
+                store.histories.Add(selection, index);
+                return index;
+            }
+        }
+    }
+
+    // Scan this publisher's kind once to open the index. Thereafter every
+    // lookup, including a live take, starts at one message's primary key.
+    List<(RequestLink Link, string Bucket)> Linked(RequestSelection selection, long? seq)
+    {
+        var where = seq is null ? "ORDER BY resolved DESC, m.seq DESC" : "AND m.seq=$seq";
+        return Rows($"""
+            SELECT m.seq, g.seq, e.id, e.reply IS NOT NULL,
+              CASE WHEN e.reply IS NULL THEN e.id ELSE a.id END AS resolved,
+              coalesce(CASE WHEN json_valid(m.body) THEN json_extract(m.body, $path) END, m.subject)
+            FROM messages m
+            JOIN consumers c ON c.id=m.sender AND c.parent IS NULL AND c.attrs=$publisher
+            JOIN messages g ON g.seq=m.re AND g.kind=$ask AND g.sender IS NULL AND g.request=1 AND g.re IS NOT NULL
+            LEFT JOIN endings e ON e.seq=m.seq
+            LEFT JOIN endings a ON a.seq=g.seq
+            WHERE m.kind=$kind AND m.request=1 AND m.about IS NULL AND json_valid(m.body)
+              AND EXISTS (SELECT 1 FROM decisions d WHERE d.seq=m.seq AND d.outcome='allowed')
+              {where}
+            """, r => (new RequestLink(r.GetInt64(0), r.GetInt64(1), N(r, 2), r.GetBoolean(3), N(r, 4), null), r.GetString(5)),
+            ("$publisher", selection.Publisher.ToJson()), ("$kind", selection.Kind), ("$ask", Kinds.Ask),
+            ("$path", selection.GroupPath), ("$seq", seq));
+    }
+
+    sealed class HistoryReader : IRequestReader
+    {
+        readonly SqliteStore store;
+        readonly RequestSelection selection;
+        readonly Dictionary<long, RequestLink> visible = [];
+        readonly Dictionary<string, SortedSet<(long Order, long Seq)>> tails = [];
+        ILookup<long, long> waiting = null!, lateReplies = null!;
+        readonly HashSet<long> refresh = [];
+        TaskCompletionSource signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IReadOnlyList<RequestLink> snapshot = [];
+
+        public HistoryReader(SqliteStore store, RequestSelection selection)
+        {
+            this.store = store;
+            this.selection = selection;
+            foreach (var (link, bucket) in store.Linked(selection, null)) Include(link, bucket);
+            Publish();
+        }
+
+        void Include(RequestLink link, string bucket)
+        {
+            if (link.Resolution is long order && tails.TryGetValue(bucket, out var full) && full.Count >= selection.Tail &&
+                (order, link.Seq).CompareTo(full.Min) < 0)
+            {
+                // Several resolutions may have arrived since the last read.
+                // A previously pending link can already be outside its tail.
+                visible.Remove(link.Seq);
+                return;
+            }
+            if (!visible.ContainsKey(link.Seq) && selection.Accept?.Invoke(store.History, link) == false) return;
+            if (!tails.TryGetValue(bucket, out var tail)) tails.Add(bucket, tail = []);
+            if (link.Resolution is long end && tail.Add((end, link.Seq)) && tail.Count > selection.Tail)
+            {
+                visible.Remove(tail.Min.Seq);
+                tail.Remove(tail.Min);
+            }
+            var late = store.Rows("""
+                SELECT max(r.seq) FROM messages r JOIN decisions d ON d.seq=r.seq
+                WHERE r.re IN ($seq, $ask) AND r.kind=$answer AND d.outcome='late'
+                """, r => N(r, 0), ("$seq", link.Seq), ("$ask", link.Answered ? link.Ask : null),
+                ("$answer", selection.Answer)).Single();
+            visible[link.Seq] = link with { Late = late };
+        }
+
+        // Under the commit lock, only mark affected ids. Never run a reader's
+        // body decoder on the writer. An admission can end before the first take.
+        public void Committed(Changes batch)
+        {
+            foreach (var m in batch.Messages)
+            {
+                if (m.Message is { Request: true, About: null, Re: not null } && m.Message.Kind == selection.Kind &&
+                    batch.Decisions.Any(d => d.Seq == m.Seq && d.Outcome == "allowed")) refresh.Add(m.Seq);
+                if (m.Message.Kind == selection.Answer && m.Message.Re is long target &&
+                    batch.Decisions.Any(d => d.Seq == m.Seq && d.Outcome == "late"))
+                    refresh.UnionWith(lateReplies[target]);
+            }
+            foreach (var seq in batch.Closed.Keys) refresh.UnionWith(waiting[seq]);
+            if (refresh.Count > 0) signal.TrySetResult();
+        }
+
+        void Publish()
+        {
+            snapshot = visible.Values.OrderByDescending(l => l.Resolution ?? l.End).ThenByDescending(l => l.Seq).ToArray();
+            waiting = snapshot.Where(l => l.Resolution is null).ToLookup(l => l.Answered ? l.Ask : l.Seq, l => l.Seq);
+            lateReplies = snapshot.SelectMany(l => l.Answered ? new[] { l.Seq, l.Ask } : [l.Seq],
+                (l, target) => (target, l.Seq)).ToLookup(p => p.target, p => p.Seq);
+        }
+
+        public (IReadOnlyList<RequestLink> Links, Task Changed) Read()
         {
             lock (store.use)
             {
-                // Rank ids first. Only the tail and outstanding requests need
-                // messages, answers, held inputs or a search for late replies.
-                var links = store.Rows("""
-                    WITH linked AS (
-                      SELECT m.seq, g.seq AS ask, e.id AS ending, e.reply,
-                        CASE WHEN e.reply IS NULL THEN e.id ELSE a.id END AS resolved,
-                        coalesce(CASE WHEN json_valid(m.body) THEN json_extract(m.body, $path) END, m.subject) AS bucket
-                      FROM messages m
-                      JOIN consumers c ON c.id=m.sender AND c.parent IS NULL AND c.attrs=$publisher
-                      JOIN messages g ON g.seq=m.re AND g.kind=$ask AND g.sender IS NULL AND g.request=1 AND g.re IS NOT NULL
-                      LEFT JOIN endings e ON e.seq=m.seq
-                      LEFT JOIN endings a ON a.seq=g.seq
-                      WHERE m.kind=$kind AND m.request=1 AND m.about IS NULL AND json_valid(m.body)
-                        AND m.seq NOT IN (SELECT value FROM json_each($omit))
-                        AND EXISTS (SELECT 1 FROM decisions d WHERE d.seq=m.seq AND d.outcome='allowed')
-                    ), ranked AS (
-                      SELECT *, row_number() OVER (PARTITION BY bucket ORDER BY resolved DESC, seq DESC) AS rank
-                      FROM linked
-                    )
-                    SELECT seq, ask, ending, reply IS NOT NULL, resolved,
-                      (SELECT max(r.seq) FROM messages r JOIN decisions d ON d.seq=r.seq
-                       WHERE r.re IN (ranked.seq, CASE WHEN ranked.reply IS NOT NULL THEN ranked.ask END)
-                         AND r.kind=$answer AND d.outcome='late') AS late
-                    FROM ranked WHERE resolved IS NULL OR rank <= $tail
-                    ORDER BY coalesce(resolved, ending) DESC, seq DESC
-                    """, r => new RequestLink(r.GetInt64(0), r.GetInt64(1), N(r, 2), r.GetBoolean(3), N(r, 4), N(r, 5)),
-                    ("$publisher", selection.Publisher.ToJson()), ("$kind", selection.Kind), ("$ask", Kinds.Ask),
-                    ("$omit", omit is null ? "[]" : System.Text.Json.JsonSerializer.Serialize(omit)),
-                    ("$path", selection.GroupPath), ("$answer", selection.Answer), ("$tail", selection.Tail));
-                open.Clear();
-                visible.Clear();
-                foreach (var link in links)
+                if (refresh.Count != 0)
                 {
-                    if (link.End is null) open.Add(link.Seq);
-                    else if (link.Resolution is null) open.Add(link.Ask);
-                    visible.Add(link.Seq);
-                    if (link.Answered) visible.Add(link.Ask);
+                    foreach (var seq in refresh)
+                        foreach (var (link, bucket) in store.Linked(selection, seq)) Include(link, bucket);
+                    refresh.Clear();
+                    Publish();
+                    signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 }
-                answer = selection.Answer;
-                signal ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
-                return (links, signal.Task);
+                return (snapshot, signal.Task);
             }
         }
     }

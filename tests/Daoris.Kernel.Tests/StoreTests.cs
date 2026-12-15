@@ -23,12 +23,25 @@ public sealed class StoreTests
             if (i > 3 && i < 8) batch.Closed.Add(i, new(i, null, Kinds.Interrupted, null, null));
         }
         store.Commit(batch);
-        var (_, signal) = store.History.Read(selection);
+        var reader = store.History.Follow(selection);
+        var (_, signal) = reader.Read();
+        var (_, other) = store.History.Follow(selection with { Kind = "different@1" }).Read();
         store.Commit(new Changes { Closed = { [9] = new(9, null, Kinds.Ended, null, null) } });
         Assert.False(signal.IsCompleted);
         store.Commit(new Changes { Closed = { [3] = new(3, null, Kinds.Interrupted, null, null) } });
         Assert.True(signal.IsCompleted);
-        Assert.Equal([3L, 7, 4, 8], store.History.Read(selection).Links.Select(l => l.Seq));
+        Assert.False(other.IsCompleted);
+        Assert.Equal([3L, 7, 4, 8], reader.Read().Links.Select(l => l.Seq));
+        // A new request can end between reads without ever reaching a taker.
+        var wake = reader.Read().Changed;
+        var later = new Changes();
+        later.Messages.Add(batch.Messages.Last() with { Seq = 10 });
+        later.Decisions.Add(new(10, default, "allowed", []));
+        later.Closed.Add(10, new(10, null, Kinds.Ended, null, null));
+        store.Commit(later);
+        Assert.True(wake.IsCompleted);
+        Assert.Equal([10L, 3, 4, 8], reader.Read().Links.Select(l => l.Seq));
+        Assert.False(other.IsCompleted);
     }
 
     [Fact]

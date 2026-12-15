@@ -91,6 +91,8 @@ public interface IStore : IDisposable
     Stored? Get(long seq);
 }
 
+public sealed class EarlierBuildException() : InvalidOperationException("An earlier build wrote this home. Please purge it before opening it again.");
+
 /// <summary>The record on SQLite (design 52): one database, WAL, every commit synced; messages and decisions append-only (triggers refuse a change), the kernel's
 /// state in tables beside them changed only in the transaction of the message that changes it. One connection, its use serialised, holding the database
 /// exclusively: one record has one kernel. `:memory:` for a test, a file in the home else.</summary>
@@ -102,22 +104,27 @@ public sealed partial class SqliteStore : IStore
     const int Version = 2;
     readonly SqliteConnection db;
     readonly Lock use = new();
-    readonly HistoryReader history;
-    public IRequestHistory History => history;
+    public IRequestHistory History { get; }
 
     public SqliteStore(string path)
     {
-        history = new(this);
+        History = new HistorySource(this);
         db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false, DefaultTimeout = 1 }.ToString());
         try
         {
             db.Open();
-            // held exclusively from the first write on: a second kernel on the same record fails here, before it loads anything
-            Run("PRAGMA locking_mode=EXCLUSIVE; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
+            Run("PRAGMA locking_mode=EXCLUSIVE;");
+            if (Scalar("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'") is not null)
+            {
+                var version = Convert.ToInt32(Scalar("SELECT value FROM meta WHERE key='version'"));
+                if (version < Version) throw new EarlierBuildException();
+                if (version > Version) throw new InvalidOperationException($"the record is version {version}; this kernel reads {Version}");
+            }
+            // Hold exclusively from the first write. Refuse incompatible
+            // records before changing journal mode or creating any tables.
+            Run("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
             Run(Schema);
-            var version = Scalar("SELECT value FROM meta WHERE key='version'");
-            if (version is null) Run($"INSERT INTO meta(key, value) VALUES ('version', '{Version}')");
-            else if (Convert.ToInt32(version) != Version) throw new InvalidOperationException($"the record is version {version}; this kernel reads {Version}");
+            Run($"INSERT OR IGNORE INTO meta(key, value) VALUES ('version', '{Version}')");
             Run("BEGIN IMMEDIATE; COMMIT;");
         }
         catch
@@ -257,7 +264,7 @@ public sealed partial class SqliteStore : IStore
                 else Exec(tx, "INSERT OR REPLACE INTO given_back(grp, pos, seq, attempts, retry) VALUES ($grp,$pos,$seq,$attempts,$retry)",
                     ("$grp", group), ("$pos", pos), ("$seq", row.Seq), ("$attempts", row.Attempts), ("$retry", Ms(row.NextAt)));
             tx.Commit();
-            history.Committed(c);
+            foreach (var reader in histories.Values) reader.Committed(c);
         }
     }
 
@@ -304,13 +311,6 @@ public sealed partial class SqliteStore : IStore
     public Stored? Get(long seq)
     {
         lock (use) return Rows($"SELECT {Columns} FROM messages WHERE seq=$seq", ReadStored, ("$seq", seq)).FirstOrDefault();
-    }
-
-    public IReadOnlyList<Stored> Decided(string kind, string outcome, long after)
-    {
-        lock (use) return Rows($"SELECT {Prefixed} FROM messages m WHERE m.kind=$kind AND m.seq>$after "
-            + "AND EXISTS (SELECT 1 FROM decisions d WHERE d.seq=m.seq AND d.outcome=$outcome) ORDER BY m.seq",
-            ReadStored, ("$kind", kind), ("$after", after), ("$outcome", outcome));
     }
 
     public void Dispose()

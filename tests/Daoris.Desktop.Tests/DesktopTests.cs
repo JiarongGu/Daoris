@@ -173,6 +173,15 @@ public sealed class DesktopTests : IDisposable
         Assert.True(sent.Last().GetProperty("restart").GetProperty("previous").GetArrayLength() < 40);
     }
 
+    [Theory]
+    [InlineData("en", "earlier build.*must purge")]
+    [InlineData("zh-Hans", "较早版本.*必须清空")]
+    public void An_earlier_home_explains_the_required_purge_in_the_native_dialog(string language, string words)
+    {
+        System.Globalization.CultureInfo.CurrentUICulture = new(language);
+        Assert.Matches(words, ViewsModule.Describe(new EarlierBuildException()));
+    }
+
     [Fact]
     public async Task A_failed_host_closes_the_form_and_reaches_the_native_caller_without_a_form_dialog()
     {

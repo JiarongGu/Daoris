@@ -6,6 +6,7 @@
   "views.session": "会话",
   "views.replaying": "正在加载会话历史记录。",
   "views.restarting": "窗口正在重启。",
+  "views.earlierHome": "此 Daoris 主目录由较早版本写入。使用当前版本打开前，必须清空此主目录。",
   "views.quitting": "窗口正在退出。",
   "views.state.Queued": "排队中",
   "views.state.Starting": "正在启动",

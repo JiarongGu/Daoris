@@ -6,6 +6,7 @@
   "views.session": "Session",
   "views.replaying": "Session history is still loading.",
   "views.restarting": "The window is restarting.",
+  "views.earlierHome": "An earlier build wrote this Daoris home. You must purge the home before opening it with this build.",
   "views.quitting": "The window is quitting.",
   "views.state.Queued": "Queued",
   "views.state.Starting": "Starting",

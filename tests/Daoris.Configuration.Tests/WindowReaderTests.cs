@@ -28,8 +28,25 @@ public sealed class WindowReaderTests : IAsyncLifetime
         store.Dispose();
     }
 
-    Task<Sent> Ask() => config.SendAdmittedAsync(new Message(ConfigurationService.Ask, "work")
-        { Request = true, Deadline = clock.Now + FakeClock.Lease }).WaitAsync(Patience.Token);
+    async Task<Sent> Ask() => await config.SendAdmittedAsync(await GateCard.Question(kernel, config, clock)).WaitAsync(Patience.Token);
+
+    [Fact]
+    public async Task An_ordinary_question_keeps_its_deadline_even_with_the_card_kind_and_body()
+    {
+        var card = await GateCard.Question(kernel, config, clock);
+        var wrongPublisher = await window.SendAdmittedAsync(card);
+        var wrongLink = await config.SendAdmittedAsync(card with { Re = wrongPublisher.Seq });
+        var valid = await config.SendAdmittedAsync(card);
+        var offered = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = reader.RunAsync(c => offered.TrySetResult(c.Message.Seq), _ => { });
+        Assert.Equal(valid.Seq, await offered.Task.WaitAsync(Patience.Token));
+        clock.Now = card.Deadline!.Value;
+        await config.SendAdmittedAsync(new("tick@1", "work"));
+        Assert.Equal(Kinds.TimedOut, store.Ending(wrongPublisher.Seq)?.Word);
+        Assert.Equal(Kinds.TimedOut, store.Ending(wrongLink.Seq)?.Word);
+        await reader.CloseAsync(Task.CompletedTask);
+        await run.WaitAsync(Patience.Token);
+    }
 
     [Theory]
     [InlineData(true)]

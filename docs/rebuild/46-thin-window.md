@@ -29,7 +29,10 @@ There is no diagnostic bypass or second writer.
    On Windows a second host can read the holder's process id for its error message.
    On Unix the exclusive lock also excludes readers.
 2. Open `SqliteStore` and `Microkernel` with [configuration's charter](39-configuration.md#rules-and-the-charter).
-   Attach its members in order. The fourth, `service=window`, has the same firm allow.
+   Refuse a home written by an earlier build before creating the current tables.
+   The native error dialog uses the page catalogue in the system language to explain
+   that the home must be purged. Attach the members in order. The fourth,
+   `service=window`, has the same firm allow.
 3. Start Hal on the platform, then configuration. Declare and join `window.asks` on
    `config.ask@1` and start taking and renewing cards **before opening the runtime**.
    Recovery can itself cause an ask. Only the window's history watch waits for recovery.
@@ -243,12 +246,16 @@ records a [`late` decision](40-bus.md#requests-answers-and-notices) against the 
 The original ending stands. [PermissionReceipts](../../src/Daoris.Views/PermissionReceipts.cs)
 uses the read-only request history. An admitted broadcast request must come from the
 configuration charter member of its run and link to a kernel gate ask and its held act.
-An ordinary question of the same kind or an unreadable card supplies no row.
+Configuration checks this chain and the offered body for both history and live takes.
+It gives an ordinary question or unreadable card back without renewal. The question
+can reach its own deadline or get an answer from another group.
 The configuration card names the session from the level asked, since the act can have
 a different subject. Keep pending cards and the latest eight resolutions per session.
-The store ranks ending ids before Views reads the details. If a body is unreadable,
-Views refills its place from older resolutions. The read arms a signal for
-the outstanding endings and late answers on those links. Closing drains these reads
+The store builds each selection's index once in ending order, skipping unreadable
+cards before counting the tail. Each selection has its own signal. New admissions
+wake it even if the card closes before the window takes it. Outstanding endings
+and late answers on visible links wake it too. Reads refresh the affected ids and
+return the pending and recent links. Closing drains these reads
 under the same lock as opening a place. Receipts travel with the
 live cards in `STATUS`. Replay supplies no buttons for a receipt. The ending order
 changes the record shape. Purge earlier stores before use. Older builds over a purged

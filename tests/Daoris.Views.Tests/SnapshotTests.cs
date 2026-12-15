@@ -24,24 +24,22 @@ public sealed class SnapshotTests
         Assert.Equal(["session/s"], home.Children);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_shared_queue_kind_and_an_unreadable_body_do_not_make_permission_cards(bool pending)
+    [Fact]
+    public void A_shared_queue_kind_and_unreadable_pending_or_ended_bodies_do_not_make_permission_cards()
     {
         using var store = new SqliteStore(":memory:");
-        var batch = Cards(pending ? 5 : 13);
+        var batch = Cards(14);
         batch.Messages[2] = batch.Messages[2] with { From = 7 };
         batch.Messages[3] = batch.Messages[3] with { Message = batch.Messages[3].Message with { Body = "ordinary" } };
         batch.Messages[4] = batch.Messages[4] with { Message = batch.Messages[4].Message with { Re = 1 } };
         foreach (var (i, record) in batch.Messages.Index().Skip(6).ToArray())
             batch.Messages[i] = record with { Message = record.Message with { Body = """{"session":"s","doors":42}""" } };
         var end = batch.Closed[7];
-        if (pending) batch.Closed.Remove(7);
+        batch.Closed.Remove(7);
         store.Commit(batch);
         var receipts = new PermissionReceipts(store.History);
         Assert.Equal(6, Assert.Single(receipts.Read()).Card.Seq);
-        if (pending) store.Commit(new Changes { Closed = { [7] = end } });
+        store.Commit(new Changes { Closed = { [7] = end } });
         Assert.False(receipts.Changed.IsCompleted);
     }
 
@@ -80,12 +78,14 @@ public sealed class SnapshotTests
     {
         using var store = new SqliteStore(":memory:");
         var book = new PermissionReceipts(store.History);
+        Assert.Empty(book.Read());
         var first = Cards(2);
         var requested = new Stored(5, 3, default, new(ConfigurationService.Answer, "window")
             { Re = 4, Attrs = Attrs.None.With("answer", "always").With("scope", "machine") });
         first.Messages.Add(requested);
         first.Closed[4] = new(4, requested, null, null, null);
         store.Commit(first);
+        Assert.True(book.Changed.IsCompleted);
         var pending = book.Read().First();
         Assert.Equal("views.pending", pending.Outcome.Key);
         Assert.Equal(pending, book.Read().First());

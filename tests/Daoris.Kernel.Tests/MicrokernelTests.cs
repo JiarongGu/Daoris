@@ -594,11 +594,24 @@ public sealed class MicrokernelTests : IDisposable
         var late = (await Reply())[1];
         var decision = Assert.Single(store.Last!.Decisions);
         Assert.Equal(("late", late.Seq, late.Reason), (decision.Outcome, decision.Seq, decision.Error));
-        var earlier = inner.Decided(Answered().Kind, "late", 0).First();
-        Assert.Equal(late.Seq, Assert.Single(inner.Decided(Answered().Kind, "late", earlier.Seq)).Seq);
         Assert.Equal(Answered() with { Re = act.Seq }, Assert.Single(store.Last.Messages).Message);
         Assert.Equal(Verdict.Denied, (await reader.Acknowledge(take.Receipt).WaitAsync(Patience.Token)).Verdict);
     }
+
+    [Fact]
+    public Task An_earlier_record_is_refused_before_creating_tables() => OnDisk(async path =>
+    {
+        using var db = new SqliteConnection($"Data Source={path};Pooling=False");
+        await db.OpenAsync();
+        using var stamp = db.CreateCommand();
+        stamp.CommandText = "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES('version','1')";
+        stamp.ExecuteNonQuery();
+        db.Close();
+        Assert.Throws<EarlierBuildException>(() => new SqliteStore(path));
+        db.Open();
+        stamp.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name!='meta'";
+        Assert.Null(stamp.ExecuteScalar());
+    });
 
     static async Task OnDisk(Func<string, Task> run)
     {

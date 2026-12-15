@@ -39,8 +39,7 @@ sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], Pe
             held.RemoveAll(c => c.Closed.IsCompleted);
             var next = window.Permissions(held);
             changes = next.Changed;
-            // The queue may also have taken an ordinary question. A take
-            // or a close alone does not require a new status revision.
+            // A history wake and a take can describe the same card.
             if (cards.SequenceEqual(next.Cards) && receipts.SequenceEqual(next.Receipts)) continue;
             cards = next.Cards;
             receipts = next.Receipts;

@@ -42,8 +42,9 @@ public sealed class LifetimeTests : IAsyncLifetime
         var settings = home.Path / Scope.Machine.File(grants: false);
         await files.CreateFolderAsync(settings.Parent!.Value);
         await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
-            { "version": 1, "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" } },
-              "defaults": { "cast": { "provider": "scripted" }, "doors": { "resume": "ask" } } }
+            { "version": 1, "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" },
+              "edit": { "kind": "act.own.write@1", "is": "own" } },
+              "defaults": { "cast": { "provider": "scripted" }, "doors": { "resume": "ask", "edit": "ask" } } }
             """));
         await files.CreateFolderAsync(FilePath.Parse("/work"));
         programs = new(files) { Clock = clock };
@@ -289,7 +290,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         {
             var config = kernel.Attach(kernel.Members[1]);
             await WindowAsks.OpenAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock).WaitAsync(bound.Token);
-            recovering = (await config.SendAdmittedAsync(Request(ConfigurationService.Ask, "waiting")).WaitAsync(bound.Token)).Seq;
+            var cardRequest = await Configuration.Tests.GateCard.Question(kernel, config, clock);
+            recovering = (await config.SendAdmittedAsync(cardRequest with { Key = "waiting" }).WaitAsync(bound.Token)).Seq;
         }
         var stream = await Open();
         var card = await stream.Asks.ReadAsync(bound.Token);
@@ -444,6 +446,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         var place = new Views.OpenRequest($"session/{id}", 1);
         var before = first.Open(place).Snapshot!;
         var waiting = first.CallAsync(Request(ConfigurationService.Ask, id));
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit"));
         var card = await first.Asks.ReadAsync(bound.Token);
         Task<Views.PressReply>? press = null;
         using var listener = first.Closing.Register(() =>
@@ -455,10 +458,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Contains(lost, fault.Message);
         Assert.IsAssignableFrom<TimeoutException>(fault.InnerException);
         Assert.True(first.Closing.IsCancellationRequested);
-        var interrupted = await waiting.WaitAsync(bound.Token);
-        var denied = await press!.WaitAsync(bound.Token);
-        Assert.Equal("the window is restarting", interrupted.Reason);
-        Assert.Equal("views.restarting", denied.Refusal?.Words.Key);
+        Assert.Equal("the window is restarting", (await waiting.WaitAsync(bound.Token)).Reason);
+        Assert.Equal("views.restarting", (await press!.WaitAsync(bound.Token)).Refusal?.Words.Key);
         Assert.Equal("views.restarting", first.Open(place).Refusal?.Words.Key);
         var initial = await next.Initial.WaitAsync(bound.Token);
         Assert.True((await picking.WaitAsync(bound.Token)).Retryable);

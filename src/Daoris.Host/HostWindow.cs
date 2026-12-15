@@ -36,7 +36,8 @@ public sealed class HostWindow
     readonly WindowAsks asks;
     readonly FolderPicker picker;
     readonly ViewService views;
-    readonly PermissionReceipts receipts;
+    readonly IRequestHistory history;
+    PermissionReceipts? receipts;
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
@@ -54,7 +55,7 @@ public sealed class HostWindow
         this.window = window;
         this.asks = asks;
         views = new(store.Ending);
-        receipts = new(store.History);
+        history = store.History;
         this.place = place;
         this.clock = clock;
         this.lease = lease;
@@ -82,6 +83,9 @@ public sealed class HostWindow
         lock (gate)
         {
             Closing.ThrowIfCancellationRequested();
+            // The first reader opens the history index. Start taking cards
+            // and let the runtime claim its receipts before doing that work.
+            receipts ??= new(history);
             var resolved = receipts.Read();
             return (receipts.Live(held), resolved, receipts.Changed);
         }

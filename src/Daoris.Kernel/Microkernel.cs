@@ -75,6 +75,7 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
     public ImmutableArray<long> Members { get; }
     internal long OpenedThrough { get; }
+    internal IRequestHistory History => store.History;
     internal ILookup<string?, (OpenRequest Request, Attrs Taker)> Held { get; }
 
     internal bool IsTransient(Exception failure) => failedWrites.TryGetValue(failure, out _) && store.IsTransient(failure);
@@ -488,6 +489,9 @@ public sealed class Handle : IAsyncDisposable
     }
 
     public long Consumer { get; }
+
+    /// <summary>Check the recorded publisher and ask chain of a committed read.</summary>
+    public bool Matches(RequestSelection selection, Read read) => kernel.History.Matches(selection, read.Message.Seq);
 
     /// <summary>Ask this kernel's record whether a write that threw can be retried.</summary>
     public bool IsTransient(Exception failure) => kernel.IsTransient(failure);

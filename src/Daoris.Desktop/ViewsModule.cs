@@ -115,8 +115,22 @@ sealed class ViewsModule
         }
     }
 
-    internal static string Describe(Exception failure) =>
-        failure is RuntimeService.RestartRequired { InnerException: { } cause } ? $"{failure.Message} · {cause.Message}" : failure.Message;
+    internal static string Describe(Exception failure)
+    {
+        if (failure is Kernel.EarlierBuildException)
+        {
+            // The host failed before the page could open. Use the same
+            // catalogues and system language as its first render.
+            var culture = System.Globalization.CultureInfo.CurrentUICulture;
+            var language = culture.TwoLetterISOLanguageName == "zh" ? "zh-Hans" : "en";
+            using var resource = typeof(ViewsModule).Assembly.GetManifestResourceStream($"catalogue.{language}.json");
+            if (resource is null) return failure.Message;
+            using var catalogue = JsonDocument.Parse(resource);
+            return catalogue.RootElement.GetProperty("views.earlierHome").GetString() ?? failure.Message;
+        }
+        return failure is RuntimeService.RestartRequired { InnerException: { } cause }
+            ? $"{failure.Message} · {cause.Message}" : failure.Message;
+    }
 
     internal void Send(WindowChange change) => events.Emit(Name, "CHANGE", Wire(change));
 

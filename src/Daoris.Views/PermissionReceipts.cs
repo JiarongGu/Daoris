@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
 
@@ -8,30 +7,11 @@ namespace Daoris.Views;
 /// three different sequences. Only a live take has a spendable version.</summary>
 public sealed class PermissionReceipts(IRequestHistory history)
 {
-    static readonly RequestSelection Selection = new(
-        Publisher: Attrs.None.With(Services.Attr, Services.Config),
-        Kind: ConfigurationService.Ask,
-        Answer: ConfigurationService.Answer,
-        GroupPath: "$.session",
-        Tail: 8);
-
-    sealed record Choices(string Kind, string Subject, string[] Doors, string? Once, string? Refuse,
-        Dictionary<string, string>? Always, string? Session);
+    readonly IRequestReader reader = history.Follow(WindowCard.Selection);
 
     static Words Always(string scope) => new("always", new Dictionary<string, string> { ["scope"] = scope });
 
-    static Choices? Decode(string body)
-    {
-        try
-        {
-            var asked = JsonSerializer.Deserialize<Choices>(body, Messages.Json);
-            return asked is { Kind.Length: > 0, Subject: not null, Doors: not null }
-                && asked.Doors.All(d => d is not null) ? asked : null;
-        }
-        catch (JsonException) { return null; }
-    }
-
-    static IReadOnlyList<Words> Offered(Choices asked)
+    static IReadOnlyList<Words> Offered(WindowCard.Options asked)
     {
         List<Words> choices = [];
         if (asked.Once is not null) choices.Add(new("once"));
@@ -41,14 +21,9 @@ public sealed class PermissionReceipts(IRequestHistory history)
         return choices;
     }
 
-    Permission? Describe(RequestLink link)
+    Permission Describe(RequestLink link)
     {
-        if (history.Get(link.Seq)?.Message is not { } message || Decode(message.Body) is not { } asked) return null;
-        if (history.Get(link.Ask)?.Message is not { Re: long input } gate || history.Get(input) is not { } held)
-            return null;
-        if (asked.Kind != held.Message.Kind || asked.Subject != held.Message.Subject ||
-            gate.Subject != message.Subject || gate.Subject != asked.Subject) return null;
-
+        var (message, held, asked) = WindowCard.Read(history, link)!;
         return new Permission(
             Seq: link.Seq,
             Version: 0,
@@ -82,25 +57,10 @@ public sealed class PermissionReceipts(IRequestHistory history)
 
     public PermissionReceipt[] Read()
     {
-        HashSet<long>? unreadable = null;
-        while (true)
-        {
-            var (links, changed) = history.Read(Selection, unreadable);
-            var next = Project(links);
-            cards = next;
-            if (next.Count == links.Count)
-            {
-                Changed = changed;
-                return [.. links.Select(link => next[link.Seq].Receipt).OfType<PermissionReceipt>()];
-            }
-
-            // Valid JSON need not describe a card. Refill any places these
-            // records occupied and arm only the final selection. The rejected
-            // ids belong to this read alone.
-            unreadable ??= [];
-            foreach (var link in links)
-                if (!next.ContainsKey(link.Seq)) unreadable.Add(link.Seq);
-        }
+        var (links, changed) = reader.Read();
+        cards = Project(links);
+        Changed = changed;
+        return [.. links.Select(link => cards[link.Seq].Receipt).OfType<PermissionReceipt>()];
     }
 
     Dictionary<long, Item> Project(IReadOnlyList<RequestLink> links)
@@ -115,7 +75,6 @@ public sealed class PermissionReceipts(IRequestHistory history)
                 // The input and offered choices are immutable. An ending
                 // only removes the buttons, and a late answer only adds evidence.
                 var card = item?.Card ?? Describe(link);
-                if (card is null) continue;
                 if (link.End is not null && card.Choices.Count > 0) card = card with { Choices = [] };
                 item = new(link, card, link.End is null ? null : Resolve(link, card));
             }
