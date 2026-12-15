@@ -62,6 +62,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         StreamRun run;
         try
         {
+            if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
             run = create(program);
             run.openingStarted = since;
             run.Initialize();

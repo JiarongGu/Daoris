@@ -22,7 +22,7 @@ public sealed class ClaudeContract : DriverContract, IDisposable
     protected override Trial Arrange(Scene scene, ActClass? act)
     {
         replay = new Replay(Contract(scene, act));
-        return new(RunTests.CreateDriver(new()), replay, () => replay.Offered, () => replay.Effects, () => replay.Refusal,
+        return new(RunTests.CreateDriver(new FakeClock()), replay, () => replay.Offered, () => replay.Effects, () => replay.Refusal,
             () => replay.Starts.Count, replay.Launched, replay.Live, Mark);
     }
 }
@@ -30,7 +30,7 @@ public sealed class ClaudeContract : DriverContract, IDisposable
 public sealed class RunTests : IRunSink
 {
     readonly FakeClock clock = new();
-    internal static IDriver CreateDriver(FakeClock clock) => new ClaudeDriver("/account", [new("requested", 200_000)], clock);
+    internal static IDriver CreateDriver(TimeProvider clock) => new ClaudeDriver("/account", [new("requested", 200_000)], clock);
     IDriver Driver => CreateDriver(clock);
 
     [Fact]
@@ -240,6 +240,19 @@ public sealed class RunTests : IRunSink
             release.SetResult();
         }
         await disposed.Task.WaitAsync(ct);
+        Assert.Equal(["kill " + machine.Tree], machine.Stops);
+        Finished(machine);
+    }
+
+    [Fact]
+    public async Task An_overdue_start_never_initializes_even_before_the_timer_fires()
+    {
+        var time = new ManualClock();
+        await using var machine = new Replay(Tape())
+        {
+            Attach = streams => { time.Advance(TimeSpan.FromMinutes(1)); return streams; }
+        };
+        await Assert.ThrowsAsync<TimeoutException>(() => CreateDriver(time).Open(Start, this, machine, ct).WaitAsync(ct));
         Assert.Equal(["kill " + machine.Tree], machine.Stops);
         Finished(machine);
     }
