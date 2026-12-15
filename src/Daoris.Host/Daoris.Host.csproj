@@ -1,41 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <AssemblyName>daoris-host</AssemblyName>
-    <RootNamespace>Daoris.Host</RootNamespace>
-    <InvariantGlobalization>true</InvariantGlobalization>
-  </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Words.json" />
     <InternalsVisibleTo Include="Daoris.Host.Tests" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
-    <ProjectReference Include="..\Daoris.Access\Daoris.Access.csproj" />
-    <ProjectReference Include="..\Daoris.Drivers\Daoris.Drivers.csproj" />
-    <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
-    <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
-    <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
-    <ProjectReference Include="..\Daoris.Sessions\Daoris.Sessions.csproj" />
-    <ProjectReference Include="..\Daoris.Map\Daoris.Map.csproj" />
-    <ProjectReference Include="..\Daoris.Plugins\Daoris.Plugins.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
+    <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
+    <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
   </ItemGroup>
-  <!-- The doctrine command ships with Daoris: built by this step, never referenced, so nothing of it lands in the root of the host or of what runs it (its
-       `daoris.exe` is the desktop's `Daoris.exe` on a file system that ignores case), and laid in `doctrine/` beside whatever runs the host (the desktop, the
-       tests), where a set-up runs `daoris apply`. Nothing here references its code. -->
-  <Target Name="CarryDoctrine" AfterTargets="ResolveProjectReferences">
-    <MSBuild Projects="..\Daoris.Doctrine\Daoris.Doctrine.csproj" Targets="Build" RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained" BuildInParallel="$(BuildInParallel)">
-      <Output TaskParameter="TargetOutputs" ItemName="DoctrineBuilt" />
-    </MSBuild>
-    <PropertyGroup>
-      <DoctrineOut>@(DoctrineBuilt->'%(RootDir)%(Directory)')</DoctrineOut>
-    </PropertyGroup>
-    <ItemGroup>
-      <DoctrineFiles Include="$(DoctrineOut)daoris.*" />
-      <Content Include="@(DoctrineFiles)" Link="doctrine\%(DoctrineFiles.Filename)%(DoctrineFiles.Extension)" CopyToOutputDirectory="PreserveNewest" />
-    </ItemGroup>
-  </Target>
 </Project>

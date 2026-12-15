@@ -1,144 +1,97 @@
-using System.IO.Pipes;
-using System.Text;
-using System.Text.Json;
-using Daoris.Drivers;
+using Daoris.Configuration;
+using Daoris.Hal;
+using Daoris.Hal.Service;
+using Daoris.Hal.Windows;
 using Daoris.Kernel;
-using Daoris.Views;
+using Daoris.Runtime;
+using OpenRequest = Daoris.Views.OpenRequest;
 
 namespace Daoris.Host;
 
-/// <summary>The host over one home, as one composition: the units, the bus, the command line's anonymous pipe, the role holders and the views.
-/// `daoris-host serve` and the desktop both start it, so there is one code path. Starting takes the home's lock (a refusal names its holder) and
-/// opens the units, which is the recovery; disposing stops everything and lets go.</summary>
-public sealed class HostRuntime : IAsyncDisposable
+/// <summary>The desktop's services over one home. The same clock times the kernel, platform
+/// service, configuration, permission cards and runtime.</summary>
+public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IReadOnlyList<IDriver> drivers,
+    Policy policy, TakeLeases leases, TimeProvider clock, TimeSpan retry)
 {
-    readonly FileStream held;
-    readonly CancellationTokenSource life = new();
-    readonly Units units;
-    readonly ViewService views;
-    readonly Verbs verbs;
-    readonly Assistant assistant;
-    readonly Task starting, listening, holding, standingTask;
-    int stopping;
+    internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
 
-    HostRuntime(Home home, string? profile, Action<string>? openFolder, Action<string>? openLink)
+    public static HostRuntime Windows(Home home, IReadOnlyList<IDriver> drivers, Policy policy, TakeLeases leases, TimeSpan retry) =>
+        new(home, new SystemFiles(), new SystemProcesses(), drivers, policy, leases, TimeProvider.System, retry);
+
+    /// <summary>Publish a fresh stream after each replay. A restart is reported with its
+    /// original cause. A failed open or failed drain ends the host instead of racing a retry.</summary>
+    public async Task RunAsync(Action<HostWindow> opened, Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
-        Home = home;
-        var log = new HostLog(home.Sub("host.log"));   // opened first: a start that fails says why, and nothing is held yet if it cannot
-        held = home.TakeLock();
-        try
-        {
-            units = new Units(home, log.Write, life.Token, profile, openFolder, openLink);   // opening the units is the recovery: each session is looked at once
-            RootRows? root = null;
-            Assistant? front = null;
-            var setup = new SetupRows(home, units, TimeProvider.System, log.Write);
-            verbs = new Verbs(home, units, () => { root?.Refresh(); _ = setup.RefreshAsync(life.Token); front?.Refresh(); });
-            // Each long-running task says its own fault the moment it ends with one, not when the host stops.
-            Task Said(string name, Task task) =>
-                task.ContinueWith(t => { if (t.IsFaulted) log.Write($"{name}: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
-            // Each open run is judged once at the start; from then on a fact, a holder's answer or a bus timer wakes a run or a session, never a period.
-            starting = Said("delivery", units.Delivery.LookAsync(life.Token));
-            listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
- root = new RootRows(home, units, verbs, TimeProvider.System, openFolder);
-            (assistant, var standing) = AssistantTools.Open(home, units, verbs, setup, TimeProvider.System, log.Write, life.Token);
-            front = assistant;
-            standingTask = Said("assistant", standing);
-            views = new ViewService(units.Work.Access, [.. units.Sources, root, setup, assistant], home.Sub("views"), TimeProvider.System, log.Write, Catalogues());
-            views.Looking += place => _ = units.AccountRows.Look(place == Views.Places.DomainPlace("accounts"));   // stale readings are read while the accounts page is in front, and not otherwise
-            holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
-            OwnerSurface = new Views.OwnerSurface(views, units.Actors.Root);
-        }
-        catch (Exception e)
-        {
-            log.Write($"start failed: {e}");
-            life.Cancel();
-            units?.Dispose();
-            held.Dispose();
-            throw;
-        }
+        using var held = home.TakeLock();
+        OpenRequest? place = new("home");
+        while (place is not null && !quit.IsCancellationRequested)
+            place = await RunOnceAsync(place, opened, report, quit).ConfigureAwait(false);
     }
 
-    /// <summary>The words of every unit this host is made of, read once for the views to match what root types.</summary>
-    static Lexicon Catalogues() =>
-        Lexicon.Of(typeof(HostRuntime).Assembly.GetReferencedAssemblies().Where(a => a.Name!.StartsWith("Daoris.", StringComparison.Ordinal)).Select(System.Reflection.Assembly.Load).Prepend(typeof(HostRuntime).Assembly));
-
-    internal Home Home { get; }
-
-    /// <summary>The views and root: what root's own window is given. A press through it is root's.</summary>
-    public Views.OwnerSurface OwnerSurface { get; }
-
-    /// <summary>The name of the command line's pipe.</summary>
-    public string Pipe => Home.Pipe;
-
-    /// <summary>Starts the host over `folder` (`DAORIS_HOME`, else the machine's default when null). `profile` is where the agents' own sign-ins of this machine are kept (the user's profile folder when null); `openFolder` opens a folder for root where the desktop gives one, and `openLink` an https address of an agent's own sign-in in root's browser.</summary>
-    public static HostRuntime Start(string? folder = null, string? profile = null, Action<string>? openFolder = null, Action<string>? openLink = null) => new(folder is null ? Home.Open() : new Home(folder), profile, openFolder, openLink);
-
-    /// <summary>A press as `by` (a verb and its words); what it came to, or the refusal's words as an exception.</summary>
-    public Task<string> PressAsync(string[] words, Actor by, CancellationToken ct) =>
-        Volatile.Read(ref stopping) != 0 ? throw new Refusal("refused: the host is stopping")
-        : words.Length == 0 ? throw new Refusal("refused: not a press") : verbs.RunAsync(words[0], words[1..], by, ct);
-
-    public async ValueTask DisposeAsync()
+    async Task<OpenRequest?> RunOnceAsync(OpenRequest place, Action<HostWindow> opened,
+        Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
-        if (Interlocked.Exchange(ref stopping, 1) != 0) return;
-        life.Cancel();
-        try { await Task.WhenAll(starting, listening, holding, standingTask).WaitAsync(TimeSpan.FromSeconds(30)); }
-        catch { }   // a task that faulted has said so in the log; what it held is still let go below
-        finally
-        {
-            views.Dispose();
-            assistant.Dispose();
-            units.Dispose();
-            held.Dispose();
-            life.Dispose();
-        }
-    }
+        using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
+        await using var kernel = Microkernel.Open(store, clock, Services.Charter, retry, leases.Direct);
+        var hal = kernel.Attach(kernel.Members[0]);
+        var config = kernel.Attach(kernel.Members[1]);
+        var runtime = kernel.Attach(kernel.Members[2]);
+        var window = kernel.Attach(kernel.Members[3]);
+        using var closing = CancellationTokenSource.CreateLinkedTokenSource(quit);
+        using var stop = new CancellationTokenSource();
+        List<Task> readers = [];
+        var running = Task.CompletedTask;
+        HostWindow? stream = null;
+        OpenRequest? reopen = null;
 
-    /// <summary>The command line's pipe: whoever connects is anonymous (reads rows); each press one line in, one line out.</summary>
-    static async Task ListenAsync(string name, Verbs verbs, HostLog log, CancellationToken ct)
-    {
-        try
+        async Task RuntimeClosed()
         {
-            while (!ct.IsCancellationRequested)
+            stop.Cancel();
+            try { await running.ConfigureAwait(false); }
+            catch (RuntimeService.RestartRequired failure)
             {
-                var server = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous);
-                await server.WaitForConnectionAsync(ct);
-                _ = Task.Run(() => AnswerAsync(server, verbs, log, ct), CancellationToken.None);
+                report(failure);
+                reopen = stream!.Place;
             }
         }
-        catch (OperationCanceledException) { }
-        catch (IOException e) { log.Write($"pipe: the listener ended: {e.Message}"); }   // the host goes on, without the command line
-    }
 
-    static async Task AnswerAsync(NamedPipeServerStream pipe, Verbs verbs, HostLog log, CancellationToken ct)
-    {
-        await using var _ = pipe;
-        WireReply reply;
         try
         {
-            using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            read.CancelAfter(TimeSpan.FromSeconds(10));
-            var line = await new StreamReader(pipe, Encoding.UTF8, false, 4096, true).ReadLineAsync(read.Token);
-            var press = line is null ? null : JsonSerializer.Deserialize<PipeCommand>(line, Wire.Json);
-            if (press is null || press.Args is null || press.Verb is null) reply = new(false, "refused: not a press");
-            else reply = new(true, await verbs.RunAsync(press.Verb, press.Args, Actor.Anonymous, ct));
+            var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock).ConfigureAwait(false);
+            readers.Add(platform.RunAsync());
+            var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock).ConfigureAwait(false);
+            readers.Add(configuration.RunAsync());
+            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, store.Ending, place, closing.Token).ConfigureAwait(false);
+            readers.Add(stream.Reading);
+
+            // Joining protects asks caused by recovery. Waiting for Ready here would
+            // spend the opening lease of every held runtime request on window history.
+            var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock).ConfigureAwait(false);
+            running = sessions.RunAsync(stop.Token);
+            var ended = Task.WhenAny([running, .. readers]);
+            await stream.ShowAsync(opened, ended).ConfigureAwait(false);
         }
-        catch (Refusal e) { reply = new(false, e.Message); }
-        catch (Exception e) when (e is JsonException or OperationCanceledException or IOException)
+        catch (OperationCanceledException) when (quit.IsCancellationRequested) { }
+        finally
         {
-            reply = new(false, "refused: the press could not be read: " + e.Message);
+            try
+            {
+                try { closing.Cancel(); }
+                finally
+                {
+                    if (stream is null) await window.DisposeAsync().ConfigureAwait(false);
+                    else await stream.CloseAsync(RuntimeClosed()).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                // Hal reports exits through runtime shutdown and drains the programs here.
+                // Runtime and started work stay attached until kernel disposal, before store disposal.
+                await config.DisposeAsync().ConfigureAwait(false);
+                await hal.DisposeAsync().ConfigureAwait(false);
+                await Task.WhenAll(readers).ConfigureAwait(false);
+            }
         }
-        catch (Exception e)
-        {
-            log.Write($"press: {e}");
-            reply = new(false, "the host failed: " + e.Message);
-        }
-        try
-        {
-            await pipe.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(reply, Wire.Json) + "\n"), CancellationToken.None);
-            await pipe.FlushAsync(CancellationToken.None);
-        }
-        catch (IOException) { }   // the one who pressed has gone
+        return reopen;
     }
 }

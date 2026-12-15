@@ -27,7 +27,7 @@ been rebuilt or removed and which still wait outside the build for their layer (
 | 5 | Copies | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521) | `03-copies.md` |
 | 5 | Delivery | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
 | 5 | Map, Plugins | In the tree | `33-map.md` |
-| 6 | Host | M1.5 reached 2026-12-01: one process over a home (looks, recovery, a lock), the owner's seat and an anonymous pipe, actors minted by the core (D5), the agents' toolchain verbs, machine accounts. A real ask on this repository landed through it. The layer 6 rewrite removes the Host's references to Sessions and Access | `08-host.md`, `11-actors.md`, `10-real.md` |
+| 6 | Host | The thin window's in-process library owns one home, opens the services, recovers sessions and drains them in order. The old executable, pipe and console seat have been removed | `46-thin-window.md` |
 | 6 | Window | Slice 1 landed 2026-12-01 on Shenora (D7, D8): the desktop app runs the Host's units in process, Views is its IPC module and the owner's seat, Home draws the waiting, moving and finished rows with the decision card in React atomic layers; a real press in the window answered a question as the owner. Slice 2 landed the same day: Sessions (a line's panel with its run, the checks and the reader), Asks (the composer) and the Studio (accounts with the machine's sign-in, repositories by the folder dialog) | `13-window.md` |
 | 6 | Shell and install | Not started | |
 | beside | Doctrine | Rebuilt 2026-12-01 in C# (D6): `daoris apply` and `daoris check`, a canon of ten rules and eight entries, one declaration `daoris.json` (501 / 281, from 5,930 / 2,889); the TypeScript CLI, the devkit, the packs and every copied entry left for the reference area | `12-doctrine.md` |
@@ -40,7 +40,7 @@ been rebuilt or removed and which still wait outside the build for their layer (
   navigation itself (`MainForm.Pin`), and Shenora gets a navigation policy and a source check in its own repository.
 - **TASKGROUP1** (kernel): no background task is started and forgotten (`_ = Task.Run`). A kernel task group gives
   each one an owner, cancellation, a deadline and a logged fault, and the count of forgotten tasks only falls.
-  Cover the ACP transport, the Host's pipes and the holder runner as each slice touches them.
+  Cover the ACP transport when its slice touches it.
 - **TOOLSCS1** (tools): the land tool, the check runner and the censuses move to C#, so TypeScript only draws the window and
   runs Daoris's own plugins. In passing, after the window's first slice.
 - **CHECKSREWRITE1** (doctrine, delivery): `Declaration.Rewritten` in Doctrine and `Setup.Renamed` in Delivery rewrite the old `gates` and

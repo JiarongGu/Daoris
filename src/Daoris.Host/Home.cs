@@ -1,80 +1,74 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using Daoris.Hal;
+using Daoris.Hal.Windows;
+using IOPath = System.IO.Path;
 
 namespace Daoris.Host;
 
-/// <summary>What the host says when it will not act; the words reach the one who pressed.</summary>
-sealed class Refusal(string message) : Exception(message);
-
-/// <summary>The home: where it is, its one holder, the registered repositories.</summary>
-sealed class Home
+/// <summary>Resolve once, before the desktop's single-instance check. Folder is the system
+/// spelling for the desktop and SQLite. The bus services take the platform's spelling.</summary>
+public sealed class Home
 {
-    readonly object gate = new();
-    readonly Kernel.FileStore store;
-
-    public Home(string folder)
+    Home(string folder)
     {
-        Folder = Path.GetFullPath(folder);
-        store = new Kernel.FileStore(Folder);   // makes the folder
-    }
+        Folder = IOPath.TrimEndingDirectorySeparator(IOPath.GetFullPath(folder));
+        if (OperatingSystem.IsWindows())
+        {
+            var paths = new WindowsPaths();
+            Path = paths.FromSystem(Folder);
+            Folder = paths.ToSystem(Path);
+        }
+        else Path = FilePath.Parse(Folder);
 
-    /// <summary>`DAORIS_HOME`, else `%LOCALAPPDATA%\Daoris`; nothing is read from any other install.</summary>
-    public static Home Open() => new(Environment.GetEnvironmentVariable("DAORIS_HOME") is { Length: > 0 } set ? set
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Daoris"));
+        var identity = OperatingSystem.IsWindows() ? Folder.ToUpperInvariant() : Folder;
+        Instance = "daoris-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+    }
 
     public string Folder { get; }
-    public string Sub(string name) => Path.Combine(Folder, name);
+    public FilePath Path { get; }
 
-    /// <summary>The pipe's name: the user and a hash of the home, so each user's each home has its own.</summary>
-    public string Pipe
+    /// <summary>Use these together when creating the desktop, even on a second launch.</summary>
+    public string Instance { get; }
+    public string WebViewData => IOPath.Combine(Folder, "webview2");
+    public string WindowState => IOPath.Combine(Folder, "window-state.json");
+
+    public static Home Resolve(string? folder = null) =>
+        new((folder ?? Environment.GetEnvironmentVariable("DAORIS_HOME")) is { Length: > 0 } set ? set
+            : IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Daoris-Rebuild"));
+
+    // SQLite already excludes a second writer to the open record. This lock also covers
+    // the interval between closing that record and opening it after a runtime loss.
+    internal FileStream TakeLock()
     {
-        get
+        Directory.CreateDirectory(Folder);
+        var path = IOPath.Combine(Folder, "host.lock");
+        FileStream held;
+        try { held = new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read); }
+        catch (IOException failure) when (Holder(path) is { } pid)
         {
-            var id = OperatingSystem.IsWindows() ? Folder.TrimEnd('\\', '/').ToLowerInvariant() : Folder.TrimEnd('/');
-            return $"daoris-{Environment.UserName.ToLowerInvariant()}-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..12]}";
+            throw new IOException($"Another host holds this home (pid {pid}).", failure);
         }
-    }
-
-    /// <summary>Takes `host.lock` for the life of the process, naming the holder; refuses, naming the holder, when it is held. The file stays
-    /// readable (and not writable) to others while held, so a refusal can say who holds it.</summary>
-    public FileStream TakeLock()
-    {
-        var path = Sub("host.lock");
-        FileStream stream;
-        try { stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read); }
-        catch (IOException)
-        {
-            throw new Refusal($"this home is held by another host: {HolderText(path)}");
-        }
-        var holder = JsonSerializer.SerializeToUtf8Bytes(new { pid = Environment.ProcessId, pipe = Pipe, since = DateTimeOffset.UtcNow });
-        stream.SetLength(0);
-        stream.Write(holder);
-        stream.Flush();
-        return stream;
-    }
-
-    static string HolderText(string path)
-    {
         try
         {
-            using var read = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var holder = JsonNode.Parse(new StreamReader(read).ReadToEnd());
-            return $"pid {holder?["pid"]}, pipe {holder?["pipe"]}, since {holder?["since"]}";
+            held.SetLength(0);
+            held.Write(Encoding.UTF8.GetBytes(Environment.ProcessId.ToString(CultureInfo.InvariantCulture)));
+            held.Flush();
+            return held;
         }
-        catch (Exception e) when (e is IOException or JsonException) { return "its holder is not readable"; }
+        catch
+        {
+            held.Dispose();
+            throw;
+        }
     }
 
-    // ---- repositories.json: name -> path ----
-
-    public IReadOnlyDictionary<string, string> Repositories()
+    // Only the open file decides ownership. The number helps diagnose contention.
+    static int? Holder(string path)
     {
-        lock (gate) return store.Read<Dictionary<string, string>>("repositories") ?? [];
-    }
-
-    public void AddRepository(string name, string path)
-    {
-        lock (gate) store.Write("repositories", new Dictionary<string, string>(Repositories()) { [name] = path });
+        using var read = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var text = new StreamReader(read);
+        return int.TryParse(text.ReadToEnd(), CultureInfo.InvariantCulture, out var pid) ? pid : null;
     }
 }

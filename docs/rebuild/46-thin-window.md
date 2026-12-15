@@ -16,9 +16,11 @@ and a clock it controls. Shenora supplies activation and presentation in slice 5
 override. Hold the home's lock across runtime restarts, including the gap between stores.
 There is no diagnostic bypass or second writer.
 
-1. Resolve `DAORIS_HOME` before Shenora's single-instance check. Scope the lock, webview data
-   and window state to that home. The rebuild has a fresh home beside the old installation.
-   Another launch on the same home activates the first window.
+1. [`Home.Resolve`](../../src/Daoris.Host/Home.cs) resolves `DAORIS_HOME` or the fresh
+   `Daoris-Rebuild` folder under local application data. It gives the desktop a single-instance
+   name, webview folder and window-state path. Slice 5 uses them to activate the first window
+   on a second launch. [`HostRuntime.RunAsync`](../../src/Daoris.Host/HostRuntime.cs) takes
+   `host.lock` before opening `record.db`. The lock file carries the holder's process id.
 2. Open `SqliteStore` and `Microkernel` with [configuration's charter](39-configuration.md#rules-and-the-charter).
    Attach its members in order. The fourth, `service=window`, has the same firm allow.
 3. Start Hal on the platform, then configuration. `WindowAsks.OpenAsync` declares and joins
@@ -37,6 +39,12 @@ ask and leave its replacement unread. Then detach the window, configuration and 
 and wait for their loops to finish. Keep the runtime handle and any consumer holding
 started work attached until the kernel stops. Detaching them earlier interrupts their
 receipts. Close the store last. Leave sessions to recovery. Quitting sends no Stop.
+
+The [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) use a temporary SQLite
+record, fake clock and fake programs. They hold up the window's prepare lookup while a
+committed stop gets its reply and while a question needs permission to resume. Quitting
+with that card still showing leaves the original question for the next open. A fresh
+take gives it a fresh card. The expired card cannot answer it.
 
 ## One stream of rows
 
@@ -94,8 +102,10 @@ changes have their own consecutive sequence. The receiving end,
 [`WindowRows`](../../src/Daoris.Views/WindowRows.cs), buffers changes during every open
 and applies them in sequence after the reply. It ignores superseded replies and old versions,
 including a removed row's version. A gap reopens the same place and tail.
-Replacing the service starts its sequence at zero. Reopen the same place and tail on a fresh
-stream, so the previous sequence cannot hide changes from the replacement.
+Replacing the service starts its sequence at zero. The host calls `opened` with a fresh
+[`HostWindow`](../../src/Daoris.Host/HostWindow.cs) and an `Initial` snapshot of the last
+place and tail. End the old listener on `Closing` and start a fresh receiver with that
+snapshot. Neither the old sequence nor buffered replies carry over.
 
 The [stream tests](../../tests/Daoris.Views.Tests/StreamTests.cs) commit during replay,
 deliver a burst between paints and drop a change. The [restart test](../../tests/Daoris.Views.Tests/RestartTests.cs)
@@ -202,7 +212,9 @@ shell and type generation as those units enter the rebuild.
    `Machine.On` for each state, including a limit wait, an open door and hand-back.
    The request record requires the folder. Purge stores from earlier builds before use.
    Older builds over a purged store are unsupported.
-4. Host composition and shutdown, then the generated Views contract.
+4. Host now composes the services in process and shuts them down on quit or runtime loss.
+   Its Windows factory takes the drivers, policy, leases and retry span from the desktop.
+   The desktop shell, activation and provider registration follow in later slices.
 5. Read-only desktop with Home, list and transcript.
 6. Composer, session controls, permission receipts and limit card. Exercise reset races with
    the scripted runtime and fake clock.

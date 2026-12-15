@@ -1,0 +1,231 @@
+using System.Text;
+using System.Threading.Channels;
+using Daoris.Configuration;
+using Daoris.Hal;
+using Daoris.Kernel;
+using Daoris.Runtime;
+using Daoris.Runtime.Tests;
+using Daoris.Testing;
+using Xunit;
+using static Daoris.Runtime.RuntimeService;
+
+namespace Daoris.Host.Tests;
+
+public sealed class LifetimeTests : IAsyncLifetime
+{
+    readonly FakeClock clock = new();
+    readonly MemoryFiles files = new();
+    readonly Scripted driver = new("scripted", new TaskCompletionSource().Task, Scripted.Deaf, probe: true);
+    readonly Channel<HostWindow> windows = Channel.CreateUnbounded<HostWindow>();
+    readonly Channel<Stored> writes = Channel.CreateUnbounded<Stored>();
+    readonly List<RestartRequired> faults = [];
+    readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
+    readonly ManualResetEventSlim replay = new(true);
+    CancellationTokenSource quit = new();
+    Task running = Task.CompletedTask;
+    Home home = null!;
+    HostRuntime host = null!;
+    FakeProcesses programs = null!;
+    int failures;
+
+    public async Task InitializeAsync()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Daoris.Rebuild.slnx"))) root = Path.GetDirectoryName(root)!;
+        home = Home.Resolve(Path.Combine(root, "_fixtures", $"host-{Guid.NewGuid():N}"));
+        var settings = home.Path / Scope.Machine.File(grants: false);
+        await files.CreateFolderAsync(settings.Parent!.Value);
+        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
+            { "version": 1, "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" } },
+              "defaults": { "cast": { "provider": "scripted" }, "doors": { "resume": "ask" } } }
+            """));
+        await files.CreateFolderAsync(FilePath.Parse("/work"));
+        programs = new(files) { Clock = clock };
+        programs.Register("probe", (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(bound.Token));
+        var policy = new Policy(4, FakeClock.Retry);
+        host = new(home, files, programs, [driver], policy, new(policy.Backoff, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+            { OpenStore = path => new Record(this, path) };
+    }
+
+    sealed class Record(LifetimeTests test, string path) : IStore
+    {
+        readonly SqliteStore store = new(path);
+        public void Commit(Changes changes)
+        {
+            if (test.failures > 0 && changes.Messages.Any(m => m.Message.Kind == ConfigurationService.Prepare))
+            {
+                test.failures--;
+                throw new IOException("busy");
+            }
+            store.Commit(changes);
+            foreach (var message in changes.Messages) test.writes.Writer.TryWrite(message);
+        }
+        public Answer? Ending(long seq)
+        {
+            var result = store.Ending(seq);
+            if (result?.Reply?.Message.Kind == ConfigurationService.Prepared) test.replay.Wait(test.bound.Token);
+            return result;
+        }
+        public bool IsTransient(Exception e) => store.IsTransient(e);
+        public Loaded Load() => store.Load();
+        public Sent? Find(string key) => store.Find(key);
+        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(IReadOnlyCollection<Kernel.Group> groups) => store.Broadcasts(groups);
+        public Stored? Get(long seq) => store.Get(seq);
+        public void Dispose() { store.Dispose(); Assert.Equal(0, test.programs.Alive); }
+    }
+
+    Task<HostWindow> Open()
+    {
+        quit.Dispose();
+        quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
+        running = host.RunAsync(w => windows.Writer.TryWrite(w), faults.Add, quit.Token);
+        return windows.Reader.ReadAsync(quit.Token).AsTask();
+    }
+
+    async Task Quit()
+    {
+        quit.Cancel();
+        await running.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    public async Task DisposeAsync()
+    {
+        replay.Set();
+        await Quit();
+        replay.Dispose();
+        quit.Dispose();
+        bound.Dispose();
+        if (Directory.Exists(home.Folder)) Directory.Delete(home.Folder, recursive: true);
+    }
+
+    async Task<Stored> Written(string kind)
+    {
+        while (true)
+        {
+            var row = await writes.Reader.ReadAsync(bound.Token);
+            if (row.Message.Kind == kind) return row;
+        }
+    }
+
+    Message Request(string kind, string subject) => new(kind, subject)
+        { Request = true, Key = Guid.NewGuid().ToString(), Deadline = clock.Now + FakeClock.Lease };
+
+    async Task<string> StartSession(HostWindow window)
+    {
+        var start = Request(Start, "work") with { Body = "build", Attrs = Attrs.None.With("role", "builder").With("folder", "/work") };
+        return (await window.CallAsync(start).WaitAsync(bound.Token)).Reply!.Message.Subject;
+    }
+
+    [Fact]
+    public void Instance_and_desktop_state_follow_the_resolved_home()
+    {
+        var same = Home.Resolve(Path.Combine(home.Folder, "other", ".."));
+        var other = Home.Resolve(Path.Combine(home.Folder, "other"));
+        Assert.Equal(home.Instance, same.Instance);
+        Assert.NotEqual(home.Instance, other.Instance);
+        Assert.Equal(home.Folder, Path.GetDirectoryName(home.WebViewData));
+        Assert.Equal(home.Folder, Path.GetDirectoryName(home.WindowState));
+    }
+
+    [Fact]
+    public async Task One_writer_quits_mid_turn_and_the_next_open_continues_it()
+    {
+        var window = await Open();
+        var held = await Assert.ThrowsAsync<IOException>(() => host.RunAsync(_ => { }, faults.Add, quit.Token).WaitAsync(bound.Token));
+        Assert.Contains(Environment.ProcessId.ToString(), held.Message);
+        var id = await StartSession(window);
+        await Written(TurnRan);
+        Assert.Equal(1, programs.Alive);
+        await Quit();
+        Assert.Equal("the window is quitting", (await window.CallAsync(Request(Stop, id)).WaitAsync(bound.Token)).Reason);
+        var again = await Open();
+        Assert.Equal(id, (await Written(TurnRan)).Message.Subject);
+        Assert.Equal(Runtime.Entry.Continue, driver.Turns.Last().Input.Kind);
+        Assert.Contains(again.Initial.Rows, r => r.Id == $"session/{id}");
+    }
+
+    [Fact]
+    public async Task A_committed_stop_is_answered_while_the_window_is_still_replaying()
+    {
+        var window = await Open();
+        var id = await StartSession(window);
+        await Written(TurnRan);
+        var stop = Request(Stop, id);
+        var pending = window.CallAsync(stop);
+        await driver.Interrupted.WaitAsync(bound.Token);
+        await Quit();
+        var original = await pending.WaitAsync(bound.Token);
+        replay.Reset();
+        var opening = Open();
+        var answer = await Written(CarriedOut);
+        Assert.Equal(original.Seq, answer.Message.Re);
+        Assert.False(opening.IsCompleted);
+        replay.Set();
+        var retry = await (await opening).CallAsync(stop).WaitAsync(bound.Token);
+        Assert.Equal(answer.Seq, retry.Reply?.Seq);
+    }
+
+    [Fact]
+    public async Task A_started_question_survives_quit_during_replay_and_again_with_its_permission_card_showing()
+    {
+        var window = await Open();
+        var id = await StartSession(window);
+        var consumer = Assert.IsType<SessionFact.Opened>(SessionFact.Read((await Written(Opened)).Message)).Consumer;
+        await Written(TurnRan);
+        driver.Current.End("yielded");
+        await Written(TurnEnded);
+        var question = Request(WorkAsk, id) with { Body = "check", About = consumer };
+        var pending = window.CallAsync(question);
+        await Written(TurnRan);
+        await Quit();
+        var original = await pending.WaitAsync(bound.Token);
+
+        replay.Reset();
+        var opening = Open();
+        await Written(ConfigurationService.Ask);
+        quit.Cancel();
+        await Written(Kinds.GroupLeave);
+        replay.Set();
+        await Quit();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening);
+        Assert.False(windows.Reader.TryPeek(out _));
+        var shown = await Open();
+        var old = await shown.Asks.ReadAsync(bound.Token);
+        await Quit();
+        await old.Closed.WaitAsync(bound.Token);
+        Assert.Equal("the window is quitting", (await shown.AnswerAsync(old, "once").WaitAsync(bound.Token)).Reason);
+        var again = await Open();
+        var card = await again.Asks.ReadAsync(bound.Token);
+        Assert.NotEqual(old.Version, card.Version);
+        Assert.Equal(Verdict.Denied, (await again.AnswerAsync(old, "once").WaitAsync(bound.Token)).Verdict);
+        Assert.Equal(Verdict.Admitted, (await again.AnswerAsync(card, "once").WaitAsync(bound.Token)).Verdict);
+        await Written(TurnRan);
+        driver.Current.Text("checked");
+        driver.Current.End("yielded");
+        var result = await again.CallAsync(question).WaitAsync(bound.Token);
+        Assert.Equal((original.Seq, "checked"), (result.Seq, result.Reply?.Message.Body));
+    }
+
+    [Fact]
+    public async Task A_restart_reports_the_loss_drains_Hal_and_reopens_the_same_tail_on_a_new_stream()
+    {
+        var first = await Open();
+        var id = await StartSession(first);
+        await Written(TurnRan);
+        while (!first.Open(new("home")).Rows.Any(r => r.Id == $"session/{id}")) await first.Changed.WaitAsync(bound.Token);
+        var place = new Views.OpenRequest($"session/{id}", 1);
+        var before = first.Open(place);
+        failures = 2;
+        var lost = await StartSession(first);
+        var next = await windows.Reader.ReadAsync(bound.Token);
+        var fault = Assert.Single(faults);
+        Assert.Contains(lost, fault.Message);
+        Assert.IsAssignableFrom<TimeoutException>(fault.InnerException);
+        Assert.True(first.Closing.IsCancellationRequested);
+        Assert.Equal((before.Place, 1L), (next.Initial.Place, next.Initial.Seq));
+        Assert.Contains(next.Initial.Rows, r => r.Kind == "earlier");
+        await next.CallAsync(Request(Say, id) with { Body = "more" }).WaitAsync(bound.Token);
+        await next.Changed.WaitAsync(bound.Token);
+        Assert.Equal(next.Initial.Seq + 1, next.Paint()?.Seq);
+    }
+}
