@@ -17,6 +17,23 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
 
     internal static Words Number(string key, int number) =>
         new(key, new Dictionary<string, string> { ["number"] = number.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+
+    // A provider can confirm one field before the other or change models mid-turn.
+    // Keep their names in the catalogue so a lone effort cannot look like a model.
+    internal static Words Reported(Report.Ran? observation)
+    {
+        var model = observation?.Model;
+        var effort = observation?.Effort;
+        var args = new Dictionary<string, string>();
+        if (!string.IsNullOrWhiteSpace(model)) args["model"] = model;
+        if (!string.IsNullOrWhiteSpace(effort)) args["effort"] = effort;
+        return args.Count switch
+        {
+            0 => new("views.noReport"),
+            1 => new(args.ContainsKey("model") ? "views.modelOnly" : "views.effortOnly", args),
+            _ => new("views.ran", args),
+        };
+    }
 }
 
 /// <summary>A whole row. Since is the first observation, At the last. Children are in display order.</summary>

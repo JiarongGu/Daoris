@@ -86,8 +86,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       row("run", "run", { words: { key: "views.run", args: { number: "1" } }, state: { key: "status.open" },
         wait: exiting ? wait : undefined, evidence: { seq: 4, how: { key: "status.cold" }, opening: { session, run: 1, provider: "Orchard",
           cast: resolved, how: "cold", seeding: "plain", sent: [], window: [], pinned: true, seeded: true, fill: 127, limit: 8192 } } }),
-      row("turn", "turn", { words: { key: "views.turn", args: { number: "1" } }, state: { key: "status.running" },
-        evidence: { seq: 5, requested: resolved, ran: { ...resolved, model: "Summer" }, usage: { input: 213, output: 87 } } }),
+      row("turn", "turn", { words: { key: "views.turn", args: { number: "1" } }, state: { key: "status.yielded" },
+        detail: { key: "views.ran", args: { model: "Summer", effort: "medium" } },
+        evidence: { seq: 5, turn: { session, run: 1, turn: 1, input: 2 }, requested: resolved,
+          ran: { ...resolved, model: "Summer", effort: "medium" }, usage: { input: 213, output: 87 } } }),
       entry("thought", "Compare both sides of the equinox.", 3),
       row("act", "act", { state: { key: evidence ? "status.cutoff" : "status.done" }, detail: evidence ? { key: "views.unknown" } : undefined,
         evidence: { seq: 7, action: { key: "status.read" }, caught: { key: "status.seen" }, intent: { session, class: "read", caught: "seen",
@@ -100,6 +102,17 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         attemptAt: active.attemptAt, missingReset: active.missingReset,
         evidence: { seq: 10, waiting: active.evidence.waiting, waitReason: active.evidence.waitReason } })] : []),
     ];
+    if (selected && state === "turns") {
+      transcript.splice(-1, 1,
+        row("model-only", "turn", { words: { key: "views.turn", args: { number: "2" } },
+          detail: { key: "views.modelOnly", args: { model: "Autumn" } }, state: { key: "status.yielded" },
+          evidence: { seq: 11, turn: { session, run: 1, turn: 2, input: 6 }, requested: resolved,
+            ran: { provider: resolved.provider, model: "Autumn" } } }),
+        entry("text", "The March notes agree.", 7), entry("message", "Check April too.", 8),
+        row("unreported", "turn", { words: { key: "views.turn", args: { number: "3" } },
+          detail: { key: "views.noReport" }, state: { key: "status.running" },
+          evidence: { seq: 14, turn: { session, run: 1, turn: 3, input: 8 }, requested: resolved } }));
+    }
     if (selected && state === "history") {
       const history = Array.from({ length: 82 }, (_, n) => entry("text", `Observation ${n + 1} · March log`, n + 8));
       transcript.shift();

@@ -192,7 +192,7 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 |---|---|
 | Session | Brief, folder, parent, latest entry and [runtime state](41-runtime.md#following-one-session) |
 | Attempt and run | Effective hashes from `config.session.prepared` or the helper move's `session.opened`, cast and pin from `run.opened`, opening and exit |
-| Turn | Requested model and effort beside what actually ran from `turn.ran`, usage and end. Missing evidence reads *Unreported* |
+| Turn | The summary names the model and reasoning effort the driver reported. Open it for the requested cast, actual provider, model, effort, usage and end. Each missing field reads *Unreported* |
 | Conversation | Entries, questions, answers and offers taken or deferred. Completed text replaces fragments. Interrupted work stays partial. Expanding `session.context` shows the current model window. Compaction leaves the conversation intact |
 | Act | Intent and outcome or cut-off by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A seen act offers no approval |
 | Limit | [Account readings, wait and move](44-limits.md#moving-and-measuring), including the reason and destination |

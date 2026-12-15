@@ -27,7 +27,9 @@ export function Evidence({ row }: { row: Row }) {
     .filter(value => value != null).join(" · ")]);
   if (e.turn || ran || e.trim?.cast) {
     const missing = ui("views.unreported");
-    facts.push([ui("actual"), [ran?.provider, ran?.account, ran?.model ?? missing, ran?.effort ?? missing].filter(Boolean).join(" · ")],
+    facts.push([ui("actual"), [ran?.provider, ran?.account].filter(Boolean).join(" · ") || missing],
+      [ui("model"), ran?.model?.trim() ? ran.model : missing],
+      [ui("effort"), ran?.effort?.trim() ? ran.effort : missing],
       [ui("usage"), e.usage ? `${e.usage.input} / ${e.usage.output}` : missing],
       [ui("end"), e.end && [label(e.endReason, e.end.reason), e.end.detail, label(e.interruptedBy)].filter(Boolean).join(" · ")]);
   }

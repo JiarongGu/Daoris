@@ -12,14 +12,13 @@ import { DetailRow, Fold, Wait } from "../molecules/facts.tsx";
 import "./transcript.css";
 
 const Entry = memo(function Entry({ row }: { row: Row }) {
-  const { entry, intent, ran, end, action } = row.evidence;
+  const { entry, intent, end, action } = row.evidence;
   const state = label(row.state, end?.reason);
   const headline = <>
     <Text tone={row.kind === "stream" ? "live" : entry?.kind === "partial" ? "warning" : "strong"}>{say(row.words)}</Text>
     {intent && <Text>{intent.door ?? label(action)}</Text>}
     {state && <Text tone="soft">{state}</Text>}
-    {ran && <Text>{ran.model} {ran.effort}</Text>}
-    {row.detail && <Text tone="soft">{say(row.detail)}</Text>}
+    {row.detail && <Text tone={row.evidence.ran ? "state" : "soft"}>{say(row.detail)}</Text>}
     <Wait row={row} />
     <Time brief iso={row.since} />
   </>;

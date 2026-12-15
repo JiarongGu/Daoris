@@ -217,6 +217,7 @@ public sealed class SnapshotTests
             views.Watch.Row(new(new(n + 1, null, default, fact.ToMessage()), n + 1, 0, 0, null, false, default, false));
         var rows = views.Open(new("session/s")).Rows;
         Assert.Equal("status.yielded", rows.Single(r => r.Kind == "turn").State?.Key);
+        Assert.Equal("views.noReport", rows.Single(r => r.Kind == "turn").Detail?.Key);
         var run = rows.Single(r => r.Kind == "run").Evidence;
         Assert.Equal("status.death", run.Cause?.Key);
         Assert.Null(run.ExitReason);
@@ -321,6 +322,8 @@ public sealed class SnapshotTests
         Assert.True(Only("run").Evidence.Opening!.Pinned);
         var turn = Only("turn").Evidence;
         Assert.Equal((ask, "actual", "high", 20L), (turn.Requested, turn.Ran!.Model, turn.Ran.Effort, turn.Usage!.Output));
+        var report = Only("turn").Detail!;
+        Assert.Equal(("views.ran", turn.Ran.Model, turn.Ran.Effort), (report.Key, report.Args!["model"], report.Args["effort"]));
         Assert.Equal(("input", "kept"), (Only("act").Evidence.Intent!.Input, Only("act").Evidence.Entry!.Kept));
         Assert.Empty(Only("act").Acts);
         Assert.Equal("next", rows.Single(r => r.Id == "session/a").Latest);

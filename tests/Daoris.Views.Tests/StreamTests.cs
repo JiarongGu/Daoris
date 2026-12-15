@@ -88,7 +88,7 @@ public sealed class StreamTests : IAsyncLifetime
         await OpenDuringReplay(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
         views.Paint();
         var start = await Change(new TurnStarted("s", 1, 1, 1));
-        Assert.Equal("views.unreported", start.Upsert.Single(r => r.Kind == "turn").Detail?.Key);
+        Assert.Equal("views.noReport", start.Upsert.Single(r => r.Kind == "turn").Detail?.Key);
         await Change(new Entered("s", new(2, Entry.Message, "first"), 1));
         await Change(new Entered("s", new(3, Entry.Message, "second"), 1));
         await Change(new Taken("s", 2));

@@ -15,7 +15,7 @@ export const frames: Frame[] = [
 export const height = 720;
 
 export const homes = ["home", "empty", "sessions", "preview", "missing", "replay", "approval-replay"];
-export const states = [...homes, "session", "stream", "queued", "refused", "exit", "stopped",
+export const states = [...homes, "session", "turns", "stream", "queued", "refused", "exit", "stopped",
   "ask", "pending", "receipt", "denied", "reduced", "late", "expired", "limit", "probe", "evidence", "history", "restart", "retry"];
 
 /// One fixture in one frame, beside `gallery.html`.

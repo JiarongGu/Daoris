@@ -430,7 +430,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const writing = await render(store, lang);
     assert.match(writing, zh ? /更早的记录.*正在输入.*Drafting/s : /Earlier.*Writing.*Drafting/s);
     assert.match(writing, zh ? /等待程序退出/ : /Waiting for program exit/);
-    assert.match(writing, /asked.*actual/s);
+    assert.match(writing, zh ? /asked.*实际运行.*actual.*推理强度.*未报告/s : /asked.*Actually ran.*actual.*Effort.*Unreported/s);
     store.receive({ stream: 1, change: { seq: 5, upsert: [end, row(page, "page", { version: 5, children: ["e", "t", "p"] })],
       remove: [{ id: "s", version: 5 }] } });
     flush();

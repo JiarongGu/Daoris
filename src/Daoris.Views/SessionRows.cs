@@ -117,13 +117,13 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
             case F.TurnStarted turn:
                 Put(Turn(turn.Turn) with
                 {
-                    State = new("status.running"), Detail = Unreported(null),
+                    State = new("status.running"), Detail = Words.Reported(null),
                     Evidence = evidence with { Turn = turn, Requested = session.Runs[^1].Cast },
                 });
                 break;
             case F.TurnRan observed:
                 var ran = Turn(observed.Turn);
-                Put(ran with { Detail = Unreported(session.Ran), Evidence = ran.Evidence with { Ran = session.Ran } });
+                Put(ran with { Detail = Words.Reported(session.Ran), Evidence = ran.Evidence with { Ran = session.Ran } });
                 break;
             case F.Used used:
                 var usage = Turn(used.Turn);
@@ -135,7 +135,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 Put(ended with
                 {
                     State = resultOfTurn.EndReason,
-                    Detail = Unreported(end.Ran),
+                    Detail = Words.Reported(end.Ran),
                     Evidence = resultOfTurn,
                 });
                 break;
@@ -223,6 +223,4 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
             if (row.State != state) Put(Touch(row) with { State = state });
         }
     }
-
-    static Words? Unreported(Report.Ran? ran) => ran is { Model: not null, Effort: not null } ? null : new("views.unreported");
 }
