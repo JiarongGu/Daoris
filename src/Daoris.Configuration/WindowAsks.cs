@@ -98,8 +98,9 @@ public sealed class WindowAsks
     /// <summary>Only the displayed choice can spend this receipt. Configuration rechecks a grant against settings in force now.</summary>
     public async Task<Sent> AnswerAsync(long seq, long version, string answer, string? scope = null, string? text = null)
     {
+        Sent Closed() => new(seq, Verdict.Denied, "the ask is no longer open");
         if (!live.TryGetValue((seq, version), out var pending) || pending.Take.Ended.IsCancellationRequested)
-            return new(seq, Verdict.Denied, "the ask is no longer open");
+            return Closed();
         if (closing) return new(seq, Verdict.Denied, "the window is quitting");
         var attrs = Attrs.None.With("answer", answer);
         if (answer == "always" && scope is not null)
@@ -113,9 +114,18 @@ public sealed class WindowAsks
             return new(seq, Verdict.Denied, "the ask did not offer that answer");
 
         var reply = new Message(ConfigurationService.Answer, Services.Window) { Attrs = attrs, Text = text };
-        var sent = await window.Acknowledge(pending.Take.Receipt, reply).ConfigureAwait(false);
-        if (sent.Verdict == Verdict.Admitted) pending.Done.TrySetResult();
-        return sent;
+        try
+        {
+            var sent = await window.Acknowledge(pending.Take.Receipt, reply).ConfigureAwait(false);
+            if (sent.Verdict == Verdict.Admitted) pending.Done.TrySetResult();
+            return sent;
+        }
+        catch (ObjectDisposedException)
+        {
+            // Detach closes the handle immediately. Only the kernel processing its leave
+            // fires Ended, which wakes the hold and removes this particular version.
+            return Closed();
+        }
     }
 
     /// <summary>Refuse new presses at quit. Keep taking and renewing until the runtime's bounded shutdown finishes.</summary>
