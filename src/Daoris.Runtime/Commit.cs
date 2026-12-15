@@ -149,7 +149,7 @@ public sealed partial class RuntimeService
         }
         catch (Exception error) when (input is Input.Settled && error is IOException or TimeoutException)
         {
-            life.Backoff(input, policy.Backoff, clock);
+            life.Backoff(new Life.FromRun(life.Current!, new Life.Proved()), policy.Backoff, clock);
             return;
         }
         if (input is Input.Settled) life.Detach();
