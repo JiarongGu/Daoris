@@ -57,7 +57,7 @@ public static partial class Machine
 
     static Step ChangeLimit(Session s, Verb.ChangeLimit change)
     {
-        if (s.Wait is null || s.State != WaitingOnPerson) return Refused("it is not waiting at a limit");
+        if (s.Wait is null || !s.Listening) return Refused("it is not waiting at a limit");
         var step = change.Move is { } move ? Move(s, move, [], [new Do.Answer()])
             : Waits(change.Steps) ? new Step([change.Earlier ?? s.Limit!.Wait(s.LimitedAt).Waiting(s.Id)], [new Do.Answer()])
             : s.Parent is not null ? LimitedHelper(s, [], [new Do.Answer()])

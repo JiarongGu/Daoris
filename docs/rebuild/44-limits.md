@@ -76,8 +76,9 @@ in order and take the first that can act. If none can, stop for the person to re
 | `stop` | Stop a top-level session for the person to resume. A helper returns `limited` as a failure. |
 
 `session.start` can replace the list with its own `onLimit` attribute, a nonempty list of step
-names. `session.requested` records the override for replay. While waiting a person can send
-`session.limit` with the same attribute. The runtime records `session.limit.changed` and applies
+names. `session.requested` records the override for replay. A person can send `session.limit`
+with the same attribute until the wait accepts a reset or message, even if the old run takes
+longer to close. The runtime records `session.limit.changed` and applies
 the new order immediately. If the session still waits, the same commit records a new wait and
 arms its wake. Compare permitted destinations with the current account's own reset or probe,
 measured from the limited end. A move or replacement wait wakes a paused reader.

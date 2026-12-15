@@ -376,7 +376,7 @@ public sealed partial class RuntimeService
                 input = report with { Move = decision.Move, Earlier = decision.Earlier };
             }
         }
-        if (input is Verb.ChangeLimit change && s is { Wait: not null, State: SessionState.WaitingOnPerson })
+        if (input is Verb.ChangeLimit change && s is { Wait: not null, Listening: true })
         {
             var decision = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow()).ConfigureAwait(false);
             input = change with { Move = decision.Move, Earlier = decision.Earlier };

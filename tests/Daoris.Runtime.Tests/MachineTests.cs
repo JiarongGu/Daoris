@@ -21,6 +21,7 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson closing", "reset", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson", "reset", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson limited", "wrong reset text", "WaitingOnPerson", "/")]
+    [InlineData("WaitingOnPerson limited reset closing", "move at limit", "WaitingOnPerson", "/ refuse: it is not waiting at a limit")]
     [InlineData("WaitingOnPerson limited waiting", "wake", "WaitingOnPerson", "/")]
     [InlineData("WaitingOnPerson limited waiting", "say missed", "WaitingOnPerson", "context.deferred / close listen")]
     [InlineData("WaitingOnPerson limited waiting", "park", "WaitingOnPerson", "/ close listen")]
@@ -249,6 +250,7 @@ public sealed class MachineTests
                 session = Session.Fold(session, new SessionFact.RunOpened("s", 1, new("recap"), null, Opening.Cold, Seeding.Native, [], 100, 0) { Summary = new(90, 0, 80, null) });
             else if (session.Turning || words.Contains("limited")) session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 4));
         }
+        var change = new Verb.ChangeLimit([LimitStep.Agent]) { Move = new("s", new("p"), new("q"), LimitStep.Agent, false, []) };
         if (words.Contains("limited"))
         {
             var work = session! with { State = Working, Turning = true, Resident = true };
@@ -256,11 +258,8 @@ public sealed class MachineTests
             if (!resident) session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "parked"));
             if (words.Contains("lost-question"))
                 session = Machine.On(session, null, new Input.Withdrawn(), take: WorkTake.Lost).After(session);
-            if (words.Contains("moving"))
-            {
-                var change = new Verb.ChangeLimit([LimitStep.Agent]) { Move = new("s", new("p"), new("q"), LimitStep.Agent, false, []) };
-                session = Machine.On(session, change, change, take: WorkTake.Role).After(session);
-            }
+            if (words.Contains("reset")) session = Machine.On(session, null, new Input.Reset(1, 1, "continue")).After(session);
+            if (words.Contains("moving")) session = Machine.On(session, change, change, take: WorkTake.Role).After(session);
         }
         if (words.Contains("serves")) session = Session.Fold(session, new SessionFact.Opened("s", 1, "builder", new(), null, 7, true));
         if (words.Contains("said"))
@@ -291,6 +290,7 @@ public sealed class MachineTests
             "interrupt" => new Verb.Interrupt(),
             "stop" => new Verb.Stop(),
             "stop at limit" => new Verb.ChangeLimit([LimitStep.Stop]),
+            "move at limit" => change,
             "resume" => new Verb.Resume(),
             "prepared" => new Input.Prepared(new SessionFact.Opened("s", session!.Attempt + 1, "builder", new Place("w"), null, 7)),
             "unprepared" => new Input.Unprepared("busy"),
