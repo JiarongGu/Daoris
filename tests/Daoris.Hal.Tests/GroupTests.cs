@@ -22,6 +22,10 @@ public sealed class GroupTests
         public Queue<ITree> Starts { get; init; } = [];
         public Func<int> Active { get; set; } = () => 0;
         public bool ExitsPending { get; set; }
+        public Func<Task> Flush { get; init; } = () => Task.CompletedTask;
+        public Task FlushAsync() => Flush();
+        public Func<bool>? Seal { get; init; }
+        public bool TrySeal() => Seal?.Invoke() ?? !ExitsPending;
 
         public StartResult Start(StartSpec spec) => new StartResult.Started(Starts.TryDequeue(out var tree) ? tree : throw new NotSupportedException());
         public IGroupPlace Open()
@@ -104,7 +108,7 @@ public sealed class GroupTests
         place.Active = () =>
         {
             readings++;
-            place.ExitsPending = readings == 2;   // the job first reads zero before the grandchild signals
+            place.ExitsPending = readings is 2 or 3;   // still pending after the first flush
             return readings == 1 ? 1 : 0;
         };
         var group = new Group(place, Origin);
@@ -113,6 +117,32 @@ public sealed class GroupTests
         Assert.True(tree.Exited.IsCompleted);
         Assert.Equal(0, group.Measure().Processes);
         Assert.False(place.ExitsPending);
+        Assert.True(place.Released);
+    }
+
+    [Fact]
+    public async Task A_zero_count_waits_for_queued_joins_before_the_final_reading()
+    {
+        var flushed = false;
+        var place = new CountingPlace
+        {
+            Flush = () => { flushed = true; return Task.CompletedTask; },
+            Active = () => flushed ? throw new IOException("final reading refused") : 0,
+        };
+        var group = new Group(place, Origin);
+        await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask().WaitAsync(Bound));
+        Assert.False(place.Released);
+        place.Active = () => 0;
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+    }
+
+    [Fact]
+    public async Task A_join_at_release_keeps_the_place_until_the_exit_signals()
+    {
+        var attempts = 0;
+        var place = new CountingPlace { Seal = () => ++attempts > 1 };
+        await new Group(place, Origin).DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(attempts > 1);
         Assert.True(place.Released);
     }
 

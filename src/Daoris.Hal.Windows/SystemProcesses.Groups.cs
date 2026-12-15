@@ -18,7 +18,7 @@ public sealed partial class SystemProcesses
         readonly JobPlace? around;
         readonly SafeFileHandle job;
         readonly IDisposable watch;
-        readonly List<ProcessWait> exits = [];
+        readonly JobExits exits;
         readonly List<JobPlace> inside = [];
         readonly HashSet<CapKind> armed = [];
         Caps given = new();   // the caps as last set
@@ -31,6 +31,7 @@ public sealed partial class SystemProcesses
             (this.processes, this.around) = (processes, around);
             job = CreateJobObjectW(IntPtr.Zero, null);
             if (job.IsInvalid) throw new Win32Exception();
+            exits = new JobExits(OpenMember);
             watch = JobEvents.Watch(job, Notice);
             if (around is not null) lock (Shares) around.inside.Add(this);
         }
@@ -50,23 +51,33 @@ public sealed partial class SystemProcesses
 
         // The job can report zero before a grandchild's process handle signals (note 47). Keep the handles we
         // saw join until they signal. A notice can be missed, so the group always checks job accounting too.
-        public bool ExitsPending
+        public Task FlushAsync() => JobEvents.FlushAsync();
+
+        public bool TrySeal()
         {
-            get { lock (Shares) return exits.Any(exit => !exit.WaitOne(0)); }
+            lock (Shares)
+            {
+                if (!exits.Empty()) return false;
+                released = true;   // even a notice the pump already looked up must now pass us by
+                watch.Dispose();
+                exits.Dispose();
+                return true;
+            }
         }
 
-        void Joined(int id)
+        WaitHandle? OpenMember(int id)
         {
-            exits.RemoveAll(exit =>
-            {
-                if (!exit.WaitOne(0)) return false;
-                exit.Dispose();
-                return true;
-            });
             var handle = OpenProcess(Synchronize | QueryLimitedInformation, false, id);
-            // A late notice can name a process that has gone or whose id has been reused.
-            if (!handle.IsInvalid && IsProcessInJob(handle, job, out var ours) && ours) exits.Add(new ProcessWait(handle));
-            else handle.Dispose();
+            if (handle.IsInvalid) throw new Win32Exception();
+            if (!IsProcessInJob(handle, job, out var ours))
+            {
+                var failure = new Win32Exception();
+                handle.Dispose();
+                throw new IOException("could not verify job membership", failure);
+            }
+            if (ours) return new ProcessWait(handle);
+            handle.Dispose();
+            return null;   // the id was reused
         }
 
         /// <summary>The job's limits in place of those before. A cap set to a value it did not have is armed before its limit is
@@ -164,7 +175,7 @@ public sealed partial class SystemProcesses
                 if (released) return;
                 switch (message)
                 {
-                    case NewProcess: Joined((int)detail); break;
+                    case NewProcess: exits.Joined((int)detail); break;
                     case NotificationLimitReached when given.MemoryNotice is { } notice:
                         if (Measuring(job).Memory > notice) told = CapKind.MemoryNotice;
                         else
@@ -186,11 +197,45 @@ public sealed partial class SystemProcesses
             lock (Shares)
             {
                 around?.inside.Remove(this);
-                released = true;
-                watch.Dispose();
-                foreach (var exit in exits) exit.Dispose();
                 job.Dispose();
             }
+        }
+    }
+
+    internal sealed class JobExits(Func<int, WaitHandle?> open) : IDisposable
+    {
+        readonly List<WaitHandle> exits = [];
+        readonly HashSet<int> unverified = [];
+
+        public void Joined(int id)
+        {
+            exits.RemoveAll(exit =>
+            {
+                if (!exit.WaitOne(0)) return false;
+                exit.Dispose();
+                return true;
+            });
+            unverified.Add(id);
+            try { Verify(id); }
+            catch (Exception e) when (e is Win32Exception or IOException) { }   // retry at the end, off the pump
+        }
+
+        void Verify(int id)
+        {
+            try { if (open(id) is { } exit) exits.Add(exit); }
+            catch (Win32Exception e) when (e.NativeErrorCode == InvalidParameter) { }   // the process is gone
+            unverified.Remove(id);
+        }
+
+        public bool Empty()
+        {
+            while (unverified.Count != 0) Verify(unverified.First());
+            return exits.All(exit => exit.WaitOne(0));
+        }
+
+        public void Dispose()
+        {
+            foreach (var exit in exits) exit.Dispose();
         }
     }
 
@@ -215,6 +260,22 @@ public sealed partial class SystemProcesses
                 throw new Win32Exception();
             }
             return new Forget(key);
+        }
+
+        // One reader for the entire port. A fresh key keeps each group's marker distinct even across retries.
+        public static Task FlushAsync()
+        {
+            var key = (nuint)Interlocked.Increment(ref lastKey);
+            var passed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Watched[key] = (message, detail) =>
+            {
+                Watched.TryRemove(key, out _);
+                passed.SetResult();
+            };
+            if (PostQueuedCompletionStatus(Port, 0, key, IntPtr.Zero)) return passed.Task;
+            var failure = new Win32Exception();
+            Watched.TryRemove(key, out _);
+            throw failure;
         }
 
         static void Pump()

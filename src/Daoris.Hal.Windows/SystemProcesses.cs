@@ -443,10 +443,10 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool GetExitCodeProcess(SafeProcessHandle process, out uint exitCode);
 
-    [DllImport("kernel32.dll")]
+    [DllImport("kernel32.dll", SetLastError = true)]
     static extern SafeWaitHandle OpenProcess(uint access, bool inherit, int id);
 
-    [DllImport("kernel32.dll")]
+    [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool IsProcessInJob(SafeWaitHandle process, SafeFileHandle job, out bool inJob);
 
@@ -475,4 +475,8 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool GetQueuedCompletionStatus(IntPtr port, out uint bytes, out nuint key, out IntPtr overlapped, uint milliseconds);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool PostQueuedCompletionStatus(IntPtr port, uint bytes, nuint key, IntPtr overlapped);
 }

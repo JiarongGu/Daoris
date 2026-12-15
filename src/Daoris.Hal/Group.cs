@@ -133,14 +133,18 @@ public sealed class Group : IGroup
         // As for a passing file hold, ten waits from 1 to 512 ms. Only an empty reading releases the place.
         for (var delay = 1; ; delay *= 2)
         {
-            lock (gate)
+            if (Measure().Processes == 0)
             {
-                var reading = place.Measure();
-                if (reading.Processes == 0 && !place.ExitsPending)
+                await place.FlushAsync().WaitAsync(TimeSpan.FromSeconds(1));
+                lock (gate)
                 {
-                    place.Dispose();
-                    last = reading;
-                    break;
+                    var reading = place.Measure();
+                    if (reading.Processes == 0 && place.TrySeal())
+                    {
+                        place.Dispose();
+                        last = reading;
+                        break;
+                    }
                 }
             }
             if (delay > 512) throw new TimeoutException("the group's processes have not exited");

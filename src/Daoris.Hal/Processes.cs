@@ -53,8 +53,11 @@ public interface IGroupPlace : IDisposable
 
     Usage Measure();
 
-    /// <summary>Whether a process the system has stopped counting still owes its exit signal.</summary>
-    bool ExitsPending => false;
+    /// <summary>Pass the joins queued before the count fell to zero.</summary>
+    Task FlushAsync() => Task.CompletedTask;
+
+    /// <summary>At zero, verify the last exits and detach the watcher in one step. False while an exit is pending.</summary>
+    bool TrySeal() => true;
 
     /// <summary>As <see cref="IGroup.Cap"/>, the caps already found valid.</summary>
     Caps Cap(Caps caps);

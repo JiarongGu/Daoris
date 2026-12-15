@@ -152,6 +152,17 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
+    public void A_denied_join_blocks_release_until_the_process_is_provably_gone()
+    {
+        var error = Native.AccessDenied;
+        var exits = new SystemProcesses.JobExits(_ => throw new System.ComponentModel.Win32Exception(error));
+        exits.Joined(1);
+        Assert.Throws<System.ComponentModel.Win32Exception>(() => exits.Empty());
+        error = Native.InvalidParameter;   // the id no longer names a process
+        Assert.True(exits.Empty());
+    }
+
+    [Fact]
     public async Task A_group_ends_only_after_the_grandchild_its_program_left_is_gone()
     {
         var (processes, stub, folder, environment) = Open();
