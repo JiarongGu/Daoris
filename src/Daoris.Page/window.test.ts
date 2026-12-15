@@ -150,7 +150,7 @@ test("both session headings print the detail even when evidence retains the old 
 test("authored exit and turn reasons survive a collision with unrelated catalogue keys", async () => {
   const run = row("r", "run", { evidence: { seq: 1, cause: { key: "status.death" },
     exit: { session: "7", run: 1, cause: "death", reason: "stop" } } });
-  const turn = row("t", "turn", { evidence: { seq: 2, turn: { session: "7", run: 1, turn: 1, input: 1 },
+  const turn = row("t", "turn", { state: { key: "status.closed" }, evidence: { seq: 2, turn: { session: "7", run: 1, turn: 1, input: 1 },
     end: { session: "7", run: 1, turn: 1, reason: "failed" } } });
   const rows = [list, session, row(page, "page", { children: ["r", "t"] }), run, turn];
   const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);

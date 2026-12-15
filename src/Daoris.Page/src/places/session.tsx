@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ContextReply, Row } from "../gen/views.ts";
 import { unavailable, type Store } from "../core/store.ts";
-import { say, ui } from "../core/translate.ts";
+import { label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Age, Time } from "../atoms/time.tsx";
@@ -26,11 +26,11 @@ function Context({ session, store }: { session: string; store: Store }) {
       result.refusal ? <Paragraph>{say(result.refusal.words)} {result.refusal.text}</Paragraph> :
       <Box className="context">
         <Text tone="strong">{ui("fill")} · {result.fill}{result.limit && ` / ${result.limit}`}</Text>
-        {[result.entries, result.waiting].map((items, group) => items.map(item =>
+        {[...result.entries, ...result.waiting].map(item =>
           <Paragraph key={item.n} lines>
-            <Text tone="soft">{group === 1 && ui("status.queued")} #{item.n} · {say(item.words)} · {item.size}</Text>
+            <Text tone="soft">{label(item.state)} #{item.n} · {say(item.words)} · {item.size}</Text>
             {"\n"}{item.text}
-          </Paragraph>))}
+          </Paragraph>)}
       </Box>)}
   </Fold>;
 }
@@ -42,9 +42,9 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
   return <>
     <Box as="header" className="session-head">
       <Box className="column">
-        <Heading level={1} title={session.text}>{session.text || ui("views.session")}</Heading>
+        <Heading level={1} title={session.text}>{label(session.title, session.text)}</Heading>
         <Box className="byline">
-          <Text>{session.folder}</Text><Text>{cast(e.resolved)}</Text>
+          <Text>{session.folder}</Text><Text>{cast(e.resolved, e.missingProvider)}</Text>
           {session.detail && <Text>{say(session.detail)}</Text>}{session.until && <Time iso={session.until} />}<Age iso={session.at} />
         </Box>
         <Fold summary={ui("evidence")}>

@@ -1,5 +1,5 @@
 import type { Permission, Row } from "../gen/views.ts";
-import { say, ui } from "../core/translate.ts";
+import { label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
@@ -35,10 +35,10 @@ export function Home({ page, latest, asks, visit }: { page?: Row; latest?: Row; 
           <Heading>{ui("latest")}</Heading>
           {latest && <>
             <Button variant="ghost" onClick={() => visit(latest.id)}>
-              <Text tone="title">{latest.text || ui("views.session")}</Text><Icon name="chevron" />
+              <Text tone="title">{label(latest.title, latest.text)}</Text><Icon name="chevron" />
             </Button>
             <Facts items={[[ui("folder"), latest.folder], [ui("role"), latest.evidence.request?.role],
-              [ui("resolved"), cast(latest.evidence.resolved)]]} />
+              [ui("resolved"), cast(latest.evidence.resolved, latest.evidence.missingProvider)]]} />
           </>}
           {page.detail && <Paragraph tone="soft">{say(page.detail)}</Paragraph>}
         </Box>}

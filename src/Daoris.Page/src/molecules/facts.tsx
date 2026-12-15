@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Cast, Row } from "../gen/views.ts";
+import type { Cast, Row, Words } from "../gen/views.ts";
 import { ui, say } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Icon } from "../atoms/icon.tsx";
@@ -7,8 +7,8 @@ import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
 import "./facts.css";
 
-export function cast(value?: Cast) {
-  return [value?.provider, value?.model, value?.effort, value?.account].filter(Boolean).join(" · ") || ui("views.unreported");
+export function cast(value?: Cast, missing?: Words) {
+  return [missing && say(missing), value?.provider, value?.model, value?.effort, value?.account].filter(Boolean).join(" · ");
 }
 
 export function Facts({ items }: { items: [string, ReactNode][] }) {

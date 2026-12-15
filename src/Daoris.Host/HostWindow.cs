@@ -75,7 +75,7 @@ public sealed class HostWindow
             Request = true, Deadline = clock.GetUtcNow() + lease,
         }).ConfigureAwait(false);
         if (answer.Reply?.Message is { Kind: RuntimeService.ContextShown } reply)
-            return JsonSerializer.Deserialize<ContextReply>(reply.Body, Messages.Json)!;
+            return ContextReply.Read(reply.Body);
         return new([], [], 0, null, Closing.IsCancellationRequested
             ? new(new($"views.{ClosingAction}"))
             : new(new("views.refused"), answer.Reply?.Message.Text ?? answer.Reason));

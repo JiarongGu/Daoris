@@ -16,9 +16,9 @@ export function Evidence({ row }: { row: Row }) {
     [ui("attempt"), e.attemptNumber], [ui("reason"), e.why], [ui("output"), e.close?.result ?? e.close?.failed],
   );
   if (e.attempt || e.request) facts.push(
-    [ui("profile"), e.profileHash], [ui("given"), e.givenHash], [ui("resolved"), cast(e.resolved)],
+    [ui("profile"), e.profileHash], [ui("given"), e.givenHash], [ui("resolved"), cast(e.resolved, e.missingProvider)],
   );
-  if (requested || e.turn || e.attempt) facts.push([ui("requested"), cast(requested)]);
+  if (requested || e.missingRequest) facts.push([ui("requested"), cast(requested, e.missingRequest)]);
   if (e.launches) facts.push([ui("launch"), e.launches.join("\n")]);
   if (o) facts.push([ui("views.run", { number: String(o.run) }), label(e.how)],
     [ui("agent"), cast(o.cast)], [ui("pinned"), o.pinned && (o.cast.account ?? ui("views.unreported"))],
@@ -29,7 +29,7 @@ export function Evidence({ row }: { row: Row }) {
     const missing = ui("views.unreported");
     facts.push([ui("actual"), [ran?.provider, ran?.account, ran?.model ?? missing, ran?.effort ?? missing].filter(Boolean).join(" · ")],
       [ui("usage"), e.usage ? `${e.usage.input} / ${e.usage.output}` : missing],
-      [ui("end"), e.end && [label(row.state, e.end.reason), e.end.detail, label(e.interruptedBy)].filter(Boolean).join(" · ")]);
+      [ui("end"), e.end && [label(e.endReason, e.end.reason), e.end.detail, label(e.interruptedBy)].filter(Boolean).join(" · ")]);
   }
   if (i) facts.push([ui("sessionId"), i.session], [ui("run"), i.act.run], [ui("turn"), i.act.turn],
     [ui("call"), i.act.id], [ui("state"), label(e.caught)], [ui("input"), i.input],

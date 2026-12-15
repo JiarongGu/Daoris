@@ -43,6 +43,8 @@ public sealed class SnapshotTests
         var run = rows.Single(r => r.Kind == "run").Evidence;
         Assert.Equal("status.death", run.Cause?.Key);
         Assert.Null(run.ExitReason);
+        var collision = new RunClosed("s", 2, "closed by the runtime", RunCause.Runtime);
+        Assert.Null((run with { Exit = collision }).ExitReason);
     }
 
     [Fact]

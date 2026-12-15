@@ -90,6 +90,10 @@ public abstract record SessionFact(string Session)
     public sealed record RunWaiting(string Session, int Run) : SessionFact(Session);
     public sealed record RunClosed(string Session, int Run, string Reason, [property: JsonRequired] RunCause Cause) : SessionFact(Session)
     {
+        // Cause identifies the initiator. A driver can still report a reason
+        // during a close the runtime requested, even the same literal text.
+        [JsonRequired]
+        public bool RuntimeReason { get; init; }
         public int? Exit { get; init; }
         public ImmutableArray<string>? LastLines { get; init; }
     }

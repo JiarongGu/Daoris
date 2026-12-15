@@ -131,12 +131,12 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 break;
             case F.TurnEnded end:
                 var ended = Turn(end.Turn);
+                var resultOfTurn = ended.Evidence with { End = end, Ran = end.Ran };
                 Put(ended with
                 {
-                    State = end.Reason is "yielded" or "interrupted" or "limited" or "cut" or "providerFailed" or "overflow"
-                        ? new($"status.{end.Reason}") : null,
+                    State = resultOfTurn.EndReason,
                     Detail = Unreported(end.Ran),
-                    Evidence = ended.Evidence with { End = end, Ran = end.Ran },
+                    Evidence = resultOfTurn,
                 });
                 break;
             case F.Streamed:

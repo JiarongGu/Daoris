@@ -1,6 +1,6 @@
 import { memo } from "react";
 import type { Row, SessionSection } from "../gen/views.ts";
-import { ui, say } from "../core/translate.ts";
+import { ui, say, label } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
@@ -11,8 +11,8 @@ type Navigation = { place: string; visit: (place: string) => void };
 const sections: SessionSection[] = ["needsYou", "active", "earlier"];
 
 const SessionItem = memo(function SessionItem({ row, place, visit }: Navigation & { row: Row }) {
-  const title = row.text || ui("views.session");
-  const agent = row.evidence.resolved?.provider ?? ui("views.unreported");
+  const title = label(row.title, row.text);
+  const agent = label(row.evidence.missingProvider, row.evidence.resolved?.provider);
   return (
     <Button variant="ghost" className="session-item" aria-current={place === row.id ? "page" : undefined}
       onClick={() => visit(row.id)} title={[title, row.folder, agent].join("\n")}>

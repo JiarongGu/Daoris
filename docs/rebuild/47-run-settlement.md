@@ -75,7 +75,8 @@ the opening until settlement even in that case. When a life ends, its reader
 stops taking messages and gives unstarted role work back, even when the
 consumer stays for recovery. Only started work retains its renewal.
 
-The required `cause` on `run.closed` records who initiated the end. Only `death`
+The required `runtimeReason` on `run.closed` identifies a reason the runtime supplied.
+The required `cause` records who initiated the end. Only `death`
 charges one retry. The `runtime` cause covers stop, planned replacement,
 cancelled opening, summary closure and other runtime requests. Only the typed `lost`
 cause resets the count on recovery. Reason text and exit code remain evidence.

@@ -25,9 +25,17 @@ public sealed record ContextRequest(string Session);
 public sealed record ContextEntry(int N, string Source, string Text, long Size, int? Reference)
 {
     public Words Words => new($"views.entry.{Source}");
+    public Words? State { get; init; }
 }
 public sealed record ContextReply(IReadOnlyList<ContextEntry> Entries, IReadOnlyList<ContextEntry> Waiting,
-    long Fill, int? Limit, Refusal? Refusal = null);
+    long Fill, int? Limit, Refusal? Refusal = null)
+{
+    public static ContextReply Read(string body)
+    {
+        var context = JsonSerializer.Deserialize<ContextReply>(body, Messages.Json)!;
+        return context with { Waiting = [.. context.Waiting.Select(item => item with { State = new("status.queued") })] };
+    }
+}
 
 public sealed record Gone(string Id, long Version);
 

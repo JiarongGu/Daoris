@@ -19,7 +19,11 @@ public static partial class Machine
             s.TakenQuestion is not null && proof.Request is { Failure: null });
         var close = new SessionFact.RunClosed(s.Id, proof.Run, proof.End?.Reason ?? (lost ? "lost" : "closed by the runtime"),
             lost ? RunCause.Lost : death ? RunCause.Death : RunCause.Runtime)
-        { Exit = proof.End?.Exit, LastLines = proof.End?.LastLines };
+        {
+            RuntimeReason = proof.End?.Reason is null,
+            Exit = proof.End?.Exit,
+            LastLines = proof.End?.LastLines,
+        };
         var facts = new List<SessionFact>();
         var turning = s.Turning;
         if (turning)

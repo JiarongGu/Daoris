@@ -71,6 +71,7 @@ export interface ContextEntry {
   reference?: number;
   size: number;
   source: string;
+  state?: Words;
   text: string;
   words: Words;
 }
@@ -89,6 +90,7 @@ export interface Row {
   since: string;
   state?: Words;
   text?: string;
+  title?: Words;
   until?: string;
   version: number;
   wait?: Words;
@@ -133,6 +135,7 @@ export interface Evidence {
   delivery?: Words;
   diagnostic?: Malformed;
   end?: TurnEnded;
+  endReason?: Words;
   entry?: Entry;
   exit?: RunClosed;
   exitReason?: Words;
@@ -144,6 +147,8 @@ export interface Evidence {
   intentSeq?: number;
   interruptedBy?: Words;
   launches?: string[];
+  missingProvider?: Words;
+  missingRequest?: Words;
   move?: Moved;
   moveReason?: Words;
   offeredTo?: number;
@@ -241,6 +246,7 @@ export interface RunClosed {
   lastLines?: string[];
   reason: string;
   run: number;
+  runtimeReason: boolean;
   session: string;
 }
 

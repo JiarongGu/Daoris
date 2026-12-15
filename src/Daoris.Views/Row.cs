@@ -22,6 +22,7 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
 public sealed record Row(string Id, string Kind, long Version, Words Words, DateTimeOffset Since, DateTimeOffset At, Evidence Evidence)
 {
     public string? Text { get; init; }
+    public Words? Title => Kind == "session" && string.IsNullOrWhiteSpace(Text) ? Words : null;
     public string? Folder => Evidence.Request?.Folder;
     public string? Latest { get; init; }
     public SessionSection? Section { get; init; }
@@ -79,10 +80,16 @@ public sealed record Evidence(long Seq, long? Re = null)
     public Words? Cause => Exit is null ? null : Words.Status(Exit.Cause);
     public Words? ExitReason => Exit switch
     {
-        { Cause: RunCause.Runtime, Reason: "closed by the runtime" } => new("status.closed by the runtime"),
-        { Cause: RunCause.Lost, Reason: "lost" } => new("status.lost"),
+        { RuntimeReason: true, Cause: RunCause.Lost } => new("status.lost"),
+        { RuntimeReason: true } => new("status.closed by the runtime"),
         _ => null,
     };
+    public Words? EndReason => End?.Reason is "yielded" or "interrupted" or "limited" or "cut" or "providerFailed" or "overflow"
+        ? new($"status.{End.Reason}") : null;
+    public Words? MissingProvider => Resolved?.Provider is null && (Request is not null || Attempt is not null)
+        ? new("views.unreported") : null;
+    public Words? MissingRequest => (Requested ?? Attempt?.Asked ?? Trim?.Cast) is null && (Turn is not null || Attempt is not null)
+        ? new("views.unreported") : null;
     public Words? InterruptedBy => End?.InterruptedBy is { } source ? Words.Status(source) : null;
     public Words? Action => Intent is null ? null : Words.Status(Intent.Class);
     public Words? Caught => Intent is null ? null : Words.Status(Intent.Caught);
