@@ -233,14 +233,21 @@ The Views fold must read that decision separately as evidence. The original endi
 
 ## What appears where
 
-Follow Claude Desktop's collapsible 280 px sidebar and single conversation column. Use
-Shenora tokens and shared controls for compact density and keyboard focus. Keep the
-session compositions here. Take these behaviours from [Orca](../entries/orca-index.md#sessions-feeds-and-in-chat-switching)
-at `94436098b37`, leaving its worktree cards, tabs and panes out.
+As the window gains features, keep more useful information in view and keep the words
+short. Give the person enough to scan the work and open the evidence where they need it.
+The look and layout can change. Every surface uses the same components and one
+specification for tokens, sizes, spacing and states, including keyboard focus. When a
+control needs to change, change the shared component. A surface only arranges it.
+
+Today a collapsible sidebar sits beside one conversation column. Short attempt, run and
+turn summaries share a line where they fit and wrap in record order. Each opens its
+own evidence at full column width. Take the following behaviours from
+[Orca](../entries/orca-index.md#sessions-feeds-and-in-chat-switching) at `94436098b37`,
+leaving its worktree cards, tabs and panes out.
 
 | Place | Behaviour | Orca reference |
 |---|---|---|
-| Home | Outstanding asks above the new session composer, folder and role picks, resolved cast beneath. Point to the first missing setting | `SetupGuideSidebarEntryBody` |
+| Home | Outstanding asks above the new session composer, folder and role picks, resolved cast beneath. Point to a missing setting when Views identifies one for this draft | `SetupGuideSidebarEntryBody` |
 | Sessions | Needs you, Active, Earlier. First brief as title, latest words, folder, agent, state and time | `activity-thread-row` |
 | Session | Folder, cast, Stop and expandable evidence in the header. Follow the foot in record order until the reader scrolls away | `NativeChatWorkingStatus`, `NativeChatReasoningRow` |
 | Acts and asks | One sentence expands to evidence. An ask takes the composer's place, keeps its draft and becomes a receipt | `native-chat-tool-run-sentence`, `NativeChatApprovalCard`, `NativeChatResolutionReceipt` |
