@@ -148,8 +148,8 @@ public sealed partial class RuntimeService
     Task LeaveAsync(string group) => writes.RetryAsync(() => handle.SendAdmittedAsync(new Message(Kinds.GroupLeave, group)
         { Body = JsonSerializer.Serialize(new { group, consumer = handle.Consumer }) }));
 
-    Task AnswerAsync(Read read, Message? reply = null) =>
-        writes.RetryAsync(() => handle.Acknowledge(read.Receipt, reply), stop.Token);
+    Task AnswerAsync(Read read, Message? reply = null, CancellationToken? until = null) =>
+        writes.RetryAsync(() => handle.Acknowledge(read.Receipt, reply), until ?? stop.Token);
 
     Task ReturnAsync(Read read) => writes.RetryAsync(() => handle.GiveBack(read.Receipt, clock.GetUtcNow()));
 
@@ -269,7 +269,7 @@ public sealed partial class RuntimeService
         var m = asked.Read.Message.Message;
         why ??= Machine.On(Table().GetValueOrDefault(m.Subject), asked.Verb, asked.Verb)
             .Then.OfType<Do.Refuse>().FirstOrDefault()?.Why ?? "its session could not record its failure";
-        await AnswerAsync(asked.Read, Refusal(m, why)).ConfigureAwait(false);
+        await AnswerAsync(asked.Read, Refusal(m, why), asked.Read.Ended).ConfigureAwait(false);
     }
 
     Task DoorAsync(Read read)
