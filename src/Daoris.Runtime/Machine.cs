@@ -286,7 +286,7 @@ public static partial class Machine
                 .. s.Listening || s.Busy ? [] : new Do[] { new Do.Admit() }]);
     }
 
-    static SessionFact.Entered Continue(Session s) => new(s.Id, Next(s, Entry.Continue, "continue"));
+    internal static SessionFact.Entered Continue(Session s) => new(s.Id, Next(s, Entry.Continue, "continue"));
 
     static IEnumerable<SessionFact.Entered> FirstEntries(Session s)
     {

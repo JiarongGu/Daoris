@@ -323,15 +323,18 @@ public sealed class WaitTests
     [InlineData("bare", "unknown")]
     [InlineData("bare", "small")]
     [InlineData("bare", "model-asked")]
-    public async Task A_pinned_account_waits_and_a_limit_change_chooses_the_first_runnable_agent(string provider, string model)
+    [InlineData("bare", "model-asked", true)]
+    public async Task A_pinned_account_waits_and_a_limit_change_chooses_the_first_runnable_agent(string provider, string model, bool exact = false)
     {
         var settings = Accounts.Replace("\"provider\": \"scripted\"", $$"""
             "provider":"scripted","account":"day","next":[{"provider":"second","account":"off"},
               {"provider":"{{provider}}","model":"{{model}}"},{"provider":"bare","model":"asked"}]
             """).Replace("\"defaults\": {", """ "defaults": { "onLimit":["account","wait"],""");
         var bare = Held("bare");
-        await using var rig = await Rig.Open(settings, null, builder, reviewer, bare);
-        var (id, _) = await rig.Start(model == "model-asked" ? new string('b', 50_000) : "build");
+        var policy = new Policy(4, Rig.Ending);
+        await using var rig = await Rig.Open(settings, policy, builder, reviewer, bare);
+        var length = exact ? (bare.Describe().Resolve(model)!.Window - policy.Reserve) * 4 : 50_000;
+        var (id, _) = await rig.Start(model == "model-asked" ? new string('b', length) : "build");
         await rig.Ran(id, 1);
         Limit(builder, rig.Clock.Now.AddHours(1));
         var wait = await Decision(rig, id, Waiting);

@@ -127,7 +127,7 @@ and the limit for the run's model family.
 Only the `account` and `agent` steps of `onLimit` exclude spent accounts when checking a
 candidate's provider and model with explain. Ordinary starts, retries and recovery send no
 exclusions. Configuration keeps no usage state. Skip a candidate if its window cannot fit the
-pinned entries, explain fails or no account is eligible.
+pinned entries and the continuation, explain fails or no account is eligible.
 When all are spent, a wait uses the earliest reset among the choices the policy tried.
 If another cast resets first, the wait keeps it in `onReset` and accepting the timer commits
 the move with the reset entry.

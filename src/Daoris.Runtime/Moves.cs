@@ -45,7 +45,7 @@ public sealed partial class RuntimeService
         {
             if (Provider(cast).Item2 is not { } card || RunPlan.Resolve(card, cast, policy.Reserve) is not { Limit: > 0 } resolved) continue;
             var pinned = Window.Assemble(s.Entries, s.Delivered.Where(n => s.Entries[n - 1].Pinned), card.Seeding);
-            if (pinned.Fill > resolved.Limit) continue;
+            if (RunPlan.Excess(pinned, Machine.Continue(s).Entry, resolved.Limit) is not null) continue;
             var target = resolved.Cast;
             var spent = Excluded(target, now).ToList();
             if (current.Provider == target.Provider && (s.Limit!.Family is null || target.Model == current.Model))
