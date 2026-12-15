@@ -1,5 +1,5 @@
 import { eventBus, getBridge } from "@shenora/react";
-import type { ContextReply, ContextRequest, OpenReply, OpenRequest, WindowChange, WindowStatus } from "../gen/views.ts";
+import type { ContextReply, ContextRequest, OpenReply, OpenRequest, PressReply, PressRequest, WindowChange, WindowStatus } from "../gen/views.ts";
 import { Store } from "./store.ts";
 
 export async function connect() {
@@ -9,6 +9,7 @@ export async function connect() {
     payload => bridge.invoke<OpenReply, OpenRequest>("VIEWS", "OPEN", { payload }),
     requestAnimationFrame,
     session => bridge.invoke<ContextReply, ContextRequest>("VIEWS", "CONTEXT", { payload: { session } }),
+    payload => bridge.invoke<PressReply, PressRequest>("VIEWS", "PRESS", { payload }),
   );
   eventBus.subscribe<WindowChange>("VIEWS", "CHANGE", event => { if (event.payload) store.receive(event.payload); });
   eventBus.subscribe<WindowStatus>("VIEWS", "STATUS", event => { if (event.payload) store.status(event.payload); });

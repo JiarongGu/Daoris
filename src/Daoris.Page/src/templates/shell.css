@@ -14,8 +14,6 @@
 .session-item .state, .session-item .time { text-align: right; }
 .home section { margin-top: var(--space-4); border-top: 1px solid var(--line-subtle); padding-top: var(--space-3); }
 .home section { display: grid; gap: var(--space-2); }
-.ask { padding: var(--space-3) var(--space-4); margin-top: var(--space-2); border-radius: var(--radius-card); background: var(--you-soft); color: var(--you-ink); }
-.ask { display: grid; gap: var(--space-1); }
 @media (max-width: 44rem) {
   .column { padding: var(--space-4); }
   .sessions { position: absolute; z-index: var(--z-sheet); width: var(--size-side); height: 100%; box-shadow: var(--shadow-sheet); }

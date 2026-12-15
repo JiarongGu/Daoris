@@ -107,6 +107,23 @@ async function openWindow(browser: Devtools): Promise<string> {
 
 // Run in the page after saving the still. Only a laid-out transcript can
 // tell us whether Earlier and a growing last entry moved the reader.
+async function checkDraft() {
+  const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const draft = document.querySelector("textarea")!;
+  if (!draft?.value) throw Error("Missing refused draft");
+  const enter = (isComposing: boolean) => draft.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "Enter", bubbles: true, cancelable: true, isComposing,
+  }));
+  const original = draft.value;
+  if (!enter(true)) throw Error("The IME lost Enter");
+  await frame();
+  if (draft.value !== original) throw Error("Composition submitted the draft");
+  if (enter(false)) throw Error("Enter did not submit");
+  await frame();
+  if (draft.value || !document.querySelector('[role="status"]')) throw Error("A successful Send did not clear the draft");
+  return true;
+}
+
 async function checkHistory(restarting: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   const area = document.querySelector<HTMLElement>(".transcript .scroll")!;
@@ -201,6 +218,10 @@ async function shoot(browser: Devtools, sessionId: string, url: string, frame: F
   const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(file, Buffer.from(data, "base64"));
   const id = new URL(url).searchParams.get("id");
+  if (id === "refused") {
+    const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkDraft.toString() + ")()", awaitPromise: true }, sessionId);
+    if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? "Draft check failed.");
+  }
   if (id === "history" || id === "restart") {
     const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkHistory.toString() + ")(" + (id === "restart") + ")", awaitPromise: true }, sessionId);
     if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? "History check failed.");

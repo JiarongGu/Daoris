@@ -1,36 +1,27 @@
-import type { Permission, Row } from "../gen/views.ts";
+import type { Row } from "../gen/views.ts";
+import type { Store } from "../core/store.ts";
 import { label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Icon } from "../atoms/icon.tsx";
-import { Time } from "../atoms/time.tsx";
-import { cast, Facts, Fold } from "../molecules/facts.tsx";
+import { cast, Facts } from "../molecules/facts.tsx";
+import { Ask, Receipt } from "../molecules/permissions.tsx";
+import { NewSession } from "../organisms/composer.tsx";
 
-function Ask({ card }: { card: Permission }) {
-  return (
-    <Box as="article" className="ask">
-      <Fold summary={<Text tone="strong">{card.kind} · {card.subject}</Text>}>
-        <Facts items={[
-          [ui("record"), card.seq], [ui("doors"), card.doors.join(", ")],
-          [ui("deadline"), card.deadline && <Time iso={card.deadline} />],
-        ]} />
-        <Paragraph tone="soft">{card.choices.map(say).join(" · ")}</Paragraph>
-      </Fold>
-      <Text tone="small">{card.doors.join(" · ")}{card.deadline && <> · <Time iso={card.deadline} /></>}</Text>
-    </Box>
-  );
-}
-
-export function Home({ page, latest, asks, visit }: { page?: Row; latest?: Row; asks: Permission[]; visit: (id: string) => void }) {
+export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row; store: Store; visit: (id: string) => void }) {
+  const { status } = store.read();
+  const asks = status?.asks ?? [], receipt = status?.receipts?.[0];
   return (
     <Box className="home scroll">
       <Box className="column">
-        <Heading level={1}>{ui("views.home")}</Heading>
-        <Box as="section">
+        <Heading level={1}>{ui("views.home")} · {ui("newSession")}</Heading>
+        {(asks.length > 0 || receipt) && <Box as="section">
           <Heading>{ui("asks")} <Text tone="faint">{asks.length}</Text></Heading>
-          {asks.map(card => <Ask key={card.version} card={card} />)}
-        </Box>
+          {asks.map(card => <Ask key={card.version} card={card} actions={store.actions} />)}
+          {receipt && <Receipt receipt={receipt} />}
+        </Box>}
+        {page && <NewSession store={store} page={page} />}
         {page && <Box as="section">
           <Heading>{ui("latest")}</Heading>
           {latest && <>

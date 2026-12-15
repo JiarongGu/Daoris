@@ -1,3 +1,4 @@
+import { Actions, type Invoke } from "./press.ts";
 import type { ContextReply, OpenReply, OpenRequest, Refusal, Row, WindowChange, WindowStatus } from "../gen/views.ts";
 
 export type Screen = {
@@ -25,11 +26,27 @@ export class Store {
   private ask: (request: OpenRequest) => Promise<OpenReply>;
   private schedule: (paint: () => void) => void;
   readonly context: (session: string) => Promise<ContextReply>;
+  readonly actions: Actions;
+  private started?: string;
 
-  constructor(ask: Store["ask"], schedule: Store["schedule"], context: Store["context"]) {
+  constructor(ask: Store["ask"], schedule: Store["schedule"], context: Store["context"],
+    invoke: Invoke = async () => ({ refusal: unavailable, retryable: false })) {
     this.ask = ask;
     this.schedule = schedule;
     this.context = context;
+    this.actions = new Actions(invoke, id => {
+      if (this.request.place !== "home") return;
+      this.started = id;
+      this.visitStarted();
+    });
+  }
+
+  // session.started can reach the caller before the watch folds session.requested.
+  private visitStarted() {
+    if (!this.started || !this.screen.rows.has(this.started)) return;
+    const place = this.started;
+    this.started = undefined;
+    void this.open({ place });
   }
 
   read = () => this.screen;
@@ -40,6 +57,7 @@ export class Store {
 
   private show(values: Partial<Screen>) {
     this.screen = { ...this.screen, ...values };
+    if (values.rows) this.visitStarted();
     if (this.pending) return;
     this.pending = true;
     const schedule = this.schedule;
@@ -66,6 +84,7 @@ export class Store {
   more = (anchor?: Anchor) => this.open({ place: this.screen.place, tail: (this.tail ?? 50) + 50 }, anchor);
 
   open(request: OpenRequest, anchor?: Anchor) {
+    if (request.place !== "home") this.started = undefined;
     this.request = request;
     this.anchor = anchor;
     if (this.screen.refusal) this.show({ refusal: undefined });

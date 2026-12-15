@@ -15,3 +15,4 @@
 .heading.level-2 { font-size: var(--text-heading); line-height: var(--leading-heading); text-wrap: balance; }
 .heading.level-3 { font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--ink-soft); }
 .heading .text.faint { margin-inline-start: var(--space-1); font-weight: var(--weight-regular); }
+.text.preview { display: block; }

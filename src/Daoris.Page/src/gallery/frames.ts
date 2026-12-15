@@ -14,7 +14,9 @@ export const frames: Frame[] = [
 /// How tall a frame is, in the gallery and in a capture.
 export const height = 720;
 
-export const states = ["home", "empty", "sessions", "session", "stream", "exit", "evidence", "history", "restart", "replay"];
+export const homes = ["home", "empty", "sessions", "preview", "missing", "replay"];
+export const states = [...homes, "session", "stream", "queued", "refused", "exit", "stopped",
+  "ask", "pending", "receipt", "reduced", "late", "expired", "limit", "probe", "evidence", "history", "restart"];
 
 /// One fixture in one frame, beside `gallery.html`.
 export const frameAddress = (id: string, frame: Frame): string => `gallery.html?id=${id}&theme=${frame.theme}&lang=${frame.lang}`;

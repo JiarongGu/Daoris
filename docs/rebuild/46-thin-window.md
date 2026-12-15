@@ -271,11 +271,21 @@ catalogues, including the exit wait shared by the session and run rows.
 Views has no IPC dependency. The [page receiver](../../src/Daoris.Page/src/core/store.ts)
 buffers changes during every open and schedules a single render per animation frame.
 Home shows live cards with the choices each ask offered, even during replay. Its page row
-names the latest session or supplies the empty message after replay. Until there is a
-composer, recorded choices describe that session alone and say nothing about setup.
+names the latest session or supplies the empty message after replay. The latest session
+shows its recorded choices. Preview resolves the draft's role and optional named scopes
+independently. The desktop still registers no live driver.
+
+The [page](../../src/Daoris.Page/src/core/press.ts) keeps drafts and pending presses
+by row across navigation and host replacement. Retry reuses the submitted payload and
+key. A successful submission clears only the edit that was sent. Enter submits outside
+IME composition and Shift + Enter inserts a line. The newest permission receipt stays
+beside the draft, with older ones under session evidence. The header keeps Stop or
+Resume visible when an ask takes the place of the draft.
+
 The [gallery](../../src/Daoris.Page/src/gallery/main.tsx) shows all three surfaces from
 the same generated types. Run `npm run dev` in `src/Daoris.Page` and open
 `http://localhost:3920/gallery.html`. Each state has English, Chinese, light, dark and narrow frames.
+Run `npm run capture` there to refresh `_fixtures/gallery/captures/`.
 
 ## Slices to first use
 
@@ -290,16 +300,18 @@ the same generated types. Run `npm run dev` in `src/Daoris.Page` and open
 4. Host now composes the services in process and shuts them down on quit or runtime loss.
    Its Windows factory takes the drivers, policy, leases and retry span from the desktop.
    The generator supplies the [page contract](#the-page-contract).
-5. The read-only desktop shows Home, the grouped list and a live transcript. The
-   [desktop tests](../../tests/Daoris.Desktop.Tests/DesktopTests.cs) check both Shenora replies and both events
+5. The desktop shows Home, the grouped list and a live transcript. The
+   [desktop tests](../../tests/Daoris.Desktop.Tests/DesktopTests.cs) check all three Shenora replies and both events
    against the generated TypeScript, render a seeded record with fake programs, restore
    the minimized reader from a second process on the same home and check the lock is free
    after quit. The page tests render both languages and [exercise Earlier](../../src/Daoris.Page/capture.test.ts)
    in headless Edge, including a refusal, timeout and retry.
-6. Composer, session controls, permission receipts and limit card. Prove the ordering of
-   the first entries and direct takes before adding callers. Exercise presses through the
-   window handle with the scripted runtime and fake clock, including restart and reset
-   races. Check draft ownership and the shared components in both languages.
+6. Home starts a session. The session offers its acts, permission answers and receipts,
+   the input queue and a limit card. The [host tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs)
+   press through the window handle with a scripted runtime and fake clock across restarts,
+   stops, resumes and reset races. Runtime tests cover the ordering of pinned entries
+   and direct takes. Both languages exercise the composer and receipts. Headless Edge
+   checks that a refused draft survives IME Enter and submits on the next Enter.
 7. Register Codex. On an already signed-in home, pick a folder, ask, see actual model evidence,
    answer a configured `hand_back` door ask, say, interrupt, stop, resume and reopen.
    Repeat on Claude when quota permits.

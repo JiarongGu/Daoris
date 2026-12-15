@@ -1,4 +1,4 @@
-import type { OpenReply, Row, SessionSection, WindowStatus } from "../gen/views.ts";
+import type { OpenReply, Permission, PressReply, Row, SessionSection, WindowStatus } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 
 export const held = "2026-12-01T12:00:00Z";
@@ -20,23 +20,47 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const exiting = state === "exit";
   const evidence = state === "evidence";
   const active = session("7", "Check the planting calendar", "The autumn dates have moved.", "active", exiting ? "Stopping" : "Working");
-  if (exiting) active.detail = wait;
+  active.acts = ["send", "interrupt", "stop"];
+  if (exiting || state === "stopped") {
+    active.acts = ["resume"];
+    active.detail = exiting ? wait : { key: "views.state.Stopped" };
+    if (!exiting) active.section = "earlier";
+  }
+  if (state === "queued") active.queue = ["offered", "queued"].map((stage, i) => ({
+    number: 8 + i, text: i ? "Include the late frost." : "Check last year's notes.",
+    state: { key: "status." + stage }, author: { key: "views.entry.message" },
+  }));
   const next = "2026-12-01T13:00:00Z";
-  if (evidence) {
-    active.detail = { key: "views.reset" };
+  if (evidence || state === "limit" || state === "probe") {
+    const probe = state === "probe";
+    active.acts = ["send", "stop"];
+    active.detail = { key: probe ? "views.probe" : "views.reset" };
+    active.attemptAt = { key: probe ? "views.probeAt" : "views.attemptAt" };
+    if (probe) active.missingReset = { key: "views.unreported" };
     active.evidence.waitReason = { key: "status.limit" };
     active.until = next;
-    active.evidence.waiting = { session: "7", reason: "limit", next, until: next, attempt: 1, probe: false };
+    active.limit = active.evidence.waiting = { session: "7", account: "team", reason: "limit", next,
+      until: probe ? undefined : "2026-12-01T12:55:00Z", attempt: 1, probe };
   }
   const sessions = state === "empty" ? [] : [active,
     session("4", "整理花园笔记", "Should I include the greenhouse?", "needsYou", "WaitingOnPerson"),
     session("2", "Irrigation log", "Recorded the new readings.", "earlier", "Done"),
     session("1", "Seed inventory", "Missing stock count", "earlier", "Failed")];
+  const always = { key: "always", args: { scope: "garden" } };
+  const card: Permission = { seq: 28, version: 101, gate: 27, held: 26, kind: "act.publish", subject: "calendar",
+    session: state === "home" ? "4" : "7", input: "Publish the autumn planting dates.", doors: ["publish"],
+    deadline: "2026-12-01T12:10:00Z", choices: [{ key: "once" }, { key: "refuse" }, always] };
+  const expired = state === "expired", pending = state === "pending";
   let status: WindowStatus = {
     stream: 1, revision: 1, ready: state !== "replay",
     restart: state === "restart" ? { revision: 1, text: "Session 7 · Record unavailable" } : undefined,
-    asks: state === "home" ? [{ seq: 4, version: 5, kind: "act.publish", subject: "4", doors: ["publish"],
-      deadline: "2026-12-01T12:10:00Z", choices: [{ key: "once" }, { key: "refuse" }, { key: "always", args: { scope: "garden" } }] }] : [],
+    asks: state === "home" || state === "ask" ? [card] : [],
+    receipts: ["pending", "receipt", "reduced", "late", "expired"].includes(state) ? [{
+      card, choice: expired ? undefined : always, late: state === "late" ? 33 : undefined,
+      outcome: expired ? { key: "views.ended" } : pending ? { key: "views.pending" } : state === "reduced" ? { key: "once" } : always,
+      word: expired ? "expired" : pending ? undefined : "answered",
+      text: state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
+    }] : [],
   };
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
@@ -71,7 +95,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       { ...entry("message", "Check the notes for March too.", 6), state: { key: "status.taken" } },
       state === "stream" ? row("stream", "stream", { text: "I found the first frost date in…" }) :
         entry("partial", "The two dates differ by", 7),
-      ...(evidence ? [row("limit", "limit", { words: { key: "views.limit.waiting" }, wait: active.detail, until: next,
+      ...(active.limit ? [row("limit", "limit", { words: { key: "views.limit.waiting" }, wait: active.detail, until: next,
         evidence: { seq: 10, waiting: active.evidence.waiting, waitReason: active.evidence.waitReason } })] : []),
     ];
     if (selected && state === "history") {
@@ -88,6 +112,24 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     return { status, snapshot: { place, seq: 1, rows } };
   }, frame, async () => ({
     fill: 127, limit: 8192, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
-  }));
+  }), async ({ verb, payload }): Promise<PressReply> => {
+    const ok = { retryable: false };
+    if (verb === "folder") return { ...ok, folder: "/garden" };
+    if (verb === "preview") return { ...ok, preview: {
+      cast: state === "missing" ? {} : resolved, givens: '{"queues":["garden"]}',
+      origins: { role: { file: "garden.json", path: "roles.reviewer" } },
+      missing: state === "missing" ? { key: "views.needProvider" } : undefined,
+    } };
+    if (verb === "start") return { ...ok, session: "7", outcome: { key: "views.started" } };
+    if (verb === "answer") {
+      const choice = card.choices.find(c => c.key === (payload as { answer: string }).answer)!;
+      status = { ...status, revision: status.revision + 1, asks: [], receipts: [{ card, outcome: choice, choice }] };
+      store.status(status);
+      return ok;
+    }
+    if (state === "refused" && verb === "send" && retries++ === 0)
+      return { ...ok, refusal: { words: { key: "views.denied" } } };
+    return { ...ok, outcome: { key: "views.done." + verb } };
+  });
   return store;
 }

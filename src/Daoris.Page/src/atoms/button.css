@@ -6,3 +6,9 @@
 .button[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); }
 .button[aria-current="page"] :is(.text, .time) { color: inherit; }
 .button:active { background: var(--line); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--weight-strong); }
+.button.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+.button.primary:active { background: var(--ink); }
+.button.danger { color: var(--fail-ink); }
+.button.danger:hover { background: var(--fail-soft); }
+.button:disabled { color: var(--ink-faint); background: var(--sunken); border-color: var(--line); cursor: default; }

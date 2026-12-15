@@ -8,6 +8,7 @@ import { Session } from "./session.tsx";
 
 export function Window({ store }: { store: Store }) {
   const screen = useSyncExternalStore(store.subscribe, store.read, store.read);
+  useSyncExternalStore(store.actions.subscribe, store.actions.read, store.actions.read);
   const { place, rows, status } = screen;
   const home = rows.get("place/home");
   const latest = home?.children[0];
@@ -15,7 +16,7 @@ export function Window({ store }: { store: Store }) {
   return (
     <Shell screen={screen} store={store}>
       {place === "home" || !place && status?.asks.length
-        ? <Home page={home} latest={latest ? rows.get(latest) : undefined} asks={status?.asks ?? []}
+        ? <Home page={home} latest={latest ? rows.get(latest) : undefined} store={store}
             visit={place => void store.open({ place })} />
         : session ? <Session key={place} session={session} rows={rows} store={store} />
         : !screen.refusal && <Paragraph tone="soft">{ui("views.replaying")}</Paragraph>}

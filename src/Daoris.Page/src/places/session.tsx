@@ -8,6 +8,10 @@ import { Age, Time } from "../atoms/time.tsx";
 import { Evidence } from "../molecules/evidence.tsx";
 import { cast, Fold } from "../molecules/facts.tsx";
 import { Transcript } from "../organisms/transcript.tsx";
+import { controls } from "../core/press.ts";
+import { Control, Feedback } from "../molecules/press.tsx";
+import { Receipt } from "../molecules/permissions.tsx";
+import { Composer } from "../organisms/composer.tsx";
 
 function Context({ session, store }: { session: string; store: Store }) {
   const [result, setResult] = useState<ContextReply>();
@@ -39,20 +43,28 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
   const page = rows.get("place/" + session.id);
   const entries = page?.children.flatMap(id => rows.get(id) ?? []) ?? [];
   const e = session.evidence;
+  const { header } = controls(session);
+  const receipts = store.read().status?.receipts?.filter(r => r.card.session === e.request?.session) ?? [];
   return <>
     <Box as="header" className="session-head">
       <Box className="column">
-        <Heading level={1} title={session.text}>{label(session.title, session.text)}</Heading>
+        <Box className="split">
+          <Box className="grow"><Heading level={1} title={session.text}>{label(session.title, session.text)}</Heading></Box>
+          {header.map(name => <Control key={name} name={name} row={session.id} version={session.version} actions={store.actions} />)}
+        </Box>
         <Box className="byline">
           <Text>{session.folder}</Text><Text>{cast(e.resolved, e.missingProvider)}</Text>
           {session.detail && <Text>{say(session.detail)}</Text>}{session.until && <Time iso={session.until} />}<Age iso={session.at} />
         </Box>
         <Fold summary={ui("evidence")}>
           <Evidence row={session} />
+          {receipts.slice(1).map(receipt => <Receipt key={receipt.card.seq} receipt={receipt} />)}
           {e.request && <Context key={store.read().status?.stream} session={e.request.session} store={store} />}
         </Fold>
+        <Feedback actions={store.actions} row={session.id} names={["stop", "resume"]} />
       </Box>
     </Box>
     <Transcript entries={entries} detail={page?.detail} more={store.more} />
+    <Composer session={session} store={store} />
   </>;
 }

@@ -171,8 +171,79 @@ test("authored exit and turn reasons survive a collision with unrelated catalogu
   assert.match(await render(store, "zh-Hans"), /意外退出 · stop.*failed/s);
 });
 
+test("retry rejoins the same press after restart and a refused or newer draft survives", async () => {
+  const writes: string[] = [];
+  const reply = Promise.withResolvers<void>();
+  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [session] } }), f => f(), context,
+    async press => {
+      writes.push(press.operationId);
+      if (writes.length === 1) throw Error("lost");
+      if (writes.length === 2) return { retryable: false, refusal: { words: { key: "views.denied" } } };
+      await reply.promise;
+      return { retryable: false, outcome: { key: "views.done.send" } };
+    });
+  await store.open({ place: id });
+  const actions = store.actions;
+  actions.edit(id, { text: "保留" });
+  await actions.run(id, 7, "send");
+  store.status({ ...status, stream: 2, revision: 2 });
+  await actions.retry(id, "send");
+  assert.equal(writes[0], writes[1]);
+  assert.equal(actions.draft(id).text, "保留");
+  const next = actions.run(id, 8, "send");
+  actions.edit(id, { text: "new" });
+  reply.resolve();
+  await next;
+  assert.notEqual(writes[1], writes[2]);
+  assert.equal(actions.draft(id).text, "new");
+});
+
+test("an older Stop reply cannot describe a session that has already resumed", async () => {
+  const stopped = Promise.withResolvers<void>();
+  const store = new Store(async () => ({ status }), f => f(), context, async ({ verb }) => {
+    if (verb === "stop") await stopped.promise;
+    return { retryable: false, outcome: { key: "views.done." + verb } };
+  });
+  const stop = store.actions.run(id, 7, "stop");
+  await store.actions.run(id, 8, "resume");
+  stopped.resolve();
+  await stop;
+  assert.equal(store.actions.operation(id, "stop"), undefined);
+  assert.equal(store.actions.operation(id, "resume")?.reply?.outcome?.key, "views.done.resume");
+});
+
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
+  test(lang + " a preview identifies the missing setting and a changed role retires the preview", async () => {
+    const { fixture } = await vite.ssrLoadModule("/src/gallery/rows.ts");
+    const store: Store = fixture("missing", (f: () => void) => f());
+    await store.open({ place: "home" });
+    await store.actions.run("home", 1, "folder");
+    store.actions.edit("home", { role: "reviewer", text: "draft" });
+    await store.actions.run("home", 1, "preview");
+    const preview = await render(store, lang);
+    for (const text of ["/garden", "cast.provider", "garden.json", zh ? "开始" : "Start"]) assert.ok(preview.includes(text));
+    store.actions.edit("home", { role: "gardener" });
+    assert.doesNotMatch(await render(store, lang), /cast\.provider/);
+    await store.actions.run("home", 1, "start");
+    assert.equal(store.read().place, id);
+  });
+  test(lang + " a live ask replaces the draft and the receipt restores it beside the limit", async () => {
+    const current = { ...session, acts: ["send", "stop"], limit: { session: "7", reason: "limit", next: at, until: at, attempt: 1, probe: false },
+      attemptAt: { key: "views.attemptAt" } };
+    const card = { ...status.asks[0]!, session: "7", input: "publish note" };
+    const store = new Store(async () => ({ status: { ...status, asks: [card] },
+      snapshot: { place: id, seq: 1, rows: [current, row(page, "page")] } }), f => f(), context);
+    await store.open({ place: id });
+    store.actions.edit(id, { text: "my draft" });
+    const asking = await render(store, lang);
+    assert.match(asking, /publish note/);
+    assert.doesNotMatch(asking, /my draft/);
+    store.status({ ...status, revision: 2, asks: [], receipts: [{ card, outcome: { key: "once" }, text: "edited", late: 18 }] });
+    const approved = await render(store, lang);
+    for (const words of ["my draft", "edited", ...zh ? ["允许一次", "迟到", "下次尝试", "停止", "发送"] :
+      ["Allow once", "Late", "Next attempt", "Stop", "Send"]]) assert.ok(approved.includes(words), words);
+  });
   test(lang + " a limit wait never asks the reader for a reply, and receipts and summary tiers are readable", async () => {
     const limited = { ...session, detail: { key: "views.reset" },
       evidence: { ...session.evidence, waiting: { session: "7", next: at, probe: false, reason: "limit", attempt: 1 } } };

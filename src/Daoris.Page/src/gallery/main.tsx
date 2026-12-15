@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { holdClock } from "../core/clock.ts";
 import { setLanguage } from "../core/translate.ts";
 import { Window } from "../places/window.tsx";
-import { states, frameAddress, frames, height } from "./frames.ts";
+import { states, homes, frameAddress, frames, height } from "./frames.ts";
 import { held, fixture } from "./rows.ts";
 
 const query = new URLSearchParams(location.search);
@@ -40,7 +40,14 @@ async function draw(id: string, theme: string, lang: string) {
   holdClock(held);
   configureBridge({ fallback: () => ({}) });
   const store = fixture(id);
-  await store.open({ place: ["home", "empty", "sessions", "replay"].includes(id) ? "home" : "session/7" });
+  await store.open({ place: homes.includes(id) ? "home" : "session/7" });
+  if (id === "preview" || id === "missing") {
+    store.actions.edit("home", { role: "reviewer", folder: "/garden", text: "Check the planting calendar" });
+    await store.actions.run("home", 1, "preview");
+  }
+  if (["queued", "ask", "refused", "receipt"].includes(id))
+    store.actions.edit("session/7", { text: "Also check the dates in the greenhouse log." });
+  if (id === "refused") await store.actions.run("session/7", 1, "send");
   if (id !== "replay" && store.read().refusal) throw new Error("Could not open the fixture.");
   root.render(<Window store={store} />);
   await document.fonts.ready;
