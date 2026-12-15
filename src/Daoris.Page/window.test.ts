@@ -163,13 +163,17 @@ test("both session headings print the detail even when evidence retains the old 
 
 test("authored exit and turn reasons survive a collision with unrelated catalogue keys", async () => {
   const run = row("r", "run", { evidence: { seq: 1, cause: { key: "status.death" },
+    opening: { session: "7", run: 1, provider: "orchard", cast: {}, fill: 37, how: "cold", seeding: "plain",
+      window: [], sent: [], pinned: false, seeded: false },
     exit: { session: "7", run: 1, cause: "death", reason: "stop" } } });
   const turn = row("t", "turn", { state: { key: "status.closed" }, evidence: { seq: 2, turn: { session: "7", run: 1, turn: 1, input: 1 },
     end: { session: "7", run: 1, turn: 1, reason: "failed" } } });
   const rows = [list, session, row(page, "page", { children: ["r", "t"] }), run, turn];
   const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
   await store.open({ place: id });
-  assert.match(await render(store, "zh-Hans"), /意外退出 · stop.*failed/s);
+  const transcript = await render(store, "zh-Hans");
+  assert.match(transcript, /意外退出 · stop.*failed/s);
+  assert.doesNotMatch(transcript, /37 \/ undefined/);
 });
 
 test("retry rejoins the same press after restart and a refused or newer draft survives", async () => {

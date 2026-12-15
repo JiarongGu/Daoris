@@ -202,7 +202,7 @@ public sealed partial class RuntimeService
     void Begin(string id, Life life) => life.Ended = Task.Run(() => SuperviseAsync(id, life));
 
     Message ContextOf(Message request) => Table().TryGetValue(request.Subject, out var session)
-        ? new Message(ContextShown, session.Id) { Body = SessionContext.Of(session) }
+        ? new Message(ContextShown, session.Id) { Body = SessionContext.Of(session, policy.Reserve) }
         : Refusal(request, "it names no session of the runtime's");
 
     internal Life? LifeOf(string id) => living.GetValueOrDefault(id);
@@ -395,7 +395,8 @@ public sealed partial class RuntimeService
         };
         var (before, transition) = await LimitInputAsync(s, life, input).ConfigureAwait(false);
         var step = transition is null ? Machine.Nothing :
-            Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing is not null, life.Take, life.Current is not null);
+            Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null,
+                WindowBudget.For(before, life.Provider.Card, life.Given, policy), life.Current?.Closing is not null, life.Take, life.Current is not null);
         await ApplyAsync(before, life, step, input, item as Receipt, input is Input.Settled ? proof : null).ConfigureAwait(false);
     }
 

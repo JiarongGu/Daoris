@@ -8,11 +8,11 @@ public sealed record Pressure(long Fill, long Next, long Threshold, long? Live);
 
 public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int Retain, int Head)
 {
-    internal static WindowBudget? For(Card card, Given given, Policy policy)
+    internal static WindowBudget? For(Session session, Card? card, Given? given, Policy policy)
     {
-        if (RunPlan.Resolve(card, given.Cast, policy.Reserve) is not { } resolved) return null;
+        if (card is null || given is null || RunPlan.Resolve(session, card, given.Cast, policy.Reserve)?.Limit is not { } limit) return null;
         var settings = given.Compaction;
-        return new(resolved.Limit, card.Seeding, settings?.Threshold ?? policy.Threshold, settings?.Retain ?? policy.Retain, policy.Head);
+        return new(limit, card.Seeding, settings?.Threshold ?? policy.Threshold, settings?.Retain ?? policy.Retain, policy.Head);
     }
 
     Pressure? Measure(Session s, Window window)

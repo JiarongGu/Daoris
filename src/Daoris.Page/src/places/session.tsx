@@ -6,7 +6,7 @@ import { Box } from "../atoms/box.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Age, Time } from "../atoms/time.tsx";
 import { Evidence } from "../molecules/evidence.tsx";
-import { cast, Fold } from "../molecules/facts.tsx";
+import { cast, fill, Fold } from "../molecules/facts.tsx";
 import { Transcript } from "../organisms/transcript.tsx";
 import { controls } from "../core/press.ts";
 import { Control, Feedback } from "../molecules/press.tsx";
@@ -30,7 +30,7 @@ function Context({ session, store }: { session: string; store: Store }) {
     {expanded && (!result ? <Paragraph>{ui("loading")}</Paragraph> :
       result.refusal ? <Paragraph>{say(result.refusal.words)} {result.refusal.text}</Paragraph> :
       <Box region="context" className="stack" fill="page" padding="regular">
-        <Text tone="strong">{ui("fill")} · {result.fill}{result.limit && ` / ${result.limit}`}</Text>
+        <Text tone="strong">{ui("fill")} · {fill(result.fill, result.limit)}</Text>
         {[...result.entries, ...result.waiting].map(item =>
           <Paragraph key={item.n} lines>
             <Text tone="soft">{label(item.state)} #{item.n} · {say(item.words)} · {item.size}</Text>

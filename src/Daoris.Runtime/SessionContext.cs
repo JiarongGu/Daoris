@@ -5,7 +5,7 @@ namespace Daoris.Runtime;
 /// <summary>The session.window reply, including runs that have closed and changes to the window.</summary>
 static class SessionContext
 {
-    public static string Of(Session session)
+    public static string Of(Session session, int reserve)
     {
         var last = session.Runs.LastOrDefault(r => r.Summary is null);
         var window = session.Assemble(last?.Seeding ?? Seeding.Native);
@@ -13,7 +13,7 @@ static class SessionContext
         {
             Entries = window.Items.Select(Describe),
             window.Fill,
-            Limit = last?.Limit,
+            Limit = last is null ? null : session.ReportedWindow(last.Cast) - reserve ?? last.Limit,
             session.Live,
             session.ExitWait,
             Waiting = session.Waiting.Select(n => Describe(Window.Native(session.Entries[n - 1]))),

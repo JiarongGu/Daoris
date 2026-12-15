@@ -37,7 +37,6 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     public Given? Given { get; set; } = previous?.Given;
     public Given? Summary { get; set; }
     public (IDriver? Driver, Card? Card) Provider { get; set; }
-    public WindowBudget? Budget { get; set; }
 
     /// <summary>The session's run, while one is open or opening.</summary>
     public Running? Current { get; private set; }
@@ -130,7 +129,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         Direct.Release();
         Reading = null;
         paused = null;
-        (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);
+        (Agent, Given, Summary, Provider) = (null, null, null, default);
     }
 
     FromRun? retryingNotice;

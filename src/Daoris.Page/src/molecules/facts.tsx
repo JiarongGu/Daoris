@@ -11,6 +11,10 @@ export function cast(value?: Cast, missing?: Words) {
   return [missing && say(missing), value?.provider, value?.model, value?.effort, value?.account].filter(Boolean).join(" · ");
 }
 
+export function fill(tokens: number, limit?: number) {
+  return limit == null ? String(tokens) : `${tokens} / ${limit}`;
+}
+
 export function Facts({ items }: { items: [string, ReactNode][] }) {
   return <Box as="dl" className="facts">{items.map(([label, value], index) => value != null && value !== false &&
     <Box key={index}><Box as="dt">{label}</Box><Box as="dd">{value}</Box></Box>)}</Box>;

@@ -37,7 +37,7 @@ internal abstract record MovePlan
             for (; index < candidates.Length; index++)
             {
                 var (cast, why) = candidates[index];
-                if (describe(cast) is not { } card || RunPlan.Resolve(card, cast, reserve) is not { Limit: > 0 } resolved) continue;
+                if (describe(cast) is not { } card || RunPlan.Resolve(s, card, cast, reserve) is not { } resolved) continue;
                 var pinned = Window.Assemble(s.Entries, s.Delivered.Where(n => s.Entries[n - 1].Pinned), card.Seeding);
                 if (RunPlan.Excess(pinned, new(s.NextNumber, Entry.Continue, "continue"), resolved.Limit) is not null) continue;
                 return new Candidate(accounts => Check(resolved.Cast, card, why, index + 1, earlier, accounts));

@@ -47,7 +47,10 @@ public sealed partial class Codec
             case "mcpServer/startupStatus/updated" or "hook/started" or "hook/completed":
                 throw new Broken("unexpected MCP server or hook");
             case "thread/settings/updated":
-                Policy(p.GetProperty("threadSettings"), "sandboxPolicy");
+                p.Name("threadId");
+                var settings = p.GetProperty("threadSettings");
+                Policy(settings, "sandboxPolicy");
+                Observe(settings.Name("model"), settings.Optional("effort"));
                 break;
             case "turn/started" or "turn/completed":
                 p.Name("threadId");
@@ -83,8 +86,7 @@ public sealed partial class Codec
                         break;
                     case "thread/compacted": Compacted(); break;
                     case "model/rerouted":
-                        Current = Current with { Model = p.Name("toModel") };
-                        if (Current.Confirmed) Evidence();
+                        Observe(p.Name("toModel"), state.Effort);
                         break;
                     case "error":
                         if (!p.GetProperty("willRetry").GetBoolean() && Current.Failure == null)
@@ -112,7 +114,13 @@ public sealed partial class Codec
             throw new Broken("unexpected thread policy");
     }
 
-    void Evidence() => reports.Add(new Ran(Current.Number, "codex", null, Current.Model, state.Effort));
+    void Observe(string model, string? effort)
+    {
+        state = state with { Model = model, Effort = effort };
+        if (state.Turn is { Confirmed: true }) Evidence();
+    }
+
+    void Evidence() => reports.Add(new Ran(Current.Number, "codex", null, state.Model, state.Effort));
 
     void Compacted()
     {

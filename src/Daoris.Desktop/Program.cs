@@ -34,7 +34,7 @@ static class Program
     internal static HostRuntime CreateHost(Home home, IFiles files, IProcesses programs, TimeProvider clock)
     {
         var lease = TimeSpan.FromSeconds(30);
-        var codex = new CodexDriver([], clock, namedModelWindow: 32_768);
+        var codex = new CodexDriver([], clock);
         return new(home, files, programs, [codex], new(4, TimeSpan.FromSeconds(5)),
             new(lease, lease, lease), clock, TimeSpan.FromMilliseconds(100));
     }

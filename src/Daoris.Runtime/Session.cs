@@ -94,6 +94,10 @@ public sealed record Session(string Id)
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     public Report.Ran? Ran { get; init; }
     internal Report.Fill? Live { get; init; }
+    // Closing clears occupancy. Capacity still describes the same work cast on a reopen.
+    int? Capacity { get; init; }
+    internal int? ReportedWindow(Cast cast) =>
+        Capacity is not null && Runs.LastOrDefault(r => r.Summary is null)?.Cast == cast ? Capacity : null;
     public ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
@@ -140,7 +144,7 @@ public sealed record Session(string Id)
             Limits = s.Limits.Start(s.Entries[t.Input - 1].Kind == Entry.Reset),
         },
         ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran) },
-        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live },
+        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live, Capacity = f.Live.Window },
         ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Limited hit) => s with { Limits = s.Limits with { Reported = hit } },
@@ -208,6 +212,7 @@ public sealed record Session(string Id)
         return this with
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false, ExitWaitRun = null,
+            Capacity = opening.Summary is null ? ReportedWindow(opening.Cast) : Capacity,
             Limits = Limits.Open(opening),
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch

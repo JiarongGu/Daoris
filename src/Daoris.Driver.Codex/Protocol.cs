@@ -34,7 +34,7 @@ public sealed record Protocol(Launch Launch, string Tree)
         = ImmutableDictionary<(string, string), Report.Quota>.Empty;
 }
 
-internal sealed record TurnState(int Number, string ClientId, string Model)
+internal sealed record TurnState(int Number, string ClientId)
 {
     internal string? Id { get; init; }
     internal bool Accepted { get; init; }

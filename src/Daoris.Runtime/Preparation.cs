@@ -43,7 +43,6 @@ public sealed partial class RuntimeService
         }
         if (!await life.Direct.ReclaimAsync(life, p, (work, ct) => ResumeAsync(agent, id, work, ct)).ConfigureAwait(false)) return;
         life.Provider = Provider(given.Cast);
-        life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, given, policy) : null;
         life.Token.ThrowIfCancellationRequested();
         // The reply identifies a normal attempt. A helper takes only the new cast
         // and environment from it, so record the hashes after combining the settings.

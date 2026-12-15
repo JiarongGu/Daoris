@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Row } from "../gen/views.ts";
 import { instant, label, say, ui } from "../core/translate.ts";
-import { cast, Facts } from "./facts.tsx";
+import { cast, Facts, fill } from "./facts.tsx";
 
 // Keep requested and observed tiers distinct even when the provider reported
 // only one field. A missing effort never inherits the requested value.
@@ -22,7 +22,7 @@ export function Evidence({ row }: { row: Row }) {
   if (e.launches) facts.push([ui("launch"), e.launches.join("\n")]);
   if (o) facts.push([ui("views.run", { number: String(o.run) }), label(e.how)],
     [ui("agent"), cast(o.cast)], [ui("pinned"), o.pinned && (o.cast.account ?? ui("views.unreported"))],
-    [ui("fill"), `${e.fill?.live.tokens ?? o.fill} / ${e.fill?.live.window ?? o.limit}`]);
+    [ui("fill"), fill(e.fill?.live.tokens ?? o.fill, e.fill?.live.window ?? o.limit)]);
   if (e.exit) facts.push([ui("exit"), [label(e.cause), label(e.exitReason, e.exit.reason), e.exit.exit, ...e.exit.lastLines ?? []]
     .filter(value => value != null).join(" · ")]);
   if (e.turn || ran || e.trim?.cast) {

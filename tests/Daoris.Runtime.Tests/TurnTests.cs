@@ -163,7 +163,7 @@ public sealed class TurnTests
         sink.Thought("plan", 6);
         sink.Report(new Report.Usage(1, 12, 1));
         sink.Report(new Report.Usage(1, 20, 4));
-        sink.Fill(17, 99);
+        sink.Fill(17, 100_000);
         sink.Report(Report.TurnEnded.ProviderFailure(1, "busy"));
 
         var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
@@ -173,7 +173,7 @@ public sealed class TurnTests
         Assert.Equal(new Report.Usage(0, 20, 4), Rig.Body(read.Last(Rig.Written(Used, id)))["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
         Assert.Null(end["usage"]);
         var view = Rig.Body((await rig.Call(Context, id)).Reply!);
-        Assert.Equal(new Report.Fill(0, 17, 99), view["live"].Deserialize<Report.Fill>(JsonSerializerOptions.Web));
+        Assert.Equal(new Report.Fill(0, 17, 100_000), view["live"].Deserialize<Report.Fill>(JsonSerializerOptions.Web));
         var thought = view["entries"]!.AsArray().Last()!;
         Assert.Equal(("agent", "thought", 6), (thought["author"]!.GetValue<string>(), thought["source"]!.GetValue<string>(), thought["size"]!.GetValue<int>()));
 

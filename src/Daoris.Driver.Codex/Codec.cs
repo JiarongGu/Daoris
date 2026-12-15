@@ -56,7 +56,7 @@ public sealed partial class Codec
         {
             threadId = state.Thread, clientUserMessageId = clientId, input = new[] { new { type = "text", text } }
         }, $"turn:{number}");
-        return new(state with { Turn = new(number, clientId, state.Model!), AwaitingEndedTurnId = false }, [], [line]);
+        return new(state with { Turn = new(number, clientId), AwaitingEndedTurnId = false }, [], [line]);
     }
 
     public static Reading Say(Protocol state, Entry message) => new(state, [new SayNotTaken(message.N)], []);
@@ -119,6 +119,8 @@ public sealed partial class Codec
 
     void ReleaseTurn(bool missingId = false) => state = state with
     {
+        // A thread reply or idle settings update is evidence for one input.
+        Model = null, Effort = null,
         Turn = null, EndedTurns = Current.Id is { } id ? state.EndedTurns.Add(id) : state.EndedTurns,
         AwaitingEndedTurnId = missingId && Current.Id == null
     };

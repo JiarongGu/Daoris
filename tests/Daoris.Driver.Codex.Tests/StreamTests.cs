@@ -7,6 +7,29 @@ namespace Daoris.Driver.Codex.Tests;
 
 public sealed class StreamTests : Rows
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Settings_belong_to_the_current_or_next_turn_only(bool updated)
+    {
+        var user = new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() };
+        var first = Item(Begin().State, user);
+        string Settings(string model, string? effort) => Event("ThreadSettingsUpdatedNotification", new { threadId,
+            threadSettings = new { model, effort, modelProvider = "provider", cwd = "/work", approvalPolicy = Policy,
+                approvalsReviewer = "user", sandboxPolicy = new { type = "readOnly" },
+                collaborationMode = new { mode = "default", settings = new { model } } } });
+        if (updated)
+        {
+            first = Codec.Read(first.State, Settings("live", "low"));
+            Assert.Equal(new Ran(7, "codex", null, "live", "low"), Assert.Single(first.Reports));
+        }
+        var idle = End(first.State).State;
+        if (updated) idle = Codec.Read(idle, Settings("next", null)).State;
+        var second = Begin(idle, 8, "second");
+        var confirmed = Codec.Read(second.State, Event("ItemCompletedNotification", new { threadId, turnId = "second", item = user, completedAtMs = 2 }));
+        Assert.Equal(new Ran(8, "codex", null, updated ? "next" : null, null), Assert.Single(confirmed.Reports));
+    }
+
     [Fact]
     public void Only_a_matching_interrupt_rejection_can_end_an_active_run()
     {

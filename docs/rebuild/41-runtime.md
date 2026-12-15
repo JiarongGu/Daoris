@@ -240,13 +240,15 @@ outstanding offers in message order. A confirmation or miss without an offer bre
 `exitWait` flag for a slow close,
 estimated and live fill, each opening's cast and sent ranges, and compactions.
 
-`RunPlan.cs` selects the named model or the first on the card. A deployment without
-a catalogue can supply `NamedModelWindow` for explicit names. The provider then
-checks availability. An empty catalogue supplies no default. The hard limit is the selected window
-less `Policy.Reserve` (4,096 tokens). Native entries use reported counts where available and
+`RunPlan.cs` selects the named model or the first on the card. A driver can accept an
+explicit name for the provider to check at launch. An empty catalogue supplies no default.
+The latest work `Fill` for the same cast supplies capacity, including on reopen. Until that
+report, use the card's window if known. Without either, leave the limit absent and let the
+provider judge overflow. Both pressure and the hard limit use capacity less
+`Policy.Reserve` (4,096 tokens). Native entries use reported counts where available and
 otherwise round each piece up at one token per four UTF-8 bytes. Plain seeds count the whole
 rendering including labels and separators. Calls stay paired with their result or cut-off.
-For a warm or cold opening, the entire window must fit beside the next input.
+For a warm or cold opening with a known limit, the entire window must fit beside the next input.
 
 A cold open sends the whole window. `Ready.Seeded` confirms it. At work turn end `Ran` can
 extend coverage through the entries the run received. Coverage stops at a gap such as a late

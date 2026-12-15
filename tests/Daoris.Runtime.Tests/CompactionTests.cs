@@ -33,6 +33,19 @@ public sealed class CompactionTests
 
     static async Task<JsonNode> View(Rig rig, string id) => Rig.Body((await rig.Call(Context, id)).Reply!);
 
+    [Theory]
+    [InlineData(600, 550, TurnRan)]
+    [InlineData(300, 310, Closed)]
+    public async Task The_reported_window_replaces_the_catalogue_in_both_directions(int available, int used, string next)
+    {
+        var driver = Held();
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Fill(used, Budget.Reserve + available);
+        Assert.Equal(next, (await Queue(rig, id, driver, "more"))[^1].Message.Kind);
+        Assert.Equal(available, (await View(rig, id))["limit"]!.GetValue<int>());
+    }
+
     [Fact]
     public async Task A_summary_launch_keeps_its_own_home_even_if_work_spent_that_account()
     {

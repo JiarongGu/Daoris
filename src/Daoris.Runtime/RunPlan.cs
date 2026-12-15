@@ -18,8 +18,9 @@ public abstract record RunPlan
         : given.Harness == Harness.Restricted && !card.Restrictable
             ? $"it is restricted, and the driver of {provider} cannot switch its provider's own tools off" : null;
 
-    internal static string? Excess(Window window, Entry? next, int limit, Report.Fill? live = null)
+    internal static string? Excess(Window window, Entry? next, int? limit, Report.Fill? live = null)
     {
+        if (limit is null) return null;
         var (fill, input) = window.Cost(next, live);
         return fill > limit ? $"the window needs {fill} tokens, past the limit of {limit}"
             : fill > limit - input ? $"the window with its next input is past the limit of {limit} tokens" : null;
@@ -28,12 +29,16 @@ public abstract record RunPlan
     internal static Entry Prompt(int number) => new(number, Entry.Summarise,
         "Summarise this part of the session briefly for the next turn. Keep goals, decisions, evidence, references and unfinished work. Return only the summary.");
 
-    internal static (Cast Cast, int Limit)? Resolve(Card card, Cast cast, int reserve) =>
-        card.Resolve(cast.Model) is { } model ? (cast with { Model = model.Name }, model.Window - reserve) : null;
+    internal static (Cast Cast, int? Limit)? Resolve(Session session, Card card, Cast cast, int reserve)
+    {
+        if (card.Resolve(cast.Model) is not { } model) return null;
+        cast = cast with { Model = model.Name };
+        return (cast, (session.ReportedWindow(cast) ?? model.Window) - reserve);
+    }
 
     public static RunPlan Decide(Session session, Card card, Given given, int reserve, Do.Open? request = null)
     {
-        if (Resolve(card, given.Cast, reserve) is not { } resolved)
+        if (Resolve(session, card, given.Cast, reserve) is not { } resolved)
             return new Failure($"no window for model {given.Cast.Model} on {given.Cast.Provider}");
         var (cast, limit) = resolved;
         var summary = request?.Summary;
@@ -43,8 +48,8 @@ public abstract record RunPlan
         else
         {
             input = Prompt(session.NextNumber);
-            window = Window.Assemble(session.Entries, request!.Source.SelectMany(s => s.Numbers()), card.Seeding)
-                .Fitting(limit - Window.Native(input).Size, card.Seeding);
+            window = Window.Assemble(session.Entries, request!.Source.SelectMany(s => s.Numbers()), card.Seeding);
+            if (limit is { } known) window = window.Fitting(known - Window.Native(input).Size, card.Seeding);
         }
         if (Excess(window, input, limit) is { } why) return new Failure(why);
 

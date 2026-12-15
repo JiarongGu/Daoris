@@ -350,7 +350,7 @@ export interface RunOpened {
   cast: Cast;
   fill: number;
   how: Opening;
-  limit: number;
+  limit?: number;
   mark?: string;
   next?: number;
   pinned: boolean;

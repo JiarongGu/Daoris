@@ -93,6 +93,7 @@ public sealed partial class DesktopTests
             Assert.Equal(cast.Model, server.ThreadSettings.GetProperty("model").GetString());
             Assert.Equal(cast.Effort, server.ThreadSettings.GetProperty("config").GetProperty("model_reasoning_effort").GetString());
             var turn = rows.Single(r => r.Kind == "turn").Evidence;
+            Assert.Null(rows.Single(r => r.Kind == "run").Evidence.Opening!.Limit);
             Assert.Equal((cast, "actual", "medium"), (turn.Requested, turn.Ran?.Model, turn.Ran?.Effort));
             if (allowed) return;
             await Press(id, "send", new { text = "count" });
@@ -142,9 +143,9 @@ public sealed partial class DesktopTests
             {
                 quit.Cancel();
                 await running.WaitAsync(TimeSpan.FromSeconds(10));
-                server.Verify();
                 Assert.Equal(0, server.Processes.Alive);
             }
+            server.Verify();
         }
     }
 }

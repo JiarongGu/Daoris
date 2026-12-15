@@ -76,7 +76,8 @@ folder. Only Daoris doors wait for decisions. Native writes are still
 
    Check for the remembered word in the same conversation and wait for **Waiting
    for you**. Expand the new run to check whether Codex resumed its thread or
-   the runtime sent the conversation again after a refused resume.
+   the runtime sent the conversation again. A refused resume or compaction can
+   require a fresh thread. Record any compaction and the reported token counts.
 
 ## Reopen and finish
 

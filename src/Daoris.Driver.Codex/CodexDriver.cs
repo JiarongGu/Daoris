@@ -3,9 +3,9 @@ using Daoris.Runtime;
 
 namespace Daoris.Driver.Codex;
 
-public sealed class CodexDriver(ImmutableArray<Model> models, TimeProvider clock, int? namedModelWindow = null) : IDriver
+public sealed class CodexDriver(ImmutableArray<Model> models, TimeProvider clock) : IDriver
 {
-    readonly Card card = Launch.Describe(models) with { NamedModelWindow = namedModelWindow };
+    readonly Card card = Launch.Describe(models);
 
     public Card Describe() => card;
 

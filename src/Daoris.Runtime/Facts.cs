@@ -39,7 +39,7 @@ public abstract record SessionFact(string Session)
     /// <summary>The group to end even if the start's answer or the driver's Ready never arrives.</summary>
     public sealed record RunOpening(string Session, int Run, int Attempt, string Launch) : SessionFact(Session);
     public sealed record RunOpened(string Session, int Run, Cast Cast, string? Mark, Opening How, Seeding Seeding,
-        ImmutableArray<EntrySpan> Window, int Limit, long Fill) : SessionFact(Session)
+        ImmutableArray<EntrySpan> Window, int? Limit, long Fill) : SessionFact(Session)
     {
         public ImmutableArray<EntrySpan> Sent { get; init; } = Window;
         public bool Seeded { get; init; }

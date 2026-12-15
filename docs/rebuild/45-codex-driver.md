@@ -158,8 +158,10 @@ requests on `serverRequest/resolved`.
 
 Bind the turn id from `turn/start` to the runtime's turn number. `turn/started` proves only
 local acceptance. A `userMessage` item whose `clientId` matches our `clientUserMessageId`
-establishes `Ran`. Take the model from the thread reply and refine it on `model/rerouted`.
-Request effort once in the thread settings and report the thread's confirmed `reasoningEffort`.
+establishes `Ran`. The thread reply supplies `model` and `reasoningEffort` for the first
+turn. Take `model` and `effort` from `thread/settings/updated` for the active turn or,
+while idle, the next turn. A reroute changes the active model. Publish refinements only
+after confirmation. Clear both fields at turn end so a later silent turn reads unreported.
 A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec currently
 refuses an item before the reply, even after `turn/started`. The slice 5 capture checks
 whether `turn/started` and then an item can both arrive before the `turn/start` reply.
@@ -208,7 +210,8 @@ including a backwards total or a cached delta larger than the input delta. Overf
 the total, so defer charging and diagnosing the cumulative counters until turn end.
 Leave usage unknown on overflow. If the final snapshot is inconsistent, the next valid
 boundary restores the baseline. Never charge the gap to that next turn.
-Pair `last.totalTokens` with `modelContextWindow` for `Fill`.
+Pair `last.totalTokens` with `modelContextWindow` for `Fill`. This capacity drives
+[runtime planning](41-runtime.md#compaction) even without a model catalogue.
 
 Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`
 per window. A sparse update replaces only the windows it names in its bucket.
