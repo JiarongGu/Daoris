@@ -206,6 +206,8 @@ public sealed class LaunchTests
         await script.Closing.Task.WaitAsync(Patience.Token);
         var resumed = rig.Call(Resume, id);
         var message = rig.Call(Say, id, "after resume");
+        using var late = rig.Clock.CreateTimer(_ => script.Current.Report(new Report.RunEnded("late", 77)), null,
+            Policy.Ending, Timeout.InfiniteTimeSpan);
         try
         {
             await rig.Until(Rig.Written(Say, id));
@@ -224,17 +226,19 @@ public sealed class LaunchTests
         Assert.Equal(CarriedOut, (await resumed).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await message).Reply?.Message.Kind);
         Assert.Null(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]);
-        Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+        Assert.Null(Rig.Body(Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke))["exit"]);
     }
 
-    [Fact]
-    public async Task A_blocking_disposal_gets_its_grace_before_a_forced_group_end()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_blocking_disposal_gets_its_grace_before_a_forced_group_end(bool launched)
     {
         var release = new TaskCompletionSource();
         var script = WaitFixture.Held();
         script.Disposing = () => release.Task.Wait(Patience.Token);
         using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Rig.Open(Policy, launched ? driver : script);
         var id = await Start(rig);
         await rig.Ran(id, 1);
         script.Current.Report(new Report.RunEnded("death", 1));
@@ -245,8 +249,9 @@ public sealed class LaunchTests
             await rig.Advance(Rig.Ending);
             await rig.Until(Rig.Written(RunClosed, id));
             var record = rig.Record();
-            var name = record.Single(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject;
-            Assert.True(Proof(record, name) < record.Single(Rig.Written(RunClosed, id)).Seq);
+            var close = record.Single(Rig.Written(RunClosed, id)).Seq;
+            Assert.True(record.Single(Rig.Written(RunWaiting, id)).Seq < close);
+            if (launched) Assert.True(Proof(record, record.Single(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject) < close);
         }
         finally { release.TrySetResult(); }
     }

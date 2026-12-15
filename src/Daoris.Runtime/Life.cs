@@ -267,12 +267,15 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         {
             try
             {
-                using var grace = new CancellationTokenSource(policy.Ending, clock);
-                using var due = grace.Token.Register(() => Send(new SessionFact.RunWaiting(Opened.Session, Opened.Run)));
                 // Even entering DisposeAsync can block. Arm the bound before giving it a thread.
-                var dispose = Task.Run(EndAsync);
-                try { await dispose.WaitAsync(grace.Token).ConfigureAwait(false); }
-                catch (Exception) { }
+                var expired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                using var due = clock.CreateTimer(_ =>
+                {
+                    opening.Detach();
+                    Send(new SessionFact.RunWaiting(Opened.Session, Opened.Run));
+                    expired.TrySetResult();
+                }, null, policy.Ending, Timeout.InfiniteTimeSpan);
+                await Task.WhenAny(Task.Run(EndAsync), expired.Task).ConfigureAwait(false);
                 opening.Detach();
                 await Machine.SettleAsync().ConfigureAwait(false);
             }
@@ -282,6 +285,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         async Task EndAsync()
         {
             using (closed)
+            try
             {
                 try { await closed.CancelAsync().ConfigureAwait(false); }
                 finally
@@ -290,6 +294,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
                     if (opening.Run is { } run) await run.DisposeAsync().ConfigureAwait(false);
                 }
             }
+            catch (Exception) { } // Only the group end proves cleanup, even if disposal fails late.
         }
     }
 
