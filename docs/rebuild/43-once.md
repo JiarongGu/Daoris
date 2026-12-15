@@ -76,8 +76,9 @@ time in admission, behind a verb, in a summary or parked with work in hand.
   and sequence from the question entry. The new receipt renews under the new consumer.
   A queued direct input stays queued. A cut turn can continue the same question. A missing
   or refused take drops that input or continuation. An unclaimed hold expires interrupted.
-- `Replay.cs` also reclaims started keyed verbs. `Recovery.cs` answers a recorded stop,
-  including a matching policy stop, as done. A lost interrupt or resume without an outcome
+- `Replay.cs` also reclaims started keyed verbs. It matches the request sequence and key
+  when it folds a [recorded stop](47-run-settlement.md#4-answer-the-stop), including a
+  policy stop. It answers after settlement. A lost interrupt or resume without an outcome
   is refused. Unstarted verbs remain available.
 
 ## A limit across a crash

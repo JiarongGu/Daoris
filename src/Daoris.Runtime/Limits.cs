@@ -36,6 +36,8 @@ public static partial class Machine
 
     static Step LimitedHelper(Session s, SessionFact[] facts, Do[] then)
     {
+        // Like a top-level stop, On turns this into Stopping until the run settles.
+        if (s.OwnsRun) return new([.. facts, new SessionFact.Became(s.Id, Stopped, "limited")], [.. then]);
         var failure = Fail(s, null, "limited", before: facts);
         return failure with { Then = [.. then, .. failure.Then] };
     }

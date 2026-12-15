@@ -5,10 +5,10 @@ namespace Daoris.Runtime;
 
 public static partial class Machine
 {
-    internal static Message Recovered(Session s, Message verb) => s.State == Stopped && (verb.Kind == RuntimeService.Stop
-        || verb.Kind == RuntimeService.ChangeLimit && s.Limits.Changed && s.Limits.OnLimit is { } recorded
-            && RuntimeService.ReadSteps(verb) is { } requested && recorded.SequenceEqual(requested))
-        ? new(RuntimeService.CarriedOut, s.Id) : RuntimeService.Refusal(verb, "the runtime stopped before completing it");
+    internal static bool MatchesStop(Session s, SessionFact.Became stop, Message verb) =>
+        stop.State is Stopping or Stopped && verb.Subject == s.Id && verb.Key is not null && stop.StopKey == verb.Key
+        && (verb.Kind == RuntimeService.Stop || verb.Kind == RuntimeService.ChangeLimit && s.Limits.Changed
+            && s.Limits.OnLimit is { } recorded && RuntimeService.ReadSteps(verb) is { } requested && recorded.SequenceEqual(requested));
 
     /// <summary>A lost run has no driver to call and no consumer to release.</summary>
     internal static Step Recover(Session s, IReadOnlyDictionary<string, Session> sessions)

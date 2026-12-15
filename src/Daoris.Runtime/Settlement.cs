@@ -30,7 +30,15 @@ public static partial class Machine
         facts.AddRange(Cuts(s));
         var after = Session.Fold(s, close);
         if (after.State == Stopping)
-            return Write(after, [.. facts], Stopped, lost || proof.Shutdown ? [] : Release(after, held));
+        {
+            // A parent's end during disposal still needs the child's close.
+            // The accepted stop has also succeeded, even if the child cannot resume.
+            var stopped = new SessionFact.Became(s.Id, Stopped);
+            facts.Add(stopped);
+            if ((after.Why ?? proof.Request?.Failure) is { } failure)
+                return Fail(Session.Fold(after, stopped), held, failure, [.. facts]);
+            return new([.. facts], lost || proof.Shutdown ? [] : [.. Release(after, held)]);
+        }
         if (lost || proof.Shutdown) return new([.. facts], []);
         if (proof.Request!.Failure is { } why) return Fail(after, held, why, [.. facts]);
         if (HandBack(after) is { } result) return HandedBack(after, held, [.. facts], result);

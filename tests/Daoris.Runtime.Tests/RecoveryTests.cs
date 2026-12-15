@@ -13,12 +13,14 @@ public sealed class RecoveryTests
     [Fact]
     public void A_recovered_limit_request_needs_its_recorded_change_in_the_same_order()
     {
-        var request = new Message(ChangeLimit, "s") { Attrs = Attrs.None.With("onLimit", Value.List("account", "stop")) };
+        var request = new Message(ChangeLimit, "s") { Key = "change", Attrs = Attrs.None.With("onLimit", Value.List("account", "stop")) };
         var s = Session.Fold(null, new SessionFact.Requested("s", "builder", new(), "build", null, OnLimit: [LimitStep.Account, LimitStep.Stop]));
-        string Recovered(Session at) => Machine.Recovered(Session.Fold(at, new SessionFact.Became("s", SessionState.Stopped)), request).Kind;
-        Assert.Equal(Refused, Recovered(s));
-        Assert.Equal(Refused, Recovered(Session.Fold(s, new SessionFact.LimitChanged("s", [LimitStep.Stop, LimitStep.Account]))));
-        Assert.Equal(CarriedOut, Recovered(Session.Fold(s, new SessionFact.LimitChanged("s", [LimitStep.Account, LimitStep.Stop]))));
+        var stop = new SessionFact.Became("s", SessionState.Stopping, StopKey: request.Key);
+        Assert.False(Machine.MatchesStop(s, stop, request));
+        Assert.False(Machine.MatchesStop(Session.Fold(s, new SessionFact.LimitChanged("s", [LimitStep.Stop, LimitStep.Account])), stop, request));
+        var changed = Session.Fold(s, new SessionFact.LimitChanged("s", [LimitStep.Account, LimitStep.Stop]));
+        Assert.True(Machine.MatchesStop(changed, stop, request));
+        Assert.False(Machine.MatchesStop(changed, stop, request with { Key = "another" }));
     }
 
     [Theory]

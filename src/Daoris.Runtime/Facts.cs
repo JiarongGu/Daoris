@@ -87,9 +87,9 @@ public abstract record SessionFact(string Session)
         public int? Exit { get; init; }
         public ImmutableArray<string>? LastLines { get; init; }
     }
-    /// <summary>The session's state changed: the fact the window watches, and the one the fold reads the state from, with its reason where it carries one.
-    /// </summary>
-    public sealed record Became(string Session, SessionState State, string? Why = null) : SessionFact(Session);
+    /// <summary>A stop requested by a verb links to the request by Re and keeps its key in the body.
+    /// The envelope key belongs to the original request alone.</summary>
+    public sealed record Became(string Session, SessionState State, string? Why = null, string? StopKey = null) : SessionFact(Session);
     /// <summary>Live text, kept in the fold until the text completes or the turn ends.</summary>
     public sealed record Streamed(string Session, string Text) : SessionFact(Session);
 

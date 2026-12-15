@@ -105,9 +105,11 @@ verbs. Only a stopped session accepts resume, and it accepts only that verb.
 
 - **Interrupt** requires a running turn. A timely end can leave the work run warm. On expiry
   the runtime records the interruption and closes the run before answering the person.
-- **Stop** records `Stopping` while a run is held, interrupts a running turn and closes the run.
+- **Stop** commits the [request sequence and key](47-run-settlement.md#4-answer-the-stop)
+  with `Stopping` while a run is held, interrupts a running turn and closes the run.
   Settlement records `Stopped` after `run.closed`. Without a run the stop goes straight to
   `Stopped`. Its answer waits for the required facts including started children's outcomes.
+  Resending the key joins that wait or retrieves its answer, even after a later state change.
   The turn, close and queue read can each take `Policy.Ending` before forced cleanup. Group proof
   can take longer. An open hand-back bars stop and interrupt. Success bars stop too.
 - **Resume** is refused while a door remains open. Otherwise it prepares the next
@@ -138,7 +140,9 @@ with its own instructions and brief. [Note 44](44-limits.md#which-account-runs) 
 door or child remains. A person's stop or interrupt during a turn holds that return until a
 person's message arrives or a queued one starts a turn. Other unsuccessful ends can fail the
 helper. Stopping the child leaves it resumable. A parent's stop, completion or failure ends
-unfinished descendants. A recorded child close suffices to supply a missing return on replay.
+unfinished descendants. If a helper is already stopping, settlement also records the
+parent's failure reason and returns the close so both stops can answer. A recorded
+child close suffices to supply a missing return on replay.
 
 ## Failures
 

@@ -79,15 +79,27 @@ public sealed class HelperTests
         Assert.Equal("night", Rig.Body(rig.Record().Single(Rig.Written(RunOpened, helper)))["cast"]!["account"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task A_helper_stopping_at_its_limit_returns_failure_after_closing_the_run()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_helper_stopping_at_its_limit_returns_failure_after_closing_the_run(bool change)
     {
         var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "onLimit": ["stop"],""");
-        await using var rig = await Rig.Open(settings, null, parent, child);
+        await using var rig = await Rig.Open(change ? Settings : settings, null, parent, child);
         var (id, helper) = await StartHelper(rig);
         await rig.Ran(helper, 1);
         child.Current.End("limited");
-        var close = await WaitFixture.Decision(rig, helper, Closed);
+        Stored? answer = null;
+        if (change)
+        {
+            await WaitFixture.Decision(rig, helper, Waiting);
+            var stop = new Message(ChangeLimit, helper) { Key = "limit", Request = true, Deadline = rig.Clock.Now + Rig.Ending,
+                Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
+            answer = (await rig.Window.CallAsync(stop).WaitAsync(Patience.Token)).Reply;
+            Assert.Equal(CarriedOut, answer?.Message.Kind);
+        }
+        var close = (await rig.Until(Rig.Written(Closed, helper)))[^1];
+        if (change) Assert.True(close.Seq < answer!.Seq);
         Assert.True(rig.Record().Single(Rig.Written(RunClosed, helper)).Seq < close.Seq);
         await rig.Ran(id, 2);
         Assert.Equal($"Helper {helper}\nlimited", parent.Turns.Last().Input.Text);
@@ -562,6 +574,43 @@ public sealed class HelperTests
         Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
         await rig.Ran(id, 2);
         Assert.Equal($"Helper {helper}\nparent session {id} ended or stopped", parent.Turns.Last().Input.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stopping_a_helper_during_disposal_then_its_parent_answers_both_after_their_runs_close(bool restart)
+    {
+        var release = new TaskCompletionSource();
+        child.Disposing = () => release.Task.Wait(Patience.Token);
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, helper) = await StartHelper(rig);
+        await rig.Ran(helper, 1);
+        child.Current.Report(new Report.RunEnded("fell"));
+        await child.Closing.Task.WaitAsync(Patience.Token);
+        var stop = new Message(Stop, helper) { Request = true, Key = "child", Deadline = rig.Clock.Now + Rig.Ending };
+        var first = rig.Window.CallAsync(stop);
+        await rig.Until(Rig.Became(helper, SessionState.Stopping));
+        var replay = rig.Window.CallAsync(stop);
+        var parentStop = stop with { Subject = id, Key = "parent" };
+        var owner = rig.Window.CallAsync(parentStop);
+        Task<Rig>? reopening = null;
+        try
+        {
+            await rig.Until(Rig.Became(id, SessionState.Stopped));
+            Assert.False(replay.IsCompleted || owner.IsCompleted);
+            if (restart) reopening = rig.Restart();
+        }
+        finally { release.TrySetResult(); }
+        await using var again = reopening is null ? null : await reopening.WaitAsync(Patience.Token);
+        if (again is not null)
+            (first, replay, owner) = (again.Window.CallAsync(stop), again.Window.CallAsync(stop), again.Window.CallAsync(parentStop));
+        var answers = await Task.WhenAll(first, replay, owner).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(answers[0].Reply?.Seq, answers[1].Reply?.Seq);
+        Assert.All(answers, a => Assert.Equal(CarriedOut, a.Reply?.Message.Kind));
+        var facts = rig.Record();
+        Assert.True(facts.Single(Rig.Written(RunClosed, helper)).Seq < answers[0].Reply!.Seq);
+        Assert.True(facts.Single(Rig.Written(ActOutcome, id)).Seq < answers[2].Reply!.Seq);
     }
 
     [Fact]

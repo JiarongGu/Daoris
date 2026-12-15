@@ -113,10 +113,21 @@ turn spends one retry. An exit caused by withdrawal spends none.
 
 ## 4. Answer the stop
 
-Commit the stop with its verb and store the stable request key in the stop fact.
-Answer `CarriedOut` after settlement. A replay matches the original request sequence
-even if a later fact changed the session state. During closing it waits for the same
-settlement.
+The [commit](../../src/Daoris.Runtime/Commit.cs) that starts the verb records
+`Stopping` with the original request sequence in `re` and its stable key in
+`stopKey`. With no run, `Stopped` carries the link directly. A person's change
+of limit policy that stops the session uses the same rule. A stop initiated by
+the runtime carries neither field.
+
+Settlement puts `run.closed` before `Stopped`. A helper whose parent ended during
+disposal also records its failure and returns its close to the parent. A helper
+stopping at a limit carries the failure reason through settlement. Each stop
+answers `CarriedOut` once its run and any started children's outcomes are settled.
+
+Resending a key during close joins the kernel's original wait. [Replay](../../src/Daoris.Runtime/Replay.cs)
+matches the sequence and key while folding the stop, before a later fact can
+change the state or policy. It answers the resumed receipt after recovering runs
+and returning child outcomes. The kernel keeps the one answer for later resends.
 
 ## 5. Shutdown and restart checks
 

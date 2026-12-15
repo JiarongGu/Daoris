@@ -156,11 +156,17 @@ public sealed class VerbTests
             deaf.Current.End("limited");
             await rig.Until(Rig.Written(Waiting, id));
             verb = verb with { Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
-            rig.Store.Wrote = m => { if (Rig.Became(id, SessionState.Stopped)(m)) restart.TrySetResult(rig.Restart()); };
+            rig.Store.Wrote = m => { if (Rig.Became(id, SessionState.Stopping)(m)) restart.TrySetResult(rig.Restart()); };
         }
         var sent = await rig.Window.SendAdmittedAsync(verb);
         if (kind != ChangeLimit) await deaf.Interrupted.WaitAsync(Patience.Token);
         await using var again = kind == ChangeLimit ? await restart.Task.Unwrap().WaitAsync(Patience.Token) : await rig.Restart();
+        if (kind != Interrupt)
+        {
+            var start = Assert.Single(rig.Store.Commits, c => c.Decisions.Any(d => d.Seq == sent.Seq && d.Outcome == "started"));
+            var stop = start.Messages.Single(Rig.Became(id, SessionState.Stopping));
+            Assert.Equal((sent.Seq, verb.Key), (stop.Message.Re, Rig.Body(stop)["stopKey"]?.ToString()));
+        }
         Assert.Equal(expected, rig.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
         Assert.Equal(sent.Seq, (await again.Window.CallAsync(verb).WaitAsync(Patience.Token)).Seq);
     }

@@ -55,8 +55,7 @@ public static partial class Machine
         {
             var terminal = step.Written.OfType<SessionFact.Closed>().FirstOrDefault();
             step = new([.. step.Written.TakeWhile(f => f is not SessionFact.Closed)],
-                [.. step.Then.Where(a => a is Do.GiveBack or Do.Reply || a is Do.Answer && held is Verb.ChangeLimit && terminal is not null),
-                    new Do.Close(terminal?.Failed)]);
+                [.. step.Then.Where(a => a is Do.GiveBack or Do.Reply), new Do.Close(terminal?.Failed)]);
         }
         return input is Input.Offer or Input.Withdrawn ? step : FinishTake(s, take, step);
     }
@@ -248,7 +247,8 @@ public static partial class Machine
 
     static Step Fail(Session s, Verb? held, string why, SessionFact[]? before = null) => s.Ended ? Nothing : new(
         [.. before ?? [], new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
-        [.. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
+        s.State == Stopped && held is Verb.Stop or Verb.ChangeLimit ? [.. Release(s, held)]
+            : [.. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>
     static Step Write(Session s, SessionFact[] facts, SessionState next, Do[] then) =>

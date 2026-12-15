@@ -9,7 +9,7 @@ public sealed partial class RuntimeService
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true).ConfigureAwait(false);
         const string watch = "runtime.facts";
-        var verbs = new List<Stored>();
+        var verbs = new Dictionary<long, (Message Request, bool Stopped)>();
         string[] recoverable = [Stop, Interrupt, Resume, ChangeLimit];
         long boot = 0;
         var through = await handle.DeclareAndJoinAsync(watch, [Kinds.Opened, .. SessionFact.Watched, .. recoverable], fromStart: true).ConfigureAwait(false);
@@ -20,8 +20,20 @@ public sealed partial class RuntimeService
             {
                 if (read.Message.From is null) boot = read.Message.Seq;
             }
-            else if (!recoverable.Contains(m.Kind)) Fold(SessionFact.Read(m), read.Message.Seq);
-            else if (m.Request && m.Key is not null) verbs.Add(read.Message);
+            else if (recoverable.Contains(m.Kind))
+            {
+                if (m.Request && m.Key is not null) verbs.Add(read.Message.Seq, (m, false));
+            }
+            else
+            {
+                var fact = SessionFact.Read(m);
+                Fold(fact, read.Message.Seq);
+                // Match at the stop, while the policy that took effect is still in the fold.
+                // Only open keyed requests are visible to the replay watch.
+                if (fact is SessionFact.Became stop && m.Re is { } seq && verbs.TryGetValue(seq, out var verb)
+                    && Machine.MatchesStop(table[stop.Session], stop, verb.Request))
+                    verbs[seq] = (verb.Request, true);
+            }
         }
         await LeaveAsync(watch).ConfigureAwait(false);
         var parentsFirst = table.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
@@ -40,11 +52,12 @@ public sealed partial class RuntimeService
             foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
                 await WriteAsync(Machine.On(table[id], null, result)).ConfigureAwait(false);
         }
-        foreach (var (seq, _, _, verb) in verbs)
+        foreach (var (seq, (verb, stopped)) in verbs)
         {
             var resume = ResumeTake(verb.Subject, new(seq, Requests));
             if ((await handle.CallAsync(resume).ConfigureAwait(false)).Resumed is { } held)
-                await handle.Acknowledge(held.Receipt, Machine.Recovered(table[verb.Subject], verb)).ConfigureAwait(false);
+                await handle.Acknowledge(held.Receipt, stopped ? new Message(CarriedOut, verb.Subject)
+                    : Refusal(verb, "the runtime stopped before completing it")).ConfigureAwait(false);
         }
         foreach (var s in table.Values.OrderBy(s => s.QueuedAt).ThenBy(s => s.RequestedAt))
         {
