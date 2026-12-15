@@ -527,10 +527,10 @@ recorded destination with a new consumer. A person's `session.move` verb remains
   - **Failure.** A missing cast or driver, a seed that cannot fit even one entry, launch or turn
     failure, a timeout, an interruption, missing evidence, empty text or a summary that saves
     nothing leaves that stretch intact. Keep any earlier cheap trims. Close the summary run
-    and try work once with the resulting window unless the helper can now hand back or
-    the summary ended limited. At a limit close the summary in the same unit as the
-    limit decision. The next reset or message goes straight to work, still subject to
-    the hard limit. Any queued question keeps its receipt until its own work turn.
+    and try work once with the resulting window unless the helper can now hand back.
+    A limited summary closes in the same unit as its turn end. Skip further summaries on
+    the affected cast while that summary limit holds. Any queued question keeps its
+    receipt until its own work turn.
     The threshold is a trigger. Only exceeding
     the hard limit with the next input fails the session for size, with the limit in the reason.
     A stop or shutdown still closes the run and leaves the session for resume or recovery.

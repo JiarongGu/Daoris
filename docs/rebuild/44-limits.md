@@ -88,6 +88,7 @@ measured from the limited end. A move or replacement wait wakes a paused reader.
 Keep `account.limited` on the turn with the open run's provider and whether it is a summary.
 A missing account takes the run's cast account. A limited summary counts against the summary
 account and fails the summary. Reopen work immediately with the original entries and queued input.
+Skip further summaries on that cast until the summary limit clears or reaches its next probe or reset.
 Decide at the turn's `limited` end, after stop and hand-back have had precedence.
 A provider exiting just after the limit is an expected close. It spends no death retry. If a wake
 is ready while the limited run is still resident, close that run and wait for its exit before

@@ -577,8 +577,17 @@ public sealed class CompactionTests
             return;
         }
         Assert.Contains(failure, Rig.Body(read.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
-        if (failure == "limited") Assert.NotNull(rig.Service.Accounts[("recap", null)].Limit);
         Assert.Contains(driver.Starts.Last().Window, e => e.Text == "old");
         Assert.Equal(input, driver.Turns.Last().Input.Text);
+        if (failure == "limited")
+        {
+            var reset = Assert.IsType<AccountUsage.Reset>(rig.Service.Accounts[("recap", null)].Limit);
+            await Queue(rig, id, driver, "next");
+            Assert.Single(recap.Turns);
+            Assert.Equal("next", driver.Turns.Last().Input.Text);
+            rig.Clock.Now = reset.Next;
+            await Queue(rig, id, driver, "after reset");
+            Assert.Equal(2, recap.Turns.Count);
+        }
     }
 }

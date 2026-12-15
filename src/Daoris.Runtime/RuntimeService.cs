@@ -576,6 +576,9 @@ public sealed partial class RuntimeService
         var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
         var plan = Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
             : RunPlan.Decide(session, card!, given, policy.Reserve, folderOf(session.Place), opening);
+        if (plan is RunPlan.Seed { Opened: { Summary: not null, Cast: var cast } }
+            && Excluded(cast, clock.GetUtcNow()).Any(a => a.Account == cast.Account && a.Reset.Last.Summary))
+            plan = new RunPlan.Failure("the summary account is limited");
         if (plan is RunPlan.Failure failure)
         {
             await StepAsync(id, life, opening.Summary is { } pressure
