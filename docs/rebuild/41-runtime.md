@@ -113,8 +113,10 @@ Closing frees the place. The attempt can keep listening and seek admission again
 ### The person's verbs
 
 Send a broadcast request with the session as subject so replay can see it. The runtime answers
-`runtime.done@1` or `runtime.refused@1` with a reason. Unknown, done and failed sessions refuse
-verbs. Only a stopped session accepts resume, and it accepts only that verb.
+`runtime.done@1` or `runtime.refused@1` with a reason. For a known session, `Machine.Refusal`
+gives the state reason or null. Both `Asked` and the [session row](46-thin-window.md#presses)
+use that guard. The runtime checks again when it takes the verb. Unknown, done, failed and
+stopping sessions refuse verbs. Only a stopped session accepts resume, and it accepts only that verb.
 
 - **Interrupt** requires a running turn. A timely end can leave the work run warm. On expiry
   the runtime records the interruption and closes the run before answering the person.
@@ -127,7 +129,8 @@ verbs. Only a stopped session accepts resume, and it accepts only that verb.
   can take longer. An open hand-back bars stop and interrupt. Success bars stop too.
 - **Resume** is refused while a door remains open. Otherwise it prepares the next
   attempt and answers at opening. Refusal leaves the session stopped. Resume adds no input.
-- **Say** follows the input table.
+- **Send** uses `Verb.Say` (`session.say@1`). During a limit wait the message itself wakes the
+  session and supplies the next input. Only the runtime supplies a reset or continuation.
 - **Change limit policy** (`Verb.ChangeLimit`, `session.limit@1`) replaces
   [the order of steps](44-limits.md#what-to-do-at-a-limit).
 

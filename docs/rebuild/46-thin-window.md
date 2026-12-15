@@ -126,9 +126,12 @@ pending row and complete through the stream.
   Helpers record the same choice. On every opening, including recovery, the runtime gives
   the logical place and that folder to `folderOf`.
 - **Send, Interrupt, Stop and Resume** use [the runtime's verbs](41-runtime.md#the-persons-verbs).
-  Offer them from the machine's own guards. The runtime can still refuse with words. Show the
-  person's message as offered, taken or queued. During a [limit wait](44-limits.md#hold-and-wake-once)
-  a message wakes the session. The window never writes a continuation for the person.
+  At open or paint [the session header](../../src/Daoris.Views/SessionHeader.cs) builds `Acts`
+  from `send`, `interrupt`, `stop` and `resume` using `Machine.Refusal` on the latest fold.
+  A press can still get a refusal if the session has changed or preparation fails.
+  Send uses `session.say@1`. Show the person's message as offered, taken or queued.
+  During a [limit wait](44-limits.md#hold-and-wake-once) Send stays available and the
+  message wakes the session. The window never writes a continuation for the person.
 
 ### Permission answers
 
@@ -183,6 +186,8 @@ shell and type generation as those units enter the rebuild.
 2. Public fold, proving continuity from snapshot to live changes.
 3. Recorded folder and offered verbs. The [restart test](../../tests/Daoris.Runtime.Tests/HelperTests.cs)
    checks the working folders of both a parent and its helper across kernel restart.
+   The [row test](../../tests/Daoris.Views.Tests/SnapshotTests.cs) compares `Acts` with
+   `Machine.On` for each state, including a limit wait, an open door and hand-back.
    The request record requires the folder. Purge stores from earlier builds before use.
    Older builds over a purged store are unsupported.
 4. Host composition and shutdown, then the generated Views contract.

@@ -6,6 +6,9 @@ namespace Daoris.Views;
 /// <summary>Only catalogue words are translated. Authored text travels separately, including braces and line breaks.</summary>
 public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null)
 {
+    internal static readonly Words ExitWait = new("state.waiting-for-exit");
+    internal static Words Waiting(SessionFact.Waiting wait) => new(wait.Probe ? "views.probe" : "views.reset");
+
     internal static Words Number(string key, int number) =>
         new(key, new Dictionary<string, string> { ["number"] = number.ToString(System.Globalization.CultureInfo.InvariantCulture) });
 }

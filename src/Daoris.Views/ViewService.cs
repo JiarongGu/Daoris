@@ -46,7 +46,8 @@ public sealed class ViewService
             var after = table.Fold(fact, read.Message.Seq);
             void Update(string id)
             {
-                if (!histories.TryGetValue(id, out var history)) histories[id] = history = new();
+                if (!histories.TryGetValue(id, out var history))
+                    histories[id] = history = new((SessionFact.Requested)fact, read.Message.At);
                 history.Apply(table.Sessions.GetValueOrDefault(id), after.Sessions[id], fact, read, ending);
             }
             if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);

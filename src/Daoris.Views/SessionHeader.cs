@@ -1,0 +1,60 @@
+using Daoris.Runtime;
+
+namespace Daoris.Views;
+
+/// <summary>The session list needs the latest fold even when its conversation is closed.
+/// Keep the original request across attempts and the close across later outcomes.</summary>
+sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
+{
+    // The window names the presses. Only the machine judges the state of the session.
+    static readonly (string Name, Verb Verb)[] Presses =
+    [
+        ("send", new Verb.Say("")),
+        ("interrupt", new Verb.Interrupt()),
+        ("stop", new Verb.Stop()),
+        ("resume", new Verb.Resume()),
+    ];
+
+    (Session Session, long Version, DateTimeOffset At, Evidence Evidence) latest;
+    SessionFact.Closed? close;
+    Row? painted;
+
+    public void Observe(Session session, SessionFact fact, long version, DateTimeOffset at, Evidence evidence)
+    {
+        latest = (session, version, at, evidence);
+        if (fact is SessionFact.Closed closed) close = closed;
+        painted = null;
+    }
+
+    // A burst of fragments can change the session many times before the next paint.
+    // Read its preview and guards once for the version the person actually sees.
+    public Row Row => painted ??= Compose();
+
+    static IEnumerable<string> Offered(Session session)
+    {
+        foreach (var (name, verb) in Presses)
+            if (Machine.Refusal(session, verb) is null) yield return name;
+    }
+
+    Row Compose()
+    {
+        var (session, version, at, source) = latest;
+        var wait = session.Limits.Wait;
+        var evidence = source with
+        {
+            Request = start, Close = close, Why = session.Why, Waiting = wait,
+            Requested = session.Asked, AttemptNumber = session.Attempt,
+            Opening = session.Resident ? session.Runs[^1] : null,
+        };
+        return new($"session/{session.Id}", "session", version, new("views.session"), since, at, evidence)
+        {
+            Text = start.Brief,
+            Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
+            State = session.State.ToString(),
+            Detail = new($"views.state.{session.State}"),
+            Wait = session.ExitWait ? Words.ExitWait : wait is not null ? Words.Waiting(wait) : null,
+            Until = session.ExitWait ? null : wait?.Next,
+            Acts = [.. Offered(session)],
+        };
+    }
+}

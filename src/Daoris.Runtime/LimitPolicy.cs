@@ -19,7 +19,7 @@ public sealed partial class RuntimeService
                 return (s, new Input.LimitDecided(input, choice, steps));
             }
         }
-        if (input is Verb.ChangeLimit change && s is { Limits.Wait: not null, Listening: true })
+        if (input is Verb.ChangeLimit change && Machine.Refusal(s, change) is null)
         {
             var choice = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow()).ConfigureAwait(false);
             return (s, new Input.LimitDecided(change, choice, change.Steps));

@@ -11,6 +11,41 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void The_session_row_offers_exactly_the_verbs_the_machine_accepts_after_each_fact()
+    {
+        var views = new ViewService(_ => null);
+        views.Watch.CaughtUp(0);
+        var act = new ActId(1, 1, "return");
+        (string Name, Verb Verb)[] presses = [
+            ("send", new Verb.Say("wake")), ("interrupt", new Verb.Interrupt()), ("stop", new Verb.Stop()), ("resume", new Verb.Resume()),
+        ];
+        SessionFact[] facts = [
+            new Requested("s", "builder", new(), "work", "build", null),
+            .. Enum.GetValues<SessionState>().Select(state => new Became("s", state)),
+            new Became("s", SessionState.WaitingOnPerson), new Waiting("s", null, null, true, 1, default),
+            new Entered("s", new(1, Entry.Message, "wake")), new Became("s", SessionState.Starting),
+            new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0),
+            new TurnStarted("s", 1, 1, 1), new Became("s", SessionState.Working),
+            new ActIntended("s", act, ActClass.Door, Session.HandBack, "done", Catch.Decided), new Became("s", SessionState.Acting),
+            new ActEnded("s", act, ActEnd.Done, new(2, Entry.ActResult, "ok")), new TurnEnded("s", 1, 1, null, "yielded"),
+            new Requested("t", "builder", new(), "work", "build", null),
+            new ActIntended("t", act, ActClass.Door, "inspect", "read", Catch.Decided), new Became("t", SessionState.Stopped),
+            new ActEnded("t", act, ActEnd.Done, new(1, Entry.ActResult, "ok")),
+        ];
+        var table = new SessionTable();
+        foreach (var (index, fact) in facts.Index())
+        {
+            var seq = index + 1;
+            views.Watch.Row(new(new(seq, null, default, fact.ToMessage()), seq, 0, 0, null, false, default, false));
+            table = table.Fold(fact, seq);
+            var session = table.Sessions[fact.Session];
+            var row = views.Open(new("home")).Rows.Single(r => r.Id == $"session/{session.Id}");
+            var accepted = presses.Where(p => !Machine.On(session, p.Verb, p.Verb).Then.Any(a => a is Do.Refuse));
+            Assert.Equal(accepted.Select(p => p.Name).Order(), row.Acts.Order());
+        }
+    }
+
+    [Fact]
     public async Task The_page_keeps_conversation_evidence_after_a_trim_and_the_list_includes_other_sessions()
     {
         using var store = new SqliteStore(":memory:");

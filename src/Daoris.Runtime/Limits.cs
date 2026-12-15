@@ -21,8 +21,6 @@ public static partial class Machine
 
     static Step ChangeLimit(Session s, Verb.ChangeLimit change, MovePlan.Decision? choice)
     {
-        if (s.Limits.Wait is null) return Refused("it is not waiting at a limit");
-        if (!s.Listening) return Refused("its wait already accepted a wake");
         var step = choice?.Move is { } move ? Move(s, move, [], [new Do.Answer()])
             : Waits(change.Steps) ? new Step([choice?.Earlier ?? s.Limits.Reset.Waiting(s.Id)], [new Do.Answer()])
             : s.Parent is not null ? LimitStop(s, [])

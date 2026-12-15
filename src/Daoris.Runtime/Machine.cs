@@ -133,23 +133,38 @@ public static partial class Machine
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };
 
-    /// <summary>A verb can stay in hand across steps until the machine answers or refuses it.</summary>
-    static Step Asked(Session s, Verb verb, bool midTurn, bool attached, MovePlan.Decision? choice = null) => (s.State, verb) switch
+    /// <summary>The reason the session's current state bars a verb, or null if the machine can take it.
+    /// Taking a verb can still require work that fails, such as preparing a new attempt.</summary>
+    public static string? Refusal(Session s, Verb verb) => (s.State, verb) switch
     {
-        (Done, _) => Refused("it is done"),
-        (Failed, _) => Refused("it failed"),
-        (Stopped, Verb.Resume) when DoorOpen(s) => Refused("a door of its last attempt is still open"),
-        (Stopped, Verb.Resume) => new([], [Prepare(s)]),
-        (_, Verb.Resume) => Refused("it is not stopped"),
-        (Stopped or Stopping, _) => Refused("it is stopped"),
-        (_, Verb.ChangeLimit change) => ChangeLimit(s, change, choice),
-        (_, Verb.Say say) => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text), midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
-        (_, Verb.Stop) when s.Result is not null => Refused("it has already handed back"),
-        (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => Refused("it is handing back"),
-        (_, Verb.Interrupt) => s.Turning ? new([], [new Do.Interrupt(s.Turn)]) : Refused("no turn of it is running"),
-        (_, Verb.Stop) => Moved(s, Stopped),
-        _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
+        (Done, _) => "it is done",
+        (Failed, _) => "it failed",
+        (Stopped, Verb.Resume) => DoorOpen(s) ? "a door of its last attempt is still open" : null,
+        (_, Verb.Resume) => "it is not stopped",
+        (Stopped or Stopping, _) => "it is stopped",
+        (_, Verb.Stop) when s.Result is not null => "it has already handed back",
+        (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => "it is handing back",
+        (_, Verb.Interrupt) when !s.Turning => "no turn of it is running",
+        (_, Verb.ChangeLimit) when s.Limits.Wait is null => "it is not waiting at a limit",
+        (_, Verb.ChangeLimit) when !s.Listening => "its wait already accepted a wake",
+        _ => null,
     };
+
+    /// <summary>A verb can stay in hand across steps until the machine answers or refuses it.</summary>
+    static Step Asked(Session s, Verb verb, bool midTurn, bool attached, MovePlan.Decision? choice = null)
+    {
+        if (Refusal(s, verb) is { } why) return Refused(why);
+        return verb switch
+        {
+            Verb.Resume => new([], [Prepare(s)]),
+            Verb.ChangeLimit change => ChangeLimit(s, change, choice),
+            Verb.Say say => Then(s, verb, new SessionFact.Entered(s.Id, Next(s, Entry.Message, say.Text),
+                midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
+            Verb.Interrupt => new([], [new Do.Interrupt(s.Turn)]),
+            Verb.Stop => Moved(s, Stopped),
+            _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
+        };
+    }
 
     static bool InBackoff(Session s) => s.State == Starting && !s.Resident && s.Cuts > 0;
 

@@ -8,14 +8,15 @@ namespace Daoris.Views;
 
 /// <summary>One transcript in first appearance order. The runtime owns current state. These rows keep
 /// what the person can inspect later, including evidence that drops out of the model window.</summary>
-sealed class SessionRows
+sealed class SessionRows(F.Requested start, DateTimeOffset since)
 {
+    readonly SessionHeader header = new(start, since);
     readonly List<string> order = [];
     readonly Dictionary<string, Row> rows = [];
     readonly Dictionary<long, string> questions = [];
     string? stream;
 
-    public Row Header { get; private set; } = null!;
+    public Row Header => header.Row;
     public int Count => order.Count;
 
     public IEnumerable<Row> Tail(int count, Session session)
@@ -53,7 +54,7 @@ sealed class SessionRows
             var row = Item("run", $"{n}", Words.Number("views.run", n));
             return row with
             {
-                Wait = session.ExitWait ? ExitWait : null,
+                Wait = session.ExitWait ? Words.ExitWait : null,
                 Evidence = row.Evidence with { Run = n },
             };
         }
@@ -61,27 +62,7 @@ sealed class SessionRows
         Row Act(ActId act) => Item("act", $"{act.Run}/{act.Turn}/{act.Id}");
         Row Limit(string key) => Item("limit", $"{seq}", new($"views.limit.{key}"));
 
-        if (before is null)
-        {
-            var start = (F.Requested)fact;
-            Header = New(id, "session") with { Text = start.Brief, Evidence = evidence with { Request = start } };
-        }
-        var wait = session.Limits.Wait;
-        Header = Header with
-        {
-            Version = read.Pos, At = at, Detail = new($"views.state.{session.State}"),
-            Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
-            State = session.State.ToString(),
-            Wait = session.ExitWait ? ExitWait : wait is not null ? Waiting(wait) : null,
-            Until = session.ExitWait ? null : wait?.Next,
-            Evidence = Header.Evidence with
-            {
-                Seq = seq, Re = message.Re, Why = session.Why, Waiting = wait,
-                Requested = session.Asked, AttemptNumber = session.Attempt,
-                Opening = session.Resident ? session.Runs[^1] : null,
-                Close = fact as F.Closed ?? Header.Evidence.Close,
-            },
-        };
+        header.Observe(session, fact, read.Pos, at, evidence);
 
         void EntryRow(Entry entry, Evidence? source = null)
         {
@@ -197,7 +178,7 @@ sealed class SessionRows
                 Put(Limit("hit") with { Until = hit.Resets, Evidence = evidence with { Hit = hit } });
                 break;
             case F.Waiting waiting:
-                Put(Limit("waiting") with { Wait = Waiting(waiting), Until = waiting.Next, Evidence = evidence with { Waiting = waiting } });
+                Put(Limit("waiting") with { Wait = Words.Waiting(waiting), Until = waiting.Next, Evidence = evidence with { Waiting = waiting } });
                 break;
             case F.Moved move:
                 Put(Limit("move") with { Evidence = evidence with { Move = move } });
@@ -240,7 +221,5 @@ sealed class SessionRows
         }
     }
 
-    static readonly Words ExitWait = new("state.waiting-for-exit");
     static Words? Unreported(Report.Ran? ran) => ran is { Model: not null, Effort: not null } ? null : new("views.unreported");
-    static Words Waiting(F.Waiting wait) => new(wait.Probe ? "views.probe" : "views.reset");
 }
