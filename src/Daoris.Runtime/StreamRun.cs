@@ -48,19 +48,26 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         {
             throw new TimeoutException(TimedOut);
         }
-        // A late successful reply still owns streams. The life already owns the group.
-        var launching = Task.Run(async () =>
+        // The caller can leave at its bound. The starter still releases any late streams.
+        var started = new TaskCompletionSource<CallResult<ProgramStarted>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancel = token.Register(() => started.TrySetCanceled(token));
+        _ = Task.Run(async () =>
         {
-            token.ThrowIfCancellationRequested();
-            if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
-            return await machine.StartAsync(plan.Program, plan.Arguments, plan.Folder, plan.Environment, token).ConfigureAwait(false);
+            CallResult<ProgramStarted> result;
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
+                result = await machine.StartAsync(plan.Program, plan.Arguments, plan.Folder, plan.Environment, token).ConfigureAwait(false);
+            }
+            catch (Exception e) { started.TrySetException(e); return; }
+            if (token.IsCancellationRequested) started.TrySetCanceled(token);
+            if (!started.TrySetResult(result) && result.Value is { } late) await End(late).ConfigureAwait(false);
         });
         ProgramStarted program;
-        try { program = Value(await launching.WaitAsync(token).ConfigureAwait(false)); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        try { program = Value(await started.Task.ConfigureAwait(false)); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
         {
-            _ = ReleaseLate();
-            if (ct.IsCancellationRequested) throw;
             throw new TimeoutException(TimedOut);
         }
         StreamRun run;
@@ -78,12 +85,6 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
             throw;
         }
         return await run.Open(ct, deadline.Token).ConfigureAwait(false);
-
-        async Task ReleaseLate()
-        {
-            await ((Task)launching).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            if (launching.IsCompletedSuccessfully && launching.Result.Value is { } late) await End(late).ConfigureAwait(false);
-        }
 
         async Task End(ProgramStarted program)
         {
