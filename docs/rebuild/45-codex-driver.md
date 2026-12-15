@@ -113,10 +113,11 @@ Return `SayNotTaken` for `Say` until mid-turn delivery is built.
 
 Seed in plain text with the first input [as Claude does](42-claude-driver.md#the-window-and-its-mark),
 with `Ready.Seeded = false`. The mark pairs the thread id with a fingerprint of the offered
-doors and launch settings. A change opens cold because resume has no tools field. Otherwise
-send `thread/resume` with `threadId` and the matching settings. A resume error, including a
-missing rollout, or end of stream during resume means end what was launched and then throw
-`MarkRefusedException`.
+doors and launch settings. Refuse a changed fingerprint with `MarkRefusedException` because
+resume has no tools field. Otherwise send `thread/resume` with `threadId` and the matching
+settings. A resume error (including a missing rollout) or end of stream during resume also
+refuses the mark under [note 41's exit and reopening rules](41-runtime.md#context).
+The driver never falls back to cold itself. It has only the suffix, so the runtime reseeds.
 
 CLI 0.177.4 caps the automatic compaction threshold at 90% of the window and cannot disable
 it. A completed `contextCompaction` gives `ProviderCompacted`, retiring the mark. Accept the
