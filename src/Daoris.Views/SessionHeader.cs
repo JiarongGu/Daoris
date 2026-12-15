@@ -1,3 +1,4 @@
+using Daoris.Configuration;
 using Daoris.Runtime;
 
 namespace Daoris.Views;
@@ -17,12 +18,18 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
 
     (Session Session, long Version, DateTimeOffset At, Evidence Evidence) latest;
     SessionFact.Closed? close;
+    Cast? resolved;
+    AttemptHashes? hashes;
     Row? painted;
+
+    public void Prepared(AttemptHashes? settings, Cast? cast) => (hashes, resolved) = (settings, cast);
 
     public void Observe(Session session, SessionFact fact, long version, DateTimeOffset at, Evidence evidence)
     {
         latest = (session, version, at, evidence);
         if (fact is SessionFact.Closed closed) close = closed;
+        if (fact is SessionFact.RunOpened { Summary: null } run) resolved = run.Cast;
+        if (fact is SessionFact.Moved move) resolved = move.To;
         painted = null;
     }
 
@@ -44,6 +51,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
         {
             Request = start, Close = close, Why = session.Why, Waiting = wait,
             Requested = session.Asked, AttemptNumber = session.Attempt,
+            Resolved = resolved, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash,
             Opening = session.Resident ? session.Runs[^1] : null,
         };
         return new($"session/{session.Id}", "session", version, new("views.session"), since, at, evidence)
@@ -51,6 +59,12 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
             Text = start.Brief,
             Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
             State = session.State.ToString(),
+            Section = session.State switch
+            {
+                SessionState.WaitingOnPerson when wait is null => SessionSection.NeedsYou,
+                SessionState.Done or SessionState.Failed or SessionState.Stopped => SessionSection.Earlier,
+                _ => SessionSection.Active,
+            },
             Detail = new($"views.state.{session.State}"),
             Wait = session.ExitWait ? Words.ExitWait : wait is not null ? Words.Waiting(wait) : null,
             Until = session.ExitWait ? null : wait?.Next,

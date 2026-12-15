@@ -40,6 +40,14 @@ public sealed class ContractTests
     }
 
     [Fact]
+    public void The_window_envelopes_reach_both_live_cards_and_model_entries()
+    {
+        var contract = TypeGenerator.Generate();
+        Assert.Contains("asks: Permission[]", contract);
+        Assert.Contains("entries: ContextEntry[]", contract);
+    }
+
+    [Fact]
     public void A_retryable_press_carries_its_key_and_version_and_a_refusal_keeps_authored_text()
     {
         var request = new PressRequest("r", 12, "send", JsonSerializer.SerializeToElement(new { text = "稿" }), "operation");

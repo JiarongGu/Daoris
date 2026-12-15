@@ -3,6 +3,8 @@ using Daoris.Runtime;
 
 namespace Daoris.Views;
 
+public enum SessionSection { NeedsYou, Active, Earlier }
+
 /// <summary>Only catalogue words are translated. Authored text travels separately, including braces and line breaks.</summary>
 public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null)
 {
@@ -19,6 +21,7 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public string? Text { get; init; }
     public string? Folder => Evidence.Request?.Folder;
     public string? Latest { get; init; }
+    public SessionSection? Section { get; init; }
     public string? State { get; init; }
     public Words? Detail { get; init; }
     public Words? Wait { get; init; }
@@ -44,6 +47,7 @@ public sealed record Evidence(long Seq, long? Re = null)
     public SessionFact.RunClosed? Exit { get; init; }
     public SessionFact.TurnStarted? Turn { get; init; }
     public Cast? Requested { get; init; }
+    public Cast? Resolved { get; init; }
     public Report.Ran? Ran { get; init; }
     public Report.Usage? Usage { get; init; }
     public SessionFact.TurnEnded? End { get; init; }

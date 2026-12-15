@@ -87,6 +87,7 @@ public sealed class SnapshotTests
         Row Only(string kind) => Assert.Single(rows, r => r.Kind == kind);
         Assert.Equal(["sessions", "place/session/a"], Only("shell").Children);
         Assert.Equal(["session/b", "session/a"], Only("list").Children);
+        Assert.Equal("active", JsonSerializer.SerializeToElement(rows.Single(r => r.Id == "session/a"), Messages.Json).GetProperty("section").GetString());
         Assert.Equal("保留 {brief}", rows.Single(r => r.Id == "session/a").Text);
         Assert.Equal("views.state.Working", rows.Single(r => r.Id == "session/a").Detail?.Key);
         Assert.Equal(["first", "retry"], Only("run").Evidence.Launches);

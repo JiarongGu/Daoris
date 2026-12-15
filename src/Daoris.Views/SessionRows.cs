@@ -15,6 +15,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
     readonly Dictionary<string, Row> rows = [];
     readonly Dictionary<long, string> questions = [];
     string? stream;
+    sealed record Prepared(string ProfileHash, string GivenHash, Cast Cast);
 
     public Row Header => header.Row;
     public int Count => order.Count;
@@ -85,12 +86,13 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 Put(helper with { State = "started", Evidence = helper.Evidence with { Child = start.Session, Entry = session.Entries[^1] } });
                 break;
             case F.Opened opened:
-                var hashes = opened.HelperHashes;
-                if (hashes is null && message.Re is { } request && ending(request)?.Reply?.Message is { Kind: ConfigurationService.Prepared } reply)
-                    hashes = JsonSerializer.Deserialize<AttemptHashes>(reply.Body, JsonSerializerOptions.Web);
+                var prepared = message.Re is { } request && ending(request)?.Reply?.Message is { Kind: ConfigurationService.Prepared } reply
+                    ? JsonSerializer.Deserialize<Prepared>(reply.Body, Messages.Json) : null;
+                var hashes = opened.HelperHashes ?? (prepared is null ? null : new AttemptHashes(prepared.ProfileHash, prepared.GivenHash));
+                header.Prepared(hashes, prepared?.Cast);
                 Put(Item("attempt", $"{opened.Attempt}", Words.Number("views.attempt", opened.Attempt)) with
                 {
-                    Evidence = evidence with { Attempt = opened, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash },
+                    Evidence = evidence with { Attempt = opened, Resolved = prepared?.Cast, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash },
                 });
                 break;
             case F.RunOpening launch:

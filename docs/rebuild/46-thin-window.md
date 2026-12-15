@@ -78,7 +78,10 @@ The record is the only session database.
 [`ViewService.Watch`](../../src/Daoris.Views/ViewService.cs) goes to the sole reader.
 Each service is single-use. After a reader fault or stop, give the next reader a fresh service.
 `Ready` gives the caught-up position. Before then an open would show a partial list and is refused.
-Each session has one list row and a transcript in order of first appearance. Completed text
+Each session has one list row and a transcript in order of first appearance. The list row
+keeps the resolved cast and attempt hashes even after parking and outside the tail. A work
+run updates the cast, a summary run leaves it alone. Waiting for the person needs attention,
+a limit wait stays active, and done, failed and stopped sessions go under Earlier. Completed text
 takes the first fragment's place and time even if a message arrived in between. The list
 previews the latest entry, skipping shortened copies a trim adds to the model window. It shows
 an opening while the run is resident. Parking clears it there and leaves the opening and
@@ -146,12 +149,14 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 
 [`Daoris.Views.Generator`](../../src/Daoris.Views.Generator/TypeGenerator.cs) writes
 [`gen/views.ts`](../../src/Daoris.Page/src/gen/views.ts) directly from the
-[Views messages](../../src/Daoris.Views/Messages.cs). It follows `OpenRequest`, `SnapshotMsg`,
-`ChangeMsg`, `PressRequest` and `PressReply` through every row, removal, refusal and nested
+[Views messages](../../src/Daoris.Views/Messages.cs). It follows the open and context requests
+and replies, `WindowChange`, `PressRequest` and `PressReply` through every row, removal, refusal and nested
 observation. It uses `Messages.Json` for field names, omissions and enum spellings. A null
 property is omitted. Nullable list elements and dictionary values keep `| null` at their
 own depth, so changing an element's nullability changes the generated contract. Use the
-same options at the IPC boundary. A refusal carries catalogue words and any authored text
+same options at the IPC boundary. `OpenReply` includes the current window status. Status
+replaces the live cards as a set, with a revision independent of the watch cursor. Each
+change identifies its stream so a late delivery cannot join the next replay. A refusal carries catalogue words and any authored text
 separately. Only the verb-specific payload is opaque.
 
 Run `dotnet run --project src/Daoris.Views.Generator -- --write` after changing a record.

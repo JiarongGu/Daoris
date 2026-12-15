@@ -5,16 +5,27 @@ export interface OpenRequest {
   tail?: number;
 }
 
-export interface SnapshotMsg {
-  place: string;
-  rows: Row[];
-  seq: number;
+export interface OpenReply {
+  refusal?: Refusal;
+  snapshot?: SnapshotMsg;
+  status: WindowStatus;
 }
 
-export interface ChangeMsg {
-  remove: Gone[];
-  seq: number;
-  upsert: Row[];
+export interface WindowChange {
+  change: ChangeMsg;
+  stream: number;
+}
+
+export interface ContextRequest {
+  session: string;
+}
+
+export interface ContextReply {
+  entries: ContextEntry[];
+  fill: number;
+  limit?: number;
+  refusal?: Refusal;
+  waiting: ContextEntry[];
 }
 
 export interface PressRequest {
@@ -30,6 +41,39 @@ export interface PressReply {
   row?: Row;
 }
 
+export interface Refusal {
+  text?: string;
+  words: Words;
+}
+
+export interface SnapshotMsg {
+  place: string;
+  rows: Row[];
+  seq: number;
+}
+
+export interface WindowStatus {
+  asks: Permission[];
+  ready: boolean;
+  restart?: string;
+  revision: number;
+  stream: number;
+}
+
+export interface ChangeMsg {
+  remove: Gone[];
+  seq: number;
+  upsert: Row[];
+}
+
+export interface ContextEntry {
+  n: number;
+  reference?: number;
+  size: number;
+  source: string;
+  text: string;
+}
+
 export interface Row {
   acts: string[];
   at: string;
@@ -40,6 +84,7 @@ export interface Row {
   id: string;
   kind: string;
   latest?: string;
+  section?: SessionSection;
   since: string;
   state?: string;
   text?: string;
@@ -49,19 +94,24 @@ export interface Row {
   words: Words;
 }
 
-export interface Gone {
-  id: string;
-  version: number;
-}
-
-export interface Refusal {
-  text?: string;
-  words: Words;
-}
-
 export interface Words {
   args?: Record<string, string>;
   key: string;
+}
+
+export interface Permission {
+  deadline?: string;
+  doors: string[];
+  kind: string;
+  scopes: string[];
+  seq: number;
+  subject: string;
+  version: number;
+}
+
+export interface Gone {
+  id: string;
+  version: number;
 }
 
 export interface Evidence {
@@ -92,6 +142,7 @@ export interface Evidence {
   reading?: AccountUsed;
   request?: Requested;
   requested?: Cast;
+  resolved?: Cast;
   run?: number;
   sent?: QuestionSent;
   seq: number;
@@ -102,6 +153,8 @@ export interface Evidence {
   why?: string;
   work?: WorkItem;
 }
+
+export type SessionSection = "needsYou" | "active" | "earlier";
 
 export interface Answered {
   end: string;

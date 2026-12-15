@@ -10,7 +10,14 @@ namespace Daoris.Views.Generator;
 /// observations carried as evidence. Only the message roots need naming here.</summary>
 static class TypeGenerator
 {
-    static readonly Type[] Roots = [typeof(OpenRequest), typeof(SnapshotMsg), typeof(ChangeMsg), typeof(PressRequest), typeof(PressReply)];
+    // Follow the replies and events through their envelopes. Snapshot and change
+    // are nested, so a new event cannot silently reuse a different wire shape.
+    static readonly Type[] Roots =
+    [
+        typeof(OpenRequest), typeof(OpenReply), typeof(WindowChange),
+        typeof(ContextRequest), typeof(ContextReply),
+        typeof(PressRequest), typeof(PressReply),
+    ];
 
     static string PageFile()
     {

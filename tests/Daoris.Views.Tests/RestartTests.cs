@@ -91,6 +91,10 @@ public sealed class RestartTests
         Assert.Single(rows, r => r.Evidence.Exit?.Cause == RunCause.Lost);
         Assert.Single(rows, r => r.Evidence.Entry?.Kind == Entry.Continue);
         Assert.Equal("continued", Assert.Single(rows, r => r.Kind == "session").Latest);
+        // Home and a short tail still identify the agent after the run parks.
+        var header = JsonSerializer.SerializeToElement(client.Rows[place.Place], Messages.Json);
+        Assert.Equal("needsYou", header.GetProperty("section").GetString());
+        Assert.Equal(Rig.Provider, header.GetProperty("evidence").GetProperty("resolved").GetProperty("provider").GetString());
 
         static string Image(IEnumerable<Row> rows) => JsonSerializer.Serialize(rows.OrderBy(r => r.Id));
         Assert.Equal(Image(views.Open(place).Rows), Image(rows));
