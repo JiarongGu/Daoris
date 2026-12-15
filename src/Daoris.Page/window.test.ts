@@ -22,6 +22,31 @@ const list = row("sessions", "list", { children: [id] });
 const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
   { seq: 8, version: 9, kind: "pick", subject: "7", doors: ["basket"], scopes: ["garden"], deadline: at },
 ] };
+const context = async () => ({ entries: [], waiting: [], fill: 0 });
+
+test("restart freezes the last complete place and drops late replies before accepting the new stream", async () => {
+  const pending = Promise.withResolvers<void>();
+  let opens = 0;
+  const next = { ...status, revision: 3, stream: 2, asks: [] };
+  const store = new Store(async request => {
+    const n = ++opens;
+    if (n === 2) await pending.promise;
+    return { status: n < 3 ? status : next, snapshot: { place: request.place, seq: 1, rows: [session] } };
+  }, f => f(), context);
+  await store.open({ place: "home" });
+  const old = store.open({ place: id });
+  store.status({ ...status, revision: 2, ready: false, asks: [], restart: "7 · lost" });
+  pending.resolve();
+  await old;
+  assert.equal(store.read().place, "home");
+  store.status(next);
+  const change = { seq: 2, remove: [], upsert: [{ ...session, version: 3, latest: "new" }] };
+  store.receive({ stream: 2, change });
+  await Promise.resolve();
+  store.receive({ stream: 1, change: { seq: 3, upsert: [], remove: [{ id, version: 4 }] } });
+  assert.equal(store.read().place, id);
+  assert.equal(store.read().rows.get(id)?.latest, "new");
+});
 
 async function render(store: Store, language: string) {
   const { Window } = await vite.ssrLoadModule("/src/places/window.tsx");
@@ -32,7 +57,7 @@ async function render(store: Store, language: string) {
 
 test("the browser frame callback receives no store as its window", async () => {
   const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [] } }),
-    function (this: unknown, frame) { assert.equal(this, undefined); frame(); });
+    function (this: unknown, frame) { assert.equal(this, undefined); frame(); }, context);
   await store.open({ place: "home" });
   assert.equal(store.read().refusal, undefined);
 });
@@ -40,7 +65,7 @@ test("the browser frame callback receives no store as its window", async () => {
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
   test(lang + " Home shows live permissions, then the latest recorded choices and a grouped session", async () => {
-    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("sessions", "list")] } }), f => f());
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("sessions", "list")] } }), f => f(), context);
     await store.open({ place: "home" });
     const empty = await render(store, lang);
     assert.match(empty, zh ? /主页.*basket.*暂无会话/s : /Home.*basket.*No sessions/s);
@@ -66,7 +91,7 @@ for (const lang of ["en", "zh-Hans"]) {
       const rows = [list, { ...session, wait: { key: "state.waiting-for-exit" } }, ...tail.toReversed(),
         row(page, "page", { children: tail.map(r => r.id) })];
       return { status, snapshot: { place: id, seq: calls.length === 1 ? 1 : 8, rows } };
-    }, f => paints.push(f));
+    }, f => paints.push(f), context);
     await store.open({ place: id, tail: 2 });
     const flush = () => paints.splice(0).forEach(f => f());
     flush();

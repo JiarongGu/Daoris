@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ContextReply, Row } from "../gen/views.ts";
 import { unavailable, type Store } from "../core/store.ts";
 import { say, ui } from "../core/translate.ts";
@@ -13,15 +13,17 @@ import { Transcript } from "../organisms/transcript.tsx";
 function Context({ session, store }: { session: string; store: Store }) {
   const [result, setResult] = useState<ContextReply>();
   const [expanded, setExpanded] = useState(false);
-  function toggle() {
-    setExpanded(!expanded);
-    if (!expanded) {
-      setResult(undefined);
-      store.context(session).then(setResult, () => setResult({ entries: [], waiting: [], fill: 0, refusal: unavailable }));
-    }
-  }
+  useEffect(() => {
+    if (!expanded) return;
+    let current = true;
+    setResult(undefined);
+    store.context(session).then(reply => { if (current) setResult(reply); }, () => {
+      if (current) setResult({ entries: [], waiting: [], fill: 0, refusal: unavailable });
+    });
+    return () => { current = false; };
+  }, [expanded, session, store]);
   return <>
-    <Button onClick={toggle} aria-expanded={expanded}>{ui("context")}</Button>
+    <Button onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{ui("context")}</Button>
     {expanded && (!result ? <Paragraph>{ui("loading")}</Paragraph> :
       result.refusal ? <Paragraph>{say(result.refusal.words)} {result.refusal.text}</Paragraph> :
       <Box className="context">
@@ -48,7 +50,7 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
         </Box>
         <Fold summary={ui("evidence")}>
           <Evidence row={session} />
-          {e.request && <Context session={e.request.session} store={store} />}
+          {e.request && <Context key={store.read().status?.stream} session={e.request.session} store={store} />}
         </Fold>
       </Box>
     </Box>

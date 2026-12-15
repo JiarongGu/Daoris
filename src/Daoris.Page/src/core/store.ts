@@ -52,7 +52,7 @@ export class Store {
     const prior = this.screen.status;
     if (prior && next.revision <= prior.revision) return;
     this.show({ status: next });
-    if (!prior || next.stream !== prior.stream || !prior.ready && next.ready) {
+    if (!prior || next.stream !== prior.stream || prior.ready !== next.ready) {
       this.generation++;
       this.early = [];
       this.opening = false;
@@ -92,7 +92,7 @@ export class Store {
   receive(event: WindowChange) {
     const { stream, change } = event;
     if (this.opening) { this.early.push(event); return; }
-    if (stream !== this.screen.status?.stream || change.seq <= this.seq) return;
+    if (!this.screen.status?.ready || stream !== this.screen.status.stream || change.seq <= this.seq) return;
     if (change.seq !== this.seq + 1) { void this.open(this.request); return; }
     this.seq = change.seq;
     const rows = new Map(this.screen.rows);
