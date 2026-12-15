@@ -3,10 +3,11 @@ using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
-/// <summary>Walk the allowed casts in order. Each explain answer either settles the choice
-/// or gives the next question, with the earliest usable reset found so far.</summary>
+/// <summary>Walk the allowed casts in order. Each candidate uses one account snapshot
+/// for all its explain requests and carries forward the earliest usable reset.</summary>
 internal abstract record MovePlan
 {
+    internal sealed record Candidate(Func<IReadOnlyDictionary<(string Provider, string? Account), AccountUsage>, MovePlan> Check) : MovePlan;
     internal sealed record Explain(Cast Cast, ImmutableArray<string> Except, Func<Given?, MovePlan> Answer) : MovePlan;
     internal sealed record Decision(SessionFact.Moved? Move, SessionFact.Waiting? Earlier) : MovePlan;
 
@@ -26,7 +27,7 @@ internal abstract record MovePlan
     }
 
     internal static MovePlan Choose(Session s, Cast current, AccountUsage.Reset wait, ImmutableArray<LimitStep> steps, Given given,
-        IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> accounts, DateTimeOffset now, int reserve, Func<Cast, Card?> describe)
+        DateTimeOffset now, int reserve, Func<Cast, Card?> describe)
     {
         var candidates = Candidates(given, current, steps).ToArray();
         return Next(0, null);
@@ -39,12 +40,13 @@ internal abstract record MovePlan
                 if (describe(cast) is not { } card || RunPlan.Resolve(card, cast, reserve) is not { Limit: > 0 } resolved) continue;
                 var pinned = Window.Assemble(s.Entries, s.Delivered.Where(n => s.Entries[n - 1].Pinned), card.Seeding);
                 if (RunPlan.Excess(pinned, Machine.Continue(s).Entry, resolved.Limit) is not null) continue;
-                return Check(resolved.Cast, card, why, index + 1, earlier);
+                return new Candidate(accounts => Check(resolved.Cast, card, why, index + 1, earlier, accounts));
             }
             return new Decision(null, earlier);
         }
 
-        MovePlan Check(Cast target, Card card, LimitStep why, int next, SessionFact.Waiting? earlier)
+        MovePlan Check(Cast target, Card card, LimitStep why, int next, SessionFact.Waiting? earlier,
+            IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> accounts)
         {
             var spent = accounts.Where(a => a.Key.Provider == target.Provider && a.Value.Limit?.Next > now)
                 .Select(a => (a.Key.Account, Reset: a.Value.Limit!)).ToList();

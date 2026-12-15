@@ -29,13 +29,17 @@ public sealed partial class RuntimeService
 
     async Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now)
     {
-        var plan = MovePlan.Choose(s, s.Runs[^1].Cast, s.Limits.Reset, steps, life.Given!, Accounts, now, policy.Reserve,
+        var plan = MovePlan.Choose(s, s.Runs[^1].Cast, s.Limits.Reset, steps, life.Given!, now, policy.Reserve,
             cast => Provider(cast).Item2);
-        while (plan is MovePlan.Explain check)
+        while (plan is MovePlan.Candidate candidate)
         {
-            var (choice, _) = await ExplainAsync(s, check.Cast, check.Except, life.Token).ConfigureAwait(false);
-            life.Token.ThrowIfCancellationRequested();
-            plan = check.Answer(choice);
+            plan = candidate.Check(Accounts);
+            while (plan is MovePlan.Explain check)
+            {
+                var (choice, _) = await ExplainAsync(s, check.Cast, check.Except, life.Token).ConfigureAwait(false);
+                life.Token.ThrowIfCancellationRequested();
+                plan = check.Answer(choice);
+            }
         }
         return (MovePlan.Decision)plan;
     }

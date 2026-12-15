@@ -45,18 +45,22 @@ public sealed class MoveTests
                 : [new("second", "asked")],
         };
         var s = new Session("s") { Entries = [new(1, Entry.Brief, "build", Tokens: tokens)], Delivered = [1] };
-        var plan = MovePlan.Choose(s, current, Reset("scripted", "day", 60), [first, second], given, spent, now, 4096,
+        var plan = MovePlan.Choose(s, current, Reset("scripted", "day", 60), [first, second], given, now, 4096,
             cast => cast.Provider == "missing" ? null : new Scripted(cast.Provider!).Describe());
-        while (plan is MovePlan.Explain check)
+        while (plan is MovePlan.Candidate candidate)
         {
-            if (pinned && check.Cast.Provider == "scripted") Assert.Equal("day", check.Cast.Account);
-            var account = check.Cast.Account ?? check.Cast.Provider switch { "scripted" => "spare", "second" => "night", _ => null };
-            var refused = account == "off" || account is not null && check.Except.Contains(account);
-            plan = check.Answer(check.Cast.Provider == "refused" ? null : given with
+            plan = candidate.Check(spent);
+            while (plan is MovePlan.Explain check)
             {
-                Cast = check.Cast with { Account = account }, Pinned = check.Cast.Account is not null,
-                Refusal = refused ? "no account ready" : null,
-            });
+                if (pinned && check.Cast.Provider == "scripted") Assert.Equal("day", check.Cast.Account);
+                var account = check.Cast.Account ?? check.Cast.Provider switch { "scripted" => "spare", "second" => "night", _ => null };
+                var refused = account == "off" || account is not null && check.Except.Contains(account);
+                plan = check.Answer(check.Cast.Provider == "refused" ? null : given with
+                {
+                    Cast = check.Cast with { Account = account }, Pinned = check.Cast.Account is not null,
+                    Refusal = refused ? "no account ready" : null,
+                });
+            }
         }
         var choice = Assert.IsType<MovePlan.Decision>(plan);
         Assert.Equal(delay == 0 ? (DateTimeOffset?)null : now.AddMinutes(delay), choice.Earlier?.Next);

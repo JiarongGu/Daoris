@@ -11,6 +11,30 @@ public sealed class LimitTests
 {
     readonly Scripted builder = Held(), reviewer = Held("second");
 
+    [Fact]
+    public async Task The_next_candidate_excludes_an_account_spent_while_explain_was_pending()
+    {
+        var settings = Accounts.Replace("\"provider\": \"scripted\"", """ "provider":"scripted","next":[{"provider":"second"}] """)
+            .Replace("\"reviewer\": {", """ "reviewer": { "onLimit":["wait"],""");
+        await using var rig = await Rig.Open(settings, null, builder, reviewer);
+        var (id, _) = await rig.Start("build");
+        var (other, _) = await rig.Start("review", role: "reviewer");
+        await rig.Ran(id, 1);
+        await rig.Ran(other, 1);
+        await rig.DropConfiguration();
+        await rig.Window.DeclareAndJoinAsync("held", [ConfigurationService.Explain], 1, Rig.QueueLease);
+        Limit(builder, rig.Clock.Now.AddHours(1));
+        var first = await rig.Asked(kind: ConfigurationService.Explain);
+        Limit(reviewer, rig.Clock.Now.AddHours(2));
+        await Decision(rig, other, Waiting);
+        await rig.Call(Interrupt, other); // The other session has folded its committed end.
+        await rig.Window.Acknowledge(first.Receipt, new Message(Refused, id));
+        var next = await rig.Asked(first.Message.Seq, ConfigurationService.Explain);
+        await rig.DropRuntime();
+        await rig.RuntimeEnded;
+        Assert.Equal(Value.List("night"), next.Message.Message.Attrs["except"]);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(Moved)]
