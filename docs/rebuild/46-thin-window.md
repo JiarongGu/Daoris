@@ -115,8 +115,10 @@ Only an ask checks the pressed version. Follow Orca's
 and bind the answer to the exact sequence and version shown.
 `WindowAsks` uses the live take's unique receipt as that version. It takes other asks while
 renewing each at half lease. When `Ended` signals withdrawal the reader releases the take.
-`WindowAsk.Closed` tells Views to drop the card, even if the kernel stops. A stale press cannot
-answer a replacement. Replay supplies evidence alone.
+`WindowAsk.Closed` tells Views to drop the card. On a stop or fault the kernel
+[interrupts every take](../../src/Daoris.Kernel/Waits.cs) and fires `Ended` without a clock tick.
+A press after detach gets a denial even before the hold sees that signal.
+A stale press cannot answer a replacement. Replay supplies evidence alone.
 
 Follow `Re` from the card to the gate ask and from there to the held input. Show the deadline,
 doors and offered choices. `WindowAsks.AnswerAsync` follows [configuration's answer contract](39-configuration.md#asks-and-always).

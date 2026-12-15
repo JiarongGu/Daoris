@@ -4,7 +4,9 @@ using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
-/// <summary>A live card (note 46). Its version is unique to this take. Remove it when Closed completes.</summary>
+/// <summary>A live card (note 46). Its version is unique to this take. Remove it when Closed completes,
+/// including on kernel shutdown. The kernel interrupts every held take at stop, so this signal
+/// does not depend on another clock tick or lease renewal.</summary>
 public sealed record WindowAsk(Stored Message, long Version, Task Closed);
 
 /// <summary>What Views follows. Row receives the same watch in replay and live order. CaughtUp marks the last
@@ -95,7 +97,8 @@ public sealed class WindowAsks
         finally { live.TryRemove((take.Message.Seq, take.Receipt), out _); }
     }
 
-    /// <summary>Only the displayed choice can spend this receipt. Configuration rechecks a grant against settings in force now.</summary>
+    /// <summary>Only the displayed choice can spend this receipt. A press racing detach receives the
+    /// same denial as a press after Closed. Configuration rechecks a grant against settings in force now.</summary>
     public async Task<Sent> AnswerAsync(long seq, long version, string answer, string? scope = null, string? text = null)
     {
         Sent Closed() => new(seq, Verdict.Denied, "the ask is no longer open");
