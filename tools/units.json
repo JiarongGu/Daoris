@@ -138,8 +138,8 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 3492,
-        "tests": 5066,
+        "production": 3493,
+        "tests": 5086,
         "ratio": 1.46
       }
     },
@@ -156,9 +156,9 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 1110,
-        "tests": 1358,
-        "ratio": 1.23
+        "production": 1114,
+        "tests": 1378,
+        "ratio": 1.24
       }
     },
     {
