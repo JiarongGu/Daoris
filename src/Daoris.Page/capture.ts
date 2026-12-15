@@ -162,7 +162,7 @@ async function checkHistory(restarting: boolean) {
       last.style.paddingBottom = last.offsetHeight + "px";
       await frame();
       if (!foot()) {
-        const jump = document.querySelector<HTMLButtonElement>(".jump");
+        const jump = document.querySelector<HTMLButtonElement>(".jump button");
         if (!jump) throw Error("Earlier stranded the reader after " + failure);
         jump.click();
         await frame();
@@ -189,7 +189,7 @@ async function checkHistory(restarting: boolean) {
   await frame();
   const first = area.querySelector<HTMLElement>("[data-row]")!;
   const radius = (selector: string) => getComputedStyle(document.querySelector(selector)!).borderRadius;
-  if (radius(".jump") !== radius(".earlier button")) throw Error("Transcript buttons have different radii.");
+  if (radius(".jump button") !== radius(".earlier button")) throw Error("Transcript buttons have different radii.");
   const top = first.getBoundingClientRect().top;
   area.querySelector("button")!.click();
   await frame();
@@ -200,7 +200,7 @@ async function checkHistory(restarting: boolean) {
   last.style.paddingBottom = "220px";
   await frame();
   if (Math.abs(area.scrollTop - old) > 1) throw Error("Pulled to the foot after scrolling away.");
-  document.querySelector<HTMLButtonElement>(".jump")!.click();
+  document.querySelector<HTMLButtonElement>(".jump button")!.click();
   await frame();
   last.style.paddingBottom = "440px";
   await frame();

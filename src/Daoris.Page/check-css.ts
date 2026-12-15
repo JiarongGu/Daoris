@@ -52,7 +52,8 @@ export function violations(src: string): string[] {
     if (/^(organisms|templates|places|molecules)\//.test(name)) {
       for (const [, selector, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
         const targets = classes(selector).some(c => atoms.has(c) || !name.startsWith("molecules/") && shared.has(c));
-        if (!targets && !/(?:^|[\s>+~,(])(?:p|h[1-6]|span|button|time|svg|input|textarea|select|\*)(?![\w-])/i.test(selector)) continue;
+        const element = /(?:^|[\s>+~,(])(?:p|h[1-6]|span|button|time|svg|label|input|textarea|select|\*)(?![\w-])/i;
+        if (!targets && !element.test(selector) && !/\[(?:aria-current|disabled|class)\b/i.test(selector)) continue;
         for (const property of body.matchAll(/(?:^|;)\s*((?:(?:border|background|margin|padding|outline)(?:-[\w-]+)?|color|fill|stroke|(?:row-|column-)?gap|letter-spacing|word-spacing))\s*:/gi))
           found.push(name + " changes " + property[1] + " on a shared component (" + selector.trim() + ")");
       }

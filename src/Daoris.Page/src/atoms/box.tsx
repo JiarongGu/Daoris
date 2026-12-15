@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 
-type Tag = "div" | "section" | "header" | "article" | "nav" | "main" | "details" | "summary" | "dl" | "dt" | "dd";
+type Tag = "div" | "span" | "section" | "header" | "article" | "nav" | "main" | "details" | "summary" | "dl" | "dt" | "dd";
 
 /// The one container: a named class on a structural element. Every layout above the atoms is made of it. `label` names it for assistive tools, `data` is the id
 /// of the row it draws.

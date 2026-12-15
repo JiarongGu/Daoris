@@ -14,12 +14,14 @@ const SessionItem = memo(function SessionItem({ row, place, visit }: Navigation 
   const title = label(row.title, row.text);
   const agent = label(row.evidence.missingProvider, row.evidence.resolved?.provider);
   return (
-    <Button variant="ghost" className="session-item" aria-current={place === row.id ? "page" : undefined}
+    <Button variant="ghost" aria-current={place === row.id ? "page" : undefined}
       onClick={() => visit(row.id)} title={[title, row.folder, agent].join("\n")}>
-      <Text tone="title">{title}</Text><Time brief iso={row.at} />
-      {row.latest && <Text tone="preview">{row.latest}</Text>}
-      <Text tone="meta">{row.folder} · {agent}</Text>
-      <Text tone={row.section === "needsYou" ? "attention" : "state"}>{row.detail && say(row.detail)}</Text>
+      <Box as="span" className="session-item">
+        <Text tone="title">{title}</Text><Time brief iso={row.at} />
+        {row.latest && <Text tone="preview">{row.latest}</Text>}
+        <Text tone="meta">{row.folder} · {agent}</Text>
+        <Text tone={row.section === "needsYou" ? "attention" : "state"}>{row.detail && say(row.detail)}</Text>
+      </Box>
     </Button>
   );
 });

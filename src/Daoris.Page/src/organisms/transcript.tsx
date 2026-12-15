@@ -49,7 +49,7 @@ export function Transcript({ entries, detail, more }: { entries: Row[]; detail?:
             <Entry key={row.id} row={row} />)}
         </Box>
       </Box>
-      {behind && <Button className="jump" onClick={toFoot}>{ui("latestMessage")} ↓</Button>}
+      {behind && <Box className="jump"><Button onClick={toFoot}>{ui("latestMessage")} ↓</Button></Box>}
     </Box>
   );
 }

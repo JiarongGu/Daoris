@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 import "./button.css";
 
-export function Button({ size = "sm", variant = "default", className = "", ...rest }: {
+export function Button({ size = "sm", variant = "default", ...rest }: {
   size?: "sm" | "square"; variant?: "default" | "ghost" | "primary" | "danger";
-} & ComponentProps<"button">) {
-  return <button type="button" className={`button ${variant} ${size} ${className}`} {...rest} />;
+} & Omit<ComponentProps<"button">, "className" | "style">) {
+  return <button type="button" {...rest} className={`button ${variant} ${size}`} />;
 }

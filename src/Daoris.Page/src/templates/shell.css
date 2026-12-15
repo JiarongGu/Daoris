@@ -9,7 +9,7 @@
 .sessions { flex: 0 0 var(--size-side); background: var(--page); border-right: 1px solid var(--line-subtle); overflow: auto; padding: var(--space-2); }
 .sessions .button { width: 100%; text-align: left; }
 .group-title { padding: var(--space-3) var(--space-2) var(--space-1); }
-.sessions .session-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-0) var(--space-2); align-items: baseline; }
+.session-item { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-0) var(--space-2); align-items: baseline; }
 .session-item .preview { grid-column: 1 / -1; }
 .session-item .state, .session-item .time { text-align: right; }
 .home section { margin-top: var(--space-4); border-top: 1px solid var(--line-subtle); padding-top: var(--space-3); }

@@ -135,8 +135,9 @@ test("surfaces can space a layout but cannot restyle shared components, even thr
     "atoms/text.css": ".text.strong { color: var(--ink); } .paragraph { margin: 0; }",
     "organisms/feed.css": ".feed { gap: var(--space); } .feed .strong:hover { color: var(--ink); } .feed > p { margin-block: 0; }",
     "templates/window.css": "@media (width > 40rem) { .side :is(.text, .paragraph) { padding: var(--space); } }",
+    "places/write.css": ".form label { row-gap: 0; } .nav [aria-current] { background-color: var(--ink); }",
   });
-  assert.equal(violations(root).length, 3);
+  assert.equal(violations(root).length, 5);
 });
 
 test("the page's stylesheets as they stand hold no value outside tokens.css", () => {
