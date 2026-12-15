@@ -199,7 +199,25 @@ test("retry rejoins the same press after restart and a refused or newer draft su
   assert.equal(actions.draft(id).text, "new");
 });
 
-test("only Retry repeats an id and a later success or row version retires it", async () => {
+test("Home keeps Choose folder and its Retry across a higher version on restart", async () => {
+  let current = status;
+  const keys: string[] = [];
+  const store = new Store(async () => ({ status: current, snapshot: { place: "home", seq: 1,
+    rows: [row("place/home", "page", { version: current.stream })] } }), f => f(), context, async press => {
+    if (keys.push(press.operationId) === 1) throw Error("restarting");
+    return { retryable: false, folder: "/work" };
+  });
+  await store.open({ place: "home" });
+  await store.actions.run("home", 1, "folder");
+  store.status(current = { ...status, stream: 2, revision: 2 });
+  await Promise.resolve();
+  assert.match(await render(store, "en"), /Try again/);
+  await store.actions.retry("home", "folder");
+  assert.equal(keys[1], keys[0]);
+  assert.match(await render(store, "en"), /\/work/);
+});
+
+test("only a later press overtakes Retry, even before its reply", async () => {
   const keys: string[] = [];
   const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [session] } }), f => f(), context,
     async press => {
@@ -215,15 +233,12 @@ test("only Retry repeats an id and a later success or row version retires it", a
   const resume = actions.run(id, 1, "resume");
   await actions.retry(id, "stop");
   await resume;
-  assert.equal(keys[1], keys[3]);
+  assert.equal(keys.length, 3);
   assert.equal(actions.operation(id, "stop"), undefined);
   await actions.run(id, 1, "stop");
   store.receive({ stream: 1, change: { seq: 2, upsert: [{ ...session, version: 2 }], remove: [] } });
   await actions.retry(id, "stop");
-  assert.equal(keys.length, 5);
-  await actions.run(id, 2, "stop");
-  store.receive({ stream: 1, change: { seq: 3, upsert: [], remove: [{ id, version: 3 }] } });
-  assert.equal(actions.operation(id, "stop"), undefined);
+  assert.equal(keys[3], keys[4]);
 });
 
 for (const verb of ["folder", "start"]) test("a retired " + verb + " cannot overtake the next press", async () => {

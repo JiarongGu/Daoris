@@ -9,21 +9,21 @@ using OpenRequest = Daoris.Views.OpenRequest;
 namespace Daoris.Host;
 
 /// <summary>The dialog belongs to the page, across replacements of the
-/// record reader. Only the latest folder press can still be retried.</summary>
+/// record reader. A new press can join a dialog with its own retry key.</summary>
 sealed class FolderPicker
 {
     readonly Lock gate = new();
-    string? key;
-    Task<string?>? answer;
+    readonly Dictionary<string, Task<string?>> choices = [];
+    Task<string?>? active;
 
     public Task<string?> Choose(string id, Func<Task<string?>> pick)
     {
         lock (gate)
         {
-            if (key == id && answer is not null) return answer;
-            answer = pick();
-            key = id;
-            return answer;
+            if (choices.TryGetValue(id, out var choice)) return choice;
+            if (active is null || active.IsCompleted) active = pick();
+            choices.Add(id, active);
+            return active;
         }
     }
 }

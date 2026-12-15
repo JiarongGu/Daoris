@@ -464,8 +464,11 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.True((await picking.WaitAsync(bound.Token)).Retryable);
         Task<Views.PressReply> Retry() => next.PressAsync(choose, () => throw new Exception("second picker")).WaitAsync(bound.Token);
         var joined = Retry();
+        choose = choose with { OperationId = "fresh" };
+        var fresh = Retry();
         picker.SetResult("/work");
         Assert.Equal("/work", (await joined).Folder);
+        Assert.Equal("/work", (await fresh).Folder);
         Assert.Equal("/work", (await Retry()).Folder);
         Assert.Equal((before.Place, 1L), (initial.Place, initial.Seq));
         Assert.Contains(initial.Rows, r => r.Kind == "earlier");

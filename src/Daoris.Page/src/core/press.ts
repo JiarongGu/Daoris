@@ -22,22 +22,18 @@ export function controls(row: Row) {
 export const askRow = (card: Permission) => "ask/" + card.seq;
 const groups = [["stop", "resume"], ["interrupt", "send"]];
 
-// One row version owns its presses. Their insertion order is the person's
-// order even if a retry or the original response arrives out of order.
+// Only the person can supersede an unresolved operation. Retry keeps the
+// original slot, payload and key, even across replacement snapshots.
 class Presses {
-  readonly version: number;
   private verbs = new Map<string, Operation>();
-
-  constructor(version: number) {
-    this.version = version;
-  }
 
   get(verb: string) { return this.verbs.get(verb); }
   retire(verb: string) { this.verbs.delete(verb); }
 
   begin(request: PressRequest, draft: Draft) {
     const operation: Operation = { request, draft };
-    this.retire(request.verb);
+    const group = groups.find(names => names.includes(request.verb));
+    if (group) for (const name of group) this.retire(name);
     this.verbs.set(request.verb, operation);
     return operation;
   }
@@ -50,17 +46,11 @@ class Presses {
     return prior;
   }
 
-  finish(operation: Operation, reply: PressReply) {
-    const { verb } = operation.request;
-    if (this.get(verb) !== operation) return false;
-    operation.reply = reply;
-    if (reply.refusal) return false;
-    const group = groups.find(names => names.includes(verb));
-    if (group) for (const earlier of this.verbs.keys()) {
-      if (earlier === verb) break;
-      if (group.includes(earlier)) this.retire(earlier);
-    }
-    return true;
+  // Feedback for a finished act describes the snapshot it came from.
+  advance(version: number) {
+    for (const [verb, { request, reply }] of this.verbs)
+      if (request.version < version && reply && !reply.retryable) this.retire(verb);
+    return this.verbs.size;
   }
 }
 
@@ -69,9 +59,6 @@ class Presses {
 export class Actions {
   private drafts = new Map<string, Draft>();
   private presses = new Map<string, Presses>();
-  // A row version can advance because of the submitted message itself.
-  // Keep its draft and navigation effects until a later submission takes over.
-  private submitting = new Map<string, Operation>();
   private invoke: Invoke;
   private started: (id: string) => void;
   private listeners = new Set<() => void>();
@@ -101,17 +88,16 @@ export class Actions {
   }
   operation(row: string, verb: string) { return this.presses.get(row)?.get(verb); }
 
-  // An explicit removal advances the row version. Merely navigating away
-  // or freezing the stream says nothing about an absent row.
+  // Only an answer spends a specific take. Its expiry ends the press.
   reconcile(rows?: ReadonlyMap<string, Row>, cards?: Permission[], removed?: ReadonlyMap<string, number>) {
     const live = cards && new Map(cards.map(card => [askRow(card), card.version]));
-    for (const [row, { version }] of this.presses) {
+    for (const [row, presses] of this.presses) {
       if (row.startsWith("ask/")) {
-        if (live && live.get(row) !== version) this.presses.delete(row);
+        if (live && live.get(row) !== presses.get("answer")?.request.version) this.presses.delete(row);
       } else {
         const id = row === "home" ? "place/home" : row;
         const current = rows?.get(id)?.version ?? removed?.get(id);
-        if (current !== undefined && current > version) this.presses.delete(row);
+        if (current !== undefined && !presses.advance(current)) this.presses.delete(row);
       }
     }
     // A reason can have been typed without pressing Answer.
@@ -124,11 +110,8 @@ export class Actions {
   }
   async run(row: string, version: number, verb: string, payload?: unknown) {
     let current = this.presses.get(row);
-    if (!current || current.version !== version) {
-      current = new Presses(version);
-      this.presses.set(row, current);
-    }
-    if (this.busy(row, verb)) return;
+    if (!current) this.presses.set(row, current = new Presses());
+    if (current.get(verb)?.request.version === version && this.busy(row, verb)) return;
     const draft = this.draft(row);
     const writing = verb === "start" || verb === "send";
     const request = { row, version, verb, payload: payload ?? (writing || verb === "preview" ? draft : undefined),
@@ -142,14 +125,14 @@ export class Actions {
   private completed(operation: Operation, reply: PressReply) {
     const { request, draft } = operation;
     const { row, verb } = request;
-    const current = this.presses.get(row)?.finish(operation, reply);
-    if (verb === "folder" && current && reply.folder) {
+    if (this.operation(row, verb) !== operation) return;
+    operation.reply = reply;
+    if (reply.refusal) return;
+    if (verb === "folder" && reply.folder) {
       this.drafts.set(row, { ...this.draft(row), folder: reply.folder });
     }
 
-    if (this.submitting.get(row) !== operation) return;
-    this.submitting.delete(row);
-    if (reply.refusal) return;
+    if (verb !== "start" && verb !== "send") return;
 
     // An edit while this call was pending belongs to the next press.
     if (draft === this.draft(row)) this.drafts.set(row, { ...draft, text: "" });
@@ -158,13 +141,11 @@ export class Actions {
 
   private async submit(operation: Operation) {
     const { request } = operation;
-    const { row, verb } = request;
-    if (verb === "start" || verb === "send") this.submitting.set(row, operation);
     this.paint();
     let reply: PressReply;
     try { reply = await this.invoke(request); }
     catch {
-      reply = { refusal: { words: { key: "views.unavailable" } }, retryable: verb !== "answer" };
+      reply = { refusal: { words: { key: "views.unavailable" } }, retryable: request.verb !== "answer" };
     }
     this.completed(operation, reply);
     this.paint();

@@ -197,8 +197,9 @@ the transcript tail. Its limit card retires when the fold accepts a wake. Show s
 on full timestamps because the first scheduled attempt can follow a reset by five seconds.
 
 - **Choose folder** opens Shenora's dialog, converts the platform path and checks it with Hal.
-  The host keeps the latest folder key and dialog task across reader replacements. Retry
-  joins that task even after the dialog has returned and checks the choice with the current Hal.
+  The page has one open dialog across reader replacements. A fresh Choose while it is
+  open joins it under a new key. Retry returns that key's choice even after the dialog
+  closes and checks it with the current Hal.
   Cancellation keeps the draft. **Choose role** previews givens, origins and any refusal with
   `config.explain@1`. A raw folder uses machine settings unless a named scope is selected.
 - **Start** sends `session.start@1` with the brief as its body. Its attributes carry `role`,
@@ -294,10 +295,10 @@ independently. The desktop still registers no live driver.
 
 The [page](../../src/Daoris.Page/src/core/press.ts) keeps drafts and pending presses
 by row across navigation and host replacement. Each new press has a fresh key. Only Retry
-reuses the submitted payload and key. A newer row version or a later successful press
-in the same group retires earlier feedback and its Retry, even when replies cross.
-Retry keeps the original press order. A removed row advances its version. A later
-submission owns the draft and navigation even if the earlier reply arrives last.
+reuses the submitted payload and key. A later press in the same group immediately
+overtakes the earlier one, even when replies cross. A row change can clear finished
+feedback. Pending and retryable presses survive it, including during restart.
+An answer expires with its take. The latest submission owns the draft and navigation.
 A successful submission clears only the edit that was sent. Enter submits outside
 IME composition and Shift + Enter inserts a line. The newest permission receipt stays
 beside the draft, with older ones under session evidence. The header keeps Stop or
