@@ -23,7 +23,7 @@ static class WaitFixture
 
     public static readonly string Accounts = Settings.Replace("\"version\": 1", $"\"version\":1,\"accounts\":{Rig.Accounts}");
 
-    public static void Limit(Scripted driver, DateTimeOffset until)
+    public static void Limit(Scripted driver, DateTimeOffset? until)
     {
         driver.Current.Report(new Report.LimitHit(Resets: until));
         driver.Current.Report(new Report.TurnEnded("limited"));

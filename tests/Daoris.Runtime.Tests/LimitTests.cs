@@ -75,6 +75,27 @@ public sealed class LimitTests
     }
 
     [Fact]
+    public async Task Alternating_accounts_keep_their_own_probe_delays_and_second_limit_floor()
+    {
+        await using var rig = await Rig.Open(Accounts, drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        var first = rig.Clock.Now;
+        Limit(builder, null);
+        // Spare hits its limit a minute later. Day reports a near reset on its first failed probe.
+        foreach (var (turn, account, minutes) in new[] { (2, "day", 15), (3, "spare", 16), (4, "day", 45), (5, "spare", 46) })
+        {
+            var ran = await rig.Ran(id, turn);
+            if (turn == 2) rig.Clock.Now += TimeSpan.FromMinutes(1);
+            Limit(builder, turn == 3 ? rig.Clock.Now.AddSeconds(1) : null);
+            var wait = Rig.Body(await Decision(rig, id, Waiting, ran.Seq));
+            var due = first.AddMinutes(minutes);
+            Assert.Equal((account, due), (wait["account"]!.ToString(), wait["next"]!.GetValue<DateTimeOffset>()));
+            rig.Clock.Now = due;
+        }
+    }
+
+    [Fact]
     public async Task A_wait_only_change_replaces_the_earlier_account_reset_and_new_starts_ignore_spending()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
