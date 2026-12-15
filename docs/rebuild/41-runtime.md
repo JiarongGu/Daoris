@@ -175,9 +175,10 @@ a replacement or records the session's end. An exit code is optional evidence.
   The timer names the attempt and run. A stop drops an undelivered continuation.
 - **Shutdown.** `RuntimeService.cs` leaves the request group and returns racing requests.
   It cancels the lives without writing any session facts. Hal drains the programs.
-  A committed stop or limit stop keeps its renewal for replay. Other pending verbs
-  are refused. Cancelling a pending kernel read prevents fresh takes even when the
-  handle stays attached to renew a started question. Unstarted role work goes back.
+  The runtime handle stays attached until the kernel stops so committed stops and
+  limit stops keep their renewals for replay. Other pending verbs are refused.
+  Cancelling a pending kernel read prevents fresh takes while the consumer stays
+  attached to renew a started question. Unstarted role work goes back.
   A detached caller can rejoin its keyed door and retrieve a later answer.
 - **Loss of one life.** The runtime cancels that life's tasks and swaps inboxes.
   The replacement takes pending lookups, verbs and any started work on the original

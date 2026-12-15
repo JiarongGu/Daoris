@@ -150,8 +150,10 @@ Shutdown writes no session fact. A clean application stop and a crash leave the
 same session record. The runtime seals starts and cancels calls and reads. Hal
 drains the trees. [Orca's bounded teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
 applies to individual run replacement. At application exit a second tree owner
-would race Hal. The runtime renews started work and committed stops until the
-kernel ends their receipts. Replay can then answer under the original keys.
+would race Hal. The [window's quit order](46-thin-window.md#opening-and-quitting)
+leaves the runtime and started-work handles attached while the other services
+detach. Renewal continues until the kernel stops. Replay can then answer under
+the original keys.
 
 If one life ends with work outstanding, the [supervisor](../../src/Daoris.Runtime/RuntimeService.cs)
 cancels its calls, seals its machine and swaps inboxes before waiting for a read or return.

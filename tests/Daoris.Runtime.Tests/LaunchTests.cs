@@ -495,7 +495,8 @@ public sealed class LaunchTests
         Assert.Null(rig.Store.Ending(sent.Seq));
         Assert.Equal(1, rig.Processes.Alive);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is HalProtocol.EndGroup or RunClosed);
-        await using var again = await rig.Restart();
+        await using var again = await rig.Restart(quit: true);
+        Assert.Equal(0, rig.Processes.Alive);
         Assert.Equal(CarriedOut, again.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
     }
 

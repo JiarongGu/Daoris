@@ -23,8 +23,10 @@ Shenora's typed IPC. Hal owns the provider children. This needs no daemon, HTTP 
 On quit, stop accepting presses. A press on a card still shown gets *the window is quitting*.
 Keep Hal reporting exits and the window joined and renewing
 until the [runtime has closed](41-runtime.md#failures). Detaching early can interrupt a pending
-ask and leave its replacement unread. Then detach the services and close the kernel and store.
-Leave sessions to recovery. Quitting sends no Stop.
+ask and leave its replacement unread. Then detach the window, configuration and Hal
+and wait for their loops to finish. Keep the runtime handle and any consumer holding
+started work attached until the kernel stops. Detaching them earlier interrupts their
+receipts. Close the store last. Leave sessions to recovery. Quitting sends no Stop.
 
 ## One stream of rows
 

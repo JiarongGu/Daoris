@@ -107,10 +107,9 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
-    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Action<long>? attached = null)
+    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Action<long>? attached = null, bool quit = false)
     {
-        await kernel.DisposeAsync().AsTask().WaitAsync(Patience.Token);
-        await Task.WhenAll([running, .. runs]).WaitAsync(Patience.Token);
+        await CloseAsync(quit).WaitAsync(Patience.Token);
         dropped = true;
         var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]) { Attached = attached };
         return await next.StartAsync(machine, runtimeLease: runtimeLease).WaitAsync(Patience.Token);
@@ -293,17 +292,28 @@ sealed class Rig : IAsyncDisposable
         return RuntimeEnded;
     }
 
+    async Task CloseAsync(bool quit)
+    {
+        if (quit)
+        {
+            await asks.CloseAsync(Stop());
+            await config.DisposeAsync();
+            await hal.DisposeAsync();
+            await Task.WhenAll(runs).WaitAsync(Patience.Token);
+        }
+        await kernel.DisposeAsync();
+        if (!quit) await Task.WhenAll([running, .. runs]).WaitAsync(Patience.Token);
+        await runtime.DisposeAsync();
+    }
+
     public async ValueTask DisposeAsync()
     {
-        await asks.CloseAsync(Stop());
+        if (!dropped)
+        {
+            await CloseAsync(quit: true).WaitAsync(Patience.Token);
+            Store.Dispose();
+        }
         stopping.Dispose();
-        await runtime.DisposeAsync();
-        await config.DisposeAsync();
-        await hal.DisposeAsync();
-        await Task.WhenAll(runs).WaitAsync(Patience.Token);
-        if (dropped) return;
-        await kernel.DisposeAsync();
-        Store.Dispose();
     }
 
     public sealed class Recorded : CommitStore
