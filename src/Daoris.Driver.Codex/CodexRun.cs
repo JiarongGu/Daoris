@@ -33,7 +33,9 @@ sealed class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramSta
             var files = new Dictionary<string, string[]>();
             foreach (var folder in check.RuleFolders)
             {
+                Stopping.ThrowIfCancellationRequested();
                 var contents = await Machine.ReadFilesAsync(folder, ".rules", Stopping).ConfigureAwait(false);
+                Stopping.ThrowIfCancellationRequested();
                 files.Add(folder, [.. contents.Select(bytes => Utf8.GetString(bytes))]);
             }
             // Only the folders and their contents participate in validation. Keep any intervening

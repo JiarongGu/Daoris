@@ -41,13 +41,23 @@ sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, 
     public async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
     {
         using var held = StreamRun.Value(await hal.OpenLeaseAsync(folder, Deadline, cancel: ct).ConfigureAwait(false));
-        if (await held.StatAsync("").AsTask().WaitAsync(ct).ConfigureAwait(false) is null) return [];
+        return await ReadFromAsync(held, suffix, ct).ConfigureAwait(false);
+    }
+
+    internal static async Task<IReadOnlyList<byte[]>> ReadFromAsync(ILease held, string suffix, CancellationToken ct)
+    {
+        // Keep the lease and the opening drain attached to an operation already in flight.
+        ct.ThrowIfCancellationRequested();
+        if (await held.StatAsync("").ConfigureAwait(false) is null) return [];
+        ct.ThrowIfCancellationRequested();
         var files = new List<byte[]>();
-        foreach (var (path, entry) in await held.ListAsync().AsTask().WaitAsync(ct).ConfigureAwait(false))
+        foreach (var (path, entry) in await held.ListAsync().ConfigureAwait(false))
         {
+            ct.ThrowIfCancellationRequested();
             if (entry.Folder || !path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
-            files.Add(await held.ReadAsync(path, ct).AsTask().WaitAsync(ct).ConfigureAwait(false) ?? throw new IOException("a listed file disappeared"));
+            files.Add(await held.ReadAsync(path, ct).ConfigureAwait(false) ?? throw new IOException("a listed file disappeared"));
         }
+        ct.ThrowIfCancellationRequested();
         return files;
     }
 
