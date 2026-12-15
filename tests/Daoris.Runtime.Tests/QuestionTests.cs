@@ -27,6 +27,27 @@ public sealed class QuestionTests
     }
 
     [Fact]
+    public async Task A_direct_read_racing_loss_leaves_the_limited_question_in_hand()
+    {
+        await using var rig = await Rig.Open(Settings, null, builder, reviewer);
+        var (_, question, target) = await Reviewing(rig);
+        Limit(reviewer, rig.Clock.Now.AddHours(1));
+        await rig.Until(Rig.Written(Waiting, target));
+        var consumer = Consumer(rig, target);
+        var old = rig.Service.LifeOf(target)!;
+        rig.Store.Taken = t =>
+        {
+            if (t.Taker != consumer || !t.Request) return;
+            rig.Store.Taken = null;
+            old.Cancel();
+        };
+        await rig.Window.SendAdmittedAsync(new Message(Direct, target)
+            { About = consumer, Request = true, Deadline = rig.Clock.Now.AddHours(1), Body = "later" });
+        await rig.Until(m => Rig.Written(Opened, target)(m) && Rig.Body(m)["attempt"]!.GetValue<int>() == 2);
+        Assert.Equal(question, rig.Service.LifeOf(target)!.Work?.Message.Message.Re);
+    }
+
+    [Fact]
     public async Task A_move_to_the_next_agent_keeps_the_started_question()
     {
         var settings = Accounts.Replace("\"provider\": \"second\"", """
@@ -54,6 +75,48 @@ public sealed class QuestionTests
         await rig.Ran(id, 1);
         reviewer.Current.End("yielded");
         return id;
+    }
+
+    [Theory]
+    [InlineData(Direct)]
+    [InlineData(Role)]
+    public async Task Losing_the_reader_at_commit_keeps_direct_work_and_accepts_verbs_during_return(string kind)
+    {
+        await using var rig = await Rig.Open(Settings, drivers: reviewer);
+        var id = await Reviewer(rig);
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var consumer = Consumer(rig, id);
+        var old = rig.Service.LifeOf(id)!;
+        rig.Store.Taken = t =>
+        {
+            if (t.Taker != consumer || !t.Request) return;
+            rig.Store.Taken = null;
+            old.Cancel();
+        };
+        rig.Store.Writing = c =>
+        {
+            if (c.GivenBack.Count == 0) return;
+            rig.Store.Writing = null;
+            throw new Rig.Recorded.Busy();
+        };
+        var work = rig.Window.CallAsync(new Message(kind, kind == Direct ? id : "reviewer")
+            { Request = true, About = kind == Direct ? consumer : null, Deadline = rig.Clock.Now.AddHours(1), Body = "review" });
+        if (kind == Role)
+        {
+            await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+            var say = rig.Call(Say, id, "next");
+            await rig.Call(Context, id);
+            rig.Clock.Now += rig.Backoff;
+            Assert.Equal(CarriedOut, (await say).Reply?.Message.Kind);
+            return;
+        }
+        await rig.Until(m => Rig.Written(Opened, id)(m) && Rig.Body(m)["attempt"]!.GetValue<int>() == 2);
+        await rig.PastLease(id, Rig.DirectLease);
+        var ran = rig.Ran(id, 2);
+        Assert.Same(ran, await Task.WhenAny(ran, work).WaitAsync(Patience.Token));
+        Assert.Equal("review", reviewer.Turns.Last().Input.Text);
+        Checked();
+        Assert.Equal("checked", (await work.WaitAsync(Patience.Token)).Reply?.Message.Body);
     }
 
     async Task<(string Id, long Question, string Target)> Reviewing(Rig rig, string kind = Role)

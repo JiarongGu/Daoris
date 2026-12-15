@@ -53,17 +53,13 @@ public sealed partial class RuntimeService
 
     async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening)
     {
-        Life.Attempt? attempt = null;
-        if (!opening.IsCancellationRequested && living.TryGetValue(parent.Session, out var owner))
+        opening.ThrowIfCancellationRequested();
+        var lookup = AttemptAsync(parent.Session);
+        Life.Attempt? attempt;
+        while (true)
         {
-            var lookup = owner.AttemptAsync();
-            while (!opening.IsCancellationRequested)
-                try
-                {
-                    attempt = await lookup.WaitAsync(leases.Runtime, clock, opening).ConfigureAwait(false);
-                    break;
-                }
-                catch (TimeoutException) { }
+            try { attempt = await lookup.WaitAsync(leases.Runtime, clock, opening).ConfigureAwait(false); break; }
+            catch (TimeoutException) { }
         }
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
         var session = Table()[id];

@@ -61,6 +61,26 @@ public sealed class HelperTests
     }
 
     [Fact]
+    public async Task Losing_the_parent_during_a_lookup_carries_both_the_active_and_queued_lookup()
+    {
+        await using var rig = await Rig.Open(Settings, drivers: parent);
+        var (id, _) = await rig.Start("work");
+        await rig.Ran(id, 1);
+        parent.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await using var again = await rig.Restart();
+        var life = again.Service.LifeOf(id)!;
+        again.Store.FailOnce(ConfigurationService.Prepare, new Rig.Recorded.Busy());
+        var first = again.Service.AttemptAsync(id);
+        await again.Clock.UntilWaiting(again.Clock.Now + again.Backoff, Patience.Token);
+        var second = again.Service.AttemptAsync(id);
+        life.Cancel();
+        var attempts = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.NotNull(attempts[0]);
+        Assert.Equal(attempts[0], attempts[1]);
+    }
+
+    [Fact]
     public async Task A_helper_launch_records_its_own_pin_and_home()
     {
         var settings = JsonNode.Parse(Pinned())!;

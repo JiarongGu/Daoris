@@ -237,11 +237,22 @@ public sealed partial class RuntimeService
 
     internal Life? LifeOf(string id) => living.GetValueOrDefault(id);
 
+    bool Post(string id, object item)
+    {
+        lock (gate) return LifeOf(id)?.Post(item) == true;
+    }
+
+    internal Task<Life.Attempt?> AttemptAsync(string id)
+    {
+        var ready = new Life.Lookup();
+        return Post(id, ready) ? ready.Task : Task.FromResult<Life.Attempt?>(null);
+    }
+
     Task AskAsync(Read read, Verb verb)
     {
         if (read.Group is null) return AnswerAsync(read, Refusal(read.Message.Message, "send the verb as a broadcast so the runtime can recover it"));
         var asked = new Asked(read, verb, Renewing(handle, read, leases.Runtime));
-        return LifeOf(read.Message.Message.Subject)?.Post(asked) == true ? Task.CompletedTask : Refuse(asked);
+        return Post(read.Message.Message.Subject, asked) ? Task.CompletedTask : Refuse(asked);
     }
 
     /// <summary>A verb no life will carry out, refused as the machine says its session's state gives.</summary>
@@ -281,32 +292,41 @@ public sealed partial class RuntimeService
             try { await LiveAsync(id, life).ConfigureAwait(false); }
             catch (Exception) { life.Current?.Abandon(); }
             life.Cancel();
-            var left = life.Left();
             using var old = life;
             var s = Table()[id];
-            var take = old.Reading is { } reading ? await reading.ConfigureAwait(false) : old.Work;
-            if (take is { Started: false } && old.Agent is { } reader)
-                try { await writes.RetryAsync(() => reader.GiveBack(take.Receipt, clock.GetUtcNow()), stop.Token).ConfigureAwait(false); }
-                catch (Exception) { await stop.CancelAsync().ConfigureAwait(false); }
-            if (!stop.IsCancellationRequested && (!s.Ended || s.Busy || s.HasChildren))
+            var lost = !stop.IsCancellationRequested && (!s.Ended || s.Busy || s.HasChildren);
+            var next = lost && !ReferenceEquals(s, recovered) && clock.GetUtcNow() >= recoveredUntil
+                ? new Life(stop.Token) { Ended = old.Ended } : null;
+            Asked[] left;
+            lock (gate)
             {
-                if (!ReferenceEquals(s, recovered) && clock.GetUtcNow() >= recoveredUntil)
+                left = old.Left(s, next);
+                if (next is not null) living[id] = next;
+            }
+            var pending = old.Reading is { } reading ? await reading.ConfigureAwait(false) : null;
+            var timer = pending is { Request: true, Started: true } ? Renewing(old.Agent!, pending, leases.Direct) : null;
+            try
+            {
+                if ((pending ?? old.Work) is { Started: false } take && old.Agent is { } reader)
+                    await writes.RetryAsync(() => reader.GiveBack(take.Receipt, clock.GetUtcNow()), stop.Token).ConfigureAwait(false);
+                if (next is not null)
                 {
                     recoveredUntil = writes.Deadline;
-                    // Install the inbox first. A return or parent end lost before this point
-                    // is in the table, anything later will also reach the new life.
-                    life = living[id] = new Life(stop.Token) { Ended = old.Ended };
-                    try
-                    {
-                        await RecoverAsync([id], left.Select(a => (a.Read.Message, (Asked?)a)), previous: old).ConfigureAwait(false);
-                        recovered = Table()[id];
-                        continue;
-                    }
-                    catch (Exception) { left = [.. left, .. life.Left()]; life.Dispose(); }
+                    life = next;
+                    life.Inherit(old, s, pending, timer);
+                    await RecoverAsync([id], left.Select(a => (a.Read, a.Renewal)), previous: old).ConfigureAwait(false);
+                    recovered = Table()[id];
+                    continue;
                 }
+            }
+            catch (Exception)
+            {
+                if (next is not null) { left = [.. left, .. next.Left(s)]; next.Dispose(); }
                 await stop.CancelAsync().ConfigureAwait(false);
             }
-            if (old.Agent is { } agent && old.Work is not { Started: true }) await agent.DisposeAsync().ConfigureAwait(false);
+            if (lost) await stop.CancelAsync().ConfigureAwait(false);
+            if (old.Agent is { } agent && old.Work is not { Started: true } && timer is null)
+                await agent.DisposeAsync().ConfigureAwait(false);
             foreach (var ask in left)
                 if (!s.Accepted(ask.Read.Message)) try { await Refuse(ask, stop.IsCancellationRequested ? "the runtime is stopping" : null).ConfigureAwait(false); }
                     catch (Exception) { }
@@ -374,11 +394,8 @@ public sealed partial class RuntimeService
         }
         if (item is Life.Lookup ready)
         {
-            try
-            {
-                if (life.Agent is null && s.Listening) await PrepareAsync(id, life, Machine.Prepare(s)).ConfigureAwait(false);
-            }
-            finally { ready.TrySetResult(life.Agent is { } agent ? new(agent, life.Given!) : null); }
+            if (life.Agent is null && s.Listening) await PrepareAsync(id, life, Machine.Prepare(s)).ConfigureAwait(false);
+            ready.TrySetResult(life.Agent is { } agent ? new(agent, life.Given!) : null);
             return;
         }
         var input = item switch

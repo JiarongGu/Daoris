@@ -8,6 +8,50 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
+    [Theory]
+    [InlineData(Became, Stop)]
+    [InlineData(Entered, Say)]
+    [InlineData(Refused, Resume)]
+    public async Task Loss_during_a_verb_write_keeps_the_hand_and_the_queue(string write, string verb)
+    {
+        await using var rig = await Rig.Open(drivers: WaitFixture.Held());
+        var (id, _) = await rig.Start("work");
+        await rig.Ran(id, 1);
+        rig.Store.FailOnce(write, new Rig.Recorded.Busy());
+        var first = rig.Call(verb, id, "first");
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        var next = rig.Call(Say, id, "next");
+        await rig.Call(Context, id);
+        rig.Service.LifeOf(id)!.Cancel();
+
+        var last = (await next).Reply!;
+        var original = rig.Record().First(Rig.Written(verb, id));
+        Assert.Contains(rig.Record(), m => m.Message.Re == original.Seq && m.Seq < last.Seq && m.Message.Kind is Refused or CarriedOut);
+        var answer = (await first).Reply!.Message;
+        if (verb == Resume) Assert.Contains("not stopped", answer.Text);
+        else Assert.Equal(CarriedOut, answer.Kind);
+        if (verb == Stop) Assert.Contains("it is stopped", last.Message.Text);
+        else Assert.Equal(CarriedOut, last.Message.Kind);
+    }
+
+    [Fact]
+    public async Task A_committed_stop_is_renewed_while_replay_reads_history()
+    {
+        await using var rig = await Rig.Open(drivers: deaf);
+        var (id, _) = await rig.Start("work");
+        await rig.Ran(id, 1);
+        var stop = await rig.Window.SendAdmittedAsync(new Message(Stop, id)
+            { Request = true, Key = "halt", Deadline = rig.Clock.Now + Rig.Ending });
+        await deaf.Interrupted.WaitAsync(Patience.Token);
+        rig.Store.Wrote = row =>
+        {
+            if (row.Message is { Subject: "runtime.facts", Kind: Kinds.GroupCreate or Kinds.GroupLeave })
+                rig.Clock.Now += FakeClock.Lease / 2;
+        };
+        await using var again = await rig.Restart().WaitAsync(Patience.Token);
+        Assert.Equal(CarriedOut, again.Store.Ending(stop.Seq)?.Reply?.Message.Kind);
+    }
+
     [Fact]
     public async Task An_expired_close_recovers_the_stop_on_its_original_receipt_then_admits_the_queue()
     {

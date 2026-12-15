@@ -62,9 +62,8 @@ public sealed partial class RuntimeService
         }
         else
         {
-            if (living.TryGetValue(session!, out var target))
-                try { about = (await target.AttemptAsync().WaitAsync(left, clock, ct).ConfigureAwait(false))?.Agent.Consumer; }
-                catch (TimeoutException) { return Timeout(); }
+            try { about = (await AttemptAsync(session!).WaitAsync(left, clock, ct).ConfigureAwait(false))?.Agent.Consumer; }
+            catch (TimeoutException) { return Timeout(); }
             if (about is null) return new Input.Reply(id, Kinds.Interrupted, Kinds.Interrupted);
         }
         return deadline <= clock.GetUtcNow() ? Timeout() : new Input.Routed(id, new Message(kind, (role ?? session)!)

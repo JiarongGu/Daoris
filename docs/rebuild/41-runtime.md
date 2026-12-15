@@ -178,12 +178,15 @@ a replacement or records the session's end. An exit code is optional evidence.
   are refused. Cancelling a pending kernel read prevents fresh takes even when the
   handle stays attached to renew a started question. Unstarted role work goes back.
   A detached caller can rejoin its keyed door and retrieve a later answer.
-- **Loss of one life.** The runtime cancels that life's tasks and closes its inbox.
+- **Loss of one life.** The runtime cancels that life's tasks and swaps inboxes.
+  The replacement takes pending lookups, verbs and any started work on the original
+  consumer, including a direct read that committed during cancellation.
   [Recovery](47-run-settlement.md#5-shutdown-and-restart-checks) uses the same fold and
   group proof as restart, keeping its admission place when still active. A withdrawn
   stop that cancelled preparation also takes this path. A failed recovery or repeated
   loss ends the runtime so the next open can recover the whole table.
-- **Restart.** `Replay.cs` folds broadcasts through the position at open. For each launch
+- **Restart.** `Replay.cs` resumes and renews held runtime requests before folding the
+  session facts through the watch's starting position. For each launch
   still unmatched since the kernel last opened, it asks the same Hal to end the named group.
   All these ends share [one recovery lease](47-run-settlement.md#2-one-owner-and-one-way-to-start).
   Earlier launches are covered by the previous [Hal's drain or death](38-hal-service.md#6-groups-and-programs).

@@ -52,7 +52,7 @@ a fresh machine under the same run number. A move or park already records its
 destination, so closing needs no `run.closing` fact.
 
 `run.closed` matches all openings of that run. [Replay](../../src/Daoris.Runtime/Replay.cs)
-asks Hal to end each unmatched launch since the kernel's last `kernel.opened`,
+asks Hal to end each unmatched launch since the kernel opened,
 including a refused warm launch whose end may already have succeeded. Earlier launches
 are covered by the previous Hal's successful drain or death on application restart.
 Live settlement dispatches all outstanding ends for the run together. Replay does
@@ -134,8 +134,11 @@ stop directly on `Stopped` and waits for its children just like a resident helpe
 Shutdown leaves an accepted stop unanswered for replay, including one still waiting
 for a child. A failed refusal cannot give a later verb credit for that stop.
 
-Resending a key during close joins the kernel's original wait. [Replay](../../src/Daoris.Runtime/Replay.cs)
-matches the request to the sequence and key saved by the fold. A later state or
+Resending a key during close joins the kernel's original wait. Before reading history,
+[Replay](../../src/Daoris.Runtime/Replay.cs) asks the kernel to resume the runtime group's
+requests held at open and starts their renewals. The same opening position separates
+launches covered by the old Hal from those still needing proof. Replay matches each
+request to the sequence and key saved by the fold. A later state or
 policy change leaves the link intact. It answers the resumed receipt after recovering runs
 and returning child outcomes. The kernel keeps the one answer for later resends.
 
@@ -149,15 +152,17 @@ would race Hal. The runtime renews started work and committed stops until the
 kernel ends their receipts. Replay can then answer under the original keys.
 
 If one life ends with work outstanding, the [supervisor](../../src/Daoris.Runtime/RuntimeService.cs)
-cancels its calls, seals its machine and closes its inbox before installing another.
+cancels its calls, seals its machine and swaps inboxes before waiting for a read or return.
 [Recovery](../../src/Daoris.Runtime/Replay.cs) takes the whole table at open and just
 that session after a loss. One deadline covers group proof, recovered facts, child
 returns and answers. Parents recover first. A replacement inbox accepts posts while
 recovery reads the parent state and child closes from the table. This also covers a
 post that missed both inboxes. Work begins after recovery.
 
-The replacement keeps the consumer and any started work with its renewal. It
-returns unstarted work. A held verb brings its original receipt and renewal.
+The replacement keeps the consumer and started work with its renewal, including
+a direct question committed as the read was cancelled. Unstarted role work goes back.
+Outstanding consumer lookups and unaccepted verbs reach the new inbox in order.
+A held verb brings its original receipt and renewal.
 Only a restart needs to resume one. The folded sequence and key identify a
 committed stop even if its helper has since failed. The answer waits for any
 remaining child returns. A refusal that exhausted its write attempts gets no

@@ -14,7 +14,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     readonly CancellationTokenSource ended = CancellationTokenSource.CreateLinkedTokenSource(stopping);
     public CancellationToken Token => ended.Token;
     public void Cancel() => ended.Cancel();
-    public void Seed(Do first) => deferred.AddLast(first);
+    public void Seed(object first) => deferred.AddFirst(first);
 
     /// <summary>The life itself, once it is under way.</summary>
     public Task Ended { get; set; } = Task.CompletedTask;
@@ -26,6 +26,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public Handle? Agent { get; set; }
     public int Prepared { get; set; }
     public Task<Read?>? Reading { get; private set; }
+    ITimer? pendingRenewal;
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
     RetryRead? paused;
     public Read? Work { get; private set; }
@@ -73,11 +74,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public sealed record Attempt(Handle Agent, Given Given);
     public sealed class Lookup() : TaskCompletionSource<Attempt?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public Task<Attempt?> AttemptAsync()
-    {
-        var ready = new Lookup();
-        return Post(ready) ? ready.Task : Task.FromResult<Attempt?>(null);
-    }
+    Lookup? lookup;
 
     sealed record FromAttempt(Handle From, object What);
     sealed class RetryRead;
@@ -90,10 +87,20 @@ sealed class Life(CancellationToken stopping) : IDisposable
         return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
     }
 
-    public void Inherit(Life previous)
+    public void Inherit(Life previous, Session session, Read? pending, ITimer? timer)
     {
         (Agent, Given, Prepared) = (previous.Agent, previous.Given, previous.Prepared);
-        if (previous.Work is { Started: true } work) Offer(work, previous.renewal!);
+        if (previous.Work is { Started: true } work)
+        {
+            if (session.TakenQuestion is not null) Offer(work, previous.renewal!);
+            else (pending, timer) = (work, previous.renewal);
+        }
+        if (pending is { Started: true })
+        {
+            Reading = Task.FromResult<Read?>(pending);
+            pendingRenewal = timer;
+            Seed(new FromAttempt(Agent!, pending));
+        }
     }
 
     public void StartWork() => Work = Work! with { Started = true };
@@ -150,6 +157,8 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     public Verb Hold(Asked asked) => (InHand = asked).Verb;
 
+    public void StartVerb() => InHand = InHand! with { Read = InHand.Read with { Started = true } };
+
     /// <summary>The verb in hand, let go to be answered.</summary>
     public void Answered(bool lost = false)
     {
@@ -204,6 +213,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
         while (true)
         {
             var next = await ReadyAsync().ConfigureAwait(false);
+            lookup = next as Lookup;
             if (next is not Asked) Token.ThrowIfCancellationRequested();
             // The timer posts the original item. Preparation may already have
             // buffered it, so release its place only when it is actually taken.
@@ -220,20 +230,29 @@ sealed class Life(CancellationToken stopping) : IDisposable
             {
                 if (attempt.From != Agent) continue;
                 next = attempt.What;
-                if (next is Read) Reading = null;
+                if (next is Read)
+                {
+                    pendingRenewal?.Dispose();
+                    Reading = null;
+                }
             }
             return next;
         }
     }
 
     /// <summary>What is still asked of the session at its life's end, the verb in hand first; nothing can be asked of it after.</summary>
-    public Asked[] Left()
+    public Asked[] Left(Session session, Life? replacement = null)
     {
         inbox.Writer.TryComplete();
+        if (lookup is { Task.IsCompleted: false }) deferred.AddFirst(lookup);
         if (InHand is { } held) deferred.AddFirst(held);
         while (inbox.Reader.TryRead(out var incoming)) deferred.AddLast(incoming);
-        foreach (var lookup in deferred.OfType<Lookup>()) lookup.TrySetResult(null);
-        return [.. deferred.OfType<Asked>()];
+        var left = new List<Asked>();
+        foreach (var item in deferred)
+            if (item is Asked ask && (replacement is null || session.Accepted(ask.Read.Message))) left.Add(ask);
+            else if (item is Lookup or Asked && replacement is not null) replacement.Post(item);
+            else if (item is Lookup pending) pending.TrySetResult(null);
+        return [.. left];
     }
 
     public void Dispose()

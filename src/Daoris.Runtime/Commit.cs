@@ -168,7 +168,7 @@ public sealed partial class RuntimeService
         {
             if (!await WriteAsync(step, Add, agent, life.Token, proof).ConfigureAwait(false)) return;
         }
-        catch when (step.VerbAnswer is Do.Refuse && step.Written.IsEmpty)
+        catch (Exception e) when (e is not OperationCanceledException && step.VerbAnswer is Do.Refuse && step.Written.IsEmpty)
         {
             life.Answered();
             return;
@@ -184,6 +184,7 @@ public sealed partial class RuntimeService
             if (delay > TimeSpan.Zero) life.PausePull(delay, clock);
         }
         if (step.VerbAnswer is not null) life.Answered();
+        else if (step.StartsVerb(input)) life.StartVerb();
         foreach (var answer in calls) _ = life.AwaitAsync(agent!, answer);
         if (step.Terminal is not null) EndChildren(s);
         foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
