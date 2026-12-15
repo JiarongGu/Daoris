@@ -536,14 +536,23 @@ public sealed partial class RuntimeService
                 { Summary = run.Opened.Summary is not null }], [])).ConfigureAwait(false);
     }
 
-    async Task EndLaunchAsync(string name, CancellationToken until)
+    async Task EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null)
     {
         var hal = new HalClient(handle);
         while (true)
         {
-            using var bound = new CancellationTokenSource(policy.Ending, clock);
-            var result = await hal.EndGroupAsync(name, clock.GetUtcNow() + leases.Runtime, bound.Token).ConfigureAwait(false);
-            if (result.Done) return;
+            if (recovery is not null) until.ThrowIfCancellationRequested();
+            try
+            {
+                // Shutdown still gets one bounded attempt. Replay has one lease for all calls and waits.
+                using var bound = new CancellationTokenSource(policy.Ending, clock);
+                using var linked = recovery is null ? null : CancellationTokenSource.CreateLinkedTokenSource(until, bound.Token);
+                var token = linked?.Token ?? bound.Token;
+                var result = await hal.EndGroupAsync(name, recovery ?? clock.GetUtcNow() + leases.Runtime, token)
+                    .WaitAsync(token).ConfigureAwait(false);
+                if (result.Done) return;
+            }
+            catch (Exception) { }   // A failed send leaves the same launch outstanding as a failed reply.
             await Task.Delay(policy.Backoff, clock, until).ConfigureAwait(false);
         }
     }

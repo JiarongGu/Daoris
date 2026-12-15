@@ -33,10 +33,10 @@ sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, 
     readonly HalClient hal = new(agent);
     readonly ConcurrentDictionary<string, TaskCompletionSource<int>> exits = new();
     readonly CancellationTokenSource retired = new();
-    readonly Queue<string> launches = [];
+    readonly List<string> launches = [];
 
-    // Only the life commits a registration or settles the queue. A cancelled waiter cannot
-    // take its name out of the queue, even if it withdraws before Hal answers the start.
+    // Only the life registers or settles launches. A cancelled waiter cannot
+    // take its name back, even if it withdraws before Hal answers the start.
     public sealed class Registration(RunMachine scope) : TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously)
     {
         public bool Active(RunMachine current) => scope == current && !scope.retired.IsCancellationRequested;
@@ -48,7 +48,7 @@ sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, 
         var name = $"launch-{Guid.NewGuid():N}";
         try { await commit(new(session.Id, run, session.Attempt, name)).ConfigureAwait(false); }
         catch (Exception error) { request.SetException(error); return; }
-        launches.Enqueue(name);
+        launches.Add(name);
         request.SetResult(name);
     }
 
@@ -57,10 +57,12 @@ sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, 
     public async Task SettleAsync()
     {
         Seal();
-        while (launches.TryPeek(out var name))
+        await Task.WhenAll(launches.ToArray().Select(Settle)).ConfigureAwait(false);
+
+        async Task Settle(string name)
         {
             await end(name).ConfigureAwait(false);
-            launches.Dequeue();
+            lock (launches) launches.Remove(name);
         }
     }
 

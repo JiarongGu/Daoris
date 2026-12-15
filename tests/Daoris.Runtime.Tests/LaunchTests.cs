@@ -158,6 +158,75 @@ public sealed class LaunchTests
     }
 
     [Fact]
+    public async Task A_failed_end_write_retries_after_backoff_without_failing_the_session()
+    {
+        var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await rig.Ran(id, 1);
+        var second = new TaskCompletionSource<DateTimeOffset>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = true;
+        rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup)) return;
+            if (!first) { second.TrySetResult(rig.Clock.Now); return; }
+            first = false;
+            throw new IOException("end not recorded");
+        };
+        var retry = rig.Clock.Now + Policy.Backoff;
+        script.Current.Report(new Report.RunEnded("death", 1));
+        await Task.WhenAny(second.Task, rig.Clock.UntilWaiting(retry, Patience.Token)).WaitAsync(Patience.Token);
+        rig.Clock.Now = retry;
+        Assert.Equal(retry, await second.Task.WaitAsync(Patience.Token));
+        var record = await rig.Until(Rig.Written(RunClosed, id));
+        Assert.DoesNotContain(record, Rig.Written(Closed, id).Invoke);
+        await rig.Advance(Policy.Backoff);
+        await rig.Ran(id, 2);
+    }
+
+    [Fact]
+    public async Task Replay_bounds_an_end_in_flight_by_the_remaining_recovery_lease()
+    {
+        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var armed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var driver = new Launching(new(Rig.Provider, new TaskCompletionSource().Task));
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig, (_, killed) =>
+        {
+            killed.Register(() => throw new IOException("kill failed"));
+            armed.SetResult();
+            return exit.Task.WaitAsync(Patience.Token);
+        });
+        await armed.Task.WaitAsync(Patience.Token);
+        await rig.Ran(id, 1);
+        await rig.DropRuntime();
+        await rig.RuntimeEnded;
+        var lease = Policy.Backoff + TimeSpan.FromMilliseconds(100);
+        var deadline = rig.Clock.Now + lease;
+        var recovery = rig.RestartRuntime(lease);
+        try
+        {
+            await rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token);
+            var retry = new TaskCompletionSource<Stored>(TaskCreationOptions.RunContinuationsAsynchronously);
+            rig.Store.Wrote = m => { if (m.Message.Kind == HalProtocol.EndGroup) retry.TrySetResult(m); };
+            rig.Clock.Now += Policy.Backoff;
+            var pending = await retry.Task.WaitAsync(Patience.Token);
+            Assert.True(pending.Message.Deadline <= deadline);
+            rig.Clock.Now = deadline;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => recovery.WaitAsync(Patience.Token));
+            Assert.True(recovery.IsCanceled);
+            Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
+        }
+        finally
+        {
+            exit.TrySetResult(0);
+            try { await recovery.WaitAsync(Patience.Token); }
+            catch (OperationCanceledException) when (recovery.IsCanceled) { }
+        }
+    }
+
+    [Fact]
     public async Task A_failed_end_holds_the_retry_even_with_a_root_exit()
     {
         var armed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -172,6 +241,9 @@ public sealed class LaunchTests
         });
         await rig.Ran(id, 1);
         await armed.Task.WaitAsync(Patience.Token);
+        rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
+        var other = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
+        using var streams = StreamRun.Value(other).Streams;
         script.Current.Report(new Report.RunEnded("death", 1));
         await rig.Advance(Policy.Backoff);
         var record = rig.Record();
@@ -179,6 +251,8 @@ public sealed class LaunchTests
         await rig.Until(Rig.Written(RunClosed, id));
         var settled = rig.Record();
         var name = settled.First(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject;
+        var names = settled.Where(m => m.Message.Kind == HalProtocol.EndGroup).Select(m => m.Message.Subject).ToArray();
+        Assert.Equal([name, other.Value!.Tree.Split('/')[0], name], names);
         Assert.True(Proof(settled, name) < settled.Single(Rig.Written(RunClosed, id)).Seq);
     }
 
@@ -203,6 +277,8 @@ public sealed class LaunchTests
         await opening.Task.WaitAsync(Patience.Token);
         // A second registration committed but the runtime died before its group open.
         await first.Service.WriteAsync(new([new SessionFact.RunOpening(id, 1, 1, "unsent")], [])).WaitAsync(Patience.Token);
+        await first.Service.WriteAsync(new([new SessionFact.Requested("later", "builder", new("w"), "next", null),
+            new SessionFact.RunOpening("later", 1, 1, "other"), new SessionFact.Became("later", SessionState.WaitingOnPerson)], [])).WaitAsync(Patience.Token);
         await first.DropRuntime();
         await first.RuntimeEnded;
         var cut = first.Store.Load().LastSeq;
@@ -219,6 +295,11 @@ public sealed class LaunchTests
         await rig.Ran(id, 1);
         var record = rig.Record();
         var lost = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        if (!whole)
+        {
+            var ends = record.Where(m => m.Seq > cut && m.Message.Kind == HalProtocol.EndGroup).Select(m => m.Message.Subject).ToArray();
+            Assert.Equal([ends[0], "unsent", "other", ends[0]], ends);
+        }
         Assert.Equal(("lost", 1), (Rig.Body(lost)["reason"]!.ToString(), Rig.Body(lost)["run"]!.GetValue<int>()));
         Assert.Equal(2, script.Starts.Last().Run);
         Assert.Equal(Entry.Brief, Assert.Single(script.Turns).Input.Kind);

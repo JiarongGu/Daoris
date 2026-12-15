@@ -137,13 +137,13 @@ sealed class Rig : IAsyncDisposable
         return this;
     }
 
-    public async Task RestartRuntime()
+    public async Task RestartRuntime(TimeSpan? runtimeLease = null)
     {
         await RuntimeEnded;
         Store.Writing = null;
         Store.Taken = null;
         runtime = kernel.Attach(Runtime);
-        await RunRuntime();
+        await RunRuntime(runtimeLease);
     }
 
     async Task RunRuntime(TimeSpan? runtimeLease = null)

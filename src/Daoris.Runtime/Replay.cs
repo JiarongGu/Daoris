@@ -25,17 +25,15 @@ public sealed partial class RuntimeService
         }
         await LeaveAsync(watch).ConfigureAwait(false);
         var parentsFirst = table.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
-        foreach (var id in parentsFirst)
+        // A new kernel follows the old Hal's drain or death. A new handle alone proves neither.
+        // Dispatch across sessions before waiting for any retry. Only facts need parent order.
+        var deadline = clock.GetUtcNow() + leases.Runtime;
+        using (var recovery = new CancellationTokenSource(leases.Runtime, clock))
         {
-            // A new kernel follows the old Hal's drain or death. A new handle alone proves neither.
-            foreach (var (opening, seq) in table[id].Launches)
-            {
-                if (seq <= boot) continue;
-                using var recovery = new CancellationTokenSource(leases.Runtime, clock);
-                await EndLaunchAsync(opening.Launch, recovery.Token).ConfigureAwait(false);
-            }
-            await WriteAsync(Machine.Recover(table[id], table)).ConfigureAwait(false);
+            var pending = parentsFirst.SelectMany(id => table[id].Launches).Where(l => l.Seq > boot);
+            await Task.WhenAll(pending.Select(l => EndLaunchAsync(l.Fact.Launch, recovery.Token, deadline))).ConfigureAwait(false);
         }
+        foreach (var id in parentsFirst) await WriteAsync(Machine.Recover(table[id], table)).ConfigureAwait(false);
         foreach (var id in parentsFirst.Reverse())
         {
             var returns = table[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(table[a.Child!]));
