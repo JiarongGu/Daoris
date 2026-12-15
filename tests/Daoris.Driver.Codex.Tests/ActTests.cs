@@ -25,7 +25,10 @@ public sealed class ActTests : Rows
         var act = Assert.IsType<ActProposed>(Assert.Single(call.Reports));
         Assert.Equal((ActClass.Door, "hand.back", "done", 4, 7), (act.Class, act.Door, act.Input, act.Act.Run, act.Act.Turn));
         Assert.Empty(call.Lines);
-        var answered = Codec.Result(call.State, act.Act, outcome, "answer");
+        var repeated = Codec.Read(call.State, request);
+        Assert.Empty(repeated.Lines);
+        Assert.Empty(repeated.Reports);
+        var answered = Codec.Result(repeated.State, act.Act, outcome, "answer");
         var reply = Answer(answered, "DynamicToolCallResponse");
         Assert.Equal(42, reply.GetProperty("id").GetInt32());
         var result = reply.GetProperty("result");
@@ -60,6 +63,7 @@ public sealed class ActTests : Rows
             var line = JsonElement.Parse(Assert.Single(refused.Lines));
             Assert.Equal("q", line.GetProperty("id").GetString());
             Assert.True(line.TryGetProperty("error", out _));
+            Assert.Empty(Codec.Read(refused.State, raw).Lines);
         }
     }
 
@@ -135,8 +139,10 @@ public sealed class ActTests : Rows
         Assert.IsType<Malformed>(Assert.Single(again.Reports));
         var reused = Codec.Read(accepted.State, Event("CommandExecutionRequestApprovalParams",
             new { threadId, turnId, itemId = "shell", approvalId = "other", startedAtMs = 2 }, "rpc"));
-        Assert.IsType<Malformed>(Assert.Single(reused.Reports));
-        Assert.DoesNotContain("accept", Assert.Single(reused.Lines));
+        Assert.Empty(reused.Lines);
+        Assert.Empty(reused.Reports);
+        var ended = End(accepted.State);
+        Assert.Empty(Ask(ended.State, true).Lines);
     }
 
     [Fact]
@@ -164,8 +170,8 @@ public sealed class ActTests : Rows
         var completed = Item(allowed.State, Patch("failed"));
         Assert.Equal(write.Act, Assert.IsType<ActDone>(Assert.Single(completed.Reports)).Act);
         var duplicate = Codec.Read(completed.State, ask);
-        Assert.IsType<Malformed>(Assert.Single(duplicate.Reports));
-        Assert.DoesNotContain("accept", Assert.Single(duplicate.Lines));
+        Assert.Empty(duplicate.Lines);
+        Assert.Empty(duplicate.Reports);
     }
 
     [Fact]

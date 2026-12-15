@@ -16,9 +16,6 @@ public sealed partial class Codec
         }
         p.Name("threadId");
         p.Name("turnId");
-        var key = JsonSerializer.Serialize(rpc);
-        if (Current.Requests.Contains(key)) throw new JsonException();
-        Current = Current with { Requests = Current.Requests.Add(key) };
         if (method == "item/tool/call")
         {
             if (p.Has("namespace") || !state.Launch.Doors.TryGetValue(p.Name("tool"), out var door)) throw new JsonException();

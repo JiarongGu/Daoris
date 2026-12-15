@@ -98,7 +98,8 @@ patches and escalations ask. Until promotion the driver reports `ActProposed`, a
 request itself with `accept` and reports `ActDone` on completion. The runtime sends no
 `Decide` for a seen act. After promotion both paths wait for `Decide` on the proposed write.
 
-Track the JSON-RPC request and `approvalId` separately from `itemId`. If first output already
+Track the JSON-RPC request and `approvalId` separately from `itemId`. Drop repeated request
+ids across the run, including pending requests and those answered with an error. If first output already
 proposed a `run`, give the escalation a fresh `write` act id keyed by the item and approval
 request. Keep the original id for the `run` and settle the two acts separately.
 Answer each decision with plain `accept` or `decline` only. Never grant

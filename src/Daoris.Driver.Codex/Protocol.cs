@@ -23,6 +23,7 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal bool First { get; init; } = true;
     internal TurnState? Turn { get; init; }
     internal ImmutableHashSet<string> EndedTurns { get; init; } = [];
+    internal ImmutableHashSet<string> Requests { get; init; } = [];
     internal Counts? Total { get; init; } = new(0, 0, 0, 0, 0);
     internal ImmutableDictionary<(string Bucket, string Window), Report.Quota> Limits { get; init; }
         = ImmutableDictionary<(string, string), Report.Quota>.Empty;
@@ -39,7 +40,6 @@ internal sealed record TurnState(int Number, string ClientId, string Model)
     internal string? BadCounts { get; init; }
     internal ImmutableDictionary<string, string> Kinds { get; init; } = ImmutableDictionary<string, string>.Empty;
     internal ImmutableHashSet<string> Completed { get; init; } = [];
-    internal ImmutableHashSet<string> Requests { get; init; } = [];
     internal ImmutableDictionary<string, Native> Items { get; init; } = ImmutableDictionary<string, Native>.Empty;
     internal ImmutableDictionary<ActId, JsonElement> Pending { get; init; } = ImmutableDictionary<ActId, JsonElement>.Empty;
     internal ImmutableHashSet<string> Used { get; init; } = [];

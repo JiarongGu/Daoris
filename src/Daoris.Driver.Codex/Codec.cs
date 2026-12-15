@@ -71,7 +71,15 @@ public sealed partial class Codec
         {
             var frame = JsonElement.Parse(line);
             if (!frame.Has("method")) return codec.Reply(frame);
-            if (frame.Has("id")) codec.request = RpcId(frame.GetProperty("id"));
+            if (frame.Has("id"))
+            {
+                var rpc = RpcId(frame.GetProperty("id"));
+                var key = JsonSerializer.Serialize(rpc);
+                if (state.Requests.Contains(key)) return codec.Finish();
+                // Reserve even an invalid call's id. Its error is its one answer.
+                codec.state = state = state with { Requests = state.Requests.Add(key) };
+                codec.request = rpc;
+            }
             codec.Receive(frame.Name("method"), frame.GetProperty("params"), line);
             return codec.Finish();
         }
