@@ -15,7 +15,9 @@ public sealed class CodexContract : DriverContract, IAsyncLifetime
     {
         server.Silent = scene == Scene.Cancel;
         server.Turns = s => s.Exercise(scene, act);
-        return new(Server.Driver(new FakeClock()), server.Machine, () => server.Doors, () => server.Effects, () => null,
+        var driver = Server.Driver(new FakeClock());
+        if (scene == Scene.RefusedMark) Assert.True(driver.Describe().Resumes);
+        return new(driver, server.Machine, () => server.Doors, () => server.Effects, () => null,
             () => server.Launches, server.Launched.Task, () => server.Processes.Alive > 0, Env: Server.Environment);
     }
 
