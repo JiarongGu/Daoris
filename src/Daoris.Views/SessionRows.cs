@@ -51,7 +51,11 @@ sealed class SessionRows
         Row Run(int n)
         {
             var row = Item("run", $"{n}", Words.Number("views.run", n));
-            return row with { Evidence = row.Evidence with { Run = n } };
+            return row with
+            {
+                Wait = session.ExitWait ? ExitWait : null,
+                Evidence = row.Evidence with { Run = n },
+            };
         }
         Row Turn(int n) => Item("turn", $"{n}", Words.Number("views.turn", n));
         Row Act(ActId act) => Item("act", $"{act.Run}/{act.Turn}/{act.Id}");
@@ -123,11 +127,11 @@ sealed class SessionRows
                 Put(openedRun with { State = "open", Evidence = openedRun.Evidence with { Opening = opening } });
                 break;
             case F.RunWaiting closing:
-                Put(Run(closing.Run) with { Wait = ExitWait });
+                Put(Run(closing.Run));
                 break;
             case F.RunClosed exit:
                 var run = Run(exit.Run);
-                Put(run with { State = "closed", Wait = null, Evidence = run.Evidence with { Exit = exit } });
+                Put(run with { State = "closed", Evidence = run.Evidence with { Exit = exit } });
                 break;
             case F.TurnStarted turn:
                 Put(Turn(turn.Turn) with
