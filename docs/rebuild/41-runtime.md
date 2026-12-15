@@ -135,6 +135,9 @@ unfinished descendants. A recorded child close suffices to supply a missing retu
 
 ## Failures
 
+**A run is replaced only after its exit is confirmed.** If the driver reports a close without
+an exit code, the attempt fails even when the next run would wait for a message, reset or resume.
+
 - **Step or call failure.** The life feeds `Input.Failed` to the machine. A failed initial
   prepare, missing driver, broken card or unexpected call failure ends the session with a reason.
   If even the failure cannot be written, the life still tries to close and release.
@@ -142,15 +145,15 @@ unfinished descendants. A recorded child close suffices to supply a missing retu
 - **Provider death.** Unexpected death at first launch or between turns fails the session.
   During work it cuts the turn and records the exit and last lines where known. A person's
   interrupt ends the turn interrupted. A cut question interrupts its request. Neither retries.
-  Otherwise a retry requires a confirmed exit, including when a continuation dies opening.
-  Without an exit code the attempt fails. A retry frees the place, keeps the attempt and seeks
-  admission after back-off. `Policy` allows two retries by default with two seconds' back-off.
+  A retry frees the place, keeps the attempt and seeks admission after back-off. A continuation
+  that dies opening can spend another retry. `Policy` allows two retries by default with two seconds' back-off.
   The timer names the attempt and run. A stop drops an undelivered continuation.
 - **Shutdown.** `RuntimeService.cs` leaves the request group and returns racing requests.
   It keeps routing Hal exits while lives close their runs and refuse pending verbs. Consumers
   holding calls, children or work stay attached until kernel stop. Other attempts release.
-- **Restart.** `Replay.cs` folds broadcasts through the position at open. `Recovery.cs` closes
-  lost runs without calling Hal, cuts running turns and honours recorded hand-backs. Stopped,
+- **Restart.** The previous [Hal instance drains its trees](38-hal-service.md#6-groups-and-programs).
+  `Replay.cs` folds broadcasts through the position at open. `Recovery.cs` closes lost runs
+  without calling Hal, cuts running turns and honours recorded hand-backs. Stopped,
   done and failed sessions stay so. An interrupted work session normally needs one continuation.
   A queued session keeps its input. A lost summary adds none. [Note 43](43-once.md) covers
   recovering keys and receipts, including unstarted role work and a committed move.
