@@ -24,7 +24,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     TaskCompletionSource folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly Policy policy = new(4, FakeClock.Retry);
     long? recovering;
-    bool claimed, early;
+    bool claimed, early, quitOnLeave;
     Answer? recovered;
     CancellationTokenSource quit = new();
     Task running = Task.CompletedTask;
@@ -62,6 +62,8 @@ public sealed class LifetimeTests : IAsyncLifetime
                 throw new IOException("busy");
             }
             store.Commit(changes);
+            if (test.quitOnLeave && changes.Messages.Any(m => m.Message.Kind == Kinds.GroupLeave && m.Message.Subject == Requests))
+                test.quit.Cancel();
             if (changes.Taken.Any(t => t.Seq == test.recovering)) test.claimed = true;
             if (test.recovering is long seq && changes.Closed.TryGetValue(seq, out var end)) test.recovered = end;
             foreach (var message in changes.Messages) test.writes.Writer.TryWrite(message);
@@ -303,6 +305,19 @@ public sealed class LifetimeTests : IAsyncLifetime
         driver.Current.End("yielded");
         var result = await again.CallAsync(question).WaitAsync(bound.Token);
         Assert.Equal((original.Seq, "checked"), (result.Seq, result.Reply?.Message.Body));
+    }
+
+    [Fact]
+    public async Task A_restart_discovered_during_the_quit_drain_still_explains_the_loss()
+    {
+        var window = await Open();
+        quitOnLeave = true;
+        failures = 2;
+        var id = await StartSession(window);
+        await running.WaitAsync(bound.Token);
+        Assert.Contains(id, Assert.Single(faults).Message);
+        Assert.Equal("views.restarting", window.Open(new("home")).Refusal?.Words.Key);
+        Assert.False(windows.Reader.TryPeek(out _));
     }
 
     [Fact]
