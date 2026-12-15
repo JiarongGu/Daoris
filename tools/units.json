@@ -139,9 +139,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 3514,
-        "tests": 5104,
-        "ratio": 1.46
+        "production": 3810,
+        "tests": 5106,
+        "ratio": 1.35
       }
     },
     {
@@ -157,15 +157,16 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 1102,
+        "production": 877,
         "tests": 1382,
-        "ratio": 1.26
+        "ratio": 1.58
       }
     },
     {
       "id": "driver-codex",
       "references": [
-        "runtime"
+        "runtime",
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Driver.Codex/"
@@ -174,9 +175,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 816,
-        "tests": 923,
-        "ratio": 1.14
+        "production": 915,
+        "tests": 1435,
+        "ratio": 1.57
       }
     },
     {
@@ -193,7 +194,7 @@
         "tests/Daoris.Claude.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 839,
+        "production": 850,
         "tests": 469,
         "ratio": 0.56
       }
