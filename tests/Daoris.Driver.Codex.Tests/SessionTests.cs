@@ -102,7 +102,7 @@ public sealed class SessionTests
     [Theory]
     [InlineData("cold reseed")]
     [InlineData("missing turns")]
-    public async Task A_continuation_fails_without_another_retry_when_the_opening_exit_is_unconfirmed(string opening)
+    public async Task A_continuation_that_dies_opening_without_an_exit_code_still_gets_its_retry(string opening)
     {
         var clock = new FakeClock();
         var policy = new Policy(1, Rig.Ending, Retries: 2);
@@ -129,8 +129,14 @@ public sealed class SessionTests
         Assert.Equal((1, server.MissingRollout ? 3 : 2), (server.Resumes, server.Launches));
         Assert.Equal(RunClosed, end.Message.Kind);
         Assert.Null(Rig.Body(end)["exit"]);
-        var step = rig.Store.Commits.Single(c => c.Messages.Contains(end));
-        Assert.Contains(step.Messages, Rig.Became(id, SessionState.Failed).Invoke);
+        Assert.Equal("death", Rig.Body(end)["cause"]!.ToString());
+        Assert.DoesNotContain(rig.Store.Commits.Single(c => c.Messages.Contains(end)).Messages, Rig.Written(Closed, id).Invoke);
+        server.MissingRollout = server.MissingTurns = false;
+        server.Preparing = null;
+        server.RejectHome = server.LoseExit = false;
+        server.Turns = s => s.BeginTurn("continue");
+        await rig.Advance(policy.Backoff);
+        await rig.Ran(id, 2);
     }
 
     [Theory]

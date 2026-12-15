@@ -15,22 +15,18 @@ public sealed class VerbTests
     {
         var hold = new TaskCompletionSource();
         var driver = new Scripted(Rig.Provider, hold.Task);
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = kind }, Rig.Machine(), new Policy(1, Rig.Ending), [driver]);
         var (id, _) = await rig.Start("first");
         await rig.Until(Rig.Written(TurnRan, id));
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
 
-        rig.Store.Writing = changes =>
-        {
-            if (changes.Messages.Any(Rig.Written(kind, id))) throw new IOException($"cannot record {kind}");
-        };
         if (kind == RunClosed) hold.SetResult();
         else Assert.Equal(Refused, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
         await rig.Until(Rig.Written(TurnStarted, next));
         var consumer = Rig.Body(rig.Record().Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
         await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
-        if (kind == RunClosed) Assert.Contains(rig.Record(), Rig.Became(id, SessionState.Done).Invoke);
+        Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
         Assert.True(driver.Disposed.Task.IsCompleted);
         Assert.Equal(Refused, (await rig.Call(Say, id, "again")).Reply?.Message.Kind);
     }
@@ -313,7 +309,7 @@ public sealed class VerbTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_throwing_close_fails_the_stop_or_park_and_releases_the_place(bool park)
+    public async Task A_throwing_close_preserves_the_stop_or_park_and_releases_the_place(bool park)
     {
         var driver = new Scripted("held", breaks: Scripted.CloseThrows, handsBack: false);
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
@@ -327,15 +323,15 @@ public sealed class VerbTests
             await rig.Call(Interrupt, id);
             rig.Clock.Now = rig.Record().Single(Rig.Written(Park, id)).Message.Due!.Value;
         }
-        else Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        else Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
         var read = await rig.Until(Rig.Became(next, SessionState.Done));
-        Assert.Contains(read, Rig.Became(id, SessionState.Failed).Invoke);
+        Assert.Contains(read, Rig.Became(id, park ? SessionState.WaitingOnPerson : SessionState.Stopped).Invoke);
         Assert.Single(read, Rig.Written(RunClosed, id).Invoke);
-        Assert.Contains(Scripted.Fell, Rig.Body(read.Single(Rig.Written(Closed, id)))["failed"]?.GetValue<string>());
+        Assert.DoesNotContain(read, Rig.Written(Closed, id).Invoke);
     }
 
     [Fact]
-    public async Task A_stalled_park_holds_the_run_open_until_the_close_bound_then_fails()
+    public async Task A_stalled_park_shows_the_wait_then_opens_for_a_message_after_group_proof()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, probe: true);
         await using var rig = await Rig.Open(drivers: driver);
@@ -351,7 +347,12 @@ public sealed class VerbTests
             await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Ending, Patience.Token);
             Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
             rig.Clock.Now += Rig.Ending;
-            await rig.Until(Rig.Became(id, SessionState.Failed));
+            var close = (await rig.Until(Rig.Written(RunClosed, id)))[^1];
+            var wait = Assert.Single(rig.Record(), Rig.Written("run.waiting@1", id).Invoke);
+            Assert.True(wait.Seq < close.Seq);
+            exit.TrySetResult(0);
+            await rig.Call(Say, id, "again");
+            await rig.Ran(id, 2);
         }
         finally { exit.TrySetResult(0); }
     }

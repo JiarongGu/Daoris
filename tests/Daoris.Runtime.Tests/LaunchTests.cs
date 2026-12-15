@@ -192,6 +192,77 @@ public sealed class LaunchTests
     }
 
     [Fact]
+    public async Task A_blocking_disposal_gets_its_grace_before_a_forced_group_end()
+    {
+        var release = new TaskCompletionSource();
+        var script = WaitFixture.Held();
+        script.Disposing = () => release.Task.Wait(Patience.Token);
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await rig.Ran(id, 1);
+        script.Current.Report(new Report.RunEnded("death", 1));
+        await script.Closing.Task.WaitAsync(Patience.Token);
+        try
+        {
+            Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == HalProtocol.EndGroup);
+            await rig.Advance(Rig.Ending);
+            await rig.Until(Rig.Written(RunClosed, id));
+            var record = rig.Record();
+            var name = record.Single(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject;
+            Assert.True(Proof(record, name) < record.Single(Rig.Written(RunClosed, id)).Seq);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Fact]
+    public async Task A_park_folds_messages_while_Hal_is_retrying_and_discards_late_reports()
+    {
+        var script = new Scripted(Rig.Provider, handsBack: false);
+        using var driver = new Launching(script);
+        await using var rig = await Rig.Open(Policy, driver);
+        var id = await Start(rig);
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Writing = changes =>
+        {
+            if (changes.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup) && failed.TrySetResult())
+                throw new IOException("unavailable");
+        };
+        await rig.Call(Interrupt, id);
+        rig.Clock.Now += rig.Park;
+        await failed.Task.WaitAsync(Patience.Token);
+        var say = rig.Call(Say, id, "during close");
+        try
+        {
+            await rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token);
+            script.Current.Report(new Report.Malformed("late"));
+            Assert.Equal(CarriedOut, (await say.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Kind);
+            Assert.Single(driver.Machines);
+        }
+        finally { rig.Clock.Now += Policy.Backoff; }
+        await rig.Ran(id, 2);
+        var record = rig.Record();
+        Assert.True((await say).Reply!.Seq < record.Single(Rig.Written(RunClosed, id)).Seq);
+        Assert.DoesNotContain(record, Rig.Written(Malformed, id).Invoke);
+        Assert.Equal("during close", script.Turns.Last().Input.Text);
+    }
+
+    [Fact]
+    public async Task A_refused_group_end_leaves_the_opening_for_replay_without_a_retry_loop()
+    {
+        using var driver = new Launching(new(Rig.Provider, handsBack: false));
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.EndGroup }, Rig.Machine(), Policy, [driver]);
+        var id = await Start(rig);
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var stop = rig.Call(Stop, id);
+        await Task.WhenAny(stop, rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token)).WaitAsync(Patience.Token);
+        Assert.True(stop.IsCompletedSuccessfully);
+        Assert.Equal(Refused, (await stop).Reply?.Message.Kind);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is RunClosed or Closed);
+    }
+
+    [Fact]
     public async Task Shutdown_asks_once_for_a_failing_group_and_leaves_it_for_replay()
     {
         using var driver = new Launching(WaitFixture.Held());
