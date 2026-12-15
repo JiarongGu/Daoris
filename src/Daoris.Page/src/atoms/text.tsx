@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import "./text.css";
 
 type Tone = "soft" | "faint" | "strong" | "title" | "small" | "caption" | "preview" | "meta" | "state" | "wait"
-  | "attention" | "live" | "warning";
+  | "attention" | "live" | "warning" | "muted" | "notice";
 
 export function Text({ children, tone }: { children: ReactNode; tone?: Tone }) {
   return <span className={tone ? `text ${tone}` : "text"}>{children}</span>;

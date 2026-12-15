@@ -30,7 +30,7 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
   const body = row.text && <Paragraph tone={thought ? "soft" : "read"} lines>{row.text}</Paragraph>;
   return (
     <DetailRow id={row.id} kind={kind} shape={shape}>
-      {row.kind === "stream" ? <Box className="writing" tone="muted">{headline}</Box> :
+      {row.kind === "stream" ? <Box region="writing">{headline}</Box> :
         <Fold summary={headline}>
           {thought && body}
           <Evidence row={row} />
@@ -43,16 +43,16 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
 export function Transcript({ entries, detail, more }: { entries: Row[]; detail?: Words; more: Store["more"] }) {
   const { ref, content, onScroll, behind, toFoot, earlier } = useFollow();
   return (
-    <Box className="transcript">
+    <Box region="transcript">
       <Box className="scroll" reference={ref} onScroll={onScroll} tabIndex={0} label={ui("views.session")}>
         <Box column="reading" reference={content}>
           {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
-            <Box className="earlier" key={row.id}><Button onClick={() => more(earlier)}>{say(row.words)}</Button></Box> :
+            <Box region="earlier" key={row.id}><Button onClick={() => more(earlier)}>{say(row.words)}</Button></Box> :
             <Entry key={row.id} row={row} />)}
         </Box>
       </Box>
-      {behind && <Box className="jump" tone="popover"><Button onClick={toFoot}>{ui("latestMessage")} ↓</Button></Box>}
+      {behind && <Box region="jump" shadow="floating"><Button onClick={toFoot}>{ui("latestMessage")} ↓</Button></Box>}
     </Box>
   );
 }

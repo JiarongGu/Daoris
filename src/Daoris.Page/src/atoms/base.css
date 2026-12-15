@@ -4,7 +4,8 @@
 html, body { height: 100%; }
 body { margin: 0; background: var(--raised); color: var(--ink); font-family: var(--font-ui); font-size: var(--text-body); line-height: var(--leading-body); font-synthesis-style: none; -webkit-font-smoothing: antialiased; overflow: hidden; }
 button { font: inherit; color: inherit; cursor: pointer; }
-a { color: inherit; }
+a { color: var(--accent-ink); }
+iframe { flex: none; border: 1px solid var(--line); }
 :focus-visible { outline: var(--size-edge) solid var(--accent); outline-offset: var(--size-edge); }
 ::selection { background-color: var(--accent-soft); color: var(--ink); }
 

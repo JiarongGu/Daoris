@@ -29,7 +29,7 @@ function Context({ session, store }: { session: string; store: Store }) {
   return <Fold summary={ui("context")} onToggle={setExpanded}>
     {expanded && (!result ? <Paragraph>{ui("loading")}</Paragraph> :
       result.refusal ? <Paragraph>{say(result.refusal.words)} {result.refusal.text}</Paragraph> :
-      <Box className="context stack" tone="surface">
+      <Box region="context" className="stack" fill="page" padding="regular">
         <Text tone="strong">{ui("fill")} · {result.fill}{result.limit && ` / ${result.limit}`}</Text>
         {[...result.entries, ...result.waiting].map(item =>
           <Paragraph key={item.n} lines>
@@ -47,15 +47,15 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
   const { header } = controls(session);
   const receipts = store.read().status?.receipts?.filter(r => r.card.session === e.request?.session) ?? [];
   return <>
-    <Box as="header" className="session-head" edge="bottom">
+    <Box as="header" region="session-head" edge="bottom">
       <Box column="compact">
         <Box className="split">
           <Box className="grow"><Heading level={1} title={session.text}>{label(session.title, session.text)}</Heading></Box>
           {header.map(name => <Control key={name} name={name} row={session.id} version={session.version} actions={store.actions} />)}
         </Box>
-        <Box className="byline" tone="muted">
-          <Text>{session.folder}</Text><Text>{cast(e.resolved, e.missingProvider)}</Text>
-          {session.detail && <Text>{say(session.detail)}</Text>}{session.until && <Time iso={session.until} />}<Age iso={session.at} />
+        <Box region="byline">
+          <Text tone="muted">{session.folder}</Text><Text tone="muted">{cast(e.resolved, e.missingProvider)}</Text>
+          {session.detail && <Text tone="muted">{say(session.detail)}</Text>}{session.until && <Time iso={session.until} />}<Age iso={session.at} />
         </Box>
         <Fold summary={ui("evidence")}>
           <Evidence row={session} />

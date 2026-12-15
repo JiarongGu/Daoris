@@ -1,7 +1,9 @@
 .text.soft, .paragraph.soft { color: var(--ink-soft); }
+.text.muted { color: var(--ink-soft); font-size: var(--text-small); }
+.text.notice { color: var(--you-ink); overflow-wrap: anywhere; }
 .text.faint, .text.caption, .text.state, .text.meta, .time { color: var(--ink-faint); }
 .text.strong, .text.live, .text.warning { font-weight: var(--weight-strong); }
-.text.live { color: var(--accent-ink); }
+.text.live { color: var(--accent-ink); font-size: var(--text-small); }
 .text.title { font-weight: var(--weight-strong); color: var(--ink); }
 .text.title, .text.preview, .text.meta, .heading[title] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .text.small, .text.caption, .text.state, .text.attention, .text.meta, .time { font-size: var(--text-caption); line-height: var(--leading-caption); }

@@ -22,7 +22,7 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
       <Box className="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
       <Control {...target} name="folder" />
     </Box>
-    <Box className="role-picker">
+    <Box region="role-picker">
       <Field label={ui("role")} value={draft.role} edit={role => actions.edit("home", { role })} submit={submit("preview")} />
       <Control {...target} name="preview" />
     </Box>
@@ -78,13 +78,13 @@ export function Composer({ session, store }: { session: Row; store: Store }) {
   const send = composer.includes("send") ? () => void actions.run(row, session.version, "send") : undefined;
   if (!send && !asks.length && !receipt && !session.limit &&
       !actions.operation(row, "send") && !actions.operation(row, "interrupt")) return null;
-  return <Box className="dock" edge="top">
+  return <Box region="dock" edge="top">
     <Box column="compact" className="stack">
       <LimitCard session={session} />
       {receipt && <Receipt receipt={receipt} />}
       {asks.length ? asks.map(card => <Ask key={card.version} card={card} actions={actions} />) :
         send && <>
-          {!!session.queue?.length && <Box className="queue">{session.queue.map(item =>
+          {!!session.queue?.length && <Box region="queue">{session.queue.map(item =>
             <Box key={item.number} className="toolbar">
               <Text tone="caption">{say(item.state)} · {say(item.author)}</Text>
               <Box className="grow"><Text tone="preview">{item.text}</Text></Box>

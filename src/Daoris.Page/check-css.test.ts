@@ -19,57 +19,30 @@ function page(files: Record<string, string>): string {
   return root;
 }
 
-test("a value outside tokens.css is a violation naming the file, and a role is not", () => {
-  const root = page({
-    "tokens.css": ":root { --ink: #17191c; --text-small: 0.8125rem; --radius-card: 8px; --duration-quick: 120ms; --space-2: 8px; --line: #ddd; }\n",
-    "atoms/bad.css": ".a { color: #fff; background: rgb(1 2 3); font-size: 13px; border-radius: 6px; transition: color 120ms; font-family: Arial; }\n",
-    "atoms/good.css": ".a { color: var(--ink); font-size: var(--text-small); border-radius: var(--radius-card); transition: color var(--duration-quick); padding: 0 var(--space-2); border: 1px solid var(--line); }\n",
+function compare(name: string, count: number, bad: string, good: string, reason = "") {
+  test(name, () => {
+    const found = violations(page({
+      "tokens.css": readFileSync(join(src, "tokens.css"), "utf8"),
+      "atoms/bad.css": bad,
+      "atoms/good.css": good,
+    }));
+    assert.equal(found.length, count, found.join("\n"));
+    assert.ok(found.every(line => line.includes("atoms/bad.css") && line.includes(reason)));
   });
+}
 
-  const found = violations(root);
-
-  assert.equal(found.length, 6, found.join("\n"));
-  assert.ok(found.every((f) => f.includes("atoms/bad.css")));
-});
-
-test("a length or a line height outside tokens.css is a violation, and 0, a hairline, a percentage and a role are not", () => {
-  const root = page({
-    "tokens.css": ":root { --space-2: 8px; --line: #ddd; --leading-body: 1.25rem; }\n",
-    "atoms/bad.css": ".a { padding: 7px 0.5rem; width: calc(100% - 3px); letter-spacing: 0.01em; border-left: 2px solid var(--line); line-height: 1.55; min-width: 12ch; }\n",
-    "atoms/good.css": ".a { padding: 0 var(--space-2); width: calc(100% - var(--space-2)); height: 1px; inset: 50%; margin: -1px; border: 1px solid var(--line); line-height: var(--leading-body); flex: 1 1 0; grid-template-columns: minmax(0, 1fr) auto; z-index: 2; }\n@media (max-width: 45rem) { .a { gap: 0; } }\n",
-  });
-
-  const found = violations(root);
-
-  assert.equal(found.length, 6, found.join("\n"));
-  assert.ok(found.every((f) => f.includes("atoms/bad.css")));
-});
-
-test("a literal font weight outside tokens.css is a violation, and a weight token is not", () => {
-  const root = page({
-    "tokens.css": ":root { --weight-strong: 600; --text-small: 0.8125rem; --font-ui: system-ui; }\n",
-    "atoms/bad.css": ".a { font-weight: 600; } .b { font-weight: normal; } .c { font: bold var(--text-small) var(--font-ui); }\n",
-    "atoms/good.css": ".a { font-weight: var(--weight-strong); } .b { font: inherit; }\n",
-  });
-
-  const found = violations(root);
-
-  assert.equal(found.length, 3, found.join("\n"));
-  assert.ok(found.every((f) => f.includes("atoms/bad.css") && f.includes("weight")));
-});
-
-test("a var() with a fallback is a violation, even where both sides name tokens", () => {
-  const root = page({
-    "tokens.css": ":root { --duration-quick: 120ms; --space-2: 8px; }\n",
-    "atoms/bad.css": ".a { transition: color var(--duration-quick, 0.12s); padding: var(--space-2, var(--space-2)); }\n",
-    "atoms/good.css": ".a { transition: color var(--duration-quick); padding: var(--space-2); }\n",
-  });
-
-  const found = violations(root);
-
-  assert.equal(found.length, 2, found.join("\n"));
-  assert.ok(found.every((f) => f.includes("atoms/bad.css") && f.includes("fallback")));
-});
+compare("only tokens hold colour, size, radius, duration and face values", 6,
+  ".a { color: #fff; background: rgb(1 2 3); font-size: 13px; border-radius: 6px; transition: color 120ms; font-family: Arial; }",
+  ".a { color: var(--ink); font-size: var(--text-small); border-radius: var(--radius-card); transition: color var(--duration-quick); padding: 0 var(--space-2); border: 1px solid var(--line); }");
+compare("lengths and line heights allow zero, a hairline, a percentage or a role", 6,
+  ".a { padding: 7px 0.5rem; width: calc(100% - 3px); letter-spacing: 0.01em; border-left: 2px solid var(--line); line-height: 1.55; min-width: 12ch; }",
+  ".a { padding: 0 var(--space-2); width: calc(100% - var(--space-2)); height: 1px; inset: 50%; margin: -1px; border: 1px solid var(--line); line-height: var(--leading-body); flex: 1 1 0; grid-template-columns: minmax(0, 1fr) auto; z-index: 2; }\n@media (max-width: 45rem) { .a { gap: 0; } }");
+compare("only tokens hold literal font weights", 3,
+  ".a { font-weight: 600; } .b { font-weight: normal; } .c { font: bold var(--text-small) var(--font-ui); }",
+  ".a { font-weight: var(--weight-strong); } .b { font: inherit; }", "weight");
+compare("a var() fallback fails even when it names another token", 2,
+  ".a { transition: color var(--duration-quick, 0.12s); padding: var(--space-2, var(--space-2)); }",
+  ".a { transition: color var(--duration-quick); padding: var(--space-2); }", "fallback");
 
 test("only tokens.css can define or register properties, including a sheet's own defaults", () => {
   const root = page({
@@ -133,29 +106,54 @@ test("surfaces can space a layout but cannot restyle shared components, even thr
   const root = page({
     "tokens.css": ":root { --ink: #17191c; --space: 0; }",
     "atoms/text.css": ".text.strong { color: var(--ink); } .paragraph { margin: 0; }",
-    "organisms/feed.tsx": '<Box className="feed" />',
-    "organisms/feed.css": ".feed { gap: var(--space); } .feed .strong:hover { color: var(--ink); } .feed > p { margin-block: 0; }",
+    "organisms/feed.tsx": '<Box region="feed" />',
+    "organisms/feed.css": '[data-region="feed"] { gap: var(--space); } .feed .strong:hover { color: var(--ink); } .feed > p { margin-block: 0; }',
     "templates/window.css": "@media (width > 40rem) { .side :is(.text, .paragraph) { padding: var(--space); } }",
     "places/write.css": ".form label { row-gap: 0; } .nav [aria-current] { background-color: var(--ink); }",
   });
   assert.equal(violations(root).length, 5);
 });
 
+test("root and new sheets obey the surface rules, including under media", () => {
+  const rule = "@media screen { .title-strip .button { color: var(--ink); } }";
+  const found = violations(page({ "tokens.css": ":root { --ink: #000; }", "base.css": rule, "new/pane.css": rule }));
+  assert.equal(found.length, 2);
+});
+
+test("a layout cannot hide a dynamic component variant with the same name", () => {
+  const found = violations(page({
+    "atoms/button.tsx": '<button className={variant} />',
+    "places/home.tsx": '<Box className="default" />',
+    "places/home.css": ".default { display: none !important; }",
+  }));
+  assert.ok(found.some(line => line.includes(".default")));
+});
+
+test("a container cannot change the ink or type of untoned children", () => {
+  const root = page({
+    "tokens.css": ":root { --ink: #000; --size: 1rem; }",
+    "atoms/box.css": "[data-tone] { color: var(--ink); font-size: var(--size); }",
+  });
+  assert.equal(violations(root).length, 2);
+});
+
 test("a surface only lays out its own regions, including inside a media query", () => {
   const bad = ["color: var(--ink)", "font-size: var(--ink)", "font-weight: var(--ink)", "line-height: var(--ink)",
     "opacity: .5", "box-shadow: none", "text-align: left", "padding: 0", "all: inherit", "--ink: inherit"];
-  const targets = ["div", "a", "dt", "summary", ".rail > :first-child", ".rail .button", ".button", ".foreign",
-    ".borrowed", ".choice", ".disclosure"];
+  const rail = '[data-region="rail"]';
+  const targets = ["div", "a", "dt", "summary", rail + " > :first-child", rail + " .button", ".button",
+    ...["foreign", "borrowed", "choice", "disclosure"].map(name => `[data-region="${name}"]`)];
   const root = page({
     "tokens.css": ":root { --ink: #17191c; }",
     "atoms/button.css": ".button { color: var(--ink); }",
-    "places/home.tsx": '<Box className="borrowed" />',
-    "templates/shell.tsx": '<><Box className="rail borrowed choice" /><Button className="choice" /><Box as="summary" className="disclosure" /></>',
-    "templates/shell.css": "@media (width > 40rem) { .rail { display: grid; gap: 0; height: 100%; " + bad.join("; ") +
+    "places/home.tsx": '<Box region="borrowed" />',
+    "templates/shell.tsx": '<><Box region="rail" /><Box region="borrowed" /><Button region="choice" /><Box as="summary" region="disclosure" /><Box {...props} /></>',
+    "templates/shell.css": "@media (width > 40rem) { " + rail + " { display: grid; gap: 0; height: 100%; " + bad.join("; ") +
       " } " + targets.map(selector => selector + " { width: 100%; }").join(" ") + " }",
   });
   const found = violations(root);
-  assert.equal(found.length, bad.length + targets.length, found.join("\n"));
+  assert.equal(found.length, bad.length + targets.length + 1, found.join("\n"));
+  assert.ok(found.some(line => line.includes("spread")));
 });
 
 test("the page's stylesheets as they stand hold no value outside tokens.css", () => {

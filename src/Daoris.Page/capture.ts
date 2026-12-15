@@ -113,7 +113,7 @@ async function checkDraft(ask: boolean) {
     if (document.querySelector("textarea")) throw Error("The live ask did not replace the composer");
     document.querySelector<HTMLButtonElement>(".prompt button.primary")!.click();
     await frame();
-    if (document.querySelector(".prompt") || !document.querySelector(".dock .disclosure")) throw Error("Missing receipt");
+    if (document.querySelector(".prompt") || !document.querySelector("[data-region=dock] .disclosure")) throw Error("Missing receipt");
   }
   const draft = document.querySelector("textarea")!;
   if (!draft?.value) throw Error("Missing refused draft");
@@ -132,12 +132,12 @@ async function checkDraft(ask: boolean) {
 
 async function checkHistory(restarting: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-  const area = document.querySelector<HTMLElement>(".transcript .scroll")!;
+  const area = document.querySelector<HTMLElement>("[data-region=transcript] .scroll")!;
   const foot = () => Math.abs(area.scrollTop + area.clientHeight - area.scrollHeight) <= 2;
   if (restarting) {
     const issues = [];
     const summaries = ["attempt", "run", "turn"].map(kind => area.querySelector<HTMLElement>(`[data-kind="${kind}"] summary`)!);
-    const head = document.querySelector<HTMLElement>(".session-head summary")!;
+    const head = document.querySelector<HTMLElement>("[data-region=session-head] summary")!;
     const style = (el: HTMLElement) => {
       const s = getComputedStyle(el);
       return [s.color, s.fontSize, s.gap, s.padding, s.borderRadius].join();
@@ -146,13 +146,13 @@ async function checkHistory(restarting: boolean) {
     if (innerWidth >= 1024 && new Set(summaries.map(el => el.getBoundingClientRect().top)).size !== 1)
       issues.push("Short attempt, run and turn should fit together.");
     head.click();
-    const context = document.querySelector<HTMLElement>(".session-head details details summary");
+    const context = document.querySelector<HTMLElement>("[data-region=session-head] details details summary");
     if (!context || style(context) !== style(head)) issues.push("Context needs the same disclosure.");
     if (issues.length) throw Error(issues.join(" "));
     context!.click();
     await frame();
     const brief = area.querySelector('[data-kind="brief"] p')!.textContent!;
-    if (!document.querySelector(".context")?.textContent?.includes(brief)) throw Error("Context did not load on disclosure.");
+    if (!document.querySelector("[data-region=context]")?.textContent?.includes(brief)) throw Error("Context did not load on disclosure.");
     head.click();
     await frame();
     document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
@@ -168,7 +168,7 @@ async function checkHistory(restarting: boolean) {
       last.style.paddingBottom = last.offsetHeight + "px";
       await frame();
       if (!foot()) {
-        const jump = document.querySelector<HTMLButtonElement>(".jump button");
+        const jump = document.querySelector<HTMLButtonElement>("[data-region=jump] button");
         if (!jump) throw Error("Earlier stranded the reader after " + failure);
         jump.click();
         await frame();
@@ -195,7 +195,7 @@ async function checkHistory(restarting: boolean) {
   await frame();
   const first = area.querySelector<HTMLElement>("[data-row]")!;
   const radius = (selector: string) => getComputedStyle(document.querySelector(selector)!).borderRadius;
-  if (radius(".jump button") !== radius(".earlier button")) throw Error("Transcript buttons have different radii.");
+  if (radius("[data-region=jump] button") !== radius("[data-region=earlier] button")) throw Error("Transcript buttons have different radii.");
   const top = first.getBoundingClientRect().top;
   area.querySelector("button")!.click();
   await frame();
@@ -206,7 +206,7 @@ async function checkHistory(restarting: boolean) {
   last.style.paddingBottom = "220px";
   await frame();
   if (Math.abs(area.scrollTop - old) > 1) throw Error("Pulled to the foot after scrolling away.");
-  document.querySelector<HTMLButtonElement>(".jump button")!.click();
+  document.querySelector<HTMLButtonElement>("[data-region=jump] button")!.click();
   await frame();
   last.style.paddingBottom = "440px";
   await frame();

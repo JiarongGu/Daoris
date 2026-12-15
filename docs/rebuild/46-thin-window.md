@@ -268,11 +268,14 @@ short. Give the person enough to scan the work and open the evidence where they 
 The look and layout can change. Every surface uses the same components and one
 specification for tokens, sizes, spacing and states, including keyboard focus. When a
 control needs to change, change the shared component. Only `tokens.css` defines or
-registers tokens. The [CSS check](../../src/Daoris.Page/check-css.ts) permits an organism,
-template or place to lay out only its own named Box regions. Each selector is a single
-class used only by structural Boxes in the paired component. The same layout property list applies inside media
-queries. Shared components and tones own all treatment, including inherited type,
-control padding, focus and emphasis.
+registers tokens. The [CSS check](../../src/Daoris.Page/check-css.ts) treats every
+sheet outside atoms, molecules and the token sheet as a surface, including the
+gallery and files at the root. Each surface selector names one structural Box in
+its paired component through a literal `data-region`. The attribute keeps layout
+names separate from component classes, including dynamic variants. The same layout
+properties apply inside media queries. The atoms own the reset and focus treatment.
+Box supplies fill, edges, padding and shadow. Text owns muted type and the resize
+handle owns its cursor.
 
 Today a collapsible sidebar sits beside one conversation column. Short attempt, run and
 turn summaries share a line where they fit and wrap in record order. Each opens its

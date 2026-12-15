@@ -51,23 +51,48 @@ function attribute(node: Element, name: string) {
   return undefined;
 }
 
-// A layout class must belong exclusively to structural Boxes in one source.
-// A second use can be in a component that has no stylesheet of its own.
+// Regions have their own DOM attribute. Component classes, including
+// interpolated variants, can never match a region selector.
 const containers = new Set(["div", "span", "section", "header", "article", "nav", "main"]);
-function regionOwners(files: string[]) {
+const components = /^(atoms|molecules)\//;
+
+// Ownership depends on both the name and the kind of element. A spread
+// could supply another region or turn the Box into a disclosure control.
+function regionOf(node: Element, source: string, found: string[]) {
+  const box = ts.isIdentifier(node.tagName) && node.tagName.text === "Box";
+  if (box && node.attributes.properties.some(ts.isJsxSpreadAttribute))
+    found.push(`${source} cannot spread props onto Box`);
+  if (source !== "atoms/box.tsx" && attribute(node, "data-region") !== undefined)
+    found.push(`${source} must use a Box region`);
+
+  const name = attribute(node, "region");
+  if (name === undefined) return;
+  if (!name || !/^[a-z][\w-]*$/.test(name)) {
+    found.push(`${source} needs a literal region name`);
+    return;
+  }
+
+  const tag = attribute(node, "as");
+  const structural = tag === undefined || tag !== null && containers.has(tag);
+  return {
+    selector: `[data-region="${name}"]`,
+    eligible: box && structural && !components.test(source),
+  };
+}
+
+function regionOwners(src: string, files: string[], found: string[]) {
   const owners = new Map<string, string | null>();
   for (const file of files) {
     if (!file.endsWith(".tsx")) continue;
+    const source = relative(src, file).replaceAll("\\", "/");
     const sheet = file.replace(/\.tsx$/, ".css");
     const visit = (node: ts.Node) => {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-        const tag = attribute(node, "as");
-        const region = ts.isIdentifier(node.tagName) && node.tagName.text === "Box" &&
-          (tag === undefined || tag !== null && containers.has(tag));
-        for (const name of attribute(node, "className")?.split(/\s+/) ?? []) {
-          const selector = "." + name;
+        const region = regionOf(node, source, found);
+        if (region) {
+          const { selector, eligible } = region;
           const exclusive = !owners.has(selector) || owners.get(selector) === sheet;
-          owners.set(selector, region && exclusive ? sheet : null);
+          owners.set(selector, eligible && exclusive ? sheet : null);
         }
       }
       ts.forEachChild(node, visit);
@@ -79,9 +104,9 @@ function regionOwners(files: string[]) {
 
 export function violations(src: string): string[] {
   const found: string[] = [];
-  const tokens = new Set<string>(), shared = new Set<string>(), atoms = new Set<string>();
+  const tokens = new Set<string>(), atoms = new Set<string>();
   const all = sources(src);
-  const owners = regionOwners(all);
+  const owners = regionOwners(src, all, found);
   const files = all.filter(file => file.endsWith(".css")).map(file => ({
     file, name: relative(src, file).replaceAll("\\", "/"), root: parse(uncommented(file), { from: file }),
   }));
@@ -90,31 +115,31 @@ export function violations(src: string): string[] {
       root.walkDecls(/^--/, d => { tokens.add(d.prop); });
       root.walkAtRules("property", rule => { tokens.add(rule.params); });
     }
-    if (/^(atoms|molecules)\//.test(name)) root.walkRules(rule => {
-      for (const role of rule.selector.match(/\.[\w-]+/g) ?? []) {
-        shared.add(role);
-        if (name.startsWith("atoms/")) atoms.add(role);
-      }
+    if (name.startsWith("atoms/")) root.walkRules(rule => {
+      for (const role of rule.selector.match(/\.[\w-]+/g) ?? []) atoms.add(role);
     });
   }
   for (const { file, name, root } of files) {
-    const surface = /^(organisms|templates|places)\//.test(name);
+    const surface = name !== "tokens.css" && !components.test(name);
     const invalid = new Set<Rule>();
     root.walkAtRules(rule => {
       if (surface && rule.name !== "media" || name !== "tokens.css" && rule.name.toLowerCase() === "property")
         found.push(`${name} cannot use @${rule.name} ${rule.params}`);
     });
     root.walkRules(rule => {
-      if (surface && (rule.parent?.type === "rule" || rule.selectors.some(s =>
-          !/^\.[\w-]+$/.test(s) || owners.get(s) !== file || shared.has(s)))) {
+      if (surface && (rule.parent?.type === "rule" || rule.selectors.some(s => owners.get(s) !== file))) {
         found.push(`${name} must select only its own regions (${rule.selector})`);
         invalid.add(rule);
       }
+      if (!surface && /\[\s*data-region\b/i.test(rule.selector))
+        found.push(`${name} targets a surface region (${rule.selector})`);
       if (name.startsWith("molecules/") && rule.selector.match(/\.[\w-]+/g)?.some(c => atoms.has(c)))
         found.push(`${name} targets an atom (${rule.selector})`);
     });
     root.walkDecls(d => {
       const declaration = (d.prop + ": " + d.value).replace(/\s+/g, " ");
+      if (name === "atoms/box.css" && /^(?:color|font(?:-.*)?|line-height|letter-spacing|text-.*)$/i.test(d.prop))
+        found.push(`${name} cannot set inherited type (${d.prop})`);
       if (name !== "tokens.css" && d.prop.startsWith("--"))
         found.push(`${name} defines ${d.prop}: only tokens.css defines tokens`);
       else if (surface && (d.parent?.type !== "rule" || !invalid.has(d.parent) && !layout.has(d.prop)))

@@ -254,7 +254,7 @@ public sealed class DesktopTests : IDisposable
                 loaded.TrySetResult();
             const string drawn = """
                 function check() {
-                  if (!document.querySelector('.session-item')?.innerText.includes('Plant bulbs')) return;
+                  if (!document.querySelector('[data-region=session-item]')?.innerText.includes('Plant bulbs')) return;
                   observer.disconnect();
                   document.title = 'drawn';
                 }

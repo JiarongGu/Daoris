@@ -1,6 +1,7 @@
 import "../tokens.css";
-import "../base.css";
-import "./gallery.css";
+import "../atoms/base.css";
+import "./main.css";
+import { Box } from "../atoms/box.tsx";
 import { configureBridge } from "@shenora/react";
 import { createRoot } from "react-dom/client";
 import { holdClock } from "../core/clock.ts";
@@ -16,20 +17,20 @@ const root = createRoot(document.getElementById("root")!);
 /// Every fixture, each opening its frames.
 function Index() {
   return (
-    <main className="gallery">
+    <Box as="main" region="gallery" padding="wide">
       <h1>Gallery</h1>
-      <ul>{states.map((id) => <li key={id}><a href={`?id=${id}`}>{id}</a></li>)}</ul>
-    </main>
+      <ul>{states.map((id) => <li key={id}><Box padding="small"><a href={`?id=${id}`}>{id}</a></Box></li>)}</ul>
+    </Box>
   );
 }
 
 /// One fixture in each frame: light and dark, English and Chinese, and narrow.
 function Frames({ id }: { id: string }) {
   return (
-    <main className="gallery">
+    <Box as="main" region="gallery" padding="wide">
       <h1><a href="?">Gallery</a> / {id}</h1>
       {frames.map((frame) => <iframe key={frame.name} title={frame.name} src={frameAddress(id, frame)} width={frame.width} height={height} />)}
-    </main>
+    </Box>
   );
 }
 
@@ -53,7 +54,7 @@ async function draw(id: string, theme: string, lang: string) {
   await document.fonts.ready;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   if (id === "evidence") {
-    for (const details of document.querySelectorAll<HTMLDetailsElement>(".session-head details, [data-row=act] details"))
+    for (const details of document.querySelectorAll<HTMLDetailsElement>("[data-region=session-head] details, [data-row=act] details"))
       details.open = true;
     await new Promise(done => requestAnimationFrame(done));
   }

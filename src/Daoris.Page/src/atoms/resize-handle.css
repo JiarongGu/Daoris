@@ -1,0 +1,7 @@
+[data-resize] { position: absolute; z-index: var(--z-sticky); touch-action: none; }
+[data-resize="top"], [data-resize="bottom"] { left: 0; right: 0; height: var(--space-1); cursor: ns-resize; }
+[data-resize="left"], [data-resize="right"] { top: 0; bottom: 0; width: var(--space-1); cursor: ew-resize; }
+[data-resize="top"] { top: 0; }
+[data-resize="bottom"] { bottom: 0; }
+[data-resize="left"] { left: 0; }
+[data-resize="right"] { right: 0; }

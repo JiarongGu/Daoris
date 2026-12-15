@@ -11,8 +11,8 @@ import "./shell.css";
 function Notice({ role, children, action, onClick }: {
   role: "alert" | "status"; children: ReactNode; action: string; onClick: () => void;
 }) {
-  return <Box className="notice" tone="warning" role={role}>
-    <Text>{children}</Text>
+  return <Box region="notice" fill="warning" padding="inline" role={role}>
+    <Text tone="notice">{children}</Text>
     <Button onClick={onClick}>{action}</Button>
   </Box>;
 }
@@ -32,7 +32,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
     void store.open({ place: next });
   };
   return (
-    <Box className="shell" onKeyDown={event => {
+    <Box region="shell" onKeyDown={event => {
       if (event.key === "Escape" && shown && narrow()) { setShown(false); main.current?.focus(); }
     }}>
       <TitleStrip shown={shown} toggle={() => setShown(!shown)} />
@@ -42,9 +42,9 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       {refusal && <Notice role="status" action={ui("retry")} onClick={store.retry}>
         {say(refusal.words)} {refusal.text}
       </Notice>}
-      <Box className="workspace">
+      <Box region="workspace">
         {shown && <Sessions sessions={sessions} place={place} visit={visit} />}
-        <Box as="main" className="main" reference={main} tabIndex={-1}
+        <Box as="main" region="main" reference={main} tabIndex={-1}
           onPointerDown={() => { if (narrow()) setShown(false); }}>{children}</Box>
       </Box>
     </Box>

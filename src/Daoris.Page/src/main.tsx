@@ -1,5 +1,5 @@
 import "./tokens.css";
-import "./base.css";
+import "./atoms/base.css";
 import { createRoot } from "react-dom/client";
 import { connect } from "./core/host.ts";
 import { setLanguage, ui } from "./core/translate.ts";

@@ -1,4 +1,0 @@
-.gallery { height: 100vh; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--space-5); }
-.gallery iframe { flex: none; border: 1px solid var(--line); }
-.gallery a { color: var(--accent-ink); }
-.gallery li { padding: var(--space-1); }
