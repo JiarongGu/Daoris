@@ -14,7 +14,7 @@ internal static class Home
         ? StringComparer.OrdinalIgnoreCase.Equals(PathKey(actual), PathKey(expected))
         : actual.TrimEnd('/') == expected.TrimEnd('/');
 
-    internal static (string Level, ImmutableArray<string> Folders) Inspect(Launch launch, JsonElement reply)
+    internal static (string? Level, ImmutableArray<string> Folders) Inspect(Launch launch, JsonElement reply, bool windows)
     {
         var config = reply.GetProperty("config");
         Check(config);
@@ -44,12 +44,17 @@ internal static class Home
         folders.Add(PathKey(launch.Environment["CODEX_HOME"]));
         var work = PathKey(launch.Folder) + "/.codex";
         if (!disabled.Contains(work)) folders.Add(work);
+        return (windows ? WindowsSandbox(config) : null, [.. folders.Select(f => f + "/rules")]);
+    }
+
+    static string WindowsSandbox(JsonElement config)
+    {
         var features = config.Field("features");
         var mode = config.Field("windows").Optional("sandbox") ??
             (features.Flag("elevated_windows_sandbox") ? "elevated" :
                 features.Flag("experimental_windows_sandbox") || features.Flag("enable_experimental_windows_sandbox") ? "unelevated" : "disabled");
         if (mode is not ("elevated" or "unelevated" or "mxc" or "disabled")) throw new Broken("unknown Windows sandbox");
-        return (mode, [.. folders.Select(f => f + "/rules")]);
+        return mode;
     }
 
     static void Check(JsonElement config)

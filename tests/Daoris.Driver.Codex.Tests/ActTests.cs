@@ -105,6 +105,7 @@ public sealed class ActTests : Rows
 
     [Theory]
     [InlineData("linux", "disabled")]
+    [InlineData("linux", "unrecognised")]
     [InlineData("macos", "elevated")]
     public void Outside_Windows_the_configured_Windows_level_has_no_effect(string os, string level)
     {
