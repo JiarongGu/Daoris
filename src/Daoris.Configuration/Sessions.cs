@@ -11,7 +11,7 @@ namespace Daoris.Configuration;
 /// queues, the profile's two hashes, and the revision of the settings it was resolved from. Explain opens no consumer and includes the provider's own
 /// classes, each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it replaces.</summary>
 public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env,
-    Cast Cast, ImmutableSortedDictionary<string, string> Queues, string ProfileHash, string GivenHash, string Revision, CompactionSettings? Compaction = null)
+    Cast Cast, ImmutableSortedDictionary<string, string> Queues, string ProfileHash, string Revision, CompactionSettings? Compaction = null)
 {
     internal static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
     {
@@ -22,6 +22,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public string? Refusal { get; init; }
     public ImmutableArray<LimitStep> OnLimit { get; init; } = Profile.DefaultOnLimit;
     public ImmutableArray<Cast> Next { get; init; } = [];
+    public string GivenHash => Hashes.Given(Cast, Env, Queues, Compaction, OnLimit, Next, Pinned);
     public ImmutableSortedDictionary<string, Origin>? Origins { get; init; }
     public ImmutableSortedDictionary<string, string>? Files { get; init; }
 
@@ -67,7 +68,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
         ForRunAsync(Compaction?.Cast ?? fallback, explain);
 
     internal static Given Of(long? consumer, Profile profile, string revision) =>
-        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision, profile.Compaction)
+        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, revision, profile.Compaction)
             { Pinned = profile.Pinned, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next };
 }
 

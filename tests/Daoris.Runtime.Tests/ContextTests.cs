@@ -36,7 +36,7 @@ public sealed class ContextTests
     {
         var cast = new Cast(Rig.Provider, "small");
         var empty = ImmutableSortedDictionary<string, string>.Empty;
-        var given = new Given(1, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, empty, cast, empty, "", "", "");
+        var given = new Given(1, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, empty, cast, empty, "", "");
         var card = new Scripted(Rig.Provider, resumes: true, plain: scenario == "plain").Describe();
         var session = new Session("s")
         {

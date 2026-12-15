@@ -219,7 +219,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   consumer can resume it. Session `18` on that same queue cannot.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness). The given hash covers the
   selected cast, whether its account is pinned, the merged environment, the two limit lists, the compaction
-  overrides and the queues the role serves. A given change registers no rule.
+  overrides and the queues the role serves. `Given` computes this hash from its current
+  fields so a helper or summary with a different cast has its own hash. A given change
+  registers no rule.
 
 ## Rules and the charter
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at the

@@ -24,7 +24,7 @@ public sealed class StreamTests : IAsyncLifetime
     {
         kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         (runtime, window) = (kernel.Attach(kernel.Members[2]), kernel.Attach(kernel.Members[3]));
-        views = new(store);
+        views = new(store.Ending);
     }
 
     public async Task InitializeAsync() => reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(until);
@@ -144,7 +144,8 @@ public sealed class StreamTests : IAsyncLifetime
         Assert.Equal((reset, retry), (waiting.Evidence.Waiting!.Until, waiting.Until));
         var closing = await Change(new RunWaiting("s", 1));
         var header = closing.Upsert.Single(r => r.Kind == "session");
-        Assert.Equal("views.exit", header.Wait?.Key);
+        Assert.Equal("state.waiting-for-exit", header.Wait?.Key);
+        Assert.Equal(header.Wait, closing.Upsert.Single(r => r.Kind == "run").Wait);
         Assert.Null(header.Until);
         clock.Now = retry;
         var closed = await Change(new RunClosed("s", 1, "lost", RunCause.Lost));

@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
-    <EmbeddedResource Include="Words.json" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />

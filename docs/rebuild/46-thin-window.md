@@ -45,17 +45,22 @@ decoder and immutable fold used by [runtime replay](../../src/Daoris.Runtime/Rep
 The record is the only session database.
 
 [`ViewService.Watch`](../../src/Daoris.Views/ViewService.cs) goes to the sole reader.
+Each service is single-use. After a reader fault or stop, give the next reader a fresh service.
 `Ready` gives the caught-up position. Before then an open would show a partial list and is refused.
 Each session has one list row and a transcript in order of first appearance. Completed text
 takes the first fragment's place and time even if a message arrived in between. The list
 previews the latest entry, skipping shortened copies a trim adds to the model window. It shows
 an opening while the run is resident. Parking clears it there and leaves the opening and
-close together on the run row. A helper start
-changes the parent's act and adds the child in the same step. The attempt uses the
-[`Re` on its opening](41-runtime.md#following-one-session) to read the prepare reply through
-`IStore.Ending`. A helper opened by its parent has no separate hashes. Expanding context uses
-`SessionContext.Of` on the folded session. A trim changes this answer and leaves earlier entries
-in the transcript.
+close together on the run row. A helper start changes the parent's act and adds the child
+in the same step.
+
+The host gives Views only the `IStore.Ending` lookup. For a prepared attempt Views follows
+[`Re` on its opening](41-runtime.md#following-one-session) to the hashes in the prepare reply.
+A helper opened directly by its parent has no separate hashes. On a helper move the opening
+itself carries the hashes of the combined settings. The helper uses the new cast and
+environment, keeps its inherited permissions and serves no role queues.
+Expanding context calls the runtime's `session.context@1`. A trim changes this answer and
+leaves earlier entries in the transcript.
 
 After each fact the fold's waiting and offered inputs read *queued* and *offered*.
 Delivery changes an input to *taken*. A returned offer reads *queued* again and keeps the
@@ -94,7 +99,7 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 | Row | What the person can inspect |
 |---|---|
 | Session | Brief, folder, parent, latest entry and [runtime state](41-runtime.md#following-one-session) |
-| Attempt and run | Hashes from `config.session.prepared`, cast and pin from `run.opened`, opening and exit |
+| Attempt and run | Effective hashes from `config.session.prepared` or the helper move's `session.opened`, cast and pin from `run.opened`, opening and exit |
 | Turn | Requested model and effort beside what actually ran from `turn.ran`, usage and end. Missing evidence reads *Unreported* |
 | Conversation | Entries, questions, answers and offers taken or deferred. Completed text replaces fragments. Interrupted text stays partial. Expanding `session.context` shows the current model window. Compaction leaves the conversation intact |
 | Act | Intent and outcome or cut-off by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A seen act offers no approval |
@@ -161,8 +166,10 @@ at `94436098b37`, leaving its worktree cards, tabs and panes out.
 | Composer | Queue above the draft. Separate Send and Interrupt. Preserve IME composition | `NativeChatQueuedMessageList`, `NativeChatComposerToolbar` |
 | Limit | Dock the card with the provider reset and the runtime's actual next attempt or probe. Keep Send and Stop available | `NativeChatUsageLimitCard` |
 
-Views keeps the flat snapshot and versioned change envelopes, web JSON settings and embedded
-catalogue. The rebuilt unit has no IPC dependency, actor checks, workflow rows or subscriptions
+Views keeps the flat snapshot and versioned change envelopes. The page owns the
+[English](../../src/Daoris.Page/locales/en.json) and [Chinese](../../src/Daoris.Page/locales/zh-Hans.json)
+catalogues, including the exit wait shared by the session and run rows.
+The rebuilt unit has no IPC dependency, actor checks, workflow rows or subscriptions
 to the old units. Keep Host's home and lifetime wiring, Page's subscriptions and Desktop's
 shell and type generation as those units enter the rebuild.
 

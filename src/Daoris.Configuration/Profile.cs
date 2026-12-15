@@ -40,7 +40,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     public string ProfileHash => Hashes.Over(new { Harness, Doors });
 
     /// <summary>Hashes what the attempt receives, including its account choice and limit policy.</summary>
-    public string GivenHash => Hashes.Over(new { Cast, Env, Queues, Compaction, OnLimit, Next, Pinned });
+    public string GivenHash => Hashes.Given(Cast, Env, Queues, Compaction, OnLimit, Next, Pinned);
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,

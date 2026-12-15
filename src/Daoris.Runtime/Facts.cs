@@ -16,6 +16,8 @@ public enum RunCause { Death, Lost, Runtime }
 
 public sealed record WorkItem(long Seq, string? Group);
 
+public sealed record AttemptHashes(string ProfileHash, string GivenHash);
+
 /// <summary>What the runtime writes about a session (note 41), each a broadcast whose subject is the session's id and whose body is the fact: the kinds the
 /// window watches and the runtime folds into its table.</summary>
 public abstract record SessionFact(string Session)
@@ -24,7 +26,11 @@ public abstract record SessionFact(string Session)
     public sealed record Requested(string Session, string Role, Place Place, string Brief, Cast? Asked, Parent? Parent = null,
         ImmutableArray<LimitStep>? OnLimit = null) : SessionFact(Session);
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>
-    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session);
+    public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session)
+    {
+        /// <summary>Only a helper move combines a prepare reply with inherited settings.</summary>
+        public AttemptHashes? HelperHashes { get; init; }
+    }
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null, WorkItem? Work = null) : SessionFact(Session);
     public sealed record Taken(string Session, int Entry) : SessionFact(Session);

@@ -4,14 +4,14 @@ using Daoris.Runtime;
 
 namespace Daoris.Views;
 
-/// <summary>One window, one watch. A snapshot can only see a whole step of the reader, including
-/// the changes to both sessions when a helper starts.</summary>
+/// <summary>Single-use for one WindowAsks.RunAsync. After a reader fault or stop, replay into a
+/// fresh service. A snapshot sees a whole step, including both sessions when a helper starts.</summary>
 public sealed class ViewService
 {
     readonly Lock gate = new();
     readonly TaskCompletionSource<long> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly Dictionary<string, SessionRows> histories = [];
-    readonly IStore store;
+    readonly Func<long, Answer?> ending;
     SessionTable table = new();
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
@@ -19,9 +19,9 @@ public sealed class ViewService
     long position, painted, seq;
     DateTimeOffset at;
 
-    public ViewService(IStore store)
+    public ViewService(Func<long, Answer?> ending)
     {
-        this.store = store;
+        this.ending = ending;
         Watch = new(SessionFact.Watched, Apply, CaughtUp);
     }
 
@@ -47,7 +47,7 @@ public sealed class ViewService
             void Update(string id)
             {
                 if (!histories.TryGetValue(id, out var history)) histories[id] = history = new();
-                history.Apply(table.Sessions.GetValueOrDefault(id), after.Sessions[id], fact, read, store);
+                history.Apply(table.Sessions.GetValueOrDefault(id), after.Sessions[id], fact, read, ending);
             }
             if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
             Update(fact.Session);
@@ -56,14 +56,6 @@ public sealed class ViewService
             at = read.Message.At;
             if (shown is not null) changed.TrySetResult();
         }
-    }
-
-    /// <summary>The same session.window detail a context request would return, built only on expansion.</summary>
-    public string Context(string id)
-    {
-        Session session;
-        lock (gate) session = table.Sessions[id];
-        return SessionContext.Of(session);
     }
 
     public SnapshotMsg Open(OpenRequest request)

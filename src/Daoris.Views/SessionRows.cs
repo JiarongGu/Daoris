@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
@@ -26,7 +27,7 @@ sealed class SessionRows
         }
     }
 
-    public void Apply(Session? before, Session session, F fact, Read read, IStore store)
+    public void Apply(Session? before, Session session, F fact, Read read, Func<long, Answer?> ending)
     {
         var (seq, _, at, message) = read.Message;
         var evidence = new Evidence(seq, message.Re);
@@ -67,7 +68,7 @@ sealed class SessionRows
             Version = read.Pos, At = at, Detail = new($"views.state.{session.State}"),
             Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
             State = session.State.ToString(),
-            Wait = session.ExitWait ? new("views.exit") : wait is not null ? Waiting(wait) : null,
+            Wait = session.ExitWait ? ExitWait : wait is not null ? Waiting(wait) : null,
             Until = session.ExitWait ? null : wait?.Next,
             Evidence = Header.Evidence with
             {
@@ -101,11 +102,12 @@ sealed class SessionRows
                 Put(helper with { State = "started", Evidence = helper.Evidence with { Child = start.Session, Entry = session.Entries[^1] } });
                 break;
             case F.Opened opened:
-                var reply = message.Re is { } request ? store.Ending(request)?.Reply?.Message : null;
-                var given = reply?.Kind == ConfigurationService.Prepared ? Given.FromBody(reply.Body) : null;
+                var hashes = opened.HelperHashes;
+                if (hashes is null && message.Re is { } request && ending(request)?.Reply?.Message is { Kind: ConfigurationService.Prepared } reply)
+                    hashes = JsonSerializer.Deserialize<AttemptHashes>(reply.Body, JsonSerializerOptions.Web);
                 Put(Item("attempt", $"{opened.Attempt}", Words.Number("views.attempt", opened.Attempt)) with
                 {
-                    Evidence = evidence with { Attempt = opened, ProfileHash = given?.ProfileHash, GivenHash = given?.GivenHash },
+                    Evidence = evidence with { Attempt = opened, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash },
                 });
                 break;
             case F.RunOpening launch:
@@ -121,7 +123,7 @@ sealed class SessionRows
                 Put(openedRun with { State = "open", Evidence = openedRun.Evidence with { Opening = opening } });
                 break;
             case F.RunWaiting closing:
-                Put(Run(closing.Run) with { Wait = new("views.exit") });
+                Put(Run(closing.Run) with { Wait = ExitWait });
                 break;
             case F.RunClosed exit:
                 var run = Run(exit.Run);
@@ -234,6 +236,7 @@ sealed class SessionRows
         }
     }
 
+    static readonly Words ExitWait = new("state.waiting-for-exit");
     static Words? Unreported(Report.Ran? ran) => ran is { Model: not null, Effort: not null } ? null : new("views.unreported");
     static Words Waiting(F.Waiting wait) => new(wait.Probe ? "views.probe" : "views.reset");
 }

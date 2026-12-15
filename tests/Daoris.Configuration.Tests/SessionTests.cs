@@ -71,6 +71,8 @@ public sealed class SessionTests
             Assert.Null(run.Refusal);
             Assert.Equal((request with { Account = account }, selectedPin), (run.Cast, run.Pinned));
             Assert.Equal(("build", account), (run.Env["MODE"], run.Env.GetValueOrDefault("HOME")));
+            var expected = Profile.Resolve([settings], new(), "builder", request) with { Pinned = selectedPin };
+            Assert.Equal(expected.GivenHash, run.GivenHash);
         }
     }
 

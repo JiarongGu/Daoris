@@ -38,7 +38,7 @@ public sealed class MoveTests
         };
         var current = new Cast("scripted", "asked", Account: "day");
         var empty = ImmutableSortedDictionary<string, string>.Empty;
-        var given = new Given(1, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, empty, current, empty, "", "", "")
+        var given = new Given(1, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, empty, current, empty, "", "")
         {
             Pinned = pinned,
             Next = pinned ? [new("scripted", Account: "spare"), new("scripted"), new("second", Account: "off"), new(provider, model), new("second", "asked")]

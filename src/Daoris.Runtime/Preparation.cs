@@ -48,11 +48,12 @@ public sealed partial class RuntimeService
         life.Provider = Provider(given.Cast);
         life.Budget = life.Provider.Card is { } card ? WindowBudget.For(card, given, policy) : null;
         life.Token.ThrowIfCancellationRequested();
-        // The reply is addressed to the runtime. Give watchers its request so they
-        // can read this attempt's hashes even when a later move reuses the consumer.
+        // The reply identifies a normal attempt. A helper takes only the new cast
+        // and environment from it, so record the hashes after combining the settings.
         var attempt = new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)
         {
             Re = opened.Prepare,
+            HelperHashes = session.Parent is not null && opened.Prepare is not null ? new(given.ProfileHash, given.GivenHash) : null,
         };
         await StepAsync(id, life, new Input.Prepared(attempt)).ConfigureAwait(false);
     }

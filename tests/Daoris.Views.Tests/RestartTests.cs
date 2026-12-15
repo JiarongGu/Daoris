@@ -11,10 +11,39 @@ namespace Daoris.Views.Tests;
 public sealed class RestartTests
 {
     [Fact]
+    public async Task A_moved_helper_shows_the_hash_of_its_new_account_without_its_parents_queues()
+    {
+        var settings = $$"""
+            { "version": 1, "accounts": {{Rig.Accounts}}, "queues": { "build": "work.build@1" },
+              "doors": { "helper.start": { "kind": "act.helper.start@1", "is": "tool" } },
+              "defaults": { "cast": { "provider": "scripted" }, "queues": { "build": true } } }
+            """;
+        var store = new Rig.Recorded();
+        var views = new ViewService(store.Ending);
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(store, settings, null, [driver], watch: views.Watch).WaitAsync(Patience.Token);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Session.HelperStart, """{"brief":"review"}"""));
+        var child = (await rig.Until(m => m.Message.Kind == Requested && m.Message.Subject != id))[^1].Message.Subject;
+        await rig.Ran(child, 1);
+        driver.Current.End("limited");
+        await rig.Ran(child, 2);
+
+        var prepared = rig.Record().Single(Rig.Written(ConfigurationService.Prepared, child));
+        var choice = Given.FromBody(prepared.Message.Body);
+        Assert.NotEmpty(choice.Queues);
+        var profile = Profile.Resolve([SettingsFile.Read(settings, Scope.Machine)], new(), "builder", choice.Cast, automatic: true);
+        var effective = profile with { Queues = profile.Queues.Clear() };
+        var attempt = views.Open(new($"session/{child}")).Rows.Single(r => r.Evidence.Attempt?.Attempt == 2);
+        Assert.Equal(effective.GivenHash, attempt.Evidence.GivenHash);
+    }
+
+    [Fact]
     public async Task A_runtime_restart_under_an_open_window_cuts_once_and_live_rows_match_a_fresh_replay()
     {
         var store = new Rig.Recorded();
-        var views = new ViewService(store);
+        var views = new ViewService(store.Ending);
         var changes = new ConcurrentQueue<ChangeMsg>();
         var watch = views.Watch with
         {
@@ -35,9 +64,9 @@ public sealed class RestartTests
         client.Open(place);
         Assert.Equal("unfinished", Assert.Single(client.Rows.Values, r => r.Kind == "stream").Text);
         var prepare = rig.Record().Single(Rig.Written(ConfigurationService.Prepared, id));
-        var given = Given.FromBody(prepare.Message.Body);
+        var given = Rig.Body(prepare);
         var evidence = Assert.Single(client.Rows.Values, r => r.Kind == "attempt").Evidence;
-        Assert.Equal((given.ProfileHash, given.GivenHash), (evidence.ProfileHash, evidence.GivenHash));
+        Assert.Equal((given["profileHash"]!.ToString(), given["givenHash"]!.ToString()), (evidence.ProfileHash, evidence.GivenHash));
 
         await rig.DropRuntime();
         await rig.RestartRuntime().WaitAsync(Patience.Token);
@@ -58,14 +87,13 @@ public sealed class RestartTests
         Assert.Single(rows, r => r.Evidence.Exit?.Cause == RunCause.Lost);
         Assert.Single(rows, r => r.Evidence.Entry?.Kind == Entry.Continue);
         Assert.Equal("continued", Assert.Single(rows, r => r.Kind == "session").Latest);
-        Assert.Equal((await rig.Call(Context, id)).Reply!.Message.Body, views.Context(id));
 
-        static string Image(IEnumerable<Row> rows) => JsonSerializer.Serialize(rows.OrderBy(r => r.Id), Messages.Json);
+        static string Image(IEnumerable<Row> rows) => JsonSerializer.Serialize(rows.OrderBy(r => r.Id));
         Assert.Equal(Image(views.Open(place).Rows), Image(rows));
 
         // A new kernel assigns the watch a different replay boundary. Only the layout rows
         // are measured there. Compare the evidence, versions and order from the record.
-        var replay = new ViewService(store);
+        var replay = new ViewService(store.Ending);
         SnapshotMsg snapshot = null!;
         await using var reopened = await rig.Restart(quit: true, watch: replay.Watch with
         {

@@ -18,7 +18,7 @@ public sealed class SnapshotTests
         await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var runtime = kernel.Attach(kernel.Members[2]);
         await using var window = kernel.Attach(kernel.Members[3]);
-        var views = new ViewService(store);
+        var views = new ViewService(store.Ending);
         var reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(Patience.Token);
         var act = new ActId(1, 1, "same");
         var ask = new Cast("provider", "requested", "low");
@@ -62,15 +62,18 @@ public sealed class SnapshotTests
         Assert.Equal("next", rows.Single(r => r.Id == "session/a").Latest);
         Assert.Equal("queued", rows.Single(r => r.Text == "next").State);
         Assert.Contains(rows, r => r.Text == "thinking");
-        Assert.DoesNotContain("thinking", views.Context("a"));
+        Assert.Contains(rows, r => r.Evidence.Trim?.Step == "thoughts");
         var shortPage = views.Open(new("session/a", 2));
         Assert.Equal(3, shortPage.Rows.Single(r => r.Kind == "page").Children.Count);
         Assert.Single(shortPage.Rows, r => r.Kind == "earlier");
         Assert.Equal(Only("page").Children, views.Open(new("session/a", rows.Count)).Rows.Single(r => r.Kind == "page").Children);
         Assert.DoesNotContain(views.Open(new("home")).Rows, r => r.Kind == "entry");
-        using var words = typeof(Row).Assembly.GetManifestResourceStream("Daoris.Views.Words.json");
-        var catalogue = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(words!)!;
-        foreach (var key in rows.Select(r => r.Words.Key).Concat(Enum.GetNames<SessionState>().Select(s => $"views.state.{s}")))
-            Assert.All(new[] { "en", "zh" }, language => Assert.NotEmpty(catalogue[key][language]));
+        var keys = rows.Select(r => r.Words.Key).Concat(Enum.GetNames<SessionState>().Select(s => $"views.state.{s}"));
+        foreach (var language in new[] { "en", "zh-Hans" })
+        {
+            var file = Path.Combine(AppContext.BaseDirectory, "locales", $"{language}.json");
+            var catalogue = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
+            Assert.All(keys, key => Assert.NotEmpty(catalogue[key]));
+        }
     }
 }
