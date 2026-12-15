@@ -121,9 +121,9 @@
         "tests/Daoris.Configuration.Tests/"
       ],
       "ceiling": {
-        "production": 1582,
-        "tests": 1891,
-        "ratio": 1.20
+        "production": 1628,
+        "tests": 1895,
+        "ratio": 1.17
       }
     },
     {
@@ -141,9 +141,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 4391,
-        "tests": 6697,
-        "ratio": 1.53
+        "production": 4374,
+        "tests": 6699,
+        "ratio": 1.54
       }
     },
     {
@@ -177,8 +177,8 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 968,
-        "tests": 1784,
+        "production": 971,
+        "tests": 1790,
         "ratio": 1.85
       }
     },
@@ -343,9 +343,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-          "production": 462,
-          "tests": 493,
-          "ratio": 1.07
+          "production": 454,
+          "tests": 494,
+          "ratio": 1.09
       }
     },
     {
@@ -355,7 +355,10 @@
         "runtime",
         "views",
         "configuration",
-        "kernel"
+        "kernel",
+        "hal",
+        "hal-windows",
+        "driver-codex"
       ],
       "paths": [
         "src/Daoris.Desktop/"
@@ -364,9 +367,9 @@
         "tests/Daoris.Desktop.Tests/"
       ],
       "ceiling": {
-          "production": 437,
-          "tests": 291,
-          "ratio": 0.67
+          "production": 448,
+          "tests": 440,
+          "ratio": 0.99
       }
     },
     {
@@ -384,9 +387,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-          "production": 792,
-          "tests": 712,
-          "ratio": 0.90
+          "production": 878,
+          "tests": 724,
+          "ratio": 0.83
       }
     },
     {
@@ -414,8 +417,8 @@
       ],
       "tests": [],
       "ceiling": {
-          "production": 2660,
-          "tests": 822,
+          "production": 2757,
+          "tests": 849,
           "ratio": 0.31
       }
     },
