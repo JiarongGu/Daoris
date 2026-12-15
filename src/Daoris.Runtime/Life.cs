@@ -7,7 +7,7 @@ namespace Daoris.Runtime;
 /// <summary>A session's life while the runtime holds it, from its start to its end, its stops and resumes within: what comes to it, read in order (its verbs,
 /// its turn for a run, and what its runs report), the verb in hand, what its attempt holds, and the token its runs' calls take, which the runtime's stop
 /// cancels. It seeds the runs the machine asks it to open. One verb is in hand at a time, the others waiting behind it in order.</summary>
-sealed class Life(CancellationToken stopping) : IDisposable
+sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposable
 {
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
     readonly LinkedList<object> deferred = new();
@@ -17,23 +17,23 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public void Seed(object first) => deferred.AddFirst(first);
 
     /// <summary>The life itself, once it is under way.</summary>
-    public Task Ended { get; set; } = Task.CompletedTask;
+    public Task Ended { get; set; } = previous?.Ended ?? Task.CompletedTask;
 
     /// <summary>The verb in hand, taken before anything is carried out for it.</summary>
     public Asked? InHand { get; private set; }
 
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
-    public Handle? Agent { get; set; }
-    public int Prepared { get; set; }
+    public Handle? Agent { get; set; } = previous?.Agent;
+    public int Prepared { get; set; } = previous?.Prepared ?? 0;
     public Task<Receipt?>? Reading { get; set; }
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
     Input.Wake? paused;
-    Receipt? work;
-    public Read? Work => work?.Read;
+    public Receipt? HeldWork { get; private set; }
+    public Read? Work => HeldWork?.Read;
     public WorkTake Take => Work is null ? WorkTake.None : Work.Ended.IsCancellationRequested ? WorkTake.Lost
         : Work.Started ? WorkTake.Direct : WorkTake.Role;
     CancellationTokenRegistration withdrawn;
-    public Given? Given { get; set; }
+    public Given? Given { get; set; } = previous?.Given;
     public Given? Summary { get; set; }
     public (IDriver? Driver, Card? Card) Provider { get; set; }
     public WindowBudget? Budget { get; set; }
@@ -45,20 +45,11 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     public bool Post(object item) => inbox.Writer.TryWrite(item);
 
-    (long Receipt, Do Action)? preempted;
-
     // Notice a stop during preparation without overtaking earlier items.
     public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Do action, Func<CancellationToken, Task<T>> open, bool atLimit = false)
     {
-        var needsCast = false;
-        bool Stops(object item)
-        {
-            if (item is Input.ParentEnded) return true;
-            if (atLimit && item is Asked { Verb: Verb.ChangeLimit }) needsCast = true;
-            if (needsCast || item is not Asked { Verb: Verb.Stop } ask) return false;
-            preempted = (ask.Read.Receipt, action);
-            return true;
-        }
+        bool Stops(object item) => item is Input.ParentEnded || item is Asked { Verb: Verb.Stop }
+            && !(atLimit && deferred.TakeWhile(v => v != item).Any(v => v is Asked { Verb: Verb.ChangeLimit }));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
         if (deferred.Any(Stops)) stop.Cancel();
         var pending = open(stop.Token);
@@ -72,6 +63,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
             if (pending.IsCompleted || stop.IsCancellationRequested) break;
             await Task.WhenAny(pending, inbox.Reader.WaitToReadAsync(stop.Token).AsTask()).ConfigureAwait(false);
         }
+        if (stop.IsCancellationRequested && deferred.FirstOrDefault(Stops) is Asked ask) ask.Interrupted = action;
         try { return (await pending.ConfigureAwait(false), stop.IsCancellationRequested); }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return (default!, true); }
         finally { stop.Cancel(); }
@@ -86,17 +78,10 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     public Input.Offer Offer(Receipt receipt)
     {
-        work = receipt;
+        HeldWork = receipt;
         var read = receipt.Read;
         withdrawn = read.Ended.Register(() => Post(new Input.Withdrawn(read.Receipt)));
         return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
-    }
-
-    public void Inherit(Life previous, Session session, Receipt? pending)
-    {
-        (Agent, Given, Prepared) = (previous.Agent, previous.Given, previous.Prepared);
-        if (previous.work is { Read.Started: true } held && session.TakenQuestion is not null) Offer(held);
-        if (pending is { Read.Started: true }) SeedRead(pending);
     }
 
     public void SeedRead(Receipt pending)
@@ -105,13 +90,13 @@ sealed class Life(CancellationToken stopping) : IDisposable
         Seed(new FromAttempt(Agent!, pending));
     }
 
-    public void StartWork() => work = work! with { Read = Work! with { Started = true } };
+    public void StartWork() => HeldWork = HeldWork! with { Read = Work! with { Started = true } };
 
     public void EndWork()
     {
         withdrawn.Dispose();
-        work?.Renewal?.Dispose();
-        work = null;
+        HeldWork?.Renewal?.Dispose();
+        HeldWork = null;
     }
 
     public bool CanPull => paused is null && Reading is null;
@@ -151,11 +136,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     /// <summary>The verb in hand, let go to be answered.</summary>
     public void Answered(bool lost = false)
     {
-        if (preempted is { } p && InHand?.Read is { } held && held.Receipt == p.Receipt)
-        {
-            preempted = null;
-            if (lost && !held.Started) Seed(p.Action);
-        }
+        if (lost && InHand is { Read.Started: false, Interrupted: { } retry }) Seed(retry);
         InHand?.Renewal?.Dispose();
         InHand = null;
     }
@@ -216,7 +197,8 @@ sealed class Life(CancellationToken stopping) : IDisposable
         var left = new List<Asked>();
         foreach (var item in deferred)
             if (item is Asked ask && (replacement is null || session.Accepted(ask.Read.Message))) left.Add(ask);
-            else if (item is Lookup or Asked && replacement is not null) replacement.Post(item);
+            else if (item is Asked verb) replacement!.Post(verb with { Interrupted = null });
+            else if (item is Lookup && replacement is not null) replacement.Post(item);
             else if (item is Lookup pending) pending.TrySetResult(null);
         return [.. left];
     }
@@ -224,7 +206,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public void Dispose()
     {
         withdrawn.Dispose();
-        if (Work is not { Started: true }) work?.Renewal?.Dispose();
+        if (Work is not { Started: true }) HeldWork?.Renewal?.Dispose();
         ended.Dispose();
     }
 
@@ -344,4 +326,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
 }
 
 record Receipt(Read Read, ITimer? Renewal);
-sealed record Asked(Read Read, Verb Verb, ITimer? Renewal) : Receipt(Read, Renewal);
+sealed record Asked(Read Read, Verb Verb, ITimer? Renewal) : Receipt(Read, Renewal)
+{
+    public Do? Interrupted { get; set; }
+}

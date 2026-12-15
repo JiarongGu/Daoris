@@ -309,7 +309,7 @@ public sealed partial class RuntimeService
                 if (lost && !ReferenceEquals(s, recovered) && clock.GetUtcNow() >= recoveredUntil)
                 {
                     recoveredUntil = writes.Deadline;
-                    next = new Life(stop.Token) { Ended = old.Ended };
+                    next = new Life(stop.Token, old);
                 }
                 left = old.Left(s, next);
                 if (next is not null) living[id] = next;
@@ -323,7 +323,8 @@ public sealed partial class RuntimeService
                 if (next is not null)
                 {
                     life = next;
-                    life.Inherit(old, s, pending);
+                    if (old.HeldWork is { Read.Started: true } held && s.TakenQuestion is not null) life.Offer(held);
+                    if (pending is { Read.Started: true }) life.SeedRead(pending);
                     await RecoverAsync([id], left, previous: old).ConfigureAwait(false);
                     recovered = Table()[id];
                     continue;
