@@ -205,8 +205,10 @@ public sealed class LaunchTests
         var stopped = rig.Call(Stop, id);
         await script.Closing.Task.WaitAsync(Patience.Token);
         var resumed = rig.Call(Resume, id);
+        var message = rig.Call(Say, id, "after resume");
         try
         {
+            await rig.Until(Rig.Written(Say, id));
             await rig.Advance(Policy.Ending);
             await rig.Until(Rig.Written(RunWaiting, id));
             Assert.Equal("state.waiting-for-exit", Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]?.ToString());
@@ -220,6 +222,7 @@ public sealed class LaunchTests
         }
         Assert.Equal(CarriedOut, (await stopped).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await resumed).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await message).Reply?.Message.Kind);
         Assert.Null(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]);
         Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
     }

@@ -80,7 +80,7 @@ public static partial class Machine
             if (r.What is Report.RunEnded && s.Turning && s.TakenQuestion is not null && take == WorkTake.None && !s.Summarising)
                 return new([], [new Do.Close()]);
         }
-        if (input is Input.Withdrawn lost) return Withdrawn(s, held, lost, take, budget);
+        if (input is Input.Withdrawn lost) return Withdrawn(s, held, lost, take, budget, closing);
         if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
             input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion is not null && take == WorkTake.None) };
         var decided = Decide(s, held, input, midTurn, attached, budget, decision);

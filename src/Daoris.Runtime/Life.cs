@@ -166,7 +166,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
             if (InHand is null && Current?.Closing is null && behind.TryDequeue(out var waited)) return waited;
             var next = Current?.Closing is null && deferred.TryDequeue(out var earlier) ? earlier : await inbox.Reader.ReadAsync(Token).ConfigureAwait(false);
             if (next is FromRun sent && (sent.From != Current || sent.From.Closing is not null && sent.What is not (Proved or SessionFact.RunWaiting))) continue;
-            if (Current?.Closing is not null && next is Input.Admission or Input.Retry or Asked { Verb: Verb.Resume or Verb.Interrupt })
+            if (Current?.Closing is not null && next is Input.Admission or Input.Retry)
             {
                 deferred.Enqueue(next);
                 continue;
@@ -184,7 +184,8 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
                 next = attempt.What;
                 if (next is Read) Reading = null;
             }
-            if (next is Asked asked && InHand is not null) behind.Enqueue(asked);
+            if (next is Asked asked && (InHand is not null || behind.Count != 0 ||
+                Current?.Closing is not null && asked.Verb is Verb.Resume or Verb.Interrupt)) behind.Enqueue(asked);
             else return next;
         }
     }
@@ -237,7 +238,6 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         public Card Card { get; } = card;
         public CancellationToken Token => closed.Token;
         public Report.RunEnded? End => opening.End;
-
 
         void Send(object what) => life.inbox.Writer.TryWrite(new FromRun(this, what));
 

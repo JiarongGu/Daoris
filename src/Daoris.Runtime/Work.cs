@@ -35,7 +35,7 @@ public static partial class Machine
         return FinishTake(s, take, Wake(s, Next(s, Entry.Question, offer.Text), budget, offer.Work));
     }
 
-    static Step Withdrawn(Session s, Verb? held, Input.Withdrawn lost, WorkTake take, WindowBudget? budget)
+    static Step Withdrawn(Session s, Verb? held, Input.Withdrawn lost, WorkTake take, WindowBudget? budget, bool closing)
     {
         if (s.Inactive) return Nothing;
         var step = s.Limits.Moving is not null && s.Resident && !s.Summarising ? Nothing
@@ -43,7 +43,7 @@ public static partial class Machine
             : s.Summarising ? Summary(s, held, lost, budget)!
             : !s.Turning ? Moved(s, WaitingOnPerson, new Do.Leave())
             : lost.BeforeTurn ? Then(s, held, MarkInterrupt(s.EndTurn("interrupted"), held, withdrawn: true), budget: budget)
-            : held is Verb.Interrupt ? Nothing : new Step([], [new Do.Interrupt(s.Turn)]);
+            : closing || held is Verb.Interrupt ? Nothing : new Step([], [new Do.Interrupt(s.Turn)]);
         if (step != Nothing && !s.Turning) step = AfterWithdrawal(s, step);
         return take == WorkTake.None ? step : step with { Then = [new Do.GiveBack(), .. step.Then] };
     }

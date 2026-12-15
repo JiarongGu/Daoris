@@ -39,6 +39,15 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public void A_withdrawal_after_death_does_not_interrupt_a_disposing_driver()
+    {
+        var work = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Question, "check")),
+            new TurnStarted("s", 1, 2, 3), new Became("s", SessionState.Working));
+        var lost = Machine.On(work, null, new Input.Withdrawn(), closing: true, take: WorkTake.Lost);
+        Assert.IsType<Do.GiveBack>(Assert.Single(lost.Then));
+    }
+
+    [Fact]
     public void A_reset_received_during_park_runs_after_settlement()
     {
         var run = Running with { State = SessionState.Working };
