@@ -157,6 +157,18 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rules_read_cannot_outlive_the_opening_deadline()
+    {
+        var reading = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.Reading = reading;
+        var opening = Launch();
+        var token = await reading.Task.WaitAsync(ct);
+        clock.Now = clock.Now.AddMinutes(1);
+        await Ended(await opening, "initialize timed out");
+        Assert.True(token.IsCancellationRequested);
+    }
+
+    [Fact]
     public async Task A_rule_in_an_enabled_layer_stops_the_launch_before_thread_start()
     {
         var folder = FilePath.Parse("/system/rules");

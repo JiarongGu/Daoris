@@ -9,6 +9,10 @@ public interface IMachine
 {
     Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct);
 
+    /// <summary>Whole files directly in this folder matching the suffix. An absent folder is empty.
+    /// A failed listing or a missing listed file fails the reading.</summary>
+    Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct);
+
     Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct);
 
     Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
@@ -33,6 +37,19 @@ sealed class RunMachine(Handle agent, long runtime, CancellationToken detached, 
 
     public Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
         hal.StatAsync(path, Deadline, cancel: ct);
+
+    public async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
+    {
+        using var held = StreamRun.Value(await hal.OpenLeaseAsync(folder, Deadline, cancel: ct).ConfigureAwait(false));
+        if (await held.StatAsync("").AsTask().WaitAsync(ct).ConfigureAwait(false) is null) return [];
+        var files = new List<byte[]>();
+        foreach (var (path, entry) in await held.ListAsync().AsTask().WaitAsync(ct).ConfigureAwait(false))
+        {
+            if (entry.Folder || !path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+            files.Add(await held.ReadAsync(path, ct).AsTask().WaitAsync(ct).ConfigureAwait(false) ?? throw new IOException("a listed file disappeared"));
+        }
+        return files;
+    }
 
     public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
         hal.EnvironmentAsync(Deadline, ct);

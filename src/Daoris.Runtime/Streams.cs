@@ -14,6 +14,10 @@ public abstract partial class StreamRun
     string? writeFailure;
     Task lifetime = Task.CompletedTask;
 
+    // A check may wait on Hal while stdout can still report a failed opening or EOF.
+    // Cancel it at close and include it in the bounded drain.
+    protected Task OpeningCheck { get; set; } = Task.CompletedTask;
+
     bool Closing => closing.Task.IsCompleted;
     protected void Send(string line) => input.Writer.TryWrite(line);
 
@@ -49,7 +53,7 @@ public abstract partial class StreamRun
             }
             if (ended.IsCompletedSuccessfully) exit = await ended.ConfigureAwait(false);
             else waiting.Cancel();
-            await Bounded(clock, _ => Task.WhenAll(output, errors)).ConfigureAwait(false);
+            await Bounded(clock, _ => Task.WhenAll(output, errors, OpeningCheck)).ConfigureAwait(false);
         }
         finally
         {

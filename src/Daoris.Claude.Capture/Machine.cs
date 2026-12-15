@@ -17,6 +17,17 @@ class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
         return new(null, Value: entry is { } item ? new(item.Kind == EntryKind.Folder, item.Length, item.Modified) : null);
     }
 
+    public virtual async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
+    {
+        var path = FilePath.Parse(folder.Replace('\\', '/'));
+        if (await files.StatAsync(path).AsTask().WaitAsync(ct) is null) return [];
+        var contents = new List<byte[]>();
+        await foreach (var entry in files.ListAsync(path).WithCancellation(ct))
+            if (entry.Kind == EntryKind.File && entry.Path.Name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                contents.Add(await files.ReadAsync(entry.Path, ct) ?? throw new IOException("a listed file disappeared"));
+        return contents;
+    }
+
     public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
         Task.FromResult(new CallResult<IReadOnlyDictionary<string, string>>(null, Value: processes.RequiredEnvironment));
 
@@ -26,7 +37,7 @@ class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
         ct.ThrowIfCancellationRequested();
         Start = new(program, args, env, FilePath.Parse(folder.Replace('\\', '/')));
         var start = processes.Start(Start);
-        if (start is StartResult.NotStarted no) throw new InvalidDataException($"Cannot start claude ({no.Why}). Check PATH and the working folder.");
+        if (start is StartResult.NotStarted no) throw new InvalidDataException($"Cannot start {program} ({no.Why}). Check PATH and the working folder.");
         tree = ((StartResult.Started)start).Tree;
         var streams = new ProgramStreams(tree.Input, tree.Output, tree.Error, () => release = tree.DisposeAsync().AsTask());
         return Task.FromResult(new CallResult<ProgramStarted>(null, Value: new(tree.Id.ToString(), tree.Id) { Streams = streams }));

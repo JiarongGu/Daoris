@@ -1,0 +1,50 @@
+using System.Text;
+using Daoris.Hal.Protocol;
+using Daoris.Runtime;
+
+namespace Daoris.Driver.Codex;
+
+sealed class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramStarted program, TimeProvider clock)
+    : StreamRun(sink, machine, program, clock)
+{
+    Protocol state = null!;
+
+    protected override void Initialize() => Apply(Codec.Open(launch, Tree));
+    protected override void Turn(int turn, Entry input) => Apply(Codec.Turn(state, turn, input, Guid.NewGuid().ToString()));
+    protected override void Say(int turn, Entry message) => Apply(Codec.Say(state, message));
+    protected override void Result(ActId act, ActEnd end, string text) => Apply(Codec.Result(state, act, end, text));
+    protected override void Decide(ActId act, bool allow, string? reason) { } // Native approvals are seen and already answered.
+    protected override void Interrupt(int? turn) => Apply(Codec.Interrupt(state, turn));
+
+    protected override void Read(string? line, string loss)
+    {
+        var read = Codec.Read(state, line);
+        Apply(read);
+        if (read.EndOfStream) Close(loss);
+        if (!read.RuleFolders.IsEmpty) OpeningCheck = Task.Run(() => CheckRules(read), Stopping);
+    }
+
+    static readonly UTF8Encoding Utf8 = new(false, true);
+
+    async Task CheckRules(Reading check)
+    {
+        try
+        {
+            var files = new Dictionary<string, string[]>();
+            foreach (var folder in check.RuleFolders)
+            {
+                var contents = await Machine.ReadFilesAsync(folder, ".rules", Stopping).ConfigureAwait(false);
+                files.Add(folder, [.. contents.Select(bytes => Utf8.GetString(bytes))]);
+            }
+            await Call(Stopping, () => Apply(Codec.Rules(state, files))).ConfigureAwait(false);
+        }
+        catch (Exception error) { Close(error.Message); }
+    }
+
+    void Apply(Reading read)
+    {
+        state = read.State;
+        foreach (var line in read.Lines) Send(line);
+        foreach (var report in read.Reports) Publish(report);
+    }
+}

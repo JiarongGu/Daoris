@@ -22,6 +22,7 @@ sealed partial class Server : Rows
     public readonly List<ActId> Effects = [];
     public Func<Server, Task>? Turns;
     public bool Silent, RejectHome;
+    public TaskCompletionSource<CancellationToken>? Reading;
     public int? Exit;
     public string TurnId = turnId;
     ExceptionDispatchInfo? failure;
@@ -33,11 +34,21 @@ sealed partial class Server : Rows
     {
         Processes = new(Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "required" } };
         Processes.Register("codex", Play);
-        Machine = new StandIn(Files, Processes);
+        Machine = new StandIn(this, Files, Processes);
     }
 
-    sealed class StandIn(MemoryFiles files, FakeProcesses processes) : Claude.Machine(files, processes)
+    sealed class StandIn(Server server, MemoryFiles files, FakeProcesses processes) : Claude.Machine(files, processes)
     {
+        public override async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
+        {
+            if (server.Reading is { } reading)
+            {
+                reading.TrySetResult(ct);
+                await new TaskCompletionSource().Task.WaitAsync(Patience.Span, ct);
+            }
+            return await base.ReadFilesAsync(folder, suffix, ct);
+        }
+
         public override async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
             IReadOnlyDictionary<string, string> env, CancellationToken ct)
         {

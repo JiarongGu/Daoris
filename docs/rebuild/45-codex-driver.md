@@ -69,8 +69,24 @@ and on settings updates. Accept an absent profile or the built-in `:read-only` w
 After checking the thread reply, request `mcpServerStatus/list` for that thread. Require an
 empty result with no next page. An MCP startup notification also breaks the launch. The
 [launch tests](../../tests/Daoris.Driver.Codex.Tests/LaunchTests.cs) supply the replies and file
-contents. The run in slice 3 owns the opening deadline, reads through Hal and sends the
-lines to a process.
+contents.
+
+### A run through Hal
+
+Pass `new CodexDriver(models, clock)` to `RuntimeService.OpenAsync` with the runtime's clock.
+Give the role a full harness, `cast.provider` of `codex` and `CODEX_HOME` in its environment or
+that of the selected account. [CodexRun](../../src/Daoris.Driver.Codex/CodexRun.cs) uses
+[the same stream lifetime as Claude](42-claude-driver.md#the-process). One minute covers
+initialization through the MCP status reply, including reads of the requested rules folders.
+The session's [machine](../../src/Daoris.Runtime/RunMachine.cs) opens one read-only Hal lease
+per folder. The run decodes the matching files as UTF-8. Losing a listed file or failing to read
+it ends the opening. A check in progress leaves stdout free to report a death. Closing cancels
+the check and drains it with the streams.
+
+Keep an interrupt requested before the `turn/start` reply until that reply supplies the turn id.
+Send `turn/interrupt` once for the active thread and turn. An acknowledgement leaves the turn
+open for `turn/completed`. A rejection ends the run with its reason only if the turn is still
+active. Consume a late receipt even after the next turn starts.
 
 ## When an act is proposed
 
@@ -197,12 +213,15 @@ driver only when Codex becomes its second user.
    refusal after launch.
 2. Extend the [driver contract](41-runtime.md#the-driver-interface) with the effective Windows
    sandbox level on `Ready` and a card capability saying whether a refusal reason reaches
-   the agent. In [DriverContract.Acts](../../tests/Daoris.Runtime.Tests/DriverContract.cs#L132)
+   the agent. In [DriverContract.Acts](../../tests/Daoris.Runtime.Tests/DriverContract.cs#L133)
    check the reason only when the card promises delivery. Build the codec and launch from
    schema rows for opening, text, usage, turn ends, limits, malformed input and death.
-3. Exercise the run through fake processes, including doors, interrupt, close and held
-   writes on the wire. Give both drivers one stream lifetime and replay Claude's tapes
-   unchanged. Run `DriverContract` for Codex.
+3. [Fake processes](../../tests/Daoris.Driver.Codex.Tests/RunTests.cs) exercise the run,
+   including doors, seen writes, interrupt, death and close. Both drivers use one stream
+   lifetime and Claude's tapes replay unchanged. [CodexContract](../../tests/Daoris.Driver.Codex.Tests/CodexContract.cs)
+   runs `DriverContract`. [SessionTests](../../tests/Daoris.Driver.Codex.Tests/SessionTests.cs)
+   opens a role on Codex through configuration, the runtime and Hal in memory. The card
+   leaves resume off until slice 4.
 4. Test resume and refusal. Move one session from Claude to Codex and back at limits,
    restarting during a wait. Then build the thin window (D32).
 5. Make the capture tool's `Machine`, recording, scrub and findings provider-neutral.

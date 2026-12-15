@@ -8,6 +8,23 @@ namespace Daoris.Driver.Codex.Tests;
 public sealed class StreamTests : Rows
 {
     [Fact]
+    public void Only_a_matching_interrupt_rejection_can_end_an_active_run()
+    {
+        var state = Begin().State;
+        Assert.Empty(Codec.Interrupt(state, 6).Lines);
+        var stop = Codec.Interrupt(state, 7);
+        Request(stop, "TurnInterruptParams");
+        Assert.Empty(Codec.Interrupt(stop.State, 7).Lines);
+        var id = JsonElement.Parse(Assert.Single(stop.Lines)).GetProperty("id");
+        var rejected = JsonSerializer.Serialize(new { id, error = new { code = -1, message = "cannot interrupt" } });
+        Assert.Equal(new RunEnded("cannot interrupt"), Assert.Single(Codec.Read(stop.State, rejected).Reports));
+        var next = Begin(End(stop.State).State, 8, "another");
+        var late = Codec.Read(next.State, rejected);
+        Assert.Empty(late.Reports);
+        Assert.Equal(new TurnEnded(8, "yielded"), Assert.Single(End(late.State, id: "another").Reports));
+    }
+
+    [Fact]
     public void Only_our_user_message_confirms_the_seed_and_rerouting_refines_the_model()
     {
         var sending = Codec.Turn(Open().State, 7, new(1, Entry.Brief, "go"), "client");

@@ -23,7 +23,7 @@ public sealed partial class Codec
     }
 
     Reading Finish() => new(state, reports.ToImmutable(), lines.ToImmutable());
-    static string Call(string id, object? data) => JsonSerializer.Serialize(new { id, method = id, @params = data });
+    static string Call(string method, object? data, string? id = null) => JsonSerializer.Serialize(new { id = id ?? method, method, @params = data });
     static string Error(JsonElement id, int code) => JsonSerializer.Serialize(new { id, error = new { code, message = "unsupported or invalid request" } });
     static Reading Stop(Protocol state, string why, string? raw = null) =>
         new(state with { Stage = Stage.Ended }, raw is null ? [new RunEnded(why)] : [new Malformed(raw), new RunEnded(why)], []);
@@ -47,17 +47,30 @@ public sealed partial class Codec
         ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
         var start = state.Launch.Start;
         var text = state.First && start.Plain is { Length: > 0 } seed ? seed + "\n\n" + input.Text : input.Text;
-        var line = JsonSerializer.Serialize(new
+        var line = Call("turn/start", new
         {
-            id = $"turn:{number}", method = "turn/start", @params = new
-            {
-                threadId = state.Thread, clientUserMessageId = clientId, input = new[] { new { type = "text", text } }
-            }
-        });
+            threadId = state.Thread, clientUserMessageId = clientId, input = new[] { new { type = "text", text } }
+        }, $"turn:{number}");
         return new(state with { Turn = new(number, clientId, state.Model!), AwaitingEndedTurnId = false }, [], [line]);
     }
 
     public static Reading Say(Protocol state, Entry message) => new(state, [new SayNotTaken(message.N)], []);
+
+    public static Reading Interrupt(Protocol state, int? number)
+    {
+        if (state.Stage != Stage.Ready || state.Turn is not { InterruptRequested: false } turn || number != null && number != turn.Number)
+            return new(state, [], []);
+        var codec = new Codec(state) { Current = turn with { InterruptRequested = true } };
+        if (turn.Accepted) codec.SendInterrupt();
+        return codec.Finish();
+    }
+
+    void SendInterrupt()
+    {
+        var id = $"interrupt:{Current.Number}";
+        state = state with { Interrupts = state.Interrupts.Add(id) };
+        lines.Add(Call("turn/interrupt", new { threadId = state.Thread, turnId = Current.Id }, id));
+    }
 
     public static Reading Read(Protocol state, string? line)
     {
@@ -115,6 +128,18 @@ public sealed partial class Codec
         openingReply = (state.Stage, id) is (Stage.Initialize, "initialize") or (Stage.Config, "config/read")
             or (Stage.Thread, "thread/start") or (Stage.Mcp, "mcpServerStatus/list");
         if (state.Stage != Stage.Ready && !openingReply) throw new JsonException();
+        // A receipt can follow completion and even the next turn. Only turn/completed settles a successful interrupt.
+        if (state.Interrupts.Contains(id))
+        {
+            if (frame.Has("error"))
+            {
+                var message = frame.GetProperty("error").Text("message");
+                if (state.Turn is { } active && id == $"interrupt:{active.Number}") return Stop(state, message);
+            }
+            else if (frame.Field("result").ValueKind != JsonValueKind.Object) throw new JsonException();
+            state = state with { Interrupts = state.Interrupts.Remove(id) };
+            return Finish();
+        }
         turnReply = state.Turn is { Accepted: false } turn && id == $"turn:{turn.Number}";
         if (frame.Has("error"))
         {
@@ -162,6 +187,7 @@ public sealed partial class Codec
             case var _ when turnReply:
                 Bind(result.GetProperty("turn").Name("id"));
                 state = state with { First = false, Turn = Current with { Accepted = true } };
+                if (Current.InterruptRequested) SendInterrupt();
                 break;
             default: throw new JsonException();
         }

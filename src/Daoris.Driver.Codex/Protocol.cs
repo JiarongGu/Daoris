@@ -26,6 +26,7 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal ImmutableHashSet<string> EndedTurns { get; init; } = [];
     internal bool AwaitingEndedTurnId { get; init; }
     internal ImmutableHashSet<string> Requests { get; init; } = [];
+    internal ImmutableHashSet<string> Interrupts { get; init; } = [];
     internal Counts? Total { get; init; } = new(0, 0, 0, 0, 0);
     internal ImmutableDictionary<(string Bucket, string Window), Report.Quota> Limits { get; init; }
         = ImmutableDictionary<(string, string), Report.Quota>.Empty;
@@ -35,6 +36,7 @@ internal sealed record TurnState(int Number, string ClientId, string Model)
 {
     internal string? Id { get; init; }
     internal bool Accepted { get; init; }
+    internal bool InterruptRequested { get; init; }
     internal bool Confirmed { get; init; }
     internal bool Compacted { get; init; }
     internal Report.TurnEnded? Failure { get; init; }
