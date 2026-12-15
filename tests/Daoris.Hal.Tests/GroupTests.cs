@@ -7,18 +7,8 @@ namespace Daoris.Hal.Tests;
 public sealed class GroupTests
 {
     static readonly IProcesses Origin = new FakeProcesses(new MemoryFiles());   // the processes a group answers for
-
-    sealed class RefusingPlace : IGroupPlace
-    {
-        public bool Released { get; private set; }
-
-        public StartResult Start(StartSpec spec) => throw new NotSupportedException();
-        public IGroupPlace Open() => new RefusingPlace();
-        public Usage Measure() => Released ? throw new ObjectDisposedException("place") : throw new IOException("the system refused the reading");
-        public Caps Cap(Caps caps) => throw new NotSupportedException();
-        public event Action<CapReached>? Reached { add { } remove { } }
-        public void Dispose() => Released = true;
-    }
+    static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
+    static readonly StartSpec Any = new("any", [], new Dictionary<string, string>(), FilePath.Parse("C:/any"));
 
     /// <summary>A place that counts the places opened in it and writes in a log shared with them the order they are released
     /// in; it starts the trees it is given, in turn.</summary>
@@ -30,6 +20,8 @@ public sealed class GroupTests
         public bool Released { get; private set; }
         public List<string> Log => log;
         public Queue<ITree> Starts { get; init; } = [];
+        public Func<int> Active { get; set; } = () => 0;
+        public bool ExitsPending { get; set; }
 
         public StartResult Start(StartSpec spec) => new StartResult.Started(Starts.TryDequeue(out var tree) ? tree : throw new NotSupportedException());
         public IGroupPlace Open()
@@ -38,21 +30,22 @@ public sealed class GroupTests
             Inner.Add(inner);
             return inner;
         }
-        public Usage Measure() => Released ? throw new ObjectDisposedException("place") : default;
+        public Usage Measure() => Released ? throw new ObjectDisposedException("place") : new(0, 0, default, Active());
         public Caps Cap(Caps caps) => Released ? throw new ObjectDisposedException("place") : caps;
         public event Action<CapReached>? Reached { add { } remove { } }
         public void Dispose()
         {
             Released = true;
-            log.Add(name);
+            lock (log) log.Add(name);   // siblings can drain together
         }
     }
 
-    /// <summary>A tree still running whose kill throws, as a stand-in program's cancellation callback may; or, killing, ends.</summary>
-    sealed class ThrowingKill(bool throws = true) : ITree
+    /// <summary>A kill can throw once, or leave the root waiting for the system.</summary>
+    sealed class TestTree(bool throws = false) : ITree
     {
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Killed { get; private set; }
+        public bool Held { get; set; }
         public int Id => 1;
         public Stream Input => Stream.Null;
         public Stream Output => Stream.Null;
@@ -61,9 +54,13 @@ public sealed class GroupTests
         public Usage Measure() => default;
         public void Kill()
         {
-            if (throws) throw new InvalidOperationException("the program's kill failed");
+            if (throws)
+            {
+                throws = false;
+                throw new InvalidOperationException("the program's kill failed");
+            }
             Killed = true;
-            exited.TrySetResult(new Exit(ExitKind.Killed, 1));
+            if (!Held) exited.TrySetResult(new Exit(ExitKind.Killed, 1));
         }
         public void RequestStop() { }
         public ValueTask DisposeAsync() => default;
@@ -77,20 +74,75 @@ public sealed class GroupTests
         await group.DisposeAsync();
         var late = group.OpenGroup();
         Assert.Equal(0, place.Opened);
-        Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(late.Start(new StartSpec("any", [], new Dictionary<string, string>(), FilePath.Parse("C:/any")))).Why);
+        Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(late.Start(Any)).Why);
         Assert.Throws<ObjectDisposedException>(() => late.Cap(new Caps(Processes: 1)));
         Assert.Equal(default, late.Measure());
         await late.DisposeAsync();
     }
 
     [Fact]
-    public async Task A_group_whose_last_reading_fails_is_still_released_and_tells_the_failure()
+    public async Task A_failed_reading_keeps_the_group_for_a_fresh_check_even_when_ending_its_outer_group()
     {
-        var place = new RefusingPlace();
+        var place = new CountingPlace();
         var group = new Group(place, Origin);
-        await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask());
+        group.OpenGroup();
+        var inner = Assert.Single(place.Inner);
+        inner.Active = () => throw new IOException("the system refused the reading");
+        await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask().WaitAsync(Bound));
+        Assert.Empty(place.Log);
+        inner.Active = () => 0;
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.Equal(["outer/0", "outer"], place.Log);
+    }
+
+    [Fact]
+    public async Task A_group_rechecks_the_place_after_root_exit_until_the_last_process_is_gone()
+    {
+        var tree = new TestTree();
+        var readings = 0;
+        var place = new CountingPlace { Starts = new([tree]) };
+        place.Active = () =>
+        {
+            readings++;
+            place.ExitsPending = readings == 2;   // the job first reads zero before the grandchild signals
+            return readings == 1 ? 1 : 0;
+        };
+        var group = new Group(place, Origin);
+        group.Start(Any);
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(tree.Exited.IsCompleted);
+        Assert.Equal(0, group.Measure().Processes);
+        Assert.False(place.ExitsPending);
         Assert.True(place.Released);
-        Assert.Throws<InvalidOperationException>(() => group.Measure());   // it has no reading to give, and asks its released place for none
+    }
+
+    [Fact]
+    public async Task A_group_that_stays_occupied_fails_closed_and_can_be_ended_again()
+    {
+        var place = new CountingPlace { Active = () => 1 };
+        var group = new Group(place, Origin);
+        using var until = new CancellationTokenSource(Bound);
+        await Assert.ThrowsAsync<TimeoutException>(() => group.DisposeAsync().AsTask().WaitAsync(until.Token));
+        Assert.False(place.Released);
+        Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(group.Start(Any)).Why);
+        place.Active = () => 0;
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(place.Released);
+    }
+
+    [Fact]
+    public async Task A_group_refuses_starts_while_ending_and_reports_a_root_that_never_exits()
+    {
+        var tree = new TestTree { Held = true };
+        var group = new Group(new CountingPlace { Starts = new([tree]) }, Origin);
+        group.Start(Any);
+        var ending = group.DisposeAsync().AsTask();
+        Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(group.Start(Any)).Why);
+        using var until = new CancellationTokenSource(Bound);
+        await Assert.ThrowsAsync<TimeoutException>(() => ending.WaitAsync(until.Token));
+        tree.Held = false;
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(tree.Exited.IsCompleted);
     }
 
     [Fact]
@@ -112,15 +164,19 @@ public sealed class GroupTests
     }
 
     [Fact]
-    public async Task A_group_whose_program_s_kill_throws_still_releases_its_place_and_those_inside()
+    public async Task A_group_retries_a_failed_kill_and_releases_its_place_only_once_the_program_ends()
     {
-        var other = new ThrowingKill(throws: false);
-        var place = new CountingPlace { Starts = new([new ThrowingKill(), other]) };
+        var refused = new TestTree(throws: true);
+        var other = new TestTree();
+        var place = new CountingPlace { Starts = new([refused, other]) };
         var outer = new Group(place, Origin);
-        var inner = outer.OpenGroup();
-        for (var i = 0; i < 2; i++) Assert.IsType<StartResult.Started>(outer.Start(new StartSpec("any", [], new Dictionary<string, string>(), FilePath.Parse("C:/any"))));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => outer.DisposeAsync().AsTask());
+        outer.OpenGroup();
+        for (var i = 0; i < 2; i++) Assert.IsType<StartResult.Started>(outer.Start(Any));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => outer.DisposeAsync().AsTask().WaitAsync(Bound));
         Assert.True(other.Killed);   // each program is killed though another's kill failed
+        Assert.False(place.Released);
+        await outer.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(refused.Killed);
         Assert.True(place.Released && place.Inner[0].Released);
     }
 }

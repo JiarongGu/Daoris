@@ -104,8 +104,16 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   ended in the tree's one end path, the root's natural end included, and disposed before the root's handle is closed, the
   root's id being its own only while that handle is held, so a slow helper never attaches to a reused id's console; an
   ask once the root's handle is signalled starts none. Design 56's spike measured the signal; Fable, given that
-  evidence, withdrew its process group and helper executable (a custom build target for twenty lines). A group's
-  disposal kills every tree.
+  evidence, withdrew its process group and helper executable (a custom build target for twenty lines).
+
+  A group's disposal kills every tree, allows one second for their roots to exit, then ends the inner groups
+  and checks the place even when every root had already exited. An occupied place gets ten rechecks with
+  waits doubling from 1 ms to 512 ms, as for a passing file hold. A failure keeps the place for another end
+  and bars starts throughout. Only a drained group releases its place and keeps the final reading.
+  On Windows the job must report zero active processes. Because the [measurement](47-run-settlement.md)
+  also found a gap before the exit signal, the job's existing port opens a wait handle on each new process it
+  hears of, checking job membership in case the id has been reused. Disposal also waits for those handles to
+  signal. Windows can omit a notice or refuse a handle, so these waits supplement the job count.
   Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). A group holds its programs to the caps a layer above gives it
   (`Caps`, `IGroup.Cap`; the platform has none of its own), each told once until it is set to another value
@@ -237,9 +245,10 @@ Known limits of the processes, from slice 2's reviews:
 - `cmd.exe` drops an environment past its limit (a command line past its own is refused, `Unrepresentable`): a batch
   launcher then cannot find its tools.
 - A wait registration failing after a start, or a refused job termination, can leave a tree to its job's close or hold
-  its disposal. A group's disposal tells its last reading's failure; a tree's keeps it for `Measure`.
+  the tree's disposal. A tree keeps a failed last reading for `Measure`. A group's disposal reports a failed
+  reading and retries it when asked again.
 - A tree's end is its program's own: what it started is being ended then, not yet gone, so a reading at the end, and the
-  reading a disposal keeps, may still count a descendant being ended and its memory; a group's process cap may count it
+  reading a tree's disposal keeps, may still count a descendant being ended and its memory; a group's process cap may count it
   too, and refuse a start just after. A program stuck in a driver's wait that cannot be cut short holds its own end.
 - An ended program's memory is not all gone at once: Windows keeps a remainder of each (up to about a MiB, more under load), charged
   to its jobs, while the output it wrote is open to read, and lets it go soon after its tree is disposed. A program's

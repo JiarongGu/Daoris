@@ -18,6 +18,7 @@ public sealed partial class SystemProcesses
         readonly JobPlace? around;
         readonly SafeFileHandle job;
         readonly IDisposable watch;
+        readonly List<ProcessWait> exits = [];
         readonly List<JobPlace> inside = [];
         readonly HashSet<CapKind> armed = [];
         Caps given = new();   // the caps as last set
@@ -46,6 +47,27 @@ public sealed partial class SystemProcesses
         public IGroupPlace Open() => new JobPlace(processes, this);
 
         public Usage Measure() => Measuring(job);
+
+        // The job can report zero before a grandchild's process handle signals (note 47). Keep the handles we
+        // saw join until they signal. A notice can be missed, so the group always checks job accounting too.
+        public bool ExitsPending
+        {
+            get { lock (Shares) return exits.Any(exit => !exit.WaitOne(0)); }
+        }
+
+        void Joined(int id)
+        {
+            exits.RemoveAll(exit =>
+            {
+                if (!exit.WaitOne(0)) return false;
+                exit.Dispose();
+                return true;
+            });
+            var handle = OpenProcess(Synchronize | QueryLimitedInformation, false, id);
+            // A late notice can name a process that has gone or whose id has been reused.
+            if (!handle.IsInvalid && IsProcessInJob(handle, job, out var ours) && ours) exits.Add(new ProcessWait(handle));
+            else handle.Dispose();
+        }
 
         /// <summary>The job's limits in place of those before. A cap set to a value it did not have is armed before its limit is
         /// set; a notice set anew is armed in the system too by reading the violation (a notice tells once, and again only
@@ -134,7 +156,7 @@ public sealed partial class SystemProcesses
         /// <summary>A notice of the job's, on the port's thread. A memory notice is told only while the job holds more than the
         /// notice set now: one queued from caps since replaced uses no arming of the new ones, and the system's, spent on it,
         /// is armed again, the memory weighed once more after, as a crossing in between is told by no notice.</summary>
-        void Notice(uint message)
+        void Notice(uint message, IntPtr detail)
         {
             CapKind? told = null;
             lock (Shares)
@@ -142,6 +164,7 @@ public sealed partial class SystemProcesses
                 if (released) return;
                 switch (message)
                 {
+                    case NewProcess: Joined((int)detail); break;
                     case NotificationLimitReached when given.MemoryNotice is { } notice:
                         if (Measuring(job).Memory > notice) told = CapKind.MemoryNotice;
                         else
@@ -165,6 +188,7 @@ public sealed partial class SystemProcesses
                 around?.inside.Remove(this);
                 released = true;
                 watch.Dispose();
+                foreach (var exit in exits) exit.Dispose();
                 job.Dispose();
             }
         }
@@ -175,13 +199,13 @@ public sealed partial class SystemProcesses
     static class JobEvents
     {
         static readonly IntPtr Port = CreateIoCompletionPort(new IntPtr(-1), IntPtr.Zero, UIntPtr.Zero, 1);
-        static readonly ConcurrentDictionary<nuint, Action<uint>> Watched = new();
+        static readonly ConcurrentDictionary<nuint, Action<uint, IntPtr>> Watched = new();
         static long lastKey;
 
         static JobEvents() => new Thread(Pump) { IsBackground = true, Name = "daoris-job-notices" }.Start();
 
         /// <summary>Each notice of the job's handed to <paramref name="notice"/> on the port's thread, which it must not hold up.</summary>
-        public static IDisposable Watch(SafeFileHandle job, Action<uint> notice)
+        public static IDisposable Watch(SafeFileHandle job, Action<uint, IntPtr> notice)
         {
             var key = (nuint)Interlocked.Increment(ref lastKey);
             Watched[key] = notice;
@@ -196,8 +220,8 @@ public sealed partial class SystemProcesses
         static void Pump()
         {
             while (true)
-                if (GetQueuedCompletionStatus(Port, out var message, out var key, out _, uint.MaxValue) && Watched.TryGetValue(key, out var notice))
-                    try { notice(message); }
+                if (GetQueuedCompletionStatus(Port, out var message, out var key, out var detail, uint.MaxValue) && Watched.TryGetValue(key, out var notice))
+                    try { notice(message, detail); }
                     catch (Exception) { }   // a job closed meanwhile, or a watcher's own fault: the next job's notice still comes
         }
 

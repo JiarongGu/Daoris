@@ -53,6 +53,9 @@ public interface IGroupPlace : IDisposable
 
     Usage Measure();
 
+    /// <summary>Whether a process the system has stopped counting still owes its exit signal.</summary>
+    bool ExitsPending => false;
+
     /// <summary>As <see cref="IGroup.Cap"/>, the caps already found valid.</summary>
     Caps Cap(Caps caps);
 
@@ -73,8 +76,8 @@ public interface IProcesses
 
 /// <summary>Programs that share a fate, a group inside it sharing its fate as well. Asking it to stop asks every program
 /// started in it and in its groups, as <see cref="ITree.RequestStop"/> asks one. Killing the group ends every program
-/// started in it and in its groups, as killed, and nothing else; the group starts on at once. Disposing it ends what runs
-/// in it and waits for each program's own end; a start after, in it or in a group inside it, is refused as
+/// started in it and in its groups, as killed, and nothing else; the group starts on at once. Disposal kills and waits
+/// for the whole group to drain. A failed disposal can be retried. From the first disposal on, a start here or inside is refused as
 /// <see cref="StartFailure.GroupEnded"/>. As every program, none outlives the process that started it; what a program
 /// has a service of the system run for it is no part of its tree, nor of its group. <see cref="Group"/> is every
 /// implementation's.</summary>
@@ -85,7 +88,7 @@ public interface IGroup : IProcesses, IAsyncDisposable
     void Kill();
 
     /// <summary>What every program in it and in its groups has used, read now, those that ended included; once it has ended,
-    /// what they had used at its end, or, where that reading failed, an <see cref="InvalidOperationException"/>.</summary>
+    /// what they had used at its end.</summary>
     Usage Measure();
 
     /// <summary>Holds every program in it and in its groups to these caps from now on, in place of those before, and arms the
@@ -124,7 +127,7 @@ public interface ITree : IAsyncDisposable
     /// <summary>What the whole tree has used, read now, what ended in it included; once it is disposed, what it had used then.
     /// At its end what it started is being ended, so a reading then may still count a descendant and its memory; once it
     /// ended, its memory is what the system still keeps for its ended programs. Where that last reading failed, an
-    /// <see cref="InvalidOperationException"/>, as a group's.</summary>
+    /// <see cref="InvalidOperationException"/>.</summary>
     Usage Measure();
 
     /// <summary>Ends the whole tree at once; after the program's own end it changes nothing. Disposing does the same for a tree

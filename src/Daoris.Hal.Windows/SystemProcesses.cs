@@ -313,16 +313,17 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
                 await Error.DisposeAsync();
                 process.Dispose();
                 try { lock (gate) last = Measuring(job); }   // once Daoris let go of what ended (see the contract's Measure)
-                catch (Win32Exception) { lock (gate) lost = true; }   // kept for Measure, as a group keeps it
+                catch (Win32Exception) { lock (gate) lost = true; }   // kept for Measure
                 finally { job.Dispose(); }
             }
         }
     }
 
-    /// <summary>A wait on a process handle the tree owns: it closes nothing of its own.</summary>
+    /// <summary>A wait borrowing a tree's process handle or owning the handle opened for a group.</summary>
     sealed class ProcessWait : WaitHandle
     {
         public ProcessWait(SafeProcessHandle process) => SafeWaitHandle = new SafeWaitHandle(process.DangerousGetHandle(), ownsHandle: false);
+        public ProcessWait(SafeWaitHandle process) => SafeWaitHandle = process;
     }
 
     const int HandleListAttribute = 0x00020002, JobListAttribute = 0x0002000D, UseStdHandles = 0x00000100;
@@ -331,7 +332,8 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
     const int AccountingInformation = 1, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
     const int NotificationLimitInformation = 12, LimitViolationInformation = 13, CpuRateControlInformation = 15, MemoryUsageInformation = 28;
     const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcess = 0x8, JobMemory = 0x200;
-    const uint ActiveProcessLimitReached = 3, NotificationLimitReached = 11;   // a job's notices
+    const uint ActiveProcessLimitReached = 3, NewProcess = 6, NotificationLimitReached = 11;   // a job's notices
+    const uint Synchronize = 0x100000, QueryLimitedInformation = 0x1000;
     const uint RateEnable = 0x1, RateHardCap = 0x4;
     const uint KillCode = 0xDA0510FF;   // the code a kill gives: no program's own
 
@@ -440,6 +442,13 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool GetExitCodeProcess(SafeProcessHandle process, out uint exitCode);
+
+    [DllImport("kernel32.dll")]
+    static extern SafeWaitHandle OpenProcess(uint access, bool inherit, int id);
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool IsProcessInJob(SafeWaitHandle process, SafeFileHandle job, out bool inJob);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

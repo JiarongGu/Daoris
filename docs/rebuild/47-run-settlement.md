@@ -17,9 +17,8 @@ or a tree covered by the end, including when Hal sends no `proc.ended@1`.
 
 On Windows the [grandchild check](../../tests/Daoris.Hal.Windows.Tests/SystemProcessesTests.cs)
 caught two early answers in seven runs. The grandchild's handle was still unsignalled
-even with zero active processes in the group's last reading. After root exit Hal must
-recheck for an empty job and account for that gap before answering done. At the
-bound Hal answers failed. This keeps the bounded
+even with zero active processes in the group's last reading. [Group disposal](37-platform.md#the-parts)
+now checks both. At the bound Hal answers failed. This keeps the bounded
 verification in [Orca's teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
 and uses the job Hal already holds in place of a process snapshot or a second kill path.
 

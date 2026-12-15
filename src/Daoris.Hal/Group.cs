@@ -20,7 +20,6 @@ public sealed class Group : IGroup
     readonly IProcesses origin;
     Task? ending;
     Usage? last;
-    bool released;
 
     public Group(IGroupPlace place, IProcesses origin) : this(place, null, origin) { }
 
@@ -69,10 +68,10 @@ public sealed class Group : IGroup
         public void Dispose() { }
     }
 
-    /// <summary>Its reading; once it has ended, the one it read then, and where that failed, none from its released place.</summary>
+    /// <summary>Its reading, kept once the place has drained and been released.</summary>
     public Usage Measure()
     {
-        lock (gate) return last ?? (released ? throw new InvalidOperationException("the group has ended and its last reading failed") : place.Measure());
+        lock (gate) return last ?? place.Measure();
     }
 
     public Caps Cap(Caps caps)
@@ -103,51 +102,51 @@ public sealed class Group : IGroup
 
     public ValueTask DisposeAsync()
     {
-        lock (gate) ending ??= Task.Run(() => End(Running()));   // once it is set no start joins; the kills run outside the lock
-        return new(ending);
+        lock (gate)
+        {
+            // Share an end in flight. A failed end leaves starts barred and the same place available to check again.
+            if (ending is null or { IsFaulted: true } or { IsCanceled: true }) ending = Task.Run(End);
+            return new(ending);
+        }
     }
 
-    /// <summary>Each program killed, though another's kill failed, those killed waited for, then its places released; the
-    /// first kill that failed is what the disposal tells.</summary>
-    async Task End(ITree[] running)
+    /// <summary>Kill every tree even if one kill fails. Root exits alone cannot account for descendants, including
+    /// those left by a root that exited before this end began.</summary>
+    async Task End()
     {
         Exception? failed = null;
-        var killed = new List<ITree>();
-        foreach (var tree in running)
+        var killed = new List<Task>();
+        foreach (var tree in Running())
             try
             {
                 tree.Kill();
-                killed.Add(tree);
+                killed.Add(tree.Exited);
             }
             catch (Exception e) { failed ??= e; }
-        try
-        {
-            foreach (var tree in killed) await tree.Exited;
-        }
-        finally { await Release(); }
+        await Task.WhenAll(killed).WaitAsync(TimeSpan.FromSeconds(1));
         if (failed is not null) ExceptionDispatchInfo.Throw(failed);
-    }
 
-    async Task Release()
-    {
         Group[] inner;
         lock (gate) inner = [.. inside];
-        foreach (var group in inner)   // their places, nested in this one's, go first
-            try { await group.DisposeAsync(); }
-            catch (Exception) { }   // its own failure, told to whoever ends it
-        try
+        await Task.WhenAll(inner.Select(group => group.DisposeAsync().AsTask()));
+
+        // As for a passing file hold, ten waits from 1 to 512 ms. Only an empty reading releases the place.
+        for (var delay = 1; ; delay *= 2)
         {
             lock (gate)
             {
-                try { last = place.Measure(); }
-                finally
+                var reading = place.Measure();
+                if (reading.Processes == 0 && !place.ExitsPending)
                 {
-                    place.Dispose();   // released though its reading failed, which the disposal then tells
-                    released = true;
+                    place.Dispose();
+                    last = reading;
+                    break;
                 }
             }
+            if (delay > 512) throw new TimeoutException("the group's processes have not exited");
+            await Task.Delay(delay);
         }
-        finally { around?.Forget(this); }
+        around?.Forget(this);
     }
 
     /// <summary>A group inside it that has ended, no longer one to end with it.</summary>
