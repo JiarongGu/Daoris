@@ -434,7 +434,7 @@ public sealed class RunTests : IRunSink
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task An_unconfirmed_kill_fails_the_warm_opening_without_permitting_a_retry(bool timeout)
+    public async Task An_unconfirmed_kill_reports_a_warm_timeout_but_never_refuses_the_mark(bool timeout)
     {
         var id = JsonElement.Parse(Initialize.Wire).GetProperty("request_id").GetString();
         var failed = Out($$$"""{"type":"control_response","response":{"request_id":"{{{id}}}","subtype":"error","error":"no history"}}""");
@@ -452,7 +452,15 @@ public sealed class RunTests : IRunSink
         await AdvanceGrace(); // Kill request.
         await AdvanceGrace(); // Exit after kill.
         await AdvanceGrace(); // Final drain.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => opening.WaitAsync(ct));
+        if (timeout)
+        {
+            var run = await opening.WaitAsync(ct);
+            await run.DisposeAsync().AsTask().WaitAsync(ct);
+            var end = await Next<RunEnded>();
+            Assert.Equal("opening timed out", end.Reason);
+            Assert.Null(end.Exit);
+        }
+        else await Assert.ThrowsAsync<InvalidOperationException>(() => opening.WaitAsync(ct));
         Assert.Contains("kill " + machine.Tree, machine.Stops);
         Assert.False(reports.Reader.TryRead(out _));
     }

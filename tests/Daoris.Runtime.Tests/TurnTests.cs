@@ -336,7 +336,7 @@ public sealed class TurnTests
         await using var rig = await Rig.Open(drivers: driver);
         if (dies) rig.Store.Wrote = m =>
         {
-            if (m.Message.Kind == HandBack) driver.Current.Report(new Report.RunEnded(Scripted.Fell));
+            if (m.Message.Kind == HandBack) driver.Current.Report(new Report.RunEnded(Scripted.Fell, 1));
         };
         var (id, _) = await rig.Start("build it");
         var outcome = await rig.Until(Rig.Written(ActOutcome, id));

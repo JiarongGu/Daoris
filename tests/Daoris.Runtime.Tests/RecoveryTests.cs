@@ -193,7 +193,7 @@ public sealed class RecoveryTests
         var run = driver.Current;
         run.Report(new Report.Partial(1, "still "));
         run.Report(new Report.Partial(1, "working"));
-        run.Report(new Report.RunEnded(Scripted.Fell));
+        run.Report(new Report.RunEnded(Scripted.Fell, 1));
 
         var read = await rig.Until(Rig.Written(RunClosed, id));
         Assert.Equal("cut", Rig.Body(read.Single(Rig.Written(TurnEnded, id)))["reason"]!.GetValue<string>());
@@ -209,7 +209,7 @@ public sealed class RecoveryTests
     public async Task Repeated_deaths_fail_the_session_with_the_last_reason_after_the_allowed_retries(bool beforeReady)
     {
         var last = Policy.Retries + 1;
-        Report.RunEnded Fell(int run) => new($"{Scripted.Fell} in run {run}");
+        Report.RunEnded Fell(int run) => new($"{Scripted.Fell} in run {run}", 1);
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>
         {
             if (beforeReady && start.Run > 1) sink.Report(Fell(start.Run));

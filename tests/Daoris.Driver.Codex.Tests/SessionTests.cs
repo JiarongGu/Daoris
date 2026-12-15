@@ -91,6 +91,48 @@ public sealed class SessionTests
         Assert.Equal(0, rig.Processes.Alive);
     }
 
+    // Use the server's machine so we can withhold an exit receipt after it checks EOF.
+    sealed class OnServer(IDriver driver, Server server) : IDriver
+    {
+        public Card Describe() => driver.Describe();
+        public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) =>
+            driver.Open(start, sink, server.Machine, ct);
+    }
+
+    [Theory]
+    [InlineData("cold reseed")]
+    [InlineData("missing turns")]
+    public async Task A_continuation_fails_without_another_retry_when_the_opening_exit_is_unconfirmed(string opening)
+    {
+        var clock = new FakeClock();
+        var policy = new Policy(1, Rig.Ending, Retries: 2);
+        var server = new Server { Exit = 17, Turns = s => s.BeginTurn("[instructions]\n\n\ngo") };
+        await using var machine = server.Machine;
+        await using var rig = await Rig.Open(new Rig.Recorded(), Settings().ToJsonString(), policy,
+            [new Scripted(Rig.Provider), new OnServer(Server.Driver(clock), server)], clock: clock).WaitAsync(Patience.Token);
+        var (id, _) = await rig.Start("go");
+        var first = (await rig.Until(Rig.Written(RunClosed, id)))[^1];
+        server.Verify();
+        Assert.Equal(17, Rig.Body(first)["exit"]!.GetValue<int>());
+
+        server.Exit = null;
+        server.MissingRollout = opening == "cold reseed";
+        server.MissingTurns = opening == "missing turns";
+        server.Preparing = _ =>
+        {
+            server.RejectHome = server.Resumes > 0; // Only the cold launch after the refusal.
+            server.LoseExit = server.RejectHome || server.MissingTurns;
+        };
+        await rig.Advance(policy.Backoff);
+        var end = (await rig.Until(m => m.Seq > first.Seq && m.Message.Kind is RunClosed or Closed))[^1];
+        server.Verify();
+        Assert.Equal((1, server.MissingRollout ? 3 : 2), (server.Resumes, server.Launches));
+        Assert.Equal(RunClosed, end.Message.Kind);
+        Assert.Null(Rig.Body(end)["exit"]);
+        var step = rig.Store.Commits.Single(c => c.Messages.Contains(end));
+        Assert.Contains(step.Messages, Rig.Became(id, SessionState.Failed).Invoke);
+    }
+
     [Theory]
     [InlineData("prompt")]
     [InlineData("allow")]

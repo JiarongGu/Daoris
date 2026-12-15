@@ -31,11 +31,15 @@ public sealed class UsageTests : Rows
         Assert.Empty(End(ended.State).Reports);
     }
 
-    static Protocol Resume()
+    static Reading Resuming()
     {
         var mark = Assert.IsType<Ready>(Assert.Single(Open().Reports)).Mark;
-        var start = Checked(launch: Launch.For(Start with { Mark = mark }, Launching.Environment));
-        var thread = Reply(start, ThreadResult("user", null, "readOnly", "/work", "/work", null, [],
+        return Checked(launch: Launch.For(Start with { Mark = mark }, Launching.Environment));
+    }
+
+    static Protocol Resume(Reading? start = null)
+    {
+        var thread = Reply(start ?? Resuming(), ThreadResult("user", null, "readOnly", "/work", "/work", null, [],
             WireTurn("completed", id: "earlier"), WireTurn("completed", id: "previous")));
         return Reply(thread, new { data = Array.Empty<object>() }).State;
     }
@@ -74,6 +78,21 @@ public sealed class UsageTests : Rows
         var live = Snapshot(Begin(Resume()).State, Counts(30, 10, 6));
         var history = Snapshot(live.State, Counts(50, 20, 12), "previous");
         Assert.Collection(End(history.State).Reports, x => Assert.IsType<Malformed>(x), x => Assert.IsType<TurnEnded>(x));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Further_replay_after_bad_history_neither_stops_the_run_nor_restores_the_baseline(bool resuming)
+    {
+        var start = resuming ? Resuming() : Open();
+        var bad = Snapshot(start.State, Counts(5, 6, 2), "earlier");
+        Assert.IsType<Malformed>(Assert.Single(bad.Reports));
+        var later = Snapshot(bad.State, Counts(50, 20, 12), "previous");
+        Assert.Empty(later.Reports);
+        var ready = resuming ? Resume(start with { State = later.State }) : later.State;
+        var live = Snapshot(Begin(ready).State, Counts(80, 30, 20));
+        Assert.Equal(new TurnEnded(7, "yielded"), Assert.Single(End(live.State).Reports));
     }
 
     [Fact]

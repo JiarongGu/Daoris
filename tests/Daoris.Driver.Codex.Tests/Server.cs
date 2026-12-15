@@ -20,6 +20,7 @@ sealed partial class Server : Rows
     public int Launches;
     public int Resumes;
     public bool MissingRollout { get; set; }
+    public bool MissingTurns { get; set; }
     public Action<System.Text.Json.Nodes.JsonNode>? Mismatch { get; set; }
     public bool LoseExit { get; set; }
     public string Sandbox = "elevated";
@@ -128,6 +129,13 @@ sealed partial class Server : Rows
             if (MissingRollout)
             {
                 await Send(JsonSerializer.Serialize(new { id = start.GetProperty("id"), error = new { code = -1, message = "no rollout" } }));
+                return;
+            }
+            if (MissingTurns)
+            {
+                var frame = System.Text.Json.Nodes.JsonNode.Parse(ReplyLine(start, reply))!;
+                frame["result"]!["thread"]!.AsObject().Remove("turns");
+                await Send(frame.ToJsonString());
                 return;
             }
             if (Mismatch != null)
