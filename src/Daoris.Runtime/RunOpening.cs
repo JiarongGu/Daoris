@@ -10,6 +10,8 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
 
     public SessionFact.RunOpened Opened { get; private set; } = opened;
     public IRun? Run { get; private set; }
+    public Report.RunEnded? End { get; private set; }
+    public bool Cancelled { get; private set; }
 
     public void Detach()
     {
@@ -28,7 +30,7 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
             var run = await StartOrReseedAsync(seed, driver, machine, ct).ConfigureAwait(false);
             Complete(run, null);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { Cancelled = true; }
         catch (Exception error) { Complete(null, error); }
     }
 
@@ -63,6 +65,7 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send) : IRu
         lock (gate)
         {
             if (forward is null) return;
+            if (report is Report.RunEnded end) End = end;
             if (Run is null) early.Enqueue(report);
             else forward(report);
         }

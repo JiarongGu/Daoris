@@ -354,6 +354,8 @@ public sealed partial class RuntimeService
             finally { ready.TrySetResult(life.Agent is { } agent ? new(agent, life.Given!) : null); }
             return;
         }
+        if (!s.Resident && item is Life.FromRun { What: Life.SummaryDue, From: var opening })
+            await opening.CloseAsync(policy.Ending, clock).ConfigureAwait(false);
         var input = item switch
         {
             Asked asked => life.Hold(asked),
@@ -370,6 +372,12 @@ public sealed partial class RuntimeService
         var (before, transition) = await LimitInputAsync(s, life, input).ConfigureAwait(false);
         var step = transition is null ? Machine.Nothing :
             Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null, life.Budget, life.Current?.Closing == true, life.Take);
+        if (step.PendingClose is { } pending)
+        {
+            var run = life.Current!;
+            await run.CloseAsync(policy.Ending, clock).ConfigureAwait(false);
+            step = step.CheckExit(before, life.InHand?.Verb, life.Take, pending with { Exit = run.End?.Exit, LastLines = run.End?.LastLines });
+        }
         await ApplyAsync(before, life, step, input, item as Read).ConfigureAwait(false);
     }
 
@@ -425,6 +433,7 @@ public sealed partial class RuntimeService
                 break;
             case Do.Close close when life.Current is { } closing:
                 if (close.DropReports) life.Detach();
+                if (closing.Closing) break;
                 try { await closing.CloseAsync(policy.Ending, clock).ConfigureAwait(false); }
                 catch (Exception error)
                 {
@@ -484,7 +493,7 @@ public sealed partial class RuntimeService
         }
         life.Open((RunPlan.Seed)plan, driver!, card!);
         if (opening.Summary is not null)
-            life.Current!.Bound(new TimeoutException("the summary timed out"), policy.SummaryTimeout, clock);
+            life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
     }
 
     ITimer Renewing(Handle reader, Read read, TimeSpan lease) =>

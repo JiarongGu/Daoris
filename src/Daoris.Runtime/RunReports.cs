@@ -9,7 +9,11 @@ static class RunReports
         var opening = sent.From.Opened;
         if (!s.Resident && opening.Summary is { } pressure && sent.What is not Report.Ready)
         {
-            var closed = sent.What is Report.RunEnded died ? Closed(opening, died)
+            // A cancelled opening can return neither a run nor a death report.
+            var end = sent.What is Life.SummaryDue ? sent.From.End : sent.What as Report.RunEnded;
+            if (sent.What is Life.SummaryDue due && sent.From.Cancelled && end is null)
+                return new Input.NoSummary(pressure, opening.Cast, due.Message);
+            var closed = end is not null ? Closed(opening, end)
                 : new SessionFact.RunClosed(s.Id, opening.Run, (sent.What as Exception)?.Message ?? "its run's first report was not Ready");
             return new Input.NoSummary(pressure, opening.Cast, closed.Reason, closed);
         }

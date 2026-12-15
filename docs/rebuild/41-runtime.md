@@ -26,8 +26,9 @@ each starting from one input. Within a turn the agent can propose acts.
 
 ## Following one session
 
-Start in [Machine.cs](../../src/Daoris.Runtime/Machine.cs). `On` handles an offer, wake or withdrawal
-before `Decide` dispatches the input. `Then` projects a fact on the fold to decide what follows.
+Start in [Machine.cs](../../src/Daoris.Runtime/Machine.cs). `On` checks the step that `Plan` proposes.
+`Plan` handles offers, wakes and withdrawals before `Decide` dispatches the remaining inputs.
+`Then` projects a fact on the fold to decide what follows.
 `Between` chooses the next turn, a fresh opening, compaction or a wait. The result is a `Step`
 of ordered facts and actions. `Vocabulary.cs` defines `Verb`, `Input` and `Do`.
 
@@ -98,7 +99,7 @@ Send a broadcast request with the session as subject so replay can see it. The r
 verbs. Only a stopped session accepts resume, and it accepts only that verb.
 
 - **Interrupt** requires a running turn. A timely end can leave the work run warm. On expiry
-  the runtime ends the turn `interrupted` and closes the run. The answer can precede close.
+  the runtime closes the run before recording the interruption and answering the person.
 - **Stop** records the stop, interrupts a running turn and closes the run. Its answer waits for
   the required facts including started children's outcomes. The turn, close and queue read can
   each take `Policy.Ending`. An open hand-back bars stop and interrupt. Success bars stop too.

@@ -31,6 +31,18 @@ public static partial class Machine
             var next = On(After(s), null, answer, attached: true);
             return new([.. Written, .. next.Written], [.. Then.Remove(call), .. next.Then]);
         }
+
+        // The life must collect the driver's report for a requested close before committing the step.
+        internal SessionFact.RunClosed? PendingClose { get; init; }
+
+        internal Step CheckExit(Session s, Verb? held, WorkTake take, SessionFact.RunClosed closed)
+        {
+            var step = PendingClose is null ? this : this with { PendingClose = null, Written = Written.Replace(PendingClose, closed) };
+            if (Reopenable(closed.Exit)) return step;
+            // Keep the turn, cut-offs and summary evidence. Only the final state and actions change.
+            var facts = step.Written.RemoveAll(f => f is SessionFact.Became);
+            return FinishTake(s, take, FailAfterClose(s, held, $"its run ended without a confirmed exit: {closed.Reason}", facts));
+        }
     }
 
     internal static readonly Step Nothing = new([], []);
@@ -41,6 +53,20 @@ public static partial class Machine
         var decision = input as Input.LimitDecided;
         input = decision?.Cause ?? input;
         if (s is null) return Decide(s, held, input, midTurn, attached, budget);
+        var step = Plan(s, held, input, midTurn, attached, budget, closing, take, decision);
+        // A parked or stopped session can still open on a later input.
+        if (s.Ended || input is Input.Shutdown || step.Written.OfType<SessionFact.RunClosed>().FirstOrDefault() is not { } closed
+            || step.Written.Any(f => f is SessionFact.Closed)) return step;
+        return input is Input.NoSummary or Input.FromRun { What: Input.Died or SessionFact.RunClosed }
+            ? step.CheckExit(s, held, take, closed)
+            : step with { PendingClose = closed };
+    }
+
+    internal static bool Reopenable(int? exit) => exit is not null;
+
+    static Step Plan(Session s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget, bool closing, WorkTake take,
+        Input.LimitDecided? decision)
+    {
         if (input is Input.Offer offer) return Offered(s, offer, take, closing, budget);
         if (closing && input is Input.Park or Input.Wake or Input.Reset) return Nothing;
         if (input is Input.Wake) return s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
@@ -244,7 +270,7 @@ public static partial class Machine
         if (s.Turning && s.TakenQuestion is not null && s.State != Stopped && s.Result is null)
             return InterruptEnded(s, held, s.EndTurn("cut") with { QuestionEnded = true }, death.Closed);
         var launchingRetry = !s.Resident && s.State == Starting && s.Continuing;
-        if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || death.Closed.Exit is null || s.Cuts >= death.Retries)
+        if (!(s.Turning || launchingRetry) || s.State == Stopped || s.Result is not null || s.Cuts >= death.Retries)
             return Then(s, held, death.Closed);
         return Write(s, [.. Closed(s, death.Closed)], Starting,
             [new Do.Close(), new Do.Leave(), new Do.Backoff(s.Attempt, death.Closed.Run)]);
@@ -272,8 +298,11 @@ public static partial class Machine
     static Do[] Release(Session s, Verb? held = null) => [DoorOpen(s) ? new Do.Leave() : new Do.Release(s.Serves && (s.State == Stopped || held is Verb.Stop)),
         .. Answered(held is Verb.Stop or Verb.ChangeLimit && !s.HasChildren)];
 
-    static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null, SessionFact[]? before = null) => s.Ended ? Nothing : new(
-        [.. before ?? [], .. Closed(s, report), new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
+    static Step Fail(Session s, Verb? held, string why, SessionFact.RunClosed? report = null, SessionFact[]? before = null) =>
+        s.Ended ? Nothing : FailAfterClose(s, held, why, [.. before ?? [], .. Closed(s, report)]);
+
+    static Step FailAfterClose(Session s, Verb? held, string why, ImmutableArray<SessionFact> facts) => new(
+        [.. facts, new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
         [new Do.Close(), .. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>

@@ -64,9 +64,10 @@ public abstract partial class StreamRun
                 if (!cancelled && !refused) sink.Report(new Report.RunEnded(reason, exit, [.. tail]));
             }
         }
-        if (!refused) return;
-        if (exit is null) throw new InvalidOperationException($"could not resume ({reason}) and the tree's exit was not confirmed");
-        throw new MarkRefusedException();
+        if (!refused && !cancelled) return;
+        // These openings report no RunEnded. Their caller can immediately try another run.
+        if (!Runtime.Machine.Reopenable(exit)) throw Unconfirmed(refused ? $"could not resume ({reason})" : reason);
+        if (refused) throw new MarkRefusedException();
     }
 
     static async Task<bool> Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)

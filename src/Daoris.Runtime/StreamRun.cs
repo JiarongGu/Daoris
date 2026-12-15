@@ -12,6 +12,9 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     readonly List<Report> early = [];
     static readonly TimeSpan OpeningTimeout = TimeSpan.FromMinutes(1);
     const string TimedOut = "opening timed out";
+    static InvalidOperationException Unconfirmed(string reason, Exception? cause = null) =>
+        new($"{reason} and the tree's exit was not confirmed", cause);
+
     long openingStarted;
     bool ready, cancelled, refused;
 
@@ -67,13 +70,14 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         });
         ProgramStarted program;
         try { program = Value(await started.Task.ConfigureAwait(false)); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             // Allow for withdrawal, kill and exit. Beyond that bound the worker still owns any late tree.
             bool ended;
             try { ended = await launching.WaitAsync(3 * Grace, clock).ConfigureAwait(false); }
             catch (TimeoutException) { ended = false; }
-            if (!ended) throw new InvalidOperationException($"{TimedOut} and the tree's exit was not confirmed");
+            if (!ended) throw Unconfirmed(ct.IsCancellationRequested ? "opening cancelled" : TimedOut);
+            ct.ThrowIfCancellationRequested();
             throw new TimeoutException(TimedOut);
         }
         StreamRun run;
@@ -86,8 +90,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         }
         catch (Exception error)
         {
-            if (!await End(program).ConfigureAwait(false))
-                throw new InvalidOperationException($"{error.Message} and the tree's exit was not confirmed", error);
+            if (!await End(program).ConfigureAwait(false)) throw Unconfirmed(error.Message, error);
             throw;
         }
         return await run.Open(ct, deadline.Token).ConfigureAwait(false);

@@ -234,6 +234,8 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         public Card Card { get; }
         public CancellationToken Token => closed.Token;
         public bool Closing => closing is not null;
+        public Report.RunEnded? End => opening.End;
+        public bool Cancelled => opening.Cancelled;
 
         public void Detach() => opening.Detach();
 
@@ -281,6 +283,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
     public sealed record FromRun(Running From, object What);
     public sealed record Due(int Turn);
+    public sealed class SummaryDue() : TimeoutException("the summary timed out");
 }
 
 /// <summary>A verb the person asked, as its request was read.</summary>

@@ -204,7 +204,7 @@ to Input in order, with LF and no BOM. One minute on the driver's clock covers m
 environment and transcript reads, Hal's start and the opening handshake together.
 On timeout or cancellation withdraw an outstanding start.
 If it still returns a tree, use the same bounded kill, exit check and release as a failed construction.
-On timeout allow six seconds in all for the outstanding reply, kill and exit. Report an unconfirmed
+Allow six seconds in all for the outstanding reply, kill and exit. Report an unconfirmed
 exit if the reply is still outstanding or the exit check fails. The starter still owns cleanup
 of a tree returned later.
 
@@ -216,18 +216,18 @@ step, including the final drain. Release the attachment once. Give Hal's tree na
 `run.opened`. An exception while routing a line, including while delivering a report, or while
 writing stdin ends the run with its reason. The run reports one end with the reason, the exit
 when known and the last 16 lines of stdout and stderr together. The same lock decides readiness,
-timeout and cancellation. Cancellation that wins before `Ready` reports nothing. Once `Ready`
-wins, `Open` hands over the run and the sink gets one `RunEnded` even if opening was cancelled.
+timeout and cancellation. Cancellation that wins before `Ready` sends nothing to the sink.
+If the tree's exit remains unknown, `Open` fails with that reason. Once `Ready` wins, `Open`
+hands over the run and the sink gets one `RunEnded` even if opening was cancelled.
 Before readiness the run holds reports for delivery after `Ready`. If it dies first, the
 last lines go on `RunEnded`. Once close begins, `StreamRun.Route` stops decoding. Drained lines
 still reach the capture hook and diagnostic tail. They produce no new codec reports.
 
 The runtime routes `proc.ended@1` to the starter's `RunMachine` even during shutdown.
-When the life handles `RunEnded` first, `run.closed` keeps the exit code if the driver has it.
-This includes a provider exit during an interrupt and a session stop that waits for the driver's
-close report. If the interrupt deadline forces the runtime to close the run itself, or runtime
-shutdown finds it still resident, the life writes a synthetic `run.closed` before disposal.
-That close has no exit code. A later exit can finish disposal but cannot change the record.
+`run.closed` keeps the exit code and last lines from `RunEnded`. When compaction or an expired
+interrupt forces a close, the life collects that report during disposal before committing the step.
+At shutdown the life writes a synthetic `run.closed` for a resident run before disposal. That
+close has no exit code. A later exit can finish disposal but cannot change the record.
 
 On restart the runtime writes `run.closed` with reason `lost` for a resident run without calling Hal
 (note 41). The old Hal [drains its table](38-hal-service.md#6-groups-and-programs) on stop and
