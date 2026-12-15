@@ -68,6 +68,7 @@ sealed class Rig : IAsyncDisposable
     public Action<long>? Attached { get; set; }
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
+    public Handle ReattachRuntime() => runtime = kernel.Attach(Runtime);
     public Task RuntimeEnded => running.WaitAsync(Patience.Token);
     public Task<Sent> Return(Take take, TimeSpan? delay = null) => runtime.GiveBack(take.Receipt, clock.Now + (delay ?? FakeClock.Lease));
     public ValueTask DropConfiguration() => config.DisposeAsync();
@@ -148,7 +149,7 @@ sealed class Rig : IAsyncDisposable
         Store.Writing = null;
         Store.Taken = null;
         beforeReplay?.Invoke(Store);
-        runtime = kernel.Attach(Runtime);
+        ReattachRuntime();
         await RunRuntime(runtimeLease);
     }
 

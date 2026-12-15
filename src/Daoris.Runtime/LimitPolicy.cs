@@ -52,7 +52,7 @@ public sealed partial class RuntimeService
 
     static readonly Dictionary<string, LimitStep> Steps = Enum.GetValues<LimitStep>().ToDictionary(s => JsonNamingPolicy.CamelCase.ConvertName(s.ToString()));
 
-    internal static ImmutableArray<LimitStep>? ReadSteps(Message m) =>
+    static ImmutableArray<LimitStep>? ReadSteps(Message m) =>
         m.Attrs["onLimit"] is Value.Texts { V.IsEmpty: false } list && list.V.All(Steps.ContainsKey)
             ? list.V.Select(name => Steps[name]).ToImmutableArray() : null;
 

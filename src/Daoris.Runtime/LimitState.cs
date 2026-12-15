@@ -33,7 +33,6 @@ public sealed record Limit(string? Provider, string? Account, bool Summary, Date
 /// <summary>The session's limit history, pending wake and committed destination (note 44).</summary>
 public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
 {
-    internal bool Changed { get; init; }
     internal Limit? Last { get; init; }
     internal DateTimeOffset LimitedAt { get; private init; }
     SessionFact.RunOpened? Run { get; init; }

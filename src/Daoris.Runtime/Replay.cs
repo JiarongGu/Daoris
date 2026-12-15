@@ -29,10 +29,9 @@ public sealed partial class RuntimeService
             {
                 var fact = SessionFact.Read(m);
                 Fold(fact, read.Message.Seq);
-                // Match at the stop, while the policy that took effect is still in the fold.
                 // Only open keyed requests are visible to the replay watch.
-                if (fact is SessionFact.Became stop && m.Re is { } seq && verbs.TryGetValue(seq, out var verb)
-                    && Machine.MatchesStop(table[stop.Session], stop, verb.Request))
+                if (fact is SessionFact.Became { State: SessionState.Stopping or SessionState.Stopped } stop
+                    && m.Re is { } seq && verbs.TryGetValue(seq, out var verb) && stop.StopKey == verb.Request.Key)
                     verbs[seq] = (verb.Request, true);
             }
         }

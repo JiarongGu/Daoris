@@ -1,15 +1,9 @@
-using Daoris.Kernel;
 using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
 
 public static partial class Machine
 {
-    internal static bool MatchesStop(Session s, SessionFact.Became stop, Message verb) =>
-        stop.State is Stopping or Stopped && verb.Subject == s.Id && verb.Key is not null && stop.StopKey == verb.Key
-        && (verb.Kind == RuntimeService.Stop || verb.Kind == RuntimeService.ChangeLimit && s.Limits.Changed
-            && s.Limits.OnLimit is { } recorded && RuntimeService.ReadSteps(verb) is { } requested && recorded.SequenceEqual(requested));
-
     /// <summary>A lost run has no driver to call and no consumer to release.</summary>
     internal static Step Recover(Session s, IReadOnlyDictionary<string, Session> sessions)
     {

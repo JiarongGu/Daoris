@@ -10,17 +10,34 @@ public sealed class RecoveryTests
 {
     static readonly Policy Policy = new(4, Rig.Ending, Retries: 2);
 
-    [Fact]
-    public void A_recovered_limit_request_needs_its_recorded_change_in_the_same_order()
+    [Theory]
+    [InlineData(0, "change", CarriedOut)]
+    [InlineData(0, "another", Refused)]
+    [InlineData(1, "change", Refused)]
+    public async Task Replay_matches_a_limit_stop_by_request_sequence_and_key_alone(int offset, string key, string expected)
     {
-        var request = new Message(ChangeLimit, "s") { Key = "change", Attrs = Attrs.None.With("onLimit", Value.List("account", "stop")) };
-        var s = Session.Fold(null, new SessionFact.Requested("s", "builder", new(), "build", null, OnLimit: [LimitStep.Account, LimitStep.Stop]));
-        var stop = new SessionFact.Became("s", SessionState.Stopping, StopKey: request.Key);
-        Assert.False(Machine.MatchesStop(s, stop, request));
-        Assert.False(Machine.MatchesStop(Session.Fold(s, new SessionFact.LimitChanged("s", [LimitStep.Stop, LimitStep.Account])), stop, request));
-        var changed = Session.Fold(s, new SessionFact.LimitChanged("s", [LimitStep.Account, LimitStep.Stop]));
-        Assert.True(Machine.MatchesStop(changed, stop, request));
-        Assert.False(Machine.MatchesStop(changed, stop, request with { Key = "another" }));
+        await using var first = await Rig.Open();
+        await first.DropRuntime();
+        await first.RuntimeEnded;
+        // Commit only the evidence replay needs, without consulting a live limit policy.
+        var until = Patience.Token;
+        var runtime = first.ReattachRuntime();
+        await runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Requests)
+            { Body = JsonSerializer.Serialize(new { group = Requests, consumer = runtime.Consumer }) }).WaitAsync(until);
+        var request = new Message(ChangeLimit, "s") { Request = true, Key = "change", Deadline = first.Clock.Now + Rig.Ending,
+            Attrs = Attrs.None.With("onLimit", Value.List("account", "stop")) };
+        var sent = await first.Window.SendAdmittedAsync(request).WaitAsync(until);
+        Read? read;
+        while ((read = await runtime.ReadAsync().WaitAsync(until)) is { Request: false }) await runtime.Acknowledge(read.Receipt).WaitAsync(until);
+        Assert.Equal(sent.Seq, read?.Message.Seq);
+        using var unit = runtime.BeginUnit();
+        unit.Start(read!.Receipt);
+        unit.Send(new SessionFact.Requested("s", "builder", new(), "build", null).ToMessage());
+        unit.Send(new SessionFact.Became("s", SessionState.Stopped, StopKey: key) { Re = sent.Seq + offset }.ToMessage());
+        var results = await unit.CommitAsync().WaitAsync(until);
+        Assert.DoesNotContain(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
+        await using var again = await first.Restart();
+        Assert.Equal(expected, again.Store.Ending(sent.Seq)?.Reply?.Message.Kind);
     }
 
     [Theory]

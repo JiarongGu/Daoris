@@ -133,7 +133,7 @@ public sealed record Session(string Id)
         {
             Limits = s.Limits.Move(move), Asked = move.Pinned ? move.To : move.To with { Account = null }, Resume = null,
         },
-        ({ } s, SessionFact.LimitChanged change) => s with { Limits = s.Limits with { OnLimit = change.OnLimit, Changed = true } },
+        ({ } s, SessionFact.LimitChanged change) => s with { Limits = s.Limits with { OnLimit = change.OnLimit } },
         ({ } s, SessionFact.Used or SessionFact.AccountUsed or SessionFact.Malformed) => s,
         ({ } s, SessionFact.Streamed p) => s with { Fragments = s.Fragments.Add(p.Text) },
         ({ } s, SessionFact.ActIntended i) => s with { Open = s.Open.SetItem(i.Act, new(seq, i)) },
