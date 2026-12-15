@@ -49,9 +49,17 @@ sealed class Life(CancellationToken stopping) : IDisposable
     (long Receipt, Do Action)? preempted;
 
     // Notice a stop during preparation without overtaking earlier items.
-    public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Do action, Func<CancellationToken, Task<T>> open)
+    public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Do action, Func<CancellationToken, Task<T>> open, bool atLimit = false)
     {
-        static bool Stops(object item) => item is Asked { Verb: Verb.Stop } or Input.ParentEnded;
+        var needsCast = false;
+        bool Stops(object item)
+        {
+            if (item is Input.ParentEnded) return true;
+            if (atLimit && item is Asked { Verb: Verb.ChangeLimit }) needsCast = true;
+            if (needsCast || item is not Asked { Verb: Verb.Stop } ask) return false;
+            preempted = (ask.Read.Receipt, action);
+            return true;
+        }
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
         if (deferred.Any(Stops)) stop.Cancel();
         var pending = open(stop.Token);
@@ -65,7 +73,6 @@ sealed class Life(CancellationToken stopping) : IDisposable
             if (pending.IsCompleted || stop.IsCancellationRequested) break;
             await Task.WhenAny(pending, inbox.Reader.WaitToReadAsync(stop.Token).AsTask()).ConfigureAwait(false);
         }
-        if (stop.IsCancellationRequested && deferred.FirstOrDefault(Stops) is Asked ask) preempted = (ask.Read.Receipt, action);
         try { return (await pending.ConfigureAwait(false), stop.IsCancellationRequested); }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return (default!, true); }
         finally { stop.Cancel(); }

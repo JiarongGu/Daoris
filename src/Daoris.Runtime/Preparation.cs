@@ -12,7 +12,8 @@ public sealed partial class RuntimeService
         (Given? Given, Handle? Agent, string? Why) opened;
         if (session.Parent is { } parent && life.Agent is null)
         {
-            var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct)).ConfigureAwait(false);
+            var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct),
+                atLimit: session.Listening && session.Limits.Wait is not null).ConfigureAwait(false);
             if (stopped)
             {
                 if (helper.Agent is { } late) await late.DisposeAsync().ConfigureAwait(false);
