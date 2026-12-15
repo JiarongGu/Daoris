@@ -170,7 +170,7 @@ Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` f
 per window. A sparse update replaces only the windows it names in its bucket.
 A `codexErrorInfo` of `usageLimitExceeded`, `apiKeySpendLimitExceeded`,
 `projectSpendLimitExceeded` or `organizationSpendLimitExceeded` gives one `LimitHit` and
-a `limited` end. Use the latest reset among exhausted windows only when every exhausted
+a `limited` end. At turn end use the latest reset among exhausted windows only when every exhausted
 window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and
 `serverOverloaded` are `providerFailed`.
 

@@ -152,7 +152,6 @@ public sealed partial class Codec
         switch (code)
         {
             case "usageLimitExceeded" or "apiKeySpendLimitExceeded" or "projectSpendLimitExceeded" or "organizationSpendLimitExceeded":
-                reports.Add(new LimitHit(Resets: Reset()));
                 return new(n, "limited");
             case "contextWindowExceeded": return new(n, "overflow");
             default: return TurnEnded.ProviderFailure(n, code ?? error.Text("message"));
@@ -171,6 +170,7 @@ public sealed partial class Codec
         });
         Flush();
         Account(end.Reason == "overflow");
+        if (end.Reason == "limited") reports.Add(new LimitHit(Resets: Reset()));
         reports.Add(end);
         ReleaseTurn();
     }

@@ -127,13 +127,15 @@ public sealed class UsageTests : Rows
         var read = Reply(Open(), new { rateLimits = new { primary = Window(25, 30, 300) } });
         var quota = Assert.IsType<Quota>(Assert.Single(read.Reports));
         Assert.Equal(("allowed", At(30), 0.25), (quota.Status, quota.Resets, quota.Utilization));
-        var updated = Codec.Read(Begin(read.State).State, Event("AccountRateLimitsUpdatedNotification",
-            new { rateLimits = new { primary = Window(100, 10, 300), secondary = Window(percent, reset, 10080) } }));
-        Assert.Equal(2, updated.Reports.OfType<Quota>().Select(q => q.Window).Distinct().Count());
+        var spent = Codec.Read(Begin(read.State).State, Event("AccountRateLimitsUpdatedNotification",
+            new { rateLimits = new { primary = Window(100, 10, 300) } }));
         var error = Failure("usageLimitExceeded");
-        var failed = Codec.Read(updated.State, Event("ErrorNotification", new { threadId, turnId, error, willRetry = false }));
-        var end = End(failed.State, "failed", error);
-        Assert.Equal<Report>([new LimitHit(Resets: expected is int n ? At(n) : null), new TurnEnded(7, "limited")],
-            failed.Reports.Concat(end.Reports));
+        var failed = Codec.Read(spent.State, Event("ErrorNotification", new { threadId, turnId, error, willRetry = false }));
+        var updated = Codec.Read(failed.State, Event("AccountRateLimitsUpdatedNotification",
+            new { rateLimits = new { secondary = Window(percent, reset, 10080) } }));
+        Assert.Equal(2, spent.Reports.Concat(updated.Reports).OfType<Quota>().Select(q => q.Window).Distinct().Count());
+        var end = End(updated.State, "failed", error);
+        Assert.Equal<Report>([new LimitHit(Resets: expected is int n ? At(n) : null), new TurnEnded(7, "limited")], end.Reports);
+        Assert.Empty(failed.Reports);
     }
 }
