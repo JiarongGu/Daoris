@@ -1,6 +1,9 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using Daoris.Configuration;
 using Daoris.Driver.Claude;
 using Daoris.Driver.Claude.Tests;
+using Daoris.Driver.Codex;
 using Daoris.Driver.Codex.Tests;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
@@ -20,7 +23,9 @@ public sealed class LimitTests
     {
         var settings = JsonNode.Parse(Rig.Machine())!;
         settings["defaults"]!["cast"] = JsonNode.Parse("""
-            {"provider":"claude","next":[{"provider":"codex"},{"provider":"claude"}]}
+            {"provider":"claude","model":"first","effort":"high","next":[
+                {"provider":"codex","model":"middle","effort":"low"},
+                {"provider":"claude","model":"return","effort":"medium"}]}
             """);
         settings["defaults"]!["env"] = new JsonObject { ["PATH"] = "/tools" };
         settings["accounts"] = JsonNode.Parse("""
@@ -28,9 +33,10 @@ public sealed class LimitTests
              "codex":[{"name":"second","env":{"CODEX_HOME":"/cast"}}]}
             """);
         var clock = new FakeClock { Now = ClaudeReset.AddMinutes(-10) };
-        var claude = new ClaudeDriver("/account", [new("requested", 200_000)], clock);
+        var claude = new ClaudeDriver("/account", [new("first", 200_000), new("return", 200_000)], clock);
+        var codex = new CodexDriver([new("middle", 200_000)], clock);
         var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(1, Rig.Ending),
-            [new Scripted(Rig.Provider), claude, Server.Driver(clock)], clock: clock).WaitAsync(Patience.Token);
+            [new Scripted(Rig.Provider), claude, codex], clock: clock).WaitAsync(Patience.Token);
         await rig.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
         return rig;
     }
@@ -77,11 +83,31 @@ public sealed class LimitTests
         Assert.Equal(2, record.Count(Rig.Written(Reset, id)));
         Assert.Equal(["codex", "claude"], record.Where(Rig.Written(Moved, id)).Select(m => Rig.Body(m)["to"]!["provider"]!.ToString()));
         Assert.Equal(["limited", "limited", "yielded"], record.Where(Rig.Written(TurnEnded, id)).Select(m => Rig.Body(m)["reason"]!.ToString()));
-        Assert.Equal(["cold", "cold", "cold"], record.Where(Rig.Written(RunOpened, id)).Select(m => Rig.Body(m)["how"]!.ToString()));
-        var homes = record.Where(m => m.Message.Kind == HalProtocol.Start).Select(m =>
-            Assert.Single(Assert.IsType<Value.Texts>(m.Message.Attrs[HalProtocol.AttrNames.Env]).V,
-                pair => pair.StartsWith("CODEX_HOME=") || pair.StartsWith("CLAUDE_CONFIG_DIR=")));
-        Assert.Equal(["CLAUDE_CONFIG_DIR=/homes/day", "CODEX_HOME=/cast", "CLAUDE_CONFIG_DIR=/homes/day"], homes);
+        var openings = record.Where(Rig.Written(RunOpened, id)).Select(Rig.Body).ToArray();
+        var launches = record.Where(m => m.Message.Kind == HalProtocol.Start).Select(m => m.Message).ToArray();
+        Assert.Equal(3, openings.Length);
+        Assert.Equal(3, launches.Length);
+        Check(0, new("claude", "first", "high", "day"), "CLAUDE_CONFIG_DIR=/homes/day");
+        Check(1, new("codex", "middle", "low", "second"), "CODEX_HOME=/cast");
+        Check(2, new("claude", "return", "medium", "day"), "CLAUDE_CONFIG_DIR=/homes/day");
         Assert.Equal(0, again.Processes.Alive);
+
+        void Check(int i, Cast cast, string home)
+        {
+            Assert.Equal("cold", openings[i]["how"]!.ToString());
+            Assert.Equal(cast, openings[i]["cast"].Deserialize<Cast>(JsonSerializerOptions.Web));
+            var launch = launches[i];
+            Assert.Equal(cast.Provider, launch.Subject);
+            var env = Assert.IsType<Value.Texts>(launch.Attrs[HalProtocol.AttrNames.Env]).V;
+            Assert.Equal(home, Assert.Single(env, pair => pair.StartsWith("CODEX_HOME=") || pair.StartsWith("CLAUDE_CONFIG_DIR=")));
+            if (cast.Provider == "claude")
+            {
+                var args = Assert.IsType<Value.Texts>(launch.Attrs[HalProtocol.AttrNames.Args]).V.ToArray();
+                string Option(string flag) => args[Array.IndexOf(args, flag) + 1];
+                Assert.Equal((cast.Model, cast.Effort), (Option("--model"), Option("--effort")));
+            }
+            else Assert.Equal((cast.Model, cast.Effort),
+                (codex.ThreadSettings.Name("model"), codex.ThreadSettings.Field("config").Name("model_reasoning_effort")));
+        }
     }
 }

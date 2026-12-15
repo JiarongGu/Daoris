@@ -23,7 +23,7 @@ sealed partial class Server : Rows
     public Action<System.Text.Json.Nodes.JsonNode>? Mismatch { get; set; }
     public bool LoseExit { get; set; }
     public string Sandbox = "elevated";
-    JsonElement original;
+    public JsonElement ThreadSettings { get; private set; }
     public string[] Doors = [];
     public readonly List<ActId> Effects = [];
     public Func<Server, Task>? Turns;
@@ -118,7 +118,7 @@ sealed partial class Server : Rows
             Resumes++;
             Assert.Equal(threadId, settings.Name("threadId"));
             Assert.False(settings.TryGetProperty("dynamicTools", out _));
-            foreach (var field in original.EnumerateObject().Where(f => f.Name != "dynamicTools"))
+            foreach (var field in ThreadSettings.EnumerateObject().Where(f => f.Name != "dynamicTools"))
                 Assert.True(JsonElement.DeepEquals(field.Value, settings.GetProperty(field.Name)), field.Name);
             if (Exit != null) return;
             if (MissingRollout)
@@ -138,7 +138,7 @@ sealed partial class Server : Rows
         else
         {
             Assert.Equal("thread/start", start.Name("method"));
-            original = settings;
+            ThreadSettings = settings;
             Doors = [.. settings.GetProperty("dynamicTools").EnumerateArray().Select(t => t.Name("name"))];
         }
         await Send(ReplyLine(start, reply));

@@ -242,7 +242,8 @@ driver only when Codex becomes its second user.
    [The cross-driver limit test](../../tests/Daoris.Driver.Cross.Tests/LimitTests.cs) replays
    a recorded rejection, moves to Codex through `cast.next` and carries Codex's progress
    back to Claude. The runtime restarts while both accounts are spent. One replacement
-   timer makes one return move, and each launch uses its own home. This proves the move
+   timer makes one return move. All three launches check the opening cast and home against
+   Claude's arguments or Codex's thread settings and the Hal environment. This proves the move
    in memory. The thin window comes next (D32).
 5. Make the capture tool's `Machine`, recording, scrub and findings provider-neutral.
    Keep one person-started capture with its CLI version in
