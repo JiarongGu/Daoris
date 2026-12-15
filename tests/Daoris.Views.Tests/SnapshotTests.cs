@@ -26,7 +26,7 @@ public sealed class SnapshotTests
             new Requested("a", "builder", new(), "保留 {brief}", ask),
             new Opened("a", 1, "builder", new(), ask, 7),
             new Entered("a", new(1, Entry.Brief, "保留 {brief}")),
-            new RunOpening("a", 1, 1, "first"), new RunOpening("a", 1, 1, "retry"),
+            new RunOpening("a", 1, 1, "first"), new RunWaiting("a", 1), new RunOpening("a", 1, 1, "retry"),
             new RunOpened("a", 1, ask, null, Opening.Refused, Seeding.Native, [], 100, 0) { Pinned = true },
             new TurnStarted("a", 1, 1, 1), new Became("a", SessionState.Working),
             new TurnRan("a", 1, 1, new(1, "provider", null, "actual", null)),
@@ -54,6 +54,7 @@ public sealed class SnapshotTests
         Assert.Equal("保留 {brief}", rows.Single(r => r.Id == "session/a").Text);
         Assert.Equal("views.state.Working", rows.Single(r => r.Id == "session/a").Detail?.Key);
         Assert.Equal(["first", "retry"], Only("run").Evidence.Launches);
+        Assert.Null(Only("run").Wait);
         Assert.True(Only("run").Evidence.Opening!.Pinned);
         var turn = Only("turn").Evidence;
         Assert.Equal((ask, "actual", "high", 20L), (turn.Requested, turn.Ran!.Model, turn.Ran.Effort, turn.Usage!.Output));
