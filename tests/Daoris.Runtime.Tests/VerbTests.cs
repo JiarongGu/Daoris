@@ -95,20 +95,6 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task A_seen_act_can_finish_while_a_stop_awaits_the_interrupt()
-    {
-        await using var rig = await Rig.Open(drivers: deaf);
-        var (id, stopping) = await Holding(rig, Stop);
-        var act = new ActId(1, 1, "seen");
-        deaf.Current.Report(new Report.ActProposed(act, ActClass.Other, null, "inspect"));
-        deaf.Current.Report(new Report.ActDone(act, "read"));
-        deaf.Current.Report(new Report.TurnEnded("interrupted"));
-
-        Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
-        Assert.Single(rig.Record(), Rig.Written(ActOutcome, id).Invoke);
-    }
-
-    [Fact]
     public async Task A_direct_keyed_stop_is_refused_before_it_can_change_the_session()
     {
         await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
@@ -428,18 +414,6 @@ public sealed class VerbTests
         Assert.Equal([Value.Of(1), Value.Of(2)], record.Where(m => m.Message.Kind == ConfigurationService.Prepare && m.Message.Subject == second)
             .Select(m => m.Message.Attrs["attempt"]));
         Assert.True(record.Single(Rig.Written(RunClosed, first)).Seq < record.Single(Rig.Written(RunOpened, second)).Seq);
-    }
-
-    [Fact]
-    public async Task Live_text_is_shown_to_watchers_and_only_its_completed_text_becomes_an_entry()
-    {
-        await using var rig = await Rig.Open();
-        var (id, _) = await rig.Start("build it");
-
-        var read = await rig.Until(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Said);
-
-        Assert.Equal(Scripted.Parts, read.Where(Rig.Written(Streamed, id)).Select(m => Rig.Body(m)["text"]!.GetValue<string>()));
-        Assert.Equal((Scripted.Said, 3), (Rig.Body(read[^1])["entry"]!["text"]!.GetValue<string>(), Rig.Body(read[^1])["entry"]!["n"]!.GetValue<int>()));
     }
 
     [Theory]

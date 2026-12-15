@@ -241,27 +241,6 @@ public sealed class HelperTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_message_queued_before_an_interrupt_lets_the_helper_hand_back_when_its_turn_yields(bool offered)
-    {
-        var child = new Scripted("second", new TaskCompletionSource().Task, Scripted.Missed, midTurn: offered);
-        await using var rig = await Rig.Open(Settings, null, parent, child);
-        var (id, helper) = await StartHelper(rig);
-        await rig.Ran(helper, 1);
-        await rig.Call(Say, helper, "finish");
-        await rig.Call(Interrupt, helper);
-        var ran = await rig.Ran(helper, 2);
-        Assert.Equal("finish", child.Turns.Last().Input.Text);
-        child.Current.Report(new Report.Text("reviewed"));
-        child.Current.Report(new Report.TurnEnded("yielded"));
-        var next = (await rig.Until(m => m.Seq > ran.Seq && (Rig.Written(Closed, helper)(m) || Rig.Became(helper, SessionState.WaitingOnPerson)(m))))[^1];
-        Assert.Equal(Closed, next.Message.Kind);
-        await rig.Ran(id, 2);
-        Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
     public async Task Recovery_closes_a_stopped_tree_parent_first_and_returns_each_close_descendants_first(bool denyWithdrawal)
     {
         var settings = Settings.Replace("\"defaults\": {", """

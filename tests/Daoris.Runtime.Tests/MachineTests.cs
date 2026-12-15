@@ -139,6 +139,9 @@ public sealed class MachineTests
     [InlineData("Stopped turning holding-stop", "intent", "Stopped", "act.intent act.cutoff /")]
     [InlineData("Acting a-open", "outcome", "Working", "act.outcome:done session.state / result")]
     [InlineData("Acting a-open o-open", "outcome", "Acting", "act.outcome:done / result")]
+    [InlineData("Stopped turning holding-stop", "seen intent", "Stopped", "act.intent /")]
+    [InlineData("Stopped turning holding-stop o-open", "done", "Stopped", "act.outcome:done /")]
+    [InlineData("Stopped turning holding-stop", "interrupted", "Stopped", "turn.ended / close listen")]
     [InlineData("Working", "seen intent", "Acting", "act.intent session.state /")]
     [InlineData("Acting o-open", "allowed", "Acting", "/ decide:allow")]
     [InlineData("Stopped turning holding-stop o-open", "allowed", "Stopped", "/")]
@@ -172,6 +175,8 @@ public sealed class MachineTests
     [InlineData("WaitingOnPerson helper limited", "stop at limit", "Failed", "session.limit.changed run.closed session.closed session.state / answer close release")]
     [InlineData("Working helper", "overflow", "Failed", "turn.ended run.closed session.closed session.state / close release")]
     [InlineData("Acting helper o-open", "providerFailed", "Failed", "turn.ended act.cutoff run.closed session.closed session.state / close release")]
+    [InlineData("Working helper message holding-interrupt", "interrupted", "Working", "turn.ended turn.started:3 / turn:3 answer")]
+    [InlineData("Working helper offered holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("Working helper holding-interrupt", "interrupted", "WaitingOnPerson", "turn.ended session.state / answer")]
     [InlineData("WaitingOnPerson helper interrupted a-open other-door", "outcome", "Failed", "act.outcome:done run.closed session.closed session.state / close release")]
     [InlineData("Working helper taking", "interrupted", "Failed", "turn.ended run.closed session.closed session.state / reply:work.interrupted@1 close release")]
@@ -236,6 +241,7 @@ public sealed class MachineTests
             session = Session.Fold(session, Intent with { Door = Session.HelperStart, Input = """{"brief":"review"}""" });
         if (words.Contains("offered") || happened is "say missed" or "second miss")
             session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
+        if (words.Contains("message")) session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Message, "finish")));
         if (words.Contains("asking")) session = session! with { Questions = session.Questions.Add(1, new("ready?", default, "builder", null)) };
         if (words.Contains("yielded") || happened == "offer taken after yield")
             session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, null, "yielded"));
@@ -331,6 +337,11 @@ public sealed class MachineTests
                 ? new(words.Contains("small-window") ? 1 : 100, Seeding.Native, 80, 1, 10) : null);
 
         var after = step.Written.Aggregate(session, (s, fact) => Session.Fold(s, fact));
+        if (words.Contains("helper") && happened == "interrupted" && (words.Contains("offered") || words.Contains("message")))
+        {
+            var running = words.Contains("offered") ? Machine.On(after, null, new Input.FromRun(1, new SessionFact.Deferred("s", 3))).After(after!) : after!;
+            Assert.Equal(Done, Machine.On(running, null, new Input.FromRun(1, running.EndTurn("yielded"))).After(running).State);
+        }
         if (words.Contains("limited") && happened == "take withdrawn" && !words.Contains("moving")) Assert.Null(after!.TakenQuestion);
         if (words.Contains("taking") && happened == "died" && !words.Contains("lost-question"))
             Assert.Contains(new Do.Open(), Machine.On(after, null, new Input.Admission(after!.Attempt, true)).Then);

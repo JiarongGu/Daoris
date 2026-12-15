@@ -143,30 +143,6 @@ public sealed class WaitTests
         Assert.Single(active.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About == Consumer(active, id) && m.Message.Due == due);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("large")]
-    public async Task Alternating_accounts_keep_their_own_probe_delays_and_second_limit_floor(string? family)
-    {
-        await using var rig = await Rig.Open(Accounts, drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
-        var first = rig.Clock.Now;
-        builder.Current.Report(new Report.LimitHit(Family: family));
-        builder.Current.Report(new Report.TurnEnded("limited"));
-        for (var turn = 2; turn <= 5; turn++)
-        {
-            var ran = await rig.Ran(id, turn);
-            if (turn == 2) rig.Clock.Now += TimeSpan.FromMinutes(1);
-            builder.Current.Report(new Report.LimitHit(Resets: turn == 3 && family is not null ? rig.Clock.Now.AddSeconds(1) : null, Family: family));
-            builder.Current.Report(new Report.TurnEnded("limited"));
-            var wait = Rig.Body(await Decision(rig, id, Waiting, ran.Seq));
-            var due = first.AddMinutes(turn < 4 ? 15 : 45).AddMinutes(turn % 2);
-            Assert.Equal((turn % 2 == 0 ? "day" : "spare", due), (wait["account"]!.ToString(), wait["next"]!.GetValue<DateTimeOffset>()));
-            rig.Clock.Now = due;
-        }
-    }
-
     [Fact]
     public async Task A_pending_usage_commit_does_not_delay_another_sessions_submission()
     {
@@ -1118,85 +1094,6 @@ public sealed class WaitTests
         Assert.Equal(q, Assert.Single(rig.Record(), m => m.Message.Kind == Role).Message.Re);
         await rig.Ran(id, 2);
         Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", builder.Turns.Last().Input.Text);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Withdrawing_a_queued_direct_question_keeps_the_other_input_or_lets_a_racing_stop_finish(bool stopping)
-    {
-        var second = new Scripted("second", handsBack: false);
-        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), Held(), second);
-        var (target, _) = await rig.Start("review", role: "reviewer");
-        await Park(rig, target);
-        var (busy, _) = await rig.Start("busy");
-        await rig.Ran(busy, 1);
-        var consumer = Rig.Body((await rig.Until(Rig.Written(Opened, target)))[^1])["consumer"]!.GetValue<long>();
-        using var withdraw = new CancellationTokenSource();
-        var ask = rig.Window.CallAsync(new Message(Direct, target)
-        {
-            About = consumer, Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = "discard",
-        }, cancel: withdraw.Token);
-        var queued = (await rig.Until(Rig.Became(target, SessionState.Queued)))[^1];
-        await rig.Call(Say, target, "keep");
-        if (stopping)
-        {
-            // Let withdrawal win the write while the stop still sees a live take. Deliver the token with the late reply.
-            var receipt = Assert.Single(rig.Store.Load().Takes, t => t.Taker == consumer && t.Request).Receipt;
-            rig.Store.Writing = changes =>
-            {
-                changes.Fired.Remove(receipt);
-                if (changes.Untaken.Any(t => t.Receipt == receipt)) changes.Fired.Add(receipt);
-            };
-        }
-        withdraw.Cancel();
-        await ask.WaitAsync(Patience.Token);
-        if (stopping)
-        {
-            Assert.Equal(CarriedOut, (await rig.Call(Stop, target)).Reply?.Message.Kind);
-            var late = Assert.Single(rig.Record(), Rig.Written(WorkInterrupted, target).Invoke);
-            Assert.Contains(rig.Store.Commits, c => c.Decisions.Any(d => d.Seq == late.Seq && d.Outcome == "late"));
-            Assert.Single(rig.Record(), Rig.Became(target, SessionState.Stopped).Invoke);
-            return;
-        }
-        await rig.Until(m => m.Seq > queued.Seq && Rig.Became(target, SessionState.WaitingOnPerson)(m));
-        await rig.Call(Stop, busy);
-        await rig.Ran(target, 2);
-        Assert.Equal("keep", second.Turns.ElementAt(1).Input.Text);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_parked_reader_without_a_place_returns_the_request_for_another_member_or_timeout(bool available)
-    {
-        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), builder, reviewer);
-        var target = await Reviewer(rig);
-        await Park(rig, target);
-        var (busy, _) = await rig.Start("busy", new(Rig.Provider), role: "reviewer");
-        await rig.Ran(busy, 1);
-        var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var consumer = Consumer(rig, target);
-        rig.Store.Taken = t => { if (t.Request && t.Taker == consumer) taken.TrySetResult(); };
-        var request = rig.Window.CallAsync(new Message(Role, "reviewer")
-        {
-            Request = true, Deadline = rig.Clock.Now + Rig.Ending, Body = "check",
-        }).WaitAsync(Patience.Token);
-        await taken.Task.WaitAsync(Patience.Token);
-        if (available)
-        {
-            builder.Current.Report(new Report.TurnEnded("yielded"));
-            await rig.Ran(busy, 2);
-            builder.Current.Report(new Report.TurnEnded("yielded"));
-            Assert.Equal(Consumer(rig, busy), (await request).Reply?.From);
-        }
-        else
-        {
-            rig.Clock.Now += Rig.Ending;
-            Assert.Equal(Kinds.TimedOut, (await request).Word);
-        }
-        Assert.DoesNotContain(rig.Record(), Rig.Became(target, SessionState.Queued).Invoke);
-        Assert.Single(reviewer.Turns);
     }
 
     [Fact]

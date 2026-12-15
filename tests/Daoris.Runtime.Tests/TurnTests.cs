@@ -194,7 +194,9 @@ public sealed class TurnTests
 
         var (id, _) = await rig.Start("build it", asked);
 
-        var written = (await rig.Until(Rig.Written(Closed, id))).Where(m => m.From == rig.Runtime && m.Message.Kind is not (Became or Streamed)).ToList();
+        var record = await rig.Until(Rig.Written(Closed, id));
+        Assert.Equal(Scripted.Parts, record.Where(Rig.Written(Streamed, id)).Select(m => Rig.Body(m)["text"]!.GetValue<string>()));
+        var written = record.Where(m => m.From == rig.Runtime && m.Message.Kind is not (Became or Streamed)).ToList();
         Assert.Equal([Requested, Opened, Entered, Entered, RunOpened, TurnStarted, TurnRan, Entered, ActIntent, ActOutcome, TurnEnded, Closed],
             written.Select(m => m.Message.Kind));
         var entries = written.Where(m => m.Message.Kind == Entered).Select(m => Rig.Body(m)["entry"]!).ToList();
