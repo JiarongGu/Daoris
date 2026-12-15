@@ -46,7 +46,7 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
         <Heading level={1} title={session.text}>{session.text || ui("views.session")}</Heading>
         <Box className="byline">
           <Text>{session.folder}</Text><Text>{cast(e.resolved ?? e.opening?.cast)}</Text>
-          {session.detail && <Text>{say(session.detail)}</Text>}<Wait row={session} /><Age iso={session.at} />
+          {!e.waiting && session.detail && <Text>{say(session.detail)}</Text>}<Wait row={session} /><Age iso={session.at} />
         </Box>
         <Fold summary={ui("evidence")}>
           <Evidence row={session} />

@@ -12,8 +12,8 @@ export function cast(value?: Cast) {
 }
 
 export function Facts({ items }: { items: [string, ReactNode][] }) {
-  return <Box as="dl" className="facts">{items.map(([label, value]) => value != null && value !== false &&
-    <Box key={label}><Box as="dt">{label}</Box><Box as="dd">{value}</Box></Box>)}</Box>;
+  return <Box as="dl" className="facts">{items.map(([label, value], index) => value != null && value !== false &&
+    <Box key={index}><Box as="dt">{label}</Box><Box as="dd">{value}</Box></Box>)}</Box>;
 }
 
 export function Fold({ summary, children }: { summary: ReactNode; children: ReactNode }) {

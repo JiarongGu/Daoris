@@ -64,6 +64,22 @@ test("the browser frame callback receives no store as its window", async () => {
 
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
+  test(lang + " a limit wait never asks the reader for a reply, and receipts and summary tiers are readable", async () => {
+    const limited = { ...session, detail: { key: "views.state.WaitingOnPerson" }, wait: { key: "views.reset" },
+      evidence: { ...session.evidence, waiting: { session: "7", next: at, probe: false, reason: "limit", attempt: 1 } } };
+    const input = { n: 9, text: "Later", kind: "answer", pinned: false };
+    const receipt = row("a", "entry", { words: { key: "views.entry.answer" }, evidence: { seq: 9,
+      entry: input, answer: { session: "7", question: 3, end: "kernel.timed_out", input } } });
+    const trim = row("c", "compaction", { evidence: { seq: 10, trim: { session: "7", turn: 3, step: "summary",
+      why: { fill: 90, threshold: 80, next: 10 }, dropped: [], cast: { model: "asked" }, ran: { provider: "orchard", model: "summary-model" } } } });
+    const rows = [list, limited, row(page, "page", { children: ["a", "c"] }), receipt, trim];
+    const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
+    await store.open({ place: id });
+    const words = await render(store, lang);
+    assert.doesNotMatch(words, /kernel\.timed_out|Waiting for you|等待你回复/);
+    assert.match(words, zh ? /等待重试.*已超时.*asked.*summary-model.*未报告/s : /Waiting to retry.*Timed out.*asked.*summary-model.*Unreported/s);
+  });
+
   test(lang + " the gallery shows all three groups, limit resets, the attempt and unknown effects", async () => {
     const { fixture } = await vite.ssrLoadModule("/src/gallery/rows.ts");
     const store = fixture("evidence", (f: () => void) => f());

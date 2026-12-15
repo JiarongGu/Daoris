@@ -12,14 +12,15 @@ const sections: SessionSection[] = ["needsYou", "active", "earlier"];
 
 const SessionItem = memo(function SessionItem({ row, place, visit }: Navigation & { row: Row }) {
   const title = row.text || ui("views.session");
-  const agent = row.evidence.resolved?.provider ?? row.evidence.opening?.provider ?? row.evidence.request?.role;
+  const agent = row.evidence.resolved?.provider ?? row.evidence.opening?.provider ?? ui("views.unreported");
+  const state = row.wait ?? row.detail;
   return (
     <Button variant="ghost" className="session-item" aria-current={place === row.id ? "page" : undefined}
       onClick={() => visit(row.id)} title={[title, row.folder, agent].join("\n")}>
       <Text tone="title">{title}</Text><Time brief iso={row.at} />
       {row.latest && <Text tone="preview">{row.latest}</Text>}
       <Text tone="meta">{row.folder} · {agent}</Text>
-      <Text tone="state">{row.detail && say(row.detail)}</Text>
+      <Text tone="state">{state && say(state)}</Text>
     </Button>
   );
 });
