@@ -92,22 +92,37 @@ public sealed class WindowReaderTests : IAsyncLifetime
         Assert.Equal(["first", "second", "caught up", "card", "third"], seen);
     }
 
-    [Fact]
-    public async Task A_stopped_kernel_closes_the_card_successfully()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stopped_kernel_closes_the_card_and_a_press_during_detach_is_denied(bool detach)
     {
         var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
         var run = reader.RunAsync(card => shown.SetResult(card), _ => { });
         await Ask();
         var card = await shown.Task.WaitAsync(Patience.Token);
+        Task<Sent>? press = null;
+        if (detach) store.BeforeFault = () =>
+        {
+            // The kernel cannot process the queued leave until this lookup returns.
+            _ = window.DisposeAsync();
+            press = reader.AnswerAsync(card.Message.Seq, card.Version, "once");
+        };
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             config.SendAsync(new Message("work@1", "work") { Key = "lost" }).WaitAsync(Patience.Token));
         await card.Closed.WaitAsync(Patience.Token);
         await run.WaitAsync(Patience.Token);
+        if (detach) Assert.Equal(Verdict.Denied, (await press!.WaitAsync(Patience.Token)).Verdict);
     }
 
     // A failed lookup outside the commit stops the kernel, leaving the window attached.
     sealed class Record : CommitStore, IStore
     {
-        Sent? IStore.Find(string key) => throw new IOException("record unavailable");
+        public Action? BeforeFault;
+        Sent? IStore.Find(string key)
+        {
+            BeforeFault?.Invoke();
+            throw new IOException("record unavailable");
+        }
     }
 }
