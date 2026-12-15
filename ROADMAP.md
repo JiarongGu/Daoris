@@ -20,8 +20,11 @@ their later amendments.
 - M1 (2026-12-01, headless): an ask became a quest, a stub agent built, the checks and a reader of another family passed,
   the run landed and survived a crash. M1.5 (the same day): a real ask on this repository, built by Claude, read by
   Codex, landed through the product in under six minutes.
-- Layers 0–3 are built, from the microkernel (D20, `docs/rebuild/36-microkernel.md`) through the agent runtime and
-  driver interface, and layer 4 has begun with Claude Code.
+- The microkernel (layer 0, D20, `docs/rebuild/36-microkernel.md`) and the platform (layer 1) are built.
+  Layer 2 has the Hal service and configuration. Outside rules, record readers and admission each wait until a
+  higher layer first needs them (D27). The agent runtime and driver interface (layer 3) are built, and layer 4
+  has begun with Claude Code. Until the surface layer is built, the desktop is not built from main and the
+  owner runs the last old build.
 
 ## The layers, inside out (D21)
 
@@ -34,7 +37,7 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 | 0. The kernel | Kernel | Landed 2026-12-09 (D20). Its bus was rebuilt as consumers and groups on 2026-12-12 (design 61, D26, `docs/rebuild/40-bus.md`). Work to make the bus handle each message once per group began 2026-12-15 (design 64, D29, `docs/rebuild/43-once.md`) |
 | 1. The platform (Hal): an abstraction and one implementation per system | Hal; the platform code and case-insensitive path comparison the old kernel held (reference area) | Built, its layer's end done 2026-12-11 (D22, D23, `docs/rebuild/37-platform.md`): files, folders, starting, stopping and ending a program (executables and batch files), groups, load, caps and watching |
 | 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | The Hal service, the one holder of the platform, built 2026-12-11 to 2026-12-12 (D24, `docs/rebuild/38-hal-service.md`); configuration built 2026-12-12 to 2026-12-13, who each consumer is and what a session is given, from the settings by scope (D25, `docs/rebuild/39-configuration.md`); outside rules, record readers and admission are each built when a layer above first needs them (D27) |
-| 3. The agent runtime and the driver interface | Sessions; Work's sessions | Built 2026-12-13 to 2026-12-15 (D27, `docs/rebuild/41-runtime.md`). Slice 10 added account usage, moves and waits at provider limits (design 65, D30, `docs/rebuild/44-limits.md`). Layer 3 closed on 2026-12-15. Every suite passed with `--all`, two model families reviewed the whole layer, the gaps they found were closed and a tidy round landed. Both units reached their line ceilings (production / tests) at 3,479 / 4,986 for the runtime (ratio 1.43) and 1,110 / 1,349 for the Claude driver. Removing Sessions (3,244 / 3,430) and Access (511 / 984) took out 8,169 lines |
+| 3. The agent runtime and the driver interface | Sessions; Work's sessions | Built 2026-12-13 to 2026-12-15 (D27, `docs/rebuild/41-runtime.md`). Slice 10 added account usage and the choice to move, wait or stop at provider limits (design 65, D30, `docs/rebuild/44-limits.md`). Reviewers from two model families found that shared account updates could be applied out of order, helpers could recover on the wrong account and shutdown could abandon pending requests (`f8a3fc0`). The fixes and cleanup landed, and every suite passed with `--all`. At close on 2026-12-15 the line ceilings were set at the measured counts (production / tests) of 3,479 / 4,986 for the runtime (ratio ceiling 1.44) and 1,110 / 1,349 for the Claude driver (ratio ceiling 1.22). Removing Sessions (3,244 / 3,430) and Access (511 / 984) took out 8,169 lines |
 | 4. Drivers, one per provider | Drivers | Begun 2026-12-14 in layer 3's slice 6. Claude Code slices 6a–6d and 6f have landed. Slices 6e and 6g and a person's desktop check await an account with quota. Codex over app-server follows Claude (D28, `docs/rebuild/42-claude-driver.md`) |
 | 5. Programs, plugins and the work flow | Copies, Delivery, Map, Plugins; Work's flow | |
 | 6. The surface: the host, the window, the console | Host, Views, Page, Desktop | |
