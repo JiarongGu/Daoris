@@ -380,6 +380,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         await Written(ConfigurationService.Ask);
         await Quit();
         await old.Closed.WaitAsync(bound.Token);
+        Assert.ThrowsAny<OperationCanceledException>(() => shown.Permissions([]));
         Assert.Equal("views.quitting", (await Press(shown, $"ask/{old.Message.Seq}", "answer", new { answer = "once" }, version: old.Version)).Refusal?.Words.Key);
         folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
         replay.Reset();
@@ -391,7 +392,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.False(again.Initial.IsCompleted);
         Assert.Equal("views.replaying", again.Open(new("home")).Refusal?.Words.Key);
         var card = await again.Asks.ReadAsync(bound.Token);
-        var permission = again.Receipts.Live(card);
+        var permission = again.Permissions([card]).Cards.Single();
         Assert.Equal(["resume"], permission.Doors);
         Assert.Equal(card.Message.Message.Deadline, permission.Deadline);
         Assert.Equal(card.Version, permission.Version);
@@ -408,7 +409,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Equal((original.Seq, "checked"), (result.Seq, result.Reply?.Message.Body));
         await Quit();
         var reopened = await Open();
-        var receipt = reopened.Receipts.Read().Single(r => r.Card.Seq == card.Message.Seq);
+        var receipt = reopened.Permissions([]).Receipts.Single(r => r.Card.Seq == card.Message.Seq);
         Assert.Equal(("once", id), (receipt.Outcome.Key, receipt.Card.Session));
         Assert.NotNull(receipt.Card.Input);
     }

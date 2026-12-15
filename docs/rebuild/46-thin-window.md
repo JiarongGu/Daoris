@@ -189,8 +189,8 @@ retry with the same key to rejoin the window's open request or read its recorded
 Return a changed row or refusal words inline, preserving a refused draft. Long operations return a
 pending row and complete through the stream.
 
-The [request builder](../../src/Daoris.Views/Presses.cs) pairs each session act with its
-runtime message. It leaves state checks to the runtime so a retry can still reach an
+The [host's request builder](../../src/Daoris.Host/Presses.cs) uses the same vocabulary
+as the session header. It leaves state checks to the runtime so a retry can still reach an
 ending after the act disappears. Preview returns the effective givens and origins.
 Start returns the new session id. The header carries waiting and offered inputs outside
 the transcript tail. Its limit card retires when the fold accepts a wake.
@@ -238,8 +238,9 @@ records a [`late` decision](40-bus.md#requests-answers-and-notices) against the 
 The original ending stands. [PermissionReceipts](../../src/Daoris.Views/PermissionReceipts.cs)
 reads admitted cards and late answers by kind and decision, following the two links
 with `Get`. The configuration card names the session from the level asked, since the
-act can have a different subject. The desktop takes the store's ending signal before
-reading, then checks outstanding endings on each signal. Receipts travel with the
+act can have a different subject. The host takes the store's ending signal before
+reading, then checks outstanding endings on each signal. Closing drains these reads
+under the same lock as opening a place. Receipts travel with the
 live cards in `STATUS`. Replay supplies no buttons for a receipt.
 
 ## What appears where

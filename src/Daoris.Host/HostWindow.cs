@@ -15,6 +15,7 @@ public sealed class HostWindow
     readonly Handle window;
     readonly WindowAsks asks;
     readonly ViewService views;
+    readonly PermissionReceipts receipts;
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
@@ -31,7 +32,7 @@ public sealed class HostWindow
         this.window = window;
         this.asks = asks;
         views = new(store.Ending);
-        Receipts = new(store);
+        receipts = new(store);
         this.place = place;
         this.clock = clock;
         this.lease = lease;
@@ -51,7 +52,19 @@ public sealed class HostWindow
 
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
-    public PermissionReceipts Receipts { get; }
+
+    /// <summary>Take the signal before reading the linked records. A queued paint
+    /// can outlive its stream, so enter the same gate as Open and the close drain.</summary>
+    public (Permission[] Cards, PermissionReceipt[] Receipts, Task Changed) Permissions(IEnumerable<WindowAsk> held)
+    {
+        lock (gate)
+        {
+            Closing.ThrowIfCancellationRequested();
+            var changed = receipts.Changed;
+            var live = held.Where(c => !c.Closed.IsCompleted).Select(receipts.Live).OrderBy(c => c.Deadline);
+            return ([.. live], receipts.Read(), changed);
+        }
+    }
 
     public async Task<PressReply> PressAsync(PressRequest press, Func<Task<string?>> pick)
     {
@@ -144,7 +157,12 @@ public sealed class HostWindow
         return views.Open(Place);
     }
 
-    internal Task CloseAsync(Task runtimeClosed) => asks.CloseAsync(runtimeClosed, CloseReason);
+    internal Task CloseAsync(Task runtimeClosed)
+    {
+        // Closing has been cancelled. Wait out any in-flight record read
+        // before giving the host permission to dispose the store.
+        lock (gate) return asks.CloseAsync(runtimeClosed, CloseReason);
+    }
 
     // A committed request belongs to its key. Cancelling the caller here would withdraw it
     // from the kernel, even when the next window should be able to rejoin it.

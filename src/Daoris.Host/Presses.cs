@@ -2,21 +2,15 @@ using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Views;
+using Messages = Daoris.Views.Messages;
 
-namespace Daoris.Views;
+namespace Daoris.Host;
 
-/// <summary>One vocabulary for the acts on a header and the requests sent by the window.
+/// <summary>Translate between the window's wire messages and its bus calls.
 /// A retry may arrive after the act disappeared. The kernel owns its key.</summary>
-public static class Presses
+static class Presses
 {
-    internal static readonly (string Name, Verb Verb, string Kind)[] Session =
-    [
-        ("send", new Verb.Say(""), RuntimeService.Say),
-        ("interrupt", new Verb.Interrupt(), RuntimeService.Interrupt),
-        ("stop", new Verb.Stop(), RuntimeService.Stop),
-        ("resume", new Verb.Resume(), RuntimeService.Resume),
-    ];
-
     public static string? Field(this PressRequest press, string name) =>
         press.Payload is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty(name, out var value)
             && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
@@ -44,7 +38,7 @@ public static class Presses
             }
         }
         else if (press.Row.StartsWith(prefix, StringComparison.Ordinal) && press.Row.Length > prefix.Length
-            && Session.FirstOrDefault(s => s.Name == press.Verb).Kind is { } verb)
+            && SessionActs.Kind(press.Verb) is { } verb)
         {
             subject = press.Row[prefix.Length..];
             kind = verb;

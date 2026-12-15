@@ -25,8 +25,7 @@ sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], Pe
     {
         var held = new List<WindowAsk>();
         var available = window.Asks.WaitToReadAsync(token).AsTask();
-        var changes = window.Receipts.Changed;
-        var receipts = window.Receipts.Read();
+        var (_, receipts, changes) = window.Permissions(held);
         if (receipts.Length > 0) replace([], receipts);
         while (!token.IsCancellationRequested)
         {
@@ -38,16 +37,12 @@ sealed class WindowFeed(HostWindow window, Action ready, Action<Permission[], Pe
                 available = window.Asks.WaitToReadAsync(token).AsTask();
             }
             var removed = held.RemoveAll(c => c.Closed.IsCompleted);
-            if (changes.IsCompleted || removed != 0)
-            {
-                var onlyEndings = signal == changes && removed == 0;
-                changes = window.Receipts.Changed;
-                var next = window.Receipts.Read();
-                if (onlyEndings && receipts.SequenceEqual(next)) continue;
-                receipts = next;
-            }
-            if (!token.IsCancellationRequested)
-                replace([.. held.Select(window.Receipts.Live).OrderBy(c => c.Deadline)], receipts);
+            var onlyEndings = signal == changes && removed == 0;
+            var next = window.Permissions(held);
+            changes = next.Changed;
+            if (onlyEndings && receipts.SequenceEqual(next.Receipts)) continue;
+            receipts = next.Receipts;
+            if (!token.IsCancellationRequested) replace(next.Cards, receipts);
         }
     }
 

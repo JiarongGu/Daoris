@@ -3,12 +3,30 @@ using Daoris.Runtime;
 
 namespace Daoris.Views;
 
+/// <summary>One vocabulary for the header and the window's request builder.</summary>
+public static class SessionActs
+{
+    static readonly (string Name, Verb Verb, string Kind)[] all =
+    [
+        ("send", new Verb.Say(""), RuntimeService.Say),
+        ("interrupt", new Verb.Interrupt(), RuntimeService.Interrupt),
+        ("stop", new Verb.Stop(), RuntimeService.Stop),
+        ("resume", new Verb.Resume(), RuntimeService.Resume),
+    ];
+
+    public static string? Kind(string name) => all.FirstOrDefault(s => s.Name == name).Kind;
+
+    internal static IEnumerable<string> Offered(Session session)
+    {
+        foreach (var (name, verb, _) in all)
+            if (Machine.Refusal(session, verb) is null) yield return name;
+    }
+}
+
 /// <summary>The session list needs the latest fold even when its conversation is closed.
 /// Keep the original request across attempts and the close across later outcomes.</summary>
 sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
 {
-    // The window names the presses. Only the machine judges the state of the session.
-
     (Session Session, long Version, DateTimeOffset At, Evidence Evidence) latest;
     SessionFact.Closed? close;
     Cast? resolved;
@@ -29,12 +47,6 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
     // A burst of fragments can change the session many times before the next paint.
     // Read its preview and guards once for the version the person actually sees.
     public Row Row => painted ??= Compose();
-
-    static IEnumerable<string> Offered(Session session)
-    {
-        foreach (var (name, verb, _) in Presses.Session)
-            if (Machine.Refusal(session, verb) is null) yield return name;
-    }
 
     Row Compose()
     {
@@ -66,7 +78,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
                 return new PendingInput(n, entry.Text, new($"views.entry.{entry.Kind}"),
                     new(session.Offered.Contains(n) ? "status.offered" : "status.queued"));
             })],
-            Acts = [.. Offered(session)],
+            Acts = [.. SessionActs.Offered(session)],
         };
     }
 }
