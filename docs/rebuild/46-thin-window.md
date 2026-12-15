@@ -54,7 +54,7 @@ as written. The page owns focus, drafts, scrolling and disclosure. The layers be
 
 ## Presses
 
-Only the window's IPC entry carries root. `PRESS(row, verb, payload, operationId)` crosses it
+Only the window's IPC entry carries root. `PRESS(row, version, verb, payload, operationId)` crosses it
 once and its handle makes the bus call. The page supplies no actor. Agents have no such entry.
 The gate judges their publications under the session consumer. Use the operation id as the
 [request key](43-once.md#one-key-for-the-life-of-a-request) for retryable presses. Return a
@@ -76,10 +76,11 @@ pending row and complete through the stream.
 
 Only an ask checks the pressed version. Follow Orca's
 [approval prompt](https://github.com/stablyai/orca/blob/94436098b37/src/main/runtime/orchestration/workers/approvals/chat-worker-approval-prompt.ts#L133)
-and bind the answer to the exact sequence and version shown. Only a live take supplies an
-answerable card. Keep each receipt while taking other asks, renew at half lease and observe
-`Ended` to drop withdrawn cards. A stale press cannot answer a replacement. Replay supplies
-evidence alone.
+and bind the answer to the exact sequence and version shown.
+[`WindowAsks`](../../src/Daoris.Configuration/WindowAsks.cs) uses the live take's unique
+receipt as that version. It takes other asks while renewing each at half lease. When `Ended`
+signals withdrawal the reader releases the take and `WindowAsk.Closed` tells Views to drop
+the card. A stale press cannot answer a replacement. Replay supplies evidence alone.
 
 Follow `Re` through the gate's ask to the held input. Show the deadline, doors and
 [choices configuration offered](39-configuration.md#asks-and-always). Acknowledge that receipt

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Channels;
 using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
@@ -17,8 +18,8 @@ sealed class Rig : IAsyncDisposable
 {
     public const string Home = "/daoris";
 
-    /// <summary>The window's group, which reads configuration's asks.</summary>
-    public const string Asks = "window.asks";
+    readonly Channel<WindowAsk> offered = Channel.CreateUnbounded<WindowAsk>();
+    WindowAsks? asks;
 
     readonly List<Task> runs = [];
     HashSet<string?> started = [];
@@ -45,9 +46,8 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The window's entry, where root comes in.</summary>
     public Handle Window { get; private set; }
 
-    /// <summary>The rig, its members started; then the runtime's stand-in joins a group watching what configuration tells while it runs, and the window's,
-    /// unless there is to be none, joins its group, which takes one ask at a time.</summary>
-    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true)
+    /// <summary>The runtime watches what configuration tells while it runs. The window takes asks unless left out.</summary>
+    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null)
     {
         var rig = new Rig(files ?? new MemoryFiles());
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
@@ -58,8 +58,14 @@ sealed class Rig : IAsyncDisposable
             Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { ConfigurationService.Changed, ConfigurationService.Rejected }, watches = true }),
         });
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Runtime.Consumer }) });
-        if (window) await rig.Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], 1, FakeClock.Lease);
+        if (window) await rig.OpenWindow(lease ?? FakeClock.Lease);
         return rig;
+    }
+
+    async Task OpenWindow(TimeSpan lease)
+    {
+        asks = await WindowAsks.OpenAsync(Window, lease, Clock);
+        runs.Add(asks.RunAsync(ask => offered.Writer.TryWrite(ask), _ => { }));
     }
 
     /// <summary>The window's entry goes, holding what it took, and comes back: a new handle on its consumer, still in its group.</summary>
@@ -67,17 +73,17 @@ sealed class Rig : IAsyncDisposable
     {
         await Window.DisposeAsync();
         Window = Kernel.Attach(Window.Consumer);
+        await OpenWindow(FakeClock.Lease);
     }
 
     /// <summary>The next ask configuration puts to the window, as the window's group takes it.</summary>
-    public async Task<Read> Asked() => await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended");
+    public ValueTask<WindowAsk> Asked() => offered.Reader.ReadAsync(Patience.Token);
+
+    public Task Quit(Task closed) => asks!.CloseAsync(closed);
 
     /// <summary>The person's answer to an ask: `once`, `refuse` or `always` (at a scope, by its name), with their sentence where given.</summary>
-    public Task<Sent> Answer(Read asked, string answer, string? scope = null, string? text = null)
-    {
-        var attrs = Attrs.None.With("answer", answer);
-        return Window.Acknowledge(asked.Receipt, new Message(ConfigurationService.Answer, "window") { Attrs = scope is null ? attrs : attrs.With("scope", scope), Text = text });
-    }
+    public Task<Sent> Answer(WindowAsk asked, string answer, string? scope = null, string? text = null) =>
+        asks!.AnswerAsync(asked.Message.Seq, asked.Version, answer, scope, text).WaitAsync(Patience.Token);
 
     const string Watching = "told";
 
@@ -169,8 +175,9 @@ sealed class Rig : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await Window.DisposeAsync();
         await Runtime.DisposeAsync();
+        if (asks is null) await Window.DisposeAsync();
+        else await Quit(Task.CompletedTask);
         await Config.DisposeAsync();
         await Hal.DisposeAsync();
         await Task.WhenAll(runs).WaitAsync(Patience.Token);

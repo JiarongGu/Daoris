@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Hal.Service;
@@ -26,13 +27,16 @@ sealed class Rig : IAsyncDisposable
     public static readonly TimeSpan Ending = FakeClock.Retry;
     public static readonly TimeSpan QueueLease = FakeClock.Lease / 4, DirectLease = FakeClock.Lease / 2;
     public const string Home = "/daoris";
-    const string Watching = "window.watch", Asks = "window.asks";
+    const string Watching = "window.watch";
 
     readonly List<Task> runs = [];
     readonly CancellationTokenSource stopping = new();
     Task running = Task.CompletedTask;
     bool dropped;
-    readonly List<Read> watched = [];
+    sealed record Seen(Stored Message, WindowAsk? Ask = null, Read? Other = null);
+    readonly Channel<Seen> incoming = Channel.CreateUnbounded<Seen>();
+    readonly List<Seen> watched = [];
+    WindowAsks asks = null!;
     readonly FakeClock clock;
     readonly Policy policy;
     readonly IDriver[] drivers;
@@ -121,7 +125,9 @@ sealed class Rig : IAsyncDisposable
         }
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
-        await Window.DeclareAndJoinAsync(Asks, [ConfigurationService.Ask], int.MaxValue, FakeClock.Lease);
+        asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
+        runs.Add(asks.RunAsync(ask => incoming.Writer.TryWrite(new(ask.Message, ask)),
+            read => incoming.Writer.TryWrite(new(read.Message, Other: read))));
         opening?.Invoke(this);
         await RunRuntime(runtimeLease);
         await Window.DeclareAndJoinAsync(Watching, ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded], fromStart: false);
@@ -200,17 +206,20 @@ sealed class Rig : IAsyncDisposable
         return next.Message.Kind == RuntimeService.TurnRan ? next : throw new XunitException(next.Message.Body);
     }
 
-    async Task<int> ReadUntil(Predicate<Read> waited)
+    async Task<int> ReadUntil(Predicate<Seen> waited)
     {
         int at;
         while ((at = watched.FindIndex(waited)) < 0)
-            watched.Add(await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended"));
+            watched.Add(await incoming.Reader.ReadAsync(Patience.Token));
         return at;
     }
 
-    /// <summary>The next request the window took after the given seq.</summary>
-    public async Task<Read> Asked(long after = 0, string kind = ConfigurationService.Ask) =>
-        watched[await ReadUntil(r => r.Request && r.Message.Seq > after && r.Message.Message.Kind == kind)];
+    public async Task<WindowAsk> Asked(long after = 0) =>
+        watched[await ReadUntil(r => r.Ask is not null && r.Message.Seq > after)].Ask!;
+
+    /// <summary>Other requests the test takes through the window's handle, such as a door it holds open.</summary>
+    public async Task<Read> Asked(string kind, long after = 0) =>
+        watched[await ReadUntil(r => r.Other is { Request: true } && r.Message.Seq > after && r.Message.Message.Kind == kind)].Other!;
 
     public async Task<Read> Build(Scripted driver, string id)
     {
@@ -230,8 +239,8 @@ sealed class Rig : IAsyncDisposable
     }
 
     /// <summary>The person's answer to an ask: `once` or `refuse`.</summary>
-    public Task<Sent> Answer(Read asked, string answer) =>
-        Window.Acknowledge(asked.Receipt, new Message(ConfigurationService.Answer, "window") { Attrs = Attrs.None.With("answer", answer) });
+    public Task<Sent> Answer(WindowAsk asked, string answer) =>
+        asks.AnswerAsync(asked.Message.Seq, asked.Version, answer).WaitAsync(Patience.Token);
 
     /// <summary>A message of the kind about the session.</summary>
     public static Func<Stored, bool> Written(string kind, string session) => m => m.Message.Kind == kind && m.Message.Subject == session;
@@ -261,9 +270,8 @@ sealed class Rig : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await Stop();
+        await asks.CloseAsync(Stop());
         stopping.Dispose();
-        await Window.DisposeAsync();
         await runtime.DisposeAsync();
         await config.DisposeAsync();
         await hal.DisposeAsync();

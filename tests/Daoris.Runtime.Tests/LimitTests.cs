@@ -29,7 +29,7 @@ public sealed class LimitTests
         await Decision(rig, other, Waiting);
         await rig.Call(Interrupt, other); // The other session has folded its committed end.
         await rig.Window.Acknowledge(first.Receipt, new Message(Refused, id));
-        var next = await rig.Asked(first.Message.Seq, ConfigurationService.Explain);
+        var next = await rig.Asked(ConfigurationService.Explain, first.Message.Seq);
         await rig.DropRuntime();
         await rig.RuntimeEnded;
         Assert.Equal(Value.List("night"), next.Message.Message.Attrs["except"]);

@@ -434,9 +434,7 @@ public sealed class QuestionTests
             Assert.Single(again.Record(), Rig.Written(Opened, target).Invoke);
         }
         else Assert.Equal(CarriedOut, (await again.Call(Stop, target)).Reply?.Message.Kind);
-        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var registration = approval.Ended.Register(() => ended.TrySetResult());
-        await ended.Task.WaitAsync(Patience.Token);
+        await approval.Closed.WaitAsync(Patience.Token);
         Assert.Equal(2, reviewer.Turns.Count);
     }
 

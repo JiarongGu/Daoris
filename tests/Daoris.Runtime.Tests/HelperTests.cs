@@ -362,9 +362,7 @@ public sealed class HelperTests
         Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
         var facts = await rig.Until(Rig.Written(Closed, helper));
         Assert.DoesNotContain(facts, Rig.Written(Opened, helper).Invoke);
-        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var registration = held.Ended.Register(() => ended.TrySetResult());
-        await ended.Task.WaitAsync(Patience.Token);
+        await held.Closed.WaitAsync(Patience.Token);
     }
 
     [Fact]

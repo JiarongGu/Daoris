@@ -17,12 +17,103 @@ public sealed class AskTests
 
     static Message Act => new("door.ask@1", "work");
 
-    static async Task<Rig> Running((string Name, string Text)[]? files = null, bool window = true) =>
-        await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(Asking)), .. (files ?? []).Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))]), window);
+    static async Task<Rig> Running((string Name, string Text)[]? files = null, bool window = true, TimeSpan? lease = null) =>
+        await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(Asking)), .. (files ?? []).Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))]), window, lease);
 
     /// <summary>A builder's session at workspace `w` and repository `r`, its consumer attached.</summary>
     static async Task<Handle> Session(Rig rig) =>
         rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body)!["consumer"]!.GetValue<long>());
+
+    [Fact]
+    public async Task Concurrent_asks_keep_their_own_receipts_and_only_the_version_shown_can_answer()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        var first = await agent.SendAsync(Act);
+        var one = await rig.Asked();
+        var second = await agent.SendAsync(Act);
+        var two = await rig.Asked();
+
+        Assert.Equal(Verdict.Denied, (await rig.Answer(one with { Version = two.Version }, "once")).Verdict);
+        await rig.Answer(two, "refuse", text: "only the first");
+        var refused = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
+        await rig.Answer(one, "once");
+        var released = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
+        Assert.Equal((Kinds.Refused, (long?)second.Seq), (refused.Kind, refused.Re));
+        Assert.Equal((Kinds.Released, (long?)first.Seq), (released.Kind, released.Re));
+    }
+
+    [Theory]
+    [InlineData("always", null)]
+    [InlineData("always", "rooms/elsewhere")]
+    [InlineData("other", null)]
+    [InlineData("once", "machine")]
+    public async Task An_unoffered_answer_leaves_the_ask_open(string answer, string? scope)
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var ask = await rig.Asked();
+
+        Assert.Equal(Verdict.Denied, (await rig.Answer(ask, answer, scope)).Verdict);
+        Assert.Equal(Verdict.Admitted, (await rig.Answer(ask, "refuse")).Verdict);
+    }
+
+    [Fact]
+    public async Task A_replayed_ask_is_evidence_only_and_a_second_answer_is_refused()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var ask = await rig.Asked();
+        await rig.Window.DeclareAndJoinAsync("history", [Ask], fromStart: true);
+        await agent.SendAsync(Act);
+        var next = await rig.Asked();
+        Assert.True(next.Message.Seq > ask.Message.Seq);
+        Assert.Equal(Verdict.Admitted, (await rig.Answer(ask, "once")).Verdict);
+        Assert.Equal(Verdict.Denied, (await rig.Answer(ask, "once")).Verdict);
+        Assert.Equal(Verdict.Admitted, (await rig.Answer(next, "refuse")).Verdict);
+    }
+
+    // Cross the window lease before configuration's first renewal. Only the window waits at these half leases.
+    static readonly TimeSpan WindowLease = FakeClock.Lease / 4;
+
+    static async Task PastLease(Rig rig, WindowAsk ask)
+    {
+        var half = WindowLease / 2;
+        for (var i = 0; i < 3; i++)
+        {
+            await rig.Clock.UntilWaiting(rig.Clock.Now + half, Patience.Token);
+            rig.Clock.Now += half;
+            await rig.Served(Explain, "role=builder");
+        }
+        Assert.False(ask.Closed.IsCompleted);
+        Assert.Null(rig.Store.Ending(ask.Message.Seq));
+    }
+
+    [Fact]
+    public async Task Quit_stops_presses_but_holds_the_ask_until_the_runtime_has_closed()
+    {
+        await using var rig = await Running(lease: WindowLease);
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var ask = await rig.Asked();
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closing = rig.Quit(closed.Task);
+        try
+        {
+            await rig.Served(Explain, "role=builder");
+            Assert.Null(rig.Store.Ending(ask.Message.Seq));
+            Assert.Equal(Verdict.Denied, (await rig.Answer(ask, "once")).Verdict);
+            await PastLease(rig, ask);
+        }
+        finally
+        {
+            closed.TrySetResult();
+            await closing.WaitAsync(Patience.Token);
+        }
+        await ask.Closed.WaitAsync(Patience.Token);
+    }
 
     [Theory]
     [InlineData("once", null, null, Kinds.Released, nameof(Verdict.Held), false)]
@@ -32,7 +123,7 @@ public sealed class AskTests
     public async Task A_full_sessions_ask_reaches_the_window_with_its_act_door_and_scopes_a_prepare_is_served_meanwhile_once_allows_the_act_no_refuses_it_and_always_grants_its_door_at_the_scope_chosen_unless_an_edit_since_overrode_it(
         string answer, string? scope, string? said, string told, string next, bool edited)
     {
-        await using var rig = await Running();
+        await using var rig = await Running(lease: WindowLease);
         await using var agent = await Session(rig);
         var sent = await agent.SendAsync(Act);
         var asked = await rig.Asked();
@@ -41,13 +132,18 @@ public sealed class AskTests
         Assert.Equal("door.ask@1 work k machine workspaces/w repositories/r", string.Join(" ", new[] { body["kind"]!, body["subject"]!, body["doors"]!.AsArray().Single()! }
             .Select(n => n.GetValue<string>()).Concat(body["always"]!.AsObject().Select(s => s.Key))));
         Assert.Equal(Prepared, (await rig.Served(Prepare, "session=t attempt=1 role=builder workspace=w")).Kind);   // while the person thinks
+        await PastLease(rig, asked);
         if (edited)   // a narrower cell, set after a machine grant would be
         {
             await rig.Edit($"{Scope.Folder}/workspaces/w.json", """{ "version": 1, "roles": { "builder": { "doors": { "k": "ask" } } } }""");
             Assert.Equal(Changed, (await rig.Told()).Kind);
         }
 
-        await rig.Answer(asked, answer, scope, said);
+        var sentAnswer = await rig.Answer(asked, answer, scope, said);
+        var reply = rig.Store.Get(sentAnswer.Seq)!.Message;
+        Assert.Equal((ConfigurationService.Answer, (long?)asked.Message.Seq, answer, scope, said),
+            (reply.Kind, reply.Re, (reply.Attrs["answer"] as Value.Text)?.V, (reply.Attrs["scope"] as Value.Text)?.V, reply.Text));
+        await asked.Closed.WaitAsync(Patience.Token);
 
         var notice = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
         var ask = asked.Message.Message.Re;
@@ -123,18 +219,19 @@ public sealed class AskTests
         await using var agent = await Session(rig);
         var sent = await agent.SendAsync(Act);
         var asked = await rig.Asked();
-        var withdrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var told = asked.Ended.Register(withdrawn.SetResult);
-
         await agent.SendAdmittedAsync(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" });   // the kernel's ask ends with its act
 
-        await withdrawn.Task.WaitAsync(Patience.Token);
+        await asked.Closed.WaitAsync(Patience.Token);
+        Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Seq == asked.Message.Seq);
+        Assert.Equal(Verdict.Denied, (await rig.Answer(asked, "once")).Verdict);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Re == asked.Message.Seq && m.Message.Kind == ConfigurationService.Answer);
     }
 
     [Fact]
     public async Task An_ask_the_window_does_not_answer_by_its_deadline_times_out_its_take_renewed_until_then_and_the_windows_ask_withdrawn()
     {
-        await using var rig = await Running();
+        // Leave the clock's half-lease waits to configuration alone in this test.
+        await using var rig = await Running(lease: Core.AskWait * 3);
         await using var agent = await Session(rig);
         var sent = await agent.SendAsync(Act);
         var asked = await rig.Asked();
@@ -145,11 +242,10 @@ public sealed class AskTests
             at = at + FakeClock.Lease / 2 < deadline ? at + FakeClock.Lease / 2 : deadline;
             await rig.Clock.UntilWaiting(at, Patience.Token);   // set once the renewal before it was carried out
             rig.Clock.Now = at;
-            await rig.Window.Renew(asked.Receipt);   // the person still thinks
         }
 
         var told = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
         Assert.Equal((Kinds.TimedOut, (long?)sent.Seq), (told.Kind, told.Re));
-        Assert.True(asked.Ended.IsCancellationRequested);
+        await asked.Closed.WaitAsync(Patience.Token);
     }
 }
