@@ -8,6 +8,7 @@ export type Screen = {
 };
 
 export const unavailable = { words: { key: "views.unavailable" } };
+type Anchor = (open: () => Promise<boolean>) => Promise<boolean>;
 
 /// The receiving end of OPEN and CHANGE. Keep the last complete picture on screen
 /// while a new tail loads. Record positions version rows, not deliveries.
@@ -60,11 +61,19 @@ export class Store {
     }
   }
 
-  retry = () => this.open(this.request);
-  more = () => this.open({ place: this.screen.place, tail: (this.tail ?? 50) + 50 });
+  private anchor?: Anchor;
+  retry = () => this.open(this.request, this.anchor);
+  more = (anchor?: Anchor) => this.open({ place: this.screen.place, tail: (this.tail ?? 50) + 50 }, anchor);
 
-  async open(request: OpenRequest) {
+  open(request: OpenRequest, anchor?: Anchor) {
     this.request = request;
+    this.anchor = anchor;
+    if (this.screen.refusal) this.show({ refusal: undefined });
+    const load = () => this.load(request);
+    return anchor ? anchor(load) : load();
+  }
+
+  private async load(request: OpenRequest) {
     const mine = ++this.generation;
     // The server may have accepted an OPEN even when its reply is lost. The
     // frozen picture is safe to read, but cannot be the base of another delta.
@@ -83,6 +92,7 @@ export class Store {
       }
       this.installed = { stream: status.stream, seq: snapshot.seq };
       this.tail = request.tail;
+      this.anchor = undefined;
       this.removed.clear();
       const rows = new Map(snapshot.rows.map(r => [r.id, r]));
       this.show({ place: snapshot.place, rows, status: latest, refusal: undefined });

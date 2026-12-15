@@ -2,6 +2,7 @@ import { memo } from "react";
 import type { Row, Words } from "../gen/views.ts";
 import { ui, label, say } from "../core/translate.ts";
 import { useFollow } from "../core/follow.ts";
+import type { Store } from "../core/store.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
@@ -36,7 +37,7 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
   );
 });
 
-export function Transcript({ entries, detail, more }: { entries: Row[]; detail?: Words; more: () => Promise<boolean> }) {
+export function Transcript({ entries, detail, more }: { entries: Row[]; detail?: Words; more: Store["more"] }) {
   const { ref, content, onScroll, behind, toFoot, earlier } = useFollow();
   return (
     <Box className="transcript">
@@ -44,7 +45,7 @@ export function Transcript({ entries, detail, more }: { entries: Row[]; detail?:
         <Box className="column" reference={content}>
           {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
-            <Box className="earlier" key={row.id}><Button onClick={() => earlier(more)}>{say(row.words)}</Button></Box> :
+            <Box className="earlier" key={row.id}><Button onClick={() => more(earlier)}>{say(row.words)}</Button></Box> :
             <Entry key={row.id} row={row} />)}
         </Box>
       </Box>

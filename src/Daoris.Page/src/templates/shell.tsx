@@ -20,10 +20,11 @@ function Notice({ role, children, action, onClick }: {
 export function Shell({ screen, store, children }: { screen: Screen; store: Store; children: ReactNode }) {
   const narrow = () => typeof matchMedia !== "undefined" && matchMedia("(max-width: 44rem)").matches;
   const [shown, setShown] = useState(() => !narrow());
-  const [dismissed, dismiss] = useState<number>();
+  const [dismissed, dismiss] = useState(0);
   const main = useRef<HTMLElement>(null);
   const { rows, place, status, refusal } = screen;
-  const restart = status?.restart;
+  const loss = status?.restart;
+  const restart = loss && [...loss.previous ?? [], loss].find(item => item.revision > dismissed);
   const sessions = rows.get("sessions")?.children.flatMap(id => rows.get(id) ?? []) ?? [];
   const visit = (next: string) => {
     if (narrow()) setShown(false);

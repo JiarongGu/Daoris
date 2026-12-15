@@ -90,7 +90,14 @@ sealed class ViewsModule
     internal void Report(RuntimeService.RestartRequired failure, CancellationToken quit)
     {
         if (quit.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
-        lock (gate) Publish(status with { Restart = new(status.Revision + 1, Describe(failure)), Asks = [], Ready = false });
+        lock (gate)
+        {
+            // STATUS replaces the whole picture. Two losses can precede even
+            // one page render. Keep earlier notices flat across stream changes.
+            var previous = status.Restart is { } prior
+                ? new List<RestartNotice>(prior.Previous ?? []) { prior with { Previous = null } } : null;
+            Publish(status with { Restart = new(status.Revision + 1, Describe(failure), previous), Asks = [], Ready = false });
+        }
     }
 
     internal static string Describe(Exception failure) =>

@@ -76,6 +76,19 @@ for (const failure of ["refused", "timeout"]) {
   });
 }
 
+test("new navigation immediately retires an Earlier refusal", async () => {
+  const store = new Store(async request => {
+    if (request.tail) throw Error("timeout");
+    return { status, snapshot: { place: request.place, seq: 1, rows: [] } };
+  }, f => f(), context);
+  await store.open({ place: id });
+  await store.more();
+  assert.ok(store.read().refusal);
+  const home = store.open({ place: "home" });
+  assert.equal(store.read().refusal, undefined);
+  await home;
+});
+
 test("retry preserves a failed navigation even while another place is visible", async () => {
   const calls: OpenRequest[] = [];
   const store = new Store(async request => {

@@ -163,6 +163,8 @@ public sealed class DesktopTests : IDisposable
         Assert.Contains("record lost", detail);
         module.Report(loss, default);
         Assert.NotEqual(notice.GetProperty("revision").GetInt64(), sent.Last().GetProperty("restart").GetProperty("revision").GetInt64());
+        var previous = sent.Last().GetProperty("restart").GetProperty("previous");
+        Assert.Equal(detail, Assert.Single(previous.EnumerateArray()).GetProperty("text").GetString());
     }
 
     [Fact]

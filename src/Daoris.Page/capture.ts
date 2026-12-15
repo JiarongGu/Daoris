@@ -150,7 +150,17 @@ async function checkHistory(restarting: boolean) {
         jump.click();
         await frame();
       }
-      retry.click();
+      if (failure === "timeout") {
+        area.style.overflowAnchor = "none";
+        area.scrollTop = 0;
+        await frame();
+        const first = area.querySelector<HTMLElement>("[data-row]")!;
+        const offset = () => first.getBoundingClientRect().top - area.getBoundingClientRect().top;
+        const before = offset();
+        retry.click();
+        await frame();
+        if (Math.abs(offset() - before) > 4) throw Error("Retry lost the Earlier anchor.");
+      } else retry.click();
     }
     await frame();
     if (!area.querySelector('[data-row="entry/1"]')) throw Error("Retry lost the longer tail.");

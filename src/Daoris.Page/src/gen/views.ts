@@ -113,6 +113,7 @@ export interface Permission {
 }
 
 export interface RestartNotice {
+  previous?: RestartNotice[];
   revision: number;
   text: string;
 }

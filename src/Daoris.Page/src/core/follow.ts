@@ -14,21 +14,23 @@ export function useFollow() {
   // scroll anchoring. A paint that only updates the tail doesn't consume it.
   const earlier = async (open: () => Promise<boolean>) => {
     const first = grows?.querySelector<HTMLElement>("[data-row]");
-    if (!first) return open();
-    const saved = { first, top: first.getBoundingClientRect().top };
+    if (!first || !area.current) return open();
+    const saved = { first, top: first.getBoundingClientRect().top - area.current.getBoundingClientRect().top };
     atFoot.current = false;
     anchor.current = saved;
-    if (!await open() && anchor.current === saved) {
+    const opened = await open();
+    if (!opened && anchor.current === saved) {
       anchor.current = null;
       onScroll();
     }
+    return opened;
   };
   useLayoutEffect(() => {
     const saved = anchor.current, el = area.current;
     if (!saved || !el || saved.first === grows?.querySelector("[data-row]")) return;
     anchor.current = null;
     if (!saved.first.isConnected) return;
-    el.scrollTop += saved.first.getBoundingClientRect().top - saved.top;
+    el.scrollTop += saved.first.getBoundingClientRect().top - el.getBoundingClientRect().top - saved.top;
     if (document.activeElement === document.body) el.focus({ preventScroll: true });
     onScroll();
   });
