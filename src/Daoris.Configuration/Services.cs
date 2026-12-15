@@ -14,27 +14,27 @@ public static class Services
     static Charter Of(string[] services) => new([.. services.Select(name => Attrs.None.With(Attr, name))], [
         .. services.Select(name => new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Attr}", Op.Eq, Value.Of(name))]))),
         new(0, Effect.Deny, new(Kinds.ConsumerAttrs, [new($"consumer.{Attr}", Op.Ne, Value.Of(Config))])),
-        .. NotRuntime("consumer").Select(test => new Condition(0, Effect.Deny,
+        .. NotService("consumer", Runtime).Select(test => new Condition(0, Effect.Deny,
             new(ConfigurationService.Prepare, [new("msg.reuse", Op.Exists), test]))),
         .. Continuation(Effect.Deny, new("consumer.session", Op.Missing), new("msg.previous.session", Op.Missing),
             new("consumer.session", Op.Ne, Other: "msg.previous.session")),
         new(0, Effect.Allow, new(Kinds.Withdraw, [])),   // A sender can withdraw only its own waits, even when stopping.
-        .. NotRuntime("consumer").Concat([
+        .. NotService("consumer", Runtime).Concat([
             new("msg.previous.session", Op.Missing), new("msg.previous.session", Op.Ne, Other: "msg.subject"),
         ]).Select(test => new Condition(0, Effect.Deny, new(Kinds.WithdrawFor, [test]))),
     ]);
 
-    static Test[] NotRuntime(string who) => [new($"{who}.{Attr}", Op.Missing), new($"{who}.{Attr}", Op.Ne, Value.Of(Runtime))];
+    static Test[] NotService(string who, string service) => [new($"{who}.{Attr}", Op.Missing), new($"{who}.{Attr}", Op.Ne, Value.Of(service))];
 
     internal static IEnumerable<Condition> Continuation(Effect effect, params Test[] tests)
     {
+        Test sender = new("consumer.id", Op.Eq, Other: "msg.sender");
+        foreach (var (kind, service) in new[] { (Kinds.RequestRehome, Window), (Kinds.TakeResume, Runtime) })
         foreach (var test in tests)
         {
-            Test sender = new("consumer.id", Op.Eq, Other: "msg.sender");
-            yield return new(0, effect, new(Kinds.RequestRehome, [sender, test]));
-            if (effect == Effect.Allow) yield return new(0, effect, new(Kinds.TakeResume, [sender, test]));
-            else foreach (var other in NotRuntime("consumer").Concat(NotRuntime("msg.previous")))
-                yield return new(0, effect, new(Kinds.TakeResume, [sender, test, other]));
+            if (effect == Effect.Allow) yield return new(0, effect, new(kind, [sender, test]));
+            else foreach (var other in NotService("consumer", service).Concat(NotService("msg.previous", service)))
+                yield return new(0, effect, new(kind, [sender, test, other]));
         }
     }
 }

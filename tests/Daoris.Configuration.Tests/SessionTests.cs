@@ -143,6 +143,11 @@ public sealed class SessionTests
         Assert.Equal(kind == Kinds.TakeResume ? Judged.Allowed : Judged.Denied, Claim(runtime, Services.Runtime));
         Assert.Equal(Judged.Denied, Claim(runtime, Services.Config));
         Assert.Equal(Judged.Denied, Claim(session, Services.Runtime));
+        var window = rig.Store.Load().Consumers.Single(c => c.Id == rig.Window.Consumer);
+        Assert.Equal(kind == Kinds.RequestRehome ? Judged.Allowed : Judged.Denied, Claim(window, Services.Window));
+        Assert.Equal(Judged.Denied, Claim(window, Services.Runtime));
+        Assert.Equal(Judged.Denied, Claim(session, Services.Window));
+        Assert.Equal(Judged.Denied, Decide("s", window));
     }
 
     [Fact]

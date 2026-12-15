@@ -208,9 +208,10 @@ by their attributes.
   switches only the session's, so its helpers would keep a retired hash; and a child taking its parent's attributes,
   by which a session would take `service=config`.
 - **Continuing a session.** For `kernel.take.resume` and `kernel.request.rehome` (note 43)
-  the charter denies a missing or different session at the sending level (`consumer.id = msg.sender`),
-  with one exception. For take resume alone the runtime service can claim its own previous
-  takes to settle unfinished verbs (note 41). A standing allow when `consumer.session = msg.previous.session` leaves
+  the charter denies a missing or different session at the sending level (`consumer.id = msg.sender`).
+  Two services can continue their own work across a restart. The runtime can resume its previous
+  takes to settle unfinished verbs (note 41). The [window](46-thin-window.md#presses) can reclaim
+  its previous keyed requests. A standing allow when `consumer.session = msg.previous.session` leaves
   the profile's asks and denials in force.
   Configuration reserves `kernel.consumer.attrs` for its own consumer because it replaces
   all attributes, including the session. The gate judges each parent
