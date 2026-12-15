@@ -235,9 +235,10 @@ exceed the slowest configured close (more than 12 seconds for [Claude](42-claude
 translates reports in order. Ready comes first unless opening fails. One `RunEnded` ends the
 run. Undecodable bytes become `Malformed`.
 
-Before making facts, `RunReports` checks the report's turn number against the running turn.
-For acts it checks both numbers in the act id. Drop a late report even if the same run has
-started another turn. Message receipts follow their offered entries across that boundary.
+Before making facts, `RunReports` drops evidence, text, usage, fill and ends outside the
+running turn. Acts must name the reporting run. A proposal from an ended turn of that run
+still records intent and an immediate cut-off, even during the next turn. An `ActDone` without
+an open own act matching the full id fails the session. Message receipts follow their offered entries across turns.
 Quota, limits, provider compaction and diagnostics belong to the run.
 
   | Report | Where it goes |

@@ -30,7 +30,7 @@ public sealed class TurnTests
     }
 
     [Fact]
-    public async Task Only_acts_of_the_running_turn_reach_the_record()
+    public async Task A_late_proposal_of_the_same_run_is_cut_even_after_another_turn_starts()
     {
         var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
@@ -43,14 +43,34 @@ public sealed class TurnTests
         sink.Report(late);
         await rig.Call(Say, id, "again");
         var second = await rig.Ran(id, 2);
-        sink.Report(late);
+        var later = late with { Act = new(1, 1, "later") };
+        sink.Report(later);
         sink.Report(late with { Act = new(2, 2, "wrong run") });
-        sink.Report(new Report.ActDone(late.Act, "old"));
         sink.End("yielded");
 
         var read = await rig.Until(m => m.Seq > second.Seq && m.Message.Kind is Closed or TurnEnded);
-        Assert.DoesNotContain(read, Rig.Written(ActIntent, id).Invoke);
-        Assert.Equal(TurnEnded, read[^1].Message.Kind);
+        foreach (var kind in new[] { ActIntent, ActCutOff })
+            Assert.Equal([late.Act, later.Act], read.Where(Rig.Written(kind, id)).Select(m => Rig.Body(m)["act"].Deserialize<ActId>(JsonSerializerOptions.Web)));
+        Assert.Equal("yielded", Rig.Body(read[^1])["reason"]!.ToString());
+    }
+
+    [Fact]
+    public async Task ActDone_for_another_turn_breaks_the_card_even_when_the_id_matches()
+    {
+        var driver = WaitFixture.Held();
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        var sink = driver.Current;
+        await rig.Call(Say, id, "again");
+        sink.End("yielded");
+        var second = await rig.Ran(id, 2);
+        sink.Report(new Report.ActProposed(new(1, 2, "a"), ActClass.Other, null, "inspect"));
+        sink.Report(new Report.ActDone(new(1, 1, "a"), "old"));
+        sink.End("yielded");
+
+        var read = await rig.Until(m => m.Seq > second.Seq && (Rig.Written(Closed, id)(m) || Rig.Became(id, SessionState.WaitingOnPerson)(m)));
+        Assert.Contains("ActDone", Rig.Body(Assert.Single(read, Rig.Written(Closed, id).Invoke))["failed"]!.ToString());
     }
 
     [Fact]

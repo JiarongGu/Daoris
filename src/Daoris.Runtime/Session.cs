@@ -292,7 +292,8 @@ public sealed record Session(string Id)
         };
     }
 
-    internal bool Receives(ActId act) => State != SessionState.Stopped && Resident && Turning && act.Run == Run && act.Turn == Turn;
+    internal bool InTurn(ActId act) => Resident && Turning && act.Run == Run && act.Turn == Turn;
+    internal bool Receives(ActId act) => State != SessionState.Stopped && InTurn(act);
 
     Session Settled(ActId act, Entry entry, ActEnd? end, long? question = null, string? child = null)
     {

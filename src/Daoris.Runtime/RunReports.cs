@@ -18,7 +18,7 @@ static class RunReports
         if (s.Resident && sent.What switch
         {
             Report.ForTurn t => !s.Turning || t.Turn != s.Turn,
-            Report.ForAct a => !s.Turning || (a.Act.Run, a.Act.Turn) != (run, s.Turn),
+            Report.ForAct a => a.Act.Run != run,
             _ => false,
         }) return null;
         return new Input.FromRun(run, sent.What switch
