@@ -248,7 +248,8 @@ public static partial class Machine
 
     static Step Fail(Session s, Verb? held, string why, SessionFact[]? before = null) => s.Ended ? Nothing : new(
         [.. before ?? [], new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
-        [.. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
+        s.Inactive && held is Verb.Stop or Verb.ChangeLimit ? [.. Release(s, held)]
+            : [.. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>
     static Step Write(Session s, SessionFact[] facts, SessionState next, Do[] then) =>

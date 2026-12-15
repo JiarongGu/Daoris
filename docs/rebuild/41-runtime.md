@@ -159,11 +159,11 @@ a replacement or records the session's end. An exit code is optional evidence.
 
 - **Step or call failure.** The life feeds `Input.Failed` to the machine. A failed initial
   prepare, missing driver, broken card or unexpected call failure ends the session with a reason.
-  If even the failure cannot be written, the life still tries to close and release.
+  If even the failure cannot be written, the runtime recovers the session in place.
   A throwing disposal still leads to group cleanup. A settled run's late reports cannot reach its replacement.
   The record's store decides which failed writes can retry after backoff. A transient
   close failure reuses the same proof in the life and during replay. A permanent
-  refusal of the close leaves the opening for replay. Refusal of the `run.waiting`
+  refusal of the close hands the opening to recovery. Refusal of the `run.waiting`
   notice alone leaves the life running through settlement.
 - **Provider death.** Unexpected death at first launch or between turns fails the session.
   During work it cuts the turn and records the exit and last lines where known. A person's
@@ -178,6 +178,11 @@ a replacement or records the session's end. An exit code is optional evidence.
   are refused. Cancelling a pending kernel read prevents fresh takes even when the
   handle stays attached to renew a started question. Unstarted role work goes back.
   A detached caller can rejoin its keyed door and retrieve a later answer.
+- **Loss of one life.** The runtime cancels that life's tasks and closes its inbox.
+  [Recovery](47-run-settlement.md#5-shutdown-and-restart-checks) uses the same fold and
+  group proof as restart, keeping its admission place when still active. A withdrawn
+  stop that cancelled preparation also takes this path. A failed recovery or repeated
+  loss ends the runtime so the next open can recover the whole table.
 - **Restart.** `Replay.cs` folds broadcasts through the position at open. For each launch
   still unmatched since the kernel last opened, it asks the same Hal to end the named group.
   All these ends share [one recovery lease](47-run-settlement.md#2-one-owner-and-one-way-to-start).

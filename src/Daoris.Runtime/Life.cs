@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Kernel;
@@ -8,12 +7,14 @@ namespace Daoris.Runtime;
 /// <summary>A session's life while the runtime holds it, from its start to its end, its stops and resumes within: what comes to it, read in order (its verbs,
 /// its turn for a run, and what its runs report), the verb in hand, what its attempt holds, and the token its runs' calls take, which the runtime's stop
 /// cancels. It seeds the runs the machine asks it to open. One verb is in hand at a time, the others waiting behind it in order.</summary>
-sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDisposable
+sealed class Life(CancellationToken stopping) : IDisposable
 {
     readonly Channel<object> inbox = Channel.CreateUnbounded<object>();
-    readonly LinkedList<object> deferred = new(first);
-
-    public CancellationToken Token { get; } = stopping;
+    readonly LinkedList<object> deferred = new();
+    readonly CancellationTokenSource ended = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+    public CancellationToken Token => ended.Token;
+    public void Cancel() => ended.Cancel();
+    public void Seed(Do first) => deferred.AddLast(first);
 
     /// <summary>The life itself, once it is under way.</summary>
     public Task Ended { get; set; } = Task.CompletedTask;
@@ -44,6 +45,8 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
 
     public bool Post(object item) => inbox.Writer.TryWrite(item);
 
+    Asked? preempted;
+
     // Notice a stop during preparation without overtaking earlier items.
     public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Func<CancellationToken, Task<T>> open)
     {
@@ -61,6 +64,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
             if (pending.IsCompleted || stop.IsCancellationRequested) break;
             await Task.WhenAny(pending, inbox.Reader.WaitToReadAsync(stop.Token).AsTask()).ConfigureAwait(false);
         }
+        if (stop.IsCancellationRequested) preempted = deferred.FirstOrDefault(Stops) as Asked;
         try { return (await pending.ConfigureAwait(false), stop.IsCancellationRequested); }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return (default!, true); }
         finally { stop.Cancel(); }
@@ -72,8 +76,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public Task<Attempt?> AttemptAsync()
     {
         var ready = new Lookup();
-        if (!inbox.Writer.TryWrite(ready)) ready.SetResult(null);
-        return ready.Task;
+        return Post(ready) ? ready.Task : Task.FromResult<Attempt?>(null);
     }
 
     sealed record FromAttempt(Handle From, object What);
@@ -85,6 +88,12 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         renewal = timer;
         withdrawn = read.Ended.Register(() => Post(new Input.Withdrawn(read.Receipt)));
         return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
+    }
+
+    public void Inherit(Life previous)
+    {
+        (Agent, Given, Prepared) = (previous.Agent, previous.Given, previous.Prepared);
+        if (previous.Work is { Started: true } work) Offer(work, previous.renewal!);
     }
 
     public void StartWork() => Work = Work! with { Started = true };
@@ -142,19 +151,22 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     public Verb Hold(Asked asked) => (InHand = asked).Verb;
 
     /// <summary>The verb in hand, let go to be answered.</summary>
-    public Asked? Answered()
+    public void Answered(bool lost = false)
     {
-        var asked = InHand;
+        if (InHand == preempted)
+        {
+            preempted = null;
+            if (lost) Cancel();
+        }
+        InHand?.Renewal.Dispose();
         InHand = null;
-        return asked;
     }
 
     public void Open(RunPlan.Seed seed, IDriver driver, Card card, Func<Action<object>, RunMachine> machine)
     {
         Token.ThrowIfCancellationRequested();
         if (Current is not null) throw new InvalidOperationException("the previous run is still held");
-        Current = new Running(this, driver, card, machine);
-        Current.Start(seed);
+        Current = new Running(this, seed, driver, card, machine);
     }
 
     // Take the oldest eligible item. A blocked verb holds later verbs, a notice
@@ -164,21 +176,13 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         var closing = Current?.Closing is not null;
         var holdVerbs = InHand is not null;
 
-        bool Blocked(object item)
+        bool Blocked(object item) => item switch
         {
-            switch (item)
-            {
-                case FromRun { What: Proved }:
-                    return retryingNotice is not null;
-                case Asked asked:
-                    if (closing && asked.Verb is Verb.Resume or Verb.Interrupt) holdVerbs = true;
-                    return holdVerbs;
-                case Input.Admission or Input.Retry:
-                    return closing;
-                default:
-                    return false;
-            }
-        }
+            FromRun { What: Proved } => retryingNotice is not null,
+            Asked ask => holdVerbs |= closing && ask.Verb is Verb.Resume or Verb.Interrupt,
+            Input.Admission or Input.Retry => closing,
+            _ => false,
+        };
 
         for (var node = deferred.First; node is not null; node = node.Next)
         {
@@ -200,6 +204,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         while (true)
         {
             var next = await ReadyAsync().ConfigureAwait(false);
+            if (next is not Asked) Token.ThrowIfCancellationRequested();
             // The timer posts the original item. Preparation may already have
             // buffered it, so release its place only when it is actually taken.
             if (ReferenceEquals(next, retryingNotice)) retryingNotice = null;
@@ -222,55 +227,49 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
     }
 
     /// <summary>What is still asked of the session at its life's end, the verb in hand first; nothing can be asked of it after.</summary>
-    public IEnumerable<Asked> Left()
+    public Asked[] Left()
     {
         inbox.Writer.TryComplete();
-        if (Answered() is { } held) yield return held;
+        if (InHand is { } held) deferred.AddFirst(held);
         while (inbox.Reader.TryRead(out var incoming)) deferred.AddLast(incoming);
-        while (deferred.First is { Value: var next })
-        {
-            deferred.RemoveFirst();
-            if (next is Asked asked) yield return asked;
-            else if (next is Lookup ready) ready.TrySetResult(null);
-        }
+        foreach (var lookup in deferred.OfType<Lookup>()) lookup.TrySetResult(null);
+        return [.. deferred.OfType<Asked>()];
     }
 
     public void Dispose()
     {
-        // Only started work needs its lease until the kernel ends its handle.
-        if (Token.IsCancellationRequested && Work is { Started: true } work && renewal is { } timer)
-        {
-            work.Ended.Register(timer.Dispose);
-            renewal = null;
-        }
-        EndWork();
-        foreach (var left in Left()) left.Renewal.Dispose();
+        withdrawn.Dispose();
+        if (Work is not { Started: true }) renewal?.Dispose();
+        ended.Dispose();
     }
 
     /// <summary>A run as the life holds it, by its number: the sink its reports come through, the calls made of it or for its acts and an interrupt's wait for its
     /// turn's end, each read as its own, so a report, a call's answer or failure, a wait run out or a cancel of a run gone never reaches another; what ran in
     /// its turn goes through the same inbox. Its calls and wait take a token cancelled once it is closed.</summary>
-    public sealed class Running(Life life, IDriver driver, Card card, Func<Action<object>, RunMachine> machine)
+    public sealed class Running
     {
-        readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
-        RunOpening opening = null!;
-        Task launched = Task.CompletedTask;
+        readonly Life life;
+        readonly CancellationTokenSource closed;
+        readonly RunOpening opening;
+        readonly Task launched;
         Task dispatch = Task.CompletedTask;
         public Task? Closing { get; private set; }
         public Do.Close? Request { get; private set; }
         public RunPlan.Seed? Cold { get; private set; }
+        public RunMachine Machine { get; }
+        public Card Card { get; }
 
-        public RunMachine Machine { get; private set; } = null!;
-
-        public void Start(RunPlan.Seed seed)
+        public Running(Life life, RunPlan.Seed seed, IDriver driver, Card card, Func<Action<object>, RunMachine> machine)
         {
+            this.life = life;
+            Card = card;
+            closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
             Machine = machine(Send);
-            var next = opening = new RunOpening(seed.Opened, Send, Machine);
-            launched = Task.Run(() => next.StartAsync(seed, driver, closed.Token));
+            opening = new RunOpening(seed.Opened, Send, Machine);
+            launched = Task.Run(() => opening.StartAsync(seed, driver, closed.Token));
         }
 
         public SessionFact.RunOpened Opened => opening.Opened;
-        public Card Card { get; } = card;
         public CancellationToken Token => closed.Token;
         public Report.RunEnded? End => opening.End;
 
@@ -321,6 +320,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
         {
             try
             {
+                var until = life.Token;
                 // Even entering DisposeAsync can block. Arm the bound before giving it a thread.
                 var expired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 using var due = clock.CreateTimer(_ =>
@@ -331,7 +331,7 @@ sealed class Life(CancellationToken stopping, ImmutableArray<Do> first) : IDispo
                 }, null, policy.Ending, Timeout.InfiniteTimeSpan);
                 await Task.WhenAny(Task.Run(EndAsync), expired.Task).ConfigureAwait(false);
                 opening.Detach();
-                if (!life.Token.IsCancellationRequested) await Machine.SettleAsync().ConfigureAwait(false);
+                if (!until.IsCancellationRequested) await Machine.SettleAsync().ConfigureAwait(false);
             }
             finally { Send(new Proved()); }
         }

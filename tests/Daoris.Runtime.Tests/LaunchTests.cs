@@ -80,8 +80,10 @@ public sealed class LaunchTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() => driver.Machines[1].EndedAsync(tree, waiting.Token));
     }
 
-    [Fact]
-    public async Task Losing_the_runtime_during_a_parked_opening_returns_unstarted_role_work()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Losing_a_parked_opening_returns_unstarted_role_work(bool runtime)
     {
         var script = new Scripted("second", handsBack: false);
         using var driver = new Launching(script);
@@ -89,14 +91,18 @@ public sealed class LaunchTests
         await ParkAndHold(rig, driver);
         var answer = rig.Call(WaitFixture.Role, "reviewer", "check");
         var opening = (await rig.Until(SecondOpening))[^1];
-        await rig.DropRuntime();
-        await rig.RuntimeEnded;
-        await rig.Window.SendAdmittedAsync(new Message("tick", opening.Message.Subject)).WaitAsync(Patience.Token);
-        var request = rig.Record().Single(m => m.Message.Kind == WaitFixture.Role);
-        Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Seq == request.Seq);
+        if (runtime)
+        {
+            await rig.DropRuntime();
+            await rig.RuntimeEnded;
+            await rig.Window.SendAdmittedAsync(new Message("tick", opening.Message.Subject)).WaitAsync(Patience.Token);
+            var request = rig.Record().Single(m => m.Message.Kind == WaitFixture.Role);
+            Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Seq == request.Seq);
+        }
+        else rig.Service.LifeOf(opening.Message.Subject)!.Cancel();
         driver.BeforeReady = null;
-        await rig.RestartRuntime();
-        Assert.Equal(WorkAnswer, (await answer).Reply?.Message.Kind);
+        if (runtime) await rig.RestartRuntime();
+        Assert.Equal(WorkAnswer, (await answer.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Kind);
         Assert.Equal(["ready", "check"], script.Turns.Select(t => t.Input.Text));
     }
 
@@ -175,6 +181,18 @@ public sealed class LaunchTests
         var name = record.Single(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject;
         var close = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
         Assert.InRange(close.Seq, Proof(record, name) + 1, record.Single(Rig.Written(Closed, id)).Seq - 1);
+    }
+
+    [Fact]
+    public async Task An_expired_registration_recovers_without_charging_a_launch_death()
+    {
+        using var driver = new Launching(WaitFixture.Held());
+        var store = new Rig.Recorded();
+        store.FailOnce(RuntimeService.RunOpening, new Rig.Recorded.Busy());
+        await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver], runtimeLease: Policy.Backoff);
+        var id = await Start(rig);
+        await rig.Ran(id, 1);
+        Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
     }
 
     [Fact]
@@ -368,25 +386,19 @@ public sealed class LaunchTests
         finally { release.TrySetResult(); }
     }
 
-    [Theory]
-    [InlineData("refused")]
-    [InlineData("read only")]
-    [InlineData("cancelled")]
-    public async Task A_permanent_group_end_failure_leaves_the_opening_for_replay_without_a_retry_loop(string failure)
+    [Fact]
+    public async Task A_denied_group_end_stops_the_runtime_without_refusing_the_committed_stop()
     {
         using var driver = new Launching(new(Rig.Provider, handsBack: false));
-        var store = new Rig.Recorded { Deny = failure == "refused" ? HalProtocol.EndGroup : null };
-        if (store.Deny is null) store.FailOnce(HalProtocol.EndGroup, failure == "cancelled"
-            ? new OperationCanceledException() : new SqliteException("read only", SQLITE_READONLY));
-        await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver]);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.EndGroup }, Rig.Machine(), Policy, [driver]);
         var id = await Start(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        var stop = rig.Call(Stop, id);
-        await Task.WhenAny(stop, rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token)).WaitAsync(Patience.Token);
-        Assert.True(stop.IsCompletedSuccessfully);
-        Assert.Equal(Refused, (await stop).Reply?.Message.Kind);
+        var sent = await rig.Window.SendAdmittedAsync(new Message(Stop, id) { Request = true, Key = "stop", Deadline = rig.Clock.Now + Rig.Ending });
+        var ended = rig.RuntimeEnded;
+        await Task.WhenAny(ended, rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded)).WaitAsync(Patience.Token);
+        Assert.True(ended.IsCompletedSuccessfully);
+        Assert.Null(rig.Store.Ending(sent.Seq));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is RunClosed or Closed);
-        Assert.Equal(store.Deny is null ? 1 : 0, store.Classified.Count);
     }
 
     [Fact]

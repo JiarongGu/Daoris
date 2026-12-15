@@ -5,32 +5,27 @@ namespace Daoris.Runtime;
 /// admission, either directly when it asks or through its life when the place comes free.</summary>
 sealed class Admission(int capacity)
 {
-    sealed class Place
-    {
-        public Life? RequestedBy { get; set; }
-        public LinkedListNode<Place>? Waiting { get; set; }
-    }
-
     readonly Lock gate = new();
-    readonly Dictionary<Life, Place> places = [];
-    readonly LinkedList<Place> queue = [];
-    bool Full => places.Count - queue.Count >= capacity;
+    // The node stays with its reservation when promoted. Only a life that has
+    // requested admission needs a notification, including after replacement.
+    readonly Dictionary<Life, LinkedListNode<Life?>> places = [];
+    readonly LinkedList<Life?> queue = [];
 
-    Place Join(Life life)
-    {
-        var place = new Place();
-        if (Full)
-            place.Waiting = queue.AddLast(place);
-        places.Add(life, place);
-        return place;
-    }
-
-    public bool Reserve(Life life, bool wait = true)
+    public bool Reserve(Life life, bool wait = true, Life? previous = null)
     {
         lock (gate)
         {
-            if (!wait && Full) return false;
-            Join(life);
+            if (previous is not null && places.Remove(previous, out var held))
+            {
+                held.Value = null;
+                places.Add(life, held);
+                return true;
+            }
+            var full = places.Count - queue.Count >= capacity;
+            if (!wait && full) return false;
+            var place = new LinkedListNode<Life?>(null);
+            if (full) queue.AddLast(place);
+            places.Add(life, place);
             return true;
         }
     }
@@ -39,9 +34,13 @@ sealed class Admission(int capacity)
     {
         lock (gate)
         {
-            var place = places.GetValueOrDefault(life) ?? Join(life);
-            place.RequestedBy = life;
-            return new(life.Prepared, place.Waiting is null);
+            if (!places.TryGetValue(life, out var place))
+            {
+                Reserve(life);
+                place = places[life];
+            }
+            place.Value = life;
+            return new(life.Prepared, place.List is null);
         }
     }
 
@@ -52,16 +51,10 @@ sealed class Admission(int capacity)
         lock (gate)
         {
             if (!places.Remove(life, out var place)) return;
-            if (place.Waiting is { } waiting)
-            {
-                queue.Remove(waiting);
-                return;
-            }
-
-            if (queue.First is not { Value: var next }) return;
+            if (place.List is not null) { queue.Remove(place); return; }
+            if (queue.First is not { } next) return;
             queue.RemoveFirst();
-            next.Waiting = null;
-            if (next.RequestedBy is { } ready) ready.Post(new Input.Admission(ready.Prepared, Given: true));
+            if (next.Value is { } ready) ready.Post(new Input.Admission(ready.Prepared, Given: true));
         }
     }
 }

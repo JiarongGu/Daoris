@@ -46,6 +46,7 @@ public sealed class MachineTests
     [InlineData("Working", "reply", "Working", "/")]
     [InlineData("WaitingOnPerson child", "returned", "WaitingOnPerson", "act.outcome:done / notify")]
     [InlineData("Working child", "child failed", "Working", "act.outcome:refused /")]
+    [InlineData("Stopped cold helper holding-stop", "parent ended", "Failed", "session.closed session.state / release answer")]
     [InlineData("Stopped cold holding-stop child", "returned", "Stopped", "act.outcome:done / release answer")]
     [InlineData("Queued cold child taking", "stop", "Stopped", "session.state / reply:work.interrupted@1 leave")]
     [InlineData("Queued cold helper taking", "parent ended", "Failed", "session.closed session.state / reply:work.interrupted@1 release")]

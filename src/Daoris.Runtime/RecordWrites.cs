@@ -6,6 +6,8 @@ namespace Daoris.Runtime;
 /// A deferred retry returns no result and resumes in the inbox under the original deadline.</summary>
 sealed record RecordWrites(Handle Handle, TimeProvider Clock, TimeSpan Lease, TimeSpan Backoff)
 {
+    public sealed class Expired() : TimeoutException("the runtime write lease expired");
+
     public DateTimeOffset Deadline => Clock.GetUtcNow() + Lease;
 
     public async Task<T> RetryAsync<T>(Func<Task<T>> write, CancellationToken until = default, DateTimeOffset? deadline = null, Predicate<T>? repeat = null) =>
@@ -30,7 +32,7 @@ sealed record RecordWrites(Handle Handle, TimeProvider Clock, TimeSpan Lease, Ti
             until.ThrowIfCancellationRequested();
         }
         until.ThrowIfCancellationRequested();
-        throw new TimeoutException("the runtime write lease expired");
+        throw new Expired();
     }
 
     public Task RetryAsync(Func<Task> write, CancellationToken until = default) =>

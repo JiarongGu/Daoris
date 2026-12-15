@@ -35,7 +35,7 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send, RunMa
             lock (gate) forward?.Invoke(seed.Refused());
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested || machine.Sealed) { Complete(null, null); }
-        catch (TimeoutException late)
+        catch (TimeoutException late) when (late is not RecordWrites.Expired)
         {
             Report(new Report.RunEnded(late.Message));
             Complete(null, null);

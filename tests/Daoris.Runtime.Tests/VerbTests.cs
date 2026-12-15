@@ -8,33 +8,44 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
-    [Theory]
-    [InlineData(TurnEnded, false)]
-    [InlineData(RunClosed, false)]
-    [InlineData(RunClosed, true)]
-    public async Task A_life_unable_to_record_a_turn_or_run_end_releases_the_attempt_and_place(string kind, bool transientFirst)
+    [Fact]
+    public async Task An_expired_close_recovers_the_stop_on_its_original_receipt_then_admits_the_queue()
     {
-        var hold = new TaskCompletionSource();
-        var driver = new Scripted(Rig.Provider, hold.Task);
         var policy = new Policy(1, Rig.Ending);
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = kind }, Rig.Machine(), policy, [driver]);
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [WaitFixture.Held()],
+            runtimeLease: policy.Backoff * 1.5);
         var (id, _) = await rig.Start("first");
-        await rig.Until(Rig.Written(TurnRan, id));
+        await rig.Ran(id, 1);
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
+        var attempts = 0;
+        rig.Store.Writing = c =>
+        {
+            if (c.Messages.Any(Rig.Written(RunClosed, id)) && ++attempts <= 2) throw new Rig.Recorded.Busy();
+        };
+        var stop = rig.Window.CallAsync(new Message(Stop, id) { Key = "stop", Request = true, Deadline = rig.Clock.Now + FakeClock.Lease });
+        await rig.Advance(policy.Backoff, stop);
+        await rig.Ran(next, 1);
+        var record = rig.Record();
+        Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
+        Assert.DoesNotContain(record, m => m.Message.Kind is Closed or Kinds.TakeResume);
+        Assert.Equal(CarriedOut, (await stop.WaitAsync(Patience.Token)).Reply?.Message.Kind);
+    }
 
-        if (transientFirst) rig.Store.FailOnce(RunClosed, new IOException("busy"));
-        if (kind == RunClosed) hold.SetResult();
-        else Assert.Equal(Refused, (await rig.Call(Interrupt, id)).Reply?.Message.Kind);
-        var admitted = rig.Until(Rig.Written(TurnStarted, next));
-        if (transientFirst) await rig.Advance(policy.Backoff, admitted);
-        await admitted;
-        if (transientFirst) Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
-        var consumer = Rig.Body(rig.Record().Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
-        await rig.Until(m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(consumer));
-        Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
-        Assert.True(driver.Disposed.Task.IsCompleted);
-        Assert.Equal(Refused, (await rig.Call(Say, id, "again")).Reply?.Message.Kind);
+    [Fact]
+    public async Task A_second_loss_without_progress_ends_the_runtime()
+    {
+        var policy = new Policy(1, Rig.Ending);
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [], runtimeLease: policy.Backoff);
+        var attempts = 0;
+        rig.Store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(m => m.Message.Kind == ConfigurationService.Prepare)) return;
+            if (++attempts <= 2) throw new Rig.Recorded.Busy();
+        };
+        await rig.Start("build");
+        await rig.RuntimeEnded.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(2, attempts);
     }
 
     [Fact]
@@ -77,23 +88,17 @@ public sealed class VerbTests
         Assert.Contains(Became, Rig.Body(failed)["failed"]!.GetValue<string>());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_failed_refusal_cannot_credit_a_second_stop_with_the_first_stop(bool settling)
+    [Fact]
+    public async Task A_failed_refusal_is_never_submitted_again_or_credited_with_an_earlier_stop()
     {
-        var settings = Rig.Machine().Replace("\"defaults\":{", """ "defaults":{"onLimit":["stop"],""");
-        await using var rig = await Rig.Open(settings, drivers: deaf);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
-        if (settling) rig.Store.FailOnce(RunClosed, new Rig.Recorded.Busy());
-        deaf.Current.End("limited");
-        if (settling) await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
-        else await rig.Until(Rig.Became(id, SessionState.Stopped));
+        await using var rig = await Rig.Open(drivers: deaf);
+        var (id, pending) = await Holding(rig, Stop);
+        await rig.Advance(Rig.Ending);
+        await pending;
         rig.Store.FailOnce(Refused, new InvalidOperationException("permanent"));
-        Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
-        if (settling) rig.Clock.Now += rig.Backoff;
+        var sent = await rig.Window.SendAdmittedAsync(new Message(Stop, id) { Request = true, Deadline = rig.Clock.Now + Rig.Ending });
         Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
+        Assert.Null(rig.Store.Ending(sent.Seq));
     }
 
     [Fact]

@@ -146,5 +146,25 @@ drains the trees. [Orca's bounded teardown](../entries/orca-index.md#processes-s
 applies to individual run replacement. At application exit a second tree owner
 would race Hal. The runtime renews started work and committed stops until the
 kernel ends their receipts. Replay can then answer under the original keys.
+
+If one life ends with work outstanding, the [supervisor](../../src/Daoris.Runtime/RuntimeService.cs)
+cancels its calls, seals its machine and closes its inbox before installing another.
+[Recovery](../../src/Daoris.Runtime/Replay.cs) takes the whole table at open and just
+that session after a loss. One deadline covers group proof, recovered facts, child
+returns and answers. Parents recover first. A replacement inbox accepts posts while
+recovery reads the parent state and child closes from the table. This also covers a
+post that missed both inboxes. Work begins after recovery.
+
+The replacement keeps the consumer and any started work with its renewal. It
+returns unstarted work. A held verb brings its original receipt and renewal.
+Only a restart needs to resume one. The folded sequence and key identify a
+committed stop even if its helper has since failed. The answer waits for any
+remaining child returns. A refusal that exhausted its write attempts gets no
+second submission from the life.
+
+One in-place recovery is allowed per runtime lease. A failed recovery, another
+loss within that lease or another loss without an intervening fact ends the
+runtime for a full restart.
+
 Crash at every opening and closing boundary and restart twice. Check for one close,
 one continuation when eligible and no failure attributed to shutdown.

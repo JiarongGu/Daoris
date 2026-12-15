@@ -9,7 +9,7 @@ public sealed partial class RuntimeService
     {
         await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true)).ConfigureAwait(false);
         const string watch = "runtime.facts";
-        var verbs = new List<Stored>();
+        var verbs = new List<(Stored, Asked?)>();
         string[] recoverable = [Stop, Interrupt, Resume, ChangeLimit];
         long boot = 0;
         var through = await writes.RetryAsync(() =>
@@ -23,44 +23,62 @@ public sealed partial class RuntimeService
             }
             else if (recoverable.Contains(m.Kind))
             {
-                if (m.Request && m.Key is not null) verbs.Add(read.Message);
+                if (m.Request && m.Key is not null) verbs.Add((read.Message, null));
             }
             else Fold(SessionFact.Read(m), read.Message.Seq);
         }
         await LeaveAsync(watch).ConfigureAwait(false);
-        var parentsFirst = table.Keys.OrderBy(id => table[id].RequestedAt).ToArray();
-        // A new kernel follows the old Hal's drain or death. A new handle alone proves neither.
-        // Dispatch across sessions before waiting for any retry. Only facts need parent order.
+        await RecoverAsync([.. table.Keys.OrderBy(id => table[id].RequestedAt)], verbs, boot).ConfigureAwait(false);
+    }
+
+    // The same passes over the whole table at open or over one dead life.
+    async Task RecoverAsync(string[] ids, IEnumerable<(Stored, Asked?)> verbs, long boot = 0, Life? previous = null)
+    {
         var deadline = writes.Deadline;
-        using var recovery = new CancellationTokenSource(leases.Runtime, clock);
+        using var expiry = new CancellationTokenSource(leases.Runtime, clock);
+        using var recovery = CancellationTokenSource.CreateLinkedTokenSource(expiry.Token, stop.Token);
         var until = recovery.Token;
-        var pending = parentsFirst.SelectMany(id => table[id].Launches).Where(l => l.Seq > boot);
+        Task Commit(Machine.Step step) => WriteAsync(step, until: until, deadline: deadline);
+
+        // Only a new kernel proves the previous Hal drained or died.
+        var pending = ids.SelectMany(id => Table()[id].Launches).Where(l => l.Seq > boot);
         await Task.WhenAll(pending.Select(l => EndLaunchAsync(l.Fact.Launch, until, deadline))).ConfigureAwait(false);
-        foreach (var id in parentsFirst)
-            await WriteAsync(Machine.Recover(table[id], table), until: until).ConfigureAwait(false);
-        foreach (var id in parentsFirst.Reverse())
+        foreach (var id in ids)
         {
-            var returns = table[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(table[a.Child!]));
+            var sessions = Table();
+            await Commit(Machine.Recover(sessions[id], sessions)).ConfigureAwait(false);
+            if (previous is not null && Table()[id].Inactive) EndChildren(Table()[id]);
+        }
+        foreach (var id in ids.Reverse())
+        {
+            var sessions = Table();
+            var returns = sessions[id].Open.Values.Where(a => a.Child is not null).Select(a => Returned(sessions[a.Child!]));
             foreach (var result in returns.OfType<Input.Returned>().OrderBy(r => r.Seq))
-                await WriteAsync(Machine.On(table[id], null, result), until: until).ConfigureAwait(false);
+                await Commit(Machine.On(Table()[id], null, result)).ConfigureAwait(false);
         }
-        foreach (var request in verbs)
+        foreach (var (request, ask) in verbs)
         {
-            var (seq, verb) = (request.Seq, request.Message);
-            var stopped = table.GetValueOrDefault(verb.Subject)?.Accepted(request) == true;
-            var resume = ResumeTake(verb.Subject, new(seq, Requests));
-            var answer = await writes.RetryAsync(() => handle.CallAsync(resume, cancel: until), until).ConfigureAwait(false);
-            if (answer.Resumed is not { } held) continue;
-            var reply = stopped ? new Message(CarriedOut, verb.Subject) : Refusal(verb, "the runtime stopped before completing it");
-            await writes.RetryAsync(() => handle.Acknowledge(held.Receipt, reply), until).ConfigureAwait(false);
+            var verb = request.Message;
+            var held = ask?.Read ?? (await writes.RetryAsync(() => handle.CallAsync(
+                ResumeTake(verb.Subject, new(request.Seq, Requests)), cancel: until), until, deadline).ConfigureAwait(false)).Resumed;
+            if (held is null) continue;
+            var s = Table().GetValueOrDefault(verb.Subject);
+            var accepted = s?.Accepted(request) == true;
+            if (accepted && s!.HasChildren && ask is not null) { living[s.Id].Hold(ask); continue; }
+            var reply = accepted ? new Message(CarriedOut, verb.Subject) : Refusal(verb, "the runtime stopped before completing it");
+            await writes.RetryAsync(() => handle.Acknowledge(held.Receipt, reply), until, deadline).ConfigureAwait(false);
+            ask?.Renewal.Dispose();
         }
-        foreach (var s in table.Values.OrderBy(s => s.QueuedAt).ThenBy(s => s.RequestedAt))
+        foreach (var s in ids.Select(id => Table()[id]).OrderBy(s => s.QueuedAt).ThenBy(s => s.RequestedAt))
         {
-            if (s.Ended && !s.Busy) continue;
+            if (previous is null && s.Ended && !s.Busy) continue;
+            var life = previous is null ? living[s.Id] = new Life(stop.Token) : living[s.Id];
+            if (previous is not null) life.Inherit(previous);
             var active = !s.Inactive && !s.Listening;
-            var prepare = active || s.Busy || s.Listening && s.NeedsConsumer;
-            var life = living[s.Id] = new Life(stop.Token, prepare ? [Machine.Prepare(s)] : []);
-            if (active) admission.Reserve(life);
+            if (active) admission.Reserve(life, previous: previous);
+            else if (previous is not null) admission.Leave(previous);
+            if (active || s.Busy || s.Listening && s.NeedsConsumer) life.Seed(Machine.Prepare(s));
+            else if (life.Agent is not null && !s.HasChildren) life.Seed(new Do.Release());
         }
     }
 

@@ -293,15 +293,17 @@ public sealed class QuestionTests
     }
 
     [Fact]
-    public async Task An_answerer_that_cannot_record_its_failure_releases_the_started_take()
+    public async Task An_answerer_that_cannot_record_its_failure_continues_the_same_take()
     {
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = Closed }, Settings, null, [builder, reviewer]);
-        var (_, _, target) = await Reviewing(rig);
+        var (id, q, target) = await Reviewing(rig);
         reviewer.Current.Report(new Report.ActDone(new(1, 2, "unknown"), "no such act"));
-        await reviewer.Disposed.Task.WaitAsync(Patience.Token);
-        Assert.Equal(Refused, (await rig.Call(Say, target, "still there?")).Reply?.Message.Kind);
-        var work = rig.Record().Single(m => m.Message.Kind == Role);
-        Assert.Equal(Kinds.Interrupted, rig.Store.Ending(work.Seq)?.Word);
+        var next = (await rig.Until(m => m.Message.Kind is Kinds.ConsumerEnded or WorkInterrupted ||
+            Rig.Written(TurnRan, target)(m) && Rig.Body(m)["turn"]!.ToString() == "3"))[^1];
+        Assert.Equal(TurnRan, next.Message.Kind);
+        await rig.PastLease(target, Rig.QueueLease);
+        Checked();
+        await AnsweredOnce(rig, id, q);
     }
 
     [Theory]

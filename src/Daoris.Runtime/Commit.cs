@@ -18,7 +18,7 @@ public sealed partial class RuntimeService
     internal delegate void Append(Unit unit, Action<int, Func<Task>> onRefusal);
 
     internal async Task<bool> WriteAsync(Machine.Step step, Append? append = null, Handle? agent = null,
-        CancellationToken? until = null, Life.FromRun? retry = null)
+        CancellationToken? until = null, Life.FromRun? retry = null, DateTimeOffset? deadline = null)
     {
         var facts = step.Written.ToArray();
         for (var i = 0; i < facts.Length; i++) facts[i] = await Kept(facts[i]).ConfigureAwait(false);
@@ -44,7 +44,7 @@ public sealed partial class RuntimeService
         while (true)
         {
             // Live settlement re-enters through the inbox to see intervening facts.
-            var results = await writes.TryAsync(Submit, until ?? stop.Token, retry?.Deadline,
+            var results = await writes.TryAsync(Submit, until ?? stop.Token, deadline ?? retry?.Deadline,
                 defer: retry is null ? null : (delay, by) => retry.From.Retry(retry with { Deadline = by }, delay)).ConfigureAwait(false);
             if (results is null) return false;
             var refused = Array.FindIndex(results, r => r.Verdict is Verdict.Denied or Verdict.Unread);
@@ -66,7 +66,7 @@ public sealed partial class RuntimeService
         }
         foreach (var close in facts.OfType<SessionFact.Closed>())
             if (Table()[close.Session] is { Parent: { } parent } child)
-                living.GetValueOrDefault(parent.Session)?.Post(Returned(child)!);
+                LifeOf(parent.Session)?.Post(Returned(child)!);
         return true;
     }
 
@@ -79,7 +79,7 @@ public sealed partial class RuntimeService
         DateTimeOffset? pause = null;
         Task Retry(bool work) => Machine.Retry(input, work) is { } retry ? StepAsync(s.Id, life, proof ?? retry) : Task.CompletedTask;
         Task LostWork() { life.EndWork(); return Retry(true); }
-        Task LostVerb() { life.Answered()!.Renewal.Dispose(); return Retry(false); }
+        Task LostVerb() { life.Answered(lost: true); return Retry(false); }
         static Task NoWake() => throw new InvalidOperationException("the session's wake was refused");
 
         void Add(Unit unit, Action<int, Func<Task>> on)
@@ -164,7 +164,15 @@ public sealed partial class RuntimeService
         if (stop is not null && life.InHand?.Read.Message is { } request)
             step = step with { Written = step.Written.Replace(stop, stop with { Re = request.Seq, StopKey = request.Message.Key }) };
 
-        if (!await WriteAsync(step, Add, agent, retry: proof).ConfigureAwait(false)) return;
+        try
+        {
+            if (!await WriteAsync(step, Add, agent, life.Token, proof).ConfigureAwait(false)) return;
+        }
+        catch when (step.VerbAnswer is Do.Refuse && step.Written.IsEmpty)
+        {
+            life.Answered();
+            return;
+        }
         if (input is Input.Settled) life.Detach();
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;
@@ -175,7 +183,7 @@ public sealed partial class RuntimeService
             var delay = at - clock.GetUtcNow();
             if (delay > TimeSpan.Zero) life.PausePull(delay, clock);
         }
-        if (step.VerbAnswer is not null) life.Answered()?.Renewal.Dispose();
+        if (step.VerbAnswer is not null) life.Answered();
         foreach (var answer in calls) _ = life.AwaitAsync(agent!, answer);
         if (step.Terminal is not null) EndChildren(s);
         foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);

@@ -9,7 +9,7 @@ public sealed partial class RuntimeService
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
     {
         var session = Table()[id];
-        var reuse = session.Limits.Moving is null ? null : life.Agent;
+        var reuse = life.Agent;
         var attempt = session.Parent is { } parent && reuse is null
             ? await PrepareHelperAsync(id, life, parent, p.Asked).ConfigureAwait(false)
             : await PrepareAttemptAsync(session, life, p, reuse).ConfigureAwait(false);

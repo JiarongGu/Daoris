@@ -403,11 +403,12 @@ public sealed class HelperTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_stop_ends_a_late_consumer_without_opening_the_attempt(bool shutdown)
+    [InlineData("stop")]
+    [InlineData("shutdown")]
+    [InlineData("withdraw")]
+    public async Task A_stop_ends_a_late_consumer_and_only_withdrawal_restarts_preparation(string loss)
     {
-        await using var rig = await Rig.Open(Settings, drivers: parent);
+        await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, _) = await rig.Start("build");
         await rig.Ran(id, 1);
         var attached = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -419,23 +420,32 @@ public sealed class HelperTests
         };
         var helper = await Spawn(rig, id, parent);
         var late = await attached.Task.WaitAsync(Patience.Token);
-        var stopping = shutdown ? null : rig.Call(Stop, helper);
+        rig.Attached = null;
+        using var cancel = new CancellationTokenSource();
+        var stopping = loss == "shutdown" ? null : rig.Window.CallAsync(new Message(Stop, helper)
+            { Request = true, Deadline = rig.Clock.Now + Rig.Ending }, cancel: cancel.Token);
         try
         {
-            if (shutdown)
+            if (loss == "shutdown")
             {
                 rig.RequestStop();
                 await parent.Disposed.Task.WaitAsync(Patience.Token);
             }
             else await rig.Call(Context, id);
+            if (loss == "withdraw")
+            {
+                cancel.Cancel();
+                Assert.Equal(Kinds.Ended, (await stopping!.WaitAsync(Patience.Token)).Word);
+            }
         }
         finally { resume.Set(); }
         if (stopping is null) await rig.Stop();
-        else Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
+        else if (loss == "withdraw") await rig.Ran(helper, 1).WaitAsync(TimeSpan.FromSeconds(10));
+        else Assert.Equal(CarriedOut, (await stopping.WaitAsync(Patience.Token)).Reply?.Message.Kind);
         var marker = await rig.Window.SendAdmittedAsync(new Message(WorkReady, id));
         var facts = await rig.Until(m => m.Seq == marker.Seq);
         Assert.Contains(facts, m => m.Message.Kind == Kinds.ConsumerEnded && m.Message.Attrs["consumer"] == Value.Of(late));
-        Assert.DoesNotContain(facts, Rig.Written(Opened, helper).Invoke);
+        Assert.DoesNotContain(facts, m => Rig.Written(Opened, helper)(m) && Rig.Body(m)["consumer"]!.GetValue<long>() == late);
     }
 
     [Fact]
@@ -606,9 +616,11 @@ public sealed class HelperTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Stopping_a_helper_during_disposal_then_its_parent_answers_both_after_their_runs_close(bool restart)
+    [InlineData("live")]
+    [InlineData("restart")]
+    [InlineData("parent")]
+    [InlineData("child")]
+    public async Task Stopping_a_helper_during_disposal_then_its_parent_answers_both_after_their_runs_close(string loss)
     {
         var release = new TaskCompletionSource();
         await using var rig = await Rig.Open(Settings, null, parent, child);
@@ -624,7 +636,9 @@ public sealed class HelperTests
         {
             await rig.Until(Rig.Became(id, SessionState.Stopped));
             Assert.False(replay.IsCompleted || owner.IsCompleted);
-            if (restart) reopening = rig.Restart();
+            if (loss == "restart") reopening = rig.Restart();
+            if (loss == "parent") rig.Service.LifeOf(id)!.Cancel();
+            if (loss == "child") rig.Service.LifeOf(helper)!.Cancel();
         }
         finally { release.TrySetResult(); }
         await using var again = reopening is null ? null : await reopening.WaitAsync(Patience.Token);
