@@ -13,7 +13,8 @@ public sealed class QueueTests
     /// <summary>The machine's settings: the queue `reviews` on the work kind, which the reviewer serves.</summary>
     const string Reviews = $$"""{ "version": 1, "queues": { "reviews": "{{Work}}" }, "roles": { "reviewer": { "queues": { "reviews": true } } } }""";
 
-    static async Task<Rig> Running() => await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Reviews))));
+    static async Task<Rig> Running(string pattern = Work) =>
+        await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Reviews.Replace(Work, pattern)))));
 
     [Theory]
     [InlineData(Ask)]
@@ -30,10 +31,13 @@ public sealed class QueueTests
     static async Task<Handle> Session(Rig rig, string session) =>
         rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, $"session={session} attempt=1 role=reviewer")).Body)!["consumer"]!.GetValue<long>());
 
-    [Fact]
-    public async Task Work_put_in_a_queue_before_any_session_serves_it_waits_and_is_read_by_the_first_session_joined_to_it()
+    [Theory]
+    [InlineData(Work)]
+    [InlineData("work.*")]
+    public async Task Work_put_in_a_queue_before_any_session_serves_it_waits_and_is_read_by_the_first_session_joined_to_it(string pattern)
     {
-        await using var rig = await Running();
+        await using var rig = await Running(pattern);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Rejected);
         var work = await rig.Runtime.SendAdmittedAsync(new Message(Work, "work"));
 
         await using var session = await Session(rig, "a");

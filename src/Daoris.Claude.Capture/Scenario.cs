@@ -111,7 +111,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     {
         var driver = new ClaudeDriver(home, [], TimeProvider.System) { Capture = this };
         var doors = ImmutableSortedDictionary<string, RunDoor>.Empty.Add(Session.HandBack,
-            RunDoor.Of(Session.HandBack, new(RuntimeService.HandBack, DoorIs.Tool, Cell.Allow)));
+            RunDoor.Of(Session.HandBack, new(RuntimeProtocol.HandBack, DoorIs.Tool, Cell.Allow)));
         var start = new RunStart("capture", number, new("claude", model), Harness.Full, doors, [],
             mark == null ? Step.Seed : null, mark, folder, env);
         var run = await driver.Open(start, this, machine, ct);

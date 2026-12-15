@@ -110,39 +110,45 @@ public abstract record SessionFact(string Session)
 
     static readonly Dictionary<Type, string> Kinds = new()
     {
-        [typeof(Requested)] = RuntimeService.Requested,
-        [typeof(Opened)] = RuntimeService.Opened,
-        [typeof(Entered)] = RuntimeService.Entered,
-        [typeof(Taken)] = RuntimeService.Taken,
-        [typeof(Deferred)] = RuntimeService.Deferred,
-        [typeof(RunOpening)] = RuntimeService.RunOpening,
-        [typeof(RunOpened)] = RuntimeService.RunOpened,
-        [typeof(TurnStarted)] = RuntimeService.TurnStarted,
-        [typeof(TurnRan)] = RuntimeService.TurnRan,
-        [typeof(Used)] = RuntimeService.Used,
-        [typeof(AccountUsed)] = RuntimeService.AccountUsed,
-        [typeof(Filled)] = RuntimeService.Filled,
-        [typeof(Compacted)] = RuntimeService.Compacted,
-        [typeof(Trimmed)] = RuntimeService.Trimmed,
-        [typeof(Limited)] = RuntimeService.Limited,
-        [typeof(Waiting)] = RuntimeService.Waiting,
-        [typeof(Moved)] = RuntimeService.Moved,
-        [typeof(LimitChanged)] = RuntimeService.LimitChanged,
-        [typeof(Malformed)] = RuntimeService.Malformed,
-        [typeof(ActIntended)] = RuntimeService.ActIntent,
-        [typeof(ActEnded)] = RuntimeService.ActOutcome,
-        [typeof(QuestionSent)] = RuntimeService.QuestionSent,
-        [typeof(Answered)] = RuntimeService.Answered,
-        [typeof(CutOff)] = RuntimeService.ActCutOff,
-        [typeof(TurnEnded)] = RuntimeService.TurnEnded,
-        [typeof(Closed)] = RuntimeService.Closed,
-        [typeof(RunWaiting)] = RuntimeService.RunWaiting,
-        [typeof(RunClosed)] = RuntimeService.RunClosed,
-        [typeof(Became)] = RuntimeService.Became,
-        [typeof(Streamed)] = RuntimeService.Streamed,
+        [typeof(Requested)] = RuntimeProtocol.Requested,
+        [typeof(Opened)] = RuntimeProtocol.Opened,
+        [typeof(Entered)] = RuntimeProtocol.Entered,
+        [typeof(Taken)] = RuntimeProtocol.Taken,
+        [typeof(Deferred)] = RuntimeProtocol.Deferred,
+        [typeof(RunOpening)] = RuntimeProtocol.RunOpening,
+        [typeof(RunOpened)] = RuntimeProtocol.RunOpened,
+        [typeof(TurnStarted)] = RuntimeProtocol.TurnStarted,
+        [typeof(TurnRan)] = RuntimeProtocol.TurnRan,
+        [typeof(Used)] = RuntimeProtocol.Used,
+        [typeof(AccountUsed)] = RuntimeProtocol.AccountUsed,
+        [typeof(Filled)] = RuntimeProtocol.Filled,
+        [typeof(Compacted)] = RuntimeProtocol.Compacted,
+        [typeof(Trimmed)] = RuntimeProtocol.Trimmed,
+        [typeof(Limited)] = RuntimeProtocol.Limited,
+        [typeof(Waiting)] = RuntimeProtocol.Waiting,
+        [typeof(Moved)] = RuntimeProtocol.Moved,
+        [typeof(LimitChanged)] = RuntimeProtocol.LimitChanged,
+        [typeof(Malformed)] = RuntimeProtocol.Malformed,
+        [typeof(ActIntended)] = RuntimeProtocol.ActIntent,
+        [typeof(ActEnded)] = RuntimeProtocol.ActOutcome,
+        [typeof(QuestionSent)] = RuntimeProtocol.QuestionSent,
+        [typeof(Answered)] = RuntimeProtocol.Answered,
+        [typeof(CutOff)] = RuntimeProtocol.ActCutOff,
+        [typeof(TurnEnded)] = RuntimeProtocol.TurnEnded,
+        [typeof(Closed)] = RuntimeProtocol.Closed,
+        [typeof(RunWaiting)] = RuntimeProtocol.RunWaiting,
+        [typeof(RunClosed)] = RuntimeProtocol.RunClosed,
+        [typeof(Became)] = RuntimeProtocol.Became,
+        [typeof(Streamed)] = RuntimeProtocol.Streamed,
     };
 
     static readonly Dictionary<string, Type> Kept = Kinds.ToDictionary(k => k.Value, k => k.Key);
+
+    static SessionFact()
+    {
+        if (!Kept.Keys.ToHashSet().SetEquals(RuntimeProtocol.Facts))
+            throw new InvalidOperationException("The charter and the session decoders disagree on runtime facts.");
+    }
 
     public static IEnumerable<string> Watched => Kept.Keys;
 

@@ -127,11 +127,11 @@ public sealed class HostWindow
     /// can change it without changing any of the person's conversation entries.</summary>
     public async Task<ContextReply> ContextAsync(ContextRequest request)
     {
-        var answer = await CallAsync(new Message(RuntimeService.Context, request.Session)
+        var answer = await CallAsync(new Message(RuntimeProtocol.Context, request.Session)
         {
             Request = true, Deadline = clock.GetUtcNow() + lease,
         }).ConfigureAwait(false);
-        if (answer.Reply?.Message is { Kind: RuntimeService.ContextShown } reply)
+        if (answer.Reply?.Message is { Kind: RuntimeProtocol.ContextShown } reply)
             return ContextReply.Read(reply.Body);
         return new([], [], 0, null, Closing.IsCancellationRequested
             ? new(new($"views.{ClosingAction}"))

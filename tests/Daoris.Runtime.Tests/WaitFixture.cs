@@ -1,6 +1,6 @@
 using Daoris.Kernel;
 using Xunit;
-using static Daoris.Runtime.RuntimeService;
+using static Daoris.Configuration.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 

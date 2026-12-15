@@ -236,8 +236,8 @@ public sealed class MachineTests
             "say" or "say mid-turn" => new Verb.Say("and test it"),
             "wake" => new Input.Wake(),
             "reset" or "wrong reset text" => new Input.Reset(1, 1, happened == "reset" ? "continue" : "Continue"),
-            "routed" => new Input.Routed(1, new Message(RuntimeService.WorkAsk, "builder") { Request = true }),
-            "reply" => new Input.Reply(1, RuntimeService.WorkAnswer, "ready"),
+            "routed" => new Input.Routed(1, new Message(RuntimeProtocol.WorkAsk, "builder") { Request = true }),
+            "reply" => new Input.Reply(1, RuntimeProtocol.WorkAnswer, "ready"),
             "parent ended" => new Input.ParentEnded(),
             "take withdrawn" => new Input.Withdrawn(),
             "before turn" => Machine.BeforeTurn(WorkTake.Lost)!,
@@ -262,8 +262,8 @@ public sealed class MachineTests
             "withdrawn" => new Input.Published(Own.Act, new(7, null, Kinds.Ended, null, null)),
             "refused" => new Input.Published(Own.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
             "door refused" => new Input.Published(Intent.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
-            "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s")), null, null, null)),
-            "helper started" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeService.Done, "s") { Text = "7" }), null, null, null)),
+            "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeProtocol.Done, "s")), null, null, null)),
+            "helper started" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeProtocol.Done, "s") { Text = "7" }), null, null, null)),
             _ => new Input.FromRun(1, happened switch
             {
                 "run opened" => new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),

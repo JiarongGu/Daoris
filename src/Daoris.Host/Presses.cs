@@ -25,12 +25,12 @@ static class Presses
         if (press.Row == "home" && press.Verb is "preview" or "start")
         {
             subject = "window";
-            kind = press.Verb == "start" ? RuntimeService.Start : ConfigurationService.Explain;
+            kind = press.Verb == "start" ? RuntimeProtocol.Start : ConfigurationService.Explain;
             foreach (var name in new[] { "role", "workspace", "repository", "room" })
                 if (press.Field(name)?.Trim() is { Length: > 0 } value) attrs = attrs.With(name, value);
             if (attrs["role"] is null) return Reject("views.needRole");
             if (attrs["repository"] is not null && attrs["room"] is not null) return Reject("views.oneScope");
-            if (kind == RuntimeService.Start)
+            if (kind == RuntimeProtocol.Start)
             {
                 if (press.Field("folder")?.Trim() is not { Length: > 0 } folder) return Reject("views.needFolder");
                 attrs = attrs.With("folder", folder);
@@ -43,7 +43,7 @@ static class Presses
             kind = verb;
         }
         else return Reject("views.invalid");
-        var writing = kind is RuntimeService.Start or RuntimeService.Say;
+        var writing = kind is RuntimeProtocol.Start or RuntimeProtocol.Say;
         if (writing && string.IsNullOrWhiteSpace(text)) return Reject("views.needText");
         return (new(kind, subject)
         {
@@ -66,9 +66,9 @@ static class Presses
             return new(Preview: preview, Sequence: answer.Seq,
                 Refusal: given.Refusal is { } why ? new(new("views.denied"), why) : null);
         }
-        if (reply?.Kind == RuntimeService.Started)
+        if (reply?.Kind == RuntimeProtocol.Started)
             return new(Session: reply.Subject, Sequence: answer.Seq, Outcome: new("views.started"));
-        if (reply?.Kind == RuntimeService.CarriedOut)
+        if (reply?.Kind == RuntimeProtocol.CarriedOut)
             return new(Sequence: answer.Seq, Outcome: new($"views.done.{press.Verb}"));
         return new(Sequence: answer.Seq, Refusal: new(new("views.denied"), reply?.Text ?? answer.Reason ?? answer.Word));
     }

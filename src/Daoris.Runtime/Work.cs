@@ -1,3 +1,4 @@
+using Daoris.Configuration;
 using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
@@ -58,7 +59,7 @@ public static partial class Machine
         if (end is null && (s.Turning && !s.Summarising || decided.Written.LastOrDefault() is not SessionFact.Became { State: Stopped or Done or Failed })) return decided;
         var unstarted = take == WorkTake.Role && (s.QuestionQueued || s.TakenQuestion is null);
         Do finish = take == WorkTake.Lost || unstarted ? new Do.GiveBack()
-            : end?.Reason == "yielded" ? new Do.Reply(RuntimeService.WorkAnswer, s.LastText) : new Do.Reply(RuntimeService.WorkInterrupted);
+            : end?.Reason == "yielded" ? new Do.Reply(RuntimeProtocol.WorkAnswer, s.LastText) : new Do.Reply(RuntimeProtocol.WorkInterrupted);
         return decided with { Then = [finish, .. decided.Then] };
     }
 

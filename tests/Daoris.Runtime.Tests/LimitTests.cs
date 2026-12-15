@@ -2,7 +2,7 @@ using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
-using static Daoris.Runtime.RuntimeService;
+using static Daoris.Configuration.RuntimeProtocol;
 using static Daoris.Runtime.Tests.WaitFixture;
 
 namespace Daoris.Runtime.Tests;
@@ -430,7 +430,7 @@ public sealed class LimitTests
         Assert.Null(stop.Message.Re);
         Assert.Null(Rig.Body(stop)["stopKey"]);
         Assert.True(rig.Record().Single(Rig.Written(RunClosed, id)).Seq < stopped.Seq);
-        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is Waiting or Reset or RuntimeService.Park);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is Waiting or Reset or RuntimeProtocol.Park);
         Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
         await rig.Call(Say, id, "go");
         await rig.Ran(id, 2);

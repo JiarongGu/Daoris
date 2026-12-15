@@ -26,12 +26,13 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public async Task A_window_cannot_publish_any_fact_its_watch_decodes()
+    public async Task A_window_cannot_publish_runtime_facts_or_direct_wakes_or_configuration_cards_and_loads()
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, new FakeClock(), Services.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var window = kernel.Attach(kernel.Members[3]);
-        foreach (var kind in SessionFact.Watched.Append(ConfigurationService.Loaded).Append(ConfigurationService.Ask))
+        foreach (var kind in SessionFact.Watched.Concat([RuntimeProtocol.Park, RuntimeProtocol.WorkReady, RuntimeProtocol.Reset,
+                     ConfigurationService.Loaded, ConfigurationService.Ask]))
             Assert.Equal(Verdict.Denied, (await window.SendAsync(new(kind, "work")).WaitAsync(Patience.Token)).Verdict);
     }
 

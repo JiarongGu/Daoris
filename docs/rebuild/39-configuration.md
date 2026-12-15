@@ -179,7 +179,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   kept. The consumer leaves its queues as it ends, and each queue stays.
 - **Queues.** A queue is a taking group `queue/<name>` on its kind (note 40), in a namespace of its own, so that no
   queue named as a service's group (`hal.ends`, `config.asks`) takes its work. A role queue whose kind or glob
-  matches a reserved service kind, including `gate.ask`, fails the file read at the queue declaration. Configuration declares every queue the
+  matches a reserved service kind, including `gate.ask`, fails the file read at the queue declaration.
+  A role can serve `work.*`. The runtime addresses its wake, reset and park notices directly
+  to a consumer, outside the taking groups, so those names need no queue reservation.
+  Configuration declares every queue the
   settings declare as it reads them: at its start, and at each reload for a queue new since the last read, before it
   resolves the live sessions again. The group starts work at commit so an agent can start its take
   with its work turn (D29). Made again with its kind, a group keeps its cursor and takes configuration's limit
@@ -238,6 +241,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   and the matching `service` attribute. [Services](../../src/Daoris.Configuration/Services.cs) reserves each
   service's publications with firm denies. Only configuration publishes cards and settings facts, only Hal
   publishes its notices and only the runtime publishes session facts and its wake and timer messages.
+  [RuntimeProtocol](../../src/Daoris.Configuration/RuntimeProtocol.cs) supplies the charter and the runtime
+  with the same facts, direct notices and served requests. A decoder set that differs from the
+  charter's facts prevents replay.
   Calls to a service remain subject to the caller's permissions. The charter also gives every
   consumer a standing allow for `kernel.withdraw`. The kernel limits it to the sender's own waits.
   A profile cannot block a stop by asking for approval or denying that withdrawal. Only the runtime

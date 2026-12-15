@@ -4,7 +4,7 @@ using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
-using static Daoris.Runtime.RuntimeService;
+using static Daoris.Configuration.RuntimeProtocol;
 using static Daoris.Runtime.Tests.WaitFixture;
 
 namespace Daoris.Runtime.Tests;
@@ -297,7 +297,7 @@ public sealed class QuestionTests
     [Fact]
     public void The_ask_door_requires_exactly_one_target_and_an_absolute_deadline()
     {
-        var door = RunDoor.Of(Session.Ask, new(RuntimeService.Ask, DoorIs.Tool, Cell.Allow));
+        var door = RunDoor.Of(Session.Ask, new(RuntimeProtocol.Ask, DoorIs.Tool, Cell.Allow));
         var deadline = DateTimeOffset.UnixEpoch;
         const string text = "check?", session = "1";
         Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline })));
@@ -323,7 +323,7 @@ public sealed class QuestionTests
         var body = JsonSerializer.Serialize(new { text = "review?", role = "reviewer", deadline = rig.Clock.Now + FakeClock.Lease });
         builder.Current.Report(new Report.ActProposed(new(1, 1, "q"), ActClass.Door, Session.Ask, body));
         Assert.Equal(Verdict.Admitted, (await returned.Task.Unwrap().WaitAsync(Patience.Token)).Verdict);
-        var door = Assert.Single(rig.Record(), Rig.Written(RuntimeService.Ask, id).Invoke);
+        var door = Assert.Single(rig.Record(), Rig.Written(RuntimeProtocol.Ask, id).Invoke);
         await using var again = await rig.Restart();
         await again.Until(m => Rig.Written(Opened, id)(m) && Rig.Body(m)["attempt"]!.GetValue<int>() == 2);
         again.Clock.Now += Rig.Ending;

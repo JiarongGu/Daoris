@@ -8,10 +8,10 @@ public static class SessionActs
 {
     static readonly (string Name, Verb Verb, string Kind)[] all =
     [
-        ("send", new Verb.Say(""), RuntimeService.Say),
-        ("interrupt", new Verb.Interrupt(), RuntimeService.Interrupt),
-        ("stop", new Verb.Stop(), RuntimeService.Stop),
-        ("resume", new Verb.Resume(), RuntimeService.Resume),
+        ("send", new Verb.Say(""), RuntimeProtocol.Say),
+        ("interrupt", new Verb.Interrupt(), RuntimeProtocol.Interrupt),
+        ("stop", new Verb.Stop(), RuntimeProtocol.Stop),
+        ("resume", new Verb.Resume(), RuntimeProtocol.Resume),
     ];
 
     public static string? Kind(string name) => all.FirstOrDefault(s => s.Name == name).Kind;

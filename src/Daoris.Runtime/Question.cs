@@ -36,7 +36,7 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
 
     internal static Input.Reply Answered(long id, Answer answer)
     {
-        if (answer.Reply?.Message is { Kind: RuntimeService.WorkAnswer } reply) return new(id, reply.Kind, reply.Body);
+        if (answer.Reply?.Message is { Kind: RuntimeProtocol.WorkAnswer } reply) return new(id, reply.Kind, reply.Body);
         if (answer.Word is null or Kinds.Ended) return new(id, Kinds.Interrupted, Kinds.Interrupted);
         return new(id, answer.Word, Machine.Why(answer));
     }
@@ -48,7 +48,7 @@ public sealed partial class RuntimeService
     {
         var (text, deadline, role, session) = sender.Questions[id];
         long? about = null;
-        var kind = WorkAsk;
+        var kind = RuntimeProtocol.WorkAsk;
         var left = deadline - clock.GetUtcNow();
         Input.Reply Timeout() => new(id, Kinds.TimedOut, Kinds.TimedOut);
         if (left <= TimeSpan.Zero) return Timeout();

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Daoris.Configuration;
 using Daoris.Kernel;
 using static Daoris.Runtime.SessionState;
 
@@ -249,7 +250,7 @@ public static partial class Machine
         return Write(s, [opened, .. pins.Written], state,
             [.. Answered(held is Verb.Resume), .. s.PendingActs.OrderBy(a => a.Seq).Select(a => new Do.Publish(a.Intent)),
                 .. settling ? [] : s.Questions.Select(q => q.Value.Key is { } key
-                    ? (Do)new Do.Send(new(q.Key, new Message(RuntimeService.WorkAsk, s.Id) { Key = key })) : new Do.Ask(q.Key)),
+                    ? (Do)new Do.Send(new(q.Key, new Message(RuntimeProtocol.WorkAsk, s.Id) { Key = key })) : new Do.Ask(q.Key)),
                 .. s.Listening || s.Busy ? [] : new Do[] { new Do.Admit() }]);
     }
 

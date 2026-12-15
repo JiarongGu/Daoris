@@ -2,7 +2,7 @@ using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
-using static Daoris.Runtime.RuntimeService;
+using static Daoris.Configuration.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 

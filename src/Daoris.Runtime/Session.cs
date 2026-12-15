@@ -15,9 +15,9 @@ public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent, string? C
 public sealed record Session(string Id)
 {
     /// <summary>The door by which a session ends, handing back its result.</summary>
-    public const string HandBack = "hand_back";
-    public const string Ask = "ask";
-    public const string HelperStart = "helper.start";
+    public const string HandBack = RuntimeProtocol.HandBackDoor;
+    public const string Ask = RuntimeProtocol.AskDoor;
+    public const string HelperStart = RuntimeProtocol.HelperDoor;
 
     public Parent? Parent { get; init; }
     internal long RequestedAt { get; init; }

@@ -5,6 +5,7 @@ using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using static Daoris.Configuration.RuntimeProtocol;
 
 namespace Daoris.Runtime;
 
@@ -28,48 +29,9 @@ public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.Wh
 /// <summary>The bus service for sessions (note 41). Each session has its own life and inbox.</summary>
 public sealed partial class RuntimeService
 {
-    public const string Requests = "runtime";
-    /// <summary>A start carries the role and the place (`role`, `workspace`, and `repository` or `room`, as configuration's prepare takes them),
-    /// the chosen `folder` and the brief as its body. An optional cast names `provider`, `model`, `effort` and `account`.
-    /// The started reply gives the session's id in `session`.
-    /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
-    public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
-    public const string Context = "session.context@1", ContextShown = "session.window@1";
-    /// <summary>The person's verbs, each about the session its subject names: a message said to it, its body; its running turn interrupted; the session
-    /// stopped; a stopped one resumed. Each is answered done once it is carried out, or refused with the sentence its session's state gives.</summary>
-    public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
-        CarriedOut = "runtime.done@1";
-    public const string Requested = "session.requested@1", Opened = "session.opened@1", Entered = "context.entry@1",
-        RunWaiting = "run.waiting@1", RunOpening = "run.opening@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
-        ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
-        Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
-    public const string Taken = "context.taken@1", Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
-        Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
-    public const string Trimmed = "context.trimmed@1";
-    public const string AccountUsed = "account.usage@1";
-    public const string Moved = "session.moved@1";
-    public const string Waiting = "session.waiting@1", ChangeLimit = "session.limit@1", LimitChanged = "session.limit.changed@1";
-    /// <summary>A door's service answers its act done.</summary>
-    public const string Done = "act.done@1";
-    public const string Park = "runtime.park@1", WorkReady = "work.ready@1", Reset = "work.reset@1";
-    public const string WorkAsk = "work.ask@1", WorkAnswer = "work.answer@1", WorkInterrupted = "work.interrupted@1", Answered = "session.answered@1";
-    public const string QuestionSent = "session.asked@1";
-
-    /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
-    public static string Act(string door) => $"act.{door}@1";
-
     /// <summary>The message a session's consumer publishes for an act of the provider's own, by its class, which nobody takes: being allowed to publish it is
     /// the permission.</summary>
     public static string Own(ActClass of) => $"act.own.{of.ToString().ToLowerInvariant()}@1";
-
-    /// <summary>The door `hand_back`'s request, its body the result.</summary>
-    public static readonly string HandBack = Act(Session.HandBack);
-    public static readonly string Ask = Act(Session.Ask);
-    public static readonly string HelperStart = Act(Session.HelperStart);
-
-    /// <summary>Every request note 41 has the runtime take, named now, since a group's kinds never change under its name; never `session.*`, which would take
-    /// the runtime's own facts.</summary>
-    static readonly string[] Served = [Start, Resume, Stop, Interrupt, Say, ChangeLimit, "session.move@1", Context, "runtime.drain@1", HandBack, Ask, HelperStart];
 
     readonly Handle handle;
     readonly RecordWrites writes;

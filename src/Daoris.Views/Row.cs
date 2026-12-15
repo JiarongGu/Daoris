@@ -98,7 +98,7 @@ public sealed record Evidence(long Seq, long? Re = null)
     public Words? InterruptedBy => End?.InterruptedBy is { } source ? Words.Status(source) : null;
     public Words? Action => Intent is null ? null : Words.Status(Intent.Class);
     public Words? Caught => Intent is null ? null : Words.Status(Intent.Caught);
-    public Words? Delivery => Answer?.End is RuntimeService.WorkAnswer or Kinds.TimedOut or Kinds.Interrupted or Kinds.Refused
+    public Words? Delivery => Answer?.End is RuntimeProtocol.WorkAnswer or Kinds.TimedOut or Kinds.Interrupted or Kinds.Refused
         ? new($"status.{Answer.End}") : null;
     public Words? WaitReason => Waiting is null ? null : new("status.limit");
     public Words? MoveReason => (Move ?? Waiting?.OnReset) is { } move ? Words.Status(move.Why) : null;

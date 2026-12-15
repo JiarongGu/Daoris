@@ -1,9 +1,10 @@
+using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Testing;
 using Microsoft.Data.Sqlite;
 using Xunit;
-using static Daoris.Runtime.RuntimeService;
+using static Daoris.Configuration.RuntimeProtocol;
 using static SQLitePCL.raw;
 
 namespace Daoris.Runtime.Tests;
@@ -46,7 +47,7 @@ public sealed class LaunchTests
     public static TheoryData<string, string> Boundaries()
     {
         var rows = new TheoryData<string, string>();
-        foreach (var boundary in new[] { Opened, RuntimeService.RunOpening, HalProtocol.OpenGroup, "opened group", HalProtocol.Start,
+        foreach (var boundary in new[] { Opened, RuntimeProtocol.RunOpening, HalProtocol.OpenGroup, "opened group", HalProtocol.Start,
             "started program", RunOpened, TurnRan, "death", Stop, ChangeLimit, TurnEnded, RunWaiting, HalProtocol.EndGroup, "proof", RunClosed })
             foreach (var loss in new[] { "kernel", "cancel" }) rows.Add(boundary, loss);
         rows.Add(RunClosed, "exception");
@@ -124,7 +125,7 @@ public sealed class LaunchTests
             facts.Count(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.ToString() == Entry.Continue));
         if (boundary != Opened)
         {
-            var launch = Rig.Body(facts.First(Rig.Written(RuntimeService.RunOpening, id)))["launch"]!.ToString();
+            var launch = Rig.Body(facts.First(Rig.Written(RuntimeProtocol.RunOpening, id)))["launch"]!.ToString();
             if (!crash) Assert.True(Proof(facts, launch) < closes[0].Seq);
             else if (!stop && boundary != "death") Assert.DoesNotContain(facts, Rig.Written(HalProtocol.EndGroup, launch).Invoke);
         }
@@ -255,7 +256,7 @@ public sealed class LaunchTests
         Assert.Equal([1, 2], again.Record().Where(Rig.Written(RunClosed, id)).Select(m => Rig.Body(m)["run"]!.GetValue<int>()));
     }
 
-    static bool SecondOpening(Stored m) => m.Message.Kind == RuntimeService.RunOpening && Rig.Body(m)["run"]!.GetValue<int>() == 2;
+    static bool SecondOpening(Stored m) => m.Message.Kind == RuntimeProtocol.RunOpening && Rig.Body(m)["run"]!.GetValue<int>() == 2;
 
     static async Task ParkAndHold(Rig rig, Launching driver)
     {
@@ -271,7 +272,7 @@ public sealed class LaunchTests
     {
         using var driver = new Launching(WaitFixture.Held());
         var store = new Rig.Recorded();
-        store.FailOnce(RuntimeService.RunOpening, new Rig.Recorded.Busy());
+        store.FailOnce(RuntimeProtocol.RunOpening, new Rig.Recorded.Busy());
         await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver], runtimeLease: Policy.Backoff);
         var id = await Start(rig);
         await rig.Ran(id, 1);
@@ -282,11 +283,11 @@ public sealed class LaunchTests
     public async Task A_refused_opening_fact_prevents_dispatch()
     {
         using var driver = new Launching(new(Rig.Provider));
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = RuntimeService.RunOpening }, Rig.Machine(), Policy, [driver]);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = RuntimeProtocol.RunOpening }, Rig.Machine(), Policy, [driver]);
         var id = await Start(rig);
         await rig.Until(Rig.Written(Closed, id));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is HalProtocol.OpenGroup or HalProtocol.Start);
-        Assert.Contains(RuntimeService.RunOpening, Rig.Body(rig.Record().Single(Rig.Written(Closed, id)))["failed"]!.ToString());
+        Assert.Contains(RuntimeProtocol.RunOpening, Rig.Body(rig.Record().Single(Rig.Written(Closed, id)))["failed"]!.ToString());
     }
 
     [Fact]
@@ -301,7 +302,7 @@ public sealed class LaunchTests
         await rig.Until(m => m.Seq > resumed.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
 
         var record = rig.Record();
-        var openings = record.Where(Rig.Written(RuntimeService.RunOpening, id)).ToList();
+        var openings = record.Where(Rig.Written(RuntimeProtocol.RunOpening, id)).ToList();
         Assert.Equal([(1, 1), (2, 2), (2, 2)], openings.Select(m =>
             (Rig.Body(m)["attempt"]!.GetValue<int>(), Rig.Body(m)["run"]!.GetValue<int>())));
         var names = openings.Select(m => Rig.Body(m)["launch"]!.ToString()).ToArray();
@@ -608,7 +609,7 @@ public sealed class LaunchTests
 
     [Theory]
     [InlineData(Configuration.ConfigurationService.Prepare)]
-    [InlineData(RuntimeService.RunOpening)]
+    [InlineData(RuntimeProtocol.RunOpening)]
     [InlineData(HalProtocol.OpenGroup)]
     [InlineData(HalProtocol.Start)]
     public async Task A_transient_opening_write_holds_the_launch_until_it_commits(string kind)
@@ -621,7 +622,7 @@ public sealed class LaunchTests
         await rig.Advance(Policy.Backoff, ran);
         await ran;
         Assert.Single(driver.Programs);
-        Assert.Single(rig.Record(), Rig.Written(RuntimeService.RunOpening, id).Invoke);
+        Assert.Single(rig.Record(), Rig.Written(RuntimeProtocol.RunOpening, id).Invoke);
     }
 
     [Fact]

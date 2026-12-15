@@ -89,7 +89,7 @@ sealed class Rig : IAsyncDisposable
         {
             clock.Now += lease / 2;
             if (running.IsCompleted) await Window.SendAdmittedAsync(new Message("tick", id)).WaitAsync(Patience.Token);
-            else await Call(RuntimeService.Context, id);
+            else await Call(RuntimeProtocol.Context, id);
         }
     }
 
@@ -183,7 +183,7 @@ sealed class Rig : IAsyncDisposable
         ["version"] = 1,
         ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeService.Own(d.Class), ["is"] = "own" })))
         {
-            [Session.HandBack] = new JsonObject { ["kind"] = RuntimeService.HandBack, ["is"] = "tool" },
+            [Session.HandBack] = new JsonObject { ["kind"] = RuntimeProtocol.HandBack, ["is"] = "tool" },
         },
         ["defaults"] = new JsonObject
         {
@@ -210,7 +210,7 @@ sealed class Rig : IAsyncDisposable
     {
         Store.FailOnce(c => c.Messages.Any(Became(id, SessionState.Stopped)), new Recorded.Busy());
         using var cancel = new CancellationTokenSource();
-        var stop = Window.CallAsync(new Message(RuntimeService.Stop, id) { Request = true, Deadline = Clock.Now + Ending }, cancel: cancel.Token);
+        var stop = Window.CallAsync(new Message(RuntimeProtocol.Stop, id) { Request = true, Deadline = Clock.Now + Ending }, cancel: cancel.Token);
         await Clock.UntilWaiting(Clock.Now + Backoff, Patience.Token).WaitAsync(TimeSpan.FromSeconds(10));
         cancel.Cancel();
         if ((await stop.WaitAsync(Patience.Token)).Word != Kinds.Ended) throw new XunitException("stop committed before withdrawal");
@@ -223,7 +223,7 @@ sealed class Rig : IAsyncDisposable
         if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (cast?.Model is { } model) attrs = attrs.With("model", model);
         if (both) attrs = attrs.With("repository", "r").With("room", "m");
-        return new Message(RuntimeService.Start, "work") { Request = true, Deadline = clock.Now.AddHours(1), Attrs = attrs, Body = brief };
+        return new Message(RuntimeProtocol.Start, "work") { Request = true, Deadline = clock.Now.AddHours(1), Attrs = attrs, Body = brief };
     }
 
     /// <summary>What the window's watch has read, in its order, up to and with the first the test waits for, read on until it comes. A request answered
@@ -233,8 +233,8 @@ sealed class Rig : IAsyncDisposable
 
     public async Task<Stored> Ran(string id, int turn)
     {
-        var next = (await Until(m => Written(RuntimeService.Closed, id)(m) || Written(RuntimeService.TurnRan, id)(m) && Body(m)["turn"]!.GetValue<int>() == turn))[^1];
-        return next.Message.Kind == RuntimeService.TurnRan ? next : throw new XunitException(next.Message.Body);
+        var next = (await Until(m => Written(RuntimeProtocol.Closed, id)(m) || Written(RuntimeProtocol.TurnRan, id)(m) && Body(m)["turn"]!.GetValue<int>() == turn))[^1];
+        return next.Message.Kind == RuntimeProtocol.TurnRan ? next : throw new XunitException(next.Message.Body);
     }
 
     async Task<int> ReadUntil(Predicate<Seen> waited)
@@ -254,17 +254,17 @@ sealed class Rig : IAsyncDisposable
 
     public async Task<Read> Build(Scripted driver, string id)
     {
-        var kind = RuntimeService.Act("build");
+        var kind = RuntimeProtocol.Act("build");
         await Window.DeclareAndJoinAsync("build", [kind], 1, FakeClock.Lease);
-        await Until(Written(RuntimeService.TurnRan, id));
+        await Until(Written(RuntimeProtocol.TurnRan, id));
         driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, "build", "build it"));
         return await Asked(kind: kind);
     }
 
-    public async Task FinishBuildAndDrop(Read door, string crash = RuntimeService.Done)
+    public async Task FinishBuildAndDrop(Read door, string crash = RuntimeProtocol.Done)
     {
         Store.Wrote = m => { if (m.Message.Kind == crash) _ = DropRuntime(); };
-        await Window.Acknowledge(door.Receipt, new Message(RuntimeService.Done, door.Message.Message.Subject) { Text = "built" });
+        await Window.Acknowledge(door.Receipt, new Message(RuntimeProtocol.Done, door.Message.Message.Subject) { Text = "built" });
         await RuntimeEnded;
         Store.Wrote = null;
     }
@@ -277,7 +277,7 @@ sealed class Rig : IAsyncDisposable
     public static Func<Stored, bool> Written(string kind, string session) => m => m.Message.Kind == kind && m.Message.Subject == session;
 
     /// <summary>The session's state changed to the one given.</summary>
-    public static Func<Stored, bool> Became(string session, SessionState state) => m => Written(RuntimeService.Became, session)(m) && StateOf(m) == state;
+    public static Func<Stored, bool> Became(string session, SessionState state) => m => Written(RuntimeProtocol.Became, session)(m) && StateOf(m) == state;
 
     public static Session Fold(Session session, params SessionFact[] facts) =>
         facts.Aggregate(session, (s, f) => Session.Fold(s, f));

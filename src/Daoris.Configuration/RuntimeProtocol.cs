@@ -1,0 +1,57 @@
+using System.Collections.Immutable;
+
+namespace Daoris.Configuration;
+
+/// <summary>The vocabulary shared by the charter and its runtime member.
+/// Configuration owns the charter before any runtime can open (notes 39 and 41).</summary>
+public static class RuntimeProtocol
+{
+    public const string Requests = "runtime";
+    /// <summary>A start carries the role and the place (`role`, `workspace`, and `repository` or `room`, as configuration's prepare takes them),
+    /// the chosen `folder` and the brief as its body. An optional cast names `provider`, `model`, `effort` and `account`.
+    /// The started reply gives the session's id in `session`.
+    /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
+    public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
+    public const string Context = "session.context@1", ContextShown = "session.window@1";
+    /// <summary>The person's verbs, each about the session its subject names: a message said to it, its body; its running turn interrupted; the session
+    /// stopped; a stopped one resumed. Each is answered done once it is carried out, or refused with the sentence its session's state gives.</summary>
+    public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
+        CarriedOut = "runtime.done@1";
+    public const string Requested = "session.requested@1", Opened = "session.opened@1", Entered = "context.entry@1",
+        RunWaiting = "run.waiting@1", RunOpening = "run.opening@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
+        ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
+        Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
+    public const string Taken = "context.taken@1", Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
+        Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
+    public const string Trimmed = "context.trimmed@1";
+    public const string AccountUsed = "account.usage@1";
+    public const string Moved = "session.moved@1";
+    public const string Waiting = "session.waiting@1", ChangeLimit = "session.limit@1", LimitChanged = "session.limit.changed@1";
+    /// <summary>A door's service answers its act done.</summary>
+    public const string Done = "act.done@1";
+    public const string Park = "runtime.park@1", WorkReady = "work.ready@1", Reset = "work.reset@1";
+    public const string WorkAsk = "work.ask@1", WorkAnswer = "work.answer@1", WorkInterrupted = "work.interrupted@1", Answered = "session.answered@1";
+    public const string QuestionSent = "session.asked@1";
+
+    /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
+    public static string Act(string door) => $"act.{door}@1";
+
+    public const string HandBackDoor = "hand_back", AskDoor = "ask", HelperDoor = "helper.start";
+    public static readonly string HandBack = Act(HandBackDoor);
+    public static readonly string Ask = Act(AskDoor);
+    public static readonly string HelperStart = Act(HelperDoor);
+
+    /// <summary>The runtime's taking group and the kinds a role queue must leave to it.</summary>
+    public static ImmutableArray<string> Served { get; } =
+        [Start, Resume, Stop, Interrupt, Say, ChangeLimit, "session.move@1", Context, "runtime.drain@1", HandBack, Ask, HelperStart];
+
+    /// <summary>Broadcasts with a session decoder. A mismatch prevents runtime replay.</summary>
+    public static ImmutableArray<string> Facts { get; } = [
+        Requested, Opened, Closed, Became, Streamed, QuestionSent, Answered, Waiting, Moved, LimitChanged,
+        RunOpening, RunOpened, RunClosed, RunWaiting, Malformed, TurnStarted, TurnRan, Used, TurnEnded, AccountUsed, Limited,
+        ActIntent, ActOutcome, ActCutOff, Entered, Taken, Deferred, Filled, Compacted, Trimmed,
+    ];
+
+    /// <summary>Only the runtime can publish these notices. About addresses them outside every taking group.</summary>
+    internal static ImmutableArray<string> Direct { get; } = [Park, WorkReady, Reset];
+}

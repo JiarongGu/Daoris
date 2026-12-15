@@ -7,7 +7,7 @@ using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Driver.Claude.Tests.Recordings;
-using static Daoris.Runtime.RuntimeService;
+using static Daoris.Configuration.RuntimeProtocol;
 
 namespace Daoris.Driver.Claude.Tests;
 
