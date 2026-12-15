@@ -34,7 +34,7 @@ export function Home({ page, latest, asks, visit }: { page?: Row; latest?: Row; 
         {page && <Box as="section">
           <Heading>{ui("latest")}</Heading>
           {latest && <>
-            <Button variant="ghost" className="latest" onClick={() => visit(latest.id)}>
+            <Button variant="ghost" onClick={() => visit(latest.id)}>
               <Text tone="title">{latest.text || ui("views.session")}</Text><Icon name="chevron" />
             </Button>
             <Facts items={[[ui("folder"), latest.folder], [ui("role"), latest.evidence.request?.role],

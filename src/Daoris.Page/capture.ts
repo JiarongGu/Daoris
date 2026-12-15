@@ -112,13 +112,38 @@ async function checkHistory(restarting: boolean) {
   const area = document.querySelector<HTMLElement>(".transcript .scroll")!;
   const foot = () => Math.abs(area.scrollTop + area.clientHeight - area.scrollHeight) <= 2;
   if (restarting) {
-    document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    const issues = [];
+    const summaries = ["attempt", "run", "turn"].map(kind => area.querySelector<HTMLElement>(`[data-kind="${kind}"] summary`)!);
+    const head = document.querySelector<HTMLElement>(".session-head summary")!;
+    const style = (el: HTMLElement) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.fontSize, s.gap, s.padding, s.borderRadius].join();
+    };
+    if (style(head) !== style(summaries[0]!)) issues.push("Header and transcript use different disclosures.");
+    if (innerWidth >= 1024 && new Set(summaries.map(el => el.getBoundingClientRect().top)).size !== 1)
+      issues.push("Short attempt, run and turn should fit together.");
+    head.click();
+    const context = document.querySelector<HTMLElement>(".session-head details details summary");
+    if (!context || style(context) !== style(head)) issues.push("Context needs the same disclosure.");
+    if (issues.length) throw Error(issues.join(" "));
+    context!.click();
     await frame();
+    const brief = area.querySelector('[data-kind="brief"] p')!.textContent!;
+    if (!document.querySelector(".context")?.textContent?.includes(brief)) throw Error("Context did not load on disclosure.");
+    head.click();
+    await frame();
+    document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    const last = area.querySelector<HTMLElement>("article:last-child")!;
+    last.style.paddingBottom = area.clientHeight + "px";
+    await frame();
+    if (!foot()) throw Error("The reader did not follow the growing entry.");
     area.querySelector("button")!.click();
     for (const failure of ["refusal", "timeout"]) {
       await frame();
       const retry = document.querySelector<HTMLButtonElement>('[role="status"] button');
       if (!retry) throw Error("Missing retry after " + failure);
+      last.style.paddingBottom = last.offsetHeight + "px";
+      await frame();
       if (!foot()) {
         const jump = document.querySelector<HTMLButtonElement>(".jump");
         if (!jump) throw Error("Earlier stranded the reader after " + failure);
@@ -136,6 +161,8 @@ async function checkHistory(restarting: boolean) {
   area.scrollTop = 0;
   await frame();
   const first = area.querySelector<HTMLElement>("[data-row]")!;
+  const radius = (selector: string) => getComputedStyle(document.querySelector(selector)!).borderRadius;
+  if (radius(".jump") !== radius(".transcript .column > button")) throw Error("Transcript buttons have different radii.");
   const top = first.getBoundingClientRect().top;
   area.querySelector("button")!.click();
   await frame();

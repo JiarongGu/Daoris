@@ -27,8 +27,8 @@ const SessionItem = memo(function SessionItem({ row, place, visit }: Navigation 
 export function Sessions({ sessions, place, visit }: Navigation & { sessions: Row[] }) {
   return (
     <Box as="nav" className="sessions" label={ui("views.list")}>
-      <Button variant="ghost" className="home-link" aria-current={place === "home" ? "page" : undefined}
-        onClick={() => visit("home")}><Icon name="home" />{ui("views.home")}</Button>
+      <Button variant="ghost" aria-current={place === "home" ? "page" : undefined}
+        onClick={() => visit("home")}><Icon name="home" /><Text tone="strong">{ui("views.home")}</Text></Button>
       <Heading>{ui("views.list")}</Heading>
       {sections.map(section => {
         const group = sessions.filter(row => row.section === section);

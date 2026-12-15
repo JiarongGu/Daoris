@@ -1,10 +1,16 @@
 .text.soft, .paragraph.soft { color: var(--ink-soft); }
-.text.faint, .paragraph.faint, .time { color: var(--ink-faint); }
+.text.faint, .text.state, .text.meta, .time { color: var(--ink-faint); }
 .text.strong { font-weight: var(--weight-strong); }
-.text.title { font-weight: var(--weight-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.text.small { font-size: var(--text-caption); line-height: var(--leading-caption); }
+.text.title { font-weight: var(--weight-strong); color: var(--ink); }
+.text.title, .text.preview, .text.meta, .heading[title] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text.small, .text.state, .text.meta, .time { font-size: var(--text-caption); line-height: var(--leading-caption); }
+.text.wait { color: var(--you-ink); }
+.time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .paragraph { margin: 0; }
+.paragraph.read { font-size: var(--text-read); line-height: var(--leading-read); }
 .paragraph.lines { white-space: pre-wrap; overflow-wrap: anywhere; }
 .heading { margin: 0; font-weight: var(--weight-strong); }
 .heading.level-1 { font-size: var(--text-display); line-height: var(--leading-display); }
-.heading.level-2, .heading.level-3 { font-size: var(--text-heading); line-height: var(--leading-heading); text-wrap: balance; }
+.heading.level-2 { font-size: var(--text-heading); line-height: var(--leading-heading); text-wrap: balance; }
+.heading.level-3 { font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--ink-soft); }
+.heading .text.faint { margin-inline-start: var(--space-1); font-weight: var(--weight-regular); }

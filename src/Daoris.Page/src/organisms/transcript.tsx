@@ -22,8 +22,8 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
     <Wait row={row} />
     <Time brief iso={row.since} />
   </>;
-  const body = row.text && <Paragraph lines>{row.text}</Paragraph>;
   const thought = entry?.kind === "thought" || row.kind === "diagnostic";
+  const body = row.text && <Paragraph tone={thought ? "soft" : "read"} lines>{row.text}</Paragraph>;
   return (
     <Box as="article" data={row.id} className="entry" data-kind={entry?.kind ?? row.kind}>
       {row.kind === "stream" ? <Box className="writing">{headline}</Box> :

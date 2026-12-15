@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import type { Cast, Row } from "../gen/views.ts";
 import { ui, say } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
-import { Disclosure } from "../atoms/disclosure.tsx";
 import { Icon } from "../atoms/icon.tsx";
 import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
+import "./facts.css";
 
 export function cast(value?: Cast) {
   return [value?.provider, value?.model, value?.effort, value?.account].filter(Boolean).join(" · ") || ui("views.unreported");
@@ -16,8 +16,11 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
     <Box key={index}><Box as="dt">{label}</Box><Box as="dd">{value}</Box></Box>)}</Box>;
 }
 
-export function Fold({ summary, children }: { summary: ReactNode; children: ReactNode }) {
-  return <Disclosure summary={<><Icon name="chevron" />{summary}</>}>{children}</Disclosure>;
+export function Fold({ summary, children, onToggle }: { summary: ReactNode; children: ReactNode; onToggle?: (open: boolean) => void }) {
+  return <Box as="details" className="disclosure" onToggle={onToggle && (event => onToggle(event.currentTarget.hasAttribute("open")))}>
+    <Box as="summary"><Icon name="chevron" />{summary}</Box>
+    <Box className="disclosed">{children}</Box>
+  </Box>;
 }
 
 export function Wait({ row }: { row: Row }) {

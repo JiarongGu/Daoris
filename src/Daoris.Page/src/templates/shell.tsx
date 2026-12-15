@@ -8,6 +8,15 @@ import { Sessions } from "../organisms/sessions.tsx";
 import { TitleStrip } from "../organisms/title-strip.tsx";
 import "./shell.css";
 
+function Notice({ role, children, action, onClick }: {
+  role: "alert" | "status"; children: ReactNode; action: string; onClick: () => void;
+}) {
+  return <Box className="notice" role={role}>
+    <Text>{children}</Text>
+    <Button onClick={onClick}>{action}</Button>
+  </Box>;
+}
+
 export function Shell({ screen, store, children }: { screen: Screen; store: Store; children: ReactNode }) {
   const narrow = () => typeof matchMedia !== "undefined" && matchMedia("(max-width: 44rem)").matches;
   const [shown, setShown] = useState(() => !narrow());
@@ -26,14 +35,12 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       if (event.key === "Escape" && shown && narrow()) { setShown(false); main.current?.focus(); }
     }}>
       <TitleStrip shown={shown} toggle={() => setShown(!shown)} />
-      {restart && dismissed !== restart.revision && <Box className="notice" role="alert">
-        <Text>{ui("restart")} · {restart.text}</Text>
-        <Button onClick={() => dismiss(restart.revision)}>{ui("dismiss")}</Button>
-      </Box>}
-      {refusal && <Box className="notice" role="status">
-        <Text>{say(refusal.words)} {refusal.text}</Text>
-        <Button onClick={store.retry}>{ui("retry")}</Button>
-      </Box>}
+      {restart && dismissed !== restart.revision && <Notice role="alert" action={ui("dismiss")} onClick={() => dismiss(restart.revision)}>
+        {ui("restart")} · {restart.text}
+      </Notice>}
+      {refusal && <Notice role="status" action={ui("retry")} onClick={store.retry}>
+        {say(refusal.words)} {refusal.text}
+      </Notice>}
       <Box className="workspace">
         {shown && <Sessions sessions={sessions} place={place} visit={visit} />}
         <Box as="main" className="main" reference={main} tabIndex={-1}
