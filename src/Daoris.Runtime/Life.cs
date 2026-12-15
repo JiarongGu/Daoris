@@ -26,6 +26,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     public Handle? Agent { get; set; }
     public int Prepared { get; set; }
     public Task<Read?>? Reading { get; private set; }
+    public ITimer? PendingRenewal { get; set; }
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
     Input.Wake? paused;
     public Read? Work { get; private set; }
@@ -75,27 +76,35 @@ sealed class Life(CancellationToken stopping) : IDisposable
 
     Lookup? lookup;
 
-    sealed record FromAttempt(Handle From, object What, ITimer? Renewal = null);
+    sealed record FromAttempt(Handle From, object What);
 
-    public Input.Offer Offer(Read read, ITimer timer)
+    public Input.Offer Offer(Read read, ITimer timer, bool returning = false)
     {
+        if (returning)
+        {
+            PendingRenewal = timer;
+            return new(read.Message.Message.Body);
+        }
+        Reading = null;
+        PendingRenewal = null;
         Work = read;
         renewal = timer;
         withdrawn = read.Ended.Register(() => Post(new Input.Withdrawn(read.Receipt)));
         return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
     }
 
-    public void Inherit(Life previous, Session session, Read? pending, ITimer? timer)
+    public void Inherit(Life previous, Session session, Read? pending)
     {
         (Agent, Given, Prepared) = (previous.Agent, previous.Given, previous.Prepared);
         if (previous.Work is { Started: true } work)
         {
             if (session.TakenQuestion is not null) Offer(work, previous.renewal!);
-            else (pending, timer) = (work, previous.renewal);
+            else (pending, PendingRenewal) = (work, previous.renewal);
         }
         if (pending is not { Started: true }) return;
+        PendingRenewal ??= previous.PendingRenewal;
         Reading = Task.FromResult<Read?>(pending);
-        Seed(new FromAttempt(Agent!, pending, timer));
+        Seed(new FromAttempt(Agent!, pending));
     }
 
     public void StartWork() => Work = Work! with { Started = true };
@@ -130,10 +139,17 @@ sealed class Life(CancellationToken stopping) : IDisposable
         catch (Exception e) { inbox.Writer.TryWrite(new FromAttempt(agent, new Input.Failed(e.Message))); }
     }
 
+    public void FinishRead()
+    {
+        PendingRenewal?.Dispose();
+        PendingRenewal = null;
+        Reading = null;
+    }
+
     public void Release()
     {
         EndWork();
-        Reading = null;
+        FinishRead();
         paused = null;
         (Agent, Given, Summary, Provider, Budget) = (null, null, null, default, null);
     }
@@ -199,8 +215,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
             {
                 if (attempt.From != Agent) continue;
                 next = attempt.What;
-                attempt.Renewal?.Dispose();
-                if (next is Read) Reading = null;
+                if (next is Read { Request: false }) Reading = null;
             }
             return next;
         }
@@ -225,6 +240,7 @@ sealed class Life(CancellationToken stopping) : IDisposable
     {
         withdrawn.Dispose();
         if (Work is not { Started: true }) renewal?.Dispose();
+        if (Reading is { IsCompletedSuccessfully: true, Result.Started: false }) PendingRenewal?.Dispose();
         ended.Dispose();
     }
 
