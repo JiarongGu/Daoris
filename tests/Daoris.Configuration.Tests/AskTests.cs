@@ -213,6 +213,57 @@ public sealed class AskTests
     }
 
     [Fact]
+    public async Task Withdrawal_before_configuration_carries_always_releases_the_gate_take_without_a_grant()
+    {
+        await using var rig = await Running(window: false);
+        await WindowAsks.OpenAsync(rig.Window, FakeClock.Lease, rig.Clock);
+        await using var agent = await Session(rig);
+        var sent = await agent.SendAsync(Act);
+        var card = (await rig.Window.ReadAsync().WaitAsync(Patience.Token))!;
+        var gate = card.Message.Message.Re!.Value;
+        var released = rig.Store.Hold(c => c.Untaken.Any(t => t.Seq == gate));
+
+        // Commit in order before the cancellation callback can withdraw the window request.
+        using var unit = agent.BeginUnit();
+        unit.Send(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" });
+        unit.Acknowledge(card.Receipt, new Message(ConfigurationService.Answer, Services.Window)
+        {
+            Attrs = Attrs.None.With("answer", "always").With("scope", "machine"),
+        }, rig.Window);
+        try
+        {
+            Assert.All(await unit.CommitAsync().WaitAsync(Patience.Token), result => Assert.Equal(Verdict.Admitted, result.Verdict));
+            await released;
+        }
+        finally { rig.Store.Go(); }
+        await rig.Served(Explain, "role=builder");
+        Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Seq == gate);
+        Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / Scope.Machine.File(grants: true)));
+        Assert.DoesNotContain((await released).Messages, m => m.Message.Re == gate);
+        Assert.Equal(Verdict.Held, (await agent.SendAsync(Act)).Verdict);
+    }
+
+    [Fact]
+    public async Task Always_committed_before_withdrawal_keeps_the_grant()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        var sent = await agent.SendAsync(Act);
+        var card = await rig.Asked();
+        var answered = rig.Store.Hold(c => c.Closed.ContainsKey(card.Message.Message.Re!.Value));
+        Task<Sent> withdrawal;
+        try
+        {
+            await rig.Answer(card, "always", "machine");
+            await answered;
+            withdrawal = agent.SendAsync(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" });
+        }
+        finally { rig.Store.Go(); }
+        Assert.Equal(Verdict.Denied, (await withdrawal.WaitAsync(Patience.Token)).Verdict);
+        Assert.Equal(Verdict.Admitted, (await agent.SendAsync(Act)).Verdict);
+    }
+
+    [Fact]
     public async Task An_act_withdrawn_while_the_window_holds_its_ask_withdraws_the_windows_ask()
     {
         await using var rig = await Running();

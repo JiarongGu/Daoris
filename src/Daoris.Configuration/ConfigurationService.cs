@@ -261,6 +261,12 @@ public sealed class ConfigurationService
     /// ends it as it ends any ask no one answered (the held act's maker told `kernel.timed_out`).</summary>
     async Task CarryAsync(Read ask, Answer answer, Asking asked)
     {
+        // The gate ask can end while the window's reply waits for this loop. Only its take remains.
+        if (ask.Ended.IsCancellationRequested)
+        {
+            await handle.Acknowledge(ask.Receipt).ConfigureAwait(false);
+            return;
+        }
         var (grant, answering, text, now) = Plans.Answered(asked, settings.Files, answer);
         if (grant is not null)
         {
