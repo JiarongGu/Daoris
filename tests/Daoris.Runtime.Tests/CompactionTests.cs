@@ -33,52 +33,30 @@ public sealed class CompactionTests
 
     static async Task<JsonNode> View(Rig rig, string id) => Rig.Body((await rig.Call(Context, id)).Reply!);
 
-    [Theory]
-    [InlineData(Rig.Provider, "day", "/day", null)]
-    [InlineData("second", "night", null, "/night")]
-    [InlineData("second", "off", null, null, true)]
-    [InlineData(null, "spare", null, null)]
-    public async Task A_summary_uses_its_providers_home_and_records_the_account_or_refuses_a_different_pin(
-        string? provider, string account, string? work, string? other, bool spent = false)
+    [Fact]
+    public async Task A_summary_launch_keeps_its_own_home_even_if_work_spent_that_account()
     {
         var driver = Held();
         var second = new Scripted("second", new TaskCompletionSource().Task);
-        var cast = provider is null ? "" : $", \"cast\": {{ \"provider\": \"{provider}\" }}";
         var settings = $$"""
-            { "version": 1, "accounts": {{Rig.Accounts}}, "defaults": { "compaction": { "threshold": 60, "retain": 1 {{cast}} } } }
+            { "version": 1, "accounts": {{Rig.Accounts}}, "defaults": {
+              "onLimit": ["stop"], "compaction": { "threshold": 60, "retain": 1, "cast": { "provider": "second" } } } }
             """;
-        var policy = provider is null ? Budget with { CompactionCast = new(Rig.Provider, Account: account) } : Budget;
-        if (spent)
-        {
-            var configured = JsonNode.Parse(settings)!;
-            configured["accounts"]!["second"]![0]!["enabled"] = true;
-            configured["defaults"]!["onLimit"] = new JsonArray("stop");
-            settings = configured.ToJsonString();
-        }
-        await using var rig = await Rig.Open(settings, policy, driver, second);
-        if (spent)
-        {
-            var (otherId, _) = await rig.Start("other", new("second"));
-            await rig.Ran(otherId, 1);
-            second.Current.Report(new Report.TurnEnded("limited"));
-            await rig.Until(Rig.Became(otherId, SessionState.Stopped));
-        }
+        await using var rig = await Rig.Open(settings, Budget, driver, second);
+        var (other, _) = await rig.Start("other", new("second"));
+        await rig.Ran(other, 1);
+        second.Current.Report(new Report.TurnEnded("limited"));
+        await rig.Until(Rig.Became(other, SessionState.Stopped));
+
         var id = await Begin(rig);
         driver.Current.Report(new Report.Text("old", 240));
         await Queue(rig, id, driver, "second");
         var read = await Queue(rig, id, driver, new string('y', 300));
-        if (provider is null)
-        {
-            Assert.DoesNotContain(driver.Turns, t => t.Input.Kind == Entry.Summarise);
-            Assert.Contains("account", Rig.Body(read.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
-            return;
-        }
-
-        var summary = provider == Rig.Provider ? driver : second;
-        Assert.Equal(Entry.Summarise, summary.Turns.Last().Input.Kind);
-        var start = summary.Starts.Last();
-        Assert.Equal((account, work, other), (start.Cast.Account, start.Env.GetValueOrDefault("WORK_HOME"), start.Env.GetValueOrDefault("OTHER_HOME")));
-        Assert.Equal(account, Rig.Body(read.Last(Rig.Written(RunOpened, id)))["cast"]!["account"]?.GetValue<string>());
+        Assert.Equal(Entry.Summarise, second.Turns.Last().Input.Kind);
+        var start = second.Starts.Last();
+        Assert.Equal(("night", "/night"), (start.Cast.Account, start.Env["OTHER_HOME"]));
+        Assert.False(start.Env.ContainsKey("WORK_HOME"));
+        Assert.Equal("night", Rig.Body(read.Last(Rig.Written(RunOpened, id)))["cast"]!["account"]!.GetValue<string>());
     }
 
     [Fact]

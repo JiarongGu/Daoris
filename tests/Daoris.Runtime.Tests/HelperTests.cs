@@ -60,43 +60,37 @@ public sealed class HelperTests
         return settings.ToJsonString();
     }
 
-    [Theory]
-    [InlineData(Rig.Provider, "spare", "/spare", null)]
-    [InlineData(Rig.Provider, "spare", "/spare", null, "spare")]
-    [InlineData("second", "night", null, "/night")]
-    [InlineData("third", null, null, null)]
-    public async Task A_helper_launch_and_its_opening_use_the_account_and_home_of_its_provider(
-        string provider, string? account, string? work, string? other, string? pin = null)
+    [Fact]
+    public async Task A_helper_launch_records_its_own_pin_and_home()
     {
-        await using var rig = await Rig.Open(Pinned(), null, parent, child, leaf);
+        var settings = JsonNode.Parse(Pinned())!;
+        settings["accounts"]!["second"]![0]!["enabled"] = true;
+        await using var rig = await Rig.Open(settings.ToJsonString(), null, parent, child);
         var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent, provider, pin);
+        var helper = await Spawn(rig, id, parent, account: "night");
         await rig.Ran(helper, 1);
 
-        var start = Assert.Single(parent.Starts.Concat(child.Starts).Concat(leaf.Starts), s => s.Session == helper);
-        Assert.Equal((provider, account, "high"), (start.Cast.Provider, start.Cast.Account, start.Cast.Effort));
-        Assert.Equal((work, other, "build"), (start.Env.GetValueOrDefault("WORK_HOME"), start.Env.GetValueOrDefault("OTHER_HOME"), start.Env["MODE"]));
+        var start = Assert.Single(child.Starts);
+        Assert.Equal(("second", "night", "high"), (start.Cast.Provider, start.Cast.Account, start.Cast.Effort));
+        Assert.Equal(("/night", "build"), (start.Env["OTHER_HOME"], start.Env["MODE"]));
+        Assert.False(start.Env.ContainsKey("WORK_HOME"));
         var consumer = Assert.Single(rig.Store.Load().Consumers, c => c.Attrs["session"] == Value.Of(helper));
-        Assert.Equal(Value.Of(provider), consumer.Attrs["provider"]);
-        Assert.Equal(account is null ? null : Value.Of(account), consumer.Attrs["account"]);
-        Assert.Equal(account, Rig.Body(rig.Record().Single(Rig.Written(RunOpened, helper)))["cast"]!["account"]?.GetValue<string>());
+        Assert.Equal((Value.Of("second"), Value.Of("night")), (consumer.Attrs["provider"], consumer.Attrs["account"]));
+        Assert.Equal("night", Rig.Body(rig.Record().Single(Rig.Written(RunOpened, helper)))["cast"]!["account"]!.GetValue<string>());
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("day")]
-    public async Task A_helper_respects_its_pin_or_moves_without_changing_its_parents_account(string? pin)
+    [Fact]
+    public async Task A_helper_moves_without_changing_its_parents_account()
     {
         var settings = JsonNode.Parse(Settings)!;
         settings["accounts"] = JsonNode.Parse(Rig.Accounts);
         await using var rig = await Rig.Open(settings.ToJsonString(), drivers: parent);
         var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent, Rig.Provider, pin);
+        var helper = await Spawn(rig, id, parent, Rig.Provider);
         await rig.Ran(helper, 1);
         parent.Current.Report(new Report.TurnEnded("limited"));
         var decision = (await rig.Until(m => m.Message.Subject == helper && m.Message.Kind is Moved or Waiting or Closed))[^1];
-        Assert.Equal(pin is null ? Moved : Waiting, decision.Message.Kind);
-        if (pin is not null) return;
+        Assert.Equal(Moved, decision.Message.Kind);
         await rig.Ran(helper, 2);
         var consumers = rig.Store.Load().Consumers;
         var owner = consumers.Single(c => c.Attrs["session"] == Value.Of(id));
@@ -131,30 +125,15 @@ public sealed class HelperTests
     }
 
     [Fact]
-    public async Task A_helper_can_pin_a_later_account_on_another_provider()
-    {
-        var settings = JsonNode.Parse(Pinned())!;
-        settings["accounts"]!["second"]![0]!["enabled"] = true;
-        await using var rig = await Rig.Open(settings.ToJsonString(), null, parent, child);
-        var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent, account: "night");
-        await rig.Ran(helper, 1);
-        var start = Assert.Single(child.Starts);
-        Assert.Equal(("night", "/night"), (start.Cast.Account, start.Env["OTHER_HOME"]));
-    }
-
-    [Theory]
-    [InlineData("second", null, "no account ready")]
-    [InlineData(Rig.Provider, "day", "another account")]
-    public async Task A_helper_with_a_refused_account_closes_before_launch(string provider, string? pin, string reason)
+    public async Task A_helper_with_a_refused_account_closes_before_launch()
     {
         await using var rig = await Rig.Open(Pinned(disableSecond: true), null, parent, child);
         var (id, _) = await rig.Start("build");
-        var helper = await Spawn(rig, id, parent, provider, pin);
+        var helper = await Spawn(rig, id, parent);
         var result = (await rig.Until(m => Rig.Written(Closed, helper)(m) || Rig.Written(RunOpened, helper)(m)))[^1];
         Assert.Equal(Closed, result.Message.Kind);
         var failure = Rig.Body(result)["failed"]!.GetValue<string>();
-        Assert.Contains(reason, failure);
+        Assert.Contains("no account ready", failure);
         Assert.DoesNotContain("summary", failure);
         Assert.DoesNotContain(parent.Starts.Concat(child.Starts), s => s.Session == helper);
     }

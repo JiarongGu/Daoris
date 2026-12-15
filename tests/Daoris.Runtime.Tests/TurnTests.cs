@@ -11,34 +11,28 @@ public sealed class TurnTests
 {
     const string Restricted = "a restricted session on a driver that cannot restrict";
 
-    [Theory]
-    [InlineData(false, null, null)]
-    [InlineData(true, null, "first")]
-    [InlineData(true, "mine", "mine")]
-    public async Task A_start_override_gives_the_consumer_and_driver_the_same_provider_and_selected_account(bool accounts, string? pin, string? selected)
+    [Fact]
+    public async Task A_start_override_gives_the_consumer_and_driver_the_same_provider_and_selected_account()
     {
         var settings = JsonNode.Parse(Rig.Machine())!;
-        if (accounts) settings["accounts"] = JsonNode.Parse("""
-            { "other": [{"name":"first","env":{"HOME":"/first"}},{"name":"mine","env":{"HOME":"/mine"}}] }
-            """);
-        var driver = new Scripted("other", handsBack: false);
+        settings["defaults"]!["cast"]!["provider"] = "other";
+        settings["accounts"] = JsonNode.Parse(Rig.Accounts);
+        var driver = new Scripted(Rig.Provider, handsBack: false);
         await using var rig = await Rig.Open(settings.ToJsonString(), drivers: driver);
-        var start = rig.Starting("build", new Cast("other", "asked"));
-        var attrs = start.Attrs.With("effort", "low");
-        var answer = await rig.Window.CallAsync(start with { Attrs = pin is null ? attrs : attrs.With("account", pin) }).WaitAsync(Patience.Token);
+        var start = rig.Starting("build", new Cast(Rig.Provider, "asked"));
+        var attrs = start.Attrs.With("effort", "low").With("account", "spare");
+        var answer = await rig.Window.CallAsync(start with { Attrs = attrs }).WaitAsync(Patience.Token);
         var id = answer.Reply!.Message.Subject;
         await rig.Ran(id, 1);
 
         var consumer = Assert.Single(rig.Store.Load().Consumers, c => c.Attrs["session"] == Value.Of(id));
+        Assert.Equal((Value.Of(Rig.Provider), Value.Of("spare")), (consumer.Attrs["provider"], consumer.Attrs["account"]));
         var run = Assert.Single(driver.Starts);
-        Assert.Equal(Value.Of("other"), consumer.Attrs["provider"]);
-        Assert.Equal(selected is null ? null : Value.Of(selected), consumer.Attrs["account"]);
-        Assert.Equal(("other", "asked", "low"), (run.Cast.Provider, run.Cast.Model, run.Cast.Effort));
-        Assert.Equal(selected is null ? null : "/" + selected, run.Env.GetValueOrDefault("HOME"));
+        Assert.Equal(new Cast(Rig.Provider, "asked", "low", "spare"), run.Cast);
+        Assert.Equal("/spare", run.Env["WORK_HOME"]);
         var record = rig.Record();
-        var asked = Rig.Body(record.Single(Rig.Written(Requested, id)))["asked"]!;
-        Assert.Equal(pin, asked["account"]?.GetValue<string>());
-        Assert.Equal(selected, Rig.Body(record.Single(Rig.Written(RunOpened, id)))["cast"]!["account"]?.GetValue<string>());
+        Assert.Equal("spare", Rig.Body(record.Single(Rig.Written(Requested, id)))["asked"]!["account"]!.GetValue<string>());
+        Assert.Equal("spare", Rig.Body(record.Single(Rig.Written(RunOpened, id)))["cast"]!["account"]!.GetValue<string>());
         Assert.Equal(Value.List(), record.Single(m => m.Message.Kind == ConfigurationService.Prepare).Message.Attrs["except"]);
     }
 

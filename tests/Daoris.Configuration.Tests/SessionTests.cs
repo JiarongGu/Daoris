@@ -40,6 +40,41 @@ public sealed class SessionTests
     }
 
     [Theory]
+    [InlineData("p", null, false, "day", false)]
+    [InlineData("p", null, true, "day", true)]
+    [InlineData("p", "day", false, "day", true)]
+    [InlineData("p", "other", false, null, false, "another account")]
+    [InlineData("q", null, true, "first", false)]
+    [InlineData("q", "night", false, "night", true)]
+    [InlineData("q", "off", false, null, false, "no account ready")]
+    [InlineData("bare", null, true, null, false)]
+    public async Task ForRun_keeps_the_attempt_home_only_on_its_provider(string provider, string? pin, bool pinned,
+        string? account, bool selectedPin, string? refusal = null)
+    {
+        var settings = SettingsFile.Read("""
+            { "version": 1, "defaults": { "env": { "MODE": "build" } }, "accounts": {
+              "p": [{ "name":"day", "env":{"HOME":"day"} }],
+              "q": [{ "name":"first", "env":{"HOME":"first"} }, { "name":"night", "env":{"HOME":"night"} }] } }
+            """, Scope.Machine);
+        Given Resolve(Cast cast) => Given.Of(null, Profile.Resolve([settings], new(), "builder", cast), "revision");
+        var attempt = Resolve(new("p", Account: pinned ? "day" : null));
+        var request = new Cast(provider, "model", "high", pin);
+        var run = await attempt.ForRunAsync(request, cast =>
+        {
+            Assert.NotEqual(attempt.Cast.Provider, cast.Provider);
+            var reply = new Message(Explained, "s") { Body = Resolve(cast).ToBody() };
+            return Task.FromResult(new Answer(1, new Stored(2, null, default, reply), null, null, null));
+        });
+        if (refusal is not null) Assert.Contains(refusal, run.Refusal);
+        else
+        {
+            Assert.Null(run.Refusal);
+            Assert.Equal((request with { Account = account }, selectedPin), (run.Cast, run.Pinned));
+            Assert.Equal(("build", account), (run.Env["MODE"], run.Env.GetValueOrDefault("HOME")));
+        }
+    }
+
+    [Theory]
     [InlineData(null, "", "z")]
     [InlineData(null, "z", "a")]
     [InlineData(null, "z a", null)]
