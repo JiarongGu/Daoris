@@ -190,9 +190,11 @@ while idle, the next turn. Each settings report replaces the pair. A null effort
 any earlier effort on that turn. A reroute requires a turn id. A missing id gives
 `Malformed` and leaves the turn unchanged. A reroute sets the model for the active
 turn or, while idle, the next turn. Between sending `turn/start` and its reply, bind
-the reroute's id to the pending turn and hold the model until acceptance.
-A rejected start drops it. Publish `Ran` only after confirmation. Clear the turn's
-model and effort at its end so a later silent turn reads unreported. Keep the
+the reroute's id to the pending turn and hold the model until acceptance. Apply
+observations in arrival order. Newer settings discard the held model and supply
+both fields while the turn id stays bound. A later reroute changes only the model.
+A rejected start drops the pending reroute. Publish `Ran` only after confirmation.
+Clear the turn's model and effort at its end so a later silent turn reads unreported. Keep the
 last observed model in the run for fill accounting alone.
 A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec
 refuses an item before the reply, even after `turn/started`. In all eight

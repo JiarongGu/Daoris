@@ -92,6 +92,23 @@ public sealed class StreamTests : Rows
     }
 
     [Theory]
+    [InlineData(false, "newer")]
+    [InlineData(true, "latest")]
+    public void Settings_and_reroutes_before_the_start_reply_apply_in_arrival_order(bool reroutedAgain, string expected)
+    {
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Brief, "go"), "client");
+        var first = Codec.Read(sent.State, Reroute());
+        var settings = Codec.Read(first.State, Tier("newer", "low"));
+        var foreign = Reply(sent with { State = settings.State }, new { turn = WireTurn("inProgress", id: "other") });
+        Assert.IsType<RunEnded>(foreign.Reports.Last());
+        var pending = reroutedAgain ? Codec.Read(settings.State, Reroute(model: "latest")) : settings;
+        var accepted = Reply(sent with { State = pending.State }, new { turn = WireTurn("inProgress") });
+        Assert.Empty(first.Reports.Concat(settings.Reports).Concat(pending.Reports).Concat(accepted.Reports));
+        var echo = Item(accepted.State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
+        Assert.Equal(new Ran(7, "codex", null, expected, "low"), Assert.Single(echo.Reports));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void A_reroute_before_the_user_echo_reopens_with_the_replacement_models_limit(bool beforeReply)

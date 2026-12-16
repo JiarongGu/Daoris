@@ -71,6 +71,7 @@ public sealed partial class Codec
                 var settings = p.GetProperty("threadSettings");
                 Policy(settings, "sandboxPolicy");
                 Observe(settings.Name("model"), settings.Optional("effort"));
+                if (state.Turn is { Reroute: not null }) Current = Current with { Reroute = null };
                 break;
             case "turn/started" or "turn/completed":
                 p.Name("threadId");
