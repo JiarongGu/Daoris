@@ -45,9 +45,9 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 727,
-        "tests": 2656,
-        "ratio": 3.66
+        "production": 730,
+        "tests": 2687,
+        "ratio": 3.69
       }
     },
     {
@@ -62,9 +62,9 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1868,
-        "tests": 1167,
-        "ratio": 0.63
+        "production": 1872,
+        "tests": 1198,
+        "ratio": 0.64
       }
     },
     {
@@ -96,8 +96,8 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 743,
-        "tests": 1287,
+        "production": 746,
+        "tests": 1296,
         "ratio": 1.74
       }
     },
@@ -151,8 +151,8 @@
       ],
       "ceiling": {
         "production": 1965,
-        "tests": 2158,
-        "ratio": 1.10
+        "tests": 2138,
+        "ratio": 1.09
       }
     },
     {
@@ -173,7 +173,7 @@
       ],
       "ceiling": {
         "production": 4869,
-        "tests": 7718,
+        "tests": 7723,
         "ratio": 1.59
       }
     },
@@ -245,8 +245,8 @@
         "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 1695,
-        "tests": 1048,
+        "production": 1704,
+        "tests": 1053,
         "ratio": 0.62
       }
     },
@@ -264,8 +264,8 @@
       ],
       "ceiling": {
         "production": 5415,
-        "tests": 5586,
-        "ratio": 1.04
+        "tests": 5641,
+        "ratio": 1.05
       }
     },
     {
@@ -334,9 +334,9 @@
         "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2379,
-        "tests": 2842,
-        "ratio": 1.2
+        "production": 2383,
+        "tests": 2862,
+        "ratio": 1.21
       }
     },
     {
@@ -353,8 +353,8 @@
       ],
       "ceiling": {
         "production": 835,
-        "tests": 783,
-        "ratio": 0.94
+        "tests": 786,
+        "ratio": 0.95
       }
     },
     {
@@ -376,9 +376,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 653,
+        "production": 657,
         "tests": 854,
-        "ratio": 1.31
+        "ratio": 1.30
       }
     },
     {
@@ -402,8 +402,8 @@
       ],
       "ceiling": {
         "production": 287,
-        "tests": 472,
-        "ratio": 1.65
+        "tests": 492,
+        "ratio": 1.72
       }
     },
     {
@@ -468,8 +468,8 @@
       ],
       "ceiling": {
         "production": 591,
-        "tests": 374,
-        "ratio": 0.64
+        "tests": 386,
+        "ratio": 0.66
       }
     },
     {
