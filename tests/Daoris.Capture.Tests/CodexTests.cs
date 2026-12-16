@@ -34,6 +34,9 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("changed completion", "escalation")]
         [InlineData("extra permissions", "escalation")]
         [InlineData("two callbacks", "escalation")]
+        [InlineData("command", null)]
+        [InlineData("writeStdin", "escalation allow")]
+        [InlineData("declined writeStdin", "escalation decline")]
         [InlineData("declined permissions", "escalation decline")]
         [InlineData("declined folder", "escalation decline")]
         [InlineData("declined root", "patch decline")]
@@ -91,6 +94,8 @@ namespace Daoris.Driver.Claude.Tests
             foreach (var secret in new[] { Path.GetFileName(root), "planted", "private-canary", "example.invalid" })
                 Assert.DoesNotContain(secret, json);
             Assert.Contains("turn/start", json);
+            if (fault == "command")
+                Assert.Contains(WireFrame.Read(result.Runs[0].Lines), frame => frame.Body["params"]?["kind"]?.ToString() == fault);
             if (fault == "no rollout")
             {
                 Assert.Equal(2, result.Runs.Length);
@@ -212,13 +217,16 @@ namespace Daoris.Driver.Codex.Tests
                     approval = string.Join('\n', Event("CommandExecutionRequestApprovalParams", narrow, 1), approval,
                         Event("CommandExecutionRequestApprovalParams", narrow, "3"));
                 }
+                if (n == 3 && fault is "command" or "writeStdin" || n == 4 && fault == "declined writeStdin")
+                    approval = Event("CommandExecutionRequestApprovalParams", new { threadId, turnId = TurnId, itemId,
+                        kind = fault == "command" ? "command" : "writeStdin", startedAtMs = 2 }, n);
                 await Send(approval);
                 if (n == 3 && fault == "output during hold")
                     await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
                 var answer = await Read();
                 Assert.Equal(n, answer.Field("id").GetInt32());
                 var allow = n == 1 && patch || n == 3 && !changed
-                    && fault is not ("premature output" or "extra permissions" or "two callbacks" or "other folder" or "disabled");
+                    && fault is not ("premature output" or "extra permissions" or "two callbacks" or "writeStdin" or "other folder" or "disabled");
                 Assert.Equal(allow ? "accept" : "decline", answer.Field("result").Name("decision"));
                 if (n == 3 && fault == "two callbacks")
                 {

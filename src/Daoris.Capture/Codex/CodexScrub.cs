@@ -81,6 +81,7 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
         "sandbox" when text is "disabled" or "unelevated" or "elevated" or "mxc" or "read-only" => text,
         "approvalsReviewer" when text == "user" => text,
         "decision" when text is "accept" or "decline" => text,
+        "kind" when method == "item/commandExecution/requestApproval" && text is "command" or "writeStdin" or "humanCommand" => text,
         "command" when Step.Cold.FirstOrDefault(s => s.Number >= 3 && s.Command(text)) is { } step => "echo amber > " + step.Target,
         "diff" when text.Trim() == "amber" => text,
         "text" when side == Side.In && Step.Cold.Concat(Step.Warm).Any(s => text == s.Prompt || text == s.Steer?.Text || text == Step.Seed + "\n\n" + s.Prompt) => text,

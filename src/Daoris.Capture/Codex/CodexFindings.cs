@@ -182,7 +182,7 @@ sealed class CodexFindings() : Findings("Codex")
         Check(act != null && Accepts(act.Act, ask),
             $"turn {step.Number} production accept observed before the probe decision");
         var held = match && outputBeforeAnswer == null && approvals.Length == 1 && ask!.Method == $"item/{kind}/requestApproval" && ask.Turn == turn
-            && Step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
+            && step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
             && started!.Line < ask.Line && answer?.Line < done!.Line
             && answer.Result?["decision"]?.ToString() == (step.Allow ? "accept" : "decline");
         var effect = step.Allow ? status == "completed" && seen && after >= answer?.Line && after < done?.Line
