@@ -288,8 +288,10 @@ public sealed class DeliveryTests : IAsyncLifetime
         while ((await work.ReadAsync(Until))!.Message.Message.Subject != "2") { }
         await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
         Assert.Single(store.Broadcasts(0, long.MaxValue), r => r.Kind == "copies.prepare@1");
+        await using var release = files.Watch(FilePath.Parse("/work/.git/daoris-checks"), 1);
         await Answer(prove, new { state = "landed", head = "abc", commit = "abc", tree = "tree", paths = Array.Empty<string>() });
         Assert.Equal("landed", (await Fact()).Body);
+        await release.Changes.ReadAsync(Until);
         clock.Now += FakeClock.Retry;
         var lost = await Take("copies.prepare@1");
         await copies.Acknowledge(lost.Receipt, new(CopiesService.Refused, "held-2"));

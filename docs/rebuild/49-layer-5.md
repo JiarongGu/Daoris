@@ -133,8 +133,11 @@ The Work reply confirms the request. The runtime owns the [offer and queue](41-r
 and the driver owns [live steering](45-codex-driver.md#steering). Keep
 [`ask` and `hand_back`](41-runtime.md#inputs-between-turns) unchanged. Agents
 have no `say` door. A stop during checks withdraws the submission and publishes
-`task.cancelled@1` for that claim in one commit. Work keeps the task ready for another
-claim. A late verdict for the stopped attempt cannot start a fix or return the task's copy.
+`task.cancelled@1` for that claim in one commit. If acceptance raced withdrawal, Work
+collects the recorded answer. Once accepted, the task stays in `checking` until Delivery
+records `delivery.finished@1`, including across restart. No new writer or abandonment
+can take the copy meanwhile. A proven landing returns it. Otherwise a stop leaves it
+ready for another claim without starting a fix.
 
 ### Admission and accounts
 
@@ -166,7 +169,8 @@ The eight requests take JSON bodies and answer `copies.done@1` with the result o
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
 | `copies.inspect@1` | Held proof id as subject and destination `head` in the body | Cleanliness, patch from the merge base and stable patch id, or the reason the proof could not be verified. Only the holder can inspect it. |
 | `copies.prepare@1` | Delivery names Work's held copy as subject and supplies `commit`, `head` and merge `rules` | Prepared commit and tree, a moved line, a referral to the person or the result of comparing the change |
-| `copies.landed@1` | Delivery names the same copy, prepared `commit` and original destination `head` | Content proof against the current line with its head, diagnostic and conflict paths |
+| `copies.landed@1` | Delivery names the same copy, prepared `commit` and original destination `head` | Ancestry or content proof against the current line with its head, diagnostic and conflict paths |
+| `copies.settled@1` | Delivery names a copy after withdrawing preparation | The single Copies reader has finished the preceding work, including Git shutdown |
 | `copies.return@1` | Occupant id from either lease | Release with cleanup pending. A repeated return reports the last save ref, ignored paths at risk and any pending reason, and retries unfinished cleanup |
 | `copies.usage@1` | `{}` | Bytes held and the budget in bytes |
 
@@ -384,16 +388,28 @@ and the two [merge rules](../../src/Daoris.Copies/Land/Rules.cs). Omit `land` or
   Use `*` and `?` within a segment and `**` across segments.
 - A record file names the id column of one Markdown pipe table. Here multiple units
   share a layer so use the unit name. Compare each row against the common ancestor.
-  Preserve line order, append new ids and honor deletions. Incompatible edits to the same
-  id, ambiguous ids or conflicting surrounding prose leave the file unresolved.
+  Preserve line order, append new ids and honor deletions. Count empty cells and respect
+  escaped pipes. Require the separator and every row to have the header's width in all
+  three inputs. Incompatible edits to the same id, missing or duplicate ids, ambiguous
+  rows or conflicting surrounding prose leave the file unresolved.
 - Other paths use Git's three-way merge. Any remaining conflict goes back to the builder
   with its path. Neither rule runs on checkout or return.
 
-One [Delivery worker](../../src/Daoris.Delivery/Land.cs) holds the main checkout and
-line pair from preparation through proof. Other destinations can proceed. A change to
-`daoris.json` or `daoris.lock`, including a deletion or rename, goes to the person before
-applying any merge rule. Home shows `person` with the paths. The checkout stays held
-and no command runs. If the line moves after checks, read the requirements at its
+One [Delivery worker](../../src/Daoris.Delivery/Land.cs) holds the destination from
+preparation through the committed outcome. As in Orca's instance locks, all writers
+contend on one file. Here the destination owns it, since different homes can use the
+same repository. Main uses `.git/daoris-checks/land.lock`. Other lines use a hash of the
+line name in that directory and can proceed independently. Hal creates the file
+exclusively and removes it when the hold closes. Only the admitted command receives
+`DAORIS_LAND_LOCK` to match its branch and token to that live hold.
+
+Compare Git's merged tree with the destination, listing both sides of renames. Include
+conflict paths. Any change to `daoris.json` or `daoris.lock` goes to the person before
+applying generated or record overrides, even if the line alone renamed the file.
+Home shows `person` with the paths. The checkout stays held and no command runs.
+Apply the overrides to the resulting paths and compare the final tree again.
+If it equals the line there is nothing to land. Keep the copy and branch.
+If the line moves after checks, read the requirements at its
 new head, merge the candidate with that head and run every `run` requirement again on
 the merged tree. A reading carries over a clean replay when its patch id and requirement
 are unchanged. A changed patch or conflict resolution needs fresh readings.
@@ -402,31 +418,39 @@ Land only when every required reading has passed and every `run` has passed on t
 tree about to land. Run only the declared land command. Give it the expected candidate, tree id and
 destination head. Refuse any drift and prove the new result before trying again.
 
-Copies prepares a merge with a private index for overrides. Where needed it advances
-the clean task branch to a commit with both parents. Delivery pins the result and checks
+Copies prepares a merge with a private index for overrides. Where needed one
+`git update-ref --stdin` transaction verifies the destination and advances the clean
+task branch from its expected tip to a commit with both parents. Delivery pins the result and checks
 it in detached copies. Admit the command as a program with a 30 minute span and recheck
 both tips and the tree at launch. Run the declared argv in the main checkout and append
 `<branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line <line>`.
-The [repository tool](00-loop-kit.md#toolslandts-branch) must refuse drift.
+The declared command must move the named line with
+`git update-ref refs/heads/<line> <commit> <head>` or an explicit push lease for that
+head. The [repository tool](00-loop-kit.md#toolslandts-branch) uses the local operation.
 
 `delivery.landing@1` records each attempt on its task and claim. Show its progress,
 destination, checked tree and proof in Home. Commit the running fact before launch.
 On replay settle the old group and ask for proof without launching again. Stop cancels
-queued work, admission, the command and outstanding calls. A stopped task keeps its copy.
+queued work, admission, the command and outstanding calls. Wait for the command group
+to end and any withdrawn preparation to settle before recording the stop and releasing
+the destination. A stopped task keeps its copy.
 
 After the declared command runs, even on a nonzero exit, [Copies](../../src/Daoris.Copies/Land/Land.cs) proves the result
-by content, following Orca's `localBranchHasNoUnmergedChanges` in `local-branch-merge-proof.ts`.
+by ancestry first. For a squash or replay it uses the content comparison from Orca's
+`localBranchHasNoUnmergedChanges` in `local-branch-merge-proof.ts`.
 
 | Evidence | Result |
 |---|---|
-| The candidate is empty | Not landed |
-| The nonempty change adds nothing to the line, including after squash or replay | Landed |
+| The candidate is empty or preparation produces the line's tree without a reachable task commit | Nothing to land |
+| The nonempty candidate is reachable from the line, including after a later revert | Landed |
+| After launch the prepared change adds nothing to the line, including after squash or replay | Landed |
 | The change would still add content | Not landed |
 | The comparison cannot decide | Unknown. Return a failure with the conflict paths. |
 
 Use the original destination as the comparison base. Compare the tree Git would produce
 by merging the checked commit into the current destination with the current destination
-tree. A matching nonempty change already present at preparation also counts. Only
+tree. On resubmission a reachable task tip still counts if the stop lost the witness.
+Distinguish it from an untouched checkout using the prepared head or the original checkout commit. Only
 `landed` lets Work return the copy and settle as done. A failed landing starts a fix
 in the same checkout, or stays blocked there at the attempt limit. These guarantees
 cover landings Daoris manages. An agent in a full harness can run git itself.

@@ -122,6 +122,9 @@ sealed class Leases(IFiles files, Table table)
         public ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default) =>
             Use(path, true, at => files.WriteWholeAsync(at, content, ct));
 
+        public ValueTask<IDisposable?> TryHoldAsync(string path, ReadOnlyMemory<byte> content) =>
+            Use(path, true, at => ValueTask.FromResult(files.TryHold(at, content)));
+
         public ValueTask CreateFolderAsync(string path = "") => Use(path, true, files.CreateFolderAsync);
 
         public void Dispose() => _ = End(LeaseOrWatchEnd.LetGo);

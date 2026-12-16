@@ -258,6 +258,7 @@ sealed class Platform(MemoryFiles inner) : IFiles
             ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
 
     public Stream OpenRead(FilePath path) => inner.OpenRead(path);
+    public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content) => inner.TryHold(path, content);
     public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
     public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
     public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);

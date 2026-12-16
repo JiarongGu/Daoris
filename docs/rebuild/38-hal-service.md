@@ -269,7 +269,9 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
   - `watch.open@1`: `most`, a whole number, one or more: how many changes may wait untaken before one rescan. Done:
     an empty body, its name generated as a lease's, and beside the reply the watch (`FolderWatch`). A folder not there is
     `NotFound`, a file `Taken`.
-- **The uses.** A lease reads, looks at and lists, and under `write` writes whole files and makes folders, each at a path
+- **The uses.** A write lease can also create a temporary file exclusively with `TryHoldAsync`. An occupied path
+  returns no hold. Readers can identify the owner until the caller disposes the hold and removes its file.
+  A lease reads, looks at and lists, and under `write` writes whole files and makes folders, each at a path
   relative to its folder (empty: the folder) joined by the platform's path, which refuses a rooted path and `..`: no
   use names a place outside. A use is its holder's own call into the platform: no handle, no row, no clock, beside the
   service's ordered acts and not in their order, the platform's promises holding there (a whole write lands as one

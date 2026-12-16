@@ -241,5 +241,13 @@ public sealed partial class WorkService
         foreach (var id in stopped)
             if (board[id].Status == "staffing" && !InFlight(board[id].Owed.Single()))
                 await UnstaffedAsync(board[id]);
+            else if (board[id].Owed is [{ Kind: DeliveryService.Prove } proof])
+            {
+                // The keyed request has ended. Collect its recorded answer even if
+                // the stop was ahead of the acceptance notice on our reader.
+                var seq = active.Single(a => a.Value.Call == proof).Key;
+                active.Remove(seq);
+                await DispatchAsync(id, proof.Id, replay: true);
+            }
     }
 }

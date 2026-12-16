@@ -34,6 +34,9 @@ public interface ILease : IDisposable
 
     ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default);
 
+    /// <summary>Only on a write lease. The caller disposes a successful hold to remove the file.</summary>
+    ValueTask<IDisposable?> TryHoldAsync(string path, ReadOnlyMemory<byte> content);
+
     ValueTask CreateFolderAsync(string path = "");
 }
 

@@ -142,9 +142,15 @@ Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-
 
 [Delivery](49-layer-5.md#land-after-all-pass) invokes expected-candidate mode with
 `node tools/land.ts <branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line main`.
-Supply the full ids together in that order. This mode takes the same lock and runs the same checks.
+Supply the full ids together in that order. This mode runs the same checks. A standalone
+invocation takes the same lock. Under Delivery the branch and `DAORIS_LAND_LOCK` must match
+its live hold. The tool leaves that hold to Delivery through proof and outcome recording.
 It requires a nonempty change and a clean fast-forward to the exact candidate. Verify both named branches, both checkouts,
 the candidate tree and the main head before and after checks. Refuse configuration changes.
+Replace step 5 with `git update-ref --no-deref refs/heads/main <commit> <head>` so even a
+rewind to another ancestor loses the comparison. Only after success refresh the index
+and checkout with `git read-tree -u -m <head> <commit>`. Report a checkout that needs
+attention without resetting files or moving the ref again.
 There is no rebase, waiver or push in this mode. This repository keeps `delivery.autoLand` off.
 
 ## Tests

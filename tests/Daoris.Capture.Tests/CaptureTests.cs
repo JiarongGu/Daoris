@@ -359,6 +359,7 @@ public sealed partial class CaptureTests : IDisposable
             missed = true;
             throw new TimeoutException();
         }
+        public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content) => inner.TryHold(path, content);
         public Stream OpenRead(FilePath path) => MissRead && path.Name == "written.txt"
             ? throw new FileFault(FileFaultKind.Denied, path, Private) : inner.OpenRead(path);
         public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct) => inner.ReadAsync(path, ct);

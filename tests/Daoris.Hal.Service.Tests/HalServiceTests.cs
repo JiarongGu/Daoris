@@ -978,6 +978,7 @@ public sealed class HalServiceTests
         public virtual ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null) => inner.DeleteAsync(path, tree, ct, identity);
         public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) => inner.ReadAsync(path, ct);
         public Stream OpenRead(FilePath path) => inner.OpenRead(path);
+        public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content) => inner.TryHold(path, content);
         public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
         public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
         public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);

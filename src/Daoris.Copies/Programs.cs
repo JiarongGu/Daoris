@@ -68,8 +68,13 @@ sealed class Programs(RecordWrites writes, string? path)
             arguments = ["-c", "core.longpaths=true", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", .. arguments];
         }
 
-        var start = Required(await Hal.StartAsync(program, arguments, cwd, env, writes.Deadline, cancel: ct));
+        // Once sent, collect the start even if the caller withdraws. Disposing
+        // the streams requests termination. Only the exit notice proves it.
+        ct.ThrowIfCancellationRequested();
+        using var settlement = new CancellationTokenSource(writes.Lease, writes.Clock);
+        var start = Required(await Hal.StartAsync(program, arguments, cwd, env, writes.Deadline, cancel: settlement.Token));
         using var streams = start.Streams!;
+        using var stop = ct.Register(streams.Dispose);
         async Task Supply()
         {
             try { if (input is not null) await streams.Input.WriteAsync(Encoding.UTF8.GetBytes(input), ct); }
@@ -77,8 +82,9 @@ sealed class Programs(RecordWrites writes, string? path)
         }
         var output = Drain(streams.Output, ct);
         var error = Drain(streams.Error, ct);
-        var exit = Exit(start.Tree, ct);
+        var exit = Exit(start.Tree, settlement.Token);
         await Task.WhenAll(output, error, exit, Supply());
+        ct.ThrowIfCancellationRequested();
         if (exit.Result != 0 && !(predicate && exit.Result == 1))
             throw new IOException($"{program} {string.Join(' ', arguments)} exited {exit.Result}. {error.Result}");
         // Even a successful scan can omit a directory. Preserve the diagnostic in the cleanup fact.

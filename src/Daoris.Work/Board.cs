@@ -107,6 +107,7 @@ public sealed class Board
                 var index = task.Requirements.FindIndex(r => r.Check == result.Check && r.Tree == result.Tree && r.Commit == result.Commit);
                 return index < 0 ? task : task with { Requirements = task.Requirements.SetItem(index, result) };
             }
+            if (task.Stopping && change.Body != "landed") return Stopped(task) with { Verdict = seq };
             return task with { Delivery = change.Body, Verdict = seq, Owed = [],
                 Notes = change.Text is null ? task.Notes : task.Notes.Insert(0, new("service:delivery", change.Text)) };
         }
@@ -144,11 +145,10 @@ public sealed class Board
             Changed => task with { Status = change.Body, WaitingFor = [] },
             Checking => task with { Holder = null, Builder = change.Body, Status = "checking", Delivery = null, Verdict = 0,
                 Commit = null, Requirements = [], Owed = [new(seq, DeliveryService.Prove)] },
-            DeliveryService.Cancelled => task with { Status = "ready", Owed = [], Delivery = "stopped",
-                Landings = !task.Landings.IsEmpty && task.Landings[0].State is "waiting" or "running"
-                    ? task.Landings.SetItem(0, task.Landings[0] with { State = "stopped" }) : task.Landings,
-                Requirements = [.. task.Requirements.Select(r => r.State is "running" or "pending"
-                    ? r with { State = "notRun", Reason = "Stopped by the person.", Interrupted = true } : r)] },
+            // An accepted submission still owns the copy until Finished. Only an unsent
+            // submission can be dropped here. A racing acceptance is settled by its reply.
+            DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
+            Released when task.Stopping && task.Status == "checking" => Stopped(task) with { Status = "ready" },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting", Owed = [] },
             Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [],
                 Owed = [new(seq, CopiesService.Return)] },
@@ -156,6 +156,15 @@ public sealed class Board
             _ => throw new ArgumentException(change.Kind),
         };
     }
+
+    static BoardItem Stopped(BoardItem task) => task with
+    {
+        Owed = [], Delivery = "stopped",
+        Landings = !task.Landings.IsEmpty && task.Landings[0].State is "waiting" or "running"
+            ? task.Landings.SetItem(0, task.Landings[0] with { State = "stopped" }) : task.Landings,
+        Requirements = [.. task.Requirements.Select(r => r.State is "running" or "pending"
+            ? r with { State = "notRun", Reason = "Stopped by the person.", Interrupted = true } : r)],
+    };
 
     public BoardItem Fold(Message change, long version)
     {

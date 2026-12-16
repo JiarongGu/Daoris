@@ -77,15 +77,23 @@ public sealed partial class DeliveryService
         catch (OperationCanceledException) when (job.Stop.IsCancellationRequested && !closing.IsCancellationRequested)
         {
             if (job.LandCall is { } key)
+            {
                 await writes.RetryAsync(() =>
                 {
                     using var unit = Handle.BeginUnit();
                     unit.Withdraw(key);
                     return unit.CommitAsync();
                 }, closing.Token);
-            await RecordAsync(job, Finished, "stopped", job.Candidate is null
+                if (key.StartsWith(CopiesService.Prepare + "/", StringComparison.Ordinal))
+                    await OwedAsync(job, CopiesService.Settled, _ =>
+                        copies.SettledAsync(source.Lease, writes.Deadline, closing.Token), closing.Token);
+            }
+            if (job.Landing is { } landing)
+                await ConcludeAsync(job, landing with { State = "stopped" }, "stopped", null, closing.Token);
+            else await RecordAsync(job, Finished, "stopped", job.Candidate is null
                 ? "Candidate selection interrupted. Checks were not run." : null);
         }
+        finally { job.Destination?.Dispose(); }
     }
 
     async Task<Requirement[]?> RequirementsAsync(Job job, CopyRequest ask, CancellationToken ct)

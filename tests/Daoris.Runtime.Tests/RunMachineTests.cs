@@ -85,6 +85,7 @@ public sealed class RunMachineTests
         }
 
         public ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<IDisposable?> TryHoldAsync(string path, ReadOnlyMemory<byte> content) => throw new NotSupportedException();
         public ValueTask CreateFolderAsync(string path = "") => throw new NotSupportedException();
         public void Dispose() { }
     }

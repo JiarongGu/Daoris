@@ -47,6 +47,35 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         }
     }
 
+    public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content)
+    {
+        List<Action> told = [];
+        Node held;
+        lock (gate)
+        {
+            if (nodes.ContainsKey(path)) return null;
+            Write(path, content, told);
+            held = nodes[path];
+        }
+        Tell(told);
+        return new Hold(this, path, held);
+    }
+
+    sealed class Hold(MemoryFiles files, FilePath path, Node held) : IDisposable
+    {
+        public void Dispose()
+        {
+            List<Action> told = [];
+            lock (files.gate)
+            {
+                if (!ReferenceEquals(files.nodes.GetValueOrDefault(path), held)) return;
+                files.nodes.Remove(path);
+                files.Changing(path, told, deleted: true);
+            }
+            Tell(told);
+        }
+    }
+
     public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

@@ -53,7 +53,7 @@ export function findReceipt(dir: string, { tree, base, version }: ReceiptKey): R
   } catch { return null; }
 }
 
-export type LockOptions = { name?: string; branch: string; waitMs: number; say?: (line: string) => void; now?: () => number; sleep?: (ms: number) => void };
+export type LockOptions = { name?: string; branch: string; waitMs: number; token?: string; say?: (line: string) => void; now?: () => number; sleep?: (ms: number) => void };
 
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } };
 const nap = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -79,6 +79,13 @@ export function acquireLock(dir: string, o: LockOptions): () => void {
   const { name = "run" } = o;
   const file = join(home(dir), `${name}.lock`);
   mkdirSync(home(dir), { recursive: true });
+  // Delivery owns this hold until it records proof. Only its child for this branch can borrow it.
+  if (o.token) {
+    const holder = JSON.parse(readFileSync(file, "utf8"));
+    if (holder.token !== o.token || holder.branch !== o.branch || !Number.isSafeInteger(holder.pid) || !alive(holder.pid))
+      throw new Error("the destination lock has a different holder");
+    return () => {};
+  }
   const mine = JSON.stringify({ pid: process.pid, branch: o.branch });
   const deadline = now() + o.waitMs;
   let told = false;

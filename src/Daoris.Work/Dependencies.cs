@@ -87,8 +87,11 @@ public sealed partial class WorkService
         {
             var task = board.After(change);
             var note = task.Notes[0];
-            if (note.Action == "stop" && task.Status == "checking")
-                yield return new(DeliveryService.Cancelled, task.Id) { Re = task.Claim };
+            if (note.Action == "stop" && task.Status == "checking" && !board[task.Id].Stopping)
+                yield return new(DeliveryService.Cancelled, task.Id)
+                {
+                    Re = task.Claim, Text = task.Owed is [var call] && !InFlight(call) ? "unsent" : null,
+                };
             if (note.Action is null || task.Holder is not { } holder) yield break;
             // Runtime ends the root's helpers on Stop. A Say reaches just its
             // addressee, so offer the words to each live member separately.

@@ -38,6 +38,9 @@ public sealed class CopyClient(Handle caller)
     public Task<LandResult> LandedAsync(string id, string commit, string head, string key, DateTimeOffset by, CancellationToken until) =>
         Call<LandResult>(Request(CopiesService.Landed, id, new { commit, head }, key, by), until);
 
+    public Task<JsonElement> SettledAsync(string id, DateTimeOffset by, CancellationToken until) =>
+        Call<JsonElement>(Request(CopiesService.Settled, id, new { }, null, by), until);
+
     /// <summary>The first answer releases the occupant before cleanup. Another call reports
     /// the last outcome and starts a new attempt if cleanup remains pending.</summary>
     public Task<CopyReturn> ReturnAsync(string id, DateTimeOffset by, CancellationToken until, string? key = null) =>

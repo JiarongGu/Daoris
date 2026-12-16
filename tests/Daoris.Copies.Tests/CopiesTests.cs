@@ -649,7 +649,7 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["merge-tree", ..]:
                 if (holdMerge is not null) await holdMerge(killed);
                 code = merged == "unknown" ? 1 : 0;
-                output = (merged == "landed" ? Tip : Content) + "\0" + (code == 1 ? "src/a b\0" : "");
+                output = (merged == "landed" || changed == "" ? Tip : Content) + "\0" + (code == 1 ? "src/a b\0" : "");
                 break;
             case ["worktree", "add", .., var place, _]:
                 var slot = FilePath.Parse(place);

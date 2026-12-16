@@ -17,7 +17,8 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   const logFile = join(main, "local", "land", `${branch.replaceAll("/", "-")}.log`);
   const run = (cmd: string[], cwd: string, timeout = 120_000) => {
     // A fast-forward that deletes thousands of files prints a line each; the default 1 MB buffer killed git mid-checkout.
-    const r = spawnTimed(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024 });
+    const r = spawnTimed(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024,
+      env: { ...process.env, DAORIS_LAND_LOCK: undefined } });
     const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
     appendFileSync(logFile, `$ ${cmd.join(" ")}\n${out}\n`);
     return { ok: r.status === 0, out };
@@ -36,7 +37,9 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
 
   // One land at a time: the checks' lock by another name, so a killed land's lock is taken over and a live one refuses at once.
   let release: () => void;
-  try { release = acquireLock(main, { name: "land", branch, waitMs: 0 }); } catch (e) { return refuse((e as Error).message); }
+  try {
+    release = acquireLock(main, { name: "land", branch, waitMs: 0, token: o.expected && process.env.DAORIS_LAND_LOCK });
+  } catch (e) { return refuse((e as Error).message); }
   try { return landLocked(); } finally { release(); }
 
   // Check the named refs as well as both checkouts. Checks can move a branch
@@ -56,7 +59,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
       same(main, proof.head, "rev-parse", "HEAD") &&
       same(main, "", "status", "--porcelain") && same(worktree!, "", "status", "--porcelain") &&
       git(main, "merge-base", "--is-ancestor", proof.head, proof.candidate).ok &&
-      git(main, "diff", "--quiet", proof.head, proof.candidate, "--", "daoris.json", "daoris.lock").ok;
+      git(main, "diff", "--no-renames", "--quiet", proof.head, proof.candidate, "--", ":(icase)daoris.json", ":(icase)daoris.lock").ok;
   }
 
   function landLocked() {
@@ -119,7 +122,15 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
 
   const before = expected?.head ?? git(main, "rev-parse", "HEAD").out;
-  if (!git(main, "merge", "--ff-only", "--quiet", tip).ok) return refuse(`main would not fast-forward; see ${logFile}`);
+  if (expected) {
+    // Compare the named line in Git's ref transaction. A rewind can still be an ancestor.
+    if (!git(main, "update-ref", "--no-deref", "refs/heads/main", tip, before).ok)
+      return refuse(`main changed at the fast-forward; see ${logFile}`);
+    // Refresh only the old checkout. A two-tree update refuses to overwrite intervening edits.
+    if (git(main, "symbolic-ref", "HEAD").out !== "refs/heads/main" || git(main, "rev-parse", "HEAD").out !== tip ||
+        !git(main, "read-tree", "-u", "-m", before, tip).ok)
+      return refuse(`main moved but its checkout needs attention; see ${logFile}`);
+  } else if (!git(main, "merge", "--ff-only", "--quiet", tip).ok) return refuse(`main would not fast-forward; see ${logFile}`);
   if (o.push && !git(main, "push", "origin", "main").ok) return refuse(`landed locally, push failed; see ${logFile}`);
   const range = git(main, "log", "--oneline", `${before}..HEAD`).out;
   let rows = "(no census)";

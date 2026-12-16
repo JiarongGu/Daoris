@@ -136,6 +136,9 @@ public sealed partial class WorkService
             case DeliveryService.Prove when reply is { Kind: DeliveryService.Accepted } && reply.Subject == task.Id:
                 await RecordAsync(new(Cleared, task.Id) { Re = call.Id });
                 return;
+            case DeliveryService.Prove when task.Stopping:
+                await RecordAsync(new(Released, task.Id));
+                return;
             case Say or Stop when reply is { Kind: CarriedOut } && reply.Subject == call.Session:
                 await RecordAsync(new(Cleared, task.Id) { Re = call.Id, Body = "delivered" });
                 return;

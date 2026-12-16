@@ -32,6 +32,9 @@ public interface IFiles
 
     Stream OpenRead(FilePath path);
 
+    /// <summary>Create a readable file exclusively or return null if occupied. Disposing the hold removes only its own file.</summary>
+    IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content);
+
     /// <summary>Its folder must exist and a folder at the place is refused. A cancel before the content is in place
     /// changes nothing; after it, the write is done.</summary>
     ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default);

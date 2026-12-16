@@ -25,7 +25,7 @@ public sealed partial class DeliveryService
         OwedAsync(job, HalProtocol.EndGroup, async _ => Read(await hal.EndGroupAsync(group, writes.Deadline, closing.Token)), closing.Token);
 
     async Task<Requirement> RunProgramAsync(Job job, string folder, Requirement pending, CancellationToken ct,
-        Func<CancellationToken, Task<bool>>? launch = null, string[]? arguments = null)
+        Func<CancellationToken, Task<bool>>? launch = null, string[]? arguments = null, string? landLock = null)
     {
         var check = pending.Check;
         Task<Requirement> Interrupted(Requirement r) => launch is null ? ResultAsync(job, r) : Task.FromResult(r);
@@ -34,6 +34,8 @@ public sealed partial class DeliveryService
         var env = new Dictionary<string, string>(inherited.Where(e => !e.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)),
             StringComparer.OrdinalIgnoreCase);
         if (path is not null) env["PATH"] = path;
+        if (landLock is not null) env["DAORIS_LAND_LOCK"] = landLock;
+        else env.Remove("DAORIS_LAND_LOCK");
         var span = TimeSpan.FromMinutes(check.Minutes);
         var demand = new Demand(Demand.ProgramKind, check.Name, job.Source.Repository, job.Source.Session, Span: span);
         var (ticket, grant) = await OwedAsync(job, AdmissionService.Ask, async _ =>

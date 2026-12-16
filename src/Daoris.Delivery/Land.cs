@@ -1,6 +1,8 @@
-using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Daoris.Copies;
+using Daoris.Hal.Protocol;
 
 namespace Daoris.Delivery;
 
@@ -28,19 +30,42 @@ public sealed partial class DeliveryService
             candidate.Tree, [], notes), outcome, notes, ct);
     }
 
-    // One worker per destination from the first look at the line through
-    // the committed witness. Other lines and the reader continue independently.
-    readonly ConcurrentDictionary<string, SemaphoreSlim> destinations = new(StringComparer.OrdinalIgnoreCase);
+    // Copies requires the main checkout. Its .git is shared across homes and worktrees.
+    // The repository tool uses land.lock for main and borrows this hold only for the admitted command.
+    async Task<IDisposable> ExcludeAsync(Submission source, string token, CancellationToken ct)
+    {
+        var directory = source.Folder.TrimEnd('/') + "/.git/daoris-checks";
+        using var files = Read(await hal.OpenLeaseAsync(directory, writes.Deadline, write: true, cancel: ct))
+            ?? throw new IOException("Could not open the destination lock directory.");
+        await files.CreateFolderAsync();
+        var line = source.Line.ToUpperInvariant();
+        var name = line == "MAIN" ? "land" : "land-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(line)));
+        var owner = JsonSerializer.SerializeToUtf8Bytes(new { pid = Environment.ProcessId, source.Branch, token }, Wire);
+        return (await writes.RetryAsync(async () =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return await files.TryHoldAsync(name + ".lock", owner);
+        }, ct, writes.Clock.GetUtcNow().AddMinutes(30), held => held is null))!;
+    }
 
     async Task LandAsync(Job job, CopyRequest ask, Requirement[] passed, CancellationToken ct)
     {
         var source = job.Source;
         var candidate = job.Candidate!;
-        var gate = destinations.GetOrAdd(source.Folder.TrimEnd('/') + "\0" + source.Line, _ => new(1, 1));
         var prior = job.Landing;
-        if (prior is null) await RecordAsync(job, Landing, Fact("waiting"), until: ct);
-        await gate.WaitAsync(prior?.State == "running" ? closing.Token : ct);
+        if (prior is null) await RecordAsync(job, Landing, job.Landing = Fact("waiting"), until: ct);
+        var token = Guid.NewGuid().ToString("N");
         try
+        {
+            job.Destination = await ExcludeAsync(source, token, prior?.State == "running" ? closing.Token : ct);
+        }
+        catch (Exception e) when (e is HalFault or IOException or RecordWrites.Expired)
+        {
+            await UnlaunchedAsync(job, "blocked", $"Could not hold the destination. {e.Message}", ct);
+            return;
+        }
+
+        async Task LandHeldAsync()
         {
             if (job.LandGroup is { } group) await EndAsync(job, group);
             if (prior?.State == "running")
@@ -107,13 +132,13 @@ public sealed partial class DeliveryService
                         moved = true;
                         return false;
                     }
-                    await RecordAsync(job, Landing, Fact("running"), until: until);
+                    await RecordAsync(job, Landing, job.Landing = Fact("running"), until: until);
                     return started = true;
                 }
                 var check = new Check("delivery.land", command, 30);
                 var result = await RunProgramAsync(job, source.Folder, new(candidate.Commit, candidate.Tree, check, "pending"),
                     ct, Launch, [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
-                        "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line]);
+                        "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line], token);
                 ct.ThrowIfCancellationRequested();
                 if (moved) continue;
                 if (started) await Witness(result.Reason is null ? null : $"{result.Reason}\n{result.Output}".TrimEnd());
@@ -125,7 +150,7 @@ public sealed partial class DeliveryService
             }
             await Finish(Fact("unknown", reason: "The task or destination moved during landing."));
         }
-        finally { gate.Release(); }
+        await LandHeldAsync();
 
         Task<CandidateSource> Current(CancellationToken token) => OwedAsync(job, CopiesService.Candidate, async _ =>
         {
@@ -137,7 +162,9 @@ public sealed partial class DeliveryService
         Task<LandResult> Call(string kind, string phase, string line, Func<string, CancellationToken, Task<LandResult>> send) =>
             OwedAsync(job, $"{kind}/{phase}", async n =>
             {
+                job.LandCall = $"{kind}/{phase}/{n}";
                 var reply = await send($"{phase}/{n}", ct);
+                job.LandCall = null;
                 var valid = reply is { Head.Length: > 0, Paths: not null } && reply.State switch
                 {
                     "unknown" or "notLanded" => true,

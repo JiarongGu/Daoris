@@ -46,6 +46,20 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     static FileFault Taken(FilePath path) => new(FileFaultKind.Taken, path, $"'{path}' is a folder");
 
+    public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content)
+    {
+        var native = Native(path);
+        try
+        {
+            // Readers can identify the holder. Even a crash closes this handle and removes its file.
+            var held = File.OpenHandle(native, FileMode.CreateNew, FileAccess.Write, FileShare.Read, FileOptions.DeleteOnClose);
+            try { RandomAccess.Write(held, content.Span, 0); return held; }
+            catch { held.Dispose(); throw; }
+        }
+        catch (IOException e) when ((e.HResult & 0xffff) is 80 or 183 or 32) { return null; }
+        catch (Exception e) when (Refusal(e)) { throw Fault(path, e); }
+    }
+
     public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

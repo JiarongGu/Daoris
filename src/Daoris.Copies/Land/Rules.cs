@@ -47,26 +47,45 @@ public sealed record MergeRules(string[] Generated, Dictionary<string, string> R
 
     sealed record Table(string Prefix, string Suffix, Dictionary<string, string> Entries);
 
+    // Consume one opening pipe and at most one closing pipe. A backslash
+    // quotes the next character, including another backslash. Keep the row verbatim.
+    static string[] Cells(string line)
+    {
+        var cells = new List<string>();
+        line = line.TrimEnd();
+        var start = 1;
+        for (var i = start; i < line.Length; i++)
+        {
+            if (line[i] == '\\') { i++; continue; }
+            if (line[i] != '|') continue;
+            cells.Add(line[start..i].Trim());
+            start = i + 1;
+        }
+        if (start < line.Length) cells.Add(line[start..].Trim());
+        return [.. cells];
+    }
+
     static Table? Parse(string text, string column)
     {
         if (text.Contains('\0') || text.Contains('\uFFFD')) return null;
         var lines = text.Split('\n');
-        static string[] Cells(string line) => line.Trim().Trim('|').Split('|', StringSplitOptions.TrimEntries);
         Table? found = null;
         for (var i = 0; i + 1 < lines.Length; i++)
         {
             if (!lines[i].StartsWith('|') || !lines[i + 1].StartsWith('|')) continue;
             var header = Cells(lines[i]);
             var key = Array.IndexOf(header, column);
-            if (key < 0 || !Cells(lines[i + 1]).All(c => c.Trim(':').Length >= 3 && c.Trim(':').All(ch => ch == '-'))) continue;
-            if (found is not null || Array.LastIndexOf(header, column) != key) return null;
+            var separator = Cells(lines[i + 1]);
+            if (key < 0 || !separator.All(c => c.Trim(':').Length >= 3 && c.Trim(':').All(ch => ch == '-'))) continue;
+            if (found is not null || separator.Length != header.Length || Array.LastIndexOf(header, column) != key) return null;
             var entries = new Dictionary<string, string>();
             var end = i + 2;
             for (; end < lines.Length && lines[end].StartsWith('|'); end++)
             {
                 var cells = Cells(lines[end]);
-                if (cells.Length <= key || cells[key].Length == 0 || !entries.TryAdd(cells[key], lines[end])) return null;
+                if (cells.Length != header.Length || cells[key].Length == 0 || !entries.TryAdd(cells[key], lines[end])) return null;
             }
+            if (end < lines.Length && lines[end].Contains('|')) return null;
             found = new(string.Join('\n', lines[..(i + 2)]), string.Join('\n', lines[end..]), entries);
         }
         return found;

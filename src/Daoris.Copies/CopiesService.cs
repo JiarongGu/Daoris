@@ -103,6 +103,9 @@ public sealed partial class CopiesService
                     }
                     else if (message.Kind is Prepare or Landed)
                         reply = Answer(message.Subject, await LandAsync(read, ct));
+                    // This single reader can answer only after the withdrawn preparation has unwound.
+                    else if (message.Kind == Settled)
+                        reply = Answer(message.Subject, new { });
                     else if (message.Kind == Inspect && JsonSerializer.Deserialize<Compare>(message.Body, Wire) is { Head.Length: > 0 } compare)
                         reply = Answer(message.Subject, await InspectAsync(message.Subject, compare.Head, read.Message.From, ct));
                     else if (message.Kind == Return && JsonSerializer.Deserialize<Release>(message.Body, Wire) is { Id.Length: > 0 } give)

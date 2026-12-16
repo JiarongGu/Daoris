@@ -44,6 +44,7 @@ public sealed partial class DeliveryService
         internal LandingProof? Landing;
         internal string? LandGroup;
         internal string? LandCall;
+        internal IDisposable? Destination;
         internal readonly Dictionary<string, Proof> Proofs = [];
         internal readonly ConcurrentDictionary<string, Requirement> Programs = [];
         internal readonly ConcurrentDictionary<string, TaskCompletionSource<ReadReport>> Readers = [];

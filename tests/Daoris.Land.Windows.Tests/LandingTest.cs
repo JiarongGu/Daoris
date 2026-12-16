@@ -10,7 +10,27 @@ namespace Daoris.Land.Windows.Tests;
 
 public sealed class LandingTest
 {
+    // Pause the actual Git write after every preparatory read has completed.
+    sealed class AtMove(IProcesses system, CancellationToken ct) : IProcesses
+    {
+        public readonly TaskCompletionSource Reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource Resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool Armed;
+        public IReadOnlyDictionary<string, string> RequiredEnvironment => system.RequiredEnvironment;
+        public IGroup OpenGroup() => system.OpenGroup();
+        public StartResult Start(StartSpec spec)
+        {
+            if (Armed && spec.Arguments.Contains("update-ref"))
+            {
+                Reached.TrySetResult();
+                Resume.Task.Wait(ct);
+            }
+            return system.Start(spec);
+        }
+    }
+
     [Theory]
+    [InlineData("rewind")]
     [InlineData("squash")]
     [InlineData("revert")]
     [InlineData("resubmit")]
@@ -64,7 +84,8 @@ public sealed class LandingTest
         await using var bus = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None.With("service", "work"),
             Attrs.None.With("service", "delivery")], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
         Handle Member(int i) => bus.Attach(bus.Members[i]);
-        var hal = (await HalService.OpenAsync(Member(0), files, system, null, 2, span, clock, ct)).RunAsync();
+        var move = new AtMove(system, ct);
+        var hal = (await HalService.OpenAsync(Member(0), files, move, null, 2, span, clock, ct)).RunAsync();
         var service = Member(1);
         var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, path)).RunAsync();
         try
@@ -102,6 +123,21 @@ public sealed class LandingTest
             }
             var candidate = await Edit(task, "task", "| a | first |\n| b | edited |\n");
             var head = await Edit(repo, "line", "| a | changed |\n| b | second |\n");
+            if (scenario == "rewind")
+            {
+                move.Armed = true;
+                var preparing = Prepare(candidate, head);
+                try
+                {
+                    await move.Reached.Task.WaitAsync(ct);
+                    await Git(repo, "update-ref", "refs/heads/main", basis, head);
+                }
+                finally { move.Resume.TrySetResult(); }
+                Assert.Equal("moved", (await preparing).State);
+                Assert.Equal(candidate, await Git(task, "rev-parse", "HEAD"));
+                Assert.Equal(basis, await Git(repo, "rev-parse", "main"));
+                return;
+            }
             var ready = await Prepare(candidate, head);
             Assert.True(ready.State == "ready", ready.Reason);
             Assert.Equal(head, await Git(repo, "rev-parse", "main"));

@@ -112,7 +112,7 @@ public sealed partial class WorkService
                 var request = JsonSerializer.Deserialize<ReadingRequest>(m.Body, Wire)!;
                 var task = board[m.Subject];
                 var seat = readings[request.Copy.Id] = new(task, m.Re!.Value, request);
-                if (task.Status != "checking" || task.Claim != seat.Claim || task.Copy is null || task.Copy.Id == seat.Id ||
+                if (task.Status != "checking" || task.Stopping || task.Claim != seat.Claim || task.Copy is null || task.Copy.Id == seat.Id ||
                     task.Commit != request.Copy.Commit || request.Copy.Branch is not null ||
                     !task.Requirements.Any(r => r.Check == request.Check && r.State == "running") ||
                     replay && row.Seq <= Handle.AtOpen(new(Member.Name)).Through) seat.Stop.Cancel();
