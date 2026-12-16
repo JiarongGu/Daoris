@@ -194,7 +194,7 @@
       ],
       "ceiling": {
         "production": 1066,
-        "tests": 1900,
+        "tests": 1901,
         "ratio": 1.79
       }
     },
@@ -230,9 +230,9 @@
         "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 1559,
-        "tests": 700,
-        "ratio": 0.45
+        "production": 1605,
+        "tests": 787,
+        "ratio": 0.5
       }
     },
     {
