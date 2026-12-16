@@ -565,6 +565,22 @@ for (const lang of ["en", "zh-Hans"]) {
     await store.actions.run("home", 1, "start");
     assert.equal(store.read().place, id);
   });
+  test(lang + " preview shows installed tools, their schema and the effective rule", async () => {
+    const store = fixture("codex-preview", f => f());
+    await store.open({ place: "home" });
+    await store.actions.run("home", 1, "preview");
+    Object.assign(store.actions.operation("home", "preview")!.reply!.preview!, {
+      plugins: [{ name: "garden", source: "daoris.json", tools: [
+        { name: "plugin.garden.pick", description: "采摘 apples", schema: '{"required":["fruit"]}', permission: { key: "status.refused" } }
+      ] }],
+      rules: [{ kind: "act.plugin.*", permission: { key: "status.refused" }, source: "outside.json" }],
+    });
+    const shown = await render(store, lang);
+    for (const word of [zh ? "已安装的插件" : "Installed plugins", zh ? "生效的规则" : "Rules in force",
+      "plugin.garden.pick", "采摘 apples", "fruit", "daoris.json", "outside.json", "act.plugin.*"])
+      assert.ok(shown.includes(word), word);
+  });
+
   test(lang + " preview pairs the account and door settings with their source", async () => {
     const codex = fixture("codex-preview", f => f());
     await codex.open({ place: "home" });

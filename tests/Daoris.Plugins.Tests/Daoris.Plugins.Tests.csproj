@@ -1,10 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\..\src\Rebuild.props" />
+  <Import Project="..\..\src\Banned.props" />
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
-    <VSTestBlameHangTimeout>2min</VSTestBlameHangTimeout>
-    <!-- The assembly is also the stub plugin: `dotnet Daoris.Plugins.Tests.dll stub <mode>` runs StubPlugin.Main. -->
-    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
@@ -12,12 +10,18 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\Daoris.Testing\FakeClock.cs" Link="FakeClock.cs" />
-    <Using Include="Daoris.Testing" />
+    <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
+    <Compile Include="..\Daoris.Runtime.Tests\Rig.cs" Link="Rig.cs" />
+    <Compile Include="..\Daoris.Runtime.Tests\DriverContract.cs" Link="DriverContract.cs" />
+    <Compile Include="..\Daoris.Runtime.Tests\Scripted.cs" Link="Scripted.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Plugins\Daoris.Plugins.csproj" />
-    <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
-    <Using Include="Daoris.Hal" />
+    <ProjectReference Include="..\..\src\Daoris.Work\Daoris.Work.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
+    <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
   </ItemGroup>
 </Project>
