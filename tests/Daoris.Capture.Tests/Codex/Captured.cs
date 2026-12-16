@@ -1,12 +1,12 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
-using Daoris.Captures;
 using Daoris.Configuration;
+using Daoris.Driver.Codex;
 using Daoris.Runtime;
 using Xunit;
 using static Daoris.Runtime.Report;
 
-namespace Daoris.Driver.Codex.Tests;
+namespace Daoris.Captures.Tests;
 
 // Preserve the original lines for findings. Only the codec needs the client's RPC ids restored.
 sealed class Captured(Recording tape)

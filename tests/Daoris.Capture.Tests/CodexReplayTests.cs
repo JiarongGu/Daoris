@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Daoris.Captures.Codex;
-using Daoris.Driver.Codex.Tests;
 using Xunit;
 using Xunit.Abstractions;
 using static Daoris.Runtime.Report;
@@ -61,6 +60,8 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
         {
             var tape = run.Tape;
             var number = tapes.Count + 1;
+            if (number == 2)
+                Assert.Equal(new Usage(6, 132787 - 109973 - (121309 - 98616), 449 - 392), run.Reports.OfType<Usage>().First());
             var steps = number == 1 ? Step.Cold : Step.Warm;
             var appeared = tape.Effects.ToDictionary(e => steps.Single(s => s.Number == e.Act.Turn).Target!, e => e.After);
             var trials = new List<Trial>();

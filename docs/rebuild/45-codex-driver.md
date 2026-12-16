@@ -334,7 +334,7 @@ scrub erased approval scope, so the tape cannot rule out that the live line 158 
 more. The probe used for this recording required a `write` for the allow trial and
 declined at line 160; whether it declined a `run` or a `write` with extra scope is unknown.
 
-The [driver replay](../../tests/Daoris.Driver.Codex.Tests/Captured.cs) restores client RPC ids,
+The [driver replay](../../tests/Daoris.Capture.Tests/Codex/Captured.cs) restores client RPC ids,
 skips notifications whose method names were erased and supplies stand-ins for scrubbed
 config sources and quota buckets. The [findings replay](../../tests/Daoris.Capture.Tests/CodexReplayTests.cs)
 keeps the recorded answers separate from production's proposed accepts. It uses the recorded
