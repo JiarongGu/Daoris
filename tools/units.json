@@ -14,6 +14,7 @@
     "work",
     "hal-protocol",
     "hal-service",
+    "admission",
     "runtime-protocol",
     "configuration",
     "runtime",
@@ -83,7 +84,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 343,
+        "production": 354,
         "tests": 0,
         "ratio": 0
       }
@@ -102,9 +103,28 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 709,
-        "tests": 1202,
-        "ratio": 1.70
+        "production": 716,
+        "tests": 1231,
+        "ratio": 1.72
+      }
+    },
+    {
+      "id": "admission",
+      "references": [
+        "kernel",
+        "hal-protocol",
+        "hal-service"
+      ],
+      "paths": [
+        "src/Daoris.Admission/"
+      ],
+      "tests": [
+        "tests/Daoris.Admission.Tests/"
+      ],
+      "ceiling": {
+        "production": 393,
+        "tests": 199,
+        "ratio": 0.51
       }
     },
     {
@@ -127,6 +147,7 @@
         "hal",
         "hal-protocol",
         "hal-service",
+        "admission",
         "runtime-protocol"
       ],
       "paths": [
@@ -137,7 +158,7 @@
       ],
       "ceiling": {
         "production": 1965,
-        "tests": 2157,
+        "tests": 2158,
         "ratio": 1.10
       }
     },
@@ -148,6 +169,7 @@
         "configuration",
         "hal-protocol",
         "hal-service",
+        "admission",
         "runtime-protocol"
       ],
       "paths": [
@@ -157,9 +179,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 4825,
-        "tests": 7472,
-        "ratio": 1.55
+        "production": 4838,
+        "tests": 7592,
+        "ratio": 1.57
       }
     },
     {
@@ -349,6 +371,7 @@
         "hal",
         "hal-windows",
         "hal-service",
+        "admission",
         "configuration",
         "runtime",
         "views"
@@ -360,9 +383,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 645,
-        "tests": 825,
-        "ratio": 1.28
+        "production": 653,
+        "tests": 854,
+        "ratio": 1.31
       }
     },
     {
@@ -395,6 +418,7 @@
         "kernel",
         "configuration",
         "runtime",
+        "admission",
         "hal-service"
       ],
       "paths": [
@@ -404,9 +428,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 940,
-        "tests": 870,
-        "ratio": 0.93
+        "production": 979,
+        "tests": 888,
+        "ratio": 0.91
       }
     },
     {
@@ -434,8 +458,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 2928,
-        "tests": 1097,
+        "production": 2930,
+        "tests": 1108,
         "ratio": 0.38
       }
     },
