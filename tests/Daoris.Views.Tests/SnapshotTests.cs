@@ -78,7 +78,7 @@ public sealed class SnapshotTests
         Assert.Equal(sent.Seq, Assert.Single(views.Open(new("home")).Rows, r => r.Kind == "receipt").Receipt!.Card.Seq);
     }
 
-    static (ViewService Views, Action<Message> Fold) ReceiptWatch()
+    internal static (ViewService Views, Action<Message> Fold) Watch(FakeClock? clock = null)
     {
         var record = new List<(long Pos, Stored Message)>();
         var views = new ViewService((_, _, through) => record.Where(row => row.Pos <= through));
@@ -86,7 +86,7 @@ public sealed class SnapshotTests
         long pos = 0;
         void Fold(Message message)
         {
-            var stored = new Stored(++pos, null, default, message);
+            var stored = new Stored(++pos, null, clock?.Now ?? default, message);
             record.Add((pos, stored));
             views.Watch.Row(new(stored, pos, 0, 0, null, false, default, false));
         }
@@ -96,7 +96,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Only_the_open_place_gets_receipts_and_a_late_ack_does_not_reorder_them()
     {
-        var (views, Fold) = ReceiptWatch();
+        var (views, Fold) = Watch();
         foreach (var session in new[] { "s", "other" })
             Fold(new Requested(session, "builder", new(), "work", "build", null).ToMessage());
         for (var i = 3; i <= 13; i++) Fold(Card(i, i == 3 ? "other" : "s").Message);
@@ -119,7 +119,7 @@ public sealed class SnapshotTests
     [InlineData(Kinds.Interrupted, "views.ended")]
     public void A_replacement_settles_its_predecessor_and_survives_its_eviction(string ending, string outcome)
     {
-        var (views, Fold) = ReceiptWatch();
+        var (views, Fold) = Watch();
         Fold(new Requested("s", "builder", new(), "work", "build", null).ToMessage());
         var card = Card(2).Message;
         Fold(card);
@@ -157,7 +157,7 @@ public sealed class SnapshotTests
     [InlineData("Admitted", "views.allowedOnce", "false", "views.grantInactive")]
     public void A_receipt_waits_for_the_gate_and_reports_the_rejudged_act_and_recorded_grant(string? verdict, string outcome, string? applied, string? grant)
     {
-        var (views, Fold) = ReceiptWatch();
+        var (views, Fold) = Watch();
         views.Open(new("home"));
         Fold(Card(1).Message);
         Assert.False(views.Changed.IsCompleted);
@@ -179,7 +179,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Home_releases_superseded_entry_text()
     {
-        var (views, send) = ReceiptWatch();
+        var (views, send) = Watch();
         send(new Requested("s", "builder", new(), "work", "build", null).ToMessage());
         send(new Entered("s", new(1, Entry.Said, "old output")).ToMessage());
         var previous = Latest(views);
@@ -228,7 +228,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Switching_transcripts_rebuilds_late_receipts_and_preserves_untouched_headers()
     {
-        var (views, fold) = ReceiptWatch();
+        var (views, fold) = Watch();
         void Send(SessionFact fact) => fold(fact.ToMessage());
         Send(new Requested("a", "builder", new(), "work", "ask", null));
         Send(new Entered("a", new(1, Entry.Brief, "ask")));
@@ -263,7 +263,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Closing_distinguishes_an_unanswered_offer_from_an_undelivered_queued_input()
     {
-        var (views, fold) = ReceiptWatch();
+        var (views, fold) = Watch();
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "work", "build", null),
             new Entered("s", new(1, Entry.Brief, "build")),
@@ -281,7 +281,7 @@ public sealed class SnapshotTests
     [Fact]
     public void The_run_shows_its_models_fill_through_close_and_replay()
     {
-        var (views, fold) = ReceiptWatch();
+        var (views, fold) = Watch();
         void Send(SessionFact fact) => fold(fact.ToMessage());
         Send(new Requested("s", "builder", new(), "work", "build", null));
         Send(new Entered("s", new(1, Entry.Brief, "build")));
@@ -305,7 +305,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Only_protocol_reasons_get_catalogue_words()
     {
-        var (views, fold) = ReceiptWatch();
+        var (views, fold) = Watch();
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "work", "build", null),
             new Entered("s", new(1, Entry.Brief, "build")),
@@ -327,7 +327,7 @@ public sealed class SnapshotTests
     [Fact]
     public void The_session_row_offers_exactly_the_verbs_the_machine_accepts_after_each_fact()
     {
-        var (views, fold) = ReceiptWatch();
+        var (views, fold) = Watch();
         var act = new ActId(1, 1, "return");
         (string Name, Verb Verb)[] presses = [
             ("send", new Verb.Say("wake")), ("interrupt", new Verb.Interrupt()), ("stop", new Verb.Stop()), ("resume", new Verb.Resume()),
