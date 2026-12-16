@@ -114,22 +114,31 @@ public class RecordsTests
     public async Task A_decision_returns_while_the_audit_is_still_being_built_and_a_watcher_sees_it_after()
     {
         using var s = new Scratch();
-        using var work = s.Work(new FakeClock());
+        var clock = new FakeClock();
+        using var work = s.Work(clock);
         var by = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Session: "s-desk0001"));
         await work.Access.SetAsync(Closes("machine/z"), work.Actors.Root, Ct);
         using var deadline = new CancellationTokenSource(Guard);
-        await using var watch = work.Rows.Single(r => r.Kind == "decided").Watch(deadline.Token).GetAsyncEnumerator(deadline.Token);
-        Assert.True(await watch.MoveNextAsync());   // the snapshot is taken: the watch stands
         var building = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        work.Audit.Building = () => { building.TrySetResult(); return release.Task.WaitAsync(deadline.Token); };
-        var decision = work.ActAsync(Closing("z"), by, deadline.Token);
+        using var release = new ManualResetEventSlim(true);
+        // Only this audit's question source is slow. The initial snapshot reads it normally.
+        var audit = new AuditRows(work.Access, clock, work.Actors.Describe, _ => null, () =>
+        {
+            if (!release.IsSet) building.TrySetResult();
+            release.Wait(deadline.Token);
+            return [];
+        }, id => id == work.Actors.Root.Id);
+        await using var watch = audit.Source.Watch(deadline.Token).GetAsyncEnumerator(deadline.Token);
+        Assert.True(await watch.MoveNextAsync());
+        release.Reset();
+        work.Access.Judged += audit.Poke;
         try
         {
+            var decision = Task.Run(() => work.ActAsync(Closing("z"), by, deadline.Token));
             await building.Task.WaitAsync(deadline.Token);
             Assert.Equal(Outcome.Refused, (await decision.WaitAsync(deadline.Token)).Outcome);
         }
-        finally { release.TrySetResult(); }
+        finally { release.Set(); work.Access.Judged -= audit.Poke; }
         while (await watch.MoveNextAsync())
             if (watch.Current is Upserted { Row: { Kind: "decided" } line } && line.WaitsOn?.Words?.Key == "work.audit.denied") return;   // built afterwards, off the deciding thread
         Assert.Fail("the audit never showed the refusal");
