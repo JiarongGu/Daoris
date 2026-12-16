@@ -13,7 +13,7 @@ Daoris is an operating system for coding agents, built from the inside out. This
   - configuration: who each consumer is, and the charter the surface opens the kernel with;
   - outside rules: a repository's or a plugin's, within their scope;
   - record readers: search, history, resume, retention;
-  - admission: how many sessions run, from measured load.
+  - [admission](50-admission.md): which sessions and programs can run from measured load.
 - **3, the agent runtime:** one model of how an agent runs, and the driver interface.
 - **4, drivers:** one per provider. A driver catches each act and carries it through the kernel.
 - **5, programs and plugins:** version control, workspaces, delivery and the map; the work flow; plugins.

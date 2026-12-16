@@ -1,3 +1,4 @@
+using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Hal.Service;
@@ -66,6 +67,9 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
                 .ConfigureAwait(false);
             readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
+            var admission = await AdmissionService.OpenAsync(members[AdmissionService.Member.Name], home.Path.Text, leases.Runtime, clock, until)
+                .ConfigureAwait(false);
+            readers.Add(AdmissionService.Member.Name, admission.RunAsync());
             stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], new ViewService(store.Broadcasts), leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch));
             return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer).ConfigureAwait(false);
@@ -109,6 +113,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 // Hal reports exits through runtime shutdown and drains the programs here.
                 // Runtime and started work stay attached until kernel disposal, before store disposal.
                 await members[ConfigurationService.Member.Name].DisposeAsync().ConfigureAwait(false);
+                await members[AdmissionService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[HalService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 readers.Remove(RuntimeService.Member.Name); // RuntimeClosed observes the restart.
                 await Task.WhenAll(readers.Values).ConfigureAwait(false);

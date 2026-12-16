@@ -30,7 +30,7 @@ defaults to five minutes.
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
 3. Attach [the charter members](39-configuration.md#rules-and-the-charter) in order. The runtime
    claims and renews outstanding receipts before registering drivers. Its write deadline covers
-   starting Hal, configuration and the window. Each open observes the claim's cancellation
+   starting Hal, configuration, admission and the window. Each open observes the claim's cancellation
    between commits and releases its resources on failure. Join `window.asks` and start taking cards **before**
    [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
    separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
@@ -44,7 +44,7 @@ defaults to five minutes.
 
 **Drain in this order.** Stop accepting presses. Interrupted callers hear *quitting* or *restarting*.
 Committed replies stand. Keep Hal reporting exits and the window taking and renewing cards while
-the runtime stops. Detach the window, configuration and Hal, then join their readers. Keep the runtime
+the runtime stops. Detach the window, configuration, admission and Hal, then join their readers. Keep the runtime
 and started-work handles attached until kernel shutdown so their receipts survive. Close the store last.
 Quitting sends no Stop.
 

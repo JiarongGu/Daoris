@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Hal.Service;
@@ -44,7 +45,7 @@ sealed class Rig : IAsyncDisposable
     readonly IDriver[] drivers;
     public Recorded Store { get; }
     readonly Microkernel kernel;
-    readonly Handle hal, config;
+    readonly Handle hal, config, admission;
     Handle runtime;
 
     Rig(Recorded store, FakeClock clock, MemoryFiles files, Policy? policy, IDriver[] drivers)
@@ -61,6 +62,7 @@ sealed class Rig : IAsyncDisposable
         kernel = Microkernel.Open(Store, clock, charter, FakeClock.Retry, DirectLease);
         var members = Host.Wiring.Core.Attach(kernel);
         hal = members[HalService.Member.Name];
+        admission = members[AdmissionService.Member.Name];
         config = members[Services.Config];
         runtime = members[Services.Runtime];
         Window = members[Services.Window];
@@ -130,6 +132,7 @@ sealed class Rig : IAsyncDisposable
         await CloseAsync(quit).WaitAsync(Patience.Token);
         dropped = true;
         var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]) { Attached = attached };
+        next.Load.MemoryAvailable = Load.MemoryAvailable;
         return await next.StartAsync(machine, runtimeLease: runtimeLease, history: history).WaitAsync(Patience.Token);
     }
 
@@ -156,6 +159,7 @@ sealed class Rig : IAsyncDisposable
         }
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, Load, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock)).RunAsync());
+        runs.Add((await AdmissionService.OpenAsync(admission, Home, FakeClock.Lease, clock, Patience.Token)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
         Action<Read>? observe = null;
         if (history is null) await Replay(Window, History, _ => { });
@@ -340,6 +344,7 @@ sealed class Rig : IAsyncDisposable
         {
             await asks.CloseAsync(Stop());
             await config.DisposeAsync();
+            await admission.DisposeAsync();
             await hal.DisposeAsync();
             await Task.WhenAll(runs).WaitAsync(Patience.Token);
         }

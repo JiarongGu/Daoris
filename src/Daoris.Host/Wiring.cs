@@ -1,3 +1,4 @@
+using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
@@ -11,6 +12,6 @@ public static class Wiring
     public static Services Core { get; } = Compose();
 
     public static Services Compose(params Service[] additional) => new([
-        HalService.Member, ConfigurationService.Member, RuntimeService.Member, WindowAsks.Member, .. additional,
+        HalService.Member, ConfigurationService.Member, RuntimeService.Member, WindowAsks.Member, AdmissionService.Member, .. additional,
     ]);
 }
