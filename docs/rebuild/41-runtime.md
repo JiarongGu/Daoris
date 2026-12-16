@@ -52,11 +52,11 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
 1. **Request.** `session.start@1` takes the brief as its body and the role, logical place
    and chosen `folder` as attributes, optionally a whole cast and `onLimit`. The folder must
    parse as [Hal's `FilePath`](37-platform.md). The start request's sequence is the session id. The starter
-   can later read the result by that id. The wiring supplies Hal's path parser at open.
+   can later read the result by that id. The wiring supplies Hal's path parser and folder comparer at open.
    `session.requested` records the trimmed folder in Hal's printed form, separately
    from the place that selects configuration. Every run opens in that recorded
-   folder, including after replay. `SessionTable` folds one writer per folder under Hal's
-   path equality. A start or resume reserves it before committing, then the facts hold it
+   folder, including after replay. `SessionTable` folds one writer per folder using the
+   same platform comparison on replay and live requests. A start or resume reserves it before committing, then the facts hold it
    through queueing, parking, moves and closing. A refused attempt releases its reservation.
    Helpers share the root's claim. Stop or session end releases it once the last descendant
    settles. `Machine.Refusal` names the root in a competing writer's refusal (`holder`).

@@ -49,7 +49,7 @@ public sealed partial class RuntimeService
     readonly CancellationTokenSource stop = new();
     DateTimeOffset recoveredUntil;
     RestartRequired? restart;
-    SessionTable table = new();
+    SessionTable table = null!;
 
     public IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> Accounts
     {
@@ -160,13 +160,14 @@ public sealed partial class RuntimeService
             }
         }
 
-        /// <summary>The wiring supplies Hal's printed path form for new requests. Replay only needs the recorded text.
+        /// <summary>The wiring supplies Hal's printed path form for starts and folder comparison for both replay and live requests.
         /// After the other services have started, acquire the results lease and replay.
         /// A long history may span many renewals. Recovery writes have their own deadline.</summary>
-        public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder)
+        public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder, StringComparer folders)
         {
             Starting.ThrowIfCancellationRequested();
             service.canonicalFolder = canonicalFolder;
+            service.table = new(folders);
             var writes = service.writes;
             var folder = $"{service.home}/{Results}";
             var hal = new HalClient(service.handle);

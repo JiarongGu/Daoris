@@ -2,6 +2,8 @@ namespace Daoris.Hal.Windows;
 
 public sealed class WindowsPaths : IPaths
 {
+    public StringComparer FolderComparer => StringComparer.OrdinalIgnoreCase;
+
     public FilePath FromSystem(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

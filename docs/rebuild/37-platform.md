@@ -23,7 +23,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   between names, a root of `C:/`, `//server/share/` or `/`; a NUL, which a system's call reads as the end, and a name
   `.` or `..` refused; a `\` is a character of a name), compared ordinally (D23; names differing in case are two
   values, though one file where a system folds case; the drive letter is made upper case, repeated and trailing `/`
-  dropped). Each system reads and writes its own spelling at its own door (`IPaths`: `FromSystem`, `ToSystem`);
+  dropped). For checkout ownership, `IPaths.FolderComparer` compares printed folder names ignoring case
+  on Windows and matching case in memory. Each system reads and writes its own spelling at its own door
+  (`IPaths`: `FromSystem`, `ToSystem`);
   Windows' (`WindowsPaths`) reads a plain path as Windows reads it (either separator, `.` and `..` resolved, a name's
   trailing dots and spaces trimmed) and a verbatim one with only its `.` and `..` resolved, and refuses a path on
   whatever drive is current or climbing above its root; written for a program, a name a program would read as another

@@ -345,7 +345,7 @@ public sealed class SnapshotTests
             new ActIntended("t", act, ActClass.Door, "inspect", "read", Catch.Decided), new Became("t", SessionState.Stopped),
             new ActEnded("t", act, ActEnd.Done, new(1, Entry.ActResult, "ok")),
         ];
-        var table = new SessionTable();
+        var table = new SessionTable(StringComparer.Ordinal);
         foreach (var (index, fact) in facts.Index())
         {
             var seq = index + 1;

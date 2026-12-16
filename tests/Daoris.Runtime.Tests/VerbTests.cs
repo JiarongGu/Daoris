@@ -6,19 +6,20 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
-    [Fact]
-    public async Task A_queued_writer_survives_replay_and_a_stopped_writer_must_claim_again()
+    [Theory, ClassData(typeof(Both))]
+    public async Task A_queued_writer_survives_replay_and_a_stopped_writer_must_claim_again(bool foldsCase)
     {
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), WaitFixture.Held());
-        await rig.Start("occupy the place", folder: "/work/Copy", until: SessionState.Working);
+        var store = new Rig.Recorded { Folders = foldsCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal };
+        await using var rig = await Rig.Open(store, Rig.Machine(), new Policy(1, Rig.Ending), [WaitFixture.Held()]);
+        await rig.Start("occupy the place", folder: foldsCase ? "/work/other" : "/work/Copy", until: SessionState.Working);
         var (first, _) = await rig.Start("build", folder: "/work/copy", until: SessionState.Queued);
         await using var next = await rig.Restart();
-        var start = next.Starting("review", folder: " /work//copy/ ");
+        var start = next.Starting("review", folder: foldsCase ? " /work//Copy/ " : " /work//copy/ ");
         var conflict = (await next.Window.CallAsync(start).WaitAsync(Patience.Token)).Reply!.Message;
         Assert.Equal(Refused, conflict.Kind);
         Assert.Contains(first, conflict.Text);
         await next.Call(Stop, first);
-        var (second, _) = await next.Start("review", folder: "/work/copy");
+        var (second, _) = await next.Start("review", folder: foldsCase ? "/work/Copy" : "/work/copy");
         var resume = (await next.Call(Resume, first)).Reply!.Message;
         Assert.Equal(Refused, resume.Kind);
         Assert.Contains(second, resume.Text);

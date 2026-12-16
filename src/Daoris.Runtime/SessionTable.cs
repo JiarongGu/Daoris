@@ -22,7 +22,9 @@ public sealed record SessionTable
 {
     // A root can stop before its last descendant settles. Count the tree until then.
     internal readonly record struct Writer(string Root, int Members);
-    internal ImmutableDictionary<string, Writer> Writers { get; init; } = ImmutableDictionary<string, Writer>.Empty;
+    internal ImmutableDictionary<string, Writer> Writers { get; init; }
+
+    public SessionTable(StringComparer folders) => Writers = ImmutableDictionary.Create<string, Writer>(folders);
 
     public ImmutableDictionary<string, Session> Sessions { get; private init; } = ImmutableDictionary<string, Session>.Empty;
     public ImmutableDictionary<(string Provider, string? Account), AccountUsage> Accounts { get; private init; }

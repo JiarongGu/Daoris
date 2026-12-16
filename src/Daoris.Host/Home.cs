@@ -17,6 +17,7 @@ public sealed class Home
         if (OperatingSystem.IsWindows())
         {
             var paths = new WindowsPaths();
+            FolderComparer = paths.FolderComparer;
             Path = paths.FromSystem(Folder);
             Folder = paths.ToSystem(Path);
         }
@@ -28,6 +29,7 @@ public sealed class Home
 
     public string Folder { get; }
     public FilePath Path { get; }
+    internal StringComparer FolderComparer { get; } = StringComparer.Ordinal;
 
     /// <summary>Use these together when creating the desktop, even on a second launch.</summary>
     public string Instance { get; }

@@ -184,7 +184,7 @@ sealed class Rig : IAsyncDisposable
             return agent;
         }
         using var claim = await RuntimeService.ClaimAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock);
-        Service = await claim.OpenAsync(folder => FilePath.Parse(folder).Text);
+        Service = await claim.OpenAsync(folder => FilePath.Parse(folder).Text, Store.Folders);
         running = Service.RunAsync(stopping.Token);
     }
 
@@ -354,6 +354,7 @@ sealed class Rig : IAsyncDisposable
 
     public sealed class Recorded : CommitStore
     {
+        public StringComparer Folders { get; init; } = new MemoryPaths().FolderComparer;
         int copies;
         public string NextFolder() => Interlocked.Increment(ref copies) switch { 1 => "/work/w", var n => $"/work/copy-{n}" };
 

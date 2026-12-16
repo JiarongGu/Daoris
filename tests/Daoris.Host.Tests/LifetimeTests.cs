@@ -206,7 +206,8 @@ public sealed class LifetimeTests : IAsyncLifetime
     {
         var window = await Interactive();
         var id = await StartSession(window);
-        var reply = await Press(window, "home", "start", new { role = "builder", folder = "/work", text = "more" });
+        var folder = OperatingSystem.IsWindows() ? "/WORK" : "/work";
+        var reply = await Press(window, "home", "start", new { role = "builder", folder, text = "more" });
         Assert.Equal("views.folderHeld", reply.Refusal?.Words.Key);
         Assert.Equal(id, reply.Refusal!.Words.Args!["session"]);
         Assert.Null(reply.Refusal.Text);

@@ -194,7 +194,7 @@ public sealed class LimitTests
     [InlineData("interrupted", true, null, false)]
     public void Only_a_confirmed_uninterrupted_yield_clears_an_older_limit(string reason, bool ran, InterruptSource? source, bool clears)
     {
-        var table = new SessionTable();
+        var table = new SessionTable(StringComparer.Ordinal);
         foreach (var id in new[] { "hit", "later" })
         {
             table = table.Fold(new SessionFact.Requested(id, "builder", new(), $"/work/{id}", "build", null), 1);
