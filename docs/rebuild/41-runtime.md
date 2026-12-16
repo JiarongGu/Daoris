@@ -71,7 +71,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    runtime combines these with the helper's retained settings. Only the first successful
    `Prepared` writes the pins. Entry 1 holds the role's `Given.Instructions` verbatim
    or an empty string, and entry 2 holds the task brief. Earlier inputs start at 3.
-   The fold puts both pins ahead of them and queues the brief first. A helper takes
+   The fold puts both pins ahead of them and queues the brief first. If preparation
+   fails, early messages keep their numbers even though entries 1 and 2 are absent.
+   `EntryAt` looks up sparse entries by number. A helper takes
    its instructions from the parent's entry 1 at its own first preparation. Resume,
    replay and moves keep the recorded text even if settings changed. The opening's given hash
    covers that effective text. Run and turn numbers continue across openings.

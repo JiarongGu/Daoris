@@ -59,7 +59,8 @@ public sealed record Session(string Id)
     internal Entry? Summary { get; init; }
     public ImmutableList<Entry> Entries { get; init; } = [];
     bool StatusOnly { get; init; }
-    public Entry EntryAt(int n) => StatusOnly || PendingBrief is not null ? Entries.First(e => e.N == n) : Entries[n - 1];
+    public Entry EntryAt(int n) => n > 0 && n <= Entries.Count && Entries[n - 1].N == n
+        ? Entries[n - 1] : Entries.First(e => e.N == n);
     public ImmutableList<int> Delivered { get; init; } = [];
     internal ImmutableList<int> Inputs { get; init; } = [];
     internal ImmutableList<int> Covered { get; init; } = [];
