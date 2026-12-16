@@ -2,4 +2,4 @@
 [data-region="group-title"] { margin: var(--space-3) var(--space-2) var(--space-1); }
 [data-region="session-item"] { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-0) var(--space-2); align-items: baseline; }
 [data-region="session-preview"] { grid-column: 1 / -1; min-width: 0; }
-[data-region="session-item"] > .text.state { grid-column: 1 / -1; overflow-wrap: anywhere; }
+[data-region="session-detail"] { grid-column: 1 / -1; min-width: 0; }

@@ -21,7 +21,9 @@ const SessionItem = memo(function SessionItem({ row, place, visit }: Navigation 
         <Text tone="title">{title}</Text><Time brief iso={row.at} />
         {row.latest && <Box as="span" region="session-preview"><Text tone="preview">{row.latest}</Text></Box>}
         <Text tone="meta">{row.folder} · {agent}</Text>
-        <Text tone={row.section === "needsYou" ? "attention" : "state"}>{row.detail && say(row.detail)}</Text>
+        <Box as="span" region="session-detail">
+          <Text tone={row.section === "needsYou" ? "attention" : "state"}>{row.detail && say(row.detail)}</Text>
+        </Box>
       </Box>
     </Button>
   );
