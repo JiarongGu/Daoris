@@ -275,6 +275,15 @@ test("a withdrawn Stop drops the waiting press and ignores a late error", async 
   assert.equal(actions.operation(id, "stop"), undefined);
 });
 
+test("a Send reply still settles the submitted draft while its session row is absent", async () => {
+  const actions = new Actions(async () => ({ retryable: false }), assert.fail);
+  actions.edit(id, { text: "submitted" });
+  const waiting = actions.run(id, 1, "send");
+  actions.reconcile(new Map());
+  await waiting;
+  assert.equal(actions.draft(id).text, "");
+});
+
 for (const edit of [false, true]) test("Send owns its draft through hand-back and refusal, edited: " + edit, async () => {
   const sent = Promise.withResolvers<void>();
   const actions = new Actions(async () => { await sent.promise; return { retryable: false }; }, assert.fail);

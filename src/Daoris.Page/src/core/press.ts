@@ -71,10 +71,13 @@ class Presses {
   }
 
   // Feedback for a finished act describes the snapshot it came from.
-  advance(row: Row) {
-    for (const [verb, { request, reply, destination }] of this.verbs)
-      if (row.kind === "session" && !row.acts.includes(verb) ||
+  advance(row: Row | undefined) {
+    for (const [verb, { request, reply, destination }] of this.verbs) {
+      // A hand-back can hide Send before its reply settles the submitted edit.
+      if (verb === "send" && !reply) continue;
+      if (!row || row.kind === "session" && !row.acts.includes(verb) ||
           request.version < row.version && reply && !reply.retryable && !destination) this.retire(verb);
+    }
     return this.verbs.size;
   }
 }
@@ -133,12 +136,9 @@ export class Actions {
     for (const [row, presses] of this.presses) {
       if (row.startsWith("ask/")) {
         if (live && live.get(row) !== presses.get("answer")?.request.version) this.presses.delete(row);
-      } else if (rows && row !== "home" && !rows.has(row)) {
-        this.presses.delete(row);
-      } else {
-        const id = row === "home" ? "place/home" : row;
-        const current = rows?.get(id);
-        if (current !== undefined && !presses.advance(current)) this.presses.delete(row);
+      } else if (rows) {
+        const current = rows.get(row === "home" ? "place/home" : row);
+        if ((current || row !== "home") && !presses.advance(current)) this.presses.delete(row);
       }
     }
     // A reason can have been typed without pressing Answer.

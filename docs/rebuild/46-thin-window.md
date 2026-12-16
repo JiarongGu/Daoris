@@ -134,9 +134,11 @@ Only the window entry carries root. The page names no actor. Agents publish thro
 [Each new press](../../src/Daoris.Page/src/core/press.ts) has a fresh operation id.
 [Host](../../src/Daoris.Host/Presses.cs) uses it as the [bus request key](43-once.md#one-key-for-the-life-of-a-request).
 Only Retry reuses the original key and payload to rejoin an open request or retrieve its recorded ending.
-Runtime judges state at the call. Keep feedback inline. Remove finished feedback on row advance and
-retire pending or retryable presses when their act or row disappears. Stop and Resume supersede one
-another. Send and Interrupt wait independently.
+Runtime judges state at the call. Keep feedback inline. Remove finished feedback on row advance.
+When an act or row disappears, retire its presses except a Send still awaiting its reply.
+That submission owns the edit through a hand-back, even if refusal makes Send available
+again. Success clears only the unchanged draft. Stop and Resume supersede one another.
+Send and Interrupt wait independently.
 
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
   key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
