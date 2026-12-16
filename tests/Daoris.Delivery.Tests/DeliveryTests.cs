@@ -92,7 +92,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     Message Request(long claim, string task) => new("delivery.prove@1", task)
     {
         Request = true, Key = $"submit/{claim}", Re = claim, Deadline = clock.Now + Lease,
-        Body = JsonSerializer.Serialize(new { repository = "lib", folder = "/work", branch = $"daoris/{task}", line = "release", session = "builder" }),
+        Body = JsonSerializer.Serialize(new { repository = "lib", folder = "/work", branch = $"daoris/{task}", line = "release", session = "builder", lease = "held-" + task }),
     };
 
     async Task Submit(long claim, string task = "1", bool refused = false)
@@ -118,6 +118,119 @@ public sealed class DeliveryTests : IAsyncLifetime
         var ask = JsonElement.Parse(take.Message.Message.Body);
         Assert.Equal(("daoris/1", "release"), (ask.GetProperty("branch").GetString(), ask.GetProperty("line").GetString()));
         await Answer(take, new { commit, tree = "tree", head = "line-tip", declaration });
+    }
+
+    const string Auto = """{"delivery":{"land":"ship \"two words\""}}""";
+    async Task Prepared(string state = "ready", string head = "line-tip", string commit = "abc", string tree = "tree")
+    {
+        var request = await Take("copies.prepare@1");
+        await Answer(request, new { state, head, commit, tree, paths = new[] { "a b" } });
+    }
+
+    [Theory]
+    [InlineData("landed", "landed", 7)]
+    [InlineData("notLanded", "fix", 0)]
+    [InlineData("unknown", "fix", 0)]
+    public async Task The_content_witness_decides_even_when_the_command_disagrees(string state, string outcome, int exit)
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        var calls = new List<ProgramIo>();
+        programs.Register("ship", (io, _) => { calls.Add(io); return Task.FromResult(exit); });
+        await Submit(11);
+        await Pin(Auto);
+        await Prepared();
+        await Pin(Auto);
+        var prove = await Take("copies.landed@1");
+        Assert.Equal("held-1", prove.Message.Message.Subject);
+        var command = Assert.Single(calls);
+        Assert.Equal("/work", command.WorkingFolder.Text);
+        Assert.Equal(["two words", "daoris/1", "--expected-candidate", "abc", "--expected-tree", "tree",
+            "--expected-head", "line-tip", "--line", "release"], command.Arguments);
+        await Answer(prove, new { state, head = "actual", commit = "abc", tree = "tree", paths = new[] { "conflict here" } });
+        var finish = await Fact();
+        Assert.Equal(outcome, finish.Body);
+        if (state == "unknown") Assert.Contains("conflict here", finish.Text);
+        Assert.Equal(0, programs.Alive);
+    }
+
+    [Fact]
+    public async Task The_next_landing_waits_for_proof_and_a_stop_cancels_a_retried_preparation()
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        programs.Register("ship", (_, _) => Task.FromResult(0));
+        await Submit(11);
+        await Pin(Auto);
+        await Prepared();
+        await Pin(Auto);
+        var prove = await Take("copies.landed@1");
+        await Submit(12, "2");
+        await Answer(await Take(CopiesService.Candidate), new CandidateSource("def", "tree", "line-tip", Auto));
+        await work.DeclareAndJoinAsync("wait", ["delivery.landing@1"], true, Until);
+        while ((await work.ReadAsync(Until))!.Message.Message.Subject != "2") { }
+        Assert.Single(store.Broadcasts(0, long.MaxValue), r => r.Kind == "copies.prepare@1");
+        await Answer(prove, new { state = "landed", head = "abc", commit = "abc", tree = "tree", paths = Array.Empty<string>() });
+        Assert.Equal("landed", (await Fact()).Body);
+        var lost = await Take("copies.prepare@1");
+        await copies.Acknowledge(lost.Receipt, new(CopiesService.Refused, "held-2"));
+        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
+        clock.Now += FakeClock.Retry;
+        var again = await Take("copies.prepare@1");
+        Assert.NotEqual(lost.Message.Message.Key, again.Message.Message.Key);
+        await work.SendAdmittedAsync(new("task.cancelled@1", "2") { Re = 12 });
+        Assert.Equal("stopped", (await Fact()).Body);
+        Assert.True(again.Ended.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task Reopening_during_proof_cannot_repeat_a_land_command()
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        programs.Register("ship", (_, _) => Task.FromResult(0));
+        await Submit(11);
+        await Pin(Auto);
+        await Prepared();
+        await Pin(Auto);
+        var prove = await Take("copies.landed@1");
+        await delivery.DisposeAsync();
+        await serving.WaitAsync(Until);
+        await Answer(prove, new { state = "landed", head = "abc", commit = "abc", tree = "tree", paths = Array.Empty<string>() });
+        await Start(kernel.Attach(delivery.Consumer));
+        Assert.Equal("landed", (await Fact()).Body);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task A_moved_line_supplies_the_new_requirements_and_the_merged_tree_must_pass()
+    {
+        var runs = new List<string>();
+        programs.Register("verify", (io, _) => { runs.Add(io.WorkingFolder.Text); return Task.FromResult(runs.Count - 1); });
+        await Submit(11);
+        var initial = One.Replace("{\"checks\"", "{\"delivery\":{\"land\":\"ship\"},\"checks\"");
+        await Pin(initial);
+        var before = await Proof();
+        await Return();
+        await Prepared("moved", "new");
+        await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new", initial.Replace("test", "changed")));
+        await Prepared("ready", "new", "merge", "merged");
+        var after = await Proof("merge");
+        await Return();
+        var end = await Fact();
+        Assert.Equal("fix", end.Body);
+        Assert.Contains("changed", end.Text);
+        Assert.Equal([before, after], runs);
+    }
+
+    [Theory]
+    [InlineData("person", "person")]
+    [InlineData("unknown", "fix")]
+    [InlineData("notLanded", "fix")]
+    public async Task An_unprepared_change_never_launches(string state, string outcome)
+    {
+        await Submit(11);
+        await Pin(Auto);
+        await Prepared(state);
+        Assert.Equal(outcome, (await Fact()).Body);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
     }
 
     async Task<string> Proof(string commit = "abc")

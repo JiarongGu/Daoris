@@ -142,7 +142,7 @@ public sealed class ReadingTests : IAsyncLifetime
     {
         var seen = await rig.Until(Rig.Written("delivery.finished@1", task)).WaitAsync(until);
         Assert.Equal(outcome, seen[^1].Message.Body);
-        if (outcome == "readyToLand") await rig.Until(Rig.Written("task.returned@1", task)).WaitAsync(until);
+        if (outcome == "readyToLand") await rig.Until(Rig.Written("task.status@1", task)).WaitAsync(until);
         return await Ask("status", new { task });
     }
 
@@ -154,7 +154,6 @@ public sealed class ReadingTests : IAsyncLifetime
         var maker = await Submit(Two, both);
         var wide = await ReadProof();
         var close = await ReadProof();
-        await Return(maker.Folder);
         var board = await Settled("readyToLand");
         var checks = board.GetProperty("requirements");
         Assert.Equal(["wide", "close"], checks.EnumerateArray().Select(r => r.GetProperty("check").GetProperty("scope").GetString()));
@@ -201,8 +200,7 @@ public sealed class ReadingTests : IAsyncLifetime
         await Pin(One, "def");
         first.HandBackText = () => Pass;
         await ReadProof("def");
-        await Return(maker.Folder);
-        await rig.Until(Rig.Written("task.returned@1", task)).WaitAsync(until);
+        await rig.Until(m => m.Message.Kind == "task.status@1" && m.Message.Body == "readyToLand").WaitAsync(until);
         Assert.Equal(2, first.Starts.Count);
         Assert.Equal("readyToLand", (await Ask("status", new { task })).GetProperty("delivery").GetString());
     }
@@ -241,7 +239,6 @@ public sealed class ReadingTests : IAsyncLifetime
         Assert.Equal(RunClosed, end.Message.Kind);
         await Inspect(reader.Path);
         await Return(reader.Path);
-        await Return(maker.Folder);
         await Settled("readyToLand");
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Stop && m.Message.Subject == reader.Session);
     }
@@ -263,7 +260,6 @@ public sealed class ReadingTests : IAsyncLifetime
         await Inspect(reader.Path);
         await Return(reader.Path);
         await ReadProof();
-        await Return(maker.Folder);
         await Settled("readyToLand");
     }
 
@@ -283,7 +279,6 @@ public sealed class ReadingTests : IAsyncLifetime
         first.Current.Report(new Report.ActProposed(new(1, 1, "read"), ActClass.Door, HandBackDoor, Pass));
         await Inspect(reader.Path);
         await Return(reader.Path);
-        await Return(maker.Folder);
         var review = (await Settled("readyToLand")).GetProperty("requirements")[0].GetProperty("review");
         Assert.Equal(Rig.Body(changed)["revision"]!.GetValue<string>(), review.GetProperty("revision").GetString());
     }
@@ -322,7 +317,6 @@ public sealed class ReadingTests : IAsyncLifetime
         rig.Clock.Now = due;
         await Inspect(folder);
         await Return(folder);
-        await Return(maker.Folder);
         await Settled("readyToLand");
         Assert.Single(first.Starts);
     }
@@ -346,7 +340,6 @@ public sealed class ReadingTests : IAsyncLifetime
             closing.SetResult();
             await Inspect(path);
             await Return(path);
-            await Return(maker.Folder);
             await Settled("readyToLand");
             Assert.Single(first.Starts);
         }

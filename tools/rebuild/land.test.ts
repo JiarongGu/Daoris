@@ -29,6 +29,41 @@ function commit(dir: string, file: string, text: string, message: string) {
 
 const trailer = "\n\nCo-Authored-By: Someone <s@example.com>";
 
+function expected(main: string, tree: string) {
+  return { candidate: git(tree, "rev-parse", "HEAD"), tree: treeOf(tree), head: git(main, "rev-parse", "HEAD"), line: "main" };
+}
+
+test("expected mode refuses drift before and during checks, even at the same tree", () => {
+  const { main, tree } = scratch();
+  commit(tree, "a.txt", "candidate", "change" + trailer);
+  const proof = expected(main, tree);
+  for (const field of ["candidate", "tree", "head", "line"]) {
+    const wrong = { ...proof, [field]: field === "line" ? "other" : "1".repeat(40) };
+    assert.equal(land("rw/x", { main, expected: wrong, checks: ok }).ok, false, field);
+    assert.equal(git(main, "rev-parse", "HEAD"), proof.head);
+  }
+  const move = [process.execPath, "-e", "require('node:child_process').execFileSync('git', JSON.parse(process.argv[1]), {timeout:30000})",
+    JSON.stringify(["-C", tree, "commit", "--allow-empty", "-m", "later" + trailer]), "--"];
+  assert.equal(land("rw/x", { main, expected: proof, checks: move }).ok, false);
+  assert.equal(git(main, "rev-parse", "HEAD"), proof.head);
+  const next = expected(main, tree);
+  assert.notEqual(next.candidate, proof.candidate);
+  assert.ok(land("rw/x", { main, expected: next, checks: ok }).ok);
+  assert.equal(git(main, "rev-parse", "HEAD"), next.candidate);
+});
+
+test("expected mode never rebases and a partial expectation cannot select ordinary mode", () => {
+  const { main, tree } = scratch();
+  commit(tree, "new", "candidate", "change" + trailer);
+  commit(main, "a.txt", "advanced", "line");
+  const proof = expected(main, tree);
+  const cli = spawnSync(process.execPath, [join(import.meta.dirname, "../land.ts"), "rw/x", "--expected-candidate", proof.candidate],
+    { cwd: main, timeout: 30_000 });
+  assert.equal(cli.status, 2);
+  assert.equal(land("rw/x", { main, expected: proof, checks: ok }).ok, false);
+  assert.deepEqual(expected(main, tree), proof);
+});
+
 // A main repository with one commit, and a worktree on branch rw/x.
 function scratch() {
   const base = fixture("land");

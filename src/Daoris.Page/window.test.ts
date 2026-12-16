@@ -690,6 +690,10 @@ for (const lang of ["en", "zh-Hans"]) {
 
   test(lang + " Home names the candidate and translates requirement states around verbatim evidence", async () => {
     const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], commit: "a1bc23d4",
+      landings: ["unknown", "notLanded", "landed"].map((state, i) => ({
+        state: { key: "views.land." + state }, line: "release", commit: "change" + i, head: "tip" + i,
+        tree: "tree" + i, paths: i === 0 ? ["conflict <1>"] : [],
+      })),
       requirements: [...["passed", "failed", "notRun", "running", "pending"].map((state, i) => ({
         name: "verify {" + i + "}", state: { key: "views.check." + state },
         detail: ["", "line <4> 错误", "no program"][i],
@@ -703,6 +707,8 @@ for (const lang of ["en", "zh-Hans"]) {
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
     await store.open({ place: "home" });
     const home = await render(store, lang);
+    assert.match(home, zh ? /无法确认.*release.*change0.*tip0.*conflict &lt;1&gt;.*未合入.*已合入.*tip2/s
+      : /Unknown.*release.*change0.*tip0.*conflict &lt;1&gt;.*Not landed.*Landed.*tip2/s);
     assert.match(home, zh ? /正在检查.*a1bc23d4.*verify \{0\}.*已通过.*未通过.*&lt;4&gt; 错误.*未运行.*no program.*运行中.*待运行.*可以合入/s
       : /Checking.*a1bc23d4.*verify \{0\}.*Passed.*Failed.*&lt;4&gt; 错误.*Not run.*no program.*Running.*Pending.*Ready to land/s);
     assert.match(home, zh ? /critic.*wide.*待运行.*close.*未通过.*需要修改.*会话 73.*oak-4.*high.*其他模型系列.*Keep \{枝\} &lt;4&gt;/s

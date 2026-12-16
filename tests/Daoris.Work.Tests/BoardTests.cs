@@ -798,7 +798,25 @@ public sealed class BoardTests : IAsyncLifetime
     async Task Pass(string task)
     {
         var proof = await Accept(task);
-        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = "readyToLand" });
+        await delivery.SendAdmittedAsync(new("delivery.landing@1", task) { Re = proof.Re,
+            Body = """{"state":"landed","line":"line","commit":"abc","head":"witness","tree":"checked","paths":[]}""" });
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = "landed" });
+    }
+
+    [Theory]
+    [InlineData("readyToLand")]
+    [InlineData("person")]
+    public async Task Waiting_for_a_person_keeps_the_task_checkout(string outcome)
+    {
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Accept(task);
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = outcome });
+        Assert.Equal(outcome, (await Ask("status", new { task })).GetProperty("status").GetString());
+        await Staff(task, "used", reuse: true);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
     }
 
     [Fact]
@@ -835,7 +853,8 @@ public sealed class BoardTests : IAsyncLifetime
         await Pass(task);
         await Returned("build");
         var result = await Ask("status", new { task });
-        Assert.Equal("readyToLand", result.GetProperty("delivery").GetString());
+        Assert.Equal("landed", result.GetProperty("delivery").GetString());
+        Assert.Equal("witness", result.GetProperty("landings")[0].GetProperty("head").GetString());
         Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Take);
     }
 

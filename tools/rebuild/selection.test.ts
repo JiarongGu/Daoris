@@ -104,3 +104,13 @@ test("real Git follows Copies, Hal and the boundary test itself", () => {
     assert.equal(run(file), false);
   assert.ok(run("Directory.Build.props", { all: true }));
 });
+
+test("the real landing runs only for Land, its test and Hal", () => {
+  const project = "tests/Daoris.Land.Windows.Tests/Daoris.Land.Windows.Tests.csproj";
+  const run = (file: string) => selection({}, [project], [file], () =>
+    ["tests/Daoris.Land.Windows.Tests/", "src/Daoris.Copies/", "src/Daoris.Hal.Windows/", "src/Daoris.Kernel/"]).projects[0].run;
+  for (const path of [project, "src/Daoris.Copies/Land/Rules.cs", "src/Daoris.Delivery/Land.cs", "tools/land.ts", "src/Daoris.Hal.Windows/Files.cs"])
+    assert.ok(run(path), path);
+  for (const path of ["Directory.Build.props", "src/Daoris.Copies/CheckoutFiles.cs", "src/Daoris.Kernel/Bus.cs"])
+    assert.equal(run(path), false, path);
+});

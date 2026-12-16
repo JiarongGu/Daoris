@@ -47,10 +47,11 @@ public sealed class CopiesTests : IAsyncLifetime
         await Open();
     }
 
+    Handle delivery = null!;
     async Task Open(long budget = 1024, bool work = false)
     {
         var owner = work ? Attrs.None.With("service", "work") : Attrs.None;
-        kernel = Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, owner],
+        kernel = Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, owner, Attrs.None.With("service", "delivery")],
             [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease);
         var processes = new FakeProcesses(files)
         {
@@ -69,6 +70,7 @@ public sealed class CopiesTests : IAsyncLifetime
         var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), "/agent-home", budget, FakeClock.Lease, clock, Until);
         services = Task.WhenAll(platform, copies.RunAsync());
         caller = kernel.Attach(kernel.Members[2]);
+        delivery = kernel.Attach(kernel.Members[3]);
         client = new(caller);
     }
 
@@ -534,6 +536,51 @@ public sealed class CopiesTests : IAsyncLifetime
 
     Task Write(string path, string text) => files.WriteWholeAsync(FilePath.Parse(path), Encoding.UTF8.GetBytes(text)).AsTask();
 
+    static readonly string Change = new('c', 40), Content = new('d', 40);
+    string? changed, merged;
+
+    [Theory]
+    [InlineData("daoris.json", "person")]
+    [InlineData("daoris.lock", "person")]
+    [InlineData("", "notLanded")]
+    [InlineData("src/a", "ready")]
+    public async Task Configuration_and_empty_patches_are_never_prepared(string path, string expected)
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        changed = path;
+        var land = new CopyClient(delivery);
+        var result = await land.PrepareAsync(copy.Id, Change, Tip, new(["*.lock"], []), "prepare", By, Until);
+        Assert.Equal(expected, result.State);
+        if (expected == "person") Assert.Contains(path, result.Paths);
+    }
+
+    [Theory]
+    [InlineData("landed")]
+    [InlineData("unknown")]
+    [InlineData("notLanded")]
+    public async Task Only_a_content_proof_authorizes_removing_the_same_tip_after_return(string outcome)
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        changed = "src/a";
+        var land = new CopyClient(delivery);
+        var ready = await land.PrepareAsync(copy.Id, Change, Tip, new([], []), "prepare", By, Until);
+        Assert.Equal("ready", ready.State);
+        merged = outcome;
+        var proof = await land.LandedAsync(copy.Id, Change, Tip, "proof", By, Until);
+        Assert.Equal(outcome, proof.State);
+        if (outcome == "unknown") Assert.Equal(["src/a b"], proof.Paths);
+        Assert.Contains("refs/heads/" + copy.Branch, branches.Keys);
+        await Close();
+        await Open(work: true);
+        Assert.Null((await Give(copy)).Pending);
+        Assert.Equal(outcome != "landed", branches.ContainsKey("refs/heads/" + copy.Branch));
+        if (outcome == "landed") Assert.Contains(runs, r => r.Arguments.Contains("-d") && r.Arguments[^1] == Change);
+    }
+
     // Only git changes the registration. The fake sees the same argv, pipes, working folder and environment as the real program.
     async Task<int> Git(ProgramIo io, CancellationToken killed)
     {
@@ -547,8 +594,21 @@ public sealed class CopiesTests : IAsyncLifetime
             return 1;
         }
         var output = "";
+        var code = 0;
         switch (args)
         {
+            case ["rev-parse", ..] when changed is not null && !args[^1].StartsWith("refs/daoris/", StringComparison.Ordinal):
+                var value = args[^1];
+                output = value.Contains("daoris/T1") || value == "HEAD" ? Change :
+                    value.Contains("refs/heads/main") ? merged is null ? Tip : Earlier :
+                    value.StartsWith(Change, StringComparison.Ordinal) && changed != "" ? Content : Tip;
+                break;
+            case ["merge-base", ..] when changed is not null: output = Tip; break;
+            case ["diff", ..] when changed is not null: output = changed.Length == 0 ? "" : changed + "\0"; break;
+            case ["merge-tree", ..]:
+                code = merged == "unknown" ? 1 : 0;
+                output = (merged == "landed" ? Tip : Content) + "\0" + (code == 1 ? "src/a b\0" : "");
+                break;
             case ["worktree", "add", .., var place, _]:
                 var slot = FilePath.Parse(place);
                 admin = FilePath.Parse("/work/.git/worktrees") / slot.Name;
@@ -602,6 +662,6 @@ public sealed class CopiesTests : IAsyncLifetime
             default: throw new InvalidOperationException(string.Join(' ', args));
         }
         await io.Output.WriteAsync(Encoding.UTF8.GetBytes(output), killed);
-        return 0;
+        return code;
     }
 }
