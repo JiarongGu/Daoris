@@ -22,6 +22,8 @@ agent sends the message in its own name. The transcript, agent and
 Admission has one door for sessions and programs. It measures what fits on the machine.
 Among requests that fit, prefer the repository holding least, then the session holding least,
 then the oldest request (D16). There is no parallel count per scope.
+When several sessions wait on the same [limit](44-limits.md), they share one reset probe
+per account.
 
 ## Copies
 
@@ -50,18 +52,27 @@ Never delete it.
 Delivery carries one candidate through the requirements in the committed `daoris.json` read
 at the head of the destination line. The candidate identifies the change independently of
 that head. All requirements are owed. Admission may run them in any order. Checks and readers
-use proof copies at the candidate, separate from the builder's copy.
+use proof copies at the candidate, separate from the builder's copy. Each reader is the
+sole writer of its proof copy.
 
 | Requirement | What satisfies it |
 |---|---|
-| `run` | The declared program passes. |
-| `role` | Work starts the supervising role in a separate session on the candidate. The reader returns a passing verdict. |
+| `run` | The declared program passes on the candidate tree. Record the requirement, tree id and result together. |
+| `role` | Work starts a separate session of the supervising role for each requested reading. Every reading must pass. |
 
-Give the reader the available check outcomes and the verdict format. Keep a pass by patch id
-so it survives a clean replay. No making session can read its own change (D12). Use different
-families for the wide and close readings where two are ready. Determine family from the
-[model that ran](41-runtime.md#the-driver-interface). Otherwise use another session of the
-same family and say so (D35).
+This repository requires two readings (D35). Its `role` requirement will ask for both in
+one entry of `checks` in `daoris.json`.
+
+```json
+{ "name": "reader", "role": "reader", "readings": ["wide", "close"] }
+```
+
+Give each reader its scope, the available check outcomes and the verdict format.
+Record each reading separately with the requirement name, scope, patch id, verdict,
+findings, reader session and the [model that ran](41-runtime.md#the-driver-interface),
+including its tier and family. A wide verdict satisfies only the wide reading. No making
+session can read its own change (D12). Use different families where two are ready.
+If only one family is ready, use distinct sessions of that family and record why.
 
 Ask a required reader that gave no verdict again up to three times, then stop with the reason.
 A vacancy has a deadline and one final notice. Every failure returns to Work with findings.
@@ -71,7 +82,21 @@ After the declared tries the task gives up and reports what was tried.
 ### Land after all pass
 
 Only one landing can hold a destination at a time. Put a change to `daoris.json` or
-`daoris.lock` to the person. Run only the declared land command. Copies proves the result
+`daoris.lock` to the person. If the line moves after checks, read the requirements at its
+new head, merge the candidate with that head and run every `run` requirement again on
+the merged tree. A reading carries over a clean replay when its patch id and requirement
+are unchanged. A changed patch or conflict resolution needs fresh readings.
+
+Land only when every required reading has passed and every `run` has passed on the exact
+tree about to land. Run only the declared land command. Give it the expected candidate, tree id and
+destination head. Refuse any drift and prove the new result before trying again.
+
+**In this repository Delivery stops at “ready to land”.** It stays there until
+[`tools/land.ts`](../../tools/land.ts) has an expected-candidate mode that refuses drift
+and [`daoris.json`](../../daoris.json) declares the land command and both readings.
+The present single `reader` entry leaves the two scopes unspecified.
+
+After the declared command runs, Copies proves the result
 by content, following Orca's `localBranchHasNoUnmergedChanges` in `local-branch-merge-proof.ts`.
 
 | Evidence | Result |
@@ -90,6 +115,8 @@ A retrospective is a role session proposing a documents change through this same
 There is no knowledge store. Daoris and the memory product never call each other (D9).
 
 Plugins serve tools with descriptions and argument schemas under the caller's permissions.
+The doors a repository or plugin declares may add actions and narrow permissions.
+They may never loosen an existing rule.
 Outside rules apply within their scope. Map comes last and supplies the relationships between
 repositories and the code that briefs need.
 
