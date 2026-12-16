@@ -6,11 +6,12 @@ namespace Daoris.Drivers.Tests;
 
 /// <summary>What removes an account, and the words a sign-in that stops says why (the stub plays the agent; no real adapter runs).</summary>
 [Trait("Category", "Process")]
-public class AccountLifeTests : IDisposable
+public class AccountLifeTests : IAsyncLifetime
 {
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     static string Say(SignInResult v) => v.Words.Key;
 

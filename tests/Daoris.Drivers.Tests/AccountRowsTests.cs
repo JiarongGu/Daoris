@@ -471,22 +471,23 @@ public class AccountRowsTests : IDisposable
         var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
-        Action<SignInPhase>? report = null;
+        var reporting = new TaskCompletionSource<Action<SignInPhase>>(TaskCreationOptions.RunContinuationsAsynchronously);
         agents.Reads = [];   // the read at the sign-in's end finds an answer with no window
-        agents.SignInPhased = phase => { report = phase; return release.Task; };
+        agents.SignInPhased = phase => { reporting.SetResult(phase!); return release.Task.WaitAsync(Guard()); };
         await using var mirror = new Mirror(rows);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
 
         var pressed = await rows.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);   // the press answers at once: each step is the card's phase
         Assert.Equal((null, RowState.Working), (pressed.Refusal, pressed.Row!.State));
-        var started = await mirror.Until(m => report is not null && Phases(m, id) == "start:Working browser:Todo check:Todo");
+        var report = await reporting.Task.WaitAsync(Guard());
+        var started = await mirror.Until(m => Phases(m, id) == "start:Working browser:Todo check:Todo");
         Assert.Equal(("phase", Shape.Phase), (started[id.Value + "/phase/browser"].Kind, started[id.Value + "/phase/browser"].Shape));
         // The account itself reads as working with no wait and no second sign-in to press (a reload or a second window sees the same).
         var working = started[id.Value];
         Assert.Equal((RowState.Working, null, AccountWords.DetailSigningIn), (working.State, working.WaitsOn, working.Detail!.Words!.Key));
         Assert.DoesNotContain(working.Acts, a => a.Verb == "sign-in");
         clock.Now += Min(2);
-        report!(SignInPhase.Browser);
+        report(SignInPhase.Browser);
         await mirror.Until(m => Phases(m, id) == "start:Done browser:NeedsYou check:Todo");
         report(SignInPhase.Checking);
         var checking = await mirror.Until(m => Phases(m, id) == "start:Done browser:Done check:Working");
@@ -494,7 +495,8 @@ public class AccountRowsTests : IDisposable
 
         accounts.Record(id, new SignedIn(clock.Now));
         release.SetResult(true);
-        var done = await mirror.Until(m => m[id.Value].Children.Count == 0 && !m.Keys.Any(k => k.Contains("/phase/")));
+        var done = await mirror.Until(m => m[id.Value].Children.Count == 0 && !m.Keys.Any(k => k.Contains("/phase/"))
+            && m[id.Value].Evidence.AsOf == clock.Now && m[id.Value].Evidence.How == "read");
         Assert.Equal(AccountState.Ready, accounts.List().Single().State);
         Assert.Equal(Shape.Account, done[id.Value].Shape);
         Assert.Equal(("read", clock.Now, 1), (done[id.Value].Evidence.How, done[id.Value].Evidence.AsOf, agents.ReadCount));   // as of the sign-in, its plan and windows read once at its end
@@ -511,7 +513,7 @@ public class AccountRowsTests : IDisposable
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         Action<SignInAsk>? ask = null;
-        agents.SignInAsking = (phase, asked) => { phase(SignInPhase.Starting); phase(SignInPhase.Browser); ask = asked; asked(new SignInAsk("https://login.test/a", null)); return release.Task; };
+        agents.SignInAsking = (phase, asked) => { phase(SignInPhase.Starting); phase(SignInPhase.Browser); ask = asked; asked(new SignInAsk("https://login.test/a", null)); return release.Task.WaitAsync(Guard()); };
         await using var mirror = new Mirror(shown);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
         Assert.DoesNotContain(row.Acts, a => a.Verb == "open-link");
@@ -571,15 +573,18 @@ public class AccountRowsTests : IDisposable
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         var asked = 0;
-        agents.SignIn = () => { asked++; return release.Task; };
+        agents.SignIn = () => { asked++; return release.Task.WaitAsync(Guard()); };
+        await using var mirror = new Mirror(rows);
         var row = await RowOf(id);
 
         var first = rows.PressAsync(Press(row, "sign-in"), Guard());
+        await mirror.Until(m => m.TryGetValue(id.Value, out var current) && current.State == RowState.Working);
         var second = await rows.SignInAsync(id, CancellationToken.None);   // the host's verb reaches it past the row
         Assert.Equal(AccountWords.RefusedSignInBusy, second.Words.Key);
         Assert.Equal(AccountWords.RefusedVerb, (await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal!.Key);   // the row no longer offers it
         release.SetResult(true);
         Assert.Null((await first).Refusal);
+        await mirror.Until(m => m.TryGetValue(id.Value, out var after) && after.State != RowState.Working && asked == 1);
         Assert.Equal(1, asked);
 
         agents.SignIn = () => Task.FromResult<bool?>(null);
@@ -783,7 +788,7 @@ public class AccountRowsTests : IDisposable
         var signedOut = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-out"));
         accounts.Record(signedOut, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
-        agents.SignInPhased = _ => release.Task;
+        agents.SignInPhased = _ => release.Task.WaitAsync(Guard());
         await using var mirror = new Mirror(rows);
         var shown = await mirror.Until(m => m.Values.Count(r => r.Kind == AccountRows.RowKind) == 3);
         Assert.Equal(("fold", "fold", "fold-open"), (shown[ready.Value].Class, shown[off.Value].Class, shown[signedOut.Value].Class));   // ready and off are settled; signed out needs the owner
@@ -792,6 +797,7 @@ public class AccountRowsTests : IDisposable
         var working = await mirror.Until(m => m[signedOut.Value].State == RowState.Working);
         Assert.Equal("fold-open", working[signedOut.Value].Class);   // a sign-in under way is watched
         release.SetResult(false);
+        await mirror.Until(m => m[signedOut.Value].State != RowState.Working);
     }
 
     [Fact]
@@ -836,12 +842,6 @@ public class AccountRowsTests : IDisposable
     }
 
     // Reading when the owner looks, the age of a reading, a window past its reset, and the order of the cards.
-
-    static async Task Until(Func<bool> done)
-    {
-        var guard = Guard();
-        while (!done()) { guard.ThrowIfCancellationRequested(); await Task.Yield(); }
-    }
 
     // One beat of the page's timer, on the test's clock: once the timer is set (a poll after the watch opened, and every move while it beats is whole polls) the clock
     // is moved past it. Its work is known by what it shows.
@@ -1045,7 +1045,8 @@ public class AccountRowsTests : IDisposable
             Assert.Equal(1, agents.ReadCount);
         }
         await Beat(AccountRows.SweepEvery);   // fifteen minutes ago, the bound: a beat reads it again
-        await Until(() => accounts.List().Single().ReadAt == clock.Now);
+        await mirror.Until(m => m.TryGetValue(id.Value, out var account) && account.Evidence.AsOf == clock.Now
+            && accounts.List().Single().ReadAt == clock.Now);
         Assert.Equal(2, agents.ReadCount);
 
         await rows.Look(false);
@@ -1060,9 +1061,11 @@ public class AccountRowsTests : IDisposable
         Ready("a");
         Ready("keyed", TestAgents.StubNoModes);
         var release = new TaskCompletionSource();
-        agents.Hold = () => release.Task;
+        agents.Hold = () => release.Task.WaitAsync(Guard());
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        agents.Before = () => entered.TrySetResult();
         var first = rows.Look(true);
-        await Until(() => agents.ReadCount == 1);
+        await entered.Task.WaitAsync(Guard());
         var again = rows.Look(true);   // a sweep is in flight
         release.SetResult();
         await Task.WhenAll(first, again);
@@ -1078,12 +1081,19 @@ public class AccountRowsTests : IDisposable
     {
         var id = Ready("a");
         var held = new[] { new TaskCompletionSource(), new TaskCompletionSource() };
-        agents.Hold = () => held[agents.ReadCount - 1].Task;
+        var entered = Channel.CreateUnbounded<int>();
+        agents.Hold = () =>
+        {
+            var index = agents.ReadCount - 1;
+            entered.Writer.TryWrite(index);
+            return held[index].Task.WaitAsync(Guard());
+        };
         agents.Reads = [new WindowUse(WindowUse.FiveHours, 0.2, clock.Now + Min(300))];
         await using var mirror = new Mirror(rows);
         var press = rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
+        Assert.Equal(0, await entered.Reader.ReadAsync(Guard()));
         var look = rows.Look(true);
-        await Until(() => agents.ReadCount == 2);
+        Assert.Equal(1, await entered.Reader.ReadAsync(Guard()));
         held[0].SetResult();
         await press;
         Assert.Contains($"{id.Value}/reading", (await mirror.Until(m => m.ContainsKey($"{id.Value}/reading"))).Keys);
@@ -1115,7 +1125,7 @@ public class AccountRowsTests : IDisposable
         Use(id, WindowUse.FiveHours, 0.4, Min(300));
         clock.Now += Min(30);
         var release = new TaskCompletionSource();
-        agents.Hold = () => release.Task;   // and the read finds nothing
+        agents.Hold = () => release.Task.WaitAsync(Guard());   // and the read finds nothing
         await using var mirror = new Mirror(rows);
         var opening = rows.Look(true);
         var reading = await mirror.Until(m => m.ContainsKey($"{id.Value}/reading"));

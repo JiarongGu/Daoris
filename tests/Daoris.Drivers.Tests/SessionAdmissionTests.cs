@@ -22,7 +22,7 @@ public class SessionAdmissionTests
     [Fact]
     public async Task The_assistants_turn_is_never_queued_whatever_the_machine_reads_and_whatever_is_held()
     {
-        using var h = new Harness(machine: new TestMachine { Memory = 1 });
+        await using var h = new Harness(machine: new TestMachine { Memory = 1 });
         await h.SignedIn(TestAgents.Stub, "a");
         await using var held = await h.Scheduler.TakeAsync(Held(), CancellationToken.None);
 
@@ -34,7 +34,7 @@ public class SessionAdmissionTests
     public async Task A_session_teaches_its_memory_at_a_cancel_or_a_finish_and_a_failed_run_teaches_nothing()
     {
         if (!OperatingSystem.IsWindows()) return;   // what a process took is read from its job object
-        using var h = new Harness(machine: new TestMachine(), real: true);   // the real side: an in-memory process measures nothing
+        await using var h = new Harness(machine: new TestMachine(), real: true);   // the real side: an in-memory process measures nothing
         await h.SignedIn(TestAgents.Stub, "a");
         Dictionary<string, List<Cost>>? Learned() => new FileStore(h.Dir.Sub("costs")).Read<Dictionary<string, List<Cost>>>("costs");
 
@@ -56,7 +56,7 @@ public class SessionAdmissionTests
     [Fact]
     public async Task A_sessions_own_end_grants_the_waiting_ticket_and_a_start_refused_for_what_it_asks_is_refused_before_it_queues()
     {
-        using var h = new Harness(machine: new TestMachine { Memory = 1 });
+        await using var h = new Harness(machine: new TestMachine { Memory = 1 });
         await h.SignedIn(TestAgents.Stub, "a");
         var (first, _) = await Admitted(h, h.Request("hi"), Seat("s1"));   // nothing held: admitted whatever the reading
         var second = h.Fleet.Admit(h.Request("hi"), Seat("s2"))!;
@@ -72,7 +72,7 @@ public class SessionAdmissionTests
     [Fact]
     public async Task A_say_to_a_run_whose_agent_has_exited_ends_the_run_and_gives_its_place_back()
     {
-        using var h = new Harness(machine: new TestMachine { Memory = 1 });
+        await using var h = new Harness(machine: new TestMachine { Memory = 1 });
         await h.SignedIn(TestAgents.Stub, "a");
         var (run, facts) = await Admitted(h, h.Request("stub:gone"), Seat());   // nothing held: admitted whatever the reading
         var next = h.Scheduler.TakeAsync(Held() with { Holder = "next" }, CancellationToken.None);   // a session is held while it lives: the next waits on the reading
@@ -85,7 +85,7 @@ public class SessionAdmissionTests
     [Fact]
     public async Task A_reader_whose_agent_has_no_account_open_is_refused_at_once()
     {
-        using var h = new Harness(machine: new TestMachine());
+        await using var h = new Harness(machine: new TestMachine());
         var account = await h.SignedIn(TestAgents.Stub, "a");
         h.Accounts.Record(account, new Limited(h.Clock.Now, null, h.Clock.Now + TimeSpan.FromHours(2), "limit"));
         var refused = await Inquiries.AskAsync(h.Fleet, new Inquiry(TestAgents.Stub, null, h.Dir.Path, "stub:say ok", TimeSpan.FromMinutes(10), For: Seat("r1", "reader")), CancellationToken.None)

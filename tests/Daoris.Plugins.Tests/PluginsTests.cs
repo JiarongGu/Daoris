@@ -179,7 +179,7 @@ public class PluginsTests
         await rig.Land();   // answered after its rows, which were heard first
 
         Assert.Contains(rig.Logged, l => l.Contains("refused its rows for status") && l.Contains(why));
-        Assert.Empty(rig.Snapshot(rig.Plugins.Served));
+        Assert.Empty(await rig.Snapshot(rig.Plugins.Served));
     }
 
     [Fact]
@@ -257,7 +257,18 @@ public class PluginsTests
         File.WriteAllText(Path.Combine(outside, "secret.txt"), "not the plugin's");
         var source = rig.On(Rig.Manifest("ok"));
         using (var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", Path.Combine(source, "linked"), outside]) { CreateNoWindow = true, RedirectStandardOutput = true })!)
-            Assert.True(link.WaitForExit(30_000) && link.ExitCode == 0);
+        {
+            try { await link.WaitForExitAsync(Rig.Bound); }
+            finally
+            {
+                if (!link.HasExited)
+                {
+                    link.Kill();
+                    await link.WaitForExitAsync(Rig.Bound);
+                }
+            }
+            Assert.Equal(0, link.ExitCode);
+        }
 
         Assert.True(rig.Plugins.Update("stub", rig.Root).Applied);
         Assert.False(Directory.Exists(rig.Sub("plugins/stub/app/linked")));   // a junction could lead anywhere, or loop
@@ -269,22 +280,27 @@ public class PluginsTests
     }
 
     [Fact]
-    public async Task A_start_while_its_row_is_read_neither_hangs_nor_shows_the_plugin_idle()
+    public async Task A_start_refreshes_its_row_outside_the_plugins_lock_and_shows_it_working()
     {
         await using var rig = new Rig();
         rig.On(Rig.Manifest("ok"));
         await using var rows = rig.Plugins.Rows.Watch(Rig.Bound).GetAsyncEnumerator();
         Assert.True(await rows.MoveNextAsync());   // on, not started
 
-        rig.Reads.Hold(2);
-        var reading = Task.Run(() => rig.Row("stub"));   // a refresh, held as it begins, before it asks whether the plugin runs
-        await rig.Reads.Arrived(Rig.Bound);
-        var landing = Task.Run(() => rig.Land());   // the plugin's start, held at the clock read that stamps when it began
-        await rig.Reads.Arrived(Rig.Bound);
-        rig.Reads.Release();
+        // Refresh takes the feed lock before asking whether a plugin runs. Observe the reverse order
+        // at the refresh itself, without blocking either clock read to force a deadlock.
+        static object Field(object owner, string name) => owner.GetType().GetField(name,
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(owner)!;
+        var gate = Field(rig.Plugins, "gate");
+        var feed = (RowFeed)Field(rig.Plugins.Rows, "feed");
+        var refresh = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Reads.Reading = () =>
+        {
+            if (Monitor.IsEntered(feed.Gate)) refresh.TrySetResult(Monitor.IsEntered(gate));
+        };
 
-        Assert.Equal(Outcome.Pass, (await landing.WaitAsync(Rig.Bound)).Outcome);
-        await reading.WaitAsync(Rig.Bound);
+        Assert.Equal(Outcome.Pass, (await rig.Land().WaitAsync(Rig.Bound)).Outcome);
+        Assert.False(await refresh.Task.WaitAsync(Rig.Bound));
         do Assert.True(await rows.MoveNextAsync()); while (rows.Current is Settled);
         var working = ((Upserted)rows.Current).Row;
         Assert.Equal((RowState.Working, (DateTimeOffset?)rig.Clock.Now), (working.State, working.Since));   // its first change since the start, saying since when it runs
@@ -340,7 +356,7 @@ public class PluginsTests
 
         Assert.Equal($$"""{"token":"{{given}}"}""", File.ReadAllText(Path.Combine(data, "kept.json")));   // the press's payload, as root gave it
         Assert.Equal(Path.Combine(data, "kept.json"), Assert.Single(Leaks.In(rig.Sub(""), given)));   // the plugin's own keeping alone: no actor, bus, journal or held record
-        Assert.DoesNotContain(given, JsonSerializer.Serialize(rig.Snapshot(rig.Plugins.Served)) + JsonSerializer.Serialize(rig.Snapshot(rig.Plugins.Rows)));
+        Assert.DoesNotContain(given, JsonSerializer.Serialize(await rig.Snapshot(rig.Plugins.Served)) + JsonSerializer.Serialize(await rig.Snapshot(rig.Plugins.Rows)));
         lock (rig.Logged) Assert.DoesNotContain(rig.Logged, l => l.Contains(given));
     }
 
@@ -509,8 +525,8 @@ sealed class Rig : IAsyncDisposable
     readonly CancellationTokenSource running = new();
     readonly Func<PluginOptions, PluginOptions> shape;
     public readonly FakeClock Clock = new();
-    /// <summary>The plugins unit's clock: the test's, whose reads a test can hold.</summary>
-    public readonly HoldingClock Reads;
+    readonly Task loop;
+    public readonly ObservedClock Reads;
     public readonly Actors Actors;
     public readonly Bus Bus;
     public readonly FakePermits Permits = new();
@@ -522,10 +538,10 @@ sealed class Rig : IAsyncDisposable
         var at = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(at, "Daoris.Rebuild.slnx"))) at = Path.GetDirectoryName(at)!;
  root = Path.Combine(at, "_fixtures", "plugins-tests", Guid.NewGuid().ToString("N")[..10]);
-        Reads = new HoldingClock(Clock);
+        Reads = new ObservedClock(Clock);
         Actors = new Actors(Sub("actors"), Clock);
         Bus = new Bus(Sub("bus"), Clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")));
-        _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        loop = Bus.RunAsync(running.Token);
         this.shape = shape ?? (o => o);
         Plugins = Open();
         publicFacts = new FactLog<string>(Sub("unit"), "facts", Clock);
@@ -606,14 +622,15 @@ sealed class Rig : IAsyncDisposable
     }
 
     /// <summary>The rows a source holds now: its watch's snapshot, read to its end (`Settled`).</summary>
-    public List<Row> Snapshot(IRowSource source)
+    public async Task<List<Row>> Snapshot(IRowSource source)
     {
-        using var stop = new CancellationTokenSource();
         var rows = new List<Row>();
-        var watched = source.Watch(stop.Token).GetAsyncEnumerator();
-        for (var next = watched.MoveNextAsync(); next.IsCompleted && next.Result && watched.Current is Upserted u; next = watched.MoveNextAsync()) rows.Add(u.Row);
-        stop.Cancel();
-        return rows;
+        await foreach (var change in source.Watch(Bound))
+        {
+            if (change is Settled) return rows;
+            if (change is Upserted u) rows.Add(u.Row);
+        }
+        throw new InvalidOperationException("the watch ended before its snapshot settled");
     }
 
     /// <summary>The first row the plugins serve that matches, as a watch begun now reads it.</summary>
@@ -628,37 +645,21 @@ sealed class Rig : IAsyncDisposable
     {
         await Plugins.DisposeAsync();
         running.Cancel();
+        try { await loop.WaitAsync(Bound); }
+        catch (OperationCanceledException) when (loop.IsCanceled) { }
+        finally { running.Dispose(); }
         try { Directory.Delete(root, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }
 
-/// <summary>The test's clock whose reads can be held: after <see cref="Hold"/>, that many reads each say they arrived and wait for <see cref="Release"/>.</summary>
-sealed class HoldingClock(FakeClock inner) : TimeProvider
+sealed class ObservedClock(FakeClock inner) : TimeProvider
 {
+    public Action? Reading;
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => inner.CreateTimer(callback, state, dueTime, period);
 
-    public override DateTimeOffset GetUtcNow() => Now;
-
-    readonly SemaphoreSlim arrived = new(0);
-    readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    int held;
-
-    public DateTimeOffset Now
+    public override DateTimeOffset GetUtcNow()
     {
-        get
-        {
-            if (Interlocked.Decrement(ref held) >= 0)
-            {
-                arrived.Release();
-                released.Task.Wait();
-            }
-            return inner.Now;
-        }
+        Reading?.Invoke();
+        return inner.Now;
     }
-
-    public void Hold(int reads) => Volatile.Write(ref held, reads);
-
-    public Task Arrived(CancellationToken ct) => arrived.WaitAsync(ct);
-
-    public void Release() => released.TrySetResult();
 }

@@ -11,12 +11,14 @@ namespace Daoris.Plugins.Tests;
 /// writes a frame the Host cannot act on.</summary>
 static class StubPlugin
 {
-    public static int Main(string[] args)
+    public static async Task<int> Main(string[] args)
     {
         if (args is not ["stub", var mode]) return 2;
         var data = Environment.GetEnvironmentVariable("DAORIS_PLUGIN_DATA") ?? "";
-        if (mode == "deaf") Task.Delay(Timeout.Infinite).Wait();
-        while (Console.ReadLine() is { } line)
+        using var life = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        if (mode == "deaf") await Task.Delay(Timeout.Infinite, life.Token);
+        using var input = new StreamReader(Console.OpenStandardInput());
+        while (await input.ReadLineAsync(life.Token) is { } line)
         {
             if (JsonNode.Parse(line) is not JsonObject { } frame || (string?)frame["method"] != "deliver") continue;
             var p = frame["params"]!;

@@ -67,9 +67,10 @@ public class PartTests
         var gamma = await work.Part(beta, Gamma, "the store", "add it");
 
         var open = work.Bus.Unended().Count;
-        string Refusal(SessionId from, RepoId repo, string title) => Assert.ThrowsAsync<WorkRefusedException>(() => work.Part(from, repo, title, "x")).Result.Reason.Key;
-        Assert.Equal("work.refused.cycle", Refusal(gamma, Alpha, "back to the first"));   // through its chain, back into the session that asked it
-        Assert.Equal("work.refused.cycle", Refusal(gamma, Beta, "back to the second"));
+        async Task<string> Refusal(SessionId from, RepoId repo, string title) =>
+            (await Assert.ThrowsAsync<WorkRefusedException>(() => work.Part(from, repo, title, "x"))).Reason.Key;
+        Assert.Equal("work.refused.cycle", await Refusal(gamma, Alpha, "back to the first"));   // through its chain, back into the session that asked it
+        Assert.Equal("work.refused.cycle", await Refusal(gamma, Beta, "back to the second"));
         Assert.Equal(open, work.Bus.Unended().Count);   // a refusal opened no request
     }
 

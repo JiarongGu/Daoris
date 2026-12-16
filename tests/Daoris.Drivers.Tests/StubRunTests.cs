@@ -4,11 +4,12 @@ using Xunit;
 namespace Daoris.Drivers.Tests;
 
 [Trait("Category", "Process")]
-public class StubRunTests : IDisposable
+public class StubRunTests : IAsyncLifetime
 {
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     AccountState StateOf(AccountId id) => h.Accounts.List().Single(a => a.Id == id).State;
 
@@ -95,7 +96,7 @@ public class StubRunTests : IDisposable
     [InlineData(true)]   // the real side: the stub as the process it is, through its own console, held by its job
     public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done(bool real)
     {
-        using var own = real ? new Harness(real: true) : null;
+        await using var own = real ? new Harness(real: true) : null;
         var h = own ?? this.h;
         var account = await h.SignedIn(TestAgents.Stub, "a");
         var (run, facts) = await h.Start(h.Request("hello", model: "stub-large"));
@@ -218,16 +219,16 @@ public class StubRunTests : IDisposable
     [InlineData(true)]   // the real side: the stub as the process it is, through its own console, held by its job
     public async Task A_cancel_reaps_the_agent_and_what_it_started_and_ends_cancelled(bool real)
     {
-        using var own = real ? new Harness(real: true) : null;
+        await using var own = real ? new Harness(real: true) : null;
         var h = own ?? this.h;
         await h.SignedIn(TestAgents.Stub, "a");
         var (run, facts) = await h.Start(h.Request("stub:spawn"));
         var held = One<Said>(await facts.Until(f => f is Said)).Text["child holds ".Length..];
         Assert.Throws<IOException>(() => File.Open(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
 
-        await run.CancelAsync();
-        Assert.True(SpinWait.SpinUntil(() => { try { File.Open(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); return true; } catch (IOException) { return false; } }, Harness.Guard));
+        await run.CancelAsync().WaitAsync(Harness.Guard);
         Assert.Equal(EndKind.Cancelled, One<Ended>(await facts.ThroughEnd()).Kind);
+        using var released = File.Open(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
     [Fact]
@@ -357,7 +358,7 @@ public class StubRunTests : IDisposable
     public async Task A_sign_in_of_a_kind_with_no_installed_adapter_installs_nothing_and_says_so_and_one_whose_program_does_not_start_says_that()
     {
         var log = new List<string>();
-        using var bare = new Harness(with: o => o with { Toolchain = new Toolchain(h.Home("bare-home")), Log = line => { lock (log) log.Add(line); } });
+        await using var bare = new Harness(with: o => o with { Toolchain = new Toolchain(h.Home("bare-home")), Log = line => { lock (log) log.Add(line); } });
         var missing = bare.Accounts.Add(AgentId.ClaudeCode, bare.Home("a"));
         Assert.Equal(UnstartedKind.NotInstalled, (await Assert.ThrowsAsync<AgentUnstarted>(() => bare.Fleet.SignInAsync(missing, CancellationToken.None))).Kind);
         Assert.False(Directory.Exists(Path.Combine(h.Home("bare-home"), "toolchain")));   // nothing was installed

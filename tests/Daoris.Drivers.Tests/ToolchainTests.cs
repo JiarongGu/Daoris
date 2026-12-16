@@ -93,13 +93,15 @@ public class ToolchainTests : IDisposable
     // An installer that holds each install until it is let go.
     sealed class Holding(IToolInstaller inner) : IToolInstaller
     {
-        public readonly TaskCompletionSource Go = new();
+        public readonly TaskCompletionSource Go = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Entered;
         public Task<string> LatestAsync(string package, CancellationToken ct) => inner.LatestAsync(package, ct);
         public async Task<string> InstallAsync(string package, string version, string folder, CancellationToken ct)
         {
             Interlocked.Increment(ref Entered);
-            await Go.Task.WaitAsync(ct);
+            Started.TrySetResult();
+            await Go.Task.WaitAsync(ct).WaitAsync(Harness.Guard);
             return await inner.InstallAsync(package, version, folder, ct);
         }
     }
@@ -114,6 +116,7 @@ public class ToolchainTests : IDisposable
         var updater = new ToolchainUpdater(toolchain, installer, held, new FakeClock(), TimeSpan.FromSeconds(30));
 
         var both = new[] { updater.UpdateAsync(Claude, "1.0.0", CancellationToken.None), updater.UpdateAsync(Claude, "1.0.0", CancellationToken.None) };
+        await installer.Started.Task.WaitAsync(Harness.Guard);
         var entered = installer.Entered;
         installer.Go.SetResult();
 
@@ -131,7 +134,7 @@ public class ToolchainTests : IDisposable
         using var cancel = new CancellationTokenSource();
 
         var updating = updater.UpdateAsync(Claude, "1.0.0", cancel.Token);
-        while (installer.Entered == 0) await Task.Yield();
+        await installer.Started.Task.WaitAsync(Harness.Guard);
         cancel.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updating);
@@ -150,7 +153,7 @@ public class ToolchainTests : IDisposable
         var before = File.ReadAllText(Path.Combine(dir.Sub("home"), "toolchain.json"));
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().UpdateAsync(Claude, "2.0.0", CancellationToken.None));
-        var mute = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater(TimeSpan.FromSeconds(2)).UpdateAsync(Claude, "3.0.0", CancellationToken.None));
+        var mute = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater(TimeSpan.Zero).UpdateAsync(Claude, "3.0.0", CancellationToken.None));
 
         Assert.Contains("boom: the adapter cannot start", refused.Message);
         Assert.Contains("2.0.0", refused.Message);
@@ -354,7 +357,7 @@ public class ToolchainTests : IDisposable
     [Fact]
     public async Task A_packaged_kind_with_no_record_ends_its_start_fatal_naming_the_update_that_installs_it()
     {
-        using var h = new Harness();
+        await using var h = new Harness();
         var account = h.Accounts.Add(Claude, h.Home("a"));
 
         var (_, facts) = await h.Start(h.Request("hello", agent: Claude, account: account));

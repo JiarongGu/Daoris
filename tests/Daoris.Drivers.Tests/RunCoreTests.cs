@@ -1,15 +1,15 @@
-using System.Diagnostics;
 using Daoris.Kernel;
 using Xunit;
 
 namespace Daoris.Drivers.Tests;
 
 /// <summary>What a transport reports into: a fact reported from a line peer's reading loop must not wait on the account's file.</summary>
-public class RunCoreTests : IDisposable
+public class RunCoreTests : IAsyncLifetime
 {
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     RunCore Core() => new(h.Accounts, h.Accounts.Add(TestAgents.Stub, h.Home("a")), h.Clock, _ => Task.FromResult<Used?>(null));
 
@@ -19,18 +19,17 @@ public class RunCoreTests : IDisposable
     public async Task A_fact_reported_while_the_account_store_is_held_returns_at_once_and_is_handed_on_at_once_in_its_order()
     {
         var core = Core();
-        var hold = Hold();
-        var clock = Stopwatch.StartNew();
-        core.Said("one");
-        core.Report(new ContextNow(h.Clock.Now, 1, 2), record: true);
-        core.Said("two");
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(3), $"the caller waited {clock.Elapsed} for the account's file");
-        var heard = new List<RunFact>();
-        while (heard.Count < 3 && await core.Reader.WaitToReadAsync().AsTask().WaitAsync(Harness.Guard))   // the store is still held
-            while (core.Reader.TryRead(out var fact)) heard.Add(fact);
-        hold.Dispose();
-        Assert.Equal(["one", "two"], heard.OfType<Said>().Select(s => s.Text));
-        Assert.IsType<ContextNow>(heard[1]);
+        using (Hold())
+        {
+            core.Said("one");
+            core.Report(new ContextNow(h.Clock.Now, 1, 2), record: true);
+            core.Said("two");
+            var heard = new List<RunFact>();
+            while (heard.Count < 3 && await core.Reader.WaitToReadAsync().AsTask().WaitAsync(Harness.Guard))   // the store is still held
+                while (core.Reader.TryRead(out var fact)) heard.Add(fact);
+            Assert.Equal(["one", "two"], heard.OfType<Said>().Select(s => s.Text));
+            Assert.IsType<ContextNow>(heard[1]);
+        }
         await core.Drained(Harness.Guard);
     }
 
@@ -61,14 +60,18 @@ public class RunCoreTests : IDisposable
     public async Task What_is_queued_to_be_recorded_at_the_end_of_a_run_is_waited_for_within_the_bound_and_no_longer()
     {
         var core = Core();
-        var hold = Hold();
-        core.Said("one");
-        core.End(EndKind.Done, null);
-        var clock = Stopwatch.StartNew();
-        await core.Drained(TimeSpan.FromMilliseconds(300));   // still held: it gives up at the bound
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
-        hold.Dispose();
-        await core.Drained(Harness.Guard);   // free: the queue empties and it returns
+        using (Hold())
+        {
+            core.Said("one");
+            core.End(EndKind.Done, null);
+            await core.Drained(TimeSpan.Zero).WaitAsync(Harness.Guard);   // the bound has already elapsed, with the store still held
+            Assert.IsType<Said>(await core.Reader.ReadAsync(Patience.Token));
+            Assert.False(core.Reader.TryRead(out _));   // Ended waits for its record
+        }
+        await core.Drained(Harness.Guard);
+        var facts = new List<RunFact>();
+        await foreach (var fact in core.Reader.ReadAllAsync(Patience.Token)) facts.Add(fact);
+        Assert.IsType<Ended>(facts.Last());
     }
 
     // Gemini keys given to accounts, so the seal holds them.

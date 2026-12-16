@@ -24,28 +24,40 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
 
     static string MachineHome(string folder) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder);
 
-    static string Git(string cwd, params string[] arguments)
+    static async Task<string> Git(string cwd, params string[] arguments)
     {
         var info = new ProcessStartInfo("git") { WorkingDirectory = cwd, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in arguments) info.ArgumentList.Add(a);
         using var process = Process.Start(info)!;
-        var error = process.StandardError.ReadToEndAsync();
-        var text = process.StandardOutput.ReadToEnd();
-        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException("git " + arguments[0]); }
-        return process.ExitCode == 0 ? text : throw new InvalidOperationException($"git {arguments[0]} failed: {error.Result}");
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            var error = process.StandardError.ReadToEndAsync(bound.Token);
+            var text = process.StandardOutput.ReadToEndAsync(bound.Token);
+            await Task.WhenAll(error, text, process.WaitForExitAsync(bound.Token));
+            return process.ExitCode == 0 ? await text : throw new InvalidOperationException($"git {arguments[0]} failed: {await error}");
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+                await process.WaitForExitAsync().WaitAsync(Harness.Guard);
+            }
+        }
     }
 
-    string Repository(string readme)
+    async Task<string> Repository(string readme)
     {
         var repo = dir.Sub("repo");
         Directory.CreateDirectory(repo);
-        Git(repo, "init", "-q");
+        await Git(repo, "init", "-q");
         File.WriteAllText(Path.Combine(repo, "README.md"), readme);
-        Git(repo, "add", "-A");
-        Git(repo, "-c", "user.name=scratch", "-c", "user.email=scratch@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "start");
-        Git(repo, "config", "user.name", "scratch");
-        Git(repo, "config", "user.email", "scratch@example.invalid");
-        Git(repo, "config", "commit.gpgsign", "false");
+        await Git(repo, "add", "-A");
+        await Git(repo, "-c", "user.name=scratch", "-c", "user.email=scratch@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "start");
+        await Git(repo, "config", "user.name", "scratch");
+        await Git(repo, "config", "user.email", "scratch@example.invalid");
+        await Git(repo, "config", "commit.gpgsign", "false");
         return repo;
     }
 
@@ -88,14 +100,14 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     [RealFact]
     public async Task Claude_builds_on_a_scratch_repository_commits_ends_its_turn_and_reports_its_tier()
     {
-        var repo = Repository("A scratch repository.\n");
+        var repo = await Repository("A scratch repository.\n");
         var (facts, _) = await OneTurn(AgentId.ClaudeCode, MachineHome(".claude"), repo,
             "Create a file named hello.txt containing the word hello, commit it with git, then end your turn.", RunMode.Own, PermissionReply.AllowOnce);
 
         Assert.Equal(EndKind.Done, facts.OfType<Ended>().Single().Kind);
         Assert.Contains("hello", File.ReadAllText(Path.Combine(repo, "hello.txt")), StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(2, Git(repo, "log", "--oneline").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Equal("", Git(repo, "status", "--porcelain").Trim());
+        Assert.Equal(2, (await Git(repo, "log", "--oneline")).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal("", (await Git(repo, "status", "--porcelain")).Trim());
         var tier = Assert.Single(facts.OfType<TierRan>());
         Assert.False(string.IsNullOrEmpty(tier.Ran), "the tier that ran is not reported");
     }
@@ -103,13 +115,13 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     [RealFact]
     public async Task Codex_reads_a_scratch_repository_read_only_and_answers_PASS_as_its_last_message()
     {
-        var repo = Repository("The word to answer with is PASS.\n");
+        var repo = await Repository("The word to answer with is PASS.\n");
         var (facts, last) = await OneTurn(AgentId.CodexAcp, MachineHome(".codex"), repo,
             "Read README.md and answer with the word it names and nothing else. Change nothing.", RunMode.Read, PermissionReply.AllowOnce);
 
         Assert.Equal(EndKind.Done, facts.OfType<Ended>().Single().Kind);
         Assert.Equal("PASS", last);
-        Assert.Equal("", Git(repo, "status", "--porcelain").Trim());
+        Assert.Equal("", (await Git(repo, "status", "--porcelain")).Trim());
         Assert.False(string.IsNullOrEmpty(Assert.Single(facts.OfType<TierRan>()).Ran), "the tier that ran is not reported");
     }
 
@@ -142,7 +154,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
         var account = accounts.Add(agent, home);
         using (var signin = new CancellationTokenSource(Bound))
             Assert.True(await fleet.SignInAsync(account, signin.Token), "the machine's own sign-in is not signed in for " + agent.Value);
-        var repo = Repository("A scratch repository.\n");
+        var repo = await Repository("A scratch repository.\n");
 
         async Task<(string Conversation, string Said, Tokens? Spent)> Turn(string prompt, string? resume)
         {

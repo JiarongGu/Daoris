@@ -6,11 +6,12 @@ namespace Daoris.Drivers.Tests;
 /// <summary>The Codex kind signs in through its app-server's own login (docs/rebuild/02-agents.md, the sign-in): the stub's app-server answers it in the schema's shapes (`Login` in the
 /// stub), in the account's home as `CODEX_HOME` names it, so what the stub keeps there shows where the login ran.</summary>
 [Trait("Category", "Process")]
-public class CodexSignInTests : IDisposable
+public class CodexSignInTests : IAsyncLifetime
 {
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     static AccountId SignedOut(Harness at, params string[] files)
     {
@@ -48,7 +49,7 @@ public class CodexSignInTests : IDisposable
     [InlineData(true)]
     public async Task A_sign_in_logs_in_though_the_server_names_an_account_unless_the_account_is_the_machine_s_own(bool machine)
     {
-        using var at = new Harness(adapters: dir => AgentAdapter.ShippedIn(Path.Combine(dir, "profile")));
+        await using var at = new Harness(adapters: dir => AgentAdapter.ShippedIn(Path.Combine(dir, "profile")));
         var home = machine ? Path.Combine(at.Dir.Path, "profile", ".codex") : at.Home("a");
 
         Assert.True(await at.Fleet.SignInAsync(at.Accounts.Add(AgentId.CodexAcp, home), CancellationToken.None).WaitAsync(Harness.Guard));

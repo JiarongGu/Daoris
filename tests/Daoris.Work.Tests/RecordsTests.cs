@@ -120,10 +120,16 @@ public class RecordsTests
         using var deadline = new CancellationTokenSource(Guard);
         await using var watch = work.Rows.Single(r => r.Kind == "decided").Watch(deadline.Token).GetAsyncEnumerator(deadline.Token);
         Assert.True(await watch.MoveNextAsync());   // the snapshot is taken: the watch stands
-        var release = new TaskCompletionSource();
-        work.Audit.Building = () => release.Task.Wait();   // a build that holds until it is let go
-        try { Assert.Equal(Outcome.Refused, (await Task.Run(() => work.ActAsync(Closing("z"), by, Ct)).WaitAsync(Guard)).Outcome); }   // the agent's call never waits on the audit
-        finally { release.SetResult(); }
+        var building = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        work.Audit.Building = () => { building.TrySetResult(); return release.Task.WaitAsync(deadline.Token); };
+        var decision = work.ActAsync(Closing("z"), by, deadline.Token);
+        try
+        {
+            await building.Task.WaitAsync(deadline.Token);
+            Assert.Equal(Outcome.Refused, (await decision.WaitAsync(deadline.Token)).Outcome);
+        }
+        finally { release.TrySetResult(); }
         while (await watch.MoveNextAsync())
             if (watch.Current is Upserted { Row: { Kind: "decided" } line } && line.WaitsOn?.Words?.Key == "work.audit.denied") return;   // built afterwards, off the deciding thread
         Assert.Fail("the audit never showed the refusal");

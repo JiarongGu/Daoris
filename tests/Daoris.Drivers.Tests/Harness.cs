@@ -15,7 +15,7 @@ sealed class RealFactAttribute : FactAttribute
 
 /// <summary>A fleet over the stub agent, with accounts in a scratch folder. The stub runs in memory (design 52's testing project); `real` starts it as the
 /// process it is, through the system layer, for what only a real process shows.</summary>
-sealed class Harness : IDisposable
+sealed class Harness : IAsyncDisposable
 {
     public static readonly TimeSpan Guard = Patience.Span;
 
@@ -67,13 +67,21 @@ sealed class Harness : IDisposable
         return (run, new FactReader(run));
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         foreach (var run in runs)
         {
+            using var bound = new CancellationTokenSource(Guard);
             var stopping = run.CancelAsync();
-            Clock.Now += ProcessTransport.StopGrace;   // a stop waits on its agent no longer than its grace, on this clock: past it, the run is reaped
-            stopping.Wait(Guard);
+            var due = Clock.Now + ProcessTransport.StopGrace;
+            var armed = Clock.UntilWaiting(due, bound.Token);
+            if (await Task.WhenAny(stopping, armed) == armed)
+            {
+                await armed;
+                Clock.Now = due;
+            }
+            bound.Cancel();
+            await stopping.WaitAsync(Guard);
         }
         Fleet.Dispose();
         Scheduler.Dispose();

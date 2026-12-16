@@ -7,13 +7,14 @@ namespace Daoris.Drivers.Tests;
 
 // The credential files here are the tests' own, under the scratch folder; the machine's own .claude and .codex are never read.
 [Trait("Category", "Process")]
-public class SignInGuardTests : IDisposable
+public class SignInGuardTests : IAsyncLifetime
 {
     const long Past = 946684800000, Far = 4102444800000;   // 2000 and 2100, in ms
 
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     string Credentials(string home) => Path.Combine(home, ".credentials.json");
 

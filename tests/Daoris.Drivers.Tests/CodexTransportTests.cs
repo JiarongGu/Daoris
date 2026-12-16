@@ -7,7 +7,7 @@ namespace Daoris.Drivers.Tests;
 /// in the account's home, one `{dir, msg}` per line as `Recordings/codex-app-server-0.172.0.jsonl` is written): an `in` frame is sent, an `out` frame waits for the client's
 /// next line, which the stub keeps in `app-server-received.jsonl`. Each test builds its script from the recorded frames or from the schema's shapes.</summary>
 [Trait("Category", "Process")]
-public class CodexTransportTests : IDisposable
+public class CodexTransportTests : IAsyncLifetime
 {
     const string Thread = "01a24768-1360-7411-9b60-0b41304d1b4d", Turn = "01a24768-1aed-7fa0-8c97-836805ca77fa";
 
@@ -19,7 +19,8 @@ public class CodexTransportTests : IDisposable
 
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     static JsonObject In(string json) => new() { ["dir"] = "in", ["msg"] = JsonNode.Parse(json) };
 
@@ -157,7 +158,7 @@ public class CodexTransportTests : IDisposable
     public async Task A_windows_workspace_write_first_turn_that_shows_nothing_for_the_quiet_wait_says_codex_is_preparing_its_sandbox()
     {
         if (!OperatingSystem.IsWindows()) return;   // the row of the system whose sandbox Codex prepares
-        using var quiet = new Harness(with: o => o with { QuietWait = TimeSpan.FromMilliseconds(300) });
+        await using var quiet = new Harness(with: o => o with { QuietWait = TimeSpan.Zero });
         var account = await quiet.SignedIn(AgentId.CodexAcp, "a");
         File.WriteAllLines(Path.Combine(quiet.Home("a"), "app-server-script.jsonl"), Script([.. Opening[..5], AsAsked(), .. Opening[6..]]));
         var (run, facts) = await quiet.Start(quiet.Request("go", AgentId.CodexAcp, account) with { Mode = RunMode.Own });
@@ -190,7 +191,7 @@ public class CodexTransportTests : IDisposable
     {
         foreach (var allow in new[] { true, false })
         {
-            using var each = new Harness();
+            await using var each = new Harness();
             var heard = new List<PermissionAsk>();
             var account = await each.SignedIn(AgentId.CodexAcp, "a");
             File.WriteAllLines(Path.Combine(each.Home("a"), "app-server-script.jsonl"), Script([.. Opening, In($$"""{"method":"{{method}}","id":7,"params":{{parameters}}}"""), Out(), Completed]));

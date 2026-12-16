@@ -5,7 +5,7 @@ using Xunit;
 namespace Daoris.Drivers.Tests;
 
 /// <summary>What only the assistant has beside her session: the word a session's end is, her handouts and linked rows, and *Get started*. Her conversation is a standing session's (Sessions' tests).</summary>
-public sealed class AssistantTests : IDisposable
+public sealed class AssistantTests : IAsyncLifetime
 {
     readonly Harness h = new();
     readonly CancellationTokenSource life = new();
@@ -31,15 +31,18 @@ public sealed class AssistantTests : IDisposable
                 lock (told) told.Add((key, words));
                 taken.Release();
                 return Task.CompletedTask;
-            }) { Spoken = () => spoken, Fresh = fresh, Retry = TimeSpan.FromMilliseconds(50) });
+            }) { Spoken = () => spoken, Fresh = fresh, Retry = TimeSpan.Zero });
         return (made, made.Watch(life.Token).GetAsyncEnumerator());
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         life.Cancel();
         assistant.Dispose();
-        h.Dispose();
+        await rows.DisposeAsync();
+        await h.DisposeAsync();
     }
 
     async Task<Row> Seen(Func<Row, bool> match)
@@ -78,13 +81,13 @@ public sealed class AssistantTests : IDisposable
     }
 
     [Fact]
-    public async Task A_word_her_session_did_not_take_is_told_again_after_a_pause_with_no_other_event_to_wake_the_assistant()
+    public async Task A_word_her_session_did_not_take_is_told_again_with_no_other_event_to_wake_the_assistant()
     {
         fail = 1;
         ended.Add(Landed("s-orchard"));
         assistant.Refresh();
 
-        await taken.WaitAsync(Harness.Guard);   // the first try failed; nothing else happened
+        Assert.True(await taken.WaitAsync(Harness.Guard));   // the first try failed; nothing else happened
 
         Assert.Equal(["ended/s-orchard"], told.Select(t => t.Key));
     }

@@ -5,12 +5,13 @@ namespace Daoris.Drivers.Tests;
 /// <summary>Who a Codex account is signed in as comes from the app-server's `account/read` beside its rate-limit read, never from `auth.json`.
 /// The stub answers `account/read` with the file `account-read.json` in its home (the reply's body), else as someone signed in on a plan; it answers it after the rate-limit read while `account-read-late` exists, and fails that read while `rate-limits-fails` does.</summary>
 [Trait("Category", "Process")]
-public class CodexIdentityTests : IDisposable
+public class CodexIdentityTests : IAsyncLifetime
 {
     const string Email = "someone@example.invalid";
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     AccountIdentity? Who(AccountId id) => h.Accounts.Shown().Single(s => s.View.Id == id).Who;
 

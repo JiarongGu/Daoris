@@ -73,11 +73,12 @@ public class UsageReadsTests
 }
 
 [Trait("Category", "Process")]
-public class UsageAndSignInTests : IDisposable
+public class UsageAndSignInTests : IAsyncLifetime
 {
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     int Reads(string home) => File.Exists(Path.Combine(home, "usage-reads")) ? File.ReadAllLines(Path.Combine(home, "usage-reads")).Length : 0;
 
@@ -175,7 +176,7 @@ public class UsageAndSignInTests : IDisposable
         Assert.DoesNotContain("sk-ant", died.Args["last"]);
         Assert.DoesNotContain("pw@", died.Args["last"]);
 
-        using var slow = new Harness(with: o => o with { ReadTimeout = TimeSpan.Zero });
+        await using var slow = new Harness(with: o => o with { ReadTimeout = TimeSpan.Zero });
         var late = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
         Assert.Null(await slow.Fleet.ReadUsageAsync(late, CancellationToken.None));
         Assert.Equal("agents.read.timeout", slow.Fleet.WhyNoUsage(late)!.Words.Key);
@@ -207,7 +208,7 @@ public class UsageAndSignInTests : IDisposable
     [Fact]
     public async Task The_machine_account_is_never_renewed_by_a_read_the_press_included_and_says_it_updates_when_Claude_next_runs_and_is_read_while_fresh()
     {
-        using var m = new Harness(adapters: root => [.. TestAgents.All, new StubAdapter(new AgentId("stub-machine"), machine: Path.Combine(root, "machine-home"))]);
+        await using var m = new Harness(adapters: root => [.. TestAgents.All, new StubAdapter(new AgentId("stub-machine"), machine: Path.Combine(root, "machine-home"))]);
         var account = m.Accounts.Add(new AgentId("stub-machine"), Directory.CreateDirectory(m.Home("machine-home")).FullName);
         m.Accounts.Record(account, new SignedIn(m.Clock.Now));
         Credentials(m.Home("machine-home"), 946684800000);
@@ -263,7 +264,7 @@ public class UsageAndSignInTests : IDisposable
     public async Task Each_failed_read_writes_one_line_to_the_log_with_its_reason_and_no_path()
     {
         var log = new List<string>();
-        using var logged = new Harness(with: o => o with { Log = line => { lock (log) log.Add(line); } });
+        await using var logged = new Harness(with: o => o with { Log = line => { lock (log) log.Add(line); } });
         var account = await logged.SignedIn(TestAgents.Stub, "a");
         File.WriteAllText(Path.Combine(logged.Home("a"), "usage-fails"), "");
         await logged.Fleet.ReadUsageAsync(account, CancellationToken.None);

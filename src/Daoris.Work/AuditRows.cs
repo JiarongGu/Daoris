@@ -25,15 +25,19 @@ sealed class AuditRows(Gate policy, TimeProvider clock, Func<string?, Words> who
     public void Poke()
     {
         if (Interlocked.Exchange(ref poked, 1) == 1) return;
-        _ = Task.Run(() => { Interlocked.Exchange(ref poked, 0); Source.Refresh(); });
+        _ = Task.Run(async () =>
+        {
+            Interlocked.Exchange(ref poked, 0);
+            if (Building is { } building) await building();
+            Source.Refresh();
+        });
     }
 
     /// <summary>A test's seam: told as a build starts, on the thread that builds.</summary>
-    internal Action? Building { get; set; }
+    internal Func<Task>? Building { get; set; }
 
     IReadOnlyList<Row> Build()
     {
-        Building?.Invoke();
         var asked = new Dictionary<string, QuestionState>();
         foreach (var q in questions()) asked.TryAdd(q.Asked.Asker, q);   // the first question of an asker, as a scan would find it
         var (lines, total) = policy.Audit(Shown);

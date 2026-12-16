@@ -6,11 +6,12 @@ namespace Daoris.Drivers.Tests;
 /// <summary>What an ACP sign-in needs from the client for the agent's own login (recorded 2026-12-04 on claude-agent-acp 0.114.0): Claude lists a login method only for a
 /// client that declares terminal auth, and the method is a command the client runs (`_meta["terminal-auth"]`), which says where to sign in. Codex's is its app-server's (`CodexSignInTests`).</summary>
 [Trait("Category", "Process")]
-public class SignInStepTests : IDisposable
+public class SignInStepTests : IAsyncLifetime
 {
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     static JsonObject Initialized(params JsonObject[] methods) => new()
     {

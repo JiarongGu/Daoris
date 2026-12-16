@@ -6,11 +6,12 @@ namespace Daoris.Drivers.Tests;
 /// <summary>Each shape a real adapter was recorded to use, played back through the transport by the stub (its `replay.json` names what each
 /// method answers, and `requests.jsonl` is what the transport sent). The words are the recording's, never a test author's.</summary>
 [Trait("Category", "Process")]
-public class RecordedShapeTests : IDisposable
+public class RecordedShapeTests : IAsyncLifetime
 {
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     static JsonObject Ok(JsonNode result) => new() { ["result"] = result.DeepClone() };
     static JsonObject Refused(JsonNode error) => new() { ["error"] = error.DeepClone() };

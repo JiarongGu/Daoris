@@ -4,11 +4,12 @@ using Xunit;
 namespace Daoris.Drivers.Tests;
 
 [Trait("Category", "Process")]
-public class InquiryTests : IDisposable
+public class InquiryTests : IAsyncLifetime
 {
     readonly Harness h = new();
 
-    public void Dispose() => h.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => h.DisposeAsync().AsTask();
 
     Inquiry Ask(string prompt, TimeSpan? deadline = null) => new(TestAgents.Stub, null, h.Dir.Path, prompt, deadline ?? Harness.Guard);
 
@@ -36,9 +37,10 @@ public class InquiryTests : IDisposable
     public async Task A_run_still_going_at_the_deadline_is_timed_out_and_ended_before_the_answer_returns()
     {
         await h.SignedIn(TestAgents.Stub, "a");
-        var answer = await Inquiries.AskAsync(h.Fleet, Ask("stub:wait", TimeSpan.FromMilliseconds(500)), CancellationToken.None);
-        // The stub never ends, so whatever it managed by the deadline (started or not, said "waiting" or not) the run is timed
-        // out and its process gone. What it had said by then depends on how loaded the machine is, so it is not asserted.
+        var (run, _) = await h.Start(h.Request("stub:wait") with { Mode = RunMode.Read });
+        Assert.NotEmpty(h.Processes.LivePrograms());
+        // Start with a live run and the deadline already due. Startup time cannot decide which path was tested.
+        var answer = await Inquiries.AskAsync(new OneRun(run), Ask("stub:wait", TimeSpan.Zero), Patience.Token);
         Assert.Equal(Outcome.TimedOut, answer.Outcome);
         Assert.Empty(h.Processes.LivePrograms());   // its process is gone
     }
@@ -102,7 +104,7 @@ public class InquiryTests : IDisposable
 
     sealed class OneRun(Run run) : IAgents
     {
-        public Ticket Admit(StartRequest request, Seating seat) => new Scheduler(new Daoris.Kernel.Tests.TestMachine(), TimeProvider.System).Queue(new Daoris.Kernel.AdmissionRequest(Daoris.Kernel.AdmissionRequest.Session, seat.Session, seat.Role, seat.Patience));
+        public Ticket Admit(StartRequest request, Seating seat) => new Scheduler(new Daoris.Kernel.Tests.TestMachine(), new FakeClock()).Queue(new Daoris.Kernel.AdmissionRequest(Daoris.Kernel.AdmissionRequest.Session, seat.Session, seat.Role, seat.Patience));
         public IReadOnlyList<AgentInfo> Known => [];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => Task.FromResult(run);
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) => throw new NotSupportedException();

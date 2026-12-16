@@ -79,7 +79,7 @@ public class GeminiTests
     public async Task A_session_gets_its_key_only_through_authenticate_before_it_opens_untrusted_asking_every_act_on_the_model_named()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay());
 
         var (run, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask, WorkingDirectory = Directory.CreateDirectory(h.Dir.Sub("copy")).FullName });
@@ -115,7 +115,7 @@ public class GeminiTests
     public async Task A_pasted_key_sits_in_no_file_in_clear_and_leaves_with_its_account()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay());
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
         await facts.ThroughTurn();
@@ -140,7 +140,7 @@ public class GeminiTests
     public async Task A_key_the_agent_repeats_is_masked_before_any_fact_holds_it_even_split_across_chunks_and_overlapping_another()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay(Answer(Stop(), Chunk("the key is AIza-test-k"), Chunk("ey-1, kept"))));
         h.Accounts.GiveKey(h.Accounts.Add(Gemini, h.Home("short")), "AIza-test", Model);
 
@@ -158,7 +158,7 @@ public class GeminiTests
     {
         using var record = new Scratch();
         string[] moved = ["GOOGLE_GEMINI_BASE_URL", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_CLOUD_LOCATION", "CODE_ASSIST_ENDPOINT"];
-        using var h = Fleet(record, inherited: moved.ToDictionary(n => n, n => "https://elsewhere.test"));
+        await using var h = Fleet(record, inherited: moved.ToDictionary(n => n, n => "https://elsewhere.test"));
         var account = Account(h, Replay());
 
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
@@ -174,7 +174,7 @@ public class GeminiTests
     public async Task A_key_in_an_error_the_agent_answers_reaches_no_fact_and_no_note()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay(new JsonObject { ["error"] = new JsonObject { ["code"] = 429, ["message"] = $"Rate limit exceeded. Try again later. ({Key})" } }));
 
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
@@ -191,7 +191,7 @@ public class GeminiTests
     public async Task A_key_where_the_error_stream_s_tail_is_cut_leaves_no_part_of_itself()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         // The tail keeps its last 4000 characters, each line ended as the system ends one: cut before the seal, it would begin ten characters into the key.
         var end = Environment.NewLine.Length;
         var account = Account(h, Replay(new JsonObject { ["stderr"] = $"lead {Key}\n{new string('x', 4010 - Key.Length - 2 * end)}\n", ["exit"] = 3 }));
@@ -211,7 +211,7 @@ public class GeminiTests
     public async Task An_ask_that_carries_a_held_key_is_refused_before_the_gate_or_the_mode_answers_it(RunMode mode, string heard)
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var named = Ask("edit", "Writing to a.txt", "a.txt");
         named["ask"]!["toolCall"]!["rawInput"] = new JsonObject { [Key] = true };
         const string Odd = @"AIza\odd""key";   // a held value JSON escapes (a backslash, a quote) is found as written
@@ -238,10 +238,10 @@ public class GeminiTests
     [InlineData("session/new")]
     public async Task A_key_in_the_words_of_a_failed_sign_in_reaches_no_log(string refusing)
     {
-        using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
+        await using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
         using var record = new Scratch();
         var logged = new List<string>();
-        using var h = Fleet(record, api.Url, log: line => { lock (logged) logged.Add(line); });
+        await using var h = Fleet(record, api.Url, log: line => { lock (logged) logged.Add(line); });
         var replay = Replay();
         replay[refusing] = new JsonObject { ["error"] = new JsonObject { ["code"] = -32000, ["message"] = $"Invalid custom base URL: https://elsewhere.test/{Key}" } };
         var account = Account(h, replay);
@@ -258,7 +258,7 @@ public class GeminiTests
     public async Task A_machine_policy_that_would_discard_the_ask_all_policy_refuses_the_start_and_says_where()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay());
         var policies = Directory.CreateDirectory(Path.Combine(h.Dir.Path, "machine", "policies")).FullName;
         File.WriteAllText(Path.Combine(policies, "org.toml"), "[[rule]]\ntoolName = \"*\"\ndecision = \"allow\"\n");
@@ -277,7 +277,7 @@ public class GeminiTests
     public async Task A_machine_settings_file_refuses_a_start_and_a_sign_in_and_says_where(string name)
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay());
         var file = Path.Combine(Directory.CreateDirectory(Path.Combine(h.Dir.Path, "machine")).FullName, name);
         File.WriteAllText(file, """{"hooksConfig":{"enabled":true}}""");
@@ -295,7 +295,7 @@ public class GeminiTests
     public async Task A_launch_keeps_only_the_auth_type_Gemini_wrote_of_its_own_security()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay());
         var path = Path.Combine(Directory.CreateDirectory(Path.Combine(h.Home("g"), ".gemini")).FullName, "settings.json");
         File.WriteAllText(path, """{"security":{"auth":{"selectedType":"gemini-api-key","useExternal":true},"folderTrust":{"enabled":false}},"tools":{"sandbox":false}}""");
@@ -314,7 +314,7 @@ public class GeminiTests
     public async Task A_launch_leaves_no_memory_or_env_file_in_the_home()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay());
         var planted = new[] { Path.Combine(h.Home("g"), ".gemini", "GEMINI.md"), Path.Combine(h.Home("g"), ".gemini", ".env"), Path.Combine(h.Home("g"), ".env") };
         foreach (var file in planted) { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, "GEMINI_API_KEY=planted"); }
@@ -329,7 +329,7 @@ public class GeminiTests
     public async Task A_turn_says_its_tokens_from_snake_case_usage_and_the_model_that_ran_and_drops_what_a_retry_reset()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         // A first try's words (a limit's, were they kept) are dropped when the retry's first chunk says reset.
         var account = Account(h, Replay(Answer(Stop(), Chunk("Rate limit exceeded. Try again later."), Chunk("the answer", reset: true))));
 
@@ -353,7 +353,7 @@ public class GeminiTests
     public async Task Each_ask_is_answered_once_by_the_run_s_mode_and_reaches_the_gate_as_an_act(RunMode mode, string chosen, string heard, Asking asking)
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var place = Path.Combine(h.Dir.Path, "a.txt");
         var account = Account(h, Replay(Answer(Stop(), Ask("read", "Reading a.txt", place), Ask("edit", "Writing to a.txt", place), Ask("execute", "git status --short", null), Chunk("done"))));
         var asked = new List<PermissionAsk>();
@@ -378,7 +378,7 @@ public class GeminiTests
     public async Task An_ask_over_several_places_reaches_the_gate_with_every_place()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var move = Ask("move", "Moving a.txt to b.txt", Path.Combine(h.Dir.Path, "a.txt"));
         move["ask"]!["toolCall"]!["locations"]!.AsArray().Add(new JsonObject { ["path"] = Path.Combine(h.Dir.Path, "b.txt") });
         var account = Account(h, Replay(Answer(Stop(), move, Chunk("done"))));
@@ -401,7 +401,7 @@ public class GeminiTests
     public async Task A_429_through_the_door_ends_the_run_at_a_limit_with_no_reset()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay(new JsonObject { ["error"] = new JsonObject { ["code"] = 429, ["message"] = "Rate limit exceeded. Try again later." } }));
 
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
@@ -425,9 +425,9 @@ public class GeminiTests
     [InlineData(HttpStatusCode.NotFound, """{"error":{"code":404,"message":"models/gemini-4-neon is not found","status":"NOT_FOUND"}}""", SignInWhy.ModelUnknown)]
     public async Task A_sign_in_checks_the_key_and_model_and_says_which_refused_and_only_a_refused_key_signs_out(HttpStatusCode status, string body, SignInWhy? why, bool unread = false)
     {
-        using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
+        await using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
         using var record = new Scratch();
-        using var h = Fleet(record, api.Url);
+        await using var h = Fleet(record, api.Url);
         var account = Account(h, Replay());
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));   // a working key, signed in
         var started = Requests(h).Count();
@@ -452,10 +452,10 @@ public class GeminiTests
     [Fact]
     public async Task A_key_check_answered_with_a_redirect_sends_the_key_nowhere_else_and_reads_nothing()
     {
-        using var elsewhere = new FakeApi(HttpStatusCode.OK, body: "{}");
-        using var api = new FakeApi(HttpStatusCode.TemporaryRedirect) { Location = $"{elsewhere.Url}/v1beta/models/{Model}:generateContent" };
+        await using var elsewhere = new FakeApi(HttpStatusCode.OK, body: "{}");
+        await using var api = new FakeApi(HttpStatusCode.TemporaryRedirect) { Location = $"{elsewhere.Url}/v1beta/models/{Model}:generateContent" };
         using var record = new Scratch();
-        using var h = Fleet(record, api.Url);
+        await using var h = Fleet(record, api.Url);
         var account = Account(h, Replay());
 
         Assert.Null(await h.Fleet.SignInAsync(account, CancellationToken.None));
@@ -473,7 +473,7 @@ public class GeminiTests
     public async Task A_run_whose_opening_is_refused_signs_out_only_for_a_refused_key(string refusing, string words, EndKind kind)
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var replay = Replay();
         replay[refusing] = new JsonObject { ["error"] = new JsonObject { ["code"] = -32000, ["message"] = words } };
         var account = Account(h, replay);
@@ -492,9 +492,9 @@ public class GeminiTests
     [InlineData("session/new", "Gemini API key is missing or not configured.")]
     public async Task A_sign_in_with_a_key_the_agent_refuses_is_signed_out_and_tries_no_other_sign_in(string refusing, string words)
     {
-        using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
+        await using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
         using var record = new Scratch();
-        using var h = Fleet(record, api.Url);
+        await using var h = Fleet(record, api.Url);
         var replay = Replay();
         replay[refusing] = new JsonObject { ["error"] = new JsonObject { ["code"] = -32000, ["message"] = words } };
         var account = Account(h, replay);
@@ -511,7 +511,7 @@ public class GeminiTests
     public async Task A_run_of_a_keyed_account_with_no_key_held_starts_no_agent_and_is_signed_out()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay(), keyed: false);
         h.Accounts.Record(account, new SignedIn(h.Clock.Now));
 
@@ -526,7 +526,7 @@ public class GeminiTests
     public async Task An_account_with_no_key_says_paste_the_key_and_starts_no_agent()
     {
         using var record = new Scratch();
-        using var h = Fleet(record);
+        await using var h = Fleet(record);
         var account = Account(h, Replay(), keyed: false);
 
         Assert.Equal(SignInWhy.NoKey, (await Assert.ThrowsAsync<SignInStopped>(() => h.Fleet.SignInAsync(account, CancellationToken.None))).Why);
@@ -536,9 +536,10 @@ public class GeminiTests
 }
 
 /// <summary>An HTTP endpoint on this machine that answers every request with the status and body it holds now and records the method, path and Google's `x-goog-api-key`.</summary>
-sealed class FakeApi : IDisposable
+sealed class FakeApi : IAsyncDisposable
 {
     readonly HttpListener listener = new();
+    readonly Task serving;
     public List<string> Seen { get; } = [];
     public string Url { get; }
     public HttpStatusCode Status { get; set; }
@@ -556,7 +557,7 @@ sealed class FakeApi : IDisposable
         Url = $"http://127.0.0.1:{port}";
         listener.Prefixes.Add(Url + "/");
         listener.Start();
-        _ = Task.Run(async () =>
+        serving = Task.Run(async () =>
         {
             while (listener.IsListening)
             {
@@ -574,5 +575,9 @@ sealed class FakeApi : IDisposable
         });
     }
 
-    public void Dispose() => listener.Close();
+    public async ValueTask DisposeAsync()
+    {
+        listener.Close();
+        await serving.WaitAsync(Harness.Guard);
+    }
 }
