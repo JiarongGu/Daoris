@@ -1,18 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Daoris.Configuration;
-using Daoris.Kernel;
-using Xunit;
 using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 
 public sealed class TurnTests
 {
+    readonly Scripted driver = WaitFixture.Held();
+
     [Fact]
     public async Task A_late_proposal_of_the_same_run_is_cut_even_after_another_turn_starts()
     {
-        var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
         var id = await rig.Running();
         var sink = driver.Current;
@@ -36,7 +34,6 @@ public sealed class TurnTests
     [Fact]
     public async Task ActDone_for_another_turn_breaks_the_card_even_when_the_id_matches()
     {
-        var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
         var id = await rig.Running();
         var sink = driver.Current;
@@ -54,7 +51,6 @@ public sealed class TurnTests
     [Fact]
     public async Task Late_reports_cannot_finish_or_add_text_or_usage_to_the_next_turn()
     {
-        var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
         var id = await rig.Running();
         var sink = driver.Current;
@@ -368,7 +364,6 @@ public sealed class TurnTests
     [Fact]
     public async Task A_miss_without_an_offer_fails_the_session()
     {
-        var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
         var id = await rig.Running();
         driver.Current.Report(new Report.SayNotTaken(3));
@@ -385,25 +380,5 @@ public sealed class TurnTests
         await rig.Stop();
         Assert.True(Assert.Single(driver.Turns).Token.IsCancellationRequested);
         Assert.DoesNotContain(rig.Record(), m => m.Seq > before && SessionFact.Watched.Contains(m.Message.Kind));
-    }
-
-    [Fact]
-    public async Task Past_the_policys_resident_runs_a_session_opens_its_run_once_one_closes_first_in_first_out()
-    {
-        var hold = new TaskCompletionSource();
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), new Scripted("held", hold.Task), new Scripted(Rig.Provider));
-        var (first, _) = await rig.Start("first", new Cast("held"));
-        await rig.Until(Rig.Written(TurnStarted, first));
-        var (second, _) = await rig.Start("second");
-        await rig.Until(Rig.Became(second, SessionState.Queued));
-        var (third, _) = await rig.Start("third");
-        await rig.Until(Rig.Became(third, SessionState.Queued));
-
-        hold.SetResult();
-
-        await rig.Until(Rig.Written(RunClosed, second));
-        await rig.Until(Rig.Written(RunClosed, third));
-        Assert.Equal([(first, RunOpened), (first, RunClosed), (second, RunOpened), (second, RunClosed), (third, RunOpened), (third, RunClosed)],
-            rig.Record().Where(m => m.Message.Kind is RunOpened or RunClosed).Select(m => (m.Message.Subject, m.Message.Kind)));
     }
 }

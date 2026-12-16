@@ -1,7 +1,4 @@
-using Daoris.Configuration;
-using Daoris.Kernel;
 using Daoris.Testing;
-using Xunit;
 using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
@@ -93,8 +90,7 @@ public sealed class VerbTests
         await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [WaitFixture.Held()],
             runtimeLease: policy.Backoff * 1.5);
         var id = await rig.Running("first");
-        var (next, _) = await rig.Start("next");
-        await rig.Until(Rig.Became(next, SessionState.Queued));
+        var (next, _) = await rig.Start("next", until: SessionState.Queued);
         var attempts = 0;
         rig.Store.Writing = c =>
         {
@@ -199,8 +195,7 @@ public sealed class VerbTests
     public async Task A_direct_keyed_stop_is_refused_before_it_can_change_the_session()
     {
         await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
-        var (id, _) = await rig.Start("build");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (id, _) = await rig.Start("build", until: SessionState.WaitingOnPerson);
         var stop = new Message(Stop, id) { About = rig.Runtime, Key = "stop", Request = true, Deadline = rig.Clock.Now + Rig.Ending };
 
         var answer = await rig.Window.CallAsync(stop).WaitAsync(Patience.Token);
@@ -297,8 +292,7 @@ public sealed class VerbTests
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
         var (id, _) = await rig.Start("first", new Cast("held"));
         await opening.Task.WaitAsync(Patience.Token);
-        var (next, _) = await rig.Start("next");
-        await rig.Until(Rig.Became(next, SessionState.Queued));
+        var (next, _) = await rig.Start("next", until: SessionState.Queued);
 
         var stopping = rig.Call(Stop, id);
         try
@@ -424,10 +418,8 @@ public sealed class VerbTests
     {
         var driver = new Scripted("held", breaks: Scripted.CloseThrows, handsBack: false);
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
-        var (id, _) = await rig.Start("first", new Cast("held"));
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        var (next, _) = await rig.Start("next");
-        await rig.Until(Rig.Became(next, SessionState.Queued));
+        var (id, _) = await rig.Start("first", new Cast("held"), until: SessionState.WaitingOnPerson);
+        var (next, _) = await rig.Start("next", until: SessionState.Queued);
 
         if (park)
         {
@@ -477,8 +469,7 @@ public sealed class VerbTests
     {
         var driver = new Scripted(Rig.Provider, handsBack: false);
         await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (id, _) = await rig.Start("build it", until: SessionState.WaitingOnPerson);
         await rig.Call(Stop, id);
         var old = driver.Current;
         old.Report(new Report.ActProposed(new(1, 1, "late"), ActClass.Run, null, "old"));
@@ -499,26 +490,30 @@ public sealed class VerbTests
         Assert.DoesNotContain(next, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["reason"]!.GetValue<string>() == "late");
     }
 
-    [Fact]
-    public async Task A_queued_session_stopped_leaves_the_queue_and_resumed_queues_again()
+    [Theory, ClassData(typeof(Both))]
+    public async Task Admission_is_FIFO_even_when_a_stopped_session_queues_again_on_resume(bool resume)
     {
         var hold = new TaskCompletionSource();
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), new Scripted("held", hold.Task), new Scripted(Rig.Provider));
         var (first, _) = await rig.Start("first", new Cast("held"));
         await rig.Until(Rig.Written(TurnStarted, first));
-        var (second, _) = await rig.Start("second");
-        await rig.Until(Rig.Became(second, SessionState.Queued));
-        await rig.Call(Stop, second);
-        var resumed = await rig.Call(Resume, second);
-        await rig.Until(m => Rig.Became(second, SessionState.Queued)(m) && m.Seq > resumed.Reply!.Seq);
-
+        var (second, _) = await rig.Start("second", until: SessionState.Queued);
+        if (resume)
+        {
+            await rig.Call(Stop, second);
+            var resumed = await rig.Call(Resume, second);
+            await rig.Until(m => Rig.Became(second, SessionState.Queued)(m) && m.Seq > resumed.Reply!.Seq);
+        }
+        var (third, _) = await rig.Start("third", until: SessionState.Queued);
         hold.SetResult();
 
         await rig.Until(Rig.Became(second, SessionState.Done));
+        await rig.Until(Rig.Written(RunClosed, third));
         var record = rig.Record();
-        Assert.Equal([Value.Of(1), Value.Of(2)], record.Where(m => m.Message.Kind == ConfigurationService.Prepare && m.Message.Subject == second)
-            .Select(m => m.Message.Attrs["attempt"]));
-        Assert.True(record.Single(Rig.Written(RunClosed, first)).Seq < record.Single(Rig.Written(RunOpened, second)).Seq);
+        Assert.Equal(resume ? [Value.Of(1), Value.Of(2)] : new[] { Value.Of(1) },
+            record.Where(m => m.Message.Kind == ConfigurationService.Prepare && m.Message.Subject == second).Select(m => m.Message.Attrs["attempt"]));
+        Assert.Equal([(first, RunOpened), (first, RunClosed), (second, RunOpened), (second, RunClosed), (third, RunOpened), (third, RunClosed)],
+            record.Where(m => m.Message.Kind is RunOpened or RunClosed).Select(m => (m.Message.Subject, m.Message.Kind)));
     }
 
     [Theory]
@@ -527,8 +522,7 @@ public sealed class VerbTests
     public async Task An_invalid_request_is_refused_with_the_sentence_why_even_after_backoff(string route, string kind, string why)
     {
         await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (id, _) = await rig.Start("build it", until: SessionState.WaitingOnPerson);
 
         rig.Store.FailOnce(Refused, new Rig.Recorded.Busy());
         var pending = rig.Call(kind, route == "no life" ? "nobody" : id);

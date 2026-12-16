@@ -1,9 +1,6 @@
-using Daoris.Configuration;
 using Daoris.Hal.Protocol;
-using Daoris.Kernel;
 using Daoris.Testing;
 using Microsoft.Data.Sqlite;
-using Xunit;
 using static Daoris.Runtime.RuntimeProtocol;
 using static SQLitePCL.raw;
 
@@ -549,8 +546,7 @@ public sealed class LaunchTests : IDisposable
         Assert.Equal(("death", "start overdue"), (Rig.Body(close)["cause"]!.ToString(), Rig.Body(close)["reason"]!.ToString()));
         Assert.True(Proof(rig.Record(), driver.Programs[1].Tree.Split('/')[0]) < close.Seq);
         await rig.Advance(Policy.Backoff);
-        await rig.Ran(id, 2);
-        Assert.Equal(Entry.Continue, script.Turns.Last().Input.Kind);
+        Assert.Equal(Entry.Continue, (await rig.Input(id, 2, script)).Kind);
     }
 
     [Theory]
@@ -666,7 +662,7 @@ public sealed class LaunchTests : IDisposable
     {
         await using var rig = await Launch(policy: Policy with { Resident = 2 });
         var id = await StartWithFailedKill(rig);
-        await rig.Ran((await rig.Start("other")).Id, 1);
+        await rig.Running("other");
         var groups = rig.Record().Where(m => m.Message.Kind == HalProtocol.OpenGroup).Select(m => m.Message.Subject).ToArray();
         await rig.DropRuntime();
         var recovery = rig.RestartRuntime(shortLease ? Policy.Backoff * 1.5 : null, store =>

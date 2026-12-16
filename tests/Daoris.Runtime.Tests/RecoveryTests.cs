@@ -1,7 +1,4 @@
 using System.Text.Json;
-using Daoris.Configuration;
-using Daoris.Kernel;
-using Xunit;
 using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
@@ -178,15 +175,13 @@ public sealed class RecoveryTests
         await using var first = await Rig.Open(policy, new Scripted(Rig.Provider, new TaskCompletionSource().Task));
         var (id, _) = await first.Start("first");
         await first.Until(Rig.Written(TurnRan, id));
-        var (second, _) = await first.Start("second");
-        await first.Until(Rig.Became(second, SessionState.Queued));
+        var (second, _) = await first.Start("second", until: SessionState.Queued);
         var launching = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var driver = new Scripted(Rig.Provider, opened: (_, _) => launching.TrySetResult(), launch: new TaskCompletionSource().Task);
         await using var again = await first.Restart(driver);
 
         await launching.Task.WaitAsync(Patience.Token);
-        var (third, _) = await again.Start("third");
-        await again.Until(Rig.Became(third, SessionState.Queued));
+        var (third, _) = await again.Start("third", until: SessionState.Queued);
         await again.Stop();
         Assert.Empty(driver.Turns);
 
@@ -201,8 +196,7 @@ public sealed class RecoveryTests
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);
         await using var first = await Rig.Open(drivers: driver);
-        var (id, _) = await first.Start("build it");
-        await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (id, _) = await first.Start("build it", until: SessionState.WaitingOnPerson);
         await using var again = await first.Restart(driver);
 
         var answer = await again.Call(Say, id, "test it");

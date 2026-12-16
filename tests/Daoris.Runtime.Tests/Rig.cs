@@ -195,12 +195,15 @@ sealed class Rig : IAsyncDisposable
     }.ToJsonString();
 
     /// <summary>The window starts a session of a builder in a workspace, with the brief and the cast where one is given, and in a repository and a room both
-    /// where asked, a place configuration refuses: the session's id, and the answer as the record holds it.</summary>
-    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null, bool both = false, string role = "builder", string folder = "/work/w")
+    /// where asked, a place configuration refuses: the session's id and reply, optionally after a state change.</summary>
+    public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null, bool both = false, string role = "builder",
+        string folder = "/work/w", SessionState? until = null)
     {
         var answer = await Window.CallAsync(Starting(brief, cast, both, role, folder)).WaitAsync(Patience.Token);
         var reply = answer.Reply ?? throw new XunitException($"the start was answered {answer.Word}: {answer.Reason}");
-        return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
+        var id = (reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session");
+        if (until is { } state) await Until(Became(id, state));
+        return (id, reply);
     }
 
     public async Task<string> Running(string brief = "build", Cast? cast = null, string role = "builder")
@@ -213,6 +216,12 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The window's request of the kind about the subject, with the body given, and its answer or the kernel's word.</summary>
     public Task<Answer> Call(string kind, string subject = "work", string body = "") =>
         Window.CallAsync(new Message(kind, subject) { Request = true, Deadline = clock.Now.AddHours(1), Body = body }).WaitAsync(Patience.Token);
+
+    public async Task<Entry> Input(string id, int turn, Scripted driver)
+    {
+        await Ran(id, turn);
+        return driver.Turns.Last().Input;
+    }
 
     public async Task WithdrawStop(string id)
     {

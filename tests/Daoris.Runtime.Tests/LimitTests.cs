@@ -1,7 +1,4 @@
-using Daoris.Configuration;
-using Daoris.Kernel;
 using Daoris.Testing;
-using Xunit;
 using static Daoris.Runtime.RuntimeProtocol;
 using static Daoris.Runtime.Tests.WaitFixture;
 
@@ -256,8 +253,7 @@ public sealed class LimitTests
         if (reset) driver.Current.Report(new Report.LimitHit(Resets: until));
         driver.Current.End(reset ? "limited" : "yielded");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        var (other, _) = await rig.Start("short", new("short"));
-        await rig.Until(Rig.Became(other, SessionState.Queued));
+        var (other, _) = await rig.Start("short", new("short"), until: SessionState.Queued);
         await Park(rig, id, rig.Clock.Now + policy.Park);
         await rig.Until(Rig.Became(other, SessionState.Done));
         Assert.True(driver.Disposed.Task.IsCompleted);
@@ -341,8 +337,7 @@ public sealed class LimitTests
         if (first == Stop) Assert.Equal(Refused, (await rig.Call(Say, id, "late")).Reply?.Message.Kind);
         else
         {
-            await rig.Ran(id, 2);
-            Assert.Equal(first == Say ? Entry.Message : Entry.Reset, builder.Turns.Last().Input.Kind);
+            Assert.Equal(first == Say ? Entry.Message : Entry.Reset, (await rig.Input(id, 2, builder)).Kind);
             if (first == Reset) Assert.Equal(CarriedOut, (await rig.Call(Say, id, "after")).Reply?.Message.Kind);
             builder.Current.End("yielded");
             if (first == Reset)
@@ -425,8 +420,7 @@ public sealed class LimitTests
         await again.Until(Rig.Written(Opened, id));
         Assert.Single(again.Record(), Rig.Written(Reset, id).Invoke);
         await again.Call(Stop, busy);
-        await again.Ran(id, 2);
-        Assert.Equal(Entry.Reset, builder.Turns.Last().Input.Kind);
+        Assert.Equal(Entry.Reset, (await again.Input(id, 2, builder)).Kind);
     }
 
     [Fact]

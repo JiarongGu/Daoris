@@ -1,9 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using Daoris.Configuration;
 using Daoris.Hal;
-using Daoris.Kernel;
-using Xunit;
 using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
@@ -16,11 +13,15 @@ public sealed class CompactionTests
     static async Task<List<Stored>> Next(Rig rig, string id, long after = 0) =>
         await rig.Until(m => m.Seq > after && (Rig.Written(TurnRan, id)(m) || Rig.Written(Closed, id)(m)));
 
-    static async Task<string> Begin(Rig rig)
+    readonly Scripted driver = Held();
+
+    static Task<string> Begin(Rig rig) => rig.Running("build", new Cast(Rig.Provider, "asked"));
+
+    static async Task<string> WithHistory(Rig rig, Scripted driver, int size)
     {
-        var (id, _) = await rig.Start("build", new Cast(Rig.Provider, "asked"));
-        var first = (await Next(rig, id))[^1];
-        Assert.True(first.Message.Kind == TurnRan, first.Message.Body);
+        var id = await Begin(rig);
+        driver.Current.Text("old", size);
+        await Queue(rig, id, driver, "second");
         return id;
     }
 
@@ -38,7 +39,6 @@ public sealed class CompactionTests
     [InlineData(300, 310, Closed)]
     public async Task The_reported_window_replaces_the_catalogue_in_both_directions(int available, int used, string next)
     {
-        var driver = Held();
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
         driver.Current.Fill(used, Budget.Reserve + available);
@@ -49,7 +49,6 @@ public sealed class CompactionTests
     [Fact]
     public async Task A_summary_launch_keeps_its_own_home_even_if_work_spent_that_account()
     {
-        var driver = Held();
         var second = new Scripted("second", new TaskCompletionSource().Task);
         var settings = $$"""
             { "version": 1, "accounts": {{Rig.Accounts}}, "defaults": {
@@ -60,9 +59,7 @@ public sealed class CompactionTests
         second.Current.End("limited");
         await rig.Until(Rig.Became(other, SessionState.Stopped));
 
-        var id = await Begin(rig);
-        driver.Current.Text("old", 240);
-        await Queue(rig, id, driver, "second");
+        var id = await WithHistory(rig, driver, 240);
         var read = await Queue(rig, id, driver, new string('y', 300));
         Assert.Equal(Entry.Summarise, second.Turns.Last().Input.Kind);
         var start = second.Starts.Last();
@@ -74,15 +71,12 @@ public sealed class CompactionTests
     [Fact]
     public async Task A_refused_summary_tries_again_when_an_account_becomes_ready_in_the_same_attempt()
     {
-        var driver = Held();
         var second = new Scripted("second", new TaskCompletionSource().Task);
         var settings = $$"""{"version":1,"accounts":{{Rig.Accounts}} }""";
         var disabled = JsonNode.Parse(settings)!;
         disabled["accounts"]!["second"]![1]!["enabled"] = false;
         await using var rig = await Rig.Open(disabled.ToJsonString(), Budget with { CompactionCast = new("second"), Retain = 1 }, driver, second);
-        var id = await Begin(rig);
-        driver.Current.Text("old", 380);
-        await Queue(rig, id, driver, "second");
+        var id = await WithHistory(rig, driver, 380);
         driver.Current.Fill(450, 32_000);
         var failed = await Queue(rig, id, driver, "third");
         Assert.Contains("no account ready", Rig.Body(failed.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
@@ -211,7 +205,6 @@ public sealed class CompactionTests
     [Theory, ClassData(typeof(Both))]
     public async Task A_live_overflow_fails_work_but_waits_for_an_open_hand_back(bool handingBack)
     {
-        var driver = Held();
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
         driver.Current.Fill(490, 32_000);
@@ -226,7 +219,6 @@ public sealed class CompactionTests
     [Fact]
     public async Task An_old_result_pays_for_the_next_turn_without_losing_the_call_or_the_thought_and_only_the_new_mark_resumes()
     {
-        var driver = Held();
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
         var act = new ActId(1, 1, "read");
@@ -264,7 +256,6 @@ public sealed class CompactionTests
     [Fact]
     public async Task A_reopen_drops_only_old_thoughts_to_fit_the_next_input()
     {
-        var driver = Held();
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
         driver.Current.Thought("old", 370);
@@ -402,9 +393,7 @@ public sealed class CompactionTests
         var driver = new Scripted(Rig.Provider, stall, summary ? null : failure);
         var recap = new Scripted("recap", stall, summary ? failure : null);
         await using var rig = await Rig.Open(Budget with { CompactionCast = new("recap"), Retain = 1 }, driver, recap);
-        var id = await Begin(rig);
-        driver.Current.Text("old", 380);
-        await Queue(rig, id, driver, "second");
+        var id = await WithHistory(rig, driver, 380);
         driver.Current.Fill(450, 32_000);
         var next = (await Queue(rig, id, driver, "waiting"))[^1];
         if (summary)
@@ -421,11 +410,8 @@ public sealed class CompactionTests
     [Fact]
     public async Task Withdrawing_stop_restarts_the_summary_lookup_in_the_same_life_until_stop_commits()
     {
-        var driver = Held();
         await using var rig = await Rig.Open(Budget with { CompactionCast = new("second"), Retain = 1 }, driver);
-        var id = await Begin(rig);
-        driver.Current.Text("old", 380);
-        await Queue(rig, id, driver, "second");
+        var id = await WithHistory(rig, driver, 380);
         await rig.DropConfiguration();
         await rig.Window.DeclareAndJoinAsync("held", [ConfigurationService.Explain, ConfigurationService.Release], 1, Rig.QueueLease);
         driver.Current.Fill(450, 32_000);
@@ -454,7 +440,6 @@ public sealed class CompactionTests
     [Theory, ClassData(typeof(Both))]
     public async Task A_summary_that_dies_or_stalls_opening_releases_its_place_for_the_original_input(bool dies)
     {
-        var driver = Held();
         var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var recap = new Scripted("recap", launch: dies ? null : new TaskCompletionSource().Task, opened: (_, sink) =>
         {
@@ -463,9 +448,7 @@ public sealed class CompactionTests
         });
         var budget = Budget with { CompactionCast = new("recap"), Retain = 1 };
         await using var rig = await Rig.Open(budget, driver, recap);
-        var id = await Begin(rig);
-        driver.Current.Text("old", 380);
-        await Queue(rig, id, driver, "second");
+        var id = await WithHistory(rig, driver, 380);
         var input = new string('z', 100);
         var say = await rig.Call(Say, id, input);
         driver.Current.End("yielded");
@@ -482,7 +465,6 @@ public sealed class CompactionTests
     [InlineData(600, true)]
     public async Task Losing_a_summary_replays_the_waiting_input_without_continuing_the_summary_as_work(int length, bool trimFirst)
     {
-        var driver = Held();
         await using var first = await Rig.Open(Budget, driver);
         var id = await Begin(first);
         driver.Current.Text("old", 380);
@@ -505,7 +487,6 @@ public sealed class CompactionTests
     [Fact]
     public async Task A_smaller_summary_cast_takes_the_prefix_it_can_fit_and_its_own_act_stays_out_of_the_work()
     {
-        var driver = Held();
         var recap = new Scripted("recap", acts: [ActClass.Read]);
         var budget = Budget with { Reserve = 15_500, CompactionCast = new("recap", "model-asked") };
         await using var rig = await Rig.Open(budget, driver, recap);
@@ -530,16 +511,13 @@ public sealed class CompactionTests
     [InlineData(Scripted.Fell, true)]
     public async Task A_failed_summary_on_the_configured_cast_keeps_the_source_and_runs_only_input_that_fits(string failure, bool overflow)
     {
-        var driver = Held();
         var recap = new Scripted("recap", new TaskCompletionSource().Task);
         var settings = """
             { "version": 1, "defaults": { "cast": { "provider": "scripted" }, "compaction": { "threshold": 60, "retain": 1 } },
               "roles": { "builder": { "compaction": { "cast": { "provider": "recap" } } } } }
             """;
         await using var rig = await Rig.Open(settings, Budget, driver, recap);
-        var id = await Begin(rig);
-        driver.Current.Text("old", 240);
-        await Queue(rig, id, driver, "second");
+        var id = await WithHistory(rig, driver, 240);
         var input = new string('y', overflow ? 1200 : 300);
         var summary = (await Queue(rig, id, driver, input))[^1];
         Assert.Equal(Entry.Summarise, Assert.Single(recap.Turns).Input.Kind);

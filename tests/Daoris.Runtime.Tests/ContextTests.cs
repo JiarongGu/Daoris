@@ -1,9 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json.Nodes;
-using Daoris.Configuration;
-using Daoris.Kernel;
-using Xunit;
 using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
@@ -139,8 +136,7 @@ public sealed class ContextTests
         await using var rig = await Rig.Open(settings.ToJsonString(), drivers: driver);
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         rig.Processes.Register("probe", (_, _) => Task.FromResult(17));
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (id, _) = await rig.Start("build it", until: SessionState.WaitingOnPerson);
 
         var start = await Reopen(rig, id, driver);
 
@@ -169,8 +165,7 @@ public sealed class ContextTests
         var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true, plain: plain, breaks: plain ? Scripted.RefusesMark : null);
         var policy = new Policy(1, Rig.Ending) { Reserve = 10 };
         await using var first = await Rig.Open(policy, driver);
-        var (id, _) = await first.Start("build it", new Cast(Rig.Provider, "asked"));
-        await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (id, _) = await first.Start("build it", new Cast(Rig.Provider, "asked"), until: SessionState.WaitingOnPerson);
         await first.Call(Stop, id);
         await using var rig = await first.Restart();
 
@@ -207,8 +202,7 @@ public sealed class ContextTests
         var settings = JsonNode.Parse(Rig.Machine())!;
         if (settingsChanged) settings["defaults"]!["cast"]!["model"] = "asked";
         await using var first = await Rig.Open(settings.ToJsonString(), drivers: previous);
-        var (id, _) = await first.Start("build it");
-        await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var (id, _) = await first.Start("build it", until: SessionState.WaitingOnPerson);
         await using var rig = settingsChanged ? await first.Restart(machine: Rig.Machine()) : await first.Restart(driver);
 
         await rig.Call(Say, id, "again");
