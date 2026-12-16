@@ -94,13 +94,19 @@ public sealed class SnapshotTests
         Assert.Equal(sent.Seq, Assert.Single(views.Open(new("home")).Rows, r => r.Kind == "receipt").Receipt!.Card.Seq);
     }
 
-    [Fact]
-    public void Only_the_open_place_gets_receipts_and_a_late_ack_does_not_reorder_them()
+    static (ViewService Views, Action<Message> Fold) ReceiptWatch()
     {
         var views = new ViewService();
         views.Watch.CaughtUp(0);
         long pos = 0;
         void Fold(Message message) => views.Watch.Row(new(new(++pos, null, default, message), pos, 0, 0, null, false, default, false));
+        return (views, Fold);
+    }
+
+    [Fact]
+    public void Only_the_open_place_gets_receipts_and_a_late_ack_does_not_reorder_them()
+    {
+        var (views, Fold) = ReceiptWatch();
         foreach (var session in new[] { "s", "other" })
             Fold(new Requested(session, "builder", new(), "work", "build", null).ToMessage());
         for (var i = 3; i <= 13; i++) Fold(Card(i, i == 3 ? "other" : "s").Message);
@@ -118,6 +124,28 @@ public sealed class SnapshotTests
         Assert.Equal([4L, 13, 12, 11, 10, 9, 8, 7], Shown("session/s"));
     }
 
+    [Theory]
+    [InlineData("", "views.superseded")]
+    [InlineData(Kinds.Interrupted, "views.ended")]
+    public void A_replacement_settles_its_predecessor_and_survives_its_eviction(string ending, string outcome)
+    {
+        var (views, Fold) = ReceiptWatch();
+        Fold(new Requested("s", "builder", new(), "work", "build", null).ToMessage());
+        var card = Card(2).Message;
+        Fold(card);
+        Fold(End(2, ending, Attrs.None.With("answer", "once")));
+        Fold(card);
+        Assert.Equal(outcome, views.Open(new("session/s")).Rows.Single(r => r.Receipt != null).Receipt!.Outcome.Key);
+        for (var i = 5; i <= 19; i += 2)
+        {
+            Fold(Card(i).Message);
+            Fold(End(i, Kinds.Interrupted));
+        }
+        Fold(End(4, attrs: Attrs.None.With("answer", "refuse")));
+        Fold(End(102, attrs: Attrs.None.With("answer", "refuse")));
+        Assert.Equal("views.declined", views.Open(new("home")).Rows.Single(r => r.Receipt != null).Receipt!.Outcome.Key);
+    }
+
     [Fact]
     public void The_card_names_only_offered_answers_and_its_action_survives_resolution()
     {
@@ -130,44 +158,30 @@ public sealed class SnapshotTests
     }
 
     [Theory]
-    [InlineData(null, null)]
-    [InlineData("true", "views.allowedAlways")]
-    [InlineData("false", "views.grantInactive")]
-    public void A_receipt_waits_for_the_gate_and_reports_only_the_recorded_grant(string? applied, string? grant)
+    [InlineData("Admitted", "views.allowedOnce", null, null)]
+    [InlineData("Denied", "views.denied", null, null)]
+    [InlineData("Held", "views.askedAgain", null, null)]
+    [InlineData(null, "views.ended", "true", "views.allowedAlways")]
+    [InlineData("Admitted", "views.allowedOnce", "false", "views.grantInactive")]
+    public void A_receipt_waits_for_the_gate_and_reports_the_rejudged_act_and_recorded_grant(string? verdict, string outcome, string? applied, string? grant)
     {
-        var views = new ViewService();
-        views.Watch.CaughtUp(0);
+        var (views, Fold) = ReceiptWatch();
         views.Open(new("home"));
-        void Fold(long seq, Message message) => views.Watch.Row(new(new(seq, null, default, message), seq, 0, 0, null, false, default, false));
-        Fold(3, Card(3).Message);
+        Fold(Card(1).Message);
         Assert.False(views.Changed.IsCompleted);
-        Fold(4, End(3, attrs: Attrs.None.With("answer", "always").With("scope", "machine")));
+        var choice = applied is null ? Attrs.None.With("answer", "once") : Attrs.None.With("answer", "always").With("scope", "machine");
+        Fold(End(1, attrs: choice));
         var pending = Assert.Single(views.Paint()!.Upsert).Receipt!;
         Assert.Equal("views.pending", pending.Outcome.Key);
-        var withdrawn = applied == "true";
-        if (withdrawn) Fold(5, End(103, Kinds.Ended));
-        if (applied is not null) Fold(6, new(ConfigurationService.Grant, "work") { Re = 3, Attrs = Attrs.None.With("grant", "workspaces/w").With("inForce", applied) });
-        if (!withdrawn) Fold(7, End(103, attrs: Attrs.None.With("answer", "once").With("verdict", "Admitted")));
+        if (verdict is null) Fold(End(101, Kinds.Ended));
+        if (applied is not null) Fold(new(ConfigurationService.Grant, "work") { Re = 1, Attrs = Attrs.None.With("grant", "workspaces/w").With("inForce", applied) });
+        if (verdict is not null) Fold(End(101, attrs: Attrs.None.With("answer", "once").With("verdict", verdict)));
         var receipt = Assert.Single(views.Paint()!.Upsert).Receipt!;
-        Assert.Equal((withdrawn ? "views.ended" : "views.allowedOnce", "machine", "held"), (receipt.Outcome.Key, receipt.Choice?.Args?["scope"], receipt.Card.Input));
+        Assert.Equal((outcome, applied is null ? null : "machine", "held"), (receipt.Outcome.Key, receipt.Choice?.Args?["scope"], receipt.Card.Input));
         Assert.Equal(grant, receipt.Grant?.Key);
         if (grant is not null) Assert.Equal("workspaces/w", receipt.Grant?.Args?["scope"]);
-        Fold(8, new(Kinds.RequestLate, "work") { Re = 103, Body = "7" });
+        Fold(new(Kinds.RequestLate, "work") { Re = 101, Body = "7" });
         Assert.Equal(receipt with { Late = 7 }, Assert.Single(views.Paint()!.Upsert).Receipt);
-    }
-
-    [Theory]
-    [InlineData("Denied", "views.denied")]
-    [InlineData("Held", "views.askedAgain")]
-    public void Once_reports_the_rejudged_act(string verdict, string outcome)
-    {
-        var views = new ViewService();
-        views.Watch.CaughtUp(0);
-        void Fold(long seq, Message message) => views.Watch.Row(new(new(seq, null, default, message), seq, 0, 0, null, false, default, false));
-        Fold(3, Card(3).Message);
-        Fold(4, End(3, attrs: Attrs.None.With("answer", "once")));
-        Fold(5, End(103, attrs: Attrs.None.With("answer", "once").With("verdict", verdict)));
-        Assert.Equal(outcome, views.Open(new("home")).Rows.Single(r => r.Receipt != null).Receipt!.Outcome.Key);
     }
 
     [Fact]

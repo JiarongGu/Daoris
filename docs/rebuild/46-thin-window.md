@@ -301,7 +301,9 @@ session. Refusal returns a failed tool call to the agent, which can continue.
 `config.ask@1` and the [watched endings](40-bus.md#requests-answers-and-notices)
 of its card and gate on the session watch. A kernel word on the card settles it even
 if a replacement later answers the same gate. An answered card shows its choice while
-waiting for the gate. If the gate ended first, keep that ending until the card ends.
+waiting for the gate. A new card for the same gate settles a pending answer as superseded.
+When an old receipt leaves the history it can release only its own link to the gate.
+If the gate ended first, keep that ending until the card ends.
 The gate ending gives the verdict on the act after rejudgment. Show a refusal or a further
 ask even when the person chose Once. The card's separate `config.grant@1` tells the scope
 granted and whether the session received it, including when the act was withdrawn.

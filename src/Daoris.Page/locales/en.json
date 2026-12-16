@@ -85,6 +85,7 @@
   "views.declarationChanged": "Door changed · no grant made",
   "views.declined": "Refused",
   "views.ended": "Request ended",
+  "views.superseded": "Replaced by a new request",
   "views.done.send": "Sent",
   "views.done.interrupt": "Interrupted",
   "views.done.stop": "Stopped",
