@@ -10,6 +10,69 @@ public sealed class LimitTests
     readonly Scripted builder = Held(), reviewer = Held("second");
 
     [Fact]
+    public async Task Starts_count_a_choice_even_while_its_consumer_is_attaching_and_release_it_on_stop()
+    {
+        await using var rig = await Rig.Open(Accounts, drivers: builder);
+        var attaching = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Attached = async _ =>
+        {
+            if (attaching.TrySetResult()) await release.Task.WaitAsync(Patience.Token);
+        };
+        var (first, _) = await rig.Start("first");
+        try
+        {
+            await attaching.Task.WaitAsync(Patience.Token);
+            await rig.Running("second");
+            Assert.Equal("spare", Assert.Single(builder.Starts).Cast.Account);
+        }
+        finally { release.TrySetResult(); }
+        await rig.Ran(first, 1);
+        await rig.Running("tie");
+        Assert.Equal("day", builder.Starts.Last().Cast.Account);
+        await rig.Call(Stop, first);
+        await rig.Running("tie again");
+        Assert.Equal("day", builder.Starts.Last().Cast.Account);
+    }
+
+    [Theory, ClassData(typeof(Both))]
+    public async Task One_reset_turn_answers_both_waiters_on_the_same_account(bool limited)
+    {
+        await using var rig = await Rig.Open(new Policy(2, Rig.Ending) { Park = TimeSpan.FromHours(1) }, builder);
+        async Task<string> WaitingSession()
+        {
+            var id = await rig.Running();
+            Limit(builder, null);
+            await Decision(rig, id, Waiting);
+            return id;
+        }
+        var first = await WaitingSession();
+        var other = await WaitingSession();
+        // Deliver the two matching resets in a known order. The lookup follows the second
+        // delivery in its inbox, so a second accepted wake would already have an entry.
+        foreach (var id in new[] { first, other })
+        {
+            Assert.True(rig.Service.LifeOf(id)!.Post(new Input.Reset(1, 1, "continue")));
+            await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token);
+        }
+        var probe = await rig.Ran(first, 2);
+        Assert.Single(rig.Record(), m => m.Message.Kind == Entered && Rig.Body(m)["entry"]!["kind"]!.ToString() == Entry.Reset);
+        if (limited)
+        {
+            Limit(builder, null);
+            var next = Rig.Body(await Decision(rig, first, Waiting, probe.Seq));
+            var shared = Rig.Body(await Decision(rig, other, Waiting, probe.Seq));
+            Assert.Equal(next["next"]!.ToString(), shared["next"]!.ToString());
+            Assert.Equal(3, builder.Turns.Count);
+        }
+        else
+        {
+            builder.Current.End("yielded");
+            Assert.Equal(Entry.Reset, (await rig.Input(other, 2, builder)).Kind);
+        }
+    }
+
+    [Fact]
     public async Task A_move_to_a_smaller_model_admits_the_seed_without_the_departing_runs_count()
     {
         var settings = Accounts.Replace("\"provider\": \"scripted\"", """ "provider":"scripted","next":[{"provider":"second","model":"asked"}] """)

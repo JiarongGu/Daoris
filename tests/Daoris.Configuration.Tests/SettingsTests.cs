@@ -230,7 +230,6 @@ public sealed class SettingsTests
     [InlineData("""{"additionalProperties":{}}""")]
     [InlineData("""{"properties":{"x":42}}""")]
     [InlineData("""{"enum":[]}""")]
-    [InlineData("""{"enum":[1,10e-1]}""")]
     [InlineData("""{"minimum":"0"}""")]
     [InlineData("""{"description":1}""")]
     [InlineData("""{"type":"object","properties":{"count":{},"count":{}}}""")]
@@ -258,6 +257,7 @@ public sealed class SettingsTests
     [InlineData("""{"type":"number","minimum":-1e-1000}""", "-10e-1001", "-1.01e-1000")]
     [InlineData("""{"maximum":1e9999999999}""", "10e9999999998", "2e9999999999")]
     [InlineData("""{"enum":[1e9999999999]}""", "10e9999999998", "1e9999999998")]
+    [InlineData("""{"enum":[1,10e-1]}""", "1.0", "2")]
     [InlineData("""{"minimum":123456789012345678901234567891}""", "123456789012345678901234567891", "123456789012345678901234567890")]
     [InlineData("""{"enum":[{"a":[1e-999,"x"],"b":true}]}""", """{"b":true,"a":[10e-1000,"x"]}""", """{"a":[0,"x"],"b":true}""")]
     [InlineData("""{"type":"string","description":"one character","minLength":10e-1,"maxLength":1}""", "\"🌱\"", "\"🌱a\"")]
@@ -270,6 +270,15 @@ public sealed class SettingsTests
         void Check(string value) => door.ValidateInput(JsonElement.Parse($$"""{"x":{{value}} }"""));
         Check(valid);
         Assert.Contains("x", Assert.Throws<JsonException>(() => Check(invalid)).Message);
+    }
+
+    [Fact]
+    public void Repeated_argument_fields_are_each_checked_against_their_schema()
+    {
+        var door = new Door("act.d@1", DoorIs.Tool, Cell.Allow)
+            { Input = JsonElement.Parse("""{"properties":{"x":{"type":"number"}}}""") };
+        door.ValidateInput(JsonElement.Parse("""{"x":1,"x":2}"""));
+        Assert.Throws<JsonException>(() => door.ValidateInput(JsonElement.Parse("""{"x":false,"x":2}""")));
     }
 
     [Theory]

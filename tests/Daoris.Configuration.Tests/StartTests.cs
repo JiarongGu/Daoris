@@ -9,6 +9,23 @@ namespace Daoris.Configuration.Tests;
 public sealed class StartTests
 {
     [Fact]
+    public void The_wiring_reserves_a_members_publications_but_leaves_its_requests_callable()
+    {
+        const string fact = "board.changed@1", request = "act.board@1";
+        var services = new Services(new Service("board", [fact], [request], []), new Service("caller", [], [], []));
+        var charter = services.Charter;
+        var authority = new Authority(new(charter.Rules), Conditions.None, _ => []);
+        Judged Send(int index, string kind) => Gate.Decide(new([new(index + 1, null, charter.Members[index], default)],
+            kind, "task", Attrs.None, default), authority).Judged;
+        Assert.Equal(Judged.Allowed, Send(0, fact));
+        Assert.Equal(Judged.Denied, Send(1, fact));
+        Assert.Equal(Judged.Allowed, Send(1, request));
+        Assert.Equal(fact, services.Conflict("board.*"));
+        Assert.Equal(request, services.Conflict("act.*"));
+        Assert.Null(services.Conflict("session.*"));
+    }
+
+    [Fact]
     public async Task The_fourth_charter_member_is_the_window_and_can_publish_without_settings()
     {
         Assert.Equal(["hal", "config", "runtime", "window"],

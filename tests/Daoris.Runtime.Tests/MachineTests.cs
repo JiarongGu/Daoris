@@ -419,6 +419,16 @@ public sealed class MachineTests
     }
 
     [Fact]
+    public void A_failed_first_prepare_leaves_the_early_message_at_its_recorded_number()
+    {
+        var s = Session.Fold(null, new SessionFact.Requested("s", "builder", new(), "work", "build", null));
+        s = Machine.On(s, null, new Verb.Say("early", RuntimeProtocol.Person)).After(s);
+        var failed = Machine.On(s, null, new Input.Unprepared("no account ready")).After(s);
+        Assert.Equal(Failed, failed.State);
+        Assert.Equal("early", failed.EntryAt(3).Text);
+    }
+
+    [Fact]
     public void A_direct_question_before_opening_gets_its_number_after_the_brief()
     {
         var s = new Session("s") { State = WaitingOnPerson, PendingBrief = "build" };

@@ -72,6 +72,16 @@ public sealed class ContextTests
         }
     }
 
+    [Theory]
+    [InlineData(Session.HelperStart, """{"brief":"\uD800"}""")]
+    [InlineData(Session.HandBack, """{"result":"\uDC00"}""")]
+    [InlineData("note", """{"input":"\uD800"}""")]
+    public void A_lone_surrogate_is_refused_before_the_driver_reads_the_argument(string name, string raw)
+    {
+        var door = RunDoor.Of(name, new(Act(name), DoorIs.Tool, Cell.Allow));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonElement.Parse(raw)));
+    }
+
     [Fact]
     public void A_description_alone_keeps_the_single_text_argument_and_refuses_extra_fields()
     {
