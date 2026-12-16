@@ -115,8 +115,10 @@ public sealed class TurnTests
             marker = rig.Window.SendAdmittedAsync(new Message("marker", second));
         };
         await Usage(first).WaitAsync(Patience.Token);
-        await other!.WaitAsync(Patience.Token);
-        var sent = await marker!.WaitAsync(Patience.Token);
+        Assert.NotNull(other);
+        Assert.NotNull(marker);
+        await other.WaitAsync(Patience.Token);
+        var sent = await marker.WaitAsync(Patience.Token);
         Assert.True(rig.Record().Single(Rig.Written(Used, second)).Seq < sent.Seq);
     }
 
