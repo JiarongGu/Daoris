@@ -72,10 +72,9 @@ public static partial class Machine
             ? step with { Then = step.Then.Add(new Do.Release()) } : step;
     }
 
-    static Step Wake(Session s, string kind, string text, WindowBudget? budget, WorkItem? work = null) =>
-        Number(s, kind, text, (ready, input) =>
-        {
-            var fact = new SessionFact.Entered(s.Id, input, Work: work);
-            return Between(Session.Fold(ready, fact), [fact], [], budget);
-        });
+    static Step Wake(Session s, string kind, string text, WindowBudget? budget, WorkItem? work = null)
+    {
+        var fact = new SessionFact.Entered(s.Id, Next(s, kind, text), Work: work);
+        return Between(Session.Fold(s, fact), [fact], [], budget);
+    }
 }

@@ -336,8 +336,8 @@ message is judged by the new set, never by both or neither), and retires the set
 one profile switch together, in one reload. Configuration keeps the updated given for a resend.
 A running harness keeps the settings it launched with. A reload keeps the
 [attempt's whole cast and home](44-limits.md#which-account-runs) while applying ordinary environment and permission changes.
-An edit to instructions applies to new sessions. The runtime keeps each existing session's
-[recorded instructions](41-runtime.md#following-one-session) across attempts.
+A root takes its instructions at its first successful preparation. Later attempts and
+helpers use the [recorded instructions](41-runtime.md#following-one-session) even after an edit.
 A change to the role's queues is a given change: it applies at the session's next
 attempt, whose prepare joins the queues then in force. A reload leaves the consumer in its
 current groups until that prepare or release. Each session switched has its reply rebuilt from what is in force, so a resend

@@ -31,10 +31,10 @@ public static partial class Machine
     static Step LimitStop(Session s, SessionFact[] facts) =>
         new([.. facts, new SessionFact.Became(s.Id, Stopped, s.Parent is null ? null : "limited")], []);
 
-    static Step Move(Session s, SessionFact.Moved move, SessionFact[] facts, Do[] then, bool reset = false) =>
-        Number(s, reset ? Entry.Reset : Entry.Continue, "continue", (ready, entry) =>
-        {
-            Do next = ready.Resident ? new Do.Close() : Prepare(Session.Fold(ready, move));
-            return Write(ready, [.. facts, move, new SessionFact.Entered(s.Id, entry)], Starting, [.. then, next]);
-        });
+    static Step Move(Session s, SessionFact.Moved move, SessionFact[] facts, Do[] then, bool reset = false)
+    {
+        var entry = Next(s, reset ? Entry.Reset : Entry.Continue, "continue");
+        Do next = s.Resident ? new Do.Close() : Prepare(Session.Fold(s, move));
+        return Write(s, [.. facts, move, new SessionFact.Entered(s.Id, entry)], Starting, [.. then, next]);
+    }
 }

@@ -14,8 +14,9 @@ session. A helper shares the writer's claim. [The runtime](41-runtime.md#followi
 bars a second writer even when a session has given up its place on the machine.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
-Work sends only the task's brief at start. The runtime pins both separately, so a move
-or a resumed session keeps the instructions it started with.
+Work sends only the task's brief at start. The first successful preparation pins the
+instructions and brief separately, ahead of any early messages. Moves and resumes
+keep the recorded instructions, and helpers inherit them with a brief of their own.
 
 Declare each Work door's `description` and `input` using the
 [schema subset in configuration](39-configuration.md#the-settings).

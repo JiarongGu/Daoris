@@ -38,9 +38,6 @@ public sealed record SessionTable
         var before = sessions.GetValueOrDefault(fact.Session);
         if (fact is SessionFact.TurnEnded { Reason: "limited" }) before = BeforeEnd(before!);
         var session = Session.Fold(before, fact, seq);
-        // A message can reach a helper before its interruptible preparation finishes.
-        if (fact is SessionFact.Requested { Parent: { } owner })
-            session = session with { Instructions = sessions[owner.Session].Instructions };
         return this with
         {
             Sessions = sessions.SetItem(fact.Session, session),

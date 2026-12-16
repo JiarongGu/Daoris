@@ -394,12 +394,38 @@ public sealed class MachineTests
         Assert.Equal(Entry.Answer, s.Entries[Assert.Single(s.Waiting) - 1].Kind);
     }
 
+    static Session Prepared(Session s, string instructions = "review the plan") =>
+        Machine.On(s, null, new Input.Prepared(new(s.Id, s.Attempt + 1, s.Role, s.Place, s.Asked, 7), instructions)).After(s);
+
+    [Fact]
+    public void Messages_before_the_first_prepare_reserve_the_pins_and_follow_the_brief_on_replay()
+    {
+        var start = new SessionFact.Requested("s", "builder", new(), "work", "build", null);
+        var s = Session.Fold(null, start);
+        foreach (var text in new[] { "one", "two" })
+        {
+            var sent = Machine.On(s, null, new Verb.Say(text, RuntimeProtocol.Person));
+            s = Session.Fold(s, SessionFact.Read(Assert.Single(sent.Written).ToMessage()));
+        }
+        Assert.Null(s.Instructions);
+        Assert.Equal([3, 4], s.Waiting);
+        Assert.Equal("one", s.NextInput?.Text);
+        var opened = Prepared(s, "keep this");
+        Assert.Equal("keep this", Assert.Single(opened.Assemble().Entries).Text);
+        Assert.Equal(["build", "one", "two"], opened.Waiting.Select(n => opened.EntryAt(n).Text));
+        var again = Prepared(opened, "changed");
+        Assert.Equal("keep this", again.Instructions);
+        Assert.Equal([1, 2, 3, 4], again.Entries.Select(e => e.N));
+    }
+
     [Fact]
     public void A_direct_question_before_opening_gets_its_number_after_the_brief()
     {
         var s = new Session("s") { State = WaitingOnPerson, PendingBrief = "build" };
         var step = Machine.On(s, null, new Input.Offer("check", Work: new(9, null)), take: WorkTake.Direct);
-        var after = step.After(s);
+        var early = step.After(s);
+        Assert.Equal(Entry.Question, Assert.Single(early.Entries).Kind);
+        var after = Prepared(early);
         Assert.Equal([(1, Entry.Instructions), (2, Entry.Brief), (3, Entry.Question)], after.Entries.Select(e => (e.N, e.Kind)));
         Assert.Equal(Entry.Brief, after.NextInput?.Kind);
         Assert.Equal(after.TakenQuestion, Session.Fold(after, new SessionFact.TurnStarted("s", 1, 1, 2)).TakenQuestion);
@@ -412,8 +438,9 @@ public sealed class MachineTests
         var wait = new SessionFact.Waiting("s", null, null, true, 1, default);
         if (move) wait = wait with { OnReset = new("s", new("p"), new("q"), LimitStep.Agent, false, []) };
         s = Session.Fold(s, wait);
-        var after = Machine.On(s, null, new Input.Reset(0, 0, "continue")).After(s);
-        Assert.Equal([Entry.Instructions, Entry.Brief, Entry.Reset], after.Entries.Select(e => e.Kind));
+        var early = Machine.On(s, null, new Input.Reset(0, 0, "continue")).After(s);
+        Assert.Equal(3, Assert.Single(early.Entries).N);
+        Assert.Equal([Entry.Instructions, Entry.Brief, Entry.Reset], Prepared(early).Entries.Select(e => e.Kind));
     }
 
     [Fact]

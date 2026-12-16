@@ -106,7 +106,7 @@ public static partial class Machine
     static Step Decide(Session? s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget, Input.LimitDecided? decision = null) => (s, input) switch
     {
         (null, SessionFact.Requested start) => new([start], []),
-        ({ } at, Input.Prepared p) => Prepared(at with { Instructions = p.Instructions }, held, p.Opened),
+        ({ } at, Input.Prepared p) => Prepared(at, held, p),
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached, decision?.Choice),
@@ -117,8 +117,8 @@ public static partial class Machine
         ({ } at, Input.Routed r) => at.Inactive || !at.Questions.ContainsKey(r.Question) ? Nothing
             : new([new SessionFact.QuestionSent(at.Id, r.Question, r.Request.Key!) { Re = r.Question }], [new Do.Send(r)]),
         ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing :
-            Number(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"),
-                (ready, entry) => Then(ready, held, new SessionFact.Answered(at.Id, r.Question, r.End, entry) { Re = r.Question }, attached)),
+            Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
+                Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))) { Re = r.Question }, attached),
         ({ } at, Input.Returned r) => Returned(at, held, r, attached),
         ({ } at, Input.ParentEnded) => Fail(at, held, ParentFailure(at.Parent!)),
         ({ State: Failed }, _) => Nothing,
@@ -184,9 +184,9 @@ public static partial class Machine
             Verb.Resume when s.State == Stopped && s.Parent is null && s.HasChildren => new([], [Settling(s.Id)]),
             Verb.Resume => s.State == Stopping ? Nothing : new([], [Prepare(s)]),
             Verb.ChangeLimit change => ChangeLimit(s, change, choice),
-            Verb.Say say => Number(s, Entry.Message, say.Text, (ready, entry) =>
-                Then(ready, verb, new SessionFact.Entered(s.Id, entry with { OperationId = say.OperationId },
-                    midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached), say.From),
+            Verb.Say say => Then(s, verb, new SessionFact.Entered(s.Id,
+                new(s.NextNumber, Entry.Message, say.Text, From: say.From) { OperationId = say.OperationId },
+                midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
             Verb.Interrupt => new([], [new Do.Interrupt(s.Turn)]),
             Verb.Stop => Moved(s, Stopped),
             _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
@@ -261,15 +261,18 @@ public static partial class Machine
 
     internal static Do.Prepare Prepare(Session s) => new(s.Attempt + 1, s.Role, s.Place, s.Asked, s.TakenQuestion?.Work);
 
-    static Step Prepared(Session s, Verb? held, SessionFact.Opened opened)
+    static Step Prepared(Session s, Verb? held, Input.Prepared prepared)
     {
-        var pins = FirstEntries(s);
-        s = pins.After(s);
-        if (s.Limits.Moving is not null && s.Consumer == opened.Consumer)
-            return new([opened, .. pins.Written], [new Do.Admit()]);
+        var opened = prepared.Opened;
+        var moving = s.Limits.Moving is not null && s.Consumer == opened.Consumer;
+        SessionFact[] facts = s.PendingBrief is { } brief ? [opened,
+            new SessionFact.Entered(s.Id, new(1, Entry.Instructions, prepared.Instructions ?? "")),
+            new SessionFact.Entered(s.Id, new(2, Entry.Brief, brief))] : [opened];
+        if (moving) return new([.. facts], [new Do.Admit()]);
+        foreach (var fact in facts) s = Session.Fold(s, fact);
         var settling = s.Inactive && held is not Verb.Resume;
         var state = settling ? s.State : s.Listening ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
-        return Write(s, [opened, .. pins.Written], state,
+        return Write(s, facts, state,
             [.. Answered(held is Verb.Resume), .. s.PendingActs.OrderBy(a => a.Seq).Select(a => new Do.Publish(a.Intent)),
                 .. settling ? [] : s.Questions.Select(q => q.Value.Key is { } key
                     ? (Do)new Do.Send(new(q.Key, new Message(RuntimeProtocol.WorkAsk, s.Id) { Key = key })) : new Do.Ask(q.Key)),
@@ -279,28 +282,7 @@ public static partial class Machine
     static Step ContinueIfNeeded(Session s, bool interrupted, Step step)
     {
         if (!interrupted || s.Continuing) return step;
-        var continuation = Number(s, Entry.Continue, "continue", (_, entry) =>
-            new([new SessionFact.Entered(s.Id, entry)], []));
-        return step with { Written = step.Written.AddRange(continuation.Written) };
-    }
-
-    // Inputs can arrive before an opening commits. Project the same pins
-    // preparation would write before assigning a number or choosing a turn.
-    static Step Number(Session s, string kind, string text, Func<Session, Entry, Step> append, string? from = null)
-    {
-        var pins = FirstEntries(s);
-        var ready = pins.After(s);
-        var step = append(ready, new(ready.NextNumber, kind, text, From: from));
-        return pins.Written.IsEmpty ? step : step with { Written = [.. pins.Written, .. step.Written] };
-    }
-
-    static Step FirstEntries(Session s)
-    {
-        if (s.PendingBrief is not { } brief) return Nothing;
-        return new([
-            new SessionFact.Entered(s.Id, new(1, Entry.Instructions, s.Instructions ?? "")),
-            new SessionFact.Entered(s.Id, new(2, Entry.Brief, brief)),
-        ], []);
+        return step with { Written = step.Written.Add(new SessionFact.Entered(s.Id, Next(s, Entry.Continue, "continue"))) };
     }
 
     static Entry Next(Session s, string kind, string text, int offset = 0) => new(s.NextNumber + offset, kind, text);

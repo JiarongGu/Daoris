@@ -635,7 +635,8 @@ public sealed class HelperTests
     [Theory, ClassData(typeof(Both))]
     public async Task Stopping_the_helper_during_its_open_leaves_the_brief_for_resume_under_the_same_parent(bool backoff)
     {
-        await using var rig = await Rig.Open(backoff ? Settings : Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
+        var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "instructions":"Follow the plan.", """);
+        await using var rig = await Rig.Open(backoff ? settings : settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
         var id = await rig.Running();
         if (backoff) rig.Store.FailOnce(Kinds.ConsumerOpen, new Rig.Recorded.Busy());
         var helper = await Spawn(rig, id, parent);
@@ -649,10 +650,14 @@ public sealed class HelperTests
         Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
         var stopped = await rig.Until(Rig.Became(helper, SessionState.Stopped));
         Assert.DoesNotContain(stopped, Rig.Written(Opened, helper).Invoke);
+        Assert.Single(stopped, Rig.Written(Entered, helper).Invoke);
+        var context = Rig.Body((await rig.Call(Context, helper)).Reply!);
+        Assert.Equal("more", Assert.Single(context["waiting"]!.AsArray())!["text"]!.ToString());
         var resume = rig.Call(Resume, helper);
         if (first is not null) await rig.Answer(await rig.Asked(first.Message.Seq), "once");
         Assert.Equal(CarriedOut, (await resume).Reply?.Message.Kind);
         await rig.Ran(helper, 1);
+        Assert.Equal("Follow the plan.", Assert.Single(Assert.Single(child.Starts).Window).Text);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
         child.Current.End("yielded");
         await rig.Ran(helper, 2);

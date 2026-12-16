@@ -68,11 +68,12 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    and given hashes and `Re` links to its prepare request. A helper opened directly by
    its parent has no such request. A helper move takes the new cast, pin and environment
    from the reply. Its opening records the effective profile and given hashes after the
-   runtime combines these with the helper's retained settings. The first opening pins
-   the role's `Given.Instructions` verbatim in entry 1 and the task brief separately
-   in entry 2. An earlier input writes both pins first. Helpers inherit the parent's
-   instructions from the start request's position in the record. Resume, replay and
-   moves keep the recorded text even if settings changed. The opening's given hash
+   runtime combines these with the helper's retained settings. Only the first successful
+   `Prepared` writes the pins. Entry 1 holds the role's `Given.Instructions` verbatim
+   or an empty string, and entry 2 holds the task brief. Earlier inputs start at 3.
+   The fold puts both pins ahead of them and queues the brief first. A helper takes
+   its instructions from the parent's entry 1 at its own first preparation. Resume,
+   replay and moves keep the recorded text even if settings changed. The opening's given hash
    covers that effective text. Run and turn numbers continue across openings.
 3. **Admit.** `Admission.cs` queues prepared sessions in arrival order once `Policy.Resident`
    places are taken. An admission belongs to one attempt. A stop gives up even a reserved place.
@@ -100,7 +101,7 @@ A summary takes its own prompt and leaves this queue alone.
 
 | Input | How it arrives | When it runs |
 |---|---|---|
-| Brief | Pinned with instructions at opening or the first input, whichever comes first | First work turn after the instructions |
+| Brief | Pinned with instructions at the first successful preparation | First work turn, ahead of any early messages |
 | Message | [Send](#the-persons-verbs) records the words and sender and answers the caller | Next eligible turn if no offer was made. For an offered message, follow the [mid-turn rules](#mid-turn-offers) |
 | Question | `Work.cs` accepts a role or direct request, keeping its sequence and group | A parked reader needs a place now for role work. Direct work can queue for admission |
 | Answer | `session.answered` carries `Answer to <id>` and the reply, refusal, timeout or interruption | Between turns, waking an idle reader |

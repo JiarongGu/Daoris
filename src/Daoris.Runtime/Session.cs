@@ -59,7 +59,7 @@ public sealed record Session(string Id)
     internal Entry? Summary { get; init; }
     public ImmutableList<Entry> Entries { get; init; } = [];
     bool StatusOnly { get; init; }
-    public Entry EntryAt(int n) => StatusOnly ? Entries.First(e => e.N == n) : Entries[n - 1];
+    public Entry EntryAt(int n) => StatusOnly || PendingBrief is not null ? Entries.First(e => e.N == n) : Entries[n - 1];
     public ImmutableList<int> Delivered { get; init; } = [];
     internal ImmutableList<int> Inputs { get; init; } = [];
     internal ImmutableList<int> Covered { get; init; } = [];
@@ -132,11 +132,9 @@ public sealed record Session(string Id)
     public string? Result { get; init; }
     public string? Why { get; init; }
     internal string? PendingBrief { get; init; }
-    internal string? Instructions { get; init; }
-    // Machine projects both pins before accepting input. Run output, trims
-    // and results folded into a parent share the same numbering invariant.
-    internal int NextNumber => PendingBrief is null ? (StatusOnly && !Entries.IsEmpty ? Entries[^1].N : Entries.Count) + 1
-        : throw new InvalidOperationException("The session's instructions and brief must come first.");
+    internal string? Instructions { get; private init; }
+    // Reserve 1 and 2 until the first prepare supplies the instructions.
+    internal int NextNumber => Entries.IsEmpty ? (PendingBrief is null ? 1 : 3) : Entries[^1].N + 1;
     internal long QueuedAt { get; init; }
     internal int Cuts { get; init; }
     internal bool NeedsContinuation { get; private init; }
@@ -369,7 +367,12 @@ public sealed record Session(string Id)
 
     Session Enter(Entry entry, int? turn = null)
     {
-        var next = this with { Entries = Entries.Add(entry), HeldByPerson = HeldByPerson && !entry.FromPerson };
+        var before = entry.Pinned ? Entries.FindIndex(e => e.N > entry.N) : -1;
+        var next = this with
+        {
+            Entries = before < 0 ? Entries.Add(entry) : Entries.Insert(before, entry),
+            HeldByPerson = HeldByPerson && !entry.FromPerson,
+        };
         return (entry.Kind, turn) switch
         {
             (Entry.Summarise, _) => next,
@@ -379,10 +382,8 @@ public sealed record Session(string Id)
             (Entry.Thought, _) when Summarising => next,
             (Entry.ActResult, _) when Summarising && entry.Act?.Run == Run => next,
             (Entry.Message, not null) => next.Settle(entry.N, null),
-            (Entry.Brief or Entry.Message or Entry.Question or Entry.Answer, null) => next with
-            {
-                Waiting = Waiting.Add(entry.N), PendingBrief = entry.Kind == Entry.Brief ? null : PendingBrief,
-            },
+            (Entry.Brief, _) => next with { Waiting = Waiting.Insert(0, entry.N), PendingBrief = null },
+            (Entry.Message or Entry.Question or Entry.Answer, null) => next with { Waiting = Waiting.Add(entry.N) },
             (Entry.Continue or Entry.Reset, _) => next with { Waiting = Waiting.Insert(0, entry.N) },
             _ => next with
             {

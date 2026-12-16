@@ -17,7 +17,7 @@ static class SessionContext
             Limit = last is null ? null : session.LimitFor(last.Cast, reserve, describe(last.Cast)),
             session.Live,
             session.ExitWait,
-            Waiting = session.Waiting.Select(n => Describe(Window.Native(session.Entries[n - 1]))),
+            Waiting = session.Waiting.Select(n => Describe(Window.Native(session.EntryAt(n)))),
             session.Runs,
             session.Compactions,
         }, SessionFact.Wire);
