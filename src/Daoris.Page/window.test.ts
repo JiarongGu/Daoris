@@ -1,5 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
@@ -10,8 +12,15 @@ import { Actions } from "./src/core/press.ts";
 import { fixture } from "./src/gallery/rows.ts";
 import type { OpenRequest, Row, WindowStatus } from "./src/gen/views.ts";
 
-const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, root: import.meta.dirname });
-after(() => vite.close());
+// Vite replaces the optimised dependencies as a set. A parallel gallery must never serve this server's set.
+const scratch = join(import.meta.dirname, "../../_fixtures");
+mkdirSync(scratch, { recursive: true });
+const cacheDir = mkdtempSync(join(scratch, "window-vite-"));
+const vite = await createServer({ cacheDir, server: { middlewareMode: true, hmr: false, watch: null }, root: import.meta.dirname });
+after(async () => {
+  await vite.close();
+  rmSync(cacheDir, { recursive: true, force: true, maxRetries: 5 });
+});
 const at = "2026-12-01T04:12:00Z";
 function row(id: string, kind: string, values: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 1 }, ...values };
