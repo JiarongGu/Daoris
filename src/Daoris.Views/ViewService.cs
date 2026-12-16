@@ -1,10 +1,9 @@
-using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
 
 namespace Daoris.Views;
 
-/// <summary>Single-use for one WindowAsks.RunAsync. After a reader fault or stop, replay into a
+/// <summary>Single-use for one window watch. After a reader fault or stop, replay into a
 /// fresh service. A snapshot sees a whole step, including both sessions when a helper starts.</summary>
 public sealed class ViewService
 {
@@ -21,7 +20,7 @@ public sealed class ViewService
 
     public ViewService() => Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched], Apply, CaughtUp);
 
-    public WindowWatch Watch { get; }
+    public RecordWatch Watch { get; }
     public Task<long> Ready => ready.Task;
 
     void CaughtUp(long through)

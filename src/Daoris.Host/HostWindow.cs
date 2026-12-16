@@ -153,7 +153,7 @@ public sealed class HostWindow
         }
     }
 
-    internal async Task ReadAsync(Task? recovered = null, Func<WindowWatch, WindowWatch>? watch = null)
+    internal async Task ReadAsync(Task? recovered = null, Func<RecordWatch, RecordWatch>? watch = null)
     {
         try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, watch?.Invoke(views.Watch) ?? views.Watch, recovered).ConfigureAwait(false); }
         // A detached replay throws instead of giving CaughtUp a partial history.

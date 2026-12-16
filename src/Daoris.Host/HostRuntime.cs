@@ -13,7 +13,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
     Policy policy, TakeLeases leases, TimeProvider clock, TimeSpan retry)
 {
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
-    internal Func<WindowWatch, WindowWatch>? Watch { get; init; }
+    internal Func<RecordWatch, RecordWatch>? Watch { get; init; }
 
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
     /// original cause. A failed open or failed drain ends the host instead of racing a retry.</summary>

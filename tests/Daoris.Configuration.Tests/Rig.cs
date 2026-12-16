@@ -65,7 +65,7 @@ sealed class Rig : IAsyncDisposable
         return rig;
     }
 
-    public void ReadWindow(WindowAsks reader, WindowWatch? watch = null)
+    public void ReadWindow(WindowAsks reader, RecordWatch? watch = null)
     {
         asks = reader;
         runs.Add(asks.RunAsync(ask => offered.Writer.TryWrite(ask), _ => { }, watch));

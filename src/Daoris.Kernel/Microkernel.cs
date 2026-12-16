@@ -6,6 +6,10 @@ using System.Threading.Channels;
 
 namespace Daoris.Kernel;
 
+/// <summary>A from-start watch. Row receives the same watch in replay and live order. CaughtUp marks the last
+/// position covered by replay, even when no row of these kinds was at that position.</summary>
+public sealed record RecordWatch(IEnumerable<string> Kinds, Action<Read> Row, Action<long> CaughtUp);
+
 /// <summary>The microkernel running (design 52): one loop, the record's one writer. It takes what the handles ask in batches (group commit), steps the core
 /// through each, writes the batch in one transaction and only then answers them: no record, no read. A batch that cannot be written is undone by reading the
 /// record again, and each of its senders is told; what memory alone keeps (the readings' rows, replay cursors, group memberships, the takes, the calls, the

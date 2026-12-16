@@ -115,7 +115,7 @@ sealed class Rig : IAsyncDisposable
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
     public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Action<long>? attached = null,
-        bool quit = false, WindowWatch? watch = null)
+        bool quit = false, RecordWatch? watch = null)
     {
         await CloseAsync(quit).WaitAsync(Patience.Token);
         dropped = true;
@@ -124,10 +124,10 @@ sealed class Rig : IAsyncDisposable
     }
 
     internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null,
-        TimeSpan? runtimeLease = null, WindowWatch? watch = null) =>
+        TimeSpan? runtimeLease = null, RecordWatch? watch = null) =>
         new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening, runtimeLease, watch);
 
-    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null, WindowWatch? watch = null)
+    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null, RecordWatch? watch = null)
     {
         if (machine is not null)
         {

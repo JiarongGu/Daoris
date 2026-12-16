@@ -21,5 +21,8 @@
     <Compile Include="..\Daoris.Configuration.Tests\GateCard.cs" Link="GateCard.cs" />
     <None Include="..\..\src\Daoris.Page\locales\*.json" Link="locales\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Daoris.Kernel.Tests" />
+    <!-- Exercise Host's portable watch without pulling the Windows platform into the core tests. -->
+    <Compile Include="..\..\src\Daoris.Host\WindowReader.cs" Link="WindowReader.cs" />
+    <Using Include="Daoris.Host" />
   </ItemGroup>
 </Project>

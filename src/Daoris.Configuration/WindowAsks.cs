@@ -24,15 +24,10 @@ public sealed record WindowCard(string Kind, string Subject, string[] Doors, boo
     }
 }
 
-/// <summary>What Views follows. Row receives the same watch in replay and live order. CaughtUp marks the last
-/// position covered by replay, even when no row of these kinds was at that position.</summary>
-public sealed record WindowWatch(IEnumerable<string> Kinds, Action<Read> Row, Action<long> CaughtUp);
-
-/// <summary>The sole reader of the window handle. It follows the record and holds configuration's live asks.</summary>
+/// <summary>The window's take of configuration cards, including renewal and answers.</summary>
 public sealed class WindowAsks
 {
     public const string Group = "window.asks";
-    const string Watch = "window.watch";
 
     sealed record Pending(Read Take, TaskCompletionSource Done);
     readonly ConcurrentDictionary<(long Seq, long Version), Pending> live = new();
@@ -52,31 +47,13 @@ public sealed class WindowAsks
         return new(window, lease, clock);
     }
 
-    /// <summary>Only the watch advances its cursor. Take and offer cards independently
-    /// so even a slow Row callback cannot spend a recovered question's lease. Only the watch
-    /// waits for the runtime to claim its receipts.</summary>
-    public async Task RunAsync(Action<WindowAsk> offer, Action<Read> other, WindowWatch? watch = null, Task? watchAfter = null)
+    public async Task TakeCardsAsync(Action<WindowAsk> offer, Action<Read> other, Func<Handle, Task, Task>? follow = null)
     {
         if (Interlocked.Exchange(ref started, 1) != 0) throw new InvalidOperationException("the window reader has already started");
         var holding = new List<Task>();
-        async Task FollowAsync(WindowWatch rows, Task taking)
-        {
-            if (watchAfter is not null)
-            {
-                // A failed open detaches the handle without starting history.
-                if (await Task.WhenAny(taking, watchAfter).ConfigureAwait(false) == taking) return;
-                await watchAfter.ConfigureAwait(false);
-            }
-            var through = await window.DeclareAndJoinAsync(Watch, rows.Kinds, fromStart: true).ConfigureAwait(false);
-            while (await window.ReadThroughAsync(Watch, through).ConfigureAwait(false) is { } row) rows.Row(row);
-            rows.CaughtUp(through);
-            while (await window.ReadAsync(watches: true).ConfigureAwait(false) is { } row)
-                (row.Group == Watch ? rows.Row : other)(row);
-        }
-
         async Task TakeAsync()
         {
-            while (await window.ReadAsync(watches: watch is null ? null : false).ConfigureAwait(false) is { } read)
+            while (await window.ReadAsync(watches: follow is null ? null : false).ConfigureAwait(false) is { } read)
             {
                 if (read is not { Group: Group, Request: true, Message.Message.Kind: ConfigurationService.Ask })
                 {
@@ -94,7 +71,7 @@ public sealed class WindowAsks
         }
 
         var taking = TakeAsync();
-        Task[] readers = watch is null ? [taking] : [taking, FollowAsync(watch, taking)];
+        Task[] readers = follow is null ? [taking] : [taking, follow(window, taking)];
         await Task.WhenAny(readers).ConfigureAwait(false);
         // Detach first so a failed callback wakes the other read and every renewal.
         await window.DisposeAsync().ConfigureAwait(false);

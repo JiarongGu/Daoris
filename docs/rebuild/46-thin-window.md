@@ -115,8 +115,8 @@ Model and effort are the [turn's observations](45-codex-driver.md#reading-the-st
 
 ## One stream of rows
 
-[`WindowAsks.RunAsync`](../../src/Daoris.Configuration/WindowAsks.cs) alone reads the window handle.
-Views supplies the kinds it follows in `WindowWatch`. The reader declares `window.watch` from the start,
+[Host](../../src/Daoris.Host/WindowReader.cs) follows the window watch while configuration takes cards.
+Views supplies the kinds it follows in `RecordWatch`. The reader declares `window.watch` from the start,
 passes replay rows to `Row` through the declaration's position with `ReadThroughAsync`, then calls
 `CaughtUp` with that position. It then feeds live watch rows to the same callback.
 A separate read on the same handle takes and offers cards throughout replay and live work.
