@@ -167,8 +167,10 @@ public sealed partial class DeliveryService
                 else if (read.Request) await AcceptAsync(read);
                 else
                 {
-                    if (message.Kind == HalProtocol.ProcEnded) Exited(message);
+                    // Finish the notice before waking the writer. A rolled-back
+                    // result must not put the reader of stops into the same retry.
                     await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
+                    if (message.Kind == HalProtocol.ProcEnded) Exited(message);
                 }
             }
         }
