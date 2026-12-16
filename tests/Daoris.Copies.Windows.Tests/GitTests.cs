@@ -25,8 +25,10 @@ public sealed class GitTests
     [InlineData("save")]
     [InlineData("linked root")]
     [InlineData("held deletion")]
+    [InlineData("partial deletion")]
     [InlineData("setup")]
     [InlineData("submodule")]
+    [InlineData("deinitialized")]
     public async Task Real_worktrees_keep_the_candidate_and_the_work_they_hold(string scenario)
     {
         using var scratch = new Scratch("git ");
@@ -116,10 +118,46 @@ public sealed class GitTests
                 }
                 var held = await client.TakeAsync(ask, "build", by, ct);
                 var work = FilePath.Parse(held.Path);
-                if (scenario == "submodule")
+                if (scenario == "partial deletion")
+                {
+                    var aside = FilePath.Parse(held.Path + ".trash");
+                    await files.MoveAsync(work, aside);
+                    await File.WriteAllTextAsync($"{aside}/held", "save me", ct);
+                    CopyReturn pending;
+                    using (File.OpenRead($"{aside}/held"))
+                    {
+                        pending = await Return(held.Id);
+                        Assert.NotNull(pending.Pending);
+                        Assert.False(File.Exists($"{aside}/.git"));
+                        Assert.True(File.Exists($"{aside}/held"));
+                        Assert.Equal("save me", await Git(repo, "show", $"{pending.Save}:held"));
+                        await client.UsageAsync(by, ct);
+                    }
+                    await handle.DisposeAsync();
+                    await serving.WaitAsync(ct);
+                    handle = kernel.Attach(kernel.Members[1]);
+                    copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, path);
+                    serving = copies.RunAsync();
+                    Assert.False(Directory.Exists(aside.Text));
+                    var done = await client.ReturnAsync(held.Id, by, ct);
+                    Assert.Null(done.Pending);
+                    Assert.Equal(pending.Save, done.Save);
+                    return;
+                }
+                if (scenario is "submodule" or "deinitialized")
                 {
                     await Git(work, "-c", "protocol.file.allow=always", "submodule", "add", repo.Text, "nested");
                     await Git(work, "commit", "-am", "nested");
+                    if (scenario == "deinitialized")
+                    {
+                        await Git(work, "submodule", "deinit", "-f", "--", "nested");
+                        var modules = $"{repo}/.git/worktrees/{held.Id}/modules";
+                        Assert.True(Directory.Exists(modules));
+                        Assert.Contains("modules", (await Return(held.Id)).Pending);
+                        Assert.True(Directory.Exists(modules));
+                        Assert.True(Directory.Exists(work.Text));
+                        return;
+                    }
                     await Git(work, "config", "submodule.nested.ignore", "all");
                     await File.WriteAllTextAsync($"{work}/nested/unique", "edit", ct);
                     Assert.Empty(await Git(work, "status", "--porcelain"));

@@ -14,10 +14,11 @@ public sealed class CopiesTests : IAsyncLifetime
     static readonly CopyRequest Ask = new("/work", "T1", "main");
     readonly FakeClock clock = new();
     readonly MemoryFiles files = new();
-    readonly SqliteStore record = new(":memory:");
+    readonly Record record = new();
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
     readonly List<ProgramIo> runs = [];
     Microkernel kernel = null!;
+    Handle caller = null!;
     Task services = null!;
     CopyClient client = null!;
     string? fail, setup, switched, warning;
@@ -29,6 +30,16 @@ public sealed class CopiesTests : IAsyncLifetime
     FilePath admin;
     CancellationToken Until => bound.Token;
     DateTimeOffset By => clock.Now + FakeClock.Lease;
+
+    sealed class Record : Kernel.Tests.CommitStore
+    {
+        public Action? HandedOff;
+        public override void Commit(Changes changes)
+        {
+            base.Commit(changes);
+            if (changes.Messages.Any(m => m.Message.Kind == "copies.held@1")) HandedOff?.Invoke();
+        }
+    }
 
     public async Task InitializeAsync()
     {
@@ -56,7 +67,8 @@ public sealed class CopiesTests : IAsyncLifetime
         var platform = hal.RunAsync();
         var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), "/agent-home", budget, FakeClock.Lease, clock, Until);
         services = Task.WhenAll(platform, copies.RunAsync());
-        client = new(kernel.Attach(kernel.Members[2]));
+        caller = kernel.Attach(kernel.Members[2]);
+        client = new(caller);
     }
 
     async Task Close()
@@ -103,6 +115,42 @@ public sealed class CopiesTests : IAsyncLifetime
         });
         Assert.All(runs.Where(r => r.Arguments.Contains("rev-parse")), r => Assert.Equal("0", r.Environment["GIT_OPTIONAL_LOCKS"]));
         Assert.Equal("source", Encoding.UTF8.GetString((await files.ReadAsync(FilePath.Parse(copy.Path) / "source"))!));
+    }
+
+    [Fact]
+    public async Task Cancellation_after_commit_cannot_hide_the_lease_from_its_caller()
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Until);
+        record.HandedOff = cancel.Cancel;
+        var copy = await client.TakeAsync(Ask, "handoff", By, cancel.Token).WaitAsync(Until);
+        Assert.True(cancel.IsCancellationRequested);
+        Assert.Null((await Give(copy)).Pending);
+    }
+
+    [Fact]
+    public async Task Recovery_returns_a_lease_with_no_surviving_holder_and_saves_its_work()
+    {
+        var copy = await Take();
+        dirty = true;
+        await Close();
+        await Open();
+        Assert.Null(await files.StatAsync(admin));
+        Assert.Contains(record.Broadcasts(copy.Id, "", long.MaxValue), row => row.Message.Message.Kind == "copies.returning@1");
+        Assert.NotNull((await Give(copy)).Save);
+        Assert.Contains($"refs/heads/{copy.Branch}", branches.Keys);
+    }
+
+    [Fact]
+    public async Task An_ended_holder_releases_only_its_own_copy()
+    {
+        var live = await Take();
+        var child = (await caller.SendAdmittedAsync(new(Kinds.ConsumerOpen, "holder") { Body = "{}" })).Made!.Value;
+        await using var holder = kernel.Attach(child);
+        var proof = await new CopyClient(holder).ProofAsync(Ask, Earlier, "proof", By, Until);
+        await caller.SendAdmittedAsync(new(Kinds.ConsumerEnd, "holder") { Body = JsonSerializer.Serialize(new { consumer = child }) });
+        await client.UsageAsync(By, Until);
+        Assert.Null(await files.StatAsync(FilePath.Parse(proof.Path)));
+        Assert.NotNull(await files.StatAsync(FilePath.Parse(live.Path)));
     }
 
     [Fact]
@@ -291,6 +339,18 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_retry_cannot_unregister_a_repository_with_submodule_history()
+    {
+        var copy = await Take();
+        fail = "remove";
+        Assert.NotNull((await Give(copy)).Pending);
+        fail = null;
+        files.CreateFolder(admin / "modules");
+        Assert.Contains("modules", (await Give(copy)).Pending);
+        Assert.NotNull(await files.StatAsync(admin / "modules"));
+    }
+
+    [Fact]
     public async Task Restart_after_move_only_retires_the_original_registration_and_keeps_the_return_report()
     {
         var copy = await Take();
@@ -330,6 +390,28 @@ public sealed class CopiesTests : IAsyncLifetime
         await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
         Assert.Equal("someone else", branches[branch]);
         Assert.DoesNotContain(runs, r => r.Arguments.Contains("-d"));
+    }
+
+    [Fact]
+    public async Task Each_save_clears_abandoned_private_indexes_and_its_own_even_on_failure()
+    {
+        var copy = await Take();
+        dirty = true;
+        ignored = "local-only\0";
+        await Write(copy.Path + "/local-only", "mine");
+        string Index() => runs.Last(r => r.Arguments.Contains("read-tree")).Environment["GIT_INDEX_FILE"];
+        Assert.NotNull((await Give(copy)).Save);
+        var first = Index();
+        Assert.Null(await files.StatAsync(FilePath.Parse(first)));
+        await Write(first, "stale");
+        await Write(first + ".lock", "interrupted");
+        await Write((admin / "index").Text, "staged");
+        warning = "add";
+        Assert.Contains("add", (await Give(copy)).Pending);
+        Assert.NotEqual(first, Index());
+        foreach (var leftover in new[] { first, first + ".lock", Index() })
+            Assert.Null(await files.StatAsync(FilePath.Parse(leftover)));
+        Assert.NotNull(await files.StatAsync(admin / "index"));
     }
 
     [Fact]
@@ -452,9 +534,10 @@ public sealed class CopiesTests : IAsyncLifetime
                 return branches.TryAdd(args[^3], args[Array.IndexOf(args, "-m") + 1]) ? 0 : 1;
             case ["reflog", ..]: output = branches.GetValueOrDefault(args[^1]) ?? ""; break;
             case ["update-ref", ..] when args.Contains("-d"): branches.Remove(args[^2]); break;
+            case ["read-tree", ..]: await Write(io.Environment["GIT_INDEX_FILE"], "private"); break;
             case ["write-tree", ..] or ["commit-tree", ..]: output = Earlier; break;
             case ["merge-base", ..] or ["worktree", "list" or "unlock", ..] or ["update-ref", ..] or
-                 ["ls-files", ..] or ["add", ..] or ["read-tree", ..] or ["check-ref-format", ..]: break;
+                 ["ls-files", ..] or ["add", ..] or ["check-ref-format", ..]: break;
             default: throw new InvalidOperationException(string.Join(' ', args));
         }
         await io.Output.WriteAsync(Encoding.UTF8.GetBytes(output), killed);
