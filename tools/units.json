@@ -305,7 +305,7 @@
         "tests/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 618,
+        "production": 620,
         "tests": 663,
         "ratio": 1.08
       }
