@@ -2,78 +2,69 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { projectInputs, selection, skippedLines } from "../rebuild-checks.ts";
+import { projectInputs, selection } from "../rebuild-checks.ts";
 
-// The test step's selection (owner 12-08: the slow suites off the land): the solution's projects and the files a branch changed in, the projects that run
-// out. What a test project builds from is read from its .csproj, so the projects are written to a scratch tree.
-const units = [
-  { id: "kernel", paths: ["src/Daoris.Kernel/"], tests: ["tests/Daoris.Kernel.Tests/"] },
-  { id: "drivers", paths: ["src/Daoris.Drivers/"], tests: ["tests/Daoris.Drivers.Tests/", "tests/Daoris.Drivers.Stub/"] },
-  { id: "delivery", paths: ["src/Daoris.Delivery/"], tests: ["tests/Daoris.Delivery.Tests/"] },
-  { id: "host", paths: ["src/Daoris.Host/"], tests: ["tests/Daoris.Host.Tests/"] },
-];
-const config = { units, onChange: ["delivery", "host"] };
-const project = (folder: string) => `${folder}/${folder.split("/").at(-1)}.csproj`;
-const projects = ["src/Daoris.Kernel", "tests/Daoris.Kernel.Tests", "src/Daoris.Drivers", "tests/Daoris.Drivers.Stub", "tests/Daoris.Drivers.Tests",
-  "src/Daoris.Delivery", "tests/Daoris.Delivery.Tests", "src/Daoris.Host", "tests/Daoris.Host.Tests"].map(project);
-const delivery = project("tests/Daoris.Delivery.Tests"), host = project("tests/Daoris.Host.Tests");
+const kernel = "src/Kernel/Kernel.csproj", views = "src/Views/Views.csproj";
+const generator = "src/Daoris.Views.Generator/Daoris.Views.Generator.csproj";
+const inner = "tests/Kernel.Tests/Kernel.Tests.csproj", outer = "tests/Views.Tests/Views.Tests.csproj";
+const window = "tests/Window.E2E.Tests/Window.E2E.Tests.csproj";
+const stub = "tests/Stub/Stub.csproj";
+const projects = [kernel, inner, views, outer, generator, stub, window];
 
-// Each project's file, with the items a test project builds from (paths as a .csproj writes them, from its own folder).
-function tree(items: Record<string, string[]>) {
-  const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
-  mkdirSync(fixtures, { recursive: true });
-  const root = mkdtempSync(join(fixtures, "selection-"));
-  for (const p of projects) {
-    mkdirSync(join(root, p, ".."), { recursive: true });
-    writeFileSync(join(root, p), `<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n${(items[p] ?? []).map((i) => `    ${i}`).join("\n")}\n  </ItemGroup>\n</Project>\n`);
-  }
-  after(() => rmSync(root, { recursive: true, force: true }));   // the scratch tree is read while the cases run, and goes with them
-  return projectInputs(root);
+// A single solution with linked sources, copied assets and a generator above two layers.
+const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
+mkdirSync(fixtures, { recursive: true });
+const root = mkdtempSync(join(fixtures, "selection-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+const items: Record<string, string[]> = {
+  [inner]: ['<ProjectReference Include="../../src/Kernel/Kernel.csproj" />'],
+  [views]: ['<ProjectReference Include="..\\Kernel\\Kernel.csproj" />', '<EmbeddedResource Include="../../words/*.json" />'],
+  [generator]: ['<ProjectReference Include="../Views/Views.csproj" />'],
+  [outer]: ['<ProjectReference Include="../../src/Views/Views.csproj" />', '<ProjectReference Include="../Stub/Stub.csproj" />',
+    '<Compile Include="../Kernel.Tests/Clock.cs" Link="Clock.cs" />', '<Content Include="../Schema/**/*.json" />'],
+  [window]: ['<ProjectReference Include="../../src/Views/Views.csproj" />'],
+};
+for (const project of projects) {
+  mkdirSync(join(root, project, ".."), { recursive: true });
+  writeFileSync(join(root, project), "<Project><ItemGroup>" + (items[project] ?? []).join("\n") + "</ItemGroup></Project>");
 }
-const inputs = tree({
-  [delivery]: ['<ProjectReference Include="..\\..\\src\\Daoris.Delivery\\Daoris.Delivery.csproj" />', '<Compile Include="..\\Daoris.Kernel.Tests\\FakeClock.cs" Link="FakeClock.cs" />'],
-  [host]: ['<ProjectReference Include="..\\..\\src\\Daoris.Host\\Daoris.Host.csproj" />', '<ProjectReference Include="..\\Daoris.Drivers.Stub\\Daoris.Drivers.Stub.csproj" />',
-    '<Compile Include="..\\Daoris.Delivery.Tests\\Support.cs" Link="DeliverySupport.cs" />'],
+const inputs = projectInputs(root);
+function runs(changed: string[] | null, options = {}) {
+  const picked = selection(options, projects, changed, inputs);
+  return [...picked.projects, picked.page, picked.kit].filter((s) => s.run).map((s) => s.name);
+}
+
+test("changes travel out through references, including the page contract, never back in", () => {
+  assert.ok(inputs(generator).includes("src/Kernel/"));
+  assert.deepEqual(runs(["src/Kernel/Bus.cs"]), [inner, outer, "page-tests"]);
+  assert.deepEqual(runs(["src/Views/Rows.cs"]), [outer, "page-tests"]);
+  assert.deepEqual(runs(["tests/Views.Tests/Read.cs"]), [outer]);
+  assert.deepEqual(runs(["tests/Stub/Program.cs"]), [outer]);
 });
 
-test("a branch that changes no on-change unit runs every project but those units' tests, each skipped one named with its unit", () => {
-  const picked = selection(config, projects, ["src/Daoris.Kernel/Bus.cs", "tests/Daoris.Drivers.Tests/Harness.cs", "docs/README.md"], inputs);
-  assert.deepEqual(picked.run, projects.filter((p) => p !== delivery && p !== host));
-  assert.deepEqual(picked.skipped, [{ project: delivery, unit: "delivery" }, { project: host, unit: "host" }]);
+test("linked files and resource globs select their consumers, neighbours do not", () => {
+  assert.deepEqual(runs(["tests/Kernel.Tests/Clock.cs"]), [inner, outer]);
+  assert.deepEqual(runs(["tests/Kernel.Tests/Other.cs"]), [inner]);
+  assert.deepEqual(runs(["tests/Schema/v1/run.json"]), [outer]);
+  assert.deepEqual(runs(["words/en.json"]), [outer, "page-tests"]);
+  assert.deepEqual(runs(["words/raw/en.json", "tests/Schema/v1/run.txt"]), []);
 });
 
-test("a change under an on-change unit's code or under its tests runs that unit's tests, and only that unit's of the on-change ones", () => {
-  const code = selection(config, projects, ["src/Daoris.Delivery/Delivery.cs"], inputs);
-  assert.ok(code.run.includes(delivery) && !code.run.includes(host));
-  assert.deepEqual(code.skipped.map((s) => s.unit), ["host"]);
-  const tests = selection(config, projects, ["tests/Daoris.Host.Tests/Support.cs"], inputs);
-  assert.ok(tests.run.includes(host) && !tests.run.includes(delivery));
+test("the node suites follow their own inputs, including the generator itself", () => {
+  for (const path of ["src/Daoris.Page/window.test.ts", "src/Daoris.Views.Generator/Write.cs"])
+    assert.deepEqual(runs([path]), ["page-tests"]);
+  assert.deepEqual(runs(["tools/units.json"]), ["kit-tests"]);
+  assert.deepEqual(runs(["docs/README.md", "src/Rebuild.props", "src/BannedSymbols.txt", "global.json"]), []);
 });
 
-test("a test project runs when a file it links or a project it references changed, read from its .csproj, and not for a neighbour of the linked file", () => {
-  const linked = selection(config, projects, ["tests/Daoris.Delivery.Tests/Support.cs"], inputs);
-  assert.ok(linked.run.includes(host) && linked.run.includes(delivery));
-  assert.ok(selection(config, projects, ["tests/Daoris.Drivers.Stub/Program.cs"], inputs).run.includes(host));   // the stub agent it starts
-  assert.ok(selection(config, projects, ["tests/Daoris.Kernel.Tests/FakeClock.cs"], inputs).run.includes(delivery));
-  const neighbour = selection(config, projects, ["tests/Daoris.Delivery.Tests/LandTests.cs"], inputs);
-  assert.ok(neighbour.run.includes(delivery) && !neighbour.run.includes(host));
+test("shared settings, a solution change or an unknown diff run everything except the window", () => {
+  for (const change of [["src/xunit.runner.json"], ["tests/hang.runsettings"], ["Daoris.Rebuild.slnx"], null])
+    assert.deepEqual(runs(change), [inner, outer, "page-tests", "kit-tests"]);
 });
 
-test("a ceiling-only change, or a build input every project shares, runs no on-change suite: the censuses read the one, the build step judges the other", () => {
-  for (const file of ["tools/units.json", "src/Rebuild.props", "src/Banned.props", "src/BannedSymbols.txt", "Directory.Build.props", "Directory.Build.targets", "global.json"])
-    assert.deepEqual(selection(config, projects, [file], inputs).skipped.map((s) => s.unit), ["delivery", "host"], file);
-});
-
-test("the test settings, the solution's project list, no list of changes (--all, or no merge base with main) or no on-change units run every project", () => {
-  for (const file of ["src/xunit.runner.json", "tests/hang.runsettings", "Daoris.Rebuild.slnx"])
-    assert.deepEqual(selection(config, projects, [file], inputs), { run: projects, skipped: [] }, file);
-  assert.deepEqual(selection(config, projects, null, inputs), { run: projects, skipped: [] });
-  assert.deepEqual(selection({ units }, projects, [], inputs), { run: projects, skipped: [] });
-});
-
-test("the account names each skipped project with its unit and why it did not run", () => {
-  const lines = skippedLines([{ project: delivery, unit: "delivery" }]);
-  assert.equal(lines.length, 1);
-  assert.match(lines[0], /Daoris\.Delivery\.Tests\b.*\bdelivery\b.*onChange/);
-  assert.deepEqual(skippedLines([]), []);
+test("the window requires an explicit request even for its own change, and --e2e leaves the other choices alone", () => {
+  assert.deepEqual(runs([window]), []);
+  assert.deepEqual(runs([], { e2e: true }), [window]);
+  assert.deepEqual(runs(["tools/land.ts"], { e2e: true }), [window, "kit-tests"]);
+  assert.deepEqual(runs([], { all: true }), [inner, outer, window, "page-tests", "kit-tests"]);
 });

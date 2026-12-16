@@ -150,11 +150,44 @@ test("red checks refuse, green checks fast-forward main", () => {
   assert.match(readFileSync(join(main, "b.txt"), "utf8"), /b/);
 });
 
-test("the check set skips the dotnet build and test steps while the solution is absent", () => {
+test("an unchanged checkout without a solution runs just the censuses and decisions", () => {
   const { main } = scratch();
-  const names = steps(main).filter((s) => !s.when || s.when()).map((s) => s.name);
-  assert.deepEqual(names, ["census", "references", "sleeps", "duplicates", "decisions", "kit-tests"]);
+  const names = steps(main).filter((s) => s.run).map((s) => s.name);
+  assert.deepEqual(names, ["census", "references", "sleeps", "duplicates", "decisions"]);
   assert.equal(typeof check, "function");
+});
+
+test("--plan sees an untracked tool and skips unrelated suites without taking the checks lock or writing results", () => {
+  const { main } = scratch();
+  const lock = join(main, ".git", "daoris-checks", "run.lock");
+  mkdirSync(join(lock, ".."), { recursive: true });
+  writeFileSync(lock, JSON.stringify({ pid: process.pid, branch: "busy" }));
+  mkdirSync(join(main, "tools"));
+  writeFileSync(join(main, "tools", "new.ts"), "");
+  const plan = spawnSync(process.execPath, [join(import.meta.dirname, "..", "rebuild-checks.ts"), "--dir", main, "--plan"], {
+    encoding: "utf8", timeout: 30_000, env: { ...process.env, DAORIS_CHECKS_WAIT_MS: "0" },
+  });
+  assert.equal(plan.status, 0, plan.stdout + plan.stderr);
+  assert.match(plan.stdout, /run +kit-tests.*tools\/new\.ts/);
+  assert.match(plan.stdout, /skip +page-tests/);
+  assert.equal(git(main, "status", "--porcelain", "--ignored"), "?? tools/");
+});
+
+test("an empty selection starts no test host and a partial selection passes only the chosen projects to dotnet", () => {
+  const { main } = scratch();
+  const a = "tests/A.Tests/A.Tests.csproj", b = "tests/B.Tests/B.Tests.csproj";
+  commit(main, a, "<Project/>", "a");
+  commit(main, b, "<Project/>", "b");
+  commit(main, "Daoris.Rebuild.slnx", '<Solution><Project Path="' + a + '"/><Project Path="' + b + '"/></Solution>', "solution");
+  const testStep = () => steps(main).find((s) => s.name === "test")!;
+  assert.equal(testStep().run, false);
+  writeFileSync(join(main, "tests/A.Tests/New.cs"), "");
+  const step = testStep();
+  assert.ok(step.run);
+  step.before!();
+  const filter = JSON.parse(readFileSync(step.cmd[2], "utf8"));
+  assert.deepEqual(filter.solution.projects, [a]);
+  assert.match(step.account!(0), /skipped B\.Tests/);
 });
 
 // A receipt is the builder's green run on a tree (tools/receipt.ts); the land reuses it only for that tree, on a fast-forward, from the same tool.
