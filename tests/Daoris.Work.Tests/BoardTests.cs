@@ -17,7 +17,7 @@ public sealed class BoardTests : IAsyncLifetime
     readonly SqliteStore store = new(":memory:");
     readonly CancellationToken until = Patience.Token;
     Microkernel bus = null!;
-    Handle copies = null!, runtime = null!, window = null!;
+    Handle copies = null!, runtime = null!, window = null!, work = null!;
     Task serving = null!;
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     const string Brief = "Preserve {words}\n原文";
@@ -35,7 +35,13 @@ public sealed class BoardTests : IAsyncLifetime
         copies = members[CopiesService.Member.Name];
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 1, FakeClock.Lease, until: until);
         await runtime.DeclareAndJoinAsync("runtime", [Start], 1, FakeClock.Lease, until: until);
-        serving = (await WorkService.OpenAsync(members["work"], FakeClock.Lease, clock, until)).RunAsync();
+        await StartWork(members["work"]);
+    }
+
+    async Task StartWork(Handle handle)
+    {
+        work = handle;
+        serving = (await WorkService.OpenAsync(work, FakeClock.Lease, clock, until)).RunAsync();
     }
 
     async Task Close()
@@ -79,7 +85,7 @@ public sealed class BoardTests : IAsyncLifetime
         {
             Assert.Contains(Act(name), WorkService.Member.Served);
             Assert.False(string.IsNullOrWhiteSpace(declaration.Description));
-            Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
+            if (name != "status") Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
         }
         await Ask("open", new { title = "alone" }, refused: true);
         await Ask("note", new { task = "absent", text = "unknown" }, refused: true);
@@ -98,8 +104,7 @@ public sealed class BoardTests : IAsyncLifetime
         var second = await Open();
         await Open(repository: "other");
         await Ask("note", new { task, text = Brief }, "note");
-        var child = await runtime.SendAdmittedAsync(ConfigurationService.OpenConsumer("writer", Attrs.None.With("session", "12")));
-        await using (var agent = bus.Attach(child.Made!.Value))
+        await using (var agent = await Agent("12"))
             await Ask("note", new { task, text = "later" }, from: agent);
         await Close();
         await InitializeAsync();
@@ -109,6 +114,65 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal("ready", board[0].GetProperty("status").GetString());
         Assert.Equal([("session:12", "later"), ("person", Brief)], board[0].GetProperty("notes").EnumerateArray()
             .Select(n => (n.GetProperty("author").GetString(), n.GetProperty("text").GetString())));
+    }
+
+    async Task<Handle> Agent(string id)
+    {
+        var child = await runtime.SendAdmittedAsync(ConfigurationService.OpenConsumer("writer", Attrs.None.With("session", id)));
+        return bus.Attach(child.Made!.Value);
+    }
+
+    [Fact]
+    public async Task The_writer_can_find_its_task_from_the_brief_alone_but_cannot_finish_a_replacement_claim()
+    {
+        var task = await Open();
+        var id = await Staff(task, "one");
+        await using var first = await Agent(id);
+        Assert.Equal(task, (await Ask("status", new { }, from: first)).GetProperty("id").GetString());
+        await Ask("note", new { text = "progress" }, from: first);
+        await runtime.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
+        await Returned("one");
+        var replacement = await Staff(task, "two");
+        await Ask("status", new { task, status = "done" }, from: first, refused: true);
+        await using var second = await Agent(replacement);
+        var done = await Ask("status", new { status = "done" }, from: second);
+        Assert.Equal($"session:{id}", done.GetProperty("notes")[0].GetProperty("author").GetString());
+    }
+
+    [Fact]
+    public async Task A_return_interrupted_by_shutdown_is_still_owed_after_replay()
+    {
+        var task = await Open();
+        var id = await Staff(task, "one");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id, Failed: "lost").ToMessage());
+        var waiting = await Take(copies, CopiesService.Return);
+        await work.DisposeAsync();
+        await serving.WaitAsync(until);
+        await Answer(copies, waiting, new("copies.refused@1", "one") { Text = "interrupted" });
+        await StartWork(bus.Attach(work.Consumer));
+        await Returned("one");
+        Assert.Equal("ready", (await Ask("status", new { task })).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task A_committed_start_owns_its_task_even_if_Work_loses_the_answer_before_recording_the_claim()
+    {
+        var task = await Open();
+        var ask = window.CallAsync(new(Act("claim"), "caller")
+        {
+            Request = true, Deadline = clock.Now + FakeClock.Lease, Body = JsonSerializer.Serialize(new { task }),
+        });
+        var start = await OfferCopy("one");
+        await work.DisposeAsync();
+        await serving.WaitAsync(until);
+        Assert.Equal(Kinds.Interrupted, (await ask.WaitAsync(until)).Word);
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("writer", "maker", new(), "/work/one", Brief, null)
+            { Lease = "one" }.ToMessage());
+        await Answer(runtime, start, new(Started, "writer") { Attrs = Attrs.None.With("session", "writer") });
+        await StartWork(bus.Attach(work.Consumer));
+        Assert.Equal("writer", (await Ask("status", new { task })).GetProperty("holder").GetString());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("writer").ToMessage());
+        await Returned("one");
     }
 
     async Task<Read> Take(Handle handle, string kind)

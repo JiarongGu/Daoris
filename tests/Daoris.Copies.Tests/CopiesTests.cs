@@ -128,6 +128,25 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_take_queued_before_restart_cannot_create_a_checkout_for_a_dead_holder()
+    {
+        await Close();
+        await using (var waiting = Microkernel.Open(record, clock, new([Attrs.None],
+            [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease))
+        {
+            var maker = waiting.Attach(waiting.Members[0]);
+            await maker.SendAdmittedAsync(new(CopiesService.Take, Ask.Task)
+            {
+                Request = true, Deadline = By, Key = $"{CopiesService.Take}/{Ask.Task}",
+                Body = JsonSerializer.Serialize(Ask, JsonSerializerOptions.Web),
+            }).WaitAsync(Until);
+        }
+        await Open();
+        await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
+        Assert.Empty(branches);
+    }
+
+    [Fact]
     public async Task Recovery_returns_a_lease_with_no_surviving_holder_and_saves_its_work()
     {
         var copy = await Take();
