@@ -165,6 +165,38 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void An_always_answers_only_at_the_level_it_was_given_for_and_adds_no_deny()
+    {
+        var b = new Bench();
+        var parent = b.Start();
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1"));
+        var helper = b.Start(from: parent);
+        b.Send(parent, Note(parent));
+        b.Answer(b.Tester, b.Asks.Single().Seq, "always");
+        Assert.Equal(Verdict.Admitted, b.Send(parent, Note(parent)).Verdict);
+        Assert.Equal(Verdict.Held, b.Send(helper, Note(parent)).Verdict);   // the parent's answer is not the helper's
+        var deny = Rule(Effect.Deny, "*");
+        Assert.Equal(Verdict.Denied, b.Answer(b.Tester, b.Asks.Last().Seq, "always", deny).Verdict);
+    }
+
+    [Fact]
+    public void An_ask_is_taken_and_answered_by_acknowledging_it_and_a_held_request_keeps_its_own_deadline()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "other@1") with { AskFor = TimeSpan.FromMinutes(5) });
+        var held = b.Send(a, Note(c, "t2") with { Kind = "other@1", Deadline = b.Now.AddMinutes(3) }).Seq;   // no request: no take-by time
+        var request = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(3), Kind = "other@1" }).Seq;
+        var (ask, its) = (b.Take(b.Tester, b.Asks.First().Seq), b.Asks.Last().Seq);
+        b.Take(b.Tester, its);
+        b.Pass(TimeSpan.FromMinutes(5));
+        Assert.Equal(("held", "timed_out"), (b.Outcome(held), b.Outcome(request)));   // taken: the ask's take-by time no longer runs, the request's own still does
+        Assert.Equal((long?)its, b.Told(b.Tester, Kinds.Ended).Single().Message.Re);   // its ask ended with it, its taker told
+        Assert.Equal(Verdict.Admitted, b.Ack(b.Tester, ask, Said("once")).Verdict);
+        Assert.Equal("released", b.Outcome(held));
+    }
+
+    [Fact]
     public void A_rule_approved_at_one_level_is_asked_again_where_it_newly_stands_at_another()
     {
         var b = new Bench();
@@ -462,6 +494,8 @@ public sealed class CoreTests
         b.Register(a, "policy", Rule(Effect.Deny, "note@1"));   // under the tester's origin: a set of its own
         b.Register(a, "policy", Rule(Effect.Ask, "note@1"));
         Assert.Equal([(Effect.Allow, b.Tester), (Effect.Allow, b.Tester), (Effect.Ask, a)], b.S.Conditions.All.Select(c => (c.Effect, c.SetBy!.Value)));
+        var ask = b.S.Conditions.All.Single(c => c.Effect == Effect.Ask);
+        Assert.Equal(Verdict.Denied, b.Register(a, "mine", Rule(Effect.Allow, "note@1") with { Answers = ask.Id }).Verdict);
         Assert.Contains("charter", b.Send(a, Verb(Kinds.ConsumerEnd, new { consumer = b.Tester })).Reason);
     }
 

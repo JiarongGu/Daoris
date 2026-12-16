@@ -177,7 +177,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 The tests use the test stub's fake clock and exercise group and direct leases. They run in memory except for file tests of exclusive
 access, restart and a record cut between a unit's inserts. Tests exercise the core on a table (`Bench`) and the
 loop through handles. Each open on the bench reads back the record of what changed, as a restart does.
-`HoleTests` and `ReviewTwoTests` hold the two reviews' findings, and each test failed before its fix.
+`HoleTests`, `CoreTests`, `GroupTests` and `GateTests` cover the two reviews' findings.
 
 ## Moved out (kept in the reference area for the services that will need them)
 Search and queries over the record, the command pattern grammar (`Argv`), path globs, the wait helper, roles and casts,

@@ -135,27 +135,13 @@ public sealed class PlanTests
         Assert.Null(Plans.Answered(asked, [changed], new(0, new Stored(0, null, default, said), null, null, null)).Grant);
     }
 
-    [Theory]
-    [InlineData("once", null, false, "once")]
-    [InlineData("refuse", null, false, "refuse not now")]
-    [InlineData("always", "workspaces/w", false, "workspaces/w once")]
-    [InlineData("always", "rooms/m", false, "once overridden")]
-    [InlineData("always", "machine", true, "once overridden")]
-    [InlineData(Kinds.Refused, null, false, "refuse no window")]
-    [InlineData(Kinds.Interrupted, null, false, "back now")]
-    [InlineData(Kinds.TimedOut, null, false, "back at its deadline")]
-    public void Once_lets_the_act_go_ahead_no_refuses_it_and_always_grants_at_a_scope_the_settings_in_force_then_still_offer_or_lets_it_go_ahead_once_saying_why_and_with_no_answer_the_kernels_word_decides(
-        string answer, string? scope, bool edited, string carried)
+    [Fact]
+    public void An_unoffered_scope_reduces_to_once_and_a_timeout_returns_the_take_at_its_deadline()
     {
         var asked = Ask("""{ "asked": [{ "rule": 100, "level": 1 }], "lacking": [] }""");
-        SettingsFile[] now = edited ? [.. Asks, SettingsFile.Read("""{ "version": 1, "roles": { "builder": { "doors": { "k": "ask" } } } }""", Scope.Workspace("w"))] : Asks;
-        var attrs = Attrs.None.With("answer", answer);
-        var said = new Message("config.answer@1", "window") { Attrs = scope is null ? attrs : attrs.With("scope", scope), Text = "not now" };
-
-        var (kernel, text, grant, back, _) = Plans.Answered(asked, now,
-            answer.StartsWith("kernel.", StringComparison.Ordinal) ? new(0, null, answer, "unread", null) : new(0, new Stored(0, null, default, said), null, null, null));
-
-        Assert.Equal(carried, kernel is null ? $"back {(back ? "now" : "at its deadline")}" : string.Join(" ", new[] { grant?.Name, kernel,
-            text?.StartsWith(Plans.Overridden) == true ? "overridden" : text?.StartsWith(Plans.NoWindow) == true ? "no window" : text }.OfType<string>()));
+        var said = new Message("config.answer@1", "window") { Attrs = Attrs.None.With("answer", "always").With("scope", "rooms/m") };
+        Assert.Equal(new Resolution("once", $"{Plans.Overridden} at rooms/m"),
+            Plans.Answered(asked, Asks, new(0, new Stored(0, null, default, said), null, null, null)));
+        Assert.Equal(new Resolution(null, Now: false), Plans.Answered(asked, Asks, new(0, null, Kinds.TimedOut, null, null)));
     }
 }

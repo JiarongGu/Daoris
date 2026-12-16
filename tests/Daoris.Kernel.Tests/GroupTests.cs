@@ -29,6 +29,17 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void A_held_message_no_taking_group_asks_is_refused()
+    {
+        var b = new Bench(asks: false);
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "other@1"));
+        b.Group("watchers", [Kinds.Ask], watches: true);
+        Assert.Equal(Verdict.Denied, b.Send(a, About(c, "other@1", "t")).Verdict);   // a watching group answers nothing
+        Assert.Empty(b.Asks);
+    }
+
+    [Fact]
     public void A_direct_notice_has_no_take_writes_and_leaves_nothing_to_resume()
     {
         var b = new Bench();

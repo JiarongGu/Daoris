@@ -29,6 +29,14 @@ public sealed class GateTests
     }
 
     [Fact]
+    public void Overlapping_setters_none_of_whom_holds_the_act_allow_nothing()
+    {
+        var chains = Enumerable.Range(20, 4).ToDictionary(id => (long)id, id => new[] { P(id) });
+        var rules = chains.Keys.SelectMany(by => chains.Keys.Select(of => C(Effect.Allow, "tool.shell@1", Id(of)) with { SetBy = by }));
+        Assert.Equal(Judged.Asked, Decide(R(null, P(20)), [.. rules], chains: chains).Judged);
+    }
+
+    [Fact]
     public void Nothing_allowing_is_asked_for_the_level_it_lacks()
     {
         var d = Decide(R(), []);
