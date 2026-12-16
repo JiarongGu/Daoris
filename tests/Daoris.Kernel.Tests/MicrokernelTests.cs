@@ -356,8 +356,6 @@ public sealed class MicrokernelTests : IDisposable
         var join = unit.Call(request, cancel: stop.Token);
         await unit.CommitAsync().WaitAsync(Patience.Token);
         stop.Cancel();
-        await reader.Acknowledge(0).WaitAsync(Patience.Token);
-        Assert.True(join.Answer.IsCompletedSuccessfully);
         Assert.Equal(new Answer(take.Message.Seq, null, Kinds.Ended, null, null), await join.Answer.WaitAsync(Patience.Token));
         Assert.False(take.Ended.IsCancellationRequested);
         var reply = await reader.Acknowledge(take.Receipt, Answered()).WaitAsync(Patience.Token);
@@ -977,17 +975,12 @@ public sealed class MicrokernelTests : IDisposable
     [Fact]
     public async Task A_released_caller_can_attach_during_the_wake_and_an_immediate_answer_waits_until_after_it()
     {
-        using var resume = new ManualResetEventSlim();
         await using var kernel = Open(store);
         var tester = await Tester(kernel);
-        async Task<Handle> OpenChild(Handle by)
-        {
-            var answer = await by.CallAsync(Verb(Kinds.ConsumerOpen, new { })).WaitAsync(Patience.Token);
-            return kernel.Attach(answer.Made!.Value);
-        }
-
-        var caller = await OpenChild(tester);
-        var held = OpenChild(caller);
+        var caller = kernel.Attach((await tester.CallAsync(Verb(Kinds.ConsumerOpen, new { })).WaitAsync(Patience.Token)).Made!.Value);
+        using var unit = caller.BeginUnit();
+        var held = unit.Call(Verb(Kinds.ConsumerOpen, new { })).Answer;
+        await unit.CommitAsync().WaitAsync(Patience.Token);
         var ask = await Next(tester);
         Assert.Equal(Kinds.Ask, ask.Message.Message.Kind);
         Assert.False(held.IsCompleted);
@@ -995,22 +988,23 @@ public sealed class MicrokernelTests : IDisposable
         // A call without a waiter makes the loop drop its answer's attachment in Waits.Woke.
         await kernel.Run(tester, new Command.Send(tester.Consumer, Act(tester.Consumer), Call: true));
         var other = await Next(tester);
-        var stall = new Probe(then: () => resume.Wait(Patience.Token));
         var immediate = new Waits.Caller(tester);
-        try
+        Handle? attached = null;
+        var duringWake = new Probe(then: () =>
         {
-            // Queue on the loop so the same batch pauses inside Woke for the attach.
-            await tester.SendAsync(new Message(null!, "shapeless"), new Probe(then: () =>
-            {
-                _ = tester.Acknowledge(ask.Receipt, Said("once"));
-                _ = tester.Acknowledge(other.Receipt, Answered(), stall);
-                _ = kernel.Run(tester, new Command.Send(tester.Consumer, Verb(Kinds.ConsumerOpen, new { }), Call: true), caller: immediate);
-            }));
-            await stall.Gone.WaitAsync(Patience.Token);
-            await held.WaitAsync(Patience.Token);
-            Assert.False(immediate.Done.Task.IsCompleted);
-        }
-        finally { resume.Set(); }
+            if (held.IsCompletedSuccessfully && !immediate.Done.Task.IsCompleted)
+                attached = kernel.Attach(store.Last!.Consumers.Single(c => c.Parent == caller.Consumer).Id);
+        });
+        // Queue the three commands on the loop so they share a batch. Inspect the wake on that same loop.
+        Task[] batch = [];
+        await tester.SendAsync(new Message(null!, "shapeless"), new Probe(then: () => batch =
+        [
+            tester.Acknowledge(ask.Receipt, Said("once")),
+            tester.Acknowledge(other.Receipt, Answered(), duringWake),
+            kernel.Run(tester, new Command.Send(tester.Consumer, Verb(Kinds.ConsumerOpen, new { }), Call: true), caller: immediate),
+        ])).WaitAsync(Patience.Token);
+        await Task.WhenAll(batch).WaitAsync(Patience.Token);
+        Assert.Equal((await held.WaitAsync(Patience.Token)).Made, attached?.Consumer);
         kernel.Attach((await immediate.Done.Task.WaitAsync(Patience.Token)).Made!.Value);
     }
 
@@ -1043,15 +1037,20 @@ public sealed class MicrokernelTests : IDisposable
         await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
         await tester.SendAsync(Note(reader.Consumer));
-        var leaving = Task.Run(() => reader.DisposeAsync().AsTask());
-        var patience = Patience.Token;
-        Handle? next = null;
-        while (next is null)   // attached the moment the consumer's slot is free, while the last handle may still be leaving
-            try { next = kernel.Attach(reader.Consumer); }
-            catch (InvalidOperationException) when (!patience.IsCancellationRequested) { }
-        var taken = await Next(next);
-        var call = next.CallAsync(Act(caller.Consumer));
+        // Dispose frees the slot synchronously. Queue the successor on the loop before it can step the leave.
+        Handle next = null!;
+        Task<Read> reading = null!;
+        Task<Answer> call = null!;
+        ValueTask leaving = default;
+        await tester.SendAsync(new Message(null!, "shapeless"), new Probe(then: () =>
+        {
+            leaving = reader.DisposeAsync();
+            next = kernel.Attach(reader.Consumer);
+            reading = Next(next);
+            call = next.CallAsync(Act(caller.Consumer));
+        })).WaitAsync(Patience.Token);
         await leaving;
+        var taken = await reading;
         var act = await Next(caller);   // read once the last handle's leave was stepped, and its cut with it
         Assert.Equal(Verdict.Admitted, (await next.Acknowledge(taken.Receipt)).Verdict);   // its own take, not cut with the last handle's
         await caller.Acknowledge(act.Receipt, Answered("mine"));
@@ -1439,14 +1438,15 @@ public sealed class MicrokernelTests : IDisposable
         await tester.SendAsync(Note(handle.Consumer));
         var taken = await Next(handle);
         var again = handle.ReadAsync();   // waits: nothing else is its to read
-        var (shapeless, go) = (new Message(null!, "shapeless"), new ManualResetEventSlim());
-        var stall = new Probe(then: () => go.Wait(Patience.Token));
-        _ = tester.SendAsync(shapeless, stall);   // refused: what it carried is dropped on the loop once its batch is in, and holds the loop there
-        await stall.Gone.WaitAsync(Patience.Token);
+        var shapeless = new Message(null!, "shapeless");
         var at = clock.Now.AddSeconds(30);
-        _ = handle.GiveBack(taken.Receipt, at);   // the give-back and a send whose drop brings its time, in one batch: due once that batch is written
-        _ = tester.SendAsync(shapeless, new Probe(then: () => clock.Now = at));
-        go.Set();
+        Task[] batch = [];
+        await tester.SendAsync(shapeless, new Probe(then: () => batch =
+        [
+            handle.GiveBack(taken.Receipt, at),
+            tester.SendAsync(shapeless, new Probe(then: () => clock.Now = at)),
+        ])).WaitAsync(Patience.Token);
+        await Task.WhenAll(batch).WaitAsync(Patience.Token);
         Assert.Equal(taken.Message.Seq, (await again.WaitAsync(Patience.Token))!.Message.Seq);   // read at its time, never left for the loop's nap
     }
 

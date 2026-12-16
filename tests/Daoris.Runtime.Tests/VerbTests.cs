@@ -453,16 +453,19 @@ public sealed class VerbTests
         deaf.Interrupting = () => release.Task;
         await using var rig = await Rig.Open(drivers: deaf);
         var (id, stopping) = await Holding(rig, Stop);
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Wrote = row => { if (row.Message.Kind == ConfigurationService.Released) released.TrySetResult(); };
 
         Answer answer;
         try
         {
+            await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Ending, Patience.Token);
             Assert.Equal(rig.Clock.Now + Rig.Ending, rig.Clock.NextDue);
             rig.Clock.Now += Rig.Ending;
             answer = await stopping.WaitAsync(TimeSpan.FromSeconds(10));
         }
         finally { release.TrySetResult(); }
-        await rig.Call(Interrupt, id);
+        await released.Task.WaitAsync(Patience.Token);
         var record = rig.Record();
         var ended = record.Single(Rig.Written(TurnEnded, id));
         Stored[] order = [ended, record.Single(Rig.Written(RunClosed, id)), record.Single(Rig.Became(id, SessionState.Stopped)),
@@ -490,6 +493,8 @@ public sealed class VerbTests
         var answer = await interrupt;
         Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
         await deaf.Disposed.Task.WaitAsync(Patience.Token);
+        await rig.Until(Rig.Written(RunClosed, id));
+        if (!queued) await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var record = rig.Record();
         var ended = record.Single(Rig.Written(TurnEnded, id));
         Assert.Equal("interrupted", Rig.Body(ended)["reason"]!.GetValue<string>());

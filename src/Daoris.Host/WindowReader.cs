@@ -10,7 +10,7 @@ static class WindowReader
 
     // Recovery may itself need a live answer. Only the watch waits for it.
     public static Task RunAsync(this WindowAsks asks, Action<WindowAsk> offer, Action<Read> other,
-        RecordWatch? watch = null, Task? watchAfter = null)
+        RecordWatch? watch = null, Task? watchAfter = null, Func<Read, Task>? beforeReplay = null)
     {
         if (watch is null) return asks.TakeCardsAsync(offer, other);
         return asks.TakeCardsAsync(offer, other, FollowAsync);
@@ -24,7 +24,11 @@ static class WindowReader
                 await watchAfter.ConfigureAwait(false);
             }
             var through = await window.DeclareAndJoinAsync(Watch, watch.Kinds, fromStart: true).ConfigureAwait(false);
-            while (await window.ReadThroughAsync(Watch, through).ConfigureAwait(false) is { } row) watch.Row(row);
+            while (await window.ReadThroughAsync(Watch, through).ConfigureAwait(false) is { } row)
+            {
+                if (beforeReplay is not null) await beforeReplay(row).ConfigureAwait(false);
+                watch.Row(row);
+            }
             watch.CaughtUp(through);
             while (await window.ReadAsync(watches: true).ConfigureAwait(false) is { } row)
                 (row.Group == Watch ? watch.Row : other)(row);

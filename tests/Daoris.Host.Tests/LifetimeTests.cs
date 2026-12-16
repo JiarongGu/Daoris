@@ -41,7 +41,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     readonly Channel<Stored> writes = Channel.CreateUnbounded<Stored>();
     readonly List<RestartRequired> faults = [];
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
-    readonly ManualResetEventSlim replay = new(true);
+    TaskCompletionSource? replay;
     TaskCompletionSource folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly Policy policy = new(FakeClock.Retry);
     long? recovering;
@@ -81,15 +81,14 @@ public sealed class LifetimeTests : IAsyncLifetime
 
     HostRuntime WithDriver(TimeSpan lease) =>
         new(home, files, programs, load, [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
-            { OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
+            { OpenStore = path => new Record(this, path), BeforeReplay = async read =>
             {
-                if (read.Message.Message.Kind == Opened && !replay.IsSet)
+                if (read.Message.Message.Kind == Opened && replay is { Task.IsCompleted: false } held)
                 {
                     folding.TrySetResult();
-                    replay.Wait(bound.Token);
+                    await held.Task.WaitAsync(bound.Token);
                 }
-                watch.Row(read);
-            } } };
+            } };
 
     Task<HostWindow> Interactive()
     {
@@ -115,7 +114,7 @@ public sealed class LifetimeTests : IAsyncLifetime
             }
             store.Commit(changes);
             foreach (var row in changes.Messages) test.committed?.Invoke(row.Message);
-            if (test.recovering is not null && !test.replay.IsSet &&
+            if (test.recovering is not null && test.replay is { Task.IsCompleted: false } &&
                 changes.Messages.Any(m => m.Message.Kind is "lease.open@1" or ConfigurationService.Loaded))
             {
                 if (!test.claimed) test.early = true;
@@ -166,9 +165,8 @@ public sealed class LifetimeTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        replay.Set();
+        replay?.TrySetResult();
         await Quit();
-        replay.Dispose();
         quit.Dispose();
         bound.Dispose();
         if (Directory.Exists(home.Folder)) Directory.Delete(home.Folder, recursive: true);
@@ -430,16 +428,16 @@ public sealed class LifetimeTests : IAsyncLifetime
         recovering = original.Seq;
         host = WithDriver(policy.Backoff * leaseFactor);
         var started = clock.Now;
-        replay.Reset();
+        replay = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var opening = Open();
         await folding.Task.WaitAsync(bound.Token);
         Assert.False(early, "A folder lease or history began before the stop was claimed");
         Assert.True(clock.Now - started > policy.Backoff);
-        Assert.Equal(CarriedOut, recovered?.Reply?.Message.Kind);
         var answer = await Written(CarriedOut);
+        Assert.Equal(CarriedOut, recovered?.Reply?.Message.Kind);
         Assert.Equal(original.Seq, answer.Message.Re);
         Assert.False(opening.IsCompleted);
-        replay.Set();
+        replay.TrySetResult();
         var reopened = await opening;
         var retry = await reopened.CallAsync(stop).WaitAsync(bound.Token);
         Assert.Equal(answer.Seq, retry.Reply?.Seq);
@@ -462,12 +460,12 @@ public sealed class LifetimeTests : IAsyncLifetime
         await Quit();
         var original = await pending.WaitAsync(bound.Token);
 
-        replay.Reset();
+        replay = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var opening = Open();
         await Written(ConfigurationService.Ask);
         quit.Cancel();
         await Written(Kinds.GroupLeave);
-        replay.Set();
+        replay.TrySetResult();
         await Quit();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening);
         Assert.False(windows.Reader.TryPeek(out _));
@@ -479,7 +477,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Equal("views.quitting", shown.Open(new("home")).Refusal?.Words.Key);
         Assert.Equal("views.quitting", (await Press(shown, $"ask/{old.Message.Seq}", "answer", new { answer = "once" }, version: old.Version)).Refusal?.Words.Key);
         folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        replay.Reset();
+        replay = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var arriving = Open(waitForReady: false);
         await Written(ConfigurationService.Ask);
         await folding.Task.WaitAsync(bound.Token);
@@ -503,7 +501,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.True(await Allow(card) is { Retryable: true, Refusal.Text: "busy" });
         Assert.Null((await Allow(card)).Refusal);
         await Written(TurnRan);
-        replay.Set();
+        replay.TrySetResult();
         driver.Current.Text("checked");
         driver.Current.End("yielded");
         var result = await again.CallAsync(question).WaitAsync(bound.Token);

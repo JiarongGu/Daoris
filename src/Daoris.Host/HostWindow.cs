@@ -139,9 +139,9 @@ public sealed class HostWindow
         return Ready.IsCompletedSuccessfully ? (views.Open(request), null) : (null, new(new("views.replaying")));
     }
 
-    internal async Task ReadAsync(Task? recovered = null, Func<RecordWatch, RecordWatch>? watch = null)
+    internal async Task ReadAsync(Task? recovered = null, Func<Read, Task>? beforeReplay = null)
     {
-        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, watch?.Invoke(views.Watch) ?? views.Watch, recovered).ConfigureAwait(false); }
+        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, views.Watch, recovered, beforeReplay).ConfigureAwait(false); }
         // A detached replay throws instead of giving CaughtUp a partial history.
         catch (ObjectDisposedException) when (Closing.IsCancellationRequested && !views.Ready.IsCompleted) { }
         finally { cards.Writer.TryComplete(); }

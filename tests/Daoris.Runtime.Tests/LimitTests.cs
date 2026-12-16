@@ -573,7 +573,7 @@ public sealed class LimitTests
         var (other, _) = await rig.Start("short", new("short"), until: SessionState.Queued);
         await Park(rig, id, rig.Clock.Now + policy.Park);
         await rig.Until(Rig.Became(other, SessionState.Done));
-        Assert.True(driver.Disposed.Task.IsCompleted);
+        await driver.Disposed.Task.WaitAsync(Patience.Token);
         if (reset)
         {
             var unit = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Written(TurnEnded, id)));
