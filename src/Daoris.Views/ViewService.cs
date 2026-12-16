@@ -19,7 +19,7 @@ public sealed class ViewService
     long position, painted, seq;
     DateTimeOffset at;
 
-    public ViewService() => Watch = new([.. SessionFact.Watched, ConfigurationService.Ask, Kinds.RequestClosed, Kinds.RequestLate], Apply, CaughtUp);
+    public ViewService() => Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched], Apply, CaughtUp);
 
     public WindowWatch Watch { get; }
     public Task<long> Ready => ready.Task;
@@ -40,7 +40,7 @@ public sealed class ViewService
             if (read.Pos <= position) return;
             position = read.Pos;
             at = read.Message.At;
-            if (read.Message.Message.Kind is ConfigurationService.Ask or Kinds.RequestClosed or Kinds.RequestLate)
+            if (PermissionReceipts.Watched.Contains(read.Message.Message.Kind))
             {
                 if (receipts.Fold(read) && shown is not null) changed.TrySetResult();
                 return;

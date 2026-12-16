@@ -250,6 +250,7 @@ export interface PendingInput {
 export interface PermissionReceipt {
   card: Permission;
   choice?: Words;
+  grant?: Words;
   late?: number;
   outcome: Words;
   text?: string;

@@ -44,7 +44,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 ## The settings
 - **Where.** `settings/machine.json`, `settings/workspaces/<name>.json`, `settings/repositories/<name>.json`,
   `settings/rooms/<name>.json`, each with a `<name>.grants.json` beside it (an "always" writes it, and a write may), which
-  holds only its roles' door cells, each `"allow"` (a scope whose name ends `.grants` is refused). Plain JSON with a `version`; another
+  holds each role's approved door declarations under `roles.<role>.doors.<name>` (a scope whose name ends `.grants` is refused).
+  Each value has the same `kind` and `is` fields as a door declaration. Plain JSON with a `version`; another
   version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
   value of the wrong kind with one sentence naming the file, the key's path and what was expected.
 - **Shape.** Every scope takes `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
@@ -106,9 +107,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `config.written@1` with the revision then in force and whether the write is (`inForce`): one whose reload cannot read
   is on disk only until a reload reads (A change while running). A grants file a write names is read in the grants'
   shape, and such a write is how the window undoes an "always": a scope's own file is read before its grants, so no
-  cell there takes a grant back. An "always" writes only the grants files, whole from the cells in force, so what a
-  write put in a scope's own file stays as written, and in a grants file its cells stay where the text's layout does
-  not. A person may also edit any file by hand: the watch sees it, and a file that does not parse keeps the last good
+  cell there takes a matching grant back. An "always" rewrites only the grants file, retaining the approved
+  declarations for other roles and doors even when they no longer match. A person may also edit any file by hand.
+  The watch sees it, and a file that does not parse keeps the last good
   one in force and is told `config.rejected@1`.
 - **What applies, and why.** `config.explain@1` names a role and a place as a prepare does (`role`, `workspace`, and
   `repository` or `room`; one naming no role, or both a repository and a room, is refused as a prepare is), and the
@@ -330,15 +331,19 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   `Sessions` keeps the id the kernel gave each registered set's first rule, so an asked rule's place in its session's
   set names its door.
 - **The answers.** Once discharges the ask and stores nothing. No refuses it, with the person's sentence. Always writes
-  each door's cell `"allow"` for the role into the grants file of the scope chosen (`<name>.grants.json`, whole, through
+  each door's declaration shown to the person for the role into the grants file of the scope chosen (`<name>.grants.json`, whole, through
   the lease), reloads, its cause the grant and its ask, and discharges the ask: the held act is judged again by the
   session's new set. The scopes are offered again from the settings in force when always is carried out, with the doors
   the ask reached when it was asked: an edit while the person thought may have set a narrower cell, which would override
   the grant. In that case configuration writes nothing and reports the reduction to once.
   It compares each named declaration's kind and type with the original. A changed declaration
   gets no grant. The reply marks `changed` and the kernel judges the act again under the new rules,
-  asking again for a new asking rule. A written grant puts its scope in `grant` on the gate reply.
-  `inForce` records whether reload succeeded and the session has those declarations allowed.
+  asking again for a new asking rule. At every resolution, including another workspace's, a grant sets
+  `allow` only if the final declaration matches both fields. Otherwise the ordinary cells still apply.
+  After writing and reloading, configuration publishes `config.grant@1` with `re` naming the window card.
+  `grant` names the scope and `inForce` records whether reload succeeded and the session has those declarations
+  allowed. This fact stands even if withdrawal during reload makes the gate answer late.
+  Purge earlier stores and remove old name-only grants before use. Older builds over a purged store are unsupported.
   A later reload leaves that receipt intact. The gate answer for always is `once` too. What always stores is the grant in the settings, the one place a permission
   lives. Rejected: the kernel's own `always`, a rule for that exact act which would allow it for the run whatever the
   settings say after.

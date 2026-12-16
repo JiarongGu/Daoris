@@ -17,6 +17,8 @@ public sealed class ConfigurationService
     /// <summary>What a reload tells: what is in force changed since it was last told, its body as `config.loaded@1`'s with the cause and each file that
     /// differs whole.</summary>
     public const string Changed = "config.changed@1";
+    /// <summary>A grant written from a window card (Re), its scope and whether the reload applied it to the session.</summary>
+    public const string Grant = "config.grant@1";
     /// <summary>The runtime's requests, each carrying its session's id (`session`, a text) and attempt (`attempt`, a number), a prepare its role and its
     /// place (`role`, `workspace`, and `repository` or `room`), requested cast and `except` account names. Answers: prepared, its body <see cref="Given"/>; released; or refused, its text
     /// the sentence.</summary>
@@ -255,7 +257,7 @@ public sealed class ConfigurationService
     }
 
     /// <summary>The window's answer, or the kernel's word on the request, carried out in the loop as <see cref="Plans.Answered"/> says from the settings in
-    /// force now and what the ask reached when it was asked: a grant written into the grants of the scope chosen, `"allow"` for each door, then a reload, its
+    /// force now and what the ask reached when it was asked: the approved declarations written into the grants of the scope chosen, then a reload, its
     /// cause the grant and its ask; then the kernel's ask answered, or given back: now, to be put to the window again, or at its deadline, where the kernel
     /// ends it as it ends any ask no one answered (the held act's maker told `kernel.timed_out`).</summary>
     async Task CarryAsync(Read ask, Answer answer, Asking asked)
@@ -270,9 +272,15 @@ public sealed class ConfigurationService
         var effect = changed ? Attrs.None.With("changed", "true") : Attrs.None;
         if (grant is not null)
         {
-            await settings.WriteAsync(grant.File(grants: true), SettingsFile.Granted(settings.Files, grant, asked.Session!.Role, asked.Doors)).ConfigureAwait(false);
+            var file = SettingsFile.Granted(settings.Files, grant, asked.Session!.Role, asked.Declarations);
+            await settings.WriteAsync(grant.File(grants: true), file).ConfigureAwait(false);
             var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
-            effect = effect.With("grant", grant.Name).With("inForce", loaded && sessions.InForce(asked) ? "true" : "false");
+            // Withdrawal during reload can make the gate acknowledgement late. The write still took place.
+            await handle.SendAdmittedAsync(new Message(Grant, ask.Message.Message.Subject)
+            {
+                Re = answer.Seq,
+                Attrs = Attrs.None.With("grant", grant.Name).With("inForce", loaded && sessions.InForce(asked) ? "true" : "false"),
+            }).ConfigureAwait(false);
         }
         if (answering is not null) await Answering(ask, answering, text, effect).ConfigureAwait(false);
         else await handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);

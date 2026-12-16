@@ -14,7 +14,7 @@ public static class Services
     // but only the service publishes its facts, notices and private requests.
     static readonly Dictionary<string, string[]> Publications = new()
     {
-        [Config] = [ConfigurationService.Ask, ConfigurationService.Loaded, ConfigurationService.Changed, ConfigurationService.Rejected],
+        [Config] = [ConfigurationService.Ask, ConfigurationService.Grant, ConfigurationService.Loaded, ConfigurationService.Changed, ConfigurationService.Rejected],
         [Hal] = [Protocol.ProcEnded, Protocol.GroupReached, Protocol.LeaseEnded, Protocol.WatchEnded],
         [Runtime] = [.. RuntimeProtocol.Facts, .. RuntimeProtocol.Direct],
     };

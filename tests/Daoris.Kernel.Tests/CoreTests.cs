@@ -200,6 +200,7 @@ public sealed class CoreTests
         b.Register(b.Tester, "later", Rule(Effect.Deny, "note@1"));
         b.Answer(b.Tester, b.Asks.Single().Seq, "once");
         Assert.Equal("denied", b.Outcome(sent.Seq));
+        Assert.Equal(Value.Of("Denied"), b.All.Messages.Single(m => m.Message.Kind == Kinds.RequestClosed).Message.Attrs["verdict"]);
         Assert.Empty(b.Unread(c));
     }
 

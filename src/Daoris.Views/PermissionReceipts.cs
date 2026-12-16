@@ -7,6 +7,7 @@ namespace Daoris.Views;
 /// Keep the ending's order when later evidence changes the row version.</summary>
 sealed class PermissionReceipts
 {
+    public static readonly string[] Watched = [ConfigurationService.Ask, ConfigurationService.Grant, Kinds.RequestClosed, Kinds.RequestLate];
     readonly Dictionary<long, Permission> open = [];
     readonly Dictionary<long, long> gates = [];
     readonly Dictionary<long, Message> early = [];
@@ -34,11 +35,13 @@ sealed class PermissionReceipts
         var link = message.Re!.Value;
         var id = gates.GetValueOrDefault(link, link);
         var prior = rows.GetValueOrDefault(id)?.Receipt;
-        if (message.Kind == Kinds.RequestLate)
+        if (message.Kind is Kinds.RequestLate or ConfigurationService.Grant)
         {
             if (prior is null) return false;
-            var late = long.Parse(message.Body, System.Globalization.CultureInfo.InvariantCulture);
-            rows[id] = rows[id] with { Version = read.Pos, Receipt = prior with { Late = late } };
+            var updated = message.Kind == Kinds.RequestLate
+                ? prior with { Late = long.Parse(message.Body, System.Globalization.CultureInfo.InvariantCulture) }
+                : prior with { Grant = GrantEffect(message.Attrs) };
+            rows[id] = rows[id] with { Version = read.Pos, Receipt = updated };
             return true;
         }
 
@@ -79,18 +82,33 @@ sealed class PermissionReceipts
         return true;
     }
 
+    static Words GrantEffect(Attrs attrs)
+    {
+        var scope = ((Value.Text)attrs["grant"]!).V;
+        var applied = attrs["inForce"] is Value.Text("true");
+        return Permission.Scope(applied ? "views.allowedAlways" : "views.grantInactive", scope);
+    }
+
     static PermissionReceipt Resolve(PermissionReceipt receipt, Message end)
     {
         var attrs = end.Attrs;
         var outcome = attrs["answer"] switch
         {
-            Value.Text("once") when attrs["changed"] is Value.Text("true") => new("views.declarationChanged"),
-            Value.Text("once") when attrs["grant"] is Value.Text grant =>
-                Permission.Scope(attrs["inForce"] is Value.Text("true") ? "views.allowedAlways" : "views.grantInactive", grant.V),
-            Value.Text("once") => new("views.allowedOnce"),
+            Value.Text("once") => attrs["verdict"] switch
+            {
+                Value.Text(nameof(Verdict.Admitted)) => new Words("views.allowedOnce"),
+                Value.Text(nameof(Verdict.Scheduled)) => new("views.scheduled"),
+                Value.Text(nameof(Verdict.Held)) => new("views.askedAgain"),
+                Value.Text(nameof(Verdict.Unread)) => new("views.unread"),
+                _ => new("views.denied"),
+            },
             Value.Text("refuse") => new("views.declined"),
             _ => new Words("views.ended"),
         };
-        return receipt with { Outcome = outcome, Text = end.Text, Word = end.Body.Length == 0 ? null : end.Body };
+        return receipt with
+        {
+            Outcome = outcome, Text = end.Text, Word = end.Body.Length == 0 ? null : end.Body,
+            Grant = attrs["changed"] is Value.Text("true") ? new("views.declarationChanged") : receipt.Grant,
+        };
     }
 }

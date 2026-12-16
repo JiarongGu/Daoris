@@ -588,18 +588,23 @@ public static partial class Core
         var waiting = s.Held[held];
         var (carried, wrong) = Carried(st, open);
         if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
-        Close(s, x, open.Seq, now, answered: take.Receipt, reply: st);
+        // Detach this ask before the held message is judged again. Publish the ending
+        // only once the decision on that message is known.
+        Finish(s, x, open, now, Kinds.Ended, take.Receipt, st, null);
         Untake(s, x, take, now);
         var sent = Fact(x, st.Seq, now, "allowed", Verdict.Admitted);
         if (answer == "refuse")
         {
             EndWait(s, x, waiting, Kinds.Refused, now, $"its ask {open.Seq} was refused", text: st.Message.Text);
+            PublishEnd(s, x, open, now, "", st.Message);
             return sent;
         }
         var approved = s.Approved.GetValueOrDefault(held) ?? [];
         s.Approved = s.Approved.SetItem(held, approved.Union([.. open.Asking.Select(p => Approval(p.Rule, p.Level)), .. open.Lacking.Select(l => Approval(null, l))]));
         if (answer == "always") Always(s, x, st, open, waiting, carried);
-        if (Again(s, x, waiting, now, "released") is { Verdict: Verdict.Admitted or Verdict.Scheduled } released)
+        var released = Again(s, x, waiting, now, "released");
+        PublishEnd(s, x, open, now, "", st.Message with { Attrs = st.Message.Attrs.With("verdict", released.Verdict.ToString()) });
+        if (released.Verdict is Verdict.Admitted or Verdict.Scheduled)
             Notify(s, x, Kinds.Released, waiting, now, released.Made);
         return sent;
     }
@@ -703,14 +708,27 @@ public static partial class Core
         s.Beside = s.Beside.Remove(seq);
     }
 
-    /// <summary>A request ends, owed no more where it waits. Only watches keep its admission. Each take of it but the one whose answer ended it ends without its
-    /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save the takes going with it (<see cref="Abandon"/>); the
-    /// notice is its take's, read by no read and never ending a call, so a taker that also calls on the request has its call end by the answer or its own word
-    /// as maker. A take lasts, and holds its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
     static void Close(State s, Changes x, long seq, DateTimeOffset now, string word = Kinds.Ended, long answered = 0, Stored? reply = null,
         IReadOnlyList<Take>? going = null)
     {
         if (!s.Requests.TryGetValue(seq, out var r)) return;
+        Finish(s, x, r, now, word, answered, reply, going);
+        if (r.Holds is not null || r.WatchEnd) PublishEnd(s, x, r, now, word, reply?.Message);
+    }
+
+    static void PublishEnd(State s, Changes x, OpenRequest request, DateTimeOffset now, string word, Message? reply) =>
+        Emit(s, x, new Message(Kinds.RequestClosed, request.Subject)
+        {
+            Re = request.Seq, Body = reply is null ? word : "", Attrs = reply?.Attrs ?? Attrs.None, Text = reply?.Text,
+        }, now);
+
+    /// <summary>A request ends, owed no more where it waits. Only watches keep its admission. Each take of it but the one whose answer ended it ends without its
+    /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save the takes going with it (<see cref="Abandon"/>); the
+    /// notice is its take's, read by no read and never ending a call, so a taker that also calls on the request has its call end by the answer or its own word
+    /// as maker. A take lasts, and holds its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
+    static void Finish(State s, Changes x, OpenRequest r, DateTimeOffset now, string word, long answered, Stored? reply, IReadOnlyList<Take>? going)
+    {
+        var seq = r.Seq;
         s.Requests = s.Requests.Remove(seq);
         if (r.About is { } about) Clear(s, x, new(null, about), r.Pos);
         else foreach (var group in s.Groups.Values) if (!group.Watches) Clear(s, x, new(group.Name), r.Pos);
@@ -723,11 +741,6 @@ public static partial class Core
             else Untake(s, x, take, now);
         }
         Tell(s, x, new Answer(seq, reply, reply is null ? word : null, null, null), r.Maker, r.Subject, now, recordEnding: true);
-        if (r.Holds is not null || r.WatchEnd)
-            Emit(s, x, new Message(Kinds.RequestClosed, r.Subject)
-            {
-                Re = seq, Body = reply is null ? word : "", Attrs = reply?.Message.Attrs ?? Attrs.None, Text = reply?.Message.Text,
-            }, now);
     }
 
     static void Late(State s, Changes x, Stored reply) =>

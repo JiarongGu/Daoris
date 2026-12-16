@@ -51,8 +51,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     session("2", "Irrigation log", "Recorded the new readings.", "earlier", "Done"),
     session("1", "Seed inventory", "Missing stock count", "earlier", "Failed")];
   const always = { key: "always", args: { scope: handBack ? "machine" : "garden" } };
-  const settled = (choice: Words): Words => choice.key === "always" ? { key: "views.allowedAlways", args: choice.args }
-    : { key: choice.key === "once" ? "views.allowedOnce" : "views.declined" };
+  const settled = (choice: Words) => ({
+    outcome: { key: choice.key === "refuse" ? "views.declined" : "views.allowedOnce" },
+    grant: choice.key === "always" ? { key: "views.allowedAlways", args: choice.args } : undefined,
+  });
   const card: Permission = { seq: 28, version: 101, gate: 27, held: 26, kind: "act.publish", subject: "calendar",
     deliversRefusalReason: !codex,
     session: state === "home" ? "4" : "7", input: "Publish the autumn planting dates.", doors: ["publish"],
@@ -77,14 +79,15 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   };
   let receipts: PermissionReceipt[] = ["pending", "receipt", "denied", "reduced", "late", "expired", "hand-back-refused", "hand-back-allowed"].includes(state) ? [{
       card: closedCard, choice: expired ? undefined : choice, late: state === "late" ? 33 : undefined,
-      outcome: expired ? { key: "views.ended" } : pending ? { key: "views.pending" } : settled(state === "reduced" ? { key: "once" } : choice),
+      ...(expired || pending ? { outcome: { key: expired ? "views.ended" : "views.pending" } }
+        : settled(state === "reduced" ? { key: "once" } : choice)),
       word: expired ? "kernel.timed_out" : undefined,
       text: state === "denied" ? "Check the dates first." : state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
     }] : [];
   if (state === "hand-back-allowed") {
     const earlier = { ...closedCard, seq: 18, gate: 17, held: 16, input: "Move the date to April 1." };
     const refusal = { key: "refuse" };
-    receipts.push({ card: earlier, choice: refusal, outcome: settled(refusal) });
+    receipts.push({ card: earlier, choice: refusal, ...settled(refusal) });
   }
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
@@ -212,7 +215,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (verb === "answer") {
       if (row !== "ask/" + card.seq || version !== card.version) return { ...ok, refusal: { words: { key: "views.stale" } } };
       const choice = card.choices.find(c => c.key === (payload as { answer: string }).answer)!;
-      receipts = [{ card: closedCard, outcome: settled(choice), choice }, ...receipts];
+      receipts = [{ card: closedCard, ...settled(choice), choice }, ...receipts];
       status = { ...status, revision: status.revision + 1, asks: [] };
       store.status(status);
       await store.retry();

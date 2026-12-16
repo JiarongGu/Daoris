@@ -49,7 +49,7 @@ public sealed class SnapshotTests
         await using var kernel = Microkernel.Open(store, new FakeClock(), Services.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var window = kernel.Attach(kernel.Members[3]);
         foreach (var kind in SessionFact.Watched.Concat([RuntimeProtocol.Park, RuntimeProtocol.WorkReady, RuntimeProtocol.Reset,
-                     ConfigurationService.Loaded, ConfigurationService.Ask]))
+                     ConfigurationService.Loaded, ConfigurationService.Ask, ConfigurationService.Grant]))
             Assert.Equal(Verdict.Denied, (await window.SendAsync(new(kind, "work")).WaitAsync(Patience.Token)).Verdict);
     }
 
@@ -130,10 +130,10 @@ public sealed class SnapshotTests
     }
 
     [Theory]
-    [InlineData(null, "views.allowedOnce")]
+    [InlineData(null, null)]
     [InlineData("true", "views.allowedAlways")]
     [InlineData("false", "views.grantInactive")]
-    public void A_receipt_waits_for_the_gate_and_reports_only_the_recorded_grant(string? applied, string outcome)
+    public void A_receipt_waits_for_the_gate_and_reports_only_the_recorded_grant(string? applied, string? grant)
     {
         var views = new ViewService();
         views.Watch.CaughtUp(0);
@@ -144,14 +144,30 @@ public sealed class SnapshotTests
         Fold(4, End(3, attrs: Attrs.None.With("answer", "always").With("scope", "machine")));
         var pending = Assert.Single(views.Paint()!.Upsert).Receipt!;
         Assert.Equal("views.pending", pending.Outcome.Key);
-        var attrs = Attrs.None.With("answer", "once");
-        if (applied is not null) attrs = attrs.With("grant", "workspaces/w").With("inForce", applied);
-        Fold(5, End(103, attrs: attrs) with { Text = applied == "true" ? "recorded" : null });
+        var withdrawn = applied == "true";
+        if (withdrawn) Fold(5, End(103, Kinds.Ended));
+        if (applied is not null) Fold(6, new(ConfigurationService.Grant, "work") { Re = 3, Attrs = Attrs.None.With("grant", "workspaces/w").With("inForce", applied) });
+        if (!withdrawn) Fold(7, End(103, attrs: Attrs.None.With("answer", "once").With("verdict", "Admitted")));
         var receipt = Assert.Single(views.Paint()!.Upsert).Receipt!;
-        Assert.Equal((outcome, "machine", "held"), (receipt.Outcome.Key, receipt.Choice?.Args?["scope"], receipt.Card.Input));
-        if (applied is not null) Assert.Equal("workspaces/w", receipt.Outcome.Args?["scope"]);
-        Fold(6, new(Kinds.RequestLate, "work") { Re = 103, Body = "7" });
+        Assert.Equal((withdrawn ? "views.ended" : "views.allowedOnce", "machine", "held"), (receipt.Outcome.Key, receipt.Choice?.Args?["scope"], receipt.Card.Input));
+        Assert.Equal(grant, receipt.Grant?.Key);
+        if (grant is not null) Assert.Equal("workspaces/w", receipt.Grant?.Args?["scope"]);
+        Fold(8, new(Kinds.RequestLate, "work") { Re = 103, Body = "7" });
         Assert.Equal(receipt with { Late = 7 }, Assert.Single(views.Paint()!.Upsert).Receipt);
+    }
+
+    [Theory]
+    [InlineData("Denied", "views.denied")]
+    [InlineData("Held", "views.askedAgain")]
+    public void Once_reports_the_rejudged_act(string verdict, string outcome)
+    {
+        var views = new ViewService();
+        views.Watch.CaughtUp(0);
+        void Fold(long seq, Message message) => views.Watch.Row(new(new(seq, null, default, message), seq, 0, 0, null, false, default, false));
+        Fold(3, Card(3).Message);
+        Fold(4, End(3, attrs: Attrs.None.With("answer", "once")));
+        Fold(5, End(103, attrs: Attrs.None.With("answer", "once").With("verdict", verdict)));
+        Assert.Equal(outcome, views.Open(new("home")).Rows.Single(r => r.Receipt != null).Receipt!.Outcome.Key);
     }
 
     [Fact]

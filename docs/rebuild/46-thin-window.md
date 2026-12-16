@@ -302,10 +302,12 @@ session. Refusal returns a failed tool call to the agent, which can continue.
 of its card and gate on the session watch. A kernel word on the card settles it even
 if a replacement later answers the same gate. An answered card shows its choice while
 waiting for the gate. If the gate ended first, keep that ending until the card ends.
-The gate reply records the scope granted and whether the session received it.
+The gate ending gives the verdict on the act after rejudgment. Show a refusal or a further
+ask even when the person chose Once. The card's separate `config.grant@1` tells the scope
+granted and whether the session received it, including when the act was withdrawn.
 A late reply changes the evidence and row version while the original ending and order stand.
 
-The charter reserves `config.ask@1` to configuration. A live take can arrive before the
+The charter reserves `config.ask@1` and `config.grant@1` to configuration. A live take can arrive before the
 watch catches up. Only live cards have buttons and travel in `STATUS`. Each snapshot
 and change carries receipt rows for the open place. Home shows the latest one. A session
 keeps pending answers and its latest eight resolutions in ending order. Put the newest

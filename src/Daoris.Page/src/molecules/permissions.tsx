@@ -20,6 +20,7 @@ function Details({ card, receipt }: { card: Permission; receipt?: PermissionRece
   return <Fold summary={<>
     <Text tone="strong">{title(card)}</Text>
     {receipt && <Text tone="live">{say(receipt.outcome)}</Text>}
+    {receipt?.grant && <Text tone="strong">{say(receipt.grant)}</Text>}
     {receipt?.late && <Text tone="warning">{ui("late")} #{receipt.late}</Text>}
   </>}>
     <Facts items={[

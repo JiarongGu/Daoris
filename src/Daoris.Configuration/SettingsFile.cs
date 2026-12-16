@@ -16,6 +16,9 @@ public enum DoorIs { Tool, Mcp, Plugin, Own }
 /// <summary>A door, declared once at a scope's top: a public bus entry by its kind (a kind or a glob), and what it is.</summary>
 public sealed record Declaration(string Kind, DoorIs Is);
 
+/// <summary>Authored cells apply by name. A grant allows only its approved declaration.</summary>
+public sealed record DoorSetting(Cell Cell, Declaration? Approved = null);
+
 /// <summary>Who plays the role.</summary>
 public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null, string? Account = null)
 {
@@ -30,7 +33,7 @@ public sealed record CompactionSettings(int? Threshold = null, int? Retain = nul
 
 /// <summary>The defaults or a role's block, holding only the keys it sets; a variable of `env` set `false` is null, and a queue is served `true` or not
 /// `false`.</summary>
-public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, Cell> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast,
+public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, DoorSetting> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast,
     ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction, ImmutableArray<LimitStep>? OnLimit, ImmutableArray<Cast>? Next,
     int? AskSeconds);
 
@@ -100,7 +103,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         return Read(text, scope, grants);
     }
 
-    /// <summary>A file's text in its shape; a grants file holds only its roles' doors, each `"allow"`. A version other than 1, a key the shape does
+    /// <summary>A file's text in its shape; a grants file holds only the declarations approved for each role. A version other than 1, a key the shape does
     /// not hold or a value of the wrong kind is refused with one sentence naming the file, the key's path and what was expected.</summary>
     public static SettingsFile Read(string text, Scope scope, bool grants = false)
     {
@@ -111,14 +114,24 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         using (json) return reader.File(json.RootElement, scope);
     }
 
-    /// <summary>The text of the scope's grants file: the grants in force there, if any, with each door's cell `"allow"` for the role.</summary>
-    public static string Granted(IEnumerable<SettingsFile> files, Scope scope, string role, IEnumerable<string> doors)
+    sealed record GrantRole(SortedDictionary<string, Declaration> Doors);
+
+    /// <summary>Replace only the approvals on this card. Other roles and doors retain the declarations
+    /// originally approved, including those that no longer match the settings here.</summary>
+    public static string Granted(IEnumerable<SettingsFile> files, Scope scope, string role, IReadOnlyDictionary<string, Declaration> approved)
     {
-        var cells = files.Where(f => f.Scope == scope && f.Grants).SelectMany(f => f.Roles.SelectMany(r => r.Value.Doors.Keys.Select(door => (Role: r.Key, Door: door))))
-            .Concat(doors.Select(door => (Role: role, Door: door))).Distinct();
-        var roles = cells.GroupBy(c => c.Role).OrderBy(g => g.Key, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => new { doors = g.Select(c => c.Door).Order(StringComparer.Ordinal).ToDictionary(door => door, _ => "allow") });
-        return JsonSerializer.Serialize(new { version = 1, roles });
+        var roles = new SortedDictionary<string, GrantRole>(StringComparer.Ordinal);
+        var current = files.SingleOrDefault(f => f.Scope == scope && f.Grants);
+        if (current is not null)
+            foreach (var (name, block) in current.Roles)
+            {
+                var doors = new SortedDictionary<string, Declaration>(StringComparer.Ordinal);
+                foreach (var (door, setting) in block.Doors) doors.Add(door, setting.Approved!);
+                roles[name] = new(doors);
+            }
+        if (!roles.TryGetValue(role, out var selected)) roles[role] = selected = new(new(StringComparer.Ordinal));
+        foreach (var (door, declaration) in approved) selected.Doors[door] = declaration;
+        return JsonSerializer.Serialize(new { version = 1, roles }, Given.Wire);
     }
 
     /// <summary>A write's text for a file, by its name under Daoris's home, as the file will be read, checked against the file's bytes now (none where there
@@ -142,7 +155,6 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     {
         static readonly (string Json, Harness Value)[] Harnesses = [("\"full\"", Harness.Full), ("\"restricted\"", Harness.Restricted)];
         static readonly (string Json, Cell Value)[] Cells = [("false", Cell.Refused), ("\"ask\"", Cell.Ask), ("\"allow\"", Cell.Allow)];
-        static readonly (string Json, Cell Value)[] Granted = [("\"allow\"", Cell.Allow)];
         static readonly (string Json, DoorIs Value)[] Sorts = [("\"tool\"", DoorIs.Tool), ("\"mcp\"", DoorIs.Mcp), ("\"plugin\"", DoorIs.Plugin), ("\"own\"", DoorIs.Own)];
         static readonly (string Json, bool Value)[] Booleans = [("true", true), ("false", false)];
         static readonly (string Json, LimitStep Value)[] Steps = [("\"account\"", LimitStep.Account), ("\"agent\"", LimitStep.Agent),
@@ -159,7 +171,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             if (version != "1") throw Refused($"version is {version}", "1");
             var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] : ScopeKeys);
             return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
-                Map(top.GetValueOrDefault("doors"), "doors", Declaration), Map(top.GetValueOrDefault("queues"), "queues", Queue),
+                Map(top.GetValueOrDefault("doors"), "doors", (v, path) => Declaration(v, path, "doors.")), Map(top.GetValueOrDefault("queues"), "queues", Queue),
                 Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));
         }
 
@@ -183,7 +195,9 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit"]);
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
-                Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => One(grants ? Granted : Cells, v, path)),
+                Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => grants
+                    ? new DoorSetting(Cell.Allow, Declaration(v, path, $"{at}.doors."))
+                    : new DoorSetting(One(Cells, v, path))),
                 Map(keys.GetValueOrDefault("env"), Join(at, "env"), (v, path) => v.ValueKind == JsonValueKind.False ? null : Text(v, path, "a text or false")),
                 ReadCast(cast, $"{at}.cast"),
                 Map(keys.GetValueOrDefault("queues"), Join(at, "queues"), (v, path) => One(Booleans, v, path)),
@@ -226,14 +240,14 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         }
 
         /// <summary>A door's declaration: its kind and what it is.</summary>
-        Declaration Declaration(JsonElement e, string at)
+        Declaration Declaration(JsonElement e, string at, string prefix)
         {
             var keys = Fields(e, at, ["kind", "is"]);
             var pattern = Kind(keys.GetValueOrDefault("kind"), Join(at, "kind"));
             var type = One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is"));
             // Own rules govern the consumer's messages directly, including work and kernel calls.
             // Every offered door, including a dotted name, publishes by its whole key.
-            var publication = RuntimeProtocol.Act(at["doors.".Length..]);
+            var publication = RuntimeProtocol.Act(at[prefix.Length..]);
             if (type != DoorIs.Own && !Kernel.Glob.Word(pattern, publication))
                 throw Refused($"{at}.kind is \"{pattern}\"", $"{publication} or a glob matching it");
             return new(pattern, type);

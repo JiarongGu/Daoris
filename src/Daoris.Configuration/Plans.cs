@@ -136,7 +136,7 @@ static class Plans
             "once" => new("once"),
             "always" when asked.Session is { } session && !asked.Matches(Profile.Reload(settings, session).Doors) => new("once", Changed: true),
             "always" when Offered(asked.Session, asked.Doors, settings).FirstOrDefault(s => s.Name == scope) is { } grant => new("once", Grant: grant),
-            "always" => new("once", $"{Overridden} at {scope}; the act goes ahead this once"),
+            "always" => new("once", $"{Overridden} at {scope}"),
             _ => new("refuse", said.Text),
         };
     }

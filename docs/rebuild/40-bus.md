@@ -141,7 +141,9 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   An answer to a request already ended is refused `late`, and what it carried beside it is disposed.
 - **Watched endings.** A gate ask or a request carrying `watchEnd=true` publishes
   `kernel.request.closed` in the ending's commit. Its `re` names the request. It carries the reply's
-  attributes and text, or the kernel word in its body. A late answer publishes `kernel.request.late`
+  attributes and text, or the kernel word in its body. For approval the gate publishes the ending
+  after judging the held message again, adding that decision's `verdict` to the attributes.
+  A late answer publishes `kernel.request.late`
   with the request link and the losing answer's sequence. Both use ordinary broadcast positions.
 - **The take-by time.** If nobody has taken the request by its deadline, the kernel records
   `kernel.timed_out` and tells the maker if it lives (the person: "时间到了没人接手"). Only a real take stops this clock: a taking

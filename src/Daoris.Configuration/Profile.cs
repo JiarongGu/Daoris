@@ -82,7 +82,12 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             void Set(string key) => origins[key] = new(file.Name, $"{at}.{key}");
             if (block.Harness is { } h) { harness = h; Set("harness"); }
             if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
-            foreach (var (door, cell) in block.Doors) { cells[door] = cell; Set($"doors.{door}"); }
+            foreach (var (door, setting) in block.Doors)
+            {
+                if (setting.Approved is { } approved && declared.GetValueOrDefault(door) != approved) continue;
+                cells[door] = setting.Cell;
+                Set($"doors.{door}");
+            }
             foreach (var (name, value) in block.Env)
             {
                 if (value is null) { env.Remove(name); origins.Remove($"env.{name}"); }
@@ -154,10 +159,16 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     /// <summary>The scopes of the place, widest first, where the doors granted to the role in the scope's grants would each resolve to `allow`: a cell set
     /// after the grant, in a narrower file, overrides it there. None for no door.</summary>
-    public static IReadOnlyList<Scope> Offered(IReadOnlyList<SettingsFile> files, Place place, string role, IReadOnlyCollection<string> doors) =>
-        doors.Count == 0 ? [] : [.. place.Scopes().Where(scope => Resolve([.. files.Where(f => f.Scope != scope || !f.Grants),
-            SettingsFile.Read(SettingsFile.Granted(files, scope, role, doors), scope, grants: true)], place, role).Doors is var resolved
-            && doors.All(door => resolved.TryGetValue(door, out var d) && d.Cell == Cell.Allow))];
+    public static IReadOnlyList<Scope> Offered(IReadOnlyList<SettingsFile> files, Place place, string role, IReadOnlyCollection<string> doors)
+    {
+        if (doors.Count == 0) return [];
+        var current = Resolve(files, place, role).Doors;
+        if (!doors.All(current.ContainsKey)) return [];
+        var approved = doors.ToDictionary(name => name, name => new Declaration(current[name].Kind, current[name].Is));
+        return [.. place.Scopes().Where(scope => Resolve([.. files.Where(f => f.Scope != scope || !f.Grants),
+            SettingsFile.Read(SettingsFile.Granted(files, scope, role, approved), scope, grants: true)], place, role).Doors is var resolved
+            && doors.All(door => resolved[door].Cell == Cell.Allow))];
+    }
 
     static IEnumerable<(SettingsFile File, string At, Block Block)> Blocks(SettingsFile file, string role)
     {

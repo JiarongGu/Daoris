@@ -15,7 +15,7 @@ public sealed class WriteTests
 
     /// <summary>The machine's door `k`, asked, and the builder's grant of it.</summary>
     const string Asking = """{ "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""",
-        Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": "allow" } } } }""";
+        Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": { "kind": "act.k@1", "is": "mcp" } } } } }""";
 
     static async Task<Rig> Running(params (string Name, string Text)[] files) =>
         await Rig.Open(await Rig.Holding(files.Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))));

@@ -47,7 +47,7 @@ public sealed class SettingsTests
         var layers = Layers(room ? Scope.Room("r") : Scope.Repository("r"))[..count];
         var files = layers.GroupBy(l => (l.Scope, l.Grants)).Select(g =>
         {
-            var parts = g.Select(l => Sets(l.Block, l.Grants ? "allow" : "ask")).ToList();
+            var parts = g.Select(l => l.Grants ? $$""" "roles": { "builder": { {{Declares}} } } """ : Sets(l.Block, "ask")).ToList();
             if (g.Key == (Scope.Machine, false)) parts.Add(Declares);
             return SettingsFile.Read(Text([.. parts]), g.Key.Scope, g.Key.Grants);
         });

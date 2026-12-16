@@ -45,7 +45,7 @@ public sealed class AskTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task The_gate_reply_records_the_grant_scope_and_whether_it_took_effect(bool held)
+    public async Task The_card_has_its_own_record_of_the_grant_scope_and_whether_it_took_effect(bool held)
     {
         await using var rig = await Running();
         await using var agent = await Session(rig);
@@ -54,9 +54,26 @@ public sealed class AskTests
         if (held) rig.Platform.FailNextRead("machine.json");
         await rig.Answer(card, "always", "machine");
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
-        var reply = rig.Store.Ending(card.Message.Message.Re!.Value)!.Reply!.Message;
+        var reply = Assert.Single(rig.Record(), m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq).Message;
         Assert.Equal(Value.Of("machine"), reply.Attrs["grant"]);
         Assert.Equal(Value.Of(held ? "false" : "true"), reply.Attrs["inForce"]);
+    }
+
+    [Theory]
+    [InlineData("machine", "act.*", "mcp")]
+    [InlineData("workspaces/other", "act.k@1", "tool")]
+    public async Task A_machine_grant_applies_only_to_the_approved_declaration(string scope, string kind, string type)
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        await rig.Answer(await rig.Asked(), "always", "machine");
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        await rig.Edit($"settings/{scope}.json", scope == "machine" ? Asking.Replace(Act.Kind, kind)
+            : $$"""{"version":1,"doors":{"k":{"kind":"{{kind}}","is":"{{type}}"} } }""");
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        var profile = Given.FromBody((await rig.Served(Explain, "role=builder workspace=other")).Body);
+        Assert.Equal(Cell.Ask, profile.Doors["k"].Cell);
     }
 
     [Fact]
@@ -243,7 +260,8 @@ public sealed class AskTests
             if (await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / $"{Scope.Folder}/{name}.grants.json") is { } bytes)
             {
                 written.Add(name);
-                Assert.Equal(Cell.Allow, SettingsFile.Read(bytes, Scope.Of($"{Scope.Folder}/{name}.grants.json")!.Value.Scope, grants: true).Roles["builder"].Doors["k"]);
+                var setting = SettingsFile.Read(bytes, Scope.Of($"{Scope.Folder}/{name}.grants.json")!.Value.Scope, grants: true).Roles["builder"].Doors["k"];
+                Assert.Equal(new DoorSetting(Cell.Allow, new(Act.Kind, DoorIs.Mcp)), setting);
                 var changed = JsonNode.Parse((await rig.Told()).Body)!;
                 Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "is": "grant", "ask": {{ask}} }"""), changed["cause"]), changed.ToJsonString());
                 Assert.Equal(Encoding.UTF8.GetString(bytes), changed["changed"]![$"{Scope.Folder}/{name}.grants.json"]!.GetValue<string>());
@@ -331,14 +349,16 @@ public sealed class AskTests
         Assert.Equal(Verdict.Held, (await agent.SendAsync(Act)).Verdict);
     }
 
-    [Fact]
-    public async Task Always_committed_before_withdrawal_keeps_the_grant()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Withdrawal_during_or_after_reload_keeps_the_record_of_the_grant(bool during)
     {
         await using var rig = await Running();
         await using var agent = await Session(rig);
         var sent = await agent.SendAsync(Act);
         var card = await rig.Asked();
-        var answered = rig.Store.Hold(c => c.Closed.ContainsKey(card.Message.Message.Re!.Value));
+        var answered = rig.Store.Hold(c => during ? c.Messages.Any(m => m.Message.Kind == Changed) : c.Closed.ContainsKey(card.Message.Message.Re!.Value));
         Task<Sent> withdrawal;
         try
         {
@@ -347,7 +367,10 @@ public sealed class AskTests
             withdrawal = agent.SendAsync(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" });
         }
         finally { rig.Store.Go(); }
-        Assert.Equal(Verdict.Denied, (await withdrawal.WaitAsync(Patience.Token)).Verdict);
+        Assert.Equal(during ? Verdict.Admitted : Verdict.Denied, (await withdrawal.WaitAsync(Patience.Token)).Verdict);
+        await rig.Served(Explain, "role=builder");
+        var grant = Assert.Single(rig.Record(), m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq);
+        Assert.Equal(Value.Of("true"), grant.Message.Attrs["inForce"]);
         Assert.Equal(Verdict.Admitted, (await agent.SendAsync(Act)).Verdict);
     }
 
