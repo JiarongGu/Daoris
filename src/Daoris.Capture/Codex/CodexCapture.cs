@@ -20,15 +20,8 @@ sealed class CodexCapture() : Provider("Codex", new CodexFindings())
         return scenario;
     }
 
-    public override (FilePath Path, bool Tree)? Transcript(string home, string work)
-    {
-        if (cold?.Rollout() is not { } raw) return null;
-        var path = FilePath.Parse(Home.PathKey(raw));
-        if (!path.Text.StartsWith(Home.PathKey(home) + "/sessions/", StringComparison.OrdinalIgnoreCase)
-            || !path.Name.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Unexpected rollout path. Check the capture home's sessions folder.");
-        return (path, false);
-    }
+    public override (FilePath Path, bool Tree)? Transcript(string home, string work) =>
+        cold?.Rollout() is { } path ? (path, false) : null;
 
     public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env)
     {
@@ -141,19 +134,25 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
 {
     protected override IDriver Driver => new CodexDriver([], TimeProvider.System)
     {
-        CreateRun = (launch, machine, program) => new ProbeRun(launch, machine, program, this)
+        CreateRun = (launch, machine, program) =>
+        {
+            if (Number == 1) findings.LaunchHome = launch.Environment[Launch.AccountHome];
+            return new ProbeRun(launch, machine, program, this);
+        }
     };
     protected override string[] Targets => Step.Files;
     protected override IEnumerable<ProbeStep> Steps() => Number == 1 ? Step.Cold : Step.Warm;
 
     // The raw opening reply survives cancellation, failure and a refused resume.
-    public string? Rollout()
+    public FilePath? Rollout()
     {
         lock (gate)
         {
             var frames = Rpc.Read(WireFrame.Read(lines)).ToArray();
             var start = frames.FirstOrDefault(f => f.Sent && f.Method == "thread/start");
-            return (start?.Reply(frames)?.Result?["thread"] as JsonObject)?["path"]?.GetValue<string>();
+            if (start?.Reply(frames) is not { Result: not null } reply) return null;
+            return findings.Rollout(reply) ?? throw new InvalidDataException(
+                "Missing or unexpected thread/start rollout path. Check the capture home's sessions folder for cleanup.");
         }
     }
 

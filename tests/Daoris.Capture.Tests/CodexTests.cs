@@ -53,6 +53,9 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("no profile", ":read-only")]
         [InlineData("no door", "hand_back")]
         [InlineData("no rollout", "resume")]
+        [InlineData("junction home", null)]
+        [InlineData("different rollout", "rollout")]
+        [InlineData("null resume path", "rollout")]
         [InlineData("accepted", "interrupt")]
         [InlineData("late steer reply", null)]
         [InlineData("wrong steer turn", "steer")]
@@ -61,7 +64,9 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("early item", "before turn/start reply")]
         public async Task Codex_records_only_observed_proof_and_scrubs_both_directions(string? fault, string? missing)
         {
-            var sessions = FilePath.Parse(home.Replace('\\', '/')) / "sessions";
+            var account = FilePath.Parse(home.Replace('\\', '/'));
+            var resolved = fault == "junction home" ? account.Parent!.Value / "resolved-home" : account;
+            var sessions = resolved / "sessions";
             var rollout = sessions / "rollout-planted-thread.jsonl";
             var other = sessions / "rollout-other.jsonl";
             var server = new Codex.Tests.Server
@@ -70,21 +75,27 @@ namespace Daoris.Driver.Claude.Tests
                 Profile = io =>
                 {
                     work = io.WorkingFolder;
-                    Assert.Equal(home.Replace('\\', '/'), io.Environment["CODEX_HOME"]);
+                    Assert.Equal(resolved.Text, io.Environment["CODEX_HOME"]);
                     return fault == "no profile" ? null : new { id = ":read-only" };
                 },
                 Sandbox = fault == "disabled" ? "disabled" : "elevated",
                 SkipReplay = fault == "no replay",
                 History = fault == "extra replay" ? ["previous", "extra"] : ["previous"],
                 MissingRollout = fault == "no rollout",
-                Turns = s => s.Probes(fault)
+                Turns = async s =>
+                {
+                    await s.Probes(fault);
+                    if (fault == "different rollout") s.Rollout = other;
+                    if (fault == "null resume path") s.Rollout = null;
+                }
             };
             await server.Files.CreateFolderAsync(sessions);
             await server.Files.WriteWholeAsync(rollout, new byte[1], ct);
             await server.Files.WriteWholeAsync(other, new byte[1], ct);
             var provider = Command.Choose(["codex", home, "requested"]);
             Assert.NotNull(provider);
-            var result = await Capture.Run(provider, root, home, "requested", server.Files, server.Processes, ct,
+            IFiles storage = fault == "junction home" ? new ProbeFiles(server.Files) { ResolvedHome = resolved } : server.Files;
+            var result = await Capture.Run(provider, root, home, "requested", storage, server.Processes, ct,
                 fault == "output during hold" ? TimeSpan.FromMilliseconds(150) : TimeSpan.Zero).WaitAsync(ct);
             server.Verify();
             Assert.Equal(0, server.Processes.Alive);
@@ -128,6 +139,27 @@ namespace Daoris.Driver.Claude.Tests
             Assert.Contains("turn/steer", json);
             Assert.Contains("expectedTurnId", json);
             Assert.Equal([1, 3], result.Runs[0].Effects.Select(e => e.Act.Turn));
+        }
+
+        [Fact]
+        public async Task A_null_start_path_reports_that_the_rollout_could_not_be_cleaned_up()
+        {
+            var other = FilePath.Parse(home.Replace('\\', '/')) / "sessions/other.jsonl";
+            var server = new Codex.Tests.Server
+            {
+                Profile = io => { work = io.WorkingFolder; return new { id = ":read-only" }; },
+                Turns = async s => { await s.Probes(null); s.Rollout = other; }
+            };
+            await server.Files.CreateFolderAsync(other.Parent!.Value);
+            await server.Files.WriteWholeAsync(other, new byte[1], ct);
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() => Capture.Run(new Captures.Codex.CodexCapture(),
+                root, home, "requested", server.Files, server.Processes, ct, TimeSpan.Zero).WaitAsync(ct));
+            server.Verify();
+            Assert.Contains("rollout", error.Message);
+            Assert.DoesNotContain(home, error.Message);
+            Assert.Null(await server.Files.StatAsync(work));
+            Assert.NotNull(await server.Files.StatAsync(other));
+            Assert.Equal(0, server.Processes.Alive);
         }
     }
 }

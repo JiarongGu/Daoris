@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+using Daoris.Driver.Codex;
 using Daoris.Runtime;
+using FilePath = Daoris.Hal.FilePath;
 using static Daoris.Runtime.Report;
 
 namespace Daoris.Captures.Codex;
@@ -25,10 +27,23 @@ sealed class CodexFindings() : Findings("Codex")
     public readonly Dictionary<ActId, JsonNode> Accepted = [];
     public bool Accepts(ActId act, Rpc? ask) => Accepted.TryGetValue(act, out var id) && JsonNode.DeepEquals(id, ask?.Frame.Body["id"]);
     string? thread;
+    public string? LaunchHome { private get; set; }
+    FilePath? rollout;
     readonly Dictionary<string, Rpc?> history = [];
     Rpc? boundary;
 
     static Rpc? Opening(Rpc[] frames) => frames.FirstOrDefault(f => f.Sent && f.Method is "thread/start" or "thread/resume");
+
+    public FilePath? Rollout(Rpc reply)
+    {
+        if (LaunchHome == null || (reply.Result?["thread"] as JsonObject)?["path"] is not JsonValue value
+            || !value.TryGetValue<string>(out var raw)) return null;
+        FilePath path;
+        try { path = FilePath.Parse(Home.PathKey(raw)); }
+        catch (ArgumentException) { return null; }
+        return path.Text.StartsWith(Home.PathKey(LaunchHome) + "/sessions/", StringComparison.OrdinalIgnoreCase)
+            && path.Name.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ? path : null;
+    }
 
     protected override string Version(Evidence evidence)
     {
@@ -53,6 +68,8 @@ sealed class CodexFindings() : Findings("Codex")
         if (evidence.Run == 1)
         {
             thread = active;
+            rollout = Rollout(reply);
+            Check(rollout != null, $"thread/start names a rollout in the launch home's sessions folder at line {reply.Line}");
             var tools = open.Params?["dynamicTools"] as JsonArray;
             Check(tools?.OfType<JsonObject>().Any(t => t["name"]?.ToString() == Session.HandBack) == true,
                 $"hand_back offered on line {open.Line}");
@@ -61,6 +78,8 @@ sealed class CodexFindings() : Findings("Codex")
         }
         else
         {
+            Check(rollout is { } cold && Rollout(reply) is { } resumed && Home.SameFolder(resumed.Text, cold.Text, windows: true),
+                $"thread/resume names the same rollout as thread/start at line {reply.Line}");
             Check(open.Method == "thread/resume" && thread != null && active == thread && open.Params?["threadId"]?.ToString() == thread
                 && open.Params?["dynamicTools"] == null && ready != null, $"same thread resumed without a tool offer at lines {open.Line}/{reply.Line}");
             Replay(frames, open, reply, evidence);

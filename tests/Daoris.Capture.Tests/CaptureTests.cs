@@ -308,7 +308,7 @@ public sealed partial class CaptureTests : IDisposable
     [Fact]
     public async Task A_missed_stat_cannot_break_the_reader_or_prove_a_refusal()
     {
-        var result = await Run(new Miss(files, stat: true));
+        var result = await Run(new ProbeFiles(files) { MissStat = true });
         var tape = result.Runs[0];
         Assert.Equal(5, tape.Lines.Count(l => l.Side == Side.In && Type(l) == "user"));
         Assert.Contains(result.Report, line => line.StartsWith("FAIL") && line.Contains("denied.txt") && line.Contains("line"));
@@ -319,21 +319,26 @@ public sealed partial class CaptureTests : IDisposable
     [Fact]
     public async Task Unreadable_contents_leave_a_recording_without_a_verified_write()
     {
-        var result = await Run(new Miss(files, stat: false));
+        var result = await Run(new ProbeFiles(files) { MissRead = true });
         Assert.Contains(result.Report, line => line.StartsWith("FAIL") && line.Contains("turn 1 Write"));
         Assert.DoesNotContain("write held", result.Report);
     }
 
-    sealed class Miss(IFiles inner, bool stat) : IFiles
+    sealed class ProbeFiles(IFiles inner) : IFiles
     {
+        public bool MissStat { get; init; }
+        public bool MissRead { get; init; }
+        public FilePath? ResolvedHome { get; init; }
         bool missed;
         public ValueTask<Daoris.Hal.Entry?> StatAsync(FilePath path)
         {
-            if (!stat || missed || path.Name != "denied.txt") return inner.StatAsync(path);
+            if (ResolvedHome != null && path.Name == "planted-home")
+                return ValueTask.FromResult<Daoris.Hal.Entry?>(new(path, EntryKind.Folder, 0, default, ResolvedHome));
+            if (!MissStat || missed || path.Name != "denied.txt") return inner.StatAsync(path);
             missed = true;
             throw new TimeoutException();
         }
-        public Stream OpenRead(FilePath path) => !stat && path.Name == "written.txt"
+        public Stream OpenRead(FilePath path) => MissRead && path.Name == "written.txt"
             ? throw new FileFault(FileFaultKind.Denied, path, Private) : inner.OpenRead(path);
         public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct) => inner.ReadAsync(path, ct);
         public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> bytes, CancellationToken ct) => inner.WriteWholeAsync(path, bytes, ct);

@@ -275,7 +275,10 @@ From the repository root on Windows with .NET 10 and the native Codex CLI on PAT
 Use a dedicated, signed-in Codex home with no behavioural configuration and a model available
 to that account. This uses real allowance. It runs the product's launch and home checks, makes
 a disposable working folder under `_fixtures/` and resumes the same thread once. At exit
-the command removes the scratch tree and the rollout file named by the start reply in the home's `sessions` folder.
+the command removes the scratch tree and the rollout file named by the start reply under the
+resolved launch home's `sessions` folder. A successful resume must name that same file. If the start
+reply gives no valid rollout path, the command reports that cleanup needs attention. It never
+deletes a file named only by resume.
 Allow two minutes per turn and ten minutes overall plus bounded cleanup.
 
 [Codex's scenario](../../src/Daoris.Capture/Codex/CodexCapture.cs) supplies the probes.

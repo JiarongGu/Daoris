@@ -127,10 +127,10 @@ sealed partial class Server : Rows
         var cwd = io.WorkingFolder.Text;
         var reply = ThreadResult("user", null, "readOnly", cwd, cwd, Profile?.Invoke(io), [],
             start.Name("method") == "thread/resume" ? [.. History.Select(id => WireTurn("completed", id: id))] : []);
-        if (Rollout is { } rollout)
+        if (Profile != null)
         {
             var named = JsonSerializer.SerializeToNode(reply)!;
-            named["thread"]!["path"] = rollout.Text.Replace('/', '\\');
+            named["thread"]!["path"] = Rollout?.Text.Replace('/', '\\');
             reply = named;
         }
         if (start.Name("method") == "thread/resume")
