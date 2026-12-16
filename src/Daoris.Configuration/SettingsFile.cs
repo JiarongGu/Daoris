@@ -110,17 +110,11 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     public static SettingsFile Read(string text, Scope scope, bool grants = false)
     {
         var reader = new Reader(scope.File(grants), grants);
-        try
-        {
-            using var json = JsonDocument.Parse(text);
-            // Escaped names and values are decoded only when the reader accesses them.
-            return reader.File(json.RootElement, scope);
-        }
+        JsonDocument json;
+        try { json = JsonDocument.Parse(text); }
         catch (JsonException e) { throw reader.Refused($"it does not parse at line {e.LineNumber + 1}", "JSON"); }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException { InnerException: EncoderFallbackException })
-        {
-            throw reader.Refused("the JSON text cannot be decoded", "valid Unicode");
-        }
+        catch (ArgumentException e) when (e.InnerException is EncoderFallbackException) { throw reader.Undecodable(); }
+        using (json) return reader.File(json.RootElement, scope);
     }
 
     sealed record GrantRole(SortedDictionary<string, Declaration> Doors);
@@ -175,6 +169,14 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         static readonly string[] ScopeKeys = ["version", "defaults", "roles", "doors", "queues"];
 
         public FormatException Refused(string what, string expected) => new($"{file} is refused: {what}, where {expected} is expected");
+        public FormatException Undecodable() => Refused("the JSON text cannot be decoded", "valid Unicode");
+
+        // Escaped names and string values are decoded on access, after parsing succeeds.
+        string Decode(Func<string?> read)
+        {
+            try { return read()!; }
+            catch (InvalidOperationException) { throw Undecodable(); }
+        }
 
         public SettingsFile File(JsonElement root, Scope scope)
         {
@@ -273,7 +275,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
         /// <summary>A kind a door or a queue declares: a kind or a glob, never empty (a rule and a group need a kind).</summary>
         string Kind(JsonElement e, string at) =>
-            e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 } kind ? kind : throw Refused($"{at} is {Shown(e)}", "a kind or a glob");
+            e.ValueKind == JsonValueKind.String && Decode(e.GetString) is { Length: > 0 } kind ? kind : throw Refused($"{at} is {Shown(e)}", "a kind or a glob");
 
         /// <summary>An object's keys, none where it is absent; a key held twice is refused, and where keys are named, any other.</summary>
         Dictionary<string, JsonElement> Fields(JsonElement e, string at, string[]? keys = null)
@@ -283,8 +285,9 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
             foreach (var p in e.EnumerateObject())
             {
-                if (keys is not null && !keys.Contains(p.Name)) throw Refused($"it holds {Join(at, p.Name)}", Listed(keys));
-                if (!fields.TryAdd(p.Name, p.Value)) throw Refused($"it holds {Join(at, p.Name)} twice", "each key once");
+                var name = Decode(() => p.Name);
+                if (keys is not null && !keys.Contains(name)) throw Refused($"it holds {Join(at, name)}", Listed(keys));
+                if (!fields.TryAdd(name, p.Value)) throw Refused($"it holds {Join(at, name)} twice", "each key once");
             }
             return fields;
         }
@@ -299,12 +302,12 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         T One<T>((string Json, T Value)[] words, JsonElement e, string at) =>
             words.FirstOrDefault(w => w.Json == Shown(e)) is { Json: not null } word ? word.Value : throw Refused($"{at} is {Shown(e)}", Listed([.. words.Select(w => w.Json)]));
 
-        string Text(JsonElement e, string at, string expected) => e.ValueKind == JsonValueKind.String ? e.GetString()! : throw Refused($"{at} is {Shown(e)}", expected);
+        string Text(JsonElement e, string at, string expected) => e.ValueKind == JsonValueKind.String ? Decode(e.GetString) : throw Refused($"{at} is {Shown(e)}", expected);
 
-        static string Shown(JsonElement e) => e.ValueKind switch
+        string Shown(JsonElement e) => e.ValueKind switch
         {
             JsonValueKind.Undefined => "missing",
-            JsonValueKind.String => $"\"{e.GetString()}\"",
+            JsonValueKind.String => $"\"{Decode(e.GetString)}\"",
             JsonValueKind.Object => "an object",
             JsonValueKind.Array => "an array",
             _ => e.GetRawText(),
