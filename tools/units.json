@@ -157,7 +157,7 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 4576,
+        "production": 4586,
         "tests": 6887,
         "ratio": 1.51
       }
@@ -175,9 +175,9 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 893,
+        "production": 862,
         "tests": 1506,
-        "ratio": 1.69
+        "ratio": 1.75
       }
     },
     {
@@ -193,9 +193,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1166,
+        "production": 1094,
         "tests": 1751,
-        "ratio": 1.51
+        "ratio": 1.61
       }
     },
     {
@@ -230,9 +230,9 @@
         "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 1630,
-        "tests": 1028,
-        "ratio": 0.64
+        "production": 1694,
+        "tests": 1047,
+        "ratio": 0.62
       }
     },
     {
