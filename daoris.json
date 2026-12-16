@@ -29,9 +29,13 @@
     }
   ],
   "copies": {
-    "_why": "The private-name scan's list is kept out of git on purpose; every copy that runs the checks needs it.",
+    "_why": "Checks need the private-name list and the Page dependencies. Git carries neither into a fresh checkout.",
     "carry": [
       "local/sensitive-patterns.txt"
+    ],
+    "setup": [
+      "node",
+      "tools/worktree-setup.mjs"
     ]
   }
 }
