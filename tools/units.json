@@ -46,9 +46,9 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 730,
-        "tests": 2742,
-        "ratio": 3.76
+        "production": 733,
+        "tests": 2788,
+        "ratio": 3.81
       }
     },
     {
@@ -63,9 +63,9 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1918,
+        "production": 1932,
         "tests": 1255,
-        "ratio": 0.66
+        "ratio": 0.65
       }
     },
     {
@@ -78,7 +78,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 374,
+        "production": 377,
         "tests": 0,
         "ratio": 0
       }
@@ -97,9 +97,9 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 750,
-        "tests": 1321,
-        "ratio": 1.77
+        "production": 753,
+        "tests": 1322,
+        "ratio": 1.76
       }
     },
     {
@@ -152,8 +152,8 @@
       ],
       "ceiling": {
         "production": 1965,
-        "tests": 2141,
-        "ratio": 1.09
+        "tests": 2142,
+        "ratio": 1.10
       }
     },
     {
@@ -174,7 +174,7 @@
       ],
       "ceiling": {
         "production": 5017,
-        "tests": 7832,
+        "tests": 7833,
         "ratio": 1.57
       }
     },
@@ -247,7 +247,7 @@
       ],
       "ceiling": {
         "production": 1695,
-        "tests": 1082,
+        "tests": 1083,
         "ratio": 0.64
       }
     },
@@ -285,9 +285,9 @@
         "tests/Daoris.Land.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1092,
-        "tests": 1047,
-        "ratio": 0.96
+        "production": 1152,
+        "tests": 1169,
+        "ratio": 1.02
       }
     },
     {
@@ -307,9 +307,9 @@
         "tests/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 1026,
-        "tests": 1018,
-        "ratio": 1.00
+        "production": 1064,
+        "tests": 1080,
+        "ratio": 1.02
       }
     },
     {
@@ -348,8 +348,8 @@
         "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 1204,
-        "tests": 1370,
+        "production": 1227,
+        "tests": 1391,
         "ratio": 1.14
       }
     },
@@ -511,9 +511,9 @@
         "tools/rebuild/"
       ],
       "ceiling": {
-        "production": 1232,
-        "tests": 1217,
-        "ratio": 0.99
+        "production": 1250,
+        "tests": 1264,
+        "ratio": 1.02
       }
     }
   ],
