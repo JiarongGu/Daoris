@@ -13,13 +13,13 @@ public sealed partial class DesktopTests
     [Fact]
     public async Task First_use_keeps_the_Codex_conversation_and_both_door_decisions_across_quit()
     {
-        var server = new CodexServer(bound.Token);
+        var server = new CodexServer(bound.Token) { Profile = _ => new { id = ":read-only" } };
         var file = home.Path / Scope.Machine.File(false);
         await server.Files.CreateFolderAsync(file.Parent!.Value);
         await server.Files.CreateFolderAsync(FilePath.Parse("/work/garden"));
         var guide = await File.ReadAllTextAsync(Path.Combine(Root(), "docs/rebuild/46-thin-window.md"), bound.Token);
-        var settings = guide.Split("```json")[1].Split("```")[0].Replace("<signed-in home>", "/cast")
-            .Replace("<tool directories>", "/tools").Replace("<available model id>", "requested");
+        var settings = guide.Split("```json")[1].Split("```")[0].Replace("<signed-in home>", "/agent-home/codex")
+            .Replace("<tool directories>", "/work/tools").Replace("<available model id>", "requested");
         var id = "";
         HostWindow window = null!;
         long refused = 0, allowed = 0;
@@ -71,9 +71,19 @@ public sealed partial class DesktopTests
                 window.Open(new(id)).Snapshot!.Rows.Where(r => r.Receipt != null).Select(r => (r.Receipt!.Card.Seq, r.Receipt.Outcome.Key)));
         }
 
-        await server.Files.WriteWholeAsync(file, System.Text.Encoding.UTF8.GetBytes(settings), bound.Token);
         await Visit(async () =>
         {
+            Assert.NotNull(window.Open(new("home")).Snapshot);
+            var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Read(FilePath path) { if (path == file) loaded.TrySetResult(); }
+            server.Files.ReadFile += Read;
+            try
+            {
+                await server.Files.WriteWholeAsync(file, System.Text.Encoding.UTF8.GetBytes(settings), bound.Token);
+                // Configuration serves preview on the same loop that finishes this reload.
+                await loaded.Task.WaitAsync(bound.Token);
+            }
+            finally { server.Files.ReadFile -= Read; }
             var folder = (await Press("home", "folder")).Folder;
             var draft = new { folder, role = "builder", text = "remember" };
             var preview = (await Press("home", "preview", draft)).Preview!;

@@ -19,10 +19,15 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         public bool IsFolder => Content is null;
     }
 
+    public event Action<FilePath>? ReadFile;
+
     public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        lock (gate) return ValueTask.FromResult(Read(path));
+        byte[]? bytes;
+        lock (gate) bytes = Read(path);
+        if (bytes is not null) ReadFile?.Invoke(path);
+        return ValueTask.FromResult(bytes);
     }
 
     byte[]? Read(FilePath path)
