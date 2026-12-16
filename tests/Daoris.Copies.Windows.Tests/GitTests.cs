@@ -172,6 +172,12 @@ public sealed class GitTests
                 await File.WriteAllTextAsync($"{work}/{name}", "candidate\r\n", ct);
                 await Git(work, "commit", "-am", "change");
                 var candidate = await Git(work, "rev-parse", "HEAD");
+                await File.WriteAllTextAsync($"{repo}/daoris.json", "uncommitted", ct);
+                var pinned = await client.CandidateAsync(ask with { Branch = held.Branch }, "main", "submit", by, ct);
+                Assert.Equal((candidate, await Git(work, "rev-parse", "HEAD^{tree}"), await Git(repo, "rev-parse", "main")),
+                    (pinned.Commit, pinned.Tree, pinned.Head));
+                Assert.Equal(await Git(repo, "show", "main:daoris.json"), pinned.Declaration);
+                await Git(repo, "restore", "--", "daoris.json");
                 await File.WriteAllTextAsync($"{work}/{name}", "index\r\n", ct);
                 await Git(work, "add", name);
                 await File.WriteAllTextAsync($"{work}/{name}", "disk\r\n", ct);

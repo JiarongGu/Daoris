@@ -13,6 +13,32 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void Home_replaces_a_pending_requirement_with_evidence_for_this_claim_only()
+    {
+        var (views, fold) = Watch();
+        fold(new("task.opened@1", "a") { Body = """
+            {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
+            """ });
+        fold(new("task.staffing@1", "a") { Re = 7 });
+        fold(new("task.claimed@1", "a") { Body = "42" });
+        fold(new("task.checking@1", "a") { Body = "42" });
+        fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
+            {"commit":"abc","tree":"def","head":"xyz","checks":[{"name":"测试","run":"tool","minutes":15}],"tries":3}
+            """ });
+        var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
+        Assert.Equal("abc", task.Commit);
+        Assert.Equal("views.check.pending", Assert.Single(task.Requirements!).State.Key);
+        var result = new Message("delivery.check@1", "a") { Re = 7, Body = """
+            {"commit":"abc","tree":"def","check":{"name":"测试","run":"tool","minutes":15},"state":"failed","output":"bad <4>"}
+            """ };
+        fold(result);
+        fold(result with { Re = 6, Body = result.Body.Replace("failed", "passed") });
+        var changed = views.Paint()!.Upsert.Single(r => r.Kind == "task");
+        var check = Assert.Single(changed.Task!.Requirements!);
+        Assert.Equal(("测试", "views.check.failed", "bad <4>"), (check.Name, check.State.Key, check.Detail));
+    }
+
+    [Fact]
     public void Home_grafts_children_in_order_and_clears_the_wait_on_the_wake()
     {
         var (views, fold) = Watch();

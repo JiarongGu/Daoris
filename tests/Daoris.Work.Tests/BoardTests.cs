@@ -17,7 +17,7 @@ public sealed class BoardTests : IAsyncLifetime
     readonly Record store = new();
     readonly CancellationToken until = Patience.Token;
     Microkernel bus = null!;
-    Handle copies = null!, runtime = null!, window = null!, work = null!;
+    Handle copies = null!, runtime = null!, window = null!, work = null!, delivery = null!;
     Task serving = null!;
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     const string Brief = "Preserve {words}\n原文";
@@ -58,6 +58,8 @@ public sealed class BoardTests : IAsyncLifetime
         window = members[Services.Window];
         runtime = members[Services.Runtime];
         copies = members[CopiesService.Member.Name];
+        delivery = members["delivery"];
+        await delivery.DeclareAndJoinAsync("delivery", ["delivery.prove@1"], 1, FakeClock.Lease, until: until);
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 1, FakeClock.Lease, until: until);
         await runtime.DeclareAndJoinAsync("runtime", [Start, Say, Stop], int.MaxValue, FakeClock.Lease, until: until);
         await StartWork(members["work"]);
@@ -359,6 +361,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("status", new { task = first, status = "done" });
         await Ask("claim", new { task = second }, refused: true);
         await runtime.SendAdmittedAsync(new SessionFact.Closed(child).ToMessage());
+        await Pass(first);
         var back = await Take(copies, CopiesService.Return);
         await Ask("claim", new { task = second }, refused: true);
         await AcceptReturn(back, "a");
@@ -547,6 +550,7 @@ public sealed class BoardTests : IAsyncLifetime
         }).WaitAsync(until);
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
         await StartWork(bus.Attach(work.Consumer));
+        await Pass(task);
         await Returned("one");
         var saved = await Ask("note", input, "last", writer);
         Assert.Equal(task, saved.GetProperty("id").GetString());
@@ -585,6 +589,7 @@ public sealed class BoardTests : IAsyncLifetime
         var id = await Staff(task, lease);
         await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
+        await Pass(task);
         var back = await Take(copies, CopiesService.Return);
         clock.Now += FakeClock.Retry;
         if (fault) store.FaultReturn = true;
@@ -606,6 +611,7 @@ public sealed class BoardTests : IAsyncLifetime
         var holder = await Staff(task, "one");
         await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        await Pass(task);
         var back = await Take(copies, CopiesService.Return);
         await Detach();
         await AcceptReturn(back, "one");
@@ -622,6 +628,7 @@ public sealed class BoardTests : IAsyncLifetime
         var id = await Staff(task, "one");
         await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
+        await Pass(task);
         var waiting = await Take(copies, CopiesService.Return);
         await Detach();
         await Answer(copies, waiting, new("copies.refused@1", "one") { Text = "lost" });
@@ -780,6 +787,74 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(status, state.GetProperty("status").GetString());
     }
 
+    async Task<Message> Accept(string task)
+    {
+        var proof = await Take(delivery, "delivery.prove@1");
+        Assert.Equal(task, proof.Message.Message.Subject);
+        await Answer(delivery, proof, new("delivery.accepted@1", task));
+        return proof.Message.Message;
+    }
+
+    async Task Pass(string task)
+    {
+        var proof = await Accept(task);
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = "readyToLand" });
+    }
+
+    [Fact]
+    public async Task A_failed_requirement_starts_one_fresh_builder_with_notes_and_evidence_in_the_same_checkout()
+    {
+        var task = await Open();
+        var id = await Staff(task, "build");
+        await Ask("note", new { task, text = "Remember this" });
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
+        var first = await Take(delivery, "delivery.prove@1");
+        await Answer(delivery, first, new("delivery.refused@1", task));
+        await Retry();
+        var proof = await Accept(task);
+        Assert.NotEqual(first.Message.Message.Key, proof.Key);
+        var input = JsonElement.Parse(proof.Body);
+        Assert.Equal("daoris/" + branches.Single(), input.GetProperty("branch").GetString());
+        Assert.Equal("line", input.GetProperty("line").GetString());
+        await Detach();
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = "fix", Text = "tests failed on line 4" });
+        await StartWork(bus.Attach(work.Consumer));
+        var retry = await Take(runtime, Start);
+        await Answer(runtime, retry, new(Refused, task));
+        await Retry();
+        var fix = await Take(runtime, Start);
+        var start = fix.Message.Message;
+        Assert.Equal(Value.Of("build"), start.Attrs["lease"]);
+        Assert.Equal(Value.Of("/agent-home/copies/build"), start.Attrs["folder"]);
+        Assert.Equal(Value.Of("maker"), start.Attrs["role"]);
+        foreach (var words in new[] { Brief, "Remember this", "tests failed on line 4" }) Assert.Contains(words, start.Body);
+        await Answer(runtime, fix, new(Started, "repair"));
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("repair").ToMessage());
+        await Pass(task);
+        await Returned("build");
+        var result = await Ask("status", new { task });
+        Assert.Equal("readyToLand", result.GetProperty("delivery").GetString());
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Take);
+    }
+
+    [Fact]
+    public async Task Stop_withdraws_a_proof_and_a_late_verdict_cannot_restaff_a_new_claim()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Take(delivery, "delivery.prove@1");
+        await Ask("stop", new { task });
+        Assert.True(proof.Ended.IsCancellationRequested);
+        await Unheld(task, "ready");
+        var next = await Staff(task, "used", reuse: true);
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Message.Message.Re, Body = "fix" });
+        Assert.Equal(next, (await Ask("status", new { task })).GetProperty("holder").GetString());
+    }
+
     async Task Returned(string lease)
     {
         var back = await Take(copies, CopiesService.Return);
@@ -806,11 +881,12 @@ public sealed class BoardTests : IAsyncLifetime
         if (finish) await Ask("status", new { task, status = "done" });
         Assert.Equal(id, (await Ask("status", new { task })).GetProperty("holder").GetString());
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id, "report", fail ? "failed" : null).ToMessage());
-        await Unheld(task, finish && !fail ? "returning" : "ready");
+        await Unheld(task, finish && !fail ? "checking" : "ready");
         await Ask("claim", new { task }, refused: true);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("child").ToMessage());
         if (finish && !fail)
         {
+            await Pass(task);
             await Returned("one");
             await Unheld(task, "done");
             await Ask("claim", new { task }, refused: true);

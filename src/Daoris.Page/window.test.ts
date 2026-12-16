@@ -688,6 +688,22 @@ for (const lang of ["en", "zh-Hans"]) {
     for (const word of [task.repository, task.role, task.brief]) assert.ok(home.includes(word), word);
   });
 
+  test(lang + " Home names the candidate and translates requirement states around verbatim evidence", async () => {
+    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], commit: "a1bc23d4",
+      requirements: ["passed", "failed", "notRun", "running", "pending"].map((state, i) => ({
+        name: "verify {" + i + "}", state: { key: "views.check." + state },
+        detail: ["", "line <4> 错误", "no program"][i],
+      })) };
+    const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a", "b"] }),
+      row("a", "task", { text: "Grow", task, state: { key: "views.task.checking" } }),
+      row("b", "task", { text: "Water", task: { ...task, requirements: [] }, state: { key: "views.task.readyToLand" } })];
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
+    await store.open({ place: "home" });
+    const home = await render(store, lang);
+    assert.match(home, zh ? /正在检查.*a1bc23d4.*verify \{0\}.*已通过.*未通过.*&lt;4&gt; 错误.*未运行.*no program.*运行中.*待运行.*可以合入/s
+      : /Checking.*a1bc23d4.*verify \{0\}.*Passed.*Failed.*&lt;4&gt; 错误.*Not run.*no program.*Running.*Pending.*Ready to land/s);
+  });
+
   test(lang + " Home nests waiting children in served order and credits steering in their own words", async () => {
     const task = { repository: "garden", role: "grower", brief: "Grow", notes: [] };
     const notes = ["redirect", "stop"].map((action, index) => ({ author: { key: "views.entry.message" },

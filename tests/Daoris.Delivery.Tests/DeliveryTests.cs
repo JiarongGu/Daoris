@@ -1,101 +1,293 @@
-using System.Reflection;
+using System.Text;
 using System.Text.Json;
+using Daoris.Admission;
+using Daoris.Copies;
+using Daoris.Hal;
+using Daoris.Hal.Protocol;
+using Daoris.Hal.Service;
 using Daoris.Kernel;
+using Daoris.Testing;
 using Xunit;
 
 namespace Daoris.Delivery.Tests;
 
-public class DeliveryTests
+public sealed class DeliveryTests : IAsyncLifetime
 {
-    [Fact]
-    public void A_landing_row_is_headed_by_its_attempt_and_commit_names_its_session_by_Subject_and_stays_where_it_began()
+    readonly FakeClock clock = new();
+    readonly MemoryFiles files = new();
+    readonly SqliteStore store = new(":memory:");
+    readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
+    CancellationToken Until => bound.Token;
+    Microkernel kernel = null!;
+    Handle copies = null!, work = null!, observe = null!, delivery = null!;
+    FakeProcesses programs = null!;
+    FakeLoad load = null!;
+    Task serving = null!, others = null!;
+    static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
+    static readonly TimeSpan Lease = FakeClock.Lease;
+    const string One = """{"checks":[{"name":"test","run":"verify","minutes":1}]}""";
+    readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public async Task InitializeAsync()
     {
-        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-        var taken = new Land("r", "main");
-        var first = new Candidate("abcdef0123", "tree", "change");
-        var landing = LandingState.Of([(t, taken), (t.AddMinutes(1), new Submitted(first)), (t.AddMinutes(5), new Submitted(first with { Commit = "fedcba9876" }))], _ => null);
-
-        var row = DeliveryRows.Describe("landing-1", landing, Judgement.Of(landing, [new("checks")]), 0, []);
-
-        Assert.Equal(("landing-1", "delivery.landing.title", "2", "fedcba9"), (row.Subject, row.Title.Words!.Key, row.Title.Words.Args!["attempt"], row.Detail!.Words!.Args!["commit"]));
-        Assert.Equal(t.AddMinutes(1), row.Since);   // when its first candidate came: a step moves what it waits on, never where the landing stands in the story
-        Assert.Equal(t.AddMinutes(5), row.Evidence.AsOf);
+        kernel = Microkernel.Open(store, clock, new([.. new[] { "hal", "admission", "copies", "work", "delivery", "observer" }
+            .Select(name => Attrs.None.With("service", name))], [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, Lease);
+        Handle Member(int i) => kernel.Attach(kernel.Members[i]);
+        programs = new(files) { Clock = clock };
+        load = new(files, clock);
+        var hal = await HalService.OpenAsync(Member(0), files, programs, load, 4, Lease, clock, Until);
+        var platform = hal.RunAsync();
+        var admission = await AdmissionService.OpenAsync(Member(1), "/agent-home", Lease, clock, Until,
+            (_, why) => { if (why is not null) waiting.TrySetResult(); });
+        others = Task.WhenAll(platform, admission.RunAsync());
+        copies = Member(2);
+        await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 10, Lease, until: Until);
+        work = Member(3);
+        observe = Member(5);
+        await observe.DeclareAndJoinAsync("outcomes", ["delivery.check@1", "delivery.finished@1"], false, Until);
+        await Start(Member(4));
     }
 
-    [Fact]
-    public void The_judge_reads_the_facts_by_table()
+    async Task Start(Handle handle)
     {
-        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-        var taken = new Land("r", "main");
-        var candidate = new Candidate("abc", "tree", "change");
-        (DateTimeOffset, LandingFact) At(int minutes, LandingFact fact) => (t.AddMinutes(minutes), fact);
-        var requests = new Requests();
-        Waiting Judge(Need[] requirements, params (DateTimeOffset, LandingFact)[] facts) => Judgement.Of(LandingState.Of(facts, requests.Of), requirements);
-
-        Assert.Equal((Step.Prove, "code", t), Tuple(Judge([], At(0, taken))));   // a Land with no candidate yet (a kill between the two facts): the commit comes again
-        Assert.Equal((Step.Land, "code", t.AddMinutes(1)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)))));
-        Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(1)), Tuple(Judge([new("checks"), new("reader", true)], At(0, taken), At(1, new Submitted(candidate)))));
-        var said = requests.End(requests.Ask("supervisor", "abc", "review"), Outcome.Pass, t.AddMinutes(2));
-        Assert.True(LandingState.Of([At(0, taken), At(1, new Submitted(candidate)), At(2, said), At(3, new Submitted(candidate with { Commit = "def", Tree = "tree2" }))], requests.Of).Passes(new Need("supervisor", Review: true)));   // a review of any name is of the change: a merge that moves the tree keeps its yes
-        Assert.Equal("delivery.requirement.review", DeliveryWords.Requirement(new Need("supervisor", Review: true)).Key);   // a role's review is worded as a review, never as a gate
-        var pass = requests.End(requests.Ask("checks", "abc", key: "tree"), Outcome.Pass, t.AddMinutes(2));
-        Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge([new("checks"), new("reader", true)], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
-        var ask = requests.Ask("checks", "abc", key: "tree", deadline: t.AddMinutes(16));
-        Assert.Equal(new Waiting(Step.Prove, "requirement:checks", t.AddMinutes(2), t.AddMinutes(16)), Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask)));
-        Assert.Equal(new Waiting(Step.Red, "", t.AddMinutes(3), null),   // a red ends the act for that candidate; the next commit is judged in the same log
-            Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask), At(3, new Red("checks", "why", "abc"))));
-        Waiting Retry(int streak) => Judge([new("checks")], [At(0, taken), At(1, new Submitted(candidate)), .. Enumerable.Range(0, streak).Select(i => At(2 + 2 * i, requests.End(requests.Ask("checks", "abc", key: "tree"), Outcome.Broken, t.AddMinutes(3 + 2 * i))))]);
-        Assert.Equal([1, 4, 16], new[] { 1, 2, 3 }.Select(s => (Retry(s).Deadline!.Value - Retry(s).Since).TotalMinutes));   // asked again after these minutes
-        Assert.Null(Retry(4).Deadline);   // and then it counts as refused
-        Assert.Equal(Step.Prove, Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate with { Commit = "def" })), At(2, new Red("checks", "late", "abc"))).Step);   // a red for an earlier candidate is ignored
-        var blocked = new Blocked(Step.Land, "conflict", "clash", ["a.txt"]);
-        Assert.Equal((Step.Land, "conflict", t.AddMinutes(2)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)), At(2, blocked))));
-        Assert.Equal((Step.Done, "", t.AddMinutes(3)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)), At(2, blocked), At(3, new Landed("w")))));
-        Assert.Equal((Step.Stopped, "", t.AddMinutes(2)), Tuple(Judge([], At(0, taken), At(2, new Stopped("why")))));
-
-        static (Step, string, DateTimeOffset) Tuple(Waiting w) => (w.Step, w.On, w.Since);
+        delivery = handle;
+        serving = (await DeliveryService.OpenAsync(handle, Lease, clock, Until)).RunAsync();
     }
 
-    [Fact]
-    public void A_declaration_is_read_with_defaults_where_it_is_absent()
+    async Task Close()
     {
-        var none = Declaration.Parse(null);
-        Assert.Equal(("main", false, 0, 0), (none.Line, none.Push, none.Checks.Count, none.Requirements.Count));
-        var full = Declaration.Parse("""
-            { "checks": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "minutes": 15 }, { "name": "reader", "role": "reader", "minutes": 20 } ],
-              "delivery": { "line": "release", "push": true } }
-            """);
-        Assert.Equal(("release", true), (full.Line, full.Push));
-        Assert.Equal([new Check("checks", "node tools/rebuild-checks.ts", null, 15), new Check("reader", null, "reader", 20)], full.Checks);
-        Assert.Equal([new Need("checks"), new Need("reader", Review: true)], full.Requirements);
+        await kernel.DisposeAsync().AsTask().WaitAsync(Until);
+        await Task.WhenAll(serving, others).WaitAsync(Until);
     }
 
-    [Theory]
-    [InlineData("""{ "gates": [ { "name": "checks", "run": "node t.ts" } ] }""", "daoris apply")]
-    [InlineData("""{ "delivery": { "readers": { "families": ["openai"] } } }""", "daoris apply")]
-    [InlineData("""{ "checks": [ { "name": "x", "run": "node t.ts", "role": "reader" } ] }""", "exactly one of run and role")]
-    [InlineData("""{ "checks": [ { "name": "x" } ] }""", "exactly one of run and role")]
-    [InlineData("""{ "checks": [ { "name": "x", "run": "a" }, { "name": "x", "role": "reader" } ] }""", "declared twice")]
-    [InlineData("""{ "checks": [ null ] }""", "a check is empty")]
-    public void A_declaration_in_the_old_form_or_with_a_check_that_is_neither_a_command_nor_a_role_is_refused_in_one_sentence(string json, string said)
+    public async Task DisposeAsync()
     {
-        var refused = Assert.Throws<DeclarationRefused>(() => Declaration.Parse(json));
-        Assert.Contains(said, refused.Message);
+        await Close();
+        store.Dispose();
+        bound.Dispose();
     }
 
-    [Fact]
-    public void Every_word_the_unit_names_is_in_the_catalogue_in_both_languages_and_no_other()
+    async Task Submit(long claim, string task = "1")
     {
-        var assembly = typeof(Delivery).Assembly;
-        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Words.json", StringComparison.Ordinal)))!;
-        var catalogue = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
-        var named = typeof(DeliveryWords).GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (string)f.GetRawConstantValue()!).Order().ToList();
-        Assert.Equal(named, catalogue.Keys.Order());
-        foreach (var (key, texts) in catalogue)
+        var answer = await work.CallAsync(new("delivery.prove@1", task)
         {
-            Assert.Equal(["en", "zh"], texts.Keys.Order());
-            Assert.Contains(texts["zh"], c => c >= 0x4e00 && c <= 0x9fff);
-            Assert.False(string.IsNullOrWhiteSpace(texts["en"]), key);
+            Request = true, Key = $"submit/{claim}", Re = claim, Deadline = clock.Now + Lease,
+            Body = JsonSerializer.Serialize(new { repository = "lib", folder = "/work", branch = $"daoris/{task}", line = "release", session = "builder" }),
+        }, cancel: Until);
+        Assert.Equal("delivery.accepted@1", answer.Reply?.Message.Kind);
+    }
+
+    async Task<Read> Take(string kind)
+    {
+        var take = Assert.IsType<Read>(await copies.ReadAsync(Until));
+        Assert.Equal(kind, take.Message.Message.Kind);
+        return take;
+    }
+
+    async Task Answer(Read take, object value) =>
+        Assert.Equal(Verdict.Admitted, (await copies.Acknowledge(take.Receipt, new(CopiesService.Done, take.Message.Message.Subject)
+            { Body = JsonSerializer.Serialize(value, Wire) }).WaitAsync(Until)).Verdict);
+
+    async Task Pin(string? declaration = One, string commit = "abc")
+    {
+        var take = await Take("copies.candidate@1");
+        var ask = JsonElement.Parse(take.Message.Message.Body);
+        Assert.Equal(("daoris/1", "release"), (ask.GetProperty("branch").GetString(), ask.GetProperty("line").GetString()));
+        await Answer(take, new { commit, tree = "tree", head = "line-tip", declaration });
+    }
+
+    async Task<string> Proof(string commit = "abc")
+    {
+        var take = await Take(CopiesService.Proof);
+        var ask = JsonElement.Parse(take.Message.Message.Body);
+        Assert.Equal(commit, ask.GetProperty("commit").GetString());
+        var id = $"proof-{take.Message.Seq}";
+        var path = "/agent-home/copies/" + id;
+        files.CreateFolder(FilePath.Parse(path));
+        await Answer(take, new CopyLease(id, "/work", take.Message.Message.Subject, path, null, "daoris/1", commit));
+        return path;
+    }
+
+    async Task<string> Return()
+    {
+        var back = await Take(CopiesService.Return);
+        var id = back.Message.Message.Subject;
+        await Answer(back, new CopyReturn(id, null, [], "pending"));
+        return "/agent-home/copies/" + id;
+    }
+
+    async Task<Message> Fact(string? state = null)
+    {
+        while (true)
+        {
+            var next = observe.ReadAsync(Until);
+            if (await Task.WhenAny(next, serving).WaitAsync(Until) == serving) await serving;
+            var message = Assert.IsType<Read>(await next).Message.Message;
+            if (message.Kind == "delivery.finished@1")
+            {
+                Assert.Null(state);
+                return message;
+            }
+            if (JsonElement.Parse(message.Body).GetProperty("state").GetString() == state) return message;
         }
+    }
+
+    [Fact]
+    public async Task A_held_requirement_does_not_order_the_others_and_the_builder_gets_both_pipes()
+    {
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var slow = new TaskCompletionSource<ProgramIo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fast = new TaskCompletionSource<ProgramIo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("slow", async (io, killed) =>
+        {
+            slow.SetResult(io);
+            await hold.Task.WaitAsync(killed);
+            return 0;
+        });
+        programs.Register("verify", async (io, killed) =>
+        {
+            fast.SetResult(io);
+            await io.Output.WriteAsync(Encoding.UTF8.GetBytes("first\n" + new string('x', 100000)), killed);
+            await io.Error.WriteAsync("last error"u8.ToArray(), killed);
+            return 9;
+        });
+        await Submit(11);
+        await Pin("""{"checks":[{"name":"one","run":"slow"},{"name":"two","run":"verify \"two words\""},{"name":"review","role":"reader"}]}""");
+        var paths = new[] { await Proof(), await Proof() };
+        var running = await slow.Task.WaitAsync(Until);
+        var done = await fast.Task.WaitAsync(Until);
+        Assert.Equal(["two words"], done.Arguments);
+        Assert.Equal(paths.Order(), new[] { running.WorkingFolder.Text, done.WorkingFolder.Text }.Order());
+        var failure = JsonElement.Parse((await Fact("failed")).Body);
+        Assert.Equal("two", failure.GetProperty("check").GetProperty("name").GetString());
+        Assert.Equal("tree", failure.GetProperty("tree").GetString());
+        Assert.Contains("first", failure.GetProperty("output").GetString());
+        Assert.Contains("last error", failure.GetProperty("output").GetString());
+        Assert.Equal(done.WorkingFolder.Text, await Return());
+        hold.SetResult();
+        Assert.Equal(running.WorkingFolder.Text, await Return());
+        var finish = await Fact();
+        Assert.Equal("fix", finish.Body);
+        Assert.Contains("two", finish.Text);
+        Assert.Contains("last error", finish.Text);
+    }
+
+    [Fact]
+    public async Task A_restart_keeps_the_result_and_owes_only_the_return_then_a_changed_command_needs_new_evidence()
+    {
+        programs.Register("verify", (_, _) => Task.FromResult(1));
+        await Submit(11);
+        await Pin();
+        var path = await Proof();
+        var back = await Take(CopiesService.Return);
+        await delivery.DisposeAsync();
+        await serving.WaitAsync(Until);
+        await Answer(back, new CopyReturn(back.Message.Message.Subject, null, []));
+        await Start(kernel.Attach(delivery.Consumer));
+        Assert.Equal("fix", (await Fact()).Body);
+        await Submit(12);
+        await Pin(One);
+        Assert.Equal("fix", (await Fact()).Body);
+        await Submit(13);
+        await Pin(One.Replace("verify", "verify fixed"));
+        Assert.NotEqual(path, await Proof());
+        await Return();
+        Assert.Equal("abandoned", (await Fact()).Body);
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == HalProtocol.Start));
+    }
+
+    [Fact]
+    public async Task A_queued_program_gets_its_whole_grant_and_only_a_success_teaches_its_own_cost()
+    {
+        load.MemoryAvailable = 0;
+        using var blocker = await AdmissionService.AskAsync(work, new("program", "other", "lib", "busy"), clock.Now + Lease, Until);
+        await blocker.Granted.WaitAsync(Until);
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("verify", async (io, killed) =>
+        {
+            io.Commit(1234);
+            io.Busy(TimeSpan.FromSeconds(1));
+            running.SetResult();
+            await finish.Task.WaitAsync(killed);
+            return 0;
+        });
+        await Submit(11);
+        await Pin();
+        await Proof();
+        await waiting.Task.WaitAsync(Until);
+        clock.Now += TimeSpan.FromSeconds(50);
+        blocker.Dispose();
+        await running.Task.WaitAsync(Until);
+        clock.Now += TimeSpan.FromSeconds(20);
+        finish.SetResult();
+        await Return();
+        Assert.Equal("readyToLand", (await Fact()).Body);
+        using var barrier = await AdmissionService.AskAsync(work, new("program", "later", "lib", "next"), clock.Now + Lease, Until);
+        await barrier.FirstLook.WaitAsync(Until);
+        var costs = await files.ReadAsync(FilePath.Parse("/agent-home/admission/costs.json"), Until);
+        var sample = Assert.Single(JsonSerializer.Deserialize<Dictionary<string, Cost[]>>(costs!)!["program/test"]);
+        Assert.Equal(new Cost(1234, 0.05), sample);
+    }
+
+    [Fact]
+    public async Task A_timeout_ends_the_group_and_keeps_partial_diagnostics()
+    {
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("verify", async (io, killed) =>
+        {
+            await io.Error.WriteAsync("started\n"u8.ToArray(), killed);
+            running.SetResult();
+            await new TaskCompletionSource().Task.WaitAsync(killed);
+            return 0;
+        });
+        await Submit(11);
+        await Pin();
+        await Proof();
+        await running.Task.WaitAsync(Until);
+        clock.Now += TimeSpan.FromMinutes(1);
+        var failed = await Fact("failed");
+        Assert.Contains("started", failed.Body);
+        await Return();
+        Assert.Equal("fix", (await Fact()).Body);
+        Assert.Equal(0, programs.Alive);
+    }
+
+    [Fact]
+    public async Task A_refused_proof_retries_and_stop_withdraws_its_replacement_while_a_second_task_can_enter()
+    {
+        await Submit(11);
+        await Pin();
+        var lost = await Take(CopiesService.Proof);
+        await copies.Acknowledge(lost.Receipt, new(CopiesService.Refused, "1") { Text = "budget" });
+        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
+        clock.Now += FakeClock.Retry;
+        var pending = await Take(CopiesService.Proof);
+        Assert.NotEqual(lost.Message.Message.Key, pending.Message.Message.Key);
+        await Submit(12, "2");
+        var second = await Take("copies.candidate@1");
+        await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        var withdrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = pending.Ended.Register(() => withdrawn.TrySetResult());
+        await withdrawn.Task.WaitAsync(Until);
+        Assert.Contains("stop", (await Fact("notRun")).Body, StringComparison.OrdinalIgnoreCase);
+        await Answer(second, new { commit = "def", tree = "new", head = "tip", declaration = "{}" });
+        Assert.Equal("readyToLand", (await Fact()).Body);
+    }
+
+    [Fact]
+    public async Task Invalid_input_or_an_unlaunchable_program_never_passes()
+    {
+        await Submit(11);
+        await Pin("{");
+        Assert.Equal("blocked", (await Fact()).Body);
+        await Submit(12);
+        await Pin();
+        await Proof();
+        var skipped = await Fact("notRun");
+        Assert.Contains("verify", skipped.Body);
+        Assert.Contains("NotFound", skipped.Body);
+        await Return();
+        Assert.Equal("blocked", (await Fact()).Body);
     }
 }
