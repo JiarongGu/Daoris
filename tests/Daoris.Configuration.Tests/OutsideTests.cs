@@ -27,6 +27,75 @@ public sealed class OutsideTests
     }
 
     [Fact]
+    public async Task Reload_reads_beside_the_reader_and_switches_the_live_gate_when_ready()
+    {
+        var files = await Files("""{"rules":{"act.edit@1":false}}""");
+        await using var rig = await Rig.Open(files);
+        var here = Given.FromBody((await rig.Served(Prepare, "session=s attempt=1 role=writer repository=garden")).Body);
+        await using var agent = rig.Kernel.Attach(here.Consumer!.Value);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Platform.BeforeStat = path =>
+        {
+            if (path.Text != "/work") return Task.CompletedTask;
+            held.TrySetResult();
+            return resume.Task.WaitAsync(Patience.Token);
+        };
+        await files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), """{"rules":{"act.publish@1":false}}"""u8.ToArray());
+        await rig.Edit(Repo, Config);
+        try
+        {
+            await held.Task.WaitAsync(Patience.Token);
+            var preview = await rig.Served(Explain, "role=writer repository=garden").WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(here.Revision, Given.FromBody(preview.Body).Revision);
+        }
+        finally { resume.TrySetResult(); }
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        Assert.Equal("Denied", await rig.Judged(agent, new("act.publish@1", "s")));
+    }
+
+    [Fact]
+    public async Task An_earlier_outside_ask_cannot_discard_a_later_repository_denial()
+    {
+        var files = await Rig.Holding(
+            ("settings/machine.json", """{"version":1,"outsideRules":["/work/limits.json"]}"""u8.ToArray()),
+            (Repo, Encoding.UTF8.GetBytes(Machine)));
+        files.CreateFolder(FilePath.Parse("/work"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/limits.json"), """{"rules":{"act.publish@1":"ask"}}"""u8.ToArray());
+        await using var rig = await Rig.Open(files);
+        Assert.Contains("loosen", Assert.Single(rig.Record(), m => m.Message.Kind == Rejected).Message.Text);
+        Assert.Equal(Refused, (await rig.Served(Prepare, "session=s attempt=1 role=reader repository=garden")).Kind);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\uFEFF")]
+    public async Task An_invalid_install_cannot_discard_a_personal_denial_or_replace_a_valid_install(string preamble)
+    {
+        const string bad = """
+            {"version":1,"plugins":{"p":{"command":["pick"],"folder":"/work","tools":{"x":{"description":"Use","input":{}}},
+            "rules":{"act.publish@1":"allow"}}},"defaults":{"doors":{"publish":false}}}
+            """;
+        var bytes = preamble + bad;
+        await using var rig = await Rig.Open(await Rig.Holding((Repo, Encoding.UTF8.GetBytes(bytes))));
+        Assert.Equal(Refused, (await rig.Served(Prepare, "session=s attempt=1 role=writer repository=garden")).Kind);
+        Assert.Equal(Refused, (await rig.Served(Write, $"scope=repositories/garden replaces={Rig.Sha(bytes)}", bad)).Kind);
+    }
+
+    [Fact]
+    public async Task Independent_repositories_can_use_the_same_tool_name_without_blocking_machine_edits()
+    {
+        const string plugin = """
+            {"version":1,"plugins":{"p":{"command":["pick"],"folder":"/work","tools":{"x":{"description":"Use","input":{}}}}}}
+            """;
+        await using var rig = await Rig.Open(await Rig.Holding((Repo, Encoding.UTF8.GetBytes(plugin)),
+            ("settings/repositories/studio.json", Encoding.UTF8.GetBytes(plugin))));
+        var reply = await rig.Served(Write, "scope=machine", Machine);
+        Assert.Equal(Written, reply.Kind);
+        Assert.Contains("plugin.p.x", Given.FromBody((await rig.Served(Explain, "role=writer repository=garden")).Body).Doors.Keys);
+    }
+
+    [Fact]
     public async Task A_checkout_adds_a_typed_action_and_its_outside_file_binds_only_that_repository()
     {
         var files = await Files("""
@@ -87,7 +156,7 @@ public sealed class OutsideTests
 
     [Theory]
     [InlineData("""{"plugins":{"p":{"command":["pick"],"tools":{"x":{"input":{}}}}}}""", "description")]
-    [InlineData("""{"plugins":{"p":{"command":["pick"],"tools":{"x":{"description":"Use","input":{"type":"array"}}}}}""", "input")]
+    [InlineData("""{"plugins":{"p":{"command":["pick"],"tools":{"x":{"description":"Use","input":{"type":"array"}}}}}}""", "input")]
     [InlineData("""{"queues":{"steal":"act.plugin.p.x@1"}}""", "steal")]
     public void Refuse_an_incomplete_tool_or_competing_queue_on_read(string fields, string key)
     {

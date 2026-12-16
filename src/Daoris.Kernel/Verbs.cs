@@ -42,6 +42,11 @@ public static partial class Core
         Attrs attrs;
         try { attrs = b["attrs"] is JsonObject o ? Attrs.FromJson(o.ToJsonString()) : Attrs.None; }
         catch (Exception e) when (e is FormatException or InvalidOperationException) { return (null, "a consumer's attrs are texts, finite numbers or lists of texts"); }
+        if (s.RequestScope is { } scope && s.Consumers[from].Attrs[scope] is { } inherited)
+        {
+            if (attrs[scope] is { } requested && requested != inherited) return (null, "A child keeps its parent's request scope.");
+            attrs = attrs.With(scope, inherited);
+        }
         var consumer = new Consumer(++s.LastConsumer, from, attrs, now);
         Put(s, x, consumer);
         return (consumer.Id, null);

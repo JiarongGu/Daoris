@@ -7,12 +7,12 @@ using Daoris.Kernel;
 namespace Daoris.Configuration;
 
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
-/// scope's left out. Each read reads them all again against those in force: a file whose bytes are those in force stays as it was; then each other, in its
-/// name's order, is in force where it parses and declares no queue a file already in force declares with another kind, and otherwise is told
-/// `config.rejected@1` (its subject the file, its text the sentence) and keeps its last good in force where that clashes with none, none at a start; and
-/// one no longer there leaves. A read that fails changes nothing. What is in force is told against what was last told.</summary>
-sealed class Folder(Handle handle, ILease lease, Services services)
+/// scope's left out. Keep unchanged self-contained settings and read the rest in name order, including all outside files.
+/// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
+/// that scope. Publish the whole read together and compare it with what was last told.</summary>
+sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes)
 {
+    readonly HalClient hal = new(handle);
     public Services Services { get; } = services;
     SortedDictionary<string, (SettingsFile File, string Hash, string Text)> inForce = new(StringComparer.Ordinal);
 
@@ -25,34 +25,103 @@ sealed class Folder(Handle handle, ILease lease, Services services)
     public IReadOnlyList<SettingsFile> Files => [.. inForce.Values.Select(f => f.File)];
 
     /// <summary>The files in force, each by its name with the SHA-256 of its bytes.</summary>
-    public ImmutableSortedDictionary<string, string> Hashed => inForce.ToImmutableSortedDictionary(f => f.Key, f => f.Value.Hash, StringComparer.Ordinal);
+    public ImmutableSortedDictionary<string, string> Hashed => inForce.ToImmutableSortedDictionary(f => f.Key, f => f.Value.Hash, StringComparer.Ordinal)
+        .SetItems(Files.SelectMany(f => f.Sources));
 
     /// <summary>The SHA-256 of the files in force as told.</summary>
     public string Revision => Hashes.Of(Encoding.UTF8.GetBytes(listing));
 
-    public async Task ReadAsync(CancellationToken until = default)
+    public async Task<Action> ReadAsync(CancellationToken until)
     {
         var read = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var path in await Listed().ConfigureAwait(false))
             if (Scope.Of($"{Scope.Folder}/{path}") is not null && await lease.ReadAsync(path, until).ConfigureAwait(false) is { } bytes)
                 read[$"{Scope.Folder}/{path}"] = bytes;
         var next = new SortedDictionary<string, (SettingsFile File, string Hash, string Text)>(StringComparer.Ordinal);
-        foreach (var (name, bytes) in read.Where(f => inForce.GetValueOrDefault(f.Key).Hash == Hashes.Of(f.Value))) next[name] = inForce[name];
+        foreach (var (name, bytes) in read)
+            if (inForce.TryGetValue(name, out var was) && was.Hash == Hashes.Of(bytes) &&
+                was.File is { RepositoryFolder: null, Outside.IsEmpty: true, Refusal: null }) next[name] = was;
         foreach (var (name, bytes) in read.Where(f => !next.ContainsKey(f.Key)))
         {
             var ((scope, grants), was, others) = (Scope.Of(name)!.Value, inForce.GetValueOrDefault(name), next.Values.Select(f => f.File).ToList());
             var (file, why) = ((SettingsFile?)null, (string?)null);
-            try { why = (file = SettingsFile.Read(Services, bytes, scope, grants)).Clash(others); }
-            catch (FormatException e) { why = e.Message; }
+            var extensionFailure = false;
+            try
+            {
+                file = SettingsFile.Read(Services, bytes, scope, grants);
+                file = await ExtendAsync(file, others, until).ConfigureAwait(false);
+                why = file.Clash(others);
+            }
+            catch (FormatException e)
+            {
+                why = e.Message;
+                // The conflict may come from another file's extension and this file's ordinary cells.
+                extensionFailure = file is not null || DeclaresExtensions(bytes) || was.File?.Additions.Count > 0 || was.File?.Refusal is not null;
+            }
             if (why is null) next[name] = (file!, Hashes.Of(bytes), Encoding.UTF8.GetString(bytes));
             else
             {
-                if (was.File is { } good && good.Clash(others) is null) next[name] = was;
+                if (was.File is { Refusal: null } good && good.Clash(others) is null)
+                {
+                    try { good.CheckExtensions(others); next[name] = was; }
+                    catch (FormatException conflict) { why = conflict.Message; }
+                }
+                if (!next.ContainsKey(name) && !grants && extensionFailure)
+                {
+                    // No good snapshot exists. Losing a declared restriction must
+                    // not silently make full-harness sessions possible here.
+                    var blocked = SettingsFile.Read(Services, """{"version":1}""", scope) with { Refusal = why };
+                    next[name] = (blocked, Hashes.Of(bytes), Encoding.UTF8.GetString(bytes));
+                }
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, name) { Text = why }).ConfigureAwait(false);
             }
         }
-        inForce = next;
-        listing = JsonSerializer.Serialize(new SortedDictionary<string, string>(next.ToDictionary(f => f.Key, f => f.Value.Hash), StringComparer.Ordinal));
+        return () =>
+        {
+            inForce = next;
+            listing = JsonSerializer.Serialize(Hashed);
+        };
+    }
+
+    static bool DeclaresExtensions(byte[] bytes)
+    {
+        try
+        {
+            var root = JsonElement.Parse(SettingsFile.Content(bytes));
+            return root.ValueKind == JsonValueKind.Object &&
+                root.EnumerateObject().Any(p => p.Name is "plugins" or "outsideRules" or "repositoryFolder");
+        }
+        catch (JsonException) { return false; }
+    }
+
+    public async Task<SettingsFile> ExtendAsync(SettingsFile file, IEnumerable<SettingsFile> others, CancellationToken until)
+    {
+        var root = file.RepositoryFolder?.TrimEnd('/');
+        async Task Include(string path, bool repository)
+        {
+            var split = path.LastIndexOf('/');
+            if (split < 0 || split == path.Length - 1) throw new FormatException($"{path} needs a folder and file name");
+            var folder = path[..(split == 0 || path[split - 1] == ':' ? split + 1 : split)];
+            var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, cancel: until), until,
+                repeat: result => result.Fault is Fault.Busy or Fault.Interrupted or Fault.TimedOut).ConfigureAwait(false);
+            using var source = opened.Value ?? throw new FormatException($"{path} cannot be read: {opened.Reason}");
+            try
+            {
+                var bytes = await source.ReadAsync(path[(split + 1)..], until).ConfigureAwait(false);
+                if (bytes is null) throw new FormatException($"{path} is missing");
+                file = file.Include(Services, path, bytes, repository);
+            }
+            catch (HalFault e) { throw new FormatException($"{path} cannot be read: {e.Message}", e); }
+        }
+        if (root is not null) await Include($"{root}/daoris.json", true).ConfigureAwait(false);
+        foreach (var name in file.Outside)
+        {
+            var path = name.StartsWith('/') || name is [_, ':', '/', ..] ? name :
+                root is not null ? $"{root}/{name}" : throw new FormatException($"{name} needs an absolute path");
+            await Include(path, false).ConfigureAwait(false);
+        }
+        file.CheckExtensions(others);
+        return file;
     }
 
     /// <summary>A file's bytes now, by its name under Daoris's home, read through the lease; none where there is no file.</summary>
@@ -80,12 +149,13 @@ sealed class Folder(Handle handle, ILease lease, Services services)
     public Task TellLoadedAsync() => TellAsync(ConfigurationService.Loaded, "");
 
     /// <summary>`config.changed@1` where the files in force differ from those last told: the same, with its cause (an object whose `is` names it) and each
-    /// file that differs whole, none for one that left. Whether it told.</summary>
+    /// changed setting whole, a hash for each outside file and null for one that left. Whether it told.</summary>
     public async Task<bool> TellChangedAsync(string cause)
     {
         var changed = new SortedDictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var name in inForce.Keys.Union(told.Keys))
-            if (inForce.GetValueOrDefault(name).Hash != told.GetValueOrDefault(name)) changed[name] = inForce.GetValueOrDefault(name).Text;
+        var now = Hashed;
+        foreach (var name in now.Keys.Union(told.Keys))
+            if (now.GetValueOrDefault(name) != told.GetValueOrDefault(name)) changed[name] = inForce.GetValueOrDefault(name).Text ?? now.GetValueOrDefault(name);
         if (changed.Count > 0) await TellAsync(ConfigurationService.Changed, $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""").ConfigureAwait(false);
         return changed.Count > 0;
     }

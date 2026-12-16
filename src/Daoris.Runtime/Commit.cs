@@ -67,7 +67,12 @@ public sealed partial class RuntimeService
             foreach (var fact in facts) unit.Send(fact.ToMessage());
             lastWithdrawal = -1;
             if (terminal is { } id)
+            {
                 foreach (var key in Table()[id].Withdrawals) lastWithdrawal = unit.Withdraw(key, agent, forSubject: id);
+                foreach (var act in Table()[id].Open.Values)
+                    if (act.Intent.Door?.StartsWith("plugin.", StringComparison.Ordinal) == true)
+                        lastWithdrawal = unit.Withdraw(ActKey(act.Intent), agent, forSubject: id);
+            }
             refusals.Clear();
             append?.Invoke(unit, (index, handler) => refusals.Add((index, handler)));
             return facts.Length == 0 && refusals.Count == 0 ? Task.FromResult(Array.Empty<Sent>()) : unit.CommitAsync();

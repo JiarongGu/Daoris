@@ -86,7 +86,7 @@ public sealed record Scope
 }
 
 /// <summary>One settings file, read: its doors declared, and its queues, each by its name with the kind it reads, a kind or a glob.</summary>
-public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, ImmutableSortedDictionary<string, Block> Roles,
+public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaults, ImmutableSortedDictionary<string, Block> Roles,
     ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Queues,
     ImmutableSortedDictionary<string, ImmutableArray<Account>> Accounts)
 {
@@ -94,13 +94,14 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
+    internal static ReadOnlySpan<byte> Content(ReadOnlySpan<byte> bytes) =>
+        bytes.StartsWith(Encoding.UTF8.Preamble) ? bytes[Encoding.UTF8.Preamble.Length..] : bytes;
+
     /// <summary>A file's bytes, read as its text is: a UTF-8 BOM dropped first, and bytes that are not UTF-8 refused with one sentence naming the file.</summary>
     public static SettingsFile Read(Services services, byte[] content, Scope scope, bool grants = false)
     {
-        var bytes = content.AsSpan();
-        if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
         string text;
-        try { text = Strict.GetString(bytes); }
+        try { text = Strict.GetString(Content(content)); }
         catch (DecoderFallbackException) { throw new Reader(scope.File(grants), grants, services).Refused("it holds bytes that are not UTF-8", "UTF-8"); }
         return Read(services, text, scope, grants);
     }
@@ -142,14 +143,14 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
     /// <summary>A write's text for a file, by its name under Daoris's home, as the file will be read, checked against the file's bytes now (none where there
     /// is no file): refused where the hash it replaces is not theirs (empty for no file), with a sentence naming theirs, then where it does not read.</summary>
-    public static void Replacing(Services services, string text, string file, string replaces, byte[]? now)
+    public static SettingsFile Replacing(Services services, string text, string file, string replaces, byte[]? now)
     {
         var current = now is null ? "" : Hashes.Of(now);
         if (replaces != current)
             throw new InvalidOperationException($"{file} is refused: it replaces {(replaces == "" ? "no file" : replaces)}, where {(current == ""
                 ? "there is no file now" : $"the file's hash now is {current}")}");
         var (scope, grants) = Scope.Of(file)!.Value;
-        Read(services, Encoding.UTF8.GetBytes(text), scope, grants);
+        return Read(services, Encoding.UTF8.GetBytes(text), scope, grants);
     }
 
     /// <summary>Why the file is refused beside the others, none where it is not: a queue it declares that one of them declares with another kind, since a
@@ -157,7 +158,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     public string? Clash(IEnumerable<SettingsFile> others) => others.SelectMany(o => o.Queues.Where(q => Queues.GetValueOrDefault(q.Key) is { } mine && mine != q.Value)
         .Select(q => $"{Name} is refused: queues.{q.Key} is \"{Queues[q.Key]}\", where \"{q.Value}\", as {o.Name} declares it, is expected")).FirstOrDefault();
 
-    sealed class Reader(string file, bool grants, Services services)
+    sealed partial class Reader(string file, bool grants, Services services)
     {
         static readonly (string Json, Harness Value)[] Harnesses = [("\"full\"", Harness.Full), ("\"restricted\"", Harness.Restricted)];
         static readonly (string Json, Cell Value)[] Cells = [("false", Cell.Refused), ("\"ask\"", Cell.Ask), ("\"allow\"", Cell.Allow)];
@@ -167,7 +168,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             ("\"wait\"", LimitStep.Wait), ("\"stop\"", LimitStep.Stop)];
         static readonly string[] SummaryKeys = ["provider", "model", "effort"];
         static readonly string[] CastKeys = [.. SummaryKeys, "account"];
-        static readonly string[] ScopeKeys = ["version", "defaults", "roles", "doors", "queues"];
+        static readonly string[] ScopeKeys = ["version", "defaults", "roles", "doors", "queues", "plugins", "outsideRules"];
 
         public FormatException Refused(string what, string expected) => new($"{file} is refused: {what}, where {expected} is expected");
         public FormatException Undecodable() => Refused("the JSON text cannot be decoded", "valid Unicode");
@@ -183,10 +184,12 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         {
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
-            var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] : ScopeKeys);
-            return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
+            var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] :
+                scope.Name.StartsWith("repositories/", StringComparison.Ordinal) ? [.. ScopeKeys, "repositoryFolder"] : ScopeKeys);
+            var settings = new SettingsFile(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
                 Map(top.GetValueOrDefault("doors"), "doors", (v, path) => Declaration(v, path, "doors.")), Map(top.GetValueOrDefault("queues"), "queues", Queue),
                 Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));
+            return grants ? settings : Extend(settings, top);
         }
 
         ImmutableArray<Account> ReadAccounts(JsonElement e, string at)

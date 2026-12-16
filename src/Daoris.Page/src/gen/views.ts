@@ -98,7 +98,9 @@ export interface RolePreview {
   next: Cast[];
   origins: Record<string, RoleSetting>;
   pinned: boolean;
+  plugins: InstalledPlugin[];
   queues: string[];
+  rules: RoleRule[];
   steps: Words[];
 }
 
@@ -176,6 +178,18 @@ export interface RoleSetting {
   file: string;
   path: string;
   value?: string;
+}
+
+export interface InstalledPlugin {
+  name: string;
+  source: string;
+  tools: PluginTool[];
+}
+
+export interface RoleRule {
+  kind: string;
+  permission: Words;
+  source: string;
 }
 
 export interface Evidence {
@@ -276,6 +290,13 @@ export interface BoardTask {
 export interface Declaration {
   is: DoorIs;
   kind: string;
+}
+
+export interface PluginTool {
+  description: string;
+  name: string;
+  permission: Words;
+  schema: string;
 }
 
 export interface Answered {

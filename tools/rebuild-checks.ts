@@ -74,6 +74,10 @@ export function selection(options: Options, projects: string[], changed: string[
     if (endsWith(name, ".E2E.Tests.csproj"))
       return { name, run: !!options.e2e, reason: options.e2e ? "--e2e" : "requires --e2e or --all" };
     if (!changes) return { name, run: true, reason: "no change list" };
+    if (endsWith(name, "/Daoris.Plugins.Windows.Tests.csproj")) {
+      const file = changes.find(({ key }) => /^(tests\/Daoris\.Plugins\.Windows\.Tests\/|src\/Daoris\.(Hal[./]|Plugins\/))/i.test(key))?.file;
+      return { name, run: !!file, reason: file ? file + " changed" : "Plugins and Hal unchanged" };
+    }
     if (endsWith(name, "/Daoris.Land.Windows.Tests.csproj")) {
       const file = changes.find(({ key }) =>
         /^(tests\/Daoris\.Land\.Windows\.Tests\/|src\/Daoris\.(Hal[./]|Copies\/Land\/|Delivery\/Land\.cs$)|tools\/land\.ts$)/i.test(key))?.file;

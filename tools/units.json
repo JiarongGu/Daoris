@@ -377,13 +377,19 @@
       "id": "plugins",
       "references": [
         "kernel",
-        "hal"
+        "hal-protocol",
+        "hal-service",
+        "admission",
+        "runtime-protocol",
+        "configuration",
+        "runtime"
       ],
       "paths": [
         "src/Daoris.Plugins/"
       ],
       "tests": [
-        "tests/Daoris.Plugins.Tests/"
+        "tests/Daoris.Plugins.Tests/",
+        "tests/Daoris.Plugins.Windows.Tests/"
       ],
       "ceiling": {
         "production": 835,
@@ -395,6 +401,7 @@
       "id": "host",
       "references": [
         "kernel",
+        "plugins",
         "records",
         "copies",
         "delivery",

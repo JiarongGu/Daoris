@@ -320,7 +320,7 @@ without importing its pull request flow or fixed slots. Copies already owns Git.
 admission and Work own processes, capacity and sessions. The old Git library, setup
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
-Record version 15 includes the reading doors, detached task requests and paged record replies.
+Record version 16 includes the Plugins charter member and the plugin declarations in a session's given.
 Purge an incompatible store. Opening a purged home with an older build is unsupported.
 
 ### Role requirements (slice 9, built)
@@ -528,11 +528,107 @@ There is no knowledge store or embedding. Daoris and the memory product never ca
 
 ## Plugins and Map
 
-Plugins serve tools with descriptions and argument schemas under the caller's permissions.
-The doors a repository or plugin declares may add actions and narrow permissions.
-They may never loosen an existing rule.
-Outside rules apply within their scope. Map comes last and supplies the relationships between
-repositories and the code that briefs need.
+### Install a plugin (slice 12, built)
+
+To bind the repository named `garden` to a checkout, put the following in
+`settings/repositories/garden.json` under the desktop home. Replace `/work` with the checkout's
+absolute path using forward slashes. A task copy keeps the repository's identity and rules.
+
+```json
+{
+  "version": 1,
+  "repositoryFolder": "/work",
+  "roles": {
+    "reader": { "doors": { "plugin.orchard.pick": false } },
+    "guest": { "doors": { "plugin.orchard.pick": "ask" } }
+  }
+}
+```
+
+Add these keys to the checkout's `daoris.json`. Configuration reads only its extension keys.
+
+```json
+{
+  "plugins": {
+    "orchard": {
+      "command": ["node", "picker.mjs"],
+      "tools": {
+        "pick": {
+          "description": "Pick a fruit by name.",
+          "input": { "properties": { "fruit": { "type": "string" } }, "required": ["fruit"] }
+        }
+      },
+      "rules": { "act.own.write@1": false }
+    }
+  },
+  "outsideRules": ["garden.rules.json"]
+}
+```
+
+Put `{"rules":{"act.publish@1":"ask"}}` in `garden.rules.json`. To try the tool, save
+the following as `picker.mjs` beside it with Node available on the desktop's PATH.
+
+```js
+import { json } from "node:stream/consumers"
+const call = await json(process.stdin)
+console.log(JSON.stringify({ request: call.request, result: "Picked " + call.arguments.fruit }))
+```
+
+Alternatively put `plugins` and `outsideRules` in the person's [scope file](39-configuration.md#the-settings).
+Give a plugin an absolute `folder` if there is no `repositoryFolder` to default to. Outside file names
+are absolute or relative to that repository folder. Configuration reads them through Hal at start
+and on every settings reload. After changing only an outside file or `daoris.json`, save the scope
+file again or reopen Daoris. Preview the role and repository on Home to see the installations,
+tools, argument schemas, effective permissions and rules with their sources.
+
+### What can change
+
+Plugin and tool names use ASCII letters, digits, hyphens and underscores. Each tool needs a
+description and an object argument schema under `input`. Its door is `plugin.<id>.<tool>`.
+The runtime offers it through the driver's existing tool list, including the normal name mapping
+for Claude's MCP server and Codex's dynamic tools. A role's `false` withholds it.
+
+The repository, a plugin or an outside file can supply `doors` and `rules`. A new tool or MCP
+door uses the [typed declaration](39-configuration.md#the-settings) with the exact kind
+`act.<name>@1` and needs a service for that action. Only `plugins` binds a program.
+Names of existing doors and runtime actions are reserved. An outside file takes only those
+two maps. Its scope is the file that included it. A rule maps a bus kind or glob to `false`
+or `"ask"`. The reader refuses an allow, a replacement or an ask overlapping an existing
+refusal and names the conflict. Each constraint remains a separate gate rule after personal
+settings and grants. An outside ask therefore offers no permanent approval.
+
+### One call
+
+The driver sends the tool through the runtime as a keyed `act.plugin.<id>.<tool>@1` request
+from the session consumer, with the session as subject and the argument object as body.
+The gate judges that concrete kind before Plugins can take it. The `plugins` group serves
+`act.plugin.*@1`. It uses the stamped role and place with `config.explain@1`, checks the
+installation and validates the arguments again. A caller cannot choose a command in the request.
+
+The reader keeps taking requests and Hal exit notices while a worker renews the receipt, waits
+for program admission and runs one process in a tracked Hal group. The requested span is five
+minutes. A stop withdraws the request, cancelling waits and ending the group. Retry owed work
+before launch and the reply commit. An uncertain start or interrupted take cannot safely launch
+the tool again. A successful sample goes back to admission.
+
+The process gets one UTF-8 JSON line on standard input, followed by EOF. It contains `request`
+(the sequence as text), `key` (the request key), `tool` (the local tool name) and `arguments`.
+Write one JSON object to standard output echoing `request` with a text `result` or `error`.
+Plugins drains both streams. A matching result and a successful exit give `act.done@1` with the
+result as text. An error, bad reply, oversized output or unsuccessful exit gives `runtime.refused@1`.
+
+The frozen program's useful conventions survive here. Named tools give stable doors, an argument
+vector preserves spaces, and reading declarations before launch lets the gate decide first.
+Correlated UTF-8 JSON detects a wrong answer and the 1 MiB output limit bounds retention.
+Hal supplies the clean launch environment with the desktop PATH for finding programs. These
+conventions fit the existing doors, process streams and record. The old actor and permits,
+manifest approvals and versions, installation copies, persistent peer, routes, events, CLI,
+tokens, private logs, rows and catalogue leave with their tests. None supplies a second
+permission check, process manager or window surface.
+
+### Map
+
+Map comes last and supplies the relationships between repositories and the code that briefs need.
 
 ## Slices in order
 
@@ -547,5 +643,5 @@ repositories and the code that briefs need.
 9. Role requirements (built). Work staffs read-only proof sessions. Home shows attributed verdicts and findings.
 10. Land (built). Exclusive landings, generated globs, records by row id and proof by content.
 11. The record reader and the retrospective (built). Filtered task history, a role's documents proposal through Delivery and history on Home.
-12. Plugins with outside rules.
+12. Plugins with outside rules (built). Scoped declarations, gated program calls and role preview on Home.
 13. Map.

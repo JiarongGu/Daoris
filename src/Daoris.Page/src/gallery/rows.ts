@@ -225,6 +225,8 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       askSeconds: 300,
       pinned: false,
       steps: ["account", "agent", "wait"].map(step => ({ key: "status." + step })),
+      plugins: [],
+      rules: [],
       next: [],
     };
     if (verb === "preview" && codex) {
@@ -244,7 +246,12 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       } };
     }
     if (verb === "preview") return { ...ok, preview: {
-      ...policy, doors: [], asking: [], queues: ["garden"],
+      ...policy, doors: ["plugin.garden.pick"], asking: ["plugin.garden.pick"], queues: ["garden"],
+      plugins: [{ name: "garden", source: "daoris.json", tools: [
+        { name: "plugin.garden.pick", description: "Pick fruit", schema: '{"type":"object","required":["fruit"]}',
+          permission: { key: "status.ask" } },
+      ] }],
+      rules: [{ kind: "act.plugin.*", permission: { key: "status.ask" }, source: "orchard.json" }],
       cast: state === "missing" ? {} : resolved,
       origins: { role: { file: "garden.json", path: "roles.reviewer" } },
       missing: state === "missing" ? { key: "views.needProvider" } : undefined,

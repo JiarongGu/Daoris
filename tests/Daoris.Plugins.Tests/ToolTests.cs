@@ -127,6 +127,35 @@ public sealed class ToolTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Opening_a_helper_cannot_move_a_caller_into_a_repository_that_installed_a_tool()
+    {
+        await using var outsider = await Agent("other", "elsewhere");
+        var forged = Attrs.None.With("kind", "helper").With("session", "child").With("role", "writer")
+            .With("place", Value.List(["repositories/garden"]));
+        var opened = await outsider.SendAsync(ConfigurationService.OpenConsumer("child", forged));
+        Assert.Equal(Verdict.Denied, opened.Verdict);
+    }
+
+    [Fact]
+    public async Task The_grant_bounds_a_hung_tool_and_releases_its_group()
+    {
+        var began = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Processes.Register("picker", async (_, ct) =>
+        {
+            began.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            return 0;
+        });
+        await using var agent = await Agent("writer");
+        var answer = agent.CallAsync(Call("writer"), cancel: until);
+        await began.Task.WaitAsync(until);
+        var ask = rig.Record().Single(m => m.Message.Kind == AdmissionService.Ask);
+        rig.Clock.Now += JsonSerializer.Deserialize<Demand>(ask.Message.Body, JsonSerializerOptions.Web)!.Span!.Value;
+        Assert.Equal(Refused, (await answer).Reply?.Message.Kind);
+        Assert.Equal(0, rig.Processes.Alive);
+    }
+
+    [Fact]
     public async Task A_stop_ends_the_group_while_the_reader_continues_to_answer()
     {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -145,6 +174,23 @@ public sealed class ToolTests : IAsyncLifetime
         await rig.Call(Stop, id);
         await killed.Task.WaitAsync(until);
         await rig.Until(Rig.Became(id, SessionState.Stopped));
+    }
+
+    [Fact]
+    public async Task A_stop_during_admission_backoff_cancels_the_owed_program()
+    {
+        rig.Store.FailOnce(c => c.Messages.Any(m => m.Message.Kind == AdmissionService.Ask &&
+            m.Message.Attrs["kind"] == Value.Of(Demand.ProgramKind)), new Rig.Recorded.Busy());
+        var id = await StartTool();
+        var due = rig.Clock.Now + TimeSpan.FromMilliseconds(100);
+        await rig.Clock.UntilWaiting(due, until);
+        await rig.Call(Stop, id);
+        await rig.Until(Rig.Became(id, SessionState.Stopped));
+        rig.Clock.Now = due;
+        await using var second = await Agent("second");
+        Assert.Equal(Refused, (await second.CallAsync(Call("second", "{}"), cancel: until)).Reply?.Message.Kind);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == AdmissionService.Ask &&
+            m.Message.Attrs["kind"] == Value.Of(Demand.ProgramKind));
     }
 
     [Fact]

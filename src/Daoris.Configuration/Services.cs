@@ -19,7 +19,7 @@ public sealed class Services(params Service[] members)
     // A direct notice never competes with a group. An exact queue kind also
     // becomes a role question's publication, which the charter reserves.
     internal string? Conflict(string pattern) => direct.Contains(pattern)
-        ? pattern : reserved.FirstOrDefault(kind => Glob.Word(pattern, kind));
+        ? pattern : reserved.FirstOrDefault(kind => Glob.Overlap(pattern, kind));
 
     internal Conditions Firm => field ??= new(Charter.Rules);
 

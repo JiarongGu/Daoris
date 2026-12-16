@@ -33,7 +33,7 @@ Driver actions follow. A step with nothing to write acts directly.
 | Decided act | `act.intent` and the consumer's keyed publication. Its `re` points to the intent |
 | Question | `session.asked` and the work call. Later `session.answered` removes the open question and queues its answer as one fact |
 | Helper | The child's `session.requested` also records its id against the parent act. The parent's later `act.outcome` links to the child close and queues its result |
-| Stop or close | With a run, `Stopping` records the request to stop. Settlement puts `run.closed` before terminal facts, any receipts due and withdrawal of the session's outstanding question keys |
+| Stop or close | With a run, `Stopping` records the request to stop. Settlement puts `run.closed` before terminal facts, any receipts due and withdrawal of the session's outstanding questions and plugin calls |
 | Idle | The step that makes a resident run parkable also sends its park timer |
 
 A refusal identifies the member. A refused fact leaves the fold unchanged. The life discards

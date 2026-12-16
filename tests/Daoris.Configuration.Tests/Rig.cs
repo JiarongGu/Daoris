@@ -260,7 +260,12 @@ sealed class Platform(MemoryFiles inner) : IFiles
     public Stream OpenRead(FilePath path) => inner.OpenRead(path);
     public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content) => inner.TryHold(path, content);
     public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
-    public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
+    public Func<FilePath, Task>? BeforeStat { get; set; }
+    public async ValueTask<Entry?> StatAsync(FilePath path)
+    {
+        if (BeforeStat is { } check) await check(path);
+        return await inner.StatAsync(path);
+    }
     public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
     public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
     public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);

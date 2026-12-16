@@ -38,7 +38,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   one pure step over the whole state (`Core.Step`), since each of configuration's steps waits on a kernel verdict
   before the next.
 - **Its files are its own.** Configuration holds a write lease and a watch on its folder under Daoris's home, through
-  the Hal service (`38-hal-service.md`, section 8); no setting lives in a repository.
+  the Hal service (`38-hal-service.md`, section 8). It reads repository declarations and outside rules
+  through separate read leases and writes only under that home.
 - **Until it runs end to end, only permissions are judged** (`AGENTS.md`): a driver owns its agent's access to its
   provider, a plugin its tokens.
 
@@ -52,7 +53,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
   value of the wrong kind with one sentence naming the file, the key's path and what was expected.
 - **Shape.** Every scope takes `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
-  {...}, "queues": {...} }`. Only the machine's own file also takes `accounts` ([note 44](44-limits.md), D30).
+  {...}, "queues": {...}, "plugins": {...}, "outsideRules": [...] }`. Only a repository file takes
+  `repositoryFolder`, the checkout whose `daoris.json` contributes doors, plugins, rules and outside
+  files to this scope. See [installation and file formats](49-layer-5.md#plugins-and-map).
+  Only the machine's own file also takes `accounts` ([note 44](44-limits.md), D30).
   Each provider names an ordered list of accounts with a distinct nonempty `name`, an `env` object
   of text values and an optional boolean `enabled` (true by default). A block (`defaults` or a role's) holds:
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
@@ -122,8 +126,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   door's `false` stays in the profile, refused, for the compiler's deny, until a narrower cell says otherwise; a
   queue's `false` leaves it out of the profile, unserved, and a narrower `true` serves it again. Each resolved key
   keeps its origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never
-  silent. The defaults: `harness: full`, every declared door `"allow"`, no queue served, nothing in `env`. A narrower
-  declaration of a door replaces a wider one whole, its origin kept as `declared.doors.<door>`; every declaration of a
+  silent. Defaults give the full harness, allow declared doors, serve no queue and set no environment.
+  An outside rule contributes an independent constraint after all settings and grants.
+  Only ordinary settings can replace a wider door declaration. Its origin stays under
+  `declared.doors.<door>`. Every declaration of a
   queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`, kept whether the role serves it or
   not, as a door's is; a cell of a door, or a queue served, that no file of the place declares is not in the profile.
 - **Who changes them.** Root (the window), or a role the settings give `config.write@1` (an `own` rule on it, or `full`'s
@@ -133,7 +139,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   nothing else does. The hash is checked against the file on disk now, not the one in force, so an edit on disk before
   the write is not overwritten, one the watch has yet to report or one that does not parse; a save that lands between
   the check and the write is lost. A stale hash is refused `config.refused@1` with a sentence naming the file's hash
-  now, and a text that does not parse with the sentence a file's read gives, nothing written either way. Otherwise the
+  now. Invalid text, unreadable outside files and conflicting extensions give the reader's reason before writing. Otherwise the
   file is written whole through the lease and configuration reloads, its cause the write and its sender, answering
   `config.written@1` with the revision then in force and whether the write is (`inForce`): one whose reload cannot read
   is on disk only until a reload reads (A change while running). A grants file a write names is read in the grants'
@@ -148,7 +154,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   gate judges it as it judges a write. It takes the same optional whole cast and `except` list as prepare.
   This lets the runtime check a move or resolve a helper or summary cast without opening a consumer.
   The reply `config.explained@1` gives the settings in force for that role and
-  place, including the provider's own classes. If prepare would refuse the account choice, explain keeps
+  place, including the provider's own classes. Its `effective` decisions judge each offered
+  action through the gate with the role's harness and all applicable outside rules.
+  If prepare would refuse the account choice, explain keeps
   the cast and gives the reason in `refusal`. Explain opens no consumer. It judges each concrete offered
   publication under the compiled profile and charter with the same parent as a prepared session.
   `asking` excludes denials and [asks refused without a card](#asks-and-always). Configuration answers
@@ -316,8 +324,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The desktop wires
   `hal`, `config`, `runtime`, [`window`](46-thin-window.md#opening-and-quitting),
   [`admission`](50-admission.md), [`copies`](49-layer-5.md#copies),
-  [`work`](49-layer-5.md#work), [`delivery`](49-layer-5.md#delivery) and
-  [`records`](49-layer-5.md#reading-the-record) in that order.
+  [`work`](49-layer-5.md#work), [`delivery`](49-layer-5.md#delivery),
+  [`records`](49-layer-5.md#reading-the-record) and [`plugins`](49-layer-5.md#plugins-and-map) in that order.
   Each member declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration
@@ -325,16 +333,20 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   under Daoris's home through the Hal service,
   making the folder on a first run, opens its watch there (`watch.open@1`, `most` one) before it reads, so no edit
   after the read goes unseen, reads every settings file there (an empty folder is the defaults; a file that does not
-  parse is told `config.rejected@1` with its sentence, and with no file good before it, it reads as absent), declares
+  parse is told `config.rejected@1` with its sentence), declares
   the queues they declare (Sessions, Queues), tells `config.loaded@1` and serves.
+  Without an earlier good file a rejected file normally counts as absent. A failed installation
+  or outside rule read blocks preparation at that scope instead, preserving the refusal reason.
 
 ## A change while running
 A write (Who changes them), a grant (Asks and "always") or the watch reloads. Configuration's one loop
 (`ConfigurationService.RunAsync`) waits for whichever comes first, its handle's next read, its watch's next change
-or the window's answer to an ask. The loop handles each result before asking for
-the next of its kind. Its state has one writer and a reload never runs beside a prepare. Each change
-the watch reports reads the folder again whole (`Folder`), which is why `most` is one: a second change waiting becomes
-the watch's one rescan, and either says only "read again". A file whose bytes are those in force stays as it was, one
+or the window's answer to an ask. A single writer orders edits, grants and watch reloads.
+The reader serves the published snapshot while Hal reads files. Publishing the new snapshot
+and switching live sessions serialize with prepares. Each watch change reads the folder again
+whole (`Folder`). With `most` one, a second change waiting becomes one rescan. Each reload
+rereads bound checkouts and outside files even if their settings file is unchanged. Only the
+settings folder is watched. A self-contained file with unchanged bytes stays as it was, one
 still broken is told again, and one no longer there leaves; the others are read in their names' order, and one that
 declares a queue a file already in force declares with another kind is refused as one that does not parse, keeping
 its last good where that clashes with none. A read the platform refuses (on Windows an editor often
@@ -440,12 +452,12 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
 
 ## What the record shows
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
-and the revision, the SHA-256 of `files` as told. At a start no file was good before, so a file that does not parse is
-left out, and one broken while Daoris was stopped changes the revision; while it runs, a file that does not parse keeps
-its last good in force and moves neither. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
+and the revision, the SHA-256 of `files` as told. It includes the files read from outside
+and scope files held in refusal at start. While running, a rejected change keeps the last good
+snapshot where it still fits. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
 names it: `edit`, an edit on disk; `write`, a write, with `by`, its sender's consumer id; `grant`, an "always", with
-`ask`, the `gate.ask`'s seq) and each file that differs from what was last told whole (`changed`, its text by its name, none for one
-that left). The consumer's attributes name its profile, at its open and at each switch, and the prepare reply names the
+`ask`, the `gate.ask`'s seq) and each file that differs from what was last told (`changed`, its text by its name
+for settings, hash for outside files and null for one that left). The consumer's attributes name its profile, at its open and at each switch, and the prepare reply names the
 profile and the revision too, so the record says which settings a session ran under and when they changed; a rejection,
 an ask, its answer and its grant are linked by what each follows from: `config.ask@1` follows from its `gate.ask`, the
 window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
@@ -460,6 +472,6 @@ The nine slices completed on 2026-12-13. The resulting plans and their executors
 [Its shape](#its-shape).
 
 ## Left out, and to whom
-A repository's and a plugin's own rules (outside rules, this layer); how many sessions run (admission); applying what
+How many sessions run (admission), applying what
 is given to a harness (the runtime, drivers); secrets and tokens (drivers, plugins); the settings screens and the
 assistant's conversation (the surface).

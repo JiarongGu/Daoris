@@ -5,6 +5,17 @@ namespace Daoris.Kernel.Tests;
 
 public sealed class GateTests
 {
+    [Theory]
+    [InlineData("act.plugin.*@1", "act.*.pick@?", true)]
+    [InlineData("act.plugin.*@1", "act.own.*@1", false)]
+    [InlineData("a*b", "a*c", false)]
+    [InlineData("a*b?", "ab*", true)]
+    public void Subscriptions_compete_only_when_they_can_read_a_common_kind(string first, string second, bool overlap)
+    {
+        Assert.Equal(overlap, Glob.Overlap(first, second));
+        Assert.Equal(overlap, Glob.Overlap(second, first));
+    }
+
     static readonly DateTimeOffset Now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     static long next;
 

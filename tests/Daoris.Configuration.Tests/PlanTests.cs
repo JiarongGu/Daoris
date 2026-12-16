@@ -105,7 +105,7 @@ public sealed class PlanTests
         string[] Questions(string role)
         {
             var profile = Profile.Resolve([settings], Place, role);
-            return Plans.Questions(Given.Of(null, profile, "r"), profile, role, Place, Host.Wiring.Core);
+            return Plans.Preview(Given.Of(null, profile, "r"), profile, role, Place, Host.Wiring.Core).Asking!;
         }
 
         Assert.Equal(["send"], Questions("builder"));

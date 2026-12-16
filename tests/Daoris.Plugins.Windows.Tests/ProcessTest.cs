@@ -56,7 +56,7 @@ public sealed class ProcessTest
                 Body = """{"text":"苹果"}""",
             }, cancel: ct);
             Assert.True(answer.Reply?.Message.Kind == RuntimeProtocol.Done, answer.Reply?.Message.Text ?? answer.Word);
-            Assert.Equal("pick 苹果", answer.Reply.Message.Text);
+            Assert.Equal("pick 苹果", answer.Reply!.Message.Text);
         }
         finally
         {

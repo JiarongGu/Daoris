@@ -5,6 +5,7 @@ using Daoris.Delivery;
 using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
+using Daoris.Plugins;
 using Daoris.Records;
 using Daoris.Runtime;
 using Daoris.Views;
@@ -79,6 +80,9 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var admission = await AdmissionService.OpenAsync(members[AdmissionService.Member.Name], home.Path.Text, leases.Runtime, clock, until, views.Room)
                 .ConfigureAwait(false);
             readers.Add(AdmissionService.Member.Name, admission.RunAsync());
+            var plugins = await PluginService.OpenAsync(members[PluginService.Member.Name], TimeSpan.FromMinutes(10), clock,
+                until, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
+            readers.Add(PluginService.Member.Name, plugins.RunAsync());
             stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
             return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer).ConfigureAwait(false);
@@ -134,6 +138,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 await members[WorkService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[RecordService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[DeliveryService.Member.Name].DisposeAsync().ConfigureAwait(false);
+                await members[PluginService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[ConfigurationService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[CopiesService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[AdmissionService.Member.Name].DisposeAsync().ConfigureAwait(false);

@@ -298,7 +298,7 @@ public sealed class SettingsTests
     [InlineData("""{ "version": 1, "defaults": { "instructions": false } }""", false,
         "settings/workspaces/w.json is refused: defaults.instructions is false, where a text is expected")]
     [InlineData("""{ "version": 1, "accounts": { "p": [] } }""", false,
-        "settings/workspaces/w.json is refused: it holds accounts, where version, defaults, roles, doors or queues is expected")]
+        "settings/workspaces/w.json is refused: it holds accounts, where version, defaults, roles, doors, queues, plugins or outsideRules is expected")]
     [InlineData("""{ "version": 1, "defaults": { "onLimit": ["wait", "retry"] } }""", false,
         "settings/workspaces/w.json is refused: defaults.onLimit[1] is \"retry\", where \"account\", \"agent\", \"wait\" or \"stop\" is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "onLimit": [] } } }""", false,

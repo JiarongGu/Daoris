@@ -15,7 +15,7 @@ runs Shenora and embeds the React page. [Desktop](../../src/Daoris.Desktop/Views
 routes and emits the two events. [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
 so the [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) can use SQLite, fake programs and a
 controlled clock. The desktop registers [Codex](45-codex-driver.md) with [measured admission](50-admission.md), a five-second
-ending bound, thirty-second service leases (ten minutes for Copies and Delivery and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
+ending bound, thirty-second service leases (ten minutes for Copies, Delivery and Plugins and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 
 1. [Resolve the home](../../src/Daoris.Host/Home.cs) from `DAORIS_HOME`, defaulting to
@@ -23,14 +23,14 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 15 includes the session's reading doors, detached
-   task requests and paged record replies. Purge a home from an incompatible build before use. Opening refuses
+2. **Store compatibility.** Record version 16 includes the Plugins charter member and plugin
+   declarations in the session's given. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
 3. Attach [the charter members](39-configuration.md#rules-and-the-charter) in order. The runtime
    claims and renews outstanding receipts before registering drivers. Its write deadline covers
-   starting Hal, configuration, [Records](49-layer-5.md#reading-the-record), admission and the window. Each open observes the claim's cancellation
+   starting Hal, configuration, [Records](49-layer-5.md#reading-the-record), admission, [Plugins](49-layer-5.md#plugins-and-map) and the window. Each open observes the claim's cancellation
    between commits and releases its resources on failure. Join `window.asks` and start taking cards **before**
    [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
    separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
@@ -47,7 +47,7 @@ defaults to five minutes.
 
 **Drain in this order.** Stop accepting presses. Interrupted callers hear *quitting* or *restarting*.
 Committed replies stand. Keep Hal reporting exits and the window taking and renewing cards while
-the runtime stops. Detach the window, Work, Records, Delivery, configuration, Copies, admission and Hal, then join their readers. Keep the runtime
+the runtime stops. Detach the window, Work, Records, Delivery, Plugins, configuration, Copies, admission and Hal, then join their readers. Keep the runtime
 and started-work handles attached until kernel shutdown so their receipts survive. Close the store last.
 Quitting sends no Stop.
 
@@ -168,6 +168,8 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
 - **Preview** asks [configuration](39-configuration.md#the-settings) for `config.explain@1`. Show
   all doors, which would ask, answer time, account pin, cast, harness, limit steps, missing settings and
   launch support. Show fallback agents, queues, compaction and origins under Settings and origins.
+  Installed plugins groups tools by plugin and source with the authored description, argument schema
+  and gate decision for this role. Rules in force lists each kind or glob, permission and source.
   This opens no run and checks no credentials. A raw folder uses machine settings.
   Replacing a preview retires it even if the reply is pending or timed out. Home
   offers no retry for the superseded settings.

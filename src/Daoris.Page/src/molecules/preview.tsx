@@ -26,6 +26,27 @@ export function Preview({ preview }: { preview: RolePreview }) {
       <Text tone="soft">{ui("policy")}</Text>
       <Text>{preview.steps.map(say).join(" → ")}</Text>
     </Box>
+    {preview.plugins.length > 0 && <Fold summary={ui("installedPlugins")}>
+      {preview.plugins.map(plugin => <Box layout="stack" key={plugin.name + "/" + plugin.source}>
+        <Box layout="toolbar">
+          <Text tone="strong">{plugin.name}</Text>
+          <Text tone="soft">{plugin.source}</Text>
+        </Box>
+        {plugin.tools.map(tool => <Box layout="panel" key={tool.name}>
+          <Box layout="split">
+            <Text tone="strong">{tool.name}</Text>
+            <Text tone="state">{say(tool.permission)}</Text>
+          </Box>
+          <Text>{tool.description}</Text>
+          <Fold summary={ui("argumentSchema")}><Text tone="soft">{tool.schema}</Text></Fold>
+        </Box>)}
+      </Box>)}
+    </Fold>}
+    {preview.rules.length > 0 && <Fold summary={ui("activeRules")}>
+      <Facts items={preview.rules.map(rule => [rule.kind, <>
+        <Text tone="strong">{say(rule.permission)}</Text>{" · "}<Text tone="soft">{rule.source}</Text>
+      </>])} />
+    </Fold>}
     <Fold summary={ui("origins")}>
       {(preview.next.length > 0 || preview.queues.length > 0 || compaction) && <Facts items={[
         [ui("nextAgents"), !!preview.next.length && preview.next.map(agent => cast(agent)).join(" → ")],

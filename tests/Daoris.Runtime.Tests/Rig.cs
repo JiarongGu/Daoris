@@ -69,7 +69,7 @@ sealed class Rig : IAsyncDisposable
         Copies = members["copies"];
         Delivery = members["delivery"];
         Records = members["records"];
-        Plugins = members.GetValueOrDefault("plugins")!;
+        Plugins = members["plugins"];
         Window = members[Services.Window];
     }
 

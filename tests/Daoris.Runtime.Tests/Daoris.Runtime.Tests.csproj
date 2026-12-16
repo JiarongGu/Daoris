@@ -12,6 +12,7 @@
        Hal and configuration use the platform's stand-ins and the runtime uses the scripted driver. -->
   <ItemGroup>
     <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
+    <Compile Include="..\..\src\Daoris.Plugins\Member.cs" Link="PluginsMember.cs" />
     <Compile Include="..\..\src\Daoris.Copies\Member.cs" Link="CopiesMember.cs" />
     <Compile Include="..\..\src\Daoris.Work\Member.cs" Link="WorkMember.cs" />
     <Compile Include="..\..\src\Daoris.Delivery\Member.cs" Link="DeliveryMember.cs" />

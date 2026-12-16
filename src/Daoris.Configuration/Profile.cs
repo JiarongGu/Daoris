@@ -46,6 +46,7 @@ public sealed record Door(string Kind, DoorIs Is, Cell Cell)
 {
     internal Declaration Permission => new(Kind, Is);
     public string? Description { get; init; }
+    public Plugin? Plugin { get; init; }
     readonly DoorSchema? schema;
     public JsonElement? Input { get => schema?.Source; init => schema = value is { } input ? new(input) : null; }
     public void ValidateInput(JsonElement arguments) => schema?.Validate(arguments);
@@ -82,7 +83,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
     /// refused; a queue's `false` leaves it unserved. Before all, the full harness, every declared door `"allow"`, no queue served and nothing in
-    /// `env`. A door's narrower declaration replaces a wider one whole, and a queue's says the one kind every file gives it (`SettingsFile.Clash`); a
+    /// `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
+    /// A queue's declaration says the one kind every file gives it (`SettingsFile.Clash`). A
     /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
     public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested = null,
         IReadOnlyCollection<string>? except = null, bool automatic = false, AccountLoad[]? load = null)
@@ -112,6 +114,11 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         foreach (var file in chain)
         {
             foreach (var (name, declaration) in file.Doors) (declared[name], origins[$"declared.doors.{name}"]) = (declaration, new(file.Name, $"doors.{name}"));
+            foreach (var (name, addition) in file.Additions)
+            {
+                declared.Add(name, addition.Door);
+                origins[$"declared.doors.{name}"] = addition.Origin;
+            }
             foreach (var (name, kind) in file.Queues) (queued[name], origins[$"declared.queues.{name}"]) = (kind, new(file.Name, $"queues.{name}"));
         }
         foreach (var (file, at, block) in chain.SelectMany(f => Blocks(f, role)))
@@ -154,6 +161,13 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
                 else { served.Remove(queue); origins.Remove($"queues.{queue}"); }
             }
         }
+        // Outside constraints are independent rules, applied after every personal cell and grant.
+        foreach (var file in chain)
+            foreach (var (name, addition) in file.Additions.Where(p => p.Value.Door.Is == DoorIs.Own))
+            {
+                cells[name] = addition.Door.Cell;
+                origins[$"doors.{name}"] = addition.Origin;
+            }
         var doors = declared.ToImmutableSortedDictionary(d => d.Key,
             d => d.Value with { Cell = cells.GetValueOrDefault(d.Key, Cell.Allow), Earlier = earlier.GetValueOrDefault(d.Key) },
             StringComparer.Ordinal);
@@ -163,6 +177,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
                 .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
             live?.Given.Pinned ?? cast.Account is not null) { AskSeconds = askSeconds, Instructions = instructions };
+        if (chain.Select(f => f.Refusal).OfType<string>().FirstOrDefault() is { } reason) return profile with { Refusal = reason };
         if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except, load);
 
         // Reapply the live cast's home over the new ordinary environment.

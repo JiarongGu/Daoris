@@ -16,7 +16,7 @@ public sealed record Consumer(long Id, long? Parent, Attrs Attrs, DateTimeOffset
 /// takes away). Who these are is the opener's choice; the kernel names no one.</summary>
 public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condition> Rules)
 {
-    /// <summary>When set, a consumer's value of this attribute binds its request keys for life.</summary>
+    /// <summary>When set, a consumer's value of this attribute binds its request keys for life and passes to its children.</summary>
     public string? RequestScope { get; init; }
 }
 

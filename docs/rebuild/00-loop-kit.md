@@ -78,7 +78,8 @@ changed files. On Windows it ignores case.
   files, including its linked fixture. A kernel or shared build change alone runs the ordinary in-memory
   Copies suite. The separate `Daoris.Land.Windows.Tests` real Git test runs on changes
   to the landing code in Copies or Delivery, `tools/land.ts`, Hal or that test project.
-  With no change list or with `--all`, all three suites run.
+  The real process in `Daoris.Plugins.Windows.Tests` runs for changes to Plugins, Hal or
+  that test project. With no change list or with `--all`, all these suites run.
 
 Every ordinary suite runs when the solution, `src/xunit.runner.json`, a `.runsettings` file or a shared build
 input changes. Shared build inputs are `Directory.Build.props`, `Directory.Packages.props`, `src/*.props`,

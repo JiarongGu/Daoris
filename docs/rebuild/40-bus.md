@@ -172,7 +172,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   refuses the held send (`kernel.refused`).
 - **Resend.** The gate judges the stored kind, subject, `About` and attributes under the sending
   consumer. When the charter names a request scope attribute, each consumer keeps its value
-  for life. To join a request or retrieve its ending, the sender must match the original
+  for life. A child inherits its parent's scope when set. Opening it with a different
+  scope is refused. To join a request or retrieve its ending, the sender must match the original
   consumer's scope and charter membership, even after a restart. The desktop uses `place`.
   An allow returns the original sequence and verdict. A denial returns sequence zero
   with its reason. A judgement to ask can return the original result only to the maker or a

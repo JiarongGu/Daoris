@@ -14,8 +14,7 @@ public sealed class ConfigurationService
 {
     public const string Requests = "config", Asks = "config.asks";
     public const string Loaded = "config.loaded@1", Rejected = "config.rejected@1", Answer = "config.answer@1";
-    /// <summary>What a reload tells: what is in force changed since it was last told, its body as `config.loaded@1`'s with the cause and each file that
-    /// differs whole.</summary>
+    /// <summary>A change since the last report carries the new listing, cause, changed settings texts and outside hashes.</summary>
     public const string Changed = "config.changed@1";
     /// <summary>A grant written from a window card (Re), its scope and whether reload confirmed it in force for the session.</summary>
     public const string Grant = "config.grant@1";
@@ -69,6 +68,8 @@ public sealed class ConfigurationService
     readonly Sessions sessions;
     readonly TimeSpan renewal;
     readonly TimeProvider clock;
+    readonly SemaphoreSlim state = new(1);
+    readonly CancellationTokenSource closing = new();
 
     /// <summary>The cause of a write or a grant whose reload could not read, kept for the next reload that brings a change into force.</summary>
     string? kept;
@@ -84,7 +85,7 @@ public sealed class ConfigurationService
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
     /// start, and joined; the allow its sessions' helpers pass by registered; its lease on the settings folder, which a first run makes, and its watch there,
     /// opened before the first read so no edit after it goes unseen; each settings file there read, one that does not parse told `config.rejected@1` (its
-    /// subject the file, its text the sentence) and read as absent; each queue they declare declared as a taking group; then `config.loaded@1` told, with
+    /// subject the file, its text the sentence), a failed extension blocking that scope. Each queue is declared as a taking group, then `config.loaded@1` told, with
     /// each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
     /// <paramref name="clock"/> is the kernel's.
@@ -115,8 +116,8 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             watch = Require(await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false), "watch");
             until.ThrowIfCancellationRequested();
-            var settings = new Folder(handle, held, services);
-            await settings.ReadAsync(until).ConfigureAwait(false);
+            var settings = new Folder(handle, held, services, new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
+            (await settings.ReadAsync(until).ConfigureAwait(false))();
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
@@ -133,13 +134,21 @@ public sealed class ConfigurationService
     }
 
     /// <summary>Serves until the handle's reads end, then lets its watch and its lease go. Its one loop waits for whichever comes first, the handle's next
-    /// read, the watch's next change or a window answer, each asked for once at a time and carried out before asking that one
-    /// again, so configuration's state has one writer. A prepare or a release is the sessions'; a write or an explain is served here; an ask is put to the
+    /// read, the watch's next change or a window answer. One writer orders edits, grants and reloads beside that loop.
+    /// A prepare or a release is the sessions'. A write or an explain is served here. An ask is put to the
     /// window, and the loop serves on while the person thinks; any other request is refused, and anything else read is acknowledged. A change reloads. A
     /// watch that ends (Hal records why, `watch.ended@1`) is told `config.rejected@1`, its subject the folder, and configuration serves on without one.</summary>
     public async Task RunAsync()
     {
-        using var stop = new CancellationTokenSource();
+        using var stop = closing;
+        // Serialize edits, including approved grants. Only applying a completed
+        // read shares session state with the reader. Hal can wait beside it.
+        var editor = Task.CompletedTask;
+        async Task EditAsync(Task previous, Func<Task> edit)
+        {
+            await previous.ConfigureAwait(false);
+            if (!stop.IsCancellationRequested) await Quietly(edit()).ConfigureAwait(false);
+        }
         using (lease)
         using (watch)
         {
@@ -155,15 +164,25 @@ public sealed class ConfigurationService
                     if (next == read)
                     {
                         if (await read.ConfigureAwait(false) is not { } taken) break;
-                        if (taken.Request && taken.Message.Message.Kind == Kinds.Ask) asks.Add(AskAsync(taken));
-                        else await Quietly(ServeAsync(taken)).ConfigureAwait(false);
+                        if (taken.Request && taken.Message.Message.Kind == Write)
+                            editor = EditAsync(editor, () => ServeAsync(taken));
+                        else
+                        {
+                            await state.WaitAsync().ConfigureAwait(false);
+                            try
+                            {
+                                if (taken.Request && taken.Message.Message.Kind == Kinds.Ask) asks.Add(AskAsync(taken));
+                                else await Quietly(ServeAsync(taken)).ConfigureAwait(false);
+                            }
+                            finally { state.Release(); }
+                        }
                         read = handle.ReadAsync();
                     }
                     else if (next == change)
                     {
                         if (await change.ConfigureAwait(false))
                         {
-                            await Quietly(ReloadAsync(Edited)).ConfigureAwait(false);
+                            editor = EditAsync(editor, () => ReloadAsync(Edited));
                             change = Next(changes);
                             continue;
                         }
@@ -176,13 +195,14 @@ public sealed class ConfigurationService
                     else
                     {
                         asks.Remove((Task<Func<Task>>)next);
-                        await Quietly(Then((Task<Func<Task>>)next)).ConfigureAwait(false);
+                        editor = EditAsync(editor, () => Then((Task<Func<Task>>)next));
                     }
                 }
             }
             finally
             {
                 stop.Cancel();
+                await editor.ConfigureAwait(false);
                 if (change is not null) await change.ConfigureAwait(false);
                 await changes.DisposeAsync().ConfigureAwait(false);
             }
@@ -204,7 +224,10 @@ public sealed class ConfigurationService
         try
         {
             name = Scope.Named(Sessions.Text(m, "scope"));
-            SettingsFile.Replacing(settings.Services, m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
+            var file = SettingsFile.Replacing(settings.Services, m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, closing.Token);
+            await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name), cancel.Token).ConfigureAwait(false);
+            cancel.Token.ThrowIfCancellationRequested();
             await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
         }
         catch (Exception e)
@@ -232,10 +255,9 @@ public sealed class ConfigurationService
             var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m),
                 Sessions.Text(m, "selection") == "automatic", AccountLoad.Read(m.Body));
             var given = Given.Of(null, profile, settings.Revision);
-            var explanation = given with
+            var explanation = Plans.Preview(given, profile, role, place, settings.Services) with
             {
                 Origins = profile.Origins, Files = settings.Hashed, Launch = CheckLaunch?.Invoke(given),
-                Asking = Plans.Questions(given, profile, role, place, settings.Services),
             };
             answer = new(Explained, m.Subject) { Body = explanation.ToBody() };
         }
@@ -248,7 +270,7 @@ public sealed class ConfigurationService
 
     /// <summary>An ask taken from `config.asks`, as its plan reached it (<see cref="Plans.Ask"/>): refused at once with its sentence, a restricted session's;
     /// any other put to the window as <see cref="Ask"/>, with the scopes offered. The answer is waited for beside the loop, and what it calls for is returned
-    /// for the loop to carry out.</summary>
+    /// for the writer to carry out.</summary>
     async Task<Func<Task>> AskAsync(Read ask)
     {
         var (m, act) = (ask.Message.Message, JsonNode.Parse(ask.Message.Message.Body)!);
@@ -289,7 +311,7 @@ public sealed class ConfigurationService
         return await call.ConfigureAwait(false);
     }
 
-    /// <summary>The window's answer, or the kernel's word on the request, carried out in the loop as <see cref="Plans.Answered"/> says from the settings in
+    /// <summary>The window's answer, or the kernel's word on the request, carried out by the writer as <see cref="Plans.Answered"/> says from the settings in
     /// force now and what the ask reached when it was asked: the approved declarations written into the grants of the scope chosen, then a reload, its
     /// cause the grant and its ask; then the kernel's ask answered, or given back: now, to be put to the window again, or at its deadline, where the kernel
     /// ends it as it ends any ask no one answered (the held act's maker told `kernel.timed_out`).</summary>
@@ -324,8 +346,13 @@ public sealed class ConfigurationService
                 try
                 {
                     var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
-                    if (loaded && sessions.InForce(asked))
-                        evidence = evidence with { Attrs = evidence.Attrs.With("inForce", "true") };
+                    await state.WaitAsync().ConfigureAwait(false);
+                    try
+                    {
+                        if (loaded && sessions.InForce(asked))
+                            evidence = evidence with { Attrs = evidence.Attrs.With("inForce", "true") };
+                    }
+                    finally { state.Release(); }
                 }
                 catch (Exception e)
                 {
@@ -366,7 +393,8 @@ public sealed class ConfigurationService
     /// into force is told with it. Whether it read.</summary>
     async Task<bool> ReloadAsync(string cause)
     {
-        try { await settings.ReadAsync().ConfigureAwait(false); }
+        Action apply;
+        try { apply = await settings.ReadAsync(closing.Token).ConfigureAwait(false); }
         catch (HalFault e)
         {
             if (cause != Edited) kept ??= cause;
@@ -374,9 +402,15 @@ public sealed class ConfigurationService
                 .ConfigureAwait(false);
             return false;
         }
-        await sessions.DeclareAsync(settings.Files).ConfigureAwait(false);
-        await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
-        if (await settings.TellChangedAsync(kept ?? cause).ConfigureAwait(false)) kept = null;
+        await state.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            apply();
+            await sessions.DeclareAsync(settings.Files).ConfigureAwait(false);
+            await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
+            if (await settings.TellChangedAsync(kept ?? cause).ConfigureAwait(false)) kept = null;
+        }
+        finally { state.Release(); }
         return true;
     }
 

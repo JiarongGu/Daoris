@@ -22,6 +22,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     };
 
     public string[]? Asking { get; init; }
+    public IReadOnlyDictionary<string, Cell>? Effective { get; init; }
     public LaunchCheck? Launch { get; init; }
     public bool Pinned { get; init; }
     public int AskSeconds { get; init; } = Profile.DefaultAskSeconds;
