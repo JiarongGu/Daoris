@@ -102,6 +102,7 @@ public sealed record Session(string Id)
     /// <summary>A retained wait after a wake is evidence only. Stop offering its
     /// time as soon as a message or timer owns the next attempt.</summary>
     public SessionFact.Waiting? LimitWait => Listening ? Limits.Wait : null;
+    internal SessionFact.Waiting? ReadyWait => Idle ? LimitWait : null;
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Limits.Wait is not null;
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     public Report.Ran? Ran { get; init; }
@@ -181,7 +182,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Compacted) => s.Compacted() with { Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Limited hit) => s with { Limits = s.Limits with { Reported = hit } },
-        ({ } s, SessionFact.Waiting wait) => s with { Limits = s.Limits with { Wait = wait, WaitSequence = seq } },
+        ({ } s, SessionFact.Waiting wait) => s with { Limits = s.Limits.Waiting(wait, seq) },
         ({ } s, SessionFact.Moved move) => s with
         {
             Limits = s.Limits.Move(move), Asked = move.Pinned ? move.To : move.To with { Account = null }, Resume = null,

@@ -39,14 +39,24 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     internal SessionFact.Limited? Reported { get; init; }
     public Limit? Current => Reported is null ? Last : AtEnd;
     internal AccountUsage.Reset Reset => Current!.Wait(LimitedAt);
-    public SessionFact.Waiting? Wait { get; init; }
-    internal long WaitSequence { get; init; }
-    internal (string Provider, string? Account) WaitingOn => (Wait!.OnReset?.To.Provider ?? Run!.Provider, Wait.Account);
+    public SessionFact.Waiting? Wait { get; private init; }
+    internal long WaitSequence { get; private init; }
+    internal (string Provider, string? Account) ProbeScope { get; private init; }
     internal SessionFact.Moved? Moving { get; private init; }
 
-    (string? Provider, string? Account)? Probe { get; init; }
-    (string? Provider, string? Account)? ScheduledProbe => Wait is { Probe: true } wait
-        ? (wait.OnReset?.To.Provider ?? Current?.Provider, wait.Account) : null;
+    // Capture the scope once, before a move or a new run replaces the waiting cast.
+    bool UnknownReset { get; init; }
+    internal LimitState Waiting(SessionFact.Waiting wait, long seq) => this with
+    {
+        Wait = wait, WaitSequence = seq, UnknownReset = wait.Probe,
+        ProbeScope = wait.OnReset is { To: var to } ? (to.Provider!, to.Account) : (Run?.Provider!, wait.Account),
+    };
+
+    internal (string Provider, string? Account) Observed(SessionFact.TurnEnded end) =>
+        (end.Ran?.Provider ?? Run?.Provider!, end.Ran?.Account ?? Run?.Cast.Account);
+
+    internal bool AnswersProbe(SessionFact.TurnEnded end, Limit? hit) =>
+        Observed(end) == ProbeScope && (hit is null || hit.Scope == ProbeScope);
 
     internal Limit AtEnd => Limit.From(Last, Reported, Run);
 
@@ -55,12 +65,12 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
         var hit = end.Reason == "limited" ? AtEnd : null;
         return this with
         {
-            Last = hit?.End(Probe == hit.Scope), LimitedAt = end.LimitedAt.GetValueOrDefault(),
-            Reported = null, Probe = null,
+            Last = hit?.End(UnknownReset && AnswersProbe(end, hit)),
+            LimitedAt = end.LimitedAt.GetValueOrDefault(), Reported = null, UnknownReset = false,
         };
     }
 
-    internal LimitState Start(bool reset) => this with { Probe = reset ? ScheduledProbe ?? Probe : null, Wait = null };
+    internal LimitState Start(bool reset) => this with { UnknownReset = reset && UnknownReset, Wait = null };
 
     internal LimitState Open(SessionFact.RunOpened run) => this with
     {
@@ -69,7 +79,7 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
 
     internal LimitState Move(SessionFact.Moved move) => this with
     {
-        Moving = move, Wait = null, Last = null, Reported = null, Probe = ScheduledProbe,
+        Moving = move, Wait = null, Last = null, Reported = null,
     };
 
     internal LimitState Cancel(bool keepWake = false) => this with { Moving = null, Wait = keepWake ? Wait : null };

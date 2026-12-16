@@ -84,14 +84,8 @@ public sealed partial class RuntimeService
                 lock (gate)
                     for (var i = 0; i < facts.Length; i++)
                     {
-                        var fact = facts[i];
-                        var before = table;
-                        table = table.Fold(fact, results[i].Seq);
-                        if (before.Probes.TryGetValue(fact.Session, out var scope) && !table.Probes.ContainsKey(fact.Session))
-                            NotifyWaiters(scope);
-                        if (fact is SessionFact.Opened or SessionFact.Became or SessionFact.Waiting
-                            && table.Sessions[fact.Session] is { LimitWait: not null } waiting && table.ProbeAnswer(waiting) is not null)
-                            Post(waiting.Id, new ProbeChanged(waiting.Limits.WaitSequence));
+                        table = table.Fold(facts[i], results[i].Seq, clock.GetUtcNow(), out var wakes);
+                        foreach (var wake in wakes) Post(wake.Session, wake);
                     }
                 break;
             }
@@ -207,7 +201,14 @@ public sealed partial class RuntimeService
 
         try
         {
-            var committed = await WriteAsync(step, Add, agent, life.Token, proof).ConfigureAwait(false);
+            Task<bool> Submit(Machine.Step chosen, CancellationToken until)
+            {
+                step = chosen;
+                return WriteAsync(step, Add, agent, until, proof);
+            }
+            var committed = input is Input.Reset && !step.Written.IsEmpty
+                ? await CommitResetAsync(s, step, Submit, life.Token).ConfigureAwait(false)
+                : await Submit(step, life.Token).ConfigureAwait(false);
             if (delivery is not null) life.Reading = null;
             if (input is Input.Offer { Work: null }) delivery?.Renewal?.Dispose();
             if (!committed) return;

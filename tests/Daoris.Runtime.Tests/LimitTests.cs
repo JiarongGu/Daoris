@@ -110,6 +110,18 @@ public sealed class LimitTests
         Assert.Equal("day", builder.Starts.Last().Cast.Account);
     }
 
+    async Task<string> WaitingSession(Rig rig, string? reported = null)
+    {
+        var id = await rig.Running();
+        builder.Current.Report(new Report.LimitHit(reported));
+        builder.Current.End("limited");
+        await Decision(rig, id, Waiting);
+        return id;
+    }
+
+    static void ResetFirstTurn(Rig rig, string id) =>
+        Assert.True(rig.Service.LifeOf(id)!.Post(new Input.Reset(1, 1, "continue")));
+
     [Theory]
     [InlineData("limited")]
     [InlineData("yielded")]
@@ -117,20 +129,13 @@ public sealed class LimitTests
     public async Task One_reset_turn_answers_both_waiters_on_the_same_account(string outcome)
     {
         await using var rig = await Rig.Open(new Policy(2, Rig.Ending) { Park = TimeSpan.FromHours(1) }, builder);
-        async Task<string> WaitingSession()
-        {
-            var id = await rig.Running();
-            Limit(builder, null);
-            await Decision(rig, id, Waiting);
-            return id;
-        }
-        var first = await WaitingSession();
-        var other = await WaitingSession();
+        var first = await WaitingSession(rig);
+        var other = await WaitingSession(rig);
         // Deliver the two matching resets in a known order. The lookup follows the second
         // delivery in its inbox, so a second accepted wake would already have an entry.
         foreach (var id in new[] { first, other })
         {
-            Assert.True(rig.Service.LifeOf(id)!.Post(new Input.Reset(1, 1, "continue")));
+            ResetFirstTurn(rig, id);
             await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token);
         }
         var probe = await rig.Ran(first, 2);
@@ -153,6 +158,91 @@ public sealed class LimitTests
             else builder.Current.End("yielded");
             Assert.Equal(Entry.Reset, (await rig.Input(other, 2, builder)).Kind);
         }
+    }
+
+    [Fact]
+    public async Task A_retrying_reset_does_not_block_a_probe_on_another_account()
+    {
+        var settings = Accounts.Replace("\"defaults\": {", """ "defaults": { "onLimit":["wait"],""");
+        await using var rig = await Rig.Open(settings, drivers: builder);
+        var first = await WaitingSession(rig);
+        var second = await WaitingSession(rig);
+        rig.Store.FailOnce(Entered, new Rig.Recorded.Busy());
+        ResetFirstTurn(rig, first);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        ResetFirstTurn(rig, second);
+        try { await rig.Ran(second, 2).WaitAsync(TimeSpan.FromSeconds(10)); }
+        finally { rig.Clock.Now += rig.Backoff; }
+        await rig.Ran(first, 2);
+    }
+
+    [Fact]
+    public async Task A_yield_on_the_original_home_cannot_answer_a_different_accounts_wait_even_on_replay()
+    {
+        await using var rig = await Rig.Open(drivers: builder);
+        var owner = await WaitingSession(rig, "other");
+        var waiter = await WaitingSession(rig, "other");
+        ResetFirstTurn(rig, owner);
+        var probe = await rig.Ran(owner, 2);
+        builder.Current.End("yielded");
+        await rig.Until(m => m.Seq > probe.Seq && Rig.Written(TurnEnded, owner)(m));
+        await rig.Service.AttemptAsync(owner).WaitAsync(Patience.Token);
+        async Task StillWaiting(Rig live)
+        {
+            await live.Service.AttemptAsync(waiter).WaitAsync(Patience.Token);
+            Assert.NotNull(live.Service.Accounts[(Rig.Provider, "other")].Limit);
+            Assert.DoesNotContain(live.Record(), m => m.Seq > probe.Seq && Rig.Written(Entered, waiter)(m));
+        }
+        await StillWaiting(rig);
+        await using var again = await rig.Restart(quit: true);
+        await again.Until(Rig.Written(Opened, waiter));
+        await again.Service.AttemptAsync(waiter).WaitAsync(Patience.Token);
+        await StillWaiting(again);
+    }
+
+    [Theory]
+    [InlineData("other", "home", "yielded")]
+    [InlineData("p", "other", "yielded")]
+    [InlineData("p", "other", "limited")]
+    public void The_turns_observed_provider_and_account_must_match_the_probe(string provider, string account, string reason)
+    {
+        var table = new SessionTable(StringComparer.Ordinal);
+        var seq = 0;
+        void Fold(SessionFact fact) => table = table.Fold(fact, ++seq);
+        Fold(new SessionFact.Requested("s", "builder", new(), "/work", "build", null));
+        Fold(new SessionFact.RunOpened("s", 1, new("p", Account: "home"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Fold(new SessionFact.TurnEnded("s", 1, 1, null, "limited") { LimitedAt = DateTimeOffset.UnixEpoch });
+        Fold(table.Sessions["s"].Limits.Reset.Waiting("s"));
+        Fold(new SessionFact.Entered("s", new(3, Entry.Reset, "continue")));
+        Fold(new SessionFact.TurnEnded("s", 1, 2, new(2, provider, account, "m", null), reason) { LimitedAt = DateTimeOffset.UnixEpoch });
+        var home = table.Accounts[("p", "home")];
+        Assert.Null(home.Probe);
+        Assert.NotNull(home.Limit);
+    }
+
+    [Fact]
+    public async Task A_waiter_with_an_open_door_uses_the_committed_answer_as_soon_as_the_door_settles()
+    {
+        await using var rig = await Rig.Open(drivers: builder);
+        var waiter = await rig.Running();
+        var door = await rig.Build(builder, waiter);
+        Limit(builder, rig.Clock.Now.AddHours(1));
+        await Decision(rig, waiter, Waiting);
+        var owner = await WaitingSession(rig);
+        ResetFirstTurn(rig, owner);
+        var probe = await rig.Ran(owner, 2);
+        builder.Current.End("yielded");
+        var end = (await rig.Until(m => m.Seq > probe.Seq && Rig.Written(TurnEnded, owner)(m)))[^1];
+        await rig.Service.AttemptAsync(owner).WaitAsync(Patience.Token);
+        await rig.Service.AttemptAsync(waiter).WaitAsync(Patience.Token);
+        await rig.Window.Acknowledge(door.Receipt, new(Done, waiter)).WaitAsync(Patience.Token);
+        var settled = (await rig.Until(Rig.Written(ActOutcome, waiter)))[^1];
+        // Pass the outcome's fold and then any wake it posted to this inbox.
+        await rig.Service.AttemptAsync(waiter).WaitAsync(Patience.Token);
+        await rig.Service.AttemptAsync(waiter).WaitAsync(Patience.Token);
+        var reset = Assert.Single(rig.Record(), m => m.Seq > settled.Seq && Rig.Written(Entered, waiter)(m));
+        Assert.Equal(end.Seq, reset.Message.Re);
+        Assert.Equal(Entry.Reset, (await rig.Input(waiter, 2, builder)).Kind);
     }
 
     [Fact]

@@ -39,10 +39,11 @@ agent sends the message in its own name. The transcript, agent and
 Admission has one door for sessions and programs. It measures what fits on the machine.
 Among requests that fit, prefer the repository holding least, then the session holding least,
 then the oldest request (D16). There is no parallel count per scope.
-Automatic starts take the eligible account with the fewest live sessions, using configured
-order on a tie. Sessions waiting on the same [provider and account](44-limits.md#hold-and-wake-once)
-share one probe turn. A confirmed yield wakes them all. Another limit gives them one next
-probe time.
+Automatic starts, resumes and moves count active sessions and pending destinations once
+each and take the least busy eligible account in configured tie order. Sessions waiting on
+the same [provider and account](44-limits.md#hold-and-wake-once) share one probe turn.
+Only a turn on that provider and account can answer. A confirmed uninterrupted yield
+wakes each waiter when idle. Another limit gives them one next probe time.
 
 ## Copies
 

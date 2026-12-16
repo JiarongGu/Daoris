@@ -459,9 +459,8 @@ public sealed partial class RuntimeService
             Receipt { Read.Request: true } offer => new Input.Offer(offer.Read.Message.Message.Body),
             Receipt { Read.Message.Message: { Kind: Park } m } => JsonSerializer.Deserialize<Input.Park>(m.Body),
             Receipt { Read.Message.Message.Kind: WorkReady } => new Input.Wake(),
-            Receipt { Read.Message.Message: { Kind: Reset } m } when m.Subject == id && s.Limits.Wait is { } wait
-                && m.Due?.ToUnixTimeMilliseconds() == wait.Next.ToUnixTimeMilliseconds() => ReadReset(m.Body),
-            ProbeChanged changed => changed.Wait == s.Limits.WaitSequence ? new Input.Reset(s.Run, s.Turn, "continue") : null,
+            Receipt { Read.Message.Message: { Kind: Reset } m } => ReadReset(s, m),
+            SessionTable.Wake wake => wake.Read(s),
             Receipt => null,
             Life.FromRun sent => RunReports.Read(s, sent, clock.GetUtcNow()),
             _ => item,
@@ -470,9 +469,7 @@ public sealed partial class RuntimeService
         var step = transition is null ? Machine.Nothing :
             Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null,
                 WindowBudget.For(before, life.Provider.Card, life.Given, policy), life.Current?.Closing is not null, life.Take, life.Current is not null);
-        if (input is Input.Reset reset && !step.Written.IsEmpty)
-            await ResetAsync(before, life, reset, step, item as Receipt).ConfigureAwait(false);
-        else if (input is Verb.Resume && before.Parent is null && step.Then is [Do.Prepare])
+        if (input is Verb.Resume && before.Parent is null && step.Then is [Do.Prepare])
             await WithFolderAsync(before.Folder, id, denied =>
                 ApplyAsync(before, life, denied is null ? step : new([], [denied]), input, null, null)).ConfigureAwait(false);
         else await ApplyAsync(before, life, step, input, item as Receipt, input is Input.Settled ? proof : null).ConfigureAwait(false);

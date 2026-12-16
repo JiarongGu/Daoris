@@ -42,13 +42,54 @@ public sealed record SessionTable
         ? this : this with { Reserved = Reserved.SetItem(id, cast) };
     internal SessionTable Release(string id) => Reserved.ContainsKey(id) ? this with { Reserved = Reserved.Remove(id) } : this;
 
-    internal ImmutableDictionary<string, (string Provider, string? Account)> Probes { get; init; }
-        = ImmutableDictionary<string, (string, string?)>.Empty;
+    ImmutableHashSet<string> Probes { get; init; } = [];
     public ImmutableDictionary<(string Provider, string? Account), AccountUsage> Accounts { get; private init; }
         = ImmutableDictionary<(string, string?), AccountUsage>.Empty;
 
-    internal AccountUsage.Answer? ProbeAnswer(Session s) => Accounts.GetValueOrDefault(s.Limits.WaitingOn)?.Probe is { } answer
+    internal AccountUsage.Answer? ProbeAnswer(Session s) => Accounts.GetValueOrDefault(s.Limits.ProbeScope)?.Probe is { } answer
         && answer.Sequence > s.Limits.WaitSequence ? answer : null;
+
+    // Recheck in the waiter's inbox. A message, stop or changed policy can overtake the post.
+    internal sealed record Wake(string Session, long Wait)
+    {
+        internal Input.Reset? Read(Session s) => Wait == s.Limits.WaitSequence ? new(s.Run, s.Turn, "continue") : null;
+    }
+
+    internal Machine.Step Reset(Session s, Machine.Step step)
+    {
+        if (ProbeAnswer(s) is not { } answer)
+            return Probes.Any(id => Sessions[id].Limits.ProbeScope == s.Limits.ProbeScope) ? Machine.Nothing : step;
+        if (answer.Limit is { } retry)
+            return new([retry.Waiting(s.Id, s.LimitWait!.OnReset) with { Re = answer.Sequence }], []);
+        var entry = step.Written.OfType<SessionFact.Entered>().Single(e => e.Entry.Kind == Entry.Reset);
+        return step with { Written = step.Written.Replace(entry, entry with { Re = answer.Sequence }) };
+    }
+
+    internal SessionTable Fold(SessionFact fact, long seq, DateTimeOffset now, out IEnumerable<Wake> wakes)
+    {
+        var next = Fold(fact, seq);
+        wakes = next.Wakes(this, fact, now);
+        return next;
+    }
+
+    IEnumerable<Wake> Wakes(SessionTable before, SessionFact fact, DateTimeOffset now)
+    {
+        var id = fact.Session;
+        if (before.Probes.Contains(id) && !Probes.Contains(id))
+        {
+            var scope = before.Sessions[id].Limits.ProbeScope;
+            foreach (var s in Sessions.Values)
+                if (s.ReadyWait is { } wait && s.Limits.ProbeScope == scope && (wait.Next <= now || ProbeAnswer(s) is not null))
+                    yield return new(s.Id, s.Limits.WaitSequence);
+            yield break;
+        }
+        // A helper's request can settle the last open door on its parent.
+        id = fact is SessionFact.Requested { Parent: { } parent } ? parent.Session : id;
+        var waiting = Sessions[id];
+        if (waiting.ReadyWait is not null && (fact is SessionFact.Opened or SessionFact.Waiting || before.Sessions[id].ReadyWait is null)
+            && ProbeAnswer(waiting) is not null)
+            yield return new(id, waiting.Limits.WaitSequence);
+    }
 
     public SessionTable Fold(SessionFact fact, long seq)
     {
@@ -74,8 +115,7 @@ public sealed record SessionTable
             Probes = fact switch
             {
                 // A shared wake links to the answering turn. Only the original reset owns the probe.
-                SessionFact.Entered { Entry.Kind: Entry.Reset, Re: null } => Probes.SetItem(session.Id,
-                    session.Limits.Moving is { } move ? (move.To.Provider!, move.To.Account) : session.Limits.WaitingOn),
+                SessionFact.Entered { Entry.Kind: Entry.Reset, Re: null } => Probes.Add(session.Id),
                 SessionFact.TurnEnded when !session.Summarising => Probes.Remove(session.Id),
                 SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped } => Probes.Remove(session.Id),
                 _ => Probes,
@@ -104,16 +144,19 @@ public sealed record SessionTable
 
     ImmutableDictionary<(string, string?), AccountUsage> Measure(Session session, SessionFact.TurnEnded end, long seq)
     {
-        if (session.Runs.LastOrDefault() is not { } run) return Accounts;
-        var key = (run.Provider, session.Limits.Current?.Account ?? run.Cast.Account);
-        var probing = Probes.TryGetValue(session.Id, out var scope) && !session.Summarising;
-        if (probing && end.Reason == "yielded") key = scope;
+        if (session.Runs.IsEmpty) return Accounts;
+        var key = session.Limits.Observed(end);
         AccountUsage.Reset? limit = null;
-        if (end is { Reason: "limited", LimitedAt: { } at }) limit = session.Limits.Current!.Wait(at);
+        if (end is { Reason: "limited", LimitedAt: { } at })
+        {
+            limit = session.Limits.Current!.Wait(at);
+            key = (limit.Last.Provider!, limit.Last.Account);
+        }
         else if (end is not { Reason: "yielded", Ran: not null, InterruptedBy: null }) return Accounts;
         var usage = Accounts.GetValueOrDefault(key) ?? new AccountUsage();
         if (seq > usage.Sequence) usage = usage with { Limit = limit, Sequence = seq };
-        if (probing && scope == key && seq > (usage.Probe?.Sequence ?? 0))
+        if (Probes.Contains(session.Id) && !session.Summarising && session.Limits.AnswersProbe(end, limit?.Last)
+            && seq > (usage.Probe?.Sequence ?? 0))
             usage = usage with { Probe = new(seq, limit) };
         return Accounts.SetItem(key, usage);
     }

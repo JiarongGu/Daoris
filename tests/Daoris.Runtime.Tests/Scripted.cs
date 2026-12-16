@@ -26,7 +26,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public const string Late = "opens after cancellation";
 
     /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
-    public Report.Ran Ran { get; } = new(0, provider, "account", model, "high");
+    public Report.Ran Ran { get; } = new(0, provider, null, model, "high");
 
     public Card Describe() => new(provider)
     {
@@ -134,7 +134,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             driver.Turns.Enqueue((input, ct));
             if (breaks == Throws) throw new InvalidOperationException(Fell);
             running = number;
-            sink.Report(driver.Ran with { Turn = number });
+            sink.Report(driver.Ran with { Turn = number, Account = start.Cast.Account });
             if (breaks == Broken)
             {
                 Report(new Report.Malformed("{?"));

@@ -60,21 +60,24 @@ public sealed partial class RuntimeService
     // its reply before the next choice. Never hold up other starts on attachment or admission.
     readonly SemaphoreSlim choosing = new(1, 1);
 
-    async Task<T> AssignAsync<T>(string id, Func<CancellationToken, Task<T>> choose, Func<T, Cast?> destination, CancellationToken ct, bool resume = false)
+    Task<T> AssignAsync<T>(string id, Func<CancellationToken, Task<T>> choose, Func<T, Cast?> destination, CancellationToken ct, bool resume = false) =>
+        SerializedAsync(choosing, async until =>
+        {
+            var choice = await choose(until).ConfigureAwait(false);
+            until.ThrowIfCancellationRequested();
+            if (destination(choice) is { } cast) lock (gate) table = table.Reserve(id, cast, resume);
+            return choice;
+        }, ct);
+
+    async Task<T> SerializedAsync<T>(SemaphoreSlim mutex, Func<CancellationToken, Task<T>> act, CancellationToken ct)
     {
         using var expiry = new CancellationTokenSource(leases.Runtime, clock);
         using var until = CancellationTokenSource.CreateLinkedTokenSource(ct, expiry.Token);
         try
         {
-            await choosing.WaitAsync(until.Token).ConfigureAwait(false);
-            try
-            {
-                var choice = await choose(until.Token).ConfigureAwait(false);
-                until.Token.ThrowIfCancellationRequested();
-                if (destination(choice) is { } cast) lock (gate) table = table.Reserve(id, cast, resume);
-                return choice;
-            }
-            finally { choosing.Release(); }
+            await mutex.WaitAsync(until.Token).ConfigureAwait(false);
+            try { return await act(until.Token).ConfigureAwait(false); }
+            finally { mutex.Release(); }
         }
         catch (OperationCanceledException) when (expiry.IsCancellationRequested && !ct.IsCancellationRequested)
         {

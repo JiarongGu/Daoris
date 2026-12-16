@@ -100,7 +100,8 @@ wait it says “it is not waiting at a limit”.
 sessions, including a provider's unnamed home. `account.limited` takes the run's provider,
 whether it is a summary, and the reported account or the run's account. Only a committed
 `limited` end spends the account, once even after several reports. Only an uninterrupted
-yield with evidence that the turn ran clears it. `turn.usage` and `account.usage` remain on
+yield with evidence that the turn ran clears the observed provider and account. When the
+driver omits the account, the run's cast supplies it. `turn.usage` and `account.usage` remain on
 the bus. Quota warnings alone exclude nothing.
 
 Only automatic `account` and `agent` choices skip accounts still spent at the time under
@@ -137,15 +138,19 @@ timing constants. The limited end records its time so replay computes the same d
   or the next probe. The wake runs a real turn.
 
 Each wait keeps its own durable `work.reset` timer. It must name the session, run, turn
-and recorded due time and carry `continue`. The first matching timer reserves one work
-turn for the provider and account, including an unnamed home or the destination of an
-`onReset` move. Other timers on that account are acknowledged without starting turns.
+and recorded due time and carry `continue`. `LimitState.ProbeScope` captures the provider
+and account when the wait is recorded, including an unnamed home or the destination of an
+`onReset` move. Reset decisions for that scope run one at a time through commit. The
+first committed reset entry claims the probe. Other timers on that account are acknowledged
+without starting turns. A failed write leaves the next timer free to try.
 
-The [session table](../../src/Daoris.Runtime/SessionTable.cs) folds the reset entry and
-the work turn's committed answer. A confirmed uninterrupted yield wakes every remaining
-waiter on that account, including those with a later timer. Another limit gives them
-the same new delay. Each keeps its own destination. A stop or failure without an answer
-lets another due waiter try. A summary cannot answer a work probe.
+The [session table](../../src/Daoris.Runtime/SessionTable.cs) folds each probe and answer
+and decides whom to wake. The work turn must run on the waiting provider and account.
+A confirmed uninterrupted yield on that scope wakes the idle waiters, including those
+with a later timer. Another limit on that scope gives them the same new delay. Each keeps
+its own destination. A waiter with an open door takes the committed answer as soon as
+it becomes idle. A stop, failure or turn on a different scope lets another due waiter try.
+A summary cannot answer a work probe.
 
 Each inbox checks that the same wait still stands. The shared reset entry or replacement
 wait links to the answering turn end in `Re`. Replay can therefore distinguish a shared
