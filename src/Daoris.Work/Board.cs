@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
+using Daoris.Records;
 using Protocol = Daoris.Runtime.Protocol.RuntimeProtocol;
 using static Daoris.Work.WorkService;
 
@@ -20,7 +21,7 @@ internal sealed record Call(long Id, string Kind, string? Session = null, string
 }
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
-    string? Workspace = null, string? Parent = null, string? After = null)
+    string? Workspace = null, string? Parent = null, string? After = null, RecordQuery? Retrospective = null)
 {
     public string Id { get; internal init; } = "";
     public string Status { get; internal init; } = "ready";
@@ -133,7 +134,7 @@ public sealed class Board
             Staffing => task with
             {
                 Status = "staffing", Stopping = false, Claim = change.Re!.Value, Fresh = task.Copy is null,
-                Automatic = change.Text == "fix",
+                Automatic = change.Text is "fix" or "retrospective",
                 Owed = [task.Copy is null ? new(seq, CopiesService.Take) : StartCall()],
             },
             Copied => task with { Copy = Read<CopyLease>(), Owed = [StartCall()] },
@@ -168,8 +169,11 @@ public sealed class Board
 
     public BoardItem Fold(Message change, long version)
     {
-        var task = items[change.Subject] = After(change, version) with { Version = version };
-        if (task.Parent is not { } id) return task;
+        var next = After(change, version);
+        if (ReferenceEquals(next, Find(change.Subject))) return next;
+        var task = items[change.Subject] = next with { Version = version };
+        // A record question can select just the child.
+        if (task.Parent is not { } id || !items.ContainsKey(id)) return task;
         if (change.Kind == Opened)
             items[id] = items[id] with { Children = items[id].Children.Add(task.Id) };
         while (items[id].Parent is { } parent) id = parent;

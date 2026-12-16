@@ -5,6 +5,7 @@ using Daoris.Delivery;
 using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
+using Daoris.Records;
 using Daoris.Runtime;
 using Daoris.Views;
 using Daoris.Work;
@@ -72,6 +73,8 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
                 .ConfigureAwait(false);
             readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
+            var records = await TaskHistory.OpenAsync(members[RecordService.Member.Name], store, leases.Runtime, clock, until).ConfigureAwait(false);
+            readers.Add(RecordService.Member.Name, records.RunAsync());
             var views = new ViewService(store.Broadcasts);
             var admission = await AdmissionService.OpenAsync(members[AdmissionService.Member.Name], home.Path.Text, leases.Runtime, clock, until, views.Room)
                 .ConfigureAwait(false);
@@ -129,6 +132,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 // Hal reports exits through runtime shutdown and drains the programs here.
                 // Runtime and started work stay attached until kernel disposal, before store disposal.
                 await members[WorkService.Member.Name].DisposeAsync().ConfigureAwait(false);
+                await members[RecordService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[DeliveryService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[ConfigurationService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[CopiesService.Member.Name].DisposeAsync().ConfigureAwait(false);

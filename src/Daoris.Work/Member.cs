@@ -19,5 +19,6 @@ public sealed partial class WorkService
     public static Service Member { get; } = new("work",
         [Opened, Staffing, Copied, Claimed, Noted, Changed, Released, Returning, Returned, Waiting, Woken, Offered, Cleared, Retrying,
             Checking, DeliveryService.Cancelled, DeliveryService.ReadBack, ReadRetry],
-        [.. new[] { "open", "board", "claim", "status", "note", "split", "wait", "stop", "redirect" }.Select(RuntimeProtocol.Act)], [Due]);
+        [.. new[] { "open", "board", "claim", "status", "note", "split", "wait", "stop", "redirect", "retrospective" }
+            .Select(RuntimeProtocol.Act)], [Due]);
 }

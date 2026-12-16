@@ -1,7 +1,10 @@
+using System.Collections.Immutable;
 using Daoris.Configuration;
+using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
+using Daoris.Work;
 
 namespace Daoris.Views;
 
@@ -11,8 +14,37 @@ public sealed record BoardReview(Words Verdict, string Session, string Provider,
     string Family, bool Fallback, string Findings);
 public sealed record BoardCheck(string Name, Words State, string? Detail, string? Role, string? Scope, BoardReview? Review);
 public sealed record BoardLanding(Words State, string Line, string Commit, string Head, string Tree, IReadOnlyList<string> Paths, string? Reason);
+public sealed record BoardEvent(long Seq, DateTimeOffset At, Words State, Words? Author, Words? Session, BoardNote? Note,
+    string? Commit, IReadOnlyList<BoardCheck>? Checks, BoardLanding? Landing, Words? Outcome, Words? Wait);
 public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
-    string? Commit, IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings);
+    string? Commit, IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings, Words? Retrospective)
+{
+    internal ImmutableList<BoardEvent> Events { get; init; } = [];
+    public IReadOnlyList<BoardEvent>? History => Events;
+
+    static BoardNote Note(Note n) => new(Words.Author(Entry.Message, n.Author), n.Text,
+        n.Action is null ? null : new($"views.task.{n.Action}"));
+    static BoardLanding Landing(LandingProof l) => new(new($"views.land.{l.State}"), l.Line, l.Commit, l.Head, l.Tree, l.Paths, l.Reason);
+    static BoardCheck Check(Requirement r) => new(r.Check.Name, new($"views.check.{r.State}"),
+        r.Reason is null || r.Output is null ? r.Output ?? r.Reason : $"{r.Reason}\n{r.Output}", r.Check.Role, r.Check.Scope,
+        r.Review is { } review ? new(new($"views.review.{review.Verdict}"), review.Session,
+            review.Provider, review.Model, review.Effort, review.Family, review.Fallback, review.Findings) : null);
+
+    internal static BoardTask Of(BoardItem task, Words? after, Words? wait, BoardTask? prior, TaskHistory? entry)
+    {
+        var history = prior?.Events ?? [];
+        if (entry is { } e)
+            history = history.Insert(0, new(e.Seq, e.At, new($"views.task.{e.State}"),
+                e.Author is null || e.Note is not null ? null : Words.Author(Entry.Message, e.Author),
+                e.Session is null ? null : Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + e.Session),
+                e.Note is null ? null : Note(e.Note), e.Commit, e.Checks is { Length: > 0 } ? [.. e.Checks.Select(Check)] : null,
+                e.Landing is null ? null : Landing(e.Landing), e.Delivery is null ? null : new($"views.record.{e.Delivery}"), wait));
+        return new(task.Repository, task.Role, task.Brief, [.. task.Notes.Select(Note)], after, task.Commit,
+            task.Requirements.IsEmpty ? null : [.. task.Requirements.Select(Check)],
+            task.Landings.IsEmpty ? null : [.. task.Landings.Select(Landing)],
+            task.Retrospective is null ? null : new("views.record.retrospective")) { Events = history };
+    }
+}
 public sealed record PendingInput(int Number, string Text, Words Author, Words State)
 {
     internal static IEnumerable<(int Number, Words State)> States(Session session)

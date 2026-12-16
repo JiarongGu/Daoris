@@ -9,6 +9,7 @@
     "hal-protocol",
     "hal-service",
     "admission",
+    "records",
     "runtime-protocol",
     "configuration",
     "runtime",
@@ -119,6 +120,24 @@
         "production": 448,
         "tests": 569,
         "ratio": 1.28
+      }
+    },
+    {
+      "id": "records",
+      "references": [
+        "kernel",
+        "hal-protocol",
+        "runtime-protocol",
+        "configuration"
+      ],
+      "paths": [
+        "src/Daoris.Records/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 0,
+        "tests": 0,
+        "ratio": 0
       }
     },
     {
@@ -334,6 +353,7 @@
       "id": "work",
       "references": [
         "kernel",
+        "records",
         "hal-protocol",
         "hal-service",
         "configuration",
@@ -375,6 +395,7 @@
       "id": "host",
       "references": [
         "kernel",
+        "records",
         "copies",
         "delivery",
         "work",
@@ -427,6 +448,7 @@
       "id": "views",
       "references": [
         "kernel",
+        "delivery",
         "work",
         "configuration",
         "runtime",

@@ -69,11 +69,27 @@ public sealed class SnapshotTests
             """ });
         var updated = views.Paint()!.Upsert.Single(r => r.Kind == "task").Task!;
         Assert.Null(updated.Requirements);
-        var history = JsonSerializer.SerializeToElement(updated, Messages.Json).GetProperty("history");
-        var earlier = Assert.Single(history.EnumerateArray(), row => row.TryGetProperty("checks", out var checks)
-            && checks[0].TryGetProperty("detail", out _));
-        Assert.Equal("abc", earlier.GetProperty("commit").GetString());
-        Assert.Equal(check.Detail, earlier.GetProperty("checks")[0].GetProperty("detail").GetString());
+        var earlier = Assert.Single(updated.History!, row => row.Checks is [{ Detail: not null }]);
+        Assert.Equal("abc", earlier.Commit);
+        Assert.Equal(check, Assert.Single(earlier.Checks!));
+    }
+
+    [Fact]
+    public void Stopping_an_unfinished_proof_leaves_its_final_evidence_in_history()
+    {
+        var (views, fold) = Watch();
+        fold(new("task.opened@1", "a") { Body = """
+            {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
+            """ });
+        fold(new("task.staffing@1", "a") { Re = 7 });
+        fold(new("task.checking@1", "a") { Body = "42" });
+        fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
+            {"commit":"abc","tree":"tree","head":"tip","checks":[{"name":"unit","run":"verify","minutes":1}],"tries":3}
+            """ });
+        fold(new("task.noted@1", "a") { Body = """{"author":"person","action":"stop","text":""}""" });
+        fold(new("delivery.finished@1", "a") { Re = 7, Body = "stopped" });
+        var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
+        Assert.Equal(["views.check.notRun", "views.check.pending"], task.History!.SelectMany(e => e.Checks ?? []).Select(c => c.State.Key));
     }
 
     [Fact]

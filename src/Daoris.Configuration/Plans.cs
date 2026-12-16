@@ -67,7 +67,7 @@ static class Plans
         var given = ForRun(reuse, profile, revision);
         if (reuse is not null && helper)
         {
-            var child = given.ConsumerAttrs("helper", key.Session);
+            var child = given.ConsumerAttrs("helper", key.Session, at.Place);
             return new([new Step.Switch(child), new Step.Keep(new(at.Role, at.Place, child, false, given, profile.Selected))]);
         }
         var attrs = Agent(given, key.Session, at.Role, at.Place);
@@ -117,7 +117,7 @@ static class Plans
     public static Plan? Late(IReadOnlyDictionary<Key, Session> live, Key key) => live[key].Accepted ? null : End(live, key, "its prepare's reply was refused late");
 
     static Attrs Agent(Given given, string id, string role, Place place) =>
-        given.ConsumerAttrs("agent", id).With("role", role).With("place", Value.List(place.Names)).With("profile", given.ProfileHash);
+        given.ConsumerAttrs("agent", id, place).With("role", role).With("profile", given.ProfileHash);
 
     static bool NeverAsk(Given? given) => given?.Harness == Harness.Restricted;
 

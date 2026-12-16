@@ -240,6 +240,8 @@ public sealed class HelperTests
         Assert.Equal(("/night", "build"), (start.Env["OTHER_HOME"], start.Env["MODE"]));
         Assert.False(start.Env.ContainsKey("WORK_HOME"));
         var consumer = Assert.Single(rig.Store.Load().Consumers, c => c.Attrs["session"] == Value.Of(helper));
+        var owner = rig.Store.Load().Consumers.Single(c => c.Id == consumer.Parent);
+        Assert.Equal(owner.Attrs["place"], consumer.Attrs["place"]);
         Assert.Equal((Value.Of("second"), Value.Of("night")), (consumer.Attrs["provider"], consumer.Attrs["account"]));
         Assert.Equal("night", Rig.Body(rig.Record().Single(Rig.Written(RunOpened, helper)))["cast"]!["account"]!.GetValue<string>());
     }
@@ -308,6 +310,7 @@ public sealed class HelperTests
             var owner = consumers.Single(c => c.Attrs["session"] == Value.Of(id));
             var moved = consumers.Single(c => c.Attrs["session"] == Value.Of(helper));
             Assert.Equal(owner.Id, moved.Parent);
+            Assert.Equal(owner.Attrs["place"], moved.Attrs["place"]);
             Assert.Equal(Value.Of("day"), owner.Attrs["account"]);
             Assert.Equal(Value.Of("spare"), moved.Attrs["account"]);
             Assert.Equal("/spare", parent.Starts.Last().Env["WORK_HOME"]);

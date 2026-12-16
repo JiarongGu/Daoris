@@ -28,8 +28,10 @@ public sealed class StartTests
     [Fact]
     public async Task The_window_can_publish_without_settings_and_the_wiring_reserves_admission()
     {
-        Assert.Equal(["hal", "config", "runtime", "window", "admission", "copies", "work", "delivery"],
+        Assert.Equal(["hal", "config", "runtime", "window", "admission", "copies", "work", "delivery", "records"],
             Host.Wiring.Core.Charter.Members.Select(m => (m["service"] as Value.Text)?.V));
+        Assert.Equal("act.record@1", Host.Wiring.Core.Conflict("act.record@1"));
+        Assert.Equal("act.retrospective@1", Host.Wiring.Core.Conflict("act.retrospective@1"));
         Assert.Equal("act.claim@1", Host.Wiring.Core.Conflict("act.claim@1"));
         Assert.Equal("delivery.prove@1", Host.Wiring.Core.Conflict("delivery.prove@1"));
         Assert.Equal("admission.ask@1", Host.Wiring.Core.Conflict("admission.*"));

@@ -20,7 +20,7 @@ alone. Its requests stay callable under the caller's permissions.
 the service and in [Home](46-thin-window.md#one-stream-of-rows). A change anywhere in
 a tree brings its root to the front, in bus order even at one clock reading. Each parent
 precedes its children, which stay in split order. Expand a task for its brief, candidate,
-requirements and attributed notes, newest first. Expand a check for its output or a
+requirements, attributed notes and [history](#reading-the-record), newest first. Expand a check for its output or a
 reading for its verdict, findings, reader session and model.
 
 Use the declarations in [Doors.json](../../src/Daoris.Work/Doors.json) in the
@@ -34,6 +34,7 @@ a fresh key per operation and the JSON object as the body. Retry with the same k
 | Door | Arguments | Result |
 |---|---|---|
 | `act.open@1` | Logical `repository`, main checkout `folder` in Hal form, local source `branch`, `title`, `brief`, `role` and optional `workspace` | A ready task. Its id is the opening request's sequence as text. Equal titles are independent. |
+| `act.retrospective@1` | `repository`, `title`, `role` and either a settled `task` or an interval and checkout [as below](#running-a-retrospective) | A new documents task already in `staffing`. Its `retrospective` field is the source query. |
 | `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. Completion requires every child to have settled. The person can also abandon a ready or waiting task without a holder. |
@@ -317,7 +318,7 @@ without importing its pull request flow or fixed slots. Copies already owns Git.
 admission and Work own processes, capacity and sessions. The old Git library, setup
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
-Record version 13 changes the subscriptions, submission, candidate, review and copy records.
+Record version 14 changes Work's subscriptions, task openings and helper attributes.
 Purge an incompatible store. Opening a purged home with an older build is unsupported.
 
 ### Role requirements (slice 9, built)
@@ -455,11 +456,61 @@ Distinguish it from an untouched checkout using the prepared head or the origina
 in the same checkout, or stays blocked there at the attempt limit. These guarantees
 cover landings Daoris manages. An agent in a full harness can run git itself.
 
-## Records, plugins and Map
+## Reading the record
 
-Notes and findings are facts for the [record reader](36-microkernel.md#the-layers-and-what-each-does).
-A retrospective is a role session proposing a documents change through this same flow.
-There is no knowledge store. Daoris and the memory product never call each other (D9).
+Give a role the `record` declaration from [Records' doors](../../src/Daoris.Records/Doors.json)
+and select its permission cell in settings. Broadcast `act.record@1` the same way as a Work
+request. The kernel judges the caller. A session, including a helper, may query only the
+repository in its stamped `place`. The window may name any repository. The service validates
+the same schema offered to the agent. A bad query or a different repository gets a refusal.
+
+| Field | Selection |
+|---|---|
+| `repository` | Required logical repository name. |
+| `task` | Optional exact task id. Omit for the whole repository. |
+| `from`, `until` | Optional ISO 8601 instants with an offset. Include `from` and exclude `until`. If both are present, the end must be later. |
+| `kind` | Omit for the whole history. `notes` includes steering and Delivery notes. `findings` includes review findings, failed or unrun checks and Delivery's reports. `requirements` selects the declared checks and their updates, `verdicts` the checks with a review, `landings` the landing attempts and proofs. |
+
+The reply text is a JSON array in admission order through the position before the request.
+For example, `{"repository":"garden","task":"17","kind":"verdicts"}` gives the reader,
+actual provider, model, effort, family, verdict and findings under `checks[].review`.
+Each entry gives its `seq`, `at`, task id, title, fact kind and resulting state. Follow the claim,
+session and candidate across attempts. Notes keep their authors and exact text.
+
+The [layer 2 reader](../../src/Daoris.Records/RecordService.cs) selects admitted broadcasts
+from the kernel record. [Work](../../src/Daoris.Work/TaskHistory.cs) supplies the public
+changes from the same board fold Home uses. Fold openings and claims before filtering by
+time so an interval can begin in the middle of a check. Ignore stale results, internal calls
+and leases. A current board alone loses earlier checks on the next candidate. Home keeps
+those changes in *Task history* on the task, newest first.
+
+## Running a retrospective
+
+Give the caller Work's `retrospective` door. Choose a role with `record`, `status` and
+`hand_back` and the tools to commit a documents change in its checkout. For example,
+`{"repository":"garden","task":"17","role":"editor","title":"Document the calendar fix"}`
+uses the root task's main checkout, workspace and source line. The named task must be
+settled, including the return of any copy. A child may have started from a branch that has
+since been retired. For a period, replace `task` with both `from` and `until`, the main
+`folder` and source `branch`, and optionally `workspace`.
+
+[Work](../../src/Daoris.Work/Retrospective.cs) commits the new task, the obligation to staff it
+and the answer together. Retrying the request key gives the same task. Stop and recovery
+follow the usual staffing rules. The brief carries the exact query. The role calls `record`
+itself under its own permissions. Only a successful result for that query on the holding
+session authorizes reporting `done`. Work observes the runtime's act and outcome in order,
+including on replay. A new holder reads again. The session and its helpers can use Work only
+to report on their own task.
+
+The proposal is a commit in the new task's copy. The brief limits it to the repository's
+documents, rules or backlog. Report `abandoned` if there is no change. A successful hand-back
+after `done` submits the proposal to Delivery for the destination's checks, role readings and
+Land. The retrospective has no separate write path to the line. As for any builder, the
+repository's checks and reviewers judge the patch. Notes and findings stay facts in the record.
+There is no knowledge store or embedding. Daoris and the memory product never call each other
+([D9](../decisions/D9.md)).
+
+## Plugins and Map
 
 Plugins serve tools with descriptions and argument schemas under the caller's permissions.
 The doors a repository or plugin declares may add actions and narrow permissions.
@@ -479,6 +530,6 @@ repositories and the code that briefs need.
 8. Delivery's `run` requirements (built). Admitted programs in proof copies, evidence on the board and fixes in the task copy.
 9. Role requirements (built). Work staffs read-only proof sessions. Home shows attributed verdicts and findings.
 10. Land (built). Exclusive landings, generated globs, records by row id and proof by content.
-11. The record reader and the retrospective.
+11. The record reader and the retrospective (built). Filtered task history, a role's documents proposal through Delivery and history on Home.
 12. Plugins with outside rules.
 13. Map.

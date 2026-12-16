@@ -14,6 +14,7 @@ public sealed partial class WorkService
         internal int Writers = 1;
         internal long? Deferred;
         internal bool Successful;
+        internal Retrospective? Review;
         internal long? End;
     }
 
@@ -33,6 +34,7 @@ public sealed partial class WorkService
         {
             var family = Root(task.Holder!);
             family.Task = task.Id;
+            if (task.Retrospective is { } source) family.Review ??= new(source);
             writers[task.Id] = family;
         }
     }
@@ -46,7 +48,13 @@ public sealed partial class WorkService
                 families.Add(request.Session, tree);
                 tree.Writers++;
             }
-            else if (request.Lease is not null) Root(request.Session);
+            else if (request.Lease is { } lease)
+            {
+                var root = Root(request.Session);
+                // A fast turn can be on record ahead of task.claimed.
+                if (board.All.FirstOrDefault(t => t.Status == "staffing" && t.Copy?.Id == lease)?.Retrospective is { } source)
+                    root.Review = new(source);
+            }
             return null;
         }
         if (!families.TryGetValue(fact.Session, out var family)) return null;
@@ -65,12 +73,12 @@ public sealed partial class WorkService
 
     // The first live request past replay has passed all the queued door calls.
     // Earlier calls may still name a writer or helper whose close we have folded.
-    Family? Own(string session, long pos)
+    Family? FamilyAt(string session, long pos)
     {
         if (pos > replayThrough) history.Clear();
         var family = families.GetValueOrDefault(session);
         if (history.TryGetValue(session, out var past) && pos < past.End) family = past.Family;
-        return family?.End <= pos ? null : family;
+        return family;
     }
 
     async Task SettleAsync(string id)

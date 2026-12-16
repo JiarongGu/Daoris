@@ -93,7 +93,8 @@ through the groups it joins; it may be in several. Members compete for a taking 
 rebalancing. A taking group with no members keeps its cursor, so work for a role waits for the role's next session.
 
 Each open makes a parentless consumer for each charter member and gives the opener their ids in order.
-[Daoris's charter](39-configuration.md#rules-and-the-charter) lists Hal, configuration, the runtime and the window.
+[Daoris's charter](39-configuration.md#rules-and-the-charter) lists Hal, configuration, the runtime,
+the window, admission, Copies, Work, Delivery and Records.
 Only the [window's entry](46-thin-window.md#presses) carries root.
 
 ## Where the gate sits

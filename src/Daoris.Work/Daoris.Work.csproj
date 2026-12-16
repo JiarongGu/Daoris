@@ -4,6 +4,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Doors.json" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
+    <ProjectReference Include="..\Daoris.Records\Daoris.Records.csproj" />
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
     <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />

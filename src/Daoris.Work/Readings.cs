@@ -103,8 +103,9 @@ public sealed partial class WorkService
         }
     }
 
-    bool ReadingFact(Stored row, bool replay)
+    bool ReadingFact(Read read, bool replay)
     {
+        var row = read.Message;
         var m = row.Message;
         switch (m.Kind)
         {
@@ -145,6 +146,8 @@ public sealed partial class WorkService
                 return true;
             default:
                 if (!ReaderFacts.Contains(m.Kind)) return false;
+                if (m.Kind is ActIntent or ActOutcome && families.TryGetValue(m.Subject, out var family) && family.Root == m.Subject)
+                    family.Review?.Observe(m, read.Pos);
                 if (!sessions.TryGetValue(m.Subject, out var reading)) return m.Kind is not (Closed or Became);
                 reading.Observe(SessionFact.Read(m));
                 return true;

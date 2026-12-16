@@ -550,6 +550,28 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_retrospectives_helper_stays_read_only_on_the_source_after_the_holder_closes()
+    {
+        var task = await Open();
+        await Ask("status", new { task, status = "abandoned" });
+        var opened = await Ask("retrospective", new { repository = "lib", task, title = "Review", role = "editor" });
+        var brief = opened.GetProperty("brief").GetString()!;
+        await HandOff(await Take(copies, CopiesService.Take), "review");
+        var start = await StartIn("review", brief, "editor");
+        const string folder = "/agent-home/copies/review";
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("writer", "editor", new(), folder, brief, null)
+            { Lease = "review" }.ToMessage());
+        await Answer(runtime, start, new(Started, "writer") { Attrs = Attrs.None.With("session", "writer") });
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("child", "editor", new(), folder, "help", null,
+            new("writer", new(1, 1, "helper"))).ToMessage());
+        await using var helper = await Agent("child");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("writer").ToMessage());
+        await Unheld(Id(opened), "ready");
+        await Ask("note", new { task, text = "changed" }, from: helper, refused: true);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("child").ToMessage());
+    }
+
+    [Fact]
     public async Task A_span_starts_once_retries_without_a_waiting_caller_and_stop_cancels_the_start()
     {
         var span = new { repository = "lib", title = "Week", role = "editor", folder = "/work", branch = "line",
@@ -563,6 +585,7 @@ public sealed class BoardTests : IAsyncLifetime
         await HandOff(await Take(copies, CopiesService.Take), "week");
         var start = await StartIn("week", opened.GetProperty("brief").GetString()!, "editor");
         var source = opened.GetProperty("retrospective");
+        RunDoor.Of("record", Records.RecordService.Door).ReadInput(source);
         Assert.Equal(span.from, source.GetProperty("from").GetDateTimeOffset());
         Assert.Equal(span.until, source.GetProperty("until").GetDateTimeOffset());
         await Ask("stop", new { task });

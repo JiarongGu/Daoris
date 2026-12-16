@@ -210,6 +210,15 @@ public sealed class ReadingTests : IAsyncLifetime
         await rig.Until(m => m.Message.Kind == "task.status@1" && m.Message.Body == "readyToLand").WaitAsync(until);
         Assert.Equal(2, first.Starts.Count);
         Assert.Equal("readyToLand", (await Ask("status", new { task })).GetProperty("delivery").GetString());
+        recordsLoop = (await TaskHistory.OpenAsync(rig.Records, rig.Store, Lease, rig.Clock, until)).RunAsync();
+        var checks = await Ask("record", new { repository = "lib", task, kind = "requirements" });
+        Assert.Equal(["abc", "def"], checks.EnumerateArray().Select(r => r.GetProperty("commit").GetString()).Distinct());
+        var findings = await Ask("record", new { repository = "lib", task, kind = "findings" });
+        var earlier = Assert.Single(findings.EnumerateArray(), r => r.GetProperty("commit").GetString() == "abc"
+            && r.TryGetProperty("checks", out _));
+        var review = earlier.GetProperty("checks")[0].GetProperty("review");
+        Assert.Equal("fix", review.GetProperty("verdict").GetString());
+        Assert.Equal(first.Starts.First().Session, review.GetProperty("session").GetString());
     }
 
     [Fact]

@@ -54,6 +54,8 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - `RuntimeService` handles session requests on the bus. `Session.Fold` builds a session from its `SessionFact` records.
   `Session.Id` is its string id and `Session.State` holds its `SessionState`.
 - Work's `Board` folds each task into a `BoardItem` with its title, brief, role, status, holding session, notes and requirements.
+- `RecordService` reads the kernel record for a `RecordQuery`. Work supplies each change as `TaskHistory`.
+  A retrospective is a `BoardItem` carrying its source query.
 - Delivery's `Candidate` records the task commit and tree alongside the destination head, program checks and role readings.
   A `Review` records the verdict, findings, reader session, actual model and family for one scope and patch.
 - In Views, `SessionOf` finds the session id a row is about.

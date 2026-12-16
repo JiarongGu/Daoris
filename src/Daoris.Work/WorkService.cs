@@ -33,7 +33,7 @@ public sealed partial class WorkService
         while (await handle.ReadThroughAsync(watch, service.replayThrough).WaitAsync(until) is { } read)
         {
             var message = read.Message.Message;
-            if (service.ReadingFact(read.Message, replay: true)) continue;
+            if (service.ReadingFact(read, replay: true)) continue;
             if (message.Kind is CopiesService.Take or Start) service.Remember(read.Message);
             else if (Board.Watched.Contains(message.Kind))
             {
@@ -74,7 +74,7 @@ public sealed partial class WorkService
                 var message = read.Message.Message;
                 if (read.Receipt == 0)
                 {
-                    if (ReadingFact(read.Message, replay: false)) continue;
+                    if (ReadingFact(read, replay: false)) continue;
                     if (message.Kind is Requested or Closed or Became && Observe(SessionFact.Read(message), read.Pos) is { } id)
                         await SettleAsync(id);
                     else if (message.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Landing or DeliveryService.Finished)
@@ -142,6 +142,18 @@ public sealed partial class WorkService
         var author = RuntimeService.From(read.Sender!);
         var seq = read.Message.Seq;
         var id = seq.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var session = author.StartsWith(SessionPrefix, StringComparison.Ordinal) ? author[SessionPrefix.Length..] : null;
+        var family = session is null ? null : FamilyAt(session, read.Pos);
+        var own = family?.End <= read.Pos ? null : family;
+        // The holder's close ends its claim. Helpers still belong to the retrospective.
+        if (family?.Review is not null && (own is null || name != "status" ||
+            input.TryGetProperty("task", out _) && Field("task") != own.Task))
+            throw new Refusal("A retrospective may report only on its own task.");
+        if (name == "retrospective")
+        {
+            await RetrospectiveAsync(read, id, input);
+            return;
+        }
         if (name == "board")
         {
             var repository = Field("repository");
@@ -152,8 +164,6 @@ public sealed partial class WorkService
         if (name == "open") change = new(Opened, id) { Body = message.Body };
         else
         {
-            var session = author.StartsWith(SessionPrefix, StringComparison.Ordinal) ? author[SessionPrefix.Length..] : null;
-            var own = session is null ? null : Own(session, read.Pos);
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
             switch (name)
@@ -187,6 +197,9 @@ public sealed partial class WorkService
                     if (!task.WaitingFor.IsEmpty && Field("status") != "abandoned") throw new Refusal("The task is still waiting.");
                     if (task.Holder is null || session is not null && own?.Root != task.Holder)
                         throw new Refusal("Report progress on a live claim of your own.");
+                    if (Field("status") == "done" && task.Retrospective is not null &&
+                        !(writers[task.Id].Review?.ReadAt < read.Pos))
+                        throw new Refusal("Read the retrospective's source through record before submitting.");
                     change = new(Changed, id) { Body = Field("status") };
                     break;
                 case "claim" when task.Status is "ready" or "readyToLand" or "person" && !writers.ContainsKey(id):

@@ -12,7 +12,7 @@ Daoris is an operating system for coding agents, built from the inside out. This
   - the Hal service: the one holder of the platform, which every other layer asks (`38-hal-service.md`);
   - configuration: who each consumer is, and the charter the surface opens the kernel with;
   - outside rules: a repository's or a plugin's, within their scope;
-  - record readers: search, history, resume, retention;
+  - record readers, starting with [task history](49-layer-5.md#reading-the-record) in layer 5 slice 11. Search, resume and retention follow their callers.
   - [admission](50-admission.md): which sessions and programs can run from measured load.
 - **3, the agent runtime:** one model of how an agent runs, and the driver interface.
 - **4, drivers:** one per provider. A driver catches each act and carries it through the kernel.
@@ -184,5 +184,5 @@ loop through handles. Each open on the bench reads back the record of what chang
 `HoleTests`, `CoreTests`, `GroupTests` and `GateTests` cover the two reviews' findings.
 
 ## Moved out (kept in the reference area for the services that will need them)
-Search and queries over the record, the command pattern grammar (`Argv`), path globs, the wait helper, roles and casts,
+Search, the command pattern grammar (`Argv`), path globs, the wait helper, roles and casts,
 and fixed retry times.

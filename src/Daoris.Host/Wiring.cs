@@ -4,6 +4,7 @@ using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
+using Daoris.Records;
 using Daoris.Runtime;
 using Daoris.Work;
 
@@ -16,6 +17,6 @@ public static class Wiring
 
     public static Services Compose(params Service[] additional) => new([
         HalService.Member, ConfigurationService.Member, RuntimeService.Member, WindowAsks.Member, AdmissionService.Member,
-        CopiesService.Member, WorkService.Member, DeliveryService.Member, .. additional,
+        CopiesService.Member, WorkService.Member, DeliveryService.Member, RecordService.Member, .. additional,
     ]);
 }

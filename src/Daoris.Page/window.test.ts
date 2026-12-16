@@ -731,7 +731,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const home = await render(store, lang);
     assert.match(home, zh ? /复盘.*任务记录.*正在检查.*previous-tip.*会话 85.*oak-4.*Keep &lt;dates&gt; 原样/s
       : /Retrospective.*Task history.*Checking.*previous-tip.*Session 85.*oak-4.*Keep &lt;dates&gt; 原样/s);
-    assert.ok(home.includes(at));
+    assert.ok(renderToStaticMarkup(createElement(Window, { store })).includes(`dateTime="${at}"`));
   });
 
   test(lang + " Home nests waiting children in served order and credits steering in their own words", async () => {

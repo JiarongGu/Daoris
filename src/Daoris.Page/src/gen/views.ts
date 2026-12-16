@@ -264,10 +264,12 @@ export interface BoardTask {
   after?: Words;
   brief: string;
   commit?: string;
+  history?: BoardEvent[];
   landings?: BoardLanding[];
   notes: BoardNote[];
   repository: string;
   requirements?: BoardCheck[];
+  retrospective?: Words;
   role: string;
 }
 
@@ -459,6 +461,20 @@ export interface TurnStarted {
 export interface Usage {
   input: number;
   output: number;
+}
+
+export interface BoardEvent {
+  at: string;
+  author?: Words;
+  checks?: BoardCheck[];
+  commit?: string;
+  landing?: BoardLanding;
+  note?: BoardNote;
+  outcome?: Words;
+  seq: number;
+  session?: Words;
+  state: Words;
+  wait?: Words;
 }
 
 export interface BoardLanding {

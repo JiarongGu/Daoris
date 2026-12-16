@@ -122,7 +122,8 @@ public sealed class ViewService
 
     void ApplyTask(Stored fact)
     {
-        var task = board.Fold(fact.Message, fact.Seq);
+        var entry = TaskHistory.Apply(board, fact);
+        var task = board[fact.Message.Subject];
         var id = $"task/{task.Id}";
         var prior = tasks.GetValueOrDefault(id);
         if (prior is null && task.Parent is { } parent)
@@ -135,25 +136,18 @@ public sealed class ViewService
             };
         }
         string Name(string key) => $"{board[key].Title} (#{key})";
+        var wait = task.WaitingFor.IsEmpty ? null : new Words("views.task.wait", new Dictionary<string, string>
+            { ["tasks"] = string.Join(" · ", task.WaitingFor.Select(Name)) });
         tasks[id] = new(id, "task", position, new("views.board"), prior?.Since ?? at, at, new(fact.Seq, fact.Message.Re))
         {
             Children = prior?.Children ?? [],
             Text = Name(task.Id),
             State = new($"views.task.{task.Status}"),
             Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
-            Wait = task.WaitingFor.IsEmpty ? null : new("views.task.wait", new Dictionary<string, string>
-                { ["tasks"] = string.Join(" · ", task.WaitingFor.Select(Name)) }),
-            Task = new(task.Repository, task.Role, task.Brief,
-                [.. task.Notes.Select(n => new BoardNote(Words.Author(Entry.Message, n.Author), n.Text,
-                    n.Action is null ? null : new($"views.task.{n.Action}")))],
+            Wait = wait,
+            Task = BoardTask.Of(task,
                 task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null,
-                task.Commit, task.Requirements.IsEmpty ? null : [.. task.Requirements.Select(r =>
-                    new BoardCheck(r.Check.Name, new($"views.check.{r.State}"), r.Reason is null || r.Output is null
-                        ? r.Output ?? r.Reason : $"{r.Reason}\n{r.Output}", r.Check.Role, r.Check.Scope,
-                        r.Review is { } review ? new(new($"views.review.{review.Verdict}"), review.Session,
-                            review.Provider, review.Model, review.Effort, review.Family, review.Fallback, review.Findings) : null))],
-                task.Landings.IsEmpty ? null : [.. task.Landings.Select(l =>
-                    new BoardLanding(new($"views.land.{l.State}"), l.Line, l.Commit, l.Head, l.Tree, l.Paths, l.Reason))]),
+                wait, prior?.Task, entry),
         };
     }
 

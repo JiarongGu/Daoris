@@ -222,7 +222,7 @@ public sealed partial class RuntimeService
         }
         var given = await AssignAsync(id, Choose, g => g.Refusal is null ? g.Cast : null, opening, resume).ConfigureAwait(false);
         if (given.Refusal is { } why) return (null, null, why);
-        var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
+        var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id, session.Place));
         var answer = await writes.RetryAsync(() => attempt.Agent.CallAsync(open, cancel: opening), opening).ConfigureAwait(false);
         if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
         Handle? agent;

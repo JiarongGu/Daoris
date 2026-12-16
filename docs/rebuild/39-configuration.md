@@ -253,8 +253,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   sender's rules on the queue's kind; configuration judges nothing.
 - **Helpers.** A helper is its session (`32-helpers.md`). It acts with its session's permissions,
   nothing narrowed for it. A session opens each helper with `kind=helper` and the helper's
-  own `session` id (the session's consumer carries `kind=agent`), and
-  configuration registers at its start one standing allow of every kind at any level whose consumer carries
+  own `session` id and the inherited `place`. A move keeps that place so a helper can
+  [read the same repository](49-layer-5.md#reading-the-record) under the parent's rules. The session's consumer carries `kind=agent`.
+  Configuration registers at its start one standing allow of every kind at any level whose consumer carries
   `kind=helper`, which ends with configuration's consumer as every stored rule does. A helper's own level then passes
   and its session's level judges what it does, through the meet, so every ask a helper raises names its session's
   level. Opening a helper is the session's own act, judged by its set: `full`'s allow of everything else allows it,
@@ -314,7 +315,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The desktop wires
   `hal`, `config`, `runtime`, [`window`](46-thin-window.md#opening-and-quitting),
   [`admission`](50-admission.md), [`copies`](49-layer-5.md#copies),
-  [`delivery`](49-layer-5.md#delivery) and [`work`](49-layer-5.md#work) in that order.
+  [`work`](49-layer-5.md#work), [`delivery`](49-layer-5.md#delivery) and
+  [`records`](49-layer-5.md#reading-the-record) in that order.
   Each member declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration

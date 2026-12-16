@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
+    <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
     <ProjectReference Include="..\Daoris.Admission\Daoris.Admission.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />

@@ -202,7 +202,13 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           wait: { key: "views.task.wait", args: { tasks: "Soil readings (#4)" } },
           task: { ...task, brief: "请保留温室记录。", after: { key: "views.task.after", args: { task: "Soil readings (#4)" } } } }),
         row("task/1", "task", { text: "Irrigation log (#1)", state: { key: "views.task.done" },
-          task: { ...task, brief: "Record the latest readings.", landings: [
+          task: { ...task, brief: "Document the missed readings from last week.", retrospective: { key: "views.record.retrospective" },
+            history: [
+              { seq: 34, at, state: { key: "views.task.done" }, commit: "a613bcde" },
+              { seq: 28, at, state: { key: "views.task.checking" }, commit: "a613bcde",
+                checks: [{ name: "dates", state: { key: "views.check.passed" } }] },
+              { seq: 17, at, state: { key: "views.task.working" }, session: holder },
+            ], landings: [
             { state: { key: "views.land.landed" }, line: "main", commit: "a613bcde", tree: "70b11865", head: "f367b275", paths: [] },
           ] } }));
     }

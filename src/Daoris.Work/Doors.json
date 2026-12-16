@@ -18,6 +18,24 @@
         }
       }
     },
+    "retrospective": {
+      "kind": "act.retrospective@1", "is": "tool",
+      "description": "Start a documents task under the given role. Name a settled task in this repository, or give from and until with offsets plus the main checkout folder, source branch and optional workspace. The role must use record before submitting.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["repository", "title", "role"],
+        "properties": {
+          "repository": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "role": { "type": "string", "minLength": 1 },
+          "task": { "type": "string", "minLength": 1 },
+          "from": { "type": "string" },
+          "until": { "type": "string" },
+          "folder": { "type": "string", "minLength": 1 },
+          "branch": { "type": "string", "minLength": 1 },
+          "workspace": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "board": {
       "kind": "act.board@1", "is": "tool",
       "description": "List the repository's trees, most recently changed first. Each parent precedes its children in split order. Includes waits, holder, notes, candidate commit, requirements, landing proofs and delivery outcome.",

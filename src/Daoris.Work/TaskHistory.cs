@@ -1,0 +1,69 @@
+using Daoris.Delivery;
+using Daoris.Kernel;
+using Daoris.Records;
+using static Daoris.Work.WorkService;
+
+namespace Daoris.Work;
+
+/// <summary>The public changes to a task. Keep the evidence at each attempt, including
+/// a check that the next candidate replaces. Never return leases or internal calls.</summary>
+public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository, string Task, string Title,
+    string Kind, string State, long? Claim, string? Author, string? Session, Note? Note, string? Commit,
+    Requirement[]? Checks, LandingProof? Landing, string? Delivery) : RecordEntry(Seq, At, Repository, Task)
+{
+    public string? Brief { get; init; }
+    public string? Role { get; init; }
+    public string? Parent { get; init; }
+    public RecordQuery? Retrospective { get; init; }
+    public string[]? WaitingFor { get; init; }
+
+    public override bool Matches(string kind) => kind switch
+    {
+        "notes" => Note is not null,
+        "findings" => Note?.Author == "service:delivery" || Checks?.Any(c =>
+            c.Review?.Findings.Length > 0 || c.State is "failed" or "notRun") == true,
+        "requirements" => Checks is not null,
+        "verdicts" => Checks?.Any(c => c.Review is not null) == true,
+        "landings" => Landing is not null,
+        _ => false,
+    };
+
+    public static Task<RecordService> OpenAsync(Handle handle, IStore record, TimeSpan lease, TimeProvider clock, CancellationToken until) =>
+        RecordService.OpenAsync(handle, record, Board.Watched, Project, lease, clock, until);
+
+    static IEnumerable<TaskHistory> Project(IEnumerable<Stored> facts)
+    {
+        var board = new Board();
+        foreach (var fact in facts)
+            if (Apply(board, fact) is { } entry) yield return entry;
+    }
+
+    public static TaskHistory? Apply(Board board, Stored fact)
+    {
+        var message = fact.Message;
+        var before = board.Find(message.Subject);
+        var task = board.Fold(message, fact.Seq);
+        if (ReferenceEquals(before, task) || message.Kind is Offered or Cleared or Retrying or Copied) return null;
+        var opened = message.Kind == Opened;
+        var note = task.Notes.Count > (before?.Notes.Count ?? 0) ? task.Notes[0] : null;
+        // Stopping can finish pending checks and a landing in the settlement fact
+        // itself. Read the changes the board applied, including these final states.
+        Requirement[]? checks = null;
+        if (message.Kind == DeliveryService.Pinned) checks = [.. task.Requirements];
+        else if (before is not null && task.Requirements != before.Requirements && !task.Requirements.IsEmpty)
+        {
+            var changed = task.Requirements.Where((r, i) => !ReferenceEquals(r, before.Requirements[i])).ToArray();
+            if (changed.Length > 0) checks = changed;
+        }
+        return new(fact.Seq, fact.At, task.Repository, task.Id, task.Title, message.Kind, task.Status,
+            task.Claim == 0 ? null : task.Claim, note?.Author ?? (message.Attrs["author"] as Value.Text)?.V,
+            task.Holder ?? before?.Holder, note, task.Commit, checks,
+            task.Landings != before?.Landings ? task.Landings.FirstOrDefault() : null,
+            task.Delivery != before?.Delivery ? task.Delivery : null)
+        {
+            Brief = opened ? task.Brief : null, Role = opened ? task.Role : null, Parent = task.Parent,
+            Retrospective = opened ? task.Retrospective : null,
+            WaitingFor = task.WaitingFor.IsEmpty ? null : [.. task.WaitingFor],
+        };
+    }
+}

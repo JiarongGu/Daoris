@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "doors": {
+    "record": {
+      "kind": "act.record@1", "is": "tool",
+      "description": "Read task history in record order for a repository. Narrow to one task, kind or time interval. Times are ISO 8601 with offset, from inclusive and until exclusive. Omit kind for all facts.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["repository"],
+        "properties": {
+          "repository": { "type": "string", "minLength": 1 },
+          "task": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "enum": ["notes", "findings", "requirements", "verdicts", "landings"] },
+          "from": { "type": "string" },
+          "until": { "type": "string" }
+        }
+      }
+    }
+  }
+}
