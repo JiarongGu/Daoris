@@ -104,7 +104,10 @@ public sealed partial class RuntimeService
         var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
         var answer = await writes.RetryAsync(() => attempt.Agent.CallAsync(open, cancel: opening), opening).ConfigureAwait(false);
         if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
-        var agent = opening.IsCancellationRequested ? null : await attach(consumer).ConfigureAwait(false);
+        Handle? agent;
+        try { agent = await attach(consumer, opening).ConfigureAwait(false); }
+        // The consumer already exists. Return its id so the stopped preparation can end it.
+        catch (OperationCanceledException) when (opening.IsCancellationRequested) { agent = null; }
         return (given with { Consumer = consumer, Queues = given.Queues.Clear() }, agent, null);
     }
 
@@ -121,7 +124,7 @@ public sealed partial class RuntimeService
             return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null);
         }
         var given = Given.FromBody(reply.Body);
-        var agent = reuse ?? await attach(given.Consumer!.Value).ConfigureAwait(false);
+        var agent = reuse ?? await attach(given.Consumer!.Value, life.Token).ConfigureAwait(false);
         return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq);
     }
 

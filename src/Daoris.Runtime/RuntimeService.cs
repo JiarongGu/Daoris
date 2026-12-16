@@ -36,7 +36,7 @@ public sealed partial class RuntimeService
     readonly RecordWrites writes;
     readonly string home;
     ILease results = null!; // Acquired after claiming receipts, before OpenAsync returns.
-    readonly Func<long, ValueTask<Handle>> attach;
+    readonly Func<long, CancellationToken, ValueTask<Handle>> attach;
     readonly Dictionary<string, (IDriver Driver, Card Card)> drivers = [];
     readonly Policy policy;
     readonly TakeLeases leases;
@@ -55,7 +55,7 @@ public sealed partial class RuntimeService
         get { lock (gate) return table.Accounts; }
     }
 
-    RuntimeService(RecordWrites writes, string home, Func<long, ValueTask<Handle>> attach, Policy policy, TakeLeases leases)
+    RuntimeService(RecordWrites writes, string home, Func<long, CancellationToken, ValueTask<Handle>> attach, Policy policy, TakeLeases leases)
     {
         this.writes = writes;
         handle = writes.Handle;
@@ -69,7 +69,7 @@ public sealed partial class RuntimeService
 
     /// <summary>Claim the runtime group's committed requests before any service reads history or opens files.
     /// The caller holds the claim while starting the other services, then opens the runtime through it.</summary>
-    public static async Task<Claim> ClaimAsync(Handle handle, string home, Func<long, ValueTask<Handle>> attach, IEnumerable<IDriver> drivers, Policy policy,
+    public static async Task<Claim> ClaimAsync(Handle handle, string home, Func<long, CancellationToken, ValueTask<Handle>> attach, IEnumerable<IDriver> drivers, Policy policy,
         TakeLeases leases, TimeProvider clock, CancellationToken quit = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);

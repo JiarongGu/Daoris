@@ -38,7 +38,7 @@ public sealed class VerbTests
         if (denied) store.Wrote = m => { if (m.Message.Kind == Kinds.TakeResume) clock.Now += FakeClock.Retry; };
         else clock.Now += FakeClock.Retry;
         var lease = FakeClock.Lease / 2;
-        var start = RuntimeService.ClaimAsync(reader, Rig.Home, id => new(next.Attach(id)), [], new(1, Rig.Ending), new(lease, lease, lease), clock);
+        var start = RuntimeService.ClaimAsync(reader, Rig.Home, (id, _) => new(next.Attach(id)), [], new(1, Rig.Ending), new(lease, lease, lease), clock);
         if (denied)
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => start.WaitAsync(Patience.Token));
@@ -62,7 +62,7 @@ public sealed class VerbTests
         await using var next = Boot();
         var reader = next.Attach(next.Members[2]);
         var duplicate = new Scripted(Rig.Provider);
-        var start = RuntimeService.ClaimAsync(reader, Rig.Home, id => new(next.Attach(id)), stalls ? [] : [duplicate, duplicate],
+        var start = RuntimeService.ClaimAsync(reader, Rig.Home, (id, _) => new(next.Attach(id)), stalls ? [] : [duplicate, duplicate],
             new(1, Rig.Ending), new(lease, lease, lease), clock);
         if (!stalls) await Assert.ThrowsAsync<ArgumentException>(() => start);
         using var claim = stalls ? await start.WaitAsync(Patience.Token) : null;

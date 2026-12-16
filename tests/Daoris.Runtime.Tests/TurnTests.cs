@@ -9,6 +9,29 @@ public sealed class TurnTests
     readonly Scripted driver = WaitFixture.Held();
 
     [Fact]
+    public async Task Shutdown_cancels_an_attachment_before_the_first_run()
+    {
+        await using var rig = await Rig.Open(drivers: driver);
+        var attached = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Attached = opening =>
+        {
+            attached.SetResult(opening.Until);
+            return release.Task.WaitAsync(opening.Until);
+        };
+        await rig.Start("build");
+        try
+        {
+            var until = await attached.Task.WaitAsync(Patience.Token);
+            rig.RequestStop();
+            Assert.True(until.IsCancellationRequested);
+            await rig.RuntimeEnded.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally { release.TrySetResult(); }
+        Assert.Empty(driver.Starts);
+    }
+
+    [Fact]
     public async Task A_late_proposal_of_the_same_run_is_cut_even_after_another_turn_starts()
     {
         await using var rig = await Rig.Open(drivers: driver);

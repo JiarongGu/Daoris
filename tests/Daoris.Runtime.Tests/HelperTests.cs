@@ -465,30 +465,40 @@ public sealed class HelperTests
         Assert.Single(again.Record(), Rig.Written(Closed, helper).Invoke);
     }
 
-    [Theory, ClassData(typeof(Both))]
-    public async Task Stop_or_shutdown_ends_a_late_consumer_before_it_can_open(bool shutdown)
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Stop_or_shutdown_ends_a_late_consumer_before_it_can_open(bool shutdown, bool cancellable)
     {
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var id = await rig.Running();
-        var attached = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attached = new TaskCompletionSource<(long Consumer, CancellationToken Until)>(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.Attached = consumer =>
+        rig.Attached = opening =>
         {
-            attached.SetResult(consumer);
-            return resume.Task;
+            attached.SetResult(opening);
+            return cancellable ? resume.Task.WaitAsync(opening.Until) : resume.Task;
         };
         var helper = await Spawn(rig, id, parent);
-        var late = await attached.Task.WaitAsync(Patience.Token);
+        var (late, until) = await attached.Task.WaitAsync(Patience.Token);
         rig.Attached = null;
         var stopping = shutdown ? null : rig.Call(Stop, helper);
         try
         {
+            if (cancellable) Assert.True(until.CanBeCanceled);
             if (shutdown)
             {
                 rig.RequestStop();
                 await parent.Disposed.Task.WaitAsync(Patience.Token);
             }
             else await rig.Call(Context, id);
+            if (cancellable)
+            {
+                await ((Task?)stopping ?? rig.RuntimeEnded).WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.True(until.IsCancellationRequested);
+            }
         }
         finally { resume.SetResult(); }
         if (stopping is null) await rig.Stop();

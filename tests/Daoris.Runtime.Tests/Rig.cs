@@ -69,7 +69,7 @@ sealed class Rig : IAsyncDisposable
     public Handle HalHandle => hal;
     public Handle RuntimeHandle => runtime;
     public RuntimeService Service { get; private set; } = null!;
-    public Func<long, Task>? Attached { get; set; }
+    public Func<(long Consumer, CancellationToken Until), Task>? Attached { get; set; }
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
     public Task RuntimeEnded => running.WaitAsync(Patience.Token);
@@ -117,7 +117,8 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
-    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Func<long, Task>? attached = null,
+    public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null,
+        Func<(long Consumer, CancellationToken Until), Task>? attached = null,
         bool quit = false, ReadHistory? history = null)
     {
         await CloseAsync(quit).WaitAsync(Patience.Token);
@@ -175,10 +176,11 @@ sealed class Rig : IAsyncDisposable
 
     async Task RunRuntime(TimeSpan? runtimeLease = null)
     {
-        async ValueTask<Handle> Attach(long consumer)
+        async ValueTask<Handle> Attach(long consumer, CancellationToken until)
         {
             var agent = kernel.Attach(consumer);
-            if (Attached is { } attached) await attached(consumer).WaitAsync(Patience.Token);
+            try { if (Attached is { } attached) await attached((consumer, until)).WaitAsync(Patience.Token); }
+            catch { await agent.DisposeAsync(); throw; }
             return agent;
         }
         using var claim = await RuntimeService.ClaimAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock);
