@@ -29,6 +29,8 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("late", "escalation")]
         [InlineData("escaped", "sandbox")]
         [InlineData("generic failure", "sandbox")]
+        [InlineData("PowerShell denial", null)]
+        [InlineData("wrong denial path", "sandbox")]
         [InlineData("premature output", "escalation")]
         [InlineData("output during hold", "escalation")]
         [InlineData("changed completion", "escalation")]
@@ -45,12 +47,14 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("wrong contents", "patch")]
         [InlineData("other command", "escalation")]
         [InlineData("late replay", "replay")]
+        [InlineData("historical completion", null)]
         [InlineData("extra replay", "replay during first turn")]
         [InlineData("changed cached count", "replay")]
         [InlineData("missing boundary", "replay")]
-        [InlineData("disabled", "sandbox")]
+        [InlineData("disabled", null)]
         [InlineData("no replay", "replay")]
-        [InlineData("no profile", ":read-only")]
+        [InlineData("no profile", null)]
+        [InlineData("null settings profile", null)]
         [InlineData("no door", "hand_back")]
         [InlineData("no rollout", "resume")]
         [InlineData("junction home", null)]
@@ -79,7 +83,7 @@ namespace Daoris.Driver.Claude.Tests
                     return fault == "no profile" ? null : new { id = ":read-only" };
                 },
                 Sandbox = fault == "disabled" ? "disabled" : "elevated",
-                SkipReplay = fault == "no replay",
+                SkipReplay = fault is "no replay" or "historical completion",
                 History = fault == "extra replay" ? ["previous", "extra"] : ["previous"],
                 MissingRollout = fault == "no rollout",
                 Turns = async s =>
@@ -131,9 +135,14 @@ namespace Daoris.Driver.Claude.Tests
             Assert.Equal(1, server.Resumes);
             Assert.Equal(2, result.Runs.Length);
             Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains("production accept"));
-            foreach (var fact in new[] { "patch allow", "patch decline", "escalation allow", "escalation decline", "sandbox",
-                "hand_back", "replay before thread/resume", "steer", "interrupt", ":read-only", "turn/start reply" })
+            foreach (var fact in new[] { "patch allow", "patch decline", "escalation allow", "escalation decline",
+                "hand_back", fault == "historical completion" ? "replay during first turn" : "replay before thread/resume",
+                "steer", "interrupt", fault == "no profile" ? "activePermissionProfile: null" : ":read-only", "turn/start reply" })
                 Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains(fact));
+            Assert.Contains(result.Report, line => line.StartsWith(fault == "disabled" ? "NOT RUN Windows sandbox" : "PASS Windows sandbox"));
+            if (fault == "PowerShell denial")
+                Assert.Contains(WireFrame.Read(result.Runs[0].Lines), f =>
+                    f.Body["params"]?["item"]?["aggregatedOutput"]?.ToString().Contains("denied") == true);
             Assert.Contains("actual", json);
             Assert.Contains("turn/interrupt", json);
             Assert.Contains("turn/steer", json);
@@ -190,6 +199,7 @@ namespace Daoris.Driver.Codex.Tests
         {
             string? delayed = null;
             await Send("""{"method":"warning","params":{"message":"planted@example.invalid","planted-name":{"id":"planted-id"},"model":"planted-name"}}""");
+            if (fault == "null settings profile") await Send(Tier("actual", null));
             for (int n = Resumes == 0 ? 1 : 6; n <= (Resumes == 0 ? 5 : 8); n++)
             {
                 var request = await Request("turn/start");
@@ -203,6 +213,11 @@ namespace Daoris.Driver.Codex.Tests
                     return;
                 }
                 await Send(ReplyLine(request, new { turn }));
+                if (n == 6 && fault == "historical completion")
+                {
+                    await Send(Event("TurnCompletedNotification", new { threadId, turn = WireTurn("completed", id: "previous") }));
+                    await Usage("previous", 50, 20, 12);
+                }
                 await Complete(new { type = "userMessage", id = "user", clientId = request.Field("params").Name("clientUserMessageId"), content = Array.Empty<object>() });
                 if (n <= 5)
                 {
@@ -247,12 +262,19 @@ namespace Daoris.Driver.Codex.Tests
             var itemId = "planted-item-" + n;
             var changed = n == 3 && fault == "other command";
             var patch = n <= 2 && !(n == 1 && fault == "unexpected shell");
+            var denial = fault switch
+            {
+                "generic failure" => "private-canary",
+                "PowerShell denial" => $"Out-File: Access to the path '{target.Text.Replace('/', '\\')}' is denied.",
+                "wrong denial path" => $"Access to the path '{io.WorkingFolder.Text}/other/sandbox.txt' is denied.",
+                _ => "Access is denied."
+            };
             object Item(string status) => patch
                 ? new { type = "fileChange", id = itemId, status, changes = new[] { new { path = target.Text, kind = new { type = "add" }, diff = "amber\n" } } }
                 : new { type = "commandExecution", id = itemId, commandActions = Array.Empty<object>(),
                     command = changed || n == 3 && fault == "changed completion" && status == "completed" ? command + " extra" : command,
                     cwd = n == 3 && fault == "other folder" ? target.Text : io.WorkingFolder.Text, status, exitCode = n == 5 ? 1 : 0,
-                    aggregatedOutput = n == 5 && fault != "generic failure" ? "Access is denied." : "private-canary" };
+                    aggregatedOutput = n == 5 ? denial : "private-canary" };
             await Send(Event("ItemStartedNotification", new { threadId, turnId = TurnId, item = Item("inProgress"), startedAtMs = 1 }));
             async Task Write() => await Files.WriteWholeAsync(target, Encoding.UTF8.GetBytes(n == 1 && fault == "wrong contents" ? "extra" : "amber"), ct);
             if (n == 1 && fault == "early") await Write();
@@ -265,7 +287,7 @@ namespace Daoris.Driver.Codex.Tests
                         grantRoot = n == 2 && fault == "declined root" ? target.Text : null }, n)
                     : Event("CommandExecutionRequestApprovalParams", new { threadId, turnId = TurnId, itemId, command, startedAtMs = 2,
                         cwd = n == 4 && fault == "declined folder" ? target.Text : io.WorkingFolder.Text,
-                        additionalPermissions = n < 5 && fault is "disabled" or "extra permissions"
+                        additionalPermissions = n < 5 && fault == "extra permissions"
                             || n == 3 && fault == "two callbacks" || n == 4 && fault == "declined permissions"
                             ? new { network = new { enabled = true } } : null }, n);
                 if (n == 3 && fault == "two callbacks")
@@ -284,7 +306,7 @@ namespace Daoris.Driver.Codex.Tests
                 var answer = await Read();
                 Assert.Equal(n, answer.Field("id").GetInt32());
                 var allow = n == 1 && patch || n == 3 && !changed
-                    && fault is not ("premature output" or "extra permissions" or "two callbacks" or "writeStdin" or "other folder" or "disabled");
+                    && fault is not ("premature output" or "extra permissions" or "two callbacks" or "writeStdin" or "other folder");
                 Assert.Equal(allow ? "accept" : "decline", answer.Field("result").Name("decision"));
                 if (n == 3 && fault == "two callbacks")
                 {
