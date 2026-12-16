@@ -33,10 +33,13 @@ public sealed record Permission(long Seq, long Version, string Kind, string Subj
 
     // Several asking rules can cover one act. Its name survives resolution,
     // even when a rule has a different name or the card has no more choices.
-    public Words? Action => Kind == RuntimeProtocol.HandBack ? new("door.handBack")
+    public Words Action => Kind == RuntimeProtocol.HandBack ? new("door.handBack")
         : Kind == RuntimeProtocol.Ask ? new("door.ask")
         : Kind == RuntimeProtocol.HelperStart ? new("door.helper")
-        : null;
+        : new("views.action", new Dictionary<string, string>
+        {
+            ["name"] = Kind.StartsWith("act.", StringComparison.Ordinal) && Kind.EndsWith("@1", StringComparison.Ordinal) ? Kind[4..^2] : Kind,
+        });
 
     public Words? Prompt => Kind == RuntimeProtocol.HandBack && Choices.Count > 0 ? new("views.handBack") : null;
 }

@@ -9,16 +9,9 @@ import { Paragraph, Text } from "../atoms/text.tsx";
 import { Facts, Fold } from "./facts.tsx";
 import { Feedback, Panel } from "./press.tsx";
 
-// Views names the runtime's doors. For a workspace's own doors keep the
-// authored names, even when one happens to spell a catalogue key.
-function title(card: Permission) {
-  const name = card.action ? say(card.action) : card.doors.join(" · ") || ui("permission");
-  return name + " #" + card.seq;
-}
-
 function Details({ card, receipt }: { card: Permission; receipt?: PermissionReceipt }) {
   return <Fold summary={<>
-    <Text tone="strong">{title(card)}</Text>
+    <Text tone="strong">{say(card.action) + " #" + card.seq}</Text>
     {receipt && <Text tone="live">{say(receipt.outcome)}</Text>}
     {receipt?.grant && <Text tone="strong">{say(receipt.grant)}</Text>}
     {receipt?.late && <Text tone="warning">{ui("late")} #{receipt.late}</Text>}
@@ -56,7 +49,7 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
     </Box>
     {card.prompt && <Text tone="strong">{say(card.prompt)}</Text>}
     {card.input && <Paragraph lines>{card.input}</Paragraph>}
-    {card.action && card.doors.length > 0 && <Box className="toolbar">
+    {card.doors.length > 0 && <Box className="toolbar">
       <Text tone="soft">{ui("doors")}</Text>
       <Text tone="warning">{card.doors.join(" · ")}</Text>
     </Box>}

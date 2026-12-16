@@ -31,7 +31,7 @@ export function Preview({ preview }: { preview: RolePreview }) {
       {(preview.next.length > 0 || preview.queues.length > 0 || compaction) && <Facts items={[
         [ui("nextAgents"), !!preview.next.length && preview.next.map(agent => cast(agent)).join(" → ")],
         [ui("queues"), !!preview.queues.length && preview.queues.join(" · ")],
-        [ui("compactAt"), compaction?.threshold && compaction.threshold + "%"],
+        [ui("compactAt"), compaction?.threshold != null && compaction.threshold + "%"],
         [ui("keepTurns"), compaction?.retain],
         [ui("summaryCast"), compaction?.cast && cast(compaction.cast)],
       ]} />}

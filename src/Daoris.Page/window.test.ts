@@ -24,7 +24,7 @@ const session = row(id, "session", {
 });
 const list = row("sessions", "list", { children: [id] });
 const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
-  { seq: 8, version: 9, kind: "pick", subject: "7", doors: ["basket"], choices: [{ key: "refuse" }], deadline: at, deliversRefusalReason: false },
+  { seq: 8, version: 9, kind: "act.pick@1", action: { key: "views.action", args: { name: "pick" } }, subject: "7", doors: ["basket"], choices: [{ key: "refuse" }], deadline: at, deliversRefusalReason: false },
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
 
@@ -436,7 +436,9 @@ for (const lang of ["en", "zh-Hans"]) {
     const codex = fixture("codex-preview", f => f());
     await codex.open({ place: "home" });
     await codex.actions.run("home", 1, "preview");
+    codex.actions.operation("home", "preview")!.reply!.preview!.compaction = { threshold: 0 };
     const configured = (await render(codex, lang)).replace(/\s+/g, " ");
+    assert.match(configured, /0%/);
     assert.doesNotMatch(configured, /\{&quot;/);
     assert.match(configured, zh ? /300 秒.*切换账号/ : /300 seconds.*Switch account/);
     for (const text of [zh ? "使用前询问" : "Ask before use", "hand_back", "CODEX_HOME", "/cast · machine.json", "ask · machine.json"])
@@ -452,6 +454,7 @@ for (const lang of ["en", "zh-Hans"]) {
     store.actions.edit(id, { text: "my draft" });
     const asking = await render(store, lang);
     assert.match(asking, zh ? /结束会话.*publish note/s : /finish the session.*publish note/s);
+    assert.match(asking, /pick #8.*basket/s);
     assert.doesNotMatch(asking, /my draft/);
     store.status({ ...status, revision: 2, asks: [] });
     const receipt = { card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18 };

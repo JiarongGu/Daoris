@@ -128,7 +128,7 @@ export interface Row {
 }
 
 export interface Permission {
-  action?: Words;
+  action: Words;
   choices: Words[];
   deadline?: string;
   declarations?: Record<string, Declaration>;

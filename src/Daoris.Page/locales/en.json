@@ -73,7 +73,7 @@
   "door.handBack": "Hand back",
   "door.ask": "Ask a question",
   "door.helper": "Start a helper",
-  "permission": "Permission request",
+  "views.action": "{name}",
   "kind": "Request kind",
   "subject": "Subject",
   "take": "Card version",

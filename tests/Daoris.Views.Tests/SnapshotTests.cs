@@ -132,6 +132,8 @@ public sealed class SnapshotTests
     public void The_card_names_only_offered_answers_and_its_action_survives_resolution()
     {
         var card = Permission.Live(new(Card(3), 2, Task.CompletedTask));
+        var wildcard = card with { Kind = RuntimeProtocol.Act("publish"), Doors = ["all"] };
+        Assert.Equal("publish", wildcard.Action?.Args?["name"]);
         Assert.Equal(["refuse", "always"], card.Choices.Select(c => c.Key));
         Assert.Equal("machine", card.Choices.Last().Args!["scope"]);
         var receipt = JsonSerializer.SerializeToElement(card with { Kind = RuntimeProtocol.HandBack, Choices = [] }, Messages.Json);

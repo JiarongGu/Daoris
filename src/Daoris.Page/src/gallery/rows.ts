@@ -55,9 +55,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     outcome: { key: choice.key === "refuse" ? "views.declined" : "views.allowedOnce" },
     grant: choice.key === "always" ? { key: "views.allowedAlways", args: choice.args } : undefined,
   });
-  const card: Permission = { seq: 28, version: 101, gate: 27, held: 26, kind: "act.publish", subject: "calendar",
+  const card: Permission = { seq: 28, version: 101, gate: 27, held: 26, kind: "act.publish@1", subject: "calendar",
+    action: { key: "views.action", args: { name: "publish" } },
     deliversRefusalReason: !codex,
-    session: state === "home" ? "4" : "7", input: "Publish the autumn planting dates.", doors: ["publish"],
+    session: state === "home" ? "4" : "7", input: "Publish the autumn planting dates.", doors: ["all"],
     deadline: "2026-12-01T12:10:00Z", choices: [{ key: "once" }, { key: "refuse" }, always] };
   if (handBack) {
     active.evidence.resolved = resolved;
