@@ -56,9 +56,9 @@ public sealed partial class DeliveryService
                 Read(await hal.OpenGroupAsync(group, writes.Deadline, cancel: until)) ?? throw new IOException("No group."), until);
             began = writes.Clock.GetTimestamp();
             ticket.Track(group);
+            until.ThrowIfCancellationRequested();
             await RecordAsync(job, Launch, pending with { State = "running" });
             result = await ExecuteAsync(job, pending, proof.Path, group, env, until);
-            ct.ThrowIfCancellationRequested();
             // Group settlement may need another service instance. Commit the
             // exit and evidence first and exclude that write from the sample.
             var before = writes.Clock.GetTimestamp();
@@ -127,6 +127,8 @@ public sealed partial class DeliveryService
                     using var stop = limit.Token.Register(drain.Cancel);
                     try { await pipes; }
                     catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
+                    if (job.Stop.IsCancellationRequested)
+                        return pending with { State = "notRun", Reason = "Stopped during execution.", Interrupted = true };
                 }
                 catch (IOException e) { failure = e.Message; }
                 return pending with { State = failure is null ? "passed" : "failed", Reason = failure,

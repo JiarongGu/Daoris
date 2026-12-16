@@ -282,11 +282,12 @@ subsequent facts on the same task and claim.
 
 The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)
 retries unpaid calls with fresh deadlines after a recorded failure and backoff. Stop
-withdraws pending work and admission tickets. Ending groups and returning handed-off proofs
+withdraws pending work and admission tickets, even before acceptance. Ending groups and returning handed-off proofs
 remain owed. A reattached reader rejoins keyed copy requests, including a hand-off that
 beat a stop. A new kernel sweeps consumer leases, so get a fresh proof for an unstarted
 check. A recorded launch without an outcome is uncertain. End its group and report
-the interruption as not run. Require changed inputs before trying it again.
+the interruption as not run. Require changed inputs before trying it again, including
+when the person stopped a running program.
 
 From frozen Delivery keep the declaration checks to reject ambiguous policy, the
 double-quote splitter to preserve argv, the 15-minute default to bound an unbudgeted

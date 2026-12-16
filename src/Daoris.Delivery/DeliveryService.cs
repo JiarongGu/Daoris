@@ -37,6 +37,7 @@ public sealed partial class DeliveryService
     readonly Dictionary<long, Job> jobs = [];
     readonly Dictionary<string, int> failures = [];
     readonly HashSet<long> accepted = [];
+    readonly HashSet<long> withdrawn = [];
     readonly HashSet<string> sentProofs = [];
     readonly ConcurrentDictionary<(string Task, string Commit, string Tree, Check Check), Requirement> evidence = [];
     readonly Dictionary<long, Task> running = [];
@@ -79,10 +80,16 @@ public sealed partial class DeliveryService
         {
             accepted.Add(claim);
             var opened = jobs[claim] = new(id, claim, Read<Submission>(), failures.GetValueOrDefault(id) + 1);
+            if (withdrawn.Remove(claim)) opened.Stop.Cancel();
             if (!replay) running[claim] = CarryAsync(opened);
             return;
         }
-        if (!jobs.TryGetValue(claim, out var job)) return;
+        if (!jobs.TryGetValue(claim, out var job))
+        {
+            // The stop can precede Opened on the watch even after the reply was sent.
+            if (message.Kind == Cancelled) withdrawn.Add(claim);
+            return;
+        }
         switch (message.Kind)
         {
             case Cancelled:

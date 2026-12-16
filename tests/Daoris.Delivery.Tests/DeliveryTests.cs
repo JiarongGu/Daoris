@@ -67,13 +67,15 @@ public sealed class DeliveryTests : IAsyncLifetime
         bound.Dispose();
     }
 
+    Message Request(long claim, string task) => new("delivery.prove@1", task)
+    {
+        Request = true, Key = $"submit/{claim}", Re = claim, Deadline = clock.Now + Lease,
+        Body = JsonSerializer.Serialize(new { repository = "lib", folder = "/work", branch = $"daoris/{task}", line = "release", session = "builder" }),
+    };
+
     async Task Submit(long claim, string task = "1", bool refused = false)
     {
-        var answer = await work.CallAsync(new("delivery.prove@1", task)
-        {
-            Request = true, Key = $"submit/{claim}", Re = claim, Deadline = clock.Now + Lease,
-            Body = JsonSerializer.Serialize(new { repository = "lib", folder = "/work", branch = $"daoris/{task}", line = "release", session = "builder" }),
-        }, cancel: Until);
+        var answer = await work.CallAsync(Request(claim, task), cancel: Until);
         Assert.Equal(refused ? "delivery.refused@1" : "delivery.accepted@1", answer.Reply?.Message.Kind);
     }
 
@@ -329,6 +331,18 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_stop_before_acceptance_withdraws_the_queued_submission_before_pinning()
+    {
+        await delivery.DisposeAsync();
+        await serving.WaitAsync(Until);
+        await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
+        await work.SendAdmittedAsync(Request(11, "1"));
+        await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        await Start(kernel.Attach(delivery.Consumer));
+        Assert.Equal("stopped", (await Take("delivery.finished@1")).Message.Message.Body);
+    }
+
+    [Fact]
     public async Task A_stop_while_detached_returns_a_proof_handed_over_offline()
     {
         await Submit(11);
@@ -406,6 +420,11 @@ public sealed class DeliveryTests : IAsyncLifetime
         clock.Now += FakeClock.Retry;
         Assert.Equal(proof, await Return());
         Assert.Equal("stopped", (await Fact()).Body);
+        await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
+        await Submit(12);
+        await Pin();
+        Assert.Equal("blocked", (await Take("delivery.finished@1")).Message.Message.Body);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
     }
 
     [Fact]
