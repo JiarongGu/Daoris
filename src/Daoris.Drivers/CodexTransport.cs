@@ -49,7 +49,7 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
         Mode = new ModeRan(ran.Id, CodexShapes.AskingOf(ran), false);   // what the thread says it opened with, never the mode asked: a narrower one is said so
         s.Core.BeginTurn();
         Turn(prompt);
-        Interlocked.Exchange(ref shown, Environment.TickCount64);
+        Interlocked.Exchange(ref shown, s.Core.Clock.GetTimestamp());
         if (ran.Sandbox == "workspace-write" && s.Adapter is CodexAdapter { Preparing: { } preparing }) _ = Task.Run(() => Quiet(preparing));
         return conversation;
     }
@@ -57,7 +57,7 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
     public override void Say(string words) => Turn(words);
 
     // When the last frame that showed root something came (a message's words, a call moving), and whether a command has started in this session.
-    long shown = Environment.TickCount64;
+    long shown;
     volatile bool commanded;
 
     /// <summary>An aid, never a stop: while the first turn of a writable session runs and no command has started, once nothing has been shown for the quiet wait, root is told why (by
@@ -66,8 +66,8 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
     {
         for (; ; )
         {
-            var still = s.QuietWait - TimeSpan.FromMilliseconds(Environment.TickCount64 - Interlocked.Read(ref shown));
-            if (still > TimeSpan.Zero) { await Task.Delay(still); continue; }
+            var still = s.QuietWait - s.Core.Clock.GetElapsedTime(Interlocked.Read(ref shown));
+            if (still > TimeSpan.Zero) { await Task.Delay(still, s.Core.Clock); continue; }
             lock (turn) if (commanded || settled || turnId != 1) return;
             s.Core.Report(new Notice(s.Core.Now, key));
             return;
@@ -231,12 +231,12 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
         switch (method)
         {
             case "item/agentMessage/delta" when Str(p?["delta"]) is { } text:
-                Interlocked.Exchange(ref shown, Environment.TickCount64);
+                Interlocked.Exchange(ref shown, s.Core.Clock.GetTimestamp());
                 lock (turn) said.Append(text);
                 s.Core.Said(text);
                 break;
             case "item/started" or "item/completed":
-                Interlocked.Exchange(ref shown, Environment.TickCount64);
+                Interlocked.Exchange(ref shown, s.Core.Clock.GetTimestamp());
                 if (Str(p?["item"]?["type"]) == "commandExecution") commanded = true;
                 Item(p?["item"] as JsonObject, method == "item/started");
                 break;

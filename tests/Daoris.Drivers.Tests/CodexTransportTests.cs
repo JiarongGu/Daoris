@@ -158,10 +158,14 @@ public class CodexTransportTests : IAsyncLifetime
     public async Task A_windows_workspace_write_first_turn_that_shows_nothing_for_the_quiet_wait_says_codex_is_preparing_its_sandbox()
     {
         if (!OperatingSystem.IsWindows()) return;   // the row of the system whose sandbox Codex prepares
-        await using var quiet = new Harness(with: o => o with { QuietWait = TimeSpan.Zero });
+        var wait = TimeSpan.FromSeconds(7);
+        await using var quiet = new Harness(with: o => o with { QuietWait = wait });
         var account = await quiet.SignedIn(AgentId.CodexAcp, "a");
         File.WriteAllLines(Path.Combine(quiet.Home("a"), "app-server-script.jsonl"), Script([.. Opening[..5], AsAsked(), .. Opening[6..]]));
         var (run, facts) = await quiet.Start(quiet.Request("go", AgentId.CodexAcp, account) with { Mode = RunMode.Own });
+        var due = quiet.Clock.Now + wait;
+        await quiet.Clock.UntilWaiting(due, Patience.Token);
+        quiet.Clock.Now = due;
         Assert.Equal("agents.codex.sandbox-preparing", (await facts.Until(f => f is Notice)).OfType<Notice>().Single().Key);
         Assert.False(run.EndedAtOpen);
     }
