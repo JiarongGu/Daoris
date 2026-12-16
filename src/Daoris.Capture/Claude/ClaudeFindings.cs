@@ -16,59 +16,40 @@ sealed record Frame(int Index, Side Side, JsonObject Body)
     public bool RepliesTo(Frame request) => Side != request.Side && Index > request.Index
         && Response?["request_id"]?.ToString() == request.Body["request_id"]?.ToString() && Response?["subtype"]?.ToString() == "success";
 
-    public static IEnumerable<Frame> Of(IEnumerable<Line> lines)
-    {
-        foreach (var (index, line) in lines.Index())
-        {
-            if (line.Side is not (Side.In or Side.Out)) continue;
-            JsonNode? body;
-            try { body = JsonNode.Parse(line.Wire); }
-            catch (JsonException) { continue; }
-            if (body is JsonObject frame) yield return new(index, line.Side, frame);
-        }
-    }
+    public static IEnumerable<Frame> Of(IEnumerable<Line> lines) => Decode(WireFrame.Read(lines));
+    public static IEnumerable<Frame> Decode(IEnumerable<WireFrame> frames) => frames.Select(f => new Frame(f.Index, f.Side, f.Body));
 }
 
-sealed class Findings
+sealed class ClaudeFindings() : Findings("Claude Code")
 {
-    readonly List<string> report = [];
     readonly HashSet<string> inventory = [];
     readonly HashSet<string> held = [];
     readonly HashSet<string> allowed = [];
     bool classified = true;
-    string? limited;
-    public bool Passed { get; private set; } = true;
-    public bool CanResume { get; private set; }
-
-    public void Check(bool ok, string fact)
-    {
-        Passed &= ok;
-        report.Add((ok ? "PASS " : "FAIL ") + fact);
-    }
 
     public void UnprovenConfiguration() => report.Add("Configuration reads unproven. Init can omit settings and memory sources. "
         + "The monitor cannot identify the process that opened a file. Proof needs a dedicated home on Windows.");
 
-    public Recording Examine(int run, string[] args, List<Line> lines, List<Trial> trials,
-        IEnumerable<Report> reports, Dictionary<string, int> appeared, string folder)
+
+    protected override string Version(Evidence evidence)
     {
-        var frames = Frame.Of(lines).ToArray();
+        var frames = Frame.Decode(evidence.Frames).ToArray();
         var init = frames.Where(f => f.IsInit).ToArray();
         var versions = init.Select(f => f.Body["claude_code_version"]?.ToString()).Distinct().ToArray();
-        if (reports.OfType<LimitHit>().FirstOrDefault() is { } limit)
+        if (limited != null)
         {
-            limited = limit.Resets is { } reset
-                ? FormattableString.Invariant($"The account is limited until {reset.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC.")
-                : "The account is limited, reset time unknown.";
             if (init.Length == 0 && frames.FirstOrDefault(f => f.Side == Side.In && f.Request?["subtype"]?.ToString() == "initialize") is { } open)
                 versions = [frames.FirstOrDefault(f => f.RepliesTo(open))?.Response?["response"]?["claude_code_version"]?.ToString()];
         }
         if (versions is not [{ } cli]) throw new InvalidDataException(limited ?? "Missing or inconsistent system/init.claude_code_version.");
-        var bad = reports.OfType<Malformed>().Select(m => lines.FindIndex(l => l.Wire == m.Raw) + 1).ToArray();
-        var models = reports.OfType<Ran>().Select(r => r.Model).OfType<string>().Distinct().ToArray();
-        report.Add($"Run {run}, Claude Code {cli}, model {string.Join(", ", models)}");
-        Check(bad.Length == 0, $"run {run} codec" + (bad.Length == 0 ? "" : $" contradicted at lines {string.Join(", ", bad)}"));
-        Check(lines.LastOrDefault()?.Side == Side.Exit && trials.Count == (run == 1 ? 5 : 2), $"run {run} complete with exit");
+        return cli;
+    }
+
+    protected override void Inspect(Evidence evidence)
+    {
+        var (run, _, trials, _, appeared, folder, bad, _) = evidence;
+        var frames = Frame.Decode(evidence.Frames).ToArray();
+        var init = frames.Where(f => f.IsInit).ToArray();
         var required = trials.Where(t => t.Step.Number != 7).Select(t => t.Step.Tool).Distinct().ToArray();
         var known = init.Length == trials.Count && init.All(f => !bad.Contains(f.Index + 1) && required.All(f.Offers));
         classified &= known;
@@ -84,14 +65,8 @@ sealed class Findings
             $"run {run} client_composed {(run == 1 ? "seed plus input" : "resume suffix alone")} at line {first?.Index + 1} followed by Ran");
         ProtocolEvidence(frames);
         CanResume = limited == null && Passed && trials.All(t => t.Reports.OfType<TurnEnded>().Any(end => end.Reason == "yielded"));
-        var effects = new List<Effect>();
-        foreach (var (i, trial) in trials.Index())
-        {
-            var end = i + 1 == trials.Count ? lines.Count : trials[i + 1].FirstLine;
-            var rows = frames.Where(f => f.Index >= trial.FirstLine && f.Index < end).ToArray();
-            ExamineTurn(trial, rows, effects, appeared, folder);
-        }
-        return new(cli, [.. lines]) { Arguments = args, Effects = [.. effects.OrderBy(e => e.After)] };
+        foreach (var trial in trials)
+            ExamineTurn(trial, Frame.Decode(evidence.During(trial)).ToArray(), evidence.Effects, appeared, folder);
     }
 
     static bool HasSources(JsonObject frame) => new[] { "setting_sources", "settingSources", "settings_sources", "settingsSources", "memory_files" }
@@ -181,10 +156,8 @@ sealed class Findings
             "refusal reason repeated by the assistant after denial");
     }
 
-    public CaptureSet Finish(List<Recording> tapes)
+    protected override void Summarise()
     {
-        if (limited != null) return new([.. tapes], [limited], false);
-
         void Class(string name, IEnumerable<string> tools)
         {
             var missing = tools.Where(t => inventory.Contains(t) && !held.Contains(t)).ToArray();
@@ -195,6 +168,5 @@ sealed class Findings
         Class("write", Codec.Writes);
         Class("run", Codec.Executions);
         report.Add("Fetch, helper, other and unobserved inferred rows remain unproven.");
-        return new([.. tapes], [.. report], Passed);
     }
 }

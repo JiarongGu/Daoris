@@ -4,11 +4,8 @@ using Daoris.Runtime;
 
 namespace Daoris.Driver.Claude;
 
-internal interface ICapture
+internal interface ICapture : IStreamCapture
 {
-    Action<string> Close { set; }
-    void Sending(string line);
-    void Received(string line, bool stdout);
     bool Hold(Request request, string tool);
 }
 

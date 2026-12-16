@@ -28,8 +28,8 @@
     <Project Path="src/Daoris.Driver.Codex/Daoris.Driver.Codex.csproj" />
     <Project Path="tests/Daoris.Driver.Codex.Tests/Daoris.Driver.Codex.Tests.csproj" />
     <Project Path="tests/Daoris.Driver.Cross.Tests/Daoris.Driver.Cross.Tests.csproj" />
-    <Project Path="src/Daoris.Claude.Capture/Daoris.Claude.Capture.csproj" />
-    <Project Path="tests/Daoris.Claude.Capture.Tests/Daoris.Claude.Capture.Tests.csproj" />
+    <Project Path="src/Daoris.Capture/Daoris.Capture.csproj" />
+    <Project Path="tests/Daoris.Capture.Tests/Daoris.Capture.Tests.csproj" />
     <Project Path="src/Daoris.Doctrine/Daoris.Doctrine.csproj" />
     <Project Path="tests/Daoris.Doctrine.Tests/Daoris.Doctrine.Tests.csproj" />
   </Folder>

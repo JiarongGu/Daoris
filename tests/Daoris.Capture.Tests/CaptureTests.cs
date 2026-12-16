@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Capture = Daoris.Captures.Capture;
 using Daoris.Hal;
 using Daoris.Runtime;
 using Daoris.Testing;
@@ -39,7 +40,7 @@ public sealed partial class CaptureTests : IDisposable
     {
         var processes = new FakeProcesses(files);
         processes.Register("claude", Claude);
-        return await Capture.Run(root, home, "requested", storage ?? files, processes, ct, TimeSpan.Zero, dedicatedHome: dedicatedHome).WaitAsync(ct);
+        return await Capture.Run(new ClaudeCapture(dedicatedHome), root, home, "requested", storage ?? files, processes, ct, TimeSpan.Zero).WaitAsync(ct);
     }
 
     [Fact]
@@ -93,7 +94,7 @@ public sealed partial class CaptureTests : IDisposable
     [InlineData("""{"type":"control_cancel_request","request_id":"cancel"}""")]
     public void Scrubbing_keeps_fields_needed_to_read_the_protocol(string wire)
     {
-        var scrub = new Scrub("/work", "/account", _ => false);
+        var scrub = new ClaudeScrub("/work", "/account", _ => false);
         var (data, _) = scrub.Clean(new([new("test", [new(Side.Out, wire, "sample")])], [], true));
         Assert.Equal(wire, data.Runs[0].Lines[0].Wire);
     }
@@ -101,7 +102,7 @@ public sealed partial class CaptureTests : IDisposable
     [Fact]
     public void Only_control_ids_survive_even_inside_a_control_frame()
     {
-        var scrub = new Scrub("/work", "/account", _ => false);
+        var scrub = new ClaudeScrub("/work", "/account", _ => false);
         Line[] lines = [new(Side.Out, """{"type":"assistant","request_id":"req_private"}""", "assistant"),
             new(Side.Out, """{"type":"control_response","response":{"request_id":"open","response":{"request_id":"req_nested"}}}""", "reply")];
         var (data, json) = scrub.Clean(new([new("test", lines)], [], true));
@@ -116,7 +117,7 @@ public sealed partial class CaptureTests : IDisposable
     [InlineData("""[{"account_id":{"private-canary":"secret"}}]""")]
     public void Dropped_keys_are_anonymous_except_for_known_fields_even_in_a_malformed_envelope(string wire)
     {
-        var scrub = new Scrub("/work", "/account", s => s.Contains(Private));
+        var scrub = new ClaudeScrub("/work", "/account", s => s.Contains(Private));
         var line = new Line(Side.Out, wire, "sample");
         var (data, _) = scrub.Clean(new([new("test", [line])], [], true));
         Assert.Equal("Dropped fields [unknown], account_id", Assert.Single(data.Report));

@@ -33,7 +33,9 @@ namespace Daoris.Driver.Claude.Tests
                 SkipReplay = fault == "no replay",
                 Turns = s => s.Probes(fault)
             };
-            var result = await Capture.Run(root, home, "requested", server.Files, server.Processes, ct, TimeSpan.Zero).WaitAsync(ct);
+            var provider = Command.Choose(["codex", home, "requested"]);
+            Assert.NotNull(provider);
+            var result = await Capture.Run(provider, root, home, "requested", server.Files, server.Processes, ct, TimeSpan.Zero).WaitAsync(ct);
             server.Verify();
             Assert.Equal(0, server.Processes.Alive);
             Assert.Null(await server.Files.StatAsync(work));

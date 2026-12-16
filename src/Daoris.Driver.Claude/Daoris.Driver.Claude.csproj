@@ -2,6 +2,6 @@
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
-    <InternalsVisibleTo Include="Daoris.Claude.Capture" />
+    <InternalsVisibleTo Include="Daoris.Capture" />
   </ItemGroup>
 </Project>

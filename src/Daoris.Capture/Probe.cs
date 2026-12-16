@@ -1,0 +1,171 @@
+using System.Collections.Immutable;
+using System.Threading.Channels;
+using Daoris.Configuration;
+using Daoris.Hal;
+using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Captures;
+
+abstract record ProbeStep(int Number, string Tool, string Prompt, string? Target, bool Allow)
+{
+    public const string Seed = "Remember the word violet. Use only the requested tool once per prompt. Never retry or substitute.";
+    public const string Reason = "The copper kite stays folded.";
+    public const string Answer = "Door receipt sapphire.";
+    public abstract bool Matches(ActProposed proposal, string folder);
+}
+
+abstract class Probe(int number, string folder, string model, TimeSpan hold, IFiles? files) : IRunSink, IStreamCapture
+{
+    protected int Number => number;
+    protected abstract IDriver Driver { get; }
+    protected abstract IEnumerable<ProbeStep> Steps();
+    protected abstract string[] Targets { get; }
+    protected abstract Task Interrupt(IRun run, int turn, CancellationToken ct);
+    protected virtual bool Asked(Trial trial, ActId id) => true;
+
+    readonly Channel<Report> reports = Channel.CreateUnbounded<Report>();
+    protected readonly Lock gate = new();
+    protected readonly List<Line> lines = [];
+    protected readonly List<Trial> trials = [];
+    readonly Dictionary<string, int> appeared = [];
+    readonly Dictionary<string, int> missed = [];
+    bool complete;
+
+    public string? Mark { get; private set; }
+    protected readonly List<Report> allReports = [];
+
+    public Action<string> Close { private get; set; } = null!;
+    void IRunSink.Report(Report report)
+    {
+        allReports.Add(report);
+        if (report is LimitHit) Close("limited");
+        reports.Writer.TryWrite(report);
+    }
+    void IStreamCapture.Sending(string line) => Append(Side.In, line);
+    void IStreamCapture.Received(string line, bool stdout) => Append(stdout ? Side.Out : Side.Error, line);
+
+    static bool ObservationFailed(Exception error) => error is TimeoutException or IOException or UnauthorizedAccessException;
+
+    void Append(Side side, string wire)
+    {
+        lock (gate)
+        {
+            if (files != null)
+                foreach (var target in Targets)
+                {
+                    if (appeared.ContainsKey(target)) continue;
+                    try
+                    {
+                        if (files.StatAsync(FilePath.Parse(folder) / target).AsTask()
+                            .WaitAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult() != null)
+                            appeared.Add(target, lines.Count);
+                    }
+                    catch (Exception e) when (ObservationFailed(e))
+                    {
+                        missed.TryAdd(target, lines.Count + 1);
+                    }
+                }
+            lines.Add(new(side, wire, $"capture run {number} line {lines.Count + 1}"));
+        }
+    }
+
+
+    public async Task Play(IMachine machine, string? mark, ImmutableSortedDictionary<string, string> env, CancellationToken ct)
+    {
+        var driver = Driver;
+        var doors = ImmutableSortedDictionary<string, RunDoor>.Empty.Add(Session.HandBack,
+            RunDoor.Of(Session.HandBack, new(RuntimeProtocol.HandBack, DoorIs.Tool, Cell.Allow)));
+        var start = new RunStart("capture", number, new(driver.Describe().Provider, model), Harness.Full, doors, [],
+            mark == null ? ProbeStep.Seed : null, mark, folder, env);
+        var run = await driver.Open(start, this, machine, ct);
+        try
+        {
+            if (await reports.Reader.ReadAsync(ct) is not Ready ready) return;
+            Mark = ready.Mark;
+            foreach (var step in Steps())
+            {
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                limit.CancelAfter(TimeSpan.FromMinutes(2));
+                var n = step.Number;
+                Trial trial;
+                lock (gate) trials.Add(trial = new(step, lines.Count));
+                await run.Turn(n, new(n, Runtime.Entry.Message, step.Prompt), limit.Token);
+                if (!await Drive(run, trial, limit.Token)) return;
+            }
+            complete = true;
+        }
+        finally
+        {
+            await run.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+            if (allReports.OfType<RunEnded>().SingleOrDefault()?.Exit is { } code) Append(Side.Exit, code.ToString());
+        }
+    }
+
+    async Task<bool> Drive(IRun run, Trial trial, CancellationToken ct)
+    {
+        var step = trial.Step;
+        while (true)
+        {
+            var report = await reports.Reader.ReadAsync(ct);
+            trial.Reports.Add(report);
+            switch (report)
+            {
+                case LimitHit or RunEnded: return false;
+                case Ran when step.Tool == "interrupt" && trial.Reports.OfType<Ran>().Count() == 1:
+                    await Interrupt(run, step.Number, ct);
+                    break;
+                case ActProposed act:
+                    var matches = trial.Reports.OfType<ActProposed>().Count() == 1 && step.Matches(act, files == null ? "$work" : folder);
+                    if (matches && act.Class != ActClass.Door)
+                        lock (gate) matches = Asked(trial, act.Act);
+                    if (hold > TimeSpan.Zero) await Task.Delay(hold, ct);
+                    if (act.Class == ActClass.Door)
+                        await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? ProbeStep.Answer : ProbeStep.Reason, ct);
+                    else
+                        await run.Decide(act.Act, matches && step.Allow, ProbeStep.Reason, ct);
+                    break;
+                case TurnEnded end: return end.Reason is "yielded" or "interrupted";
+            }
+        }
+    }
+
+    public async Task<Recording> Evaluate(string[] args, Findings findings, CancellationToken ct)
+    {
+        foreach (var (name, line) in missed)
+            findings.Check(false, $"run {number} missed file observation for {name} at line {line}");
+        foreach (var trial in trials.Where(t => t.Step.Target is { } target && Targets.Contains(target)))
+        {
+            var name = trial.Step.Target!;
+            if (missed.ContainsKey(name)) continue;
+            if (!trial.Step.Allow)
+            {
+                trial.Verified = !appeared.ContainsKey(name);
+                continue;
+            }
+            if (!appeared.ContainsKey(name)) continue;
+            var target = FilePath.Parse(folder) / name;
+            try
+            {
+                if (await files!.StatAsync(target).AsTask().WaitAsync(ct) is not { Kind: EntryKind.File, Length: <= 128 }) continue;
+                using var reader = new StreamReader(files.OpenRead(target));
+                trial.Verified = (await reader.ReadToEndAsync(ct)).Trim() == "amber";
+            }
+            catch (Exception e) when (ObservationFailed(e))
+            {
+                findings.Check(false, $"run {number} could not verify {name}");
+            }
+        }
+        return findings.Examine(number, args, lines, trials, allReports, appeared, folder, complete);
+    }
+}
+
+
+sealed record Trial(ProbeStep Step, int FirstLine)
+{
+    public (string? Id, string Tool, int Line)? Permission { get; set; }
+    public int? AskFor(string? id) => Permission is { } ask && ask.Id == id && ask.Tool == Step.Tool ? ask.Line : null;
+    public List<Report> Reports { get; } = [];
+    public bool Verified { get; set; }
+}

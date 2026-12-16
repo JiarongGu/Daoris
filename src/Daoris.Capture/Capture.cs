@@ -4,12 +4,25 @@ using Daoris.Doctrine;
 using Daoris.Hal;
 using Daoris.Runtime;
 
-namespace Daoris.Driver.Claude;
+namespace Daoris.Captures;
+
+abstract class Provider(string name, Findings findings)
+{
+    public Findings Findings => findings;
+    readonly string file = Guid.NewGuid().ToString();
+    public string Output(Recording first) => $"tests/Daoris.Driver.{name}.Tests/Captures/{FileName(first)}.json";
+    protected virtual string FileName(Recording first) => file;
+    public abstract Scrub Scrubber(string work, string home, Func<string, bool> scan);
+    public abstract Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files);
+    public virtual IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env) => null;
+    public virtual Task Finish() => Task.CompletedTask;
+    public virtual FilePath? Transcript(string home, string work) => null;
+}
 
 static class Capture
 {
-    public static async Task<CaptureSet> Run(string root, string account, string model, IFiles files, IProcesses processes,
-        CancellationToken ct, TimeSpan? hold = null, bool dedicatedHome = false)
+    public static async Task<CaptureSet> Run(Provider provider, string root, string account, string model, IFiles files,
+        IProcesses processes, CancellationToken ct, TimeSpan? hold = null)
     {
         var home = Path.TrimEndingDirectorySeparator(Path.GetFullPath(account)).Replace('\\', '/');
         var repo = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/'));
@@ -21,24 +34,23 @@ static class Capture
         {
             throw new InvalidDataException("Cannot load the private-name list declared in daoris.json.");
         }
-        var scrub = new Scrub(work.Text, home, scan);
+        var scrub = provider.Scrubber(work.Text, home, scan);
         scrub.Identifier(model, "model");
         var env = ImmutableSortedDictionary.CreateBuilder<string, string>();
-        foreach (var key in new[] { "PATH", "PATHEXT", "COMSPEC", "ProgramFiles", "CLAUDE_CODE_GIT_BASH_PATH" })
+        foreach (var key in new[] { "PATH", "PATHEXT", "COMSPEC", "ProgramFiles" })
             if (Environment.GetEnvironmentVariable(key) is { } value) env[key] = value;
         foreach (var key in new[] { "HOME", "USERPROFILE", "TEMP", "TMP" }) env[key] = scratch.Text;
-        var findings = new Findings();
+        var findings = provider.Findings;
         var tapes = new List<Recording>();
         string? mark = null;
         try
         {
-            await files.CreateFolderAsync(work);
-            await using var reads = dedicatedHome ? new ConfigurationReads() : null;
-            if (OperatingSystem.IsWindows()) reads?.Begin(home, scratch.Text, work.Text);
+            await files.CreateFolderAsync(work).AsTask().WaitAsync(ct);
+            await using var monitor = provider.Prepare(home, scratch.Text, work.Text, env);
             for (var number = 1; number <= 2; number++)
             {
                 await using var machine = new Machine(files, processes);
-                var run = new Scenario(number, home, work.Text, model, hold ?? TimeSpan.FromMilliseconds(400), files);
+                var run = provider.Scenario(number, home, work.Text, model, hold ?? TimeSpan.FromMilliseconds(400), files);
                 try { await run.Play(machine, mark, env.ToImmutable(), ct); }
                 catch (MarkRefusedException)
                 {
@@ -49,20 +61,18 @@ static class Capture
                 mark = run.Mark;
                 if (mark == null || !findings.CanResume) break;
             }
-            if (reads != null && OperatingSystem.IsWindows())
-                findings.Check(await reads.Unopened(), "CLAUDE.md and settings files unopened at monitored locations");
-            else findings.UnprovenConfiguration();
+            await provider.Finish();
             var (data, json) = scrub.Clean(findings.Finish(tapes));
-            var output = repo / "tests/Daoris.Driver.Claude.Tests/Captures";
-            await files.CreateFolderAsync(output);
-            await files.WriteWholeAsync(output / $"{tapes[0].Arguments.Last()}.json", Encoding.UTF8.GetBytes(json), ct);
+            var output = repo / provider.Output(data.Runs[0]);
+            await files.CreateFolderAsync(output.Parent!.Value).AsTask().WaitAsync(ct);
+            await files.WriteWholeAsync(output, Encoding.UTF8.GetBytes(json), ct);
             return data;
         }
         finally
         {
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            async Task Remove(FilePath path) => await files.DeleteAsync(path, true, cleanup.Token);
-            await Task.WhenAll(Remove(scratch), Remove(FilePath.Parse(Launch.TranscriptFolder(home, work.Text))));
+            async Task Remove(FilePath path) => await files.DeleteAsync(path, true, cleanup.Token).AsTask().WaitAsync(cleanup.Token);
+            await Task.WhenAll(Remove(scratch), provider.Transcript(home, work.Text) is { } path ? Remove(path) : Task.CompletedTask);
         }
     }
 }

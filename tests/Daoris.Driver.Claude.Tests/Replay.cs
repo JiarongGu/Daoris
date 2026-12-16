@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Daoris.Driver.Claude.Tests;
 
-sealed class Replay : Machine
+sealed class Replay : Captures.Machine
 {
     readonly Recording recording;
     readonly MemoryFiles files;

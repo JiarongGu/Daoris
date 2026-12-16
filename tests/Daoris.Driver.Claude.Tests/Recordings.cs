@@ -10,7 +10,7 @@ static partial class Recordings
     const string Sdk = "@anthropic-ai/claude-agent-sdk@0.3.346 sdk.d.ts";
     const string Inferred = "inferred from note 42";
     public const string Mark = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
-    public static Recording Tape(params Line[] lines) => new("2.1.346", lines);
+    public static Recording Tape(params Line[] lines) => new("2.1.346", lines) { Arguments = ["--session-id", "$session"] };
     public static Line In(string wire, string source = Inferred) => new(Side.In, wire, source);
     public static Line Out(string wire, string source = Inferred) => new(Side.Out, wire, source);
     public static Line Error(string text) => new(Side.Error, text, Inferred);

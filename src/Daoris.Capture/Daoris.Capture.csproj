@@ -5,9 +5,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="Daoris.Captures" />
     <ProjectReference Include="..\Daoris.Driver.Claude\Daoris.Driver.Claude.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
     <ProjectReference Include="..\Daoris.Doctrine\Daoris.Doctrine.csproj" />
-    <InternalsVisibleTo Include="Daoris.Claude.Capture.Tests" />
+    <InternalsVisibleTo Include="Daoris.Capture.Tests" />
   </ItemGroup>
 </Project>

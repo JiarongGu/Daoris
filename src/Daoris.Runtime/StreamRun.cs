@@ -2,9 +2,18 @@ using Daoris.Hal.Protocol;
 
 namespace Daoris.Runtime;
 
+/// <summary>Optional tap at the actual stdin write and line readers, including the drain at close.</summary>
+public interface IStreamCapture
+{
+    Action<string> Close { set; }
+    void Sending(string line);
+    void Received(string line, bool stdout);
+}
+
 /// <summary>One Hal tree speaking lines. Calls, incoming lines, readiness and opening cancellation
 /// share a lock. The driver owns the protocol and supplies the interrupt for a still active turn.</summary>
-public abstract partial class StreamRun(IRunSink sink, IMachine machine, ProgramStarted program, TimeProvider clock, bool warm) : IRun
+public abstract partial class StreamRun(IRunSink sink, IMachine machine, ProgramStarted program, TimeProvider clock, bool warm,
+    IStreamCapture? capture = null) : IRun
 {
     readonly ProgramStreams streams = program.Streams ?? throw new InvalidOperationException("the program has no streams");
     readonly Lock gate = new();
@@ -26,8 +35,8 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     protected abstract void Say(int turn, Entry message);
     protected abstract void Decide(ActId act, bool allow, string? reason);
     protected abstract void Result(ActId act, ActEnd end, string text);
-    protected virtual void Sending(string line) { }
-    protected virtual void Received(string line, bool stdout) { }
+    void Sending(string line) => capture?.Sending(line);
+    void Received(string line, bool stdout) => capture?.Received(line, stdout);
 
     public static T Value<T>(CallResult<T> result) where T : class => result.Fault is { } fault
         ? throw new HalFault(fault, result.Reason) : result.Value ?? throw new InvalidOperationException("missing Hal reply");
@@ -98,6 +107,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
 
     async Task<IRun> Open(CancellationToken ct, CancellationToken deadline)
     {
+        capture?.Close = Close;
         using var cancellation = ct.Register(() => AbortOpening(true));
         using var timeout = deadline.Register(() => AbortOpening(false));
         lifetime = Serve();

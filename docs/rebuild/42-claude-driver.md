@@ -448,18 +448,23 @@ that tree's `proc.ended` code. Check the program is gone.
 ### How to take a recording
 The command needs Windows, .NET 10, Claude Code and its shell on PATH, the repository's private
 list and a signed-in account home. From the repository root the person runs
-`dotnet run --project src/Daoris.Claude.Capture -- "<account-home>" "<model>"`
+`dotnet run --project src/Daoris.Capture -- claude "<account-home>" "<model>"`
 with the account folder and a model the account can use. Allow two minutes per turn and
 ten minutes overall plus cleanup. Review the scrubbed recording and report before keeping them.
 
 The standalone command has no bus or session consumer for `RunMachine`. Its
-[`IMachine`](../../src/Daoris.Claude.Capture/Machine.cs) keeps the launch arguments for the
+[`IMachine`](../../src/Daoris.Capture/Machine.cs) keeps the launch arguments for the
 recording, passes the same launch to Hal's `IProcesses` and uses its `ITree` for the streams,
 stop, kill and exit. The same path takes `FakeProcesses` in tests. Hal supplies the required
 environment. Give it the program and shell search paths, point HOME, USERPROFILE and temp at
 the disposable parent of the empty working folder under `_fixtures/`, and name the person's
 account with `CLAUDE_CONFIG_DIR`. Keep the transcript in the account home through resume. On exit,
 even after failure, remove both the scratch tree and its project folder under the account's `projects/`.
+
+The [shared recorder](../../src/Daoris.Capture/Probe.cs) owns the line order, file observations,
+deadlines and run lifetime. Both providers use the same recording, check report and final
+private-name scan. [Claude](../../src/Daoris.Capture/Claude/) supplies its scenario, wire
+fields and findings, including the configuration monitor.
 
 Seven prompts do one job each. The cold seed gives a word. Allow Write, refuse Write, allow
 an echo to a file, refuse an echo to a different file, then Read the allowed command's file.
@@ -484,7 +489,7 @@ the inferred controls, input, tool and result order and any malformed frames. A 
 can still make a useful tape. An incomplete cold run, a protocol or settings failure or a
 refused mark can leave just the first run. A missed refusal quote still lets resume be tested.
 
-`Scenario` closes the run on the driver's first `LimitHit`, even without a result. A rejection held during
+The recorder closes the run on the driver's first `LimitHit`, even without a result. A rejection held during
 opening stops capture at readiness before the first prompt. Close input without
 sending an interrupt on the rejected turn. Drain the lines and keep the exit and earlier effects.
 Do not resume. Report that the account is limited until the reset in UTC, or say the reset time

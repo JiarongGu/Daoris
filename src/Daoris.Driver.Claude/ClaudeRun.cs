@@ -5,17 +5,14 @@ using static Daoris.Runtime.Report;
 namespace Daoris.Driver.Claude;
 
 sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
-    ProgramStarted program, TimeProvider clock, ICapture? capture) : StreamRun(sink, machine, program, clock, warm)
+    ProgramStarted program, TimeProvider clock, ICapture? capture) : StreamRun(sink, machine, program, clock, warm, capture)
 {
     Protocol state = initial;
+    readonly ICapture? tap = capture;
     bool interrupted;
-
-    protected override void Sending(string line) => capture?.Sending(line);
-    protected override void Received(string line, bool stdout) => capture?.Received(line, stdout);
 
     protected override void Initialize()
     {
-        capture?.Close = Close;
         var id = Guid.NewGuid().ToString();
         state = state with { Awaiting = state.Awaiting.Add(id, new Control.Initialize()) };
         Send(Codec.Initialize(id));
@@ -72,7 +69,7 @@ sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRu
         if (!request.MustRefuse && request.Kind == RequestKind.Permission)
         {
             var use = state.Turn!.Open[request.ToolUseId!];
-            var hold = use.Class != ActClass.Door && (capture?.Hold(request, use.Name) ?? card.Caught(use.Class) == Catch.Decided);
+            var hold = use.Class != ActClass.Door && (tap?.Hold(request, use.Name) ?? card.Caught(use.Class) == Catch.Decided);
             if (!hold)
                 Answer(request, Codec.Permission(request, use, true, null));
             return;

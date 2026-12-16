@@ -15,7 +15,7 @@ sealed partial class Server : Rows
     public static IDriver Driver(TimeProvider clock) => new CodexDriver([new("requested", 200_000)], clock);
     public readonly MemoryFiles Files = new();
     public readonly FakeProcesses Processes;
-    public readonly Claude.Machine Machine;
+    public readonly Captures.Machine Machine;
     public readonly TaskCompletionSource Launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int Launches;
     public int Resumes;
@@ -48,7 +48,7 @@ sealed partial class Server : Rows
         Machine = new StandIn(this, Files, Processes);
     }
 
-    sealed class StandIn(Server server, MemoryFiles files, FakeProcesses processes) : Claude.Machine(files, processes)
+    sealed class StandIn(Server server, MemoryFiles files, FakeProcesses processes) : Captures.Machine(files, processes)
     {
         public override Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
             path == "/alias" ? Task.FromResult(new CallResult<FileEntry>(null, Value: new(true, 0, default, "/cast")))

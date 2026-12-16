@@ -2,7 +2,7 @@ using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 
-namespace Daoris.Driver.Claude;
+namespace Daoris.Captures;
 
 class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
 {
@@ -14,7 +14,7 @@ class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
     public virtual async Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct)
     {
         var entry = await files.StatAsync(FilePath.Parse(path.Replace('\\', '/'))).AsTask().WaitAsync(ct);
-        return new(null, Value: entry is { } item ? new(item.Kind == EntryKind.Folder, item.Length, item.Modified) : null);
+        return new(null, Value: entry is { } item ? new(item.Kind == EntryKind.Folder, item.Length, item.Modified, item.Resolved?.Text) : null);
     }
 
     public virtual async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)

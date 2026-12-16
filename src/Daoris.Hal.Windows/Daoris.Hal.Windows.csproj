@@ -5,6 +5,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
     <InternalsVisibleTo Include="Daoris.Hal.Windows.Tests" />
-    <InternalsVisibleTo Include="Daoris.Claude.Capture" />
+    <InternalsVisibleTo Include="Daoris.Capture" />
   </ItemGroup>
 </Project>
