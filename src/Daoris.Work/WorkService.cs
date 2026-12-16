@@ -77,7 +77,7 @@ public sealed partial class WorkService
                     if (ReadingFact(read.Message, replay: false)) continue;
                     if (message.Kind is Requested or Closed or Became && Observe(SessionFact.Read(message), read.Pos) is { } id)
                         await SettleAsync(id);
-                    else if (message.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Finished)
+                    else if (message.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Landing or DeliveryService.Finished)
                     {
                         Fold(message, read.Message.Seq);
                         if (message.Kind == DeliveryService.Finished) await SettleAsync(message.Subject);
@@ -176,7 +176,8 @@ public sealed partial class WorkService
                 case "status" when !input.TryGetProperty("status", out _):
                     await AnswerAsync(read, task);
                     return;
-                case "status" when Field("status") == "abandoned" && task.Holder is null && task.Status is "ready" or "waiting" && session is null:
+                case "status" when Field("status") == "abandoned" && task.Holder is null &&
+                    task.Status is "ready" or "waiting" or "readyToLand" or "person" && session is null:
                     change = new(task.Copy is null ? Changed : Returning, id) { Body = "abandoned" };
                     break;
                 case "status":
@@ -188,7 +189,7 @@ public sealed partial class WorkService
                         throw new Refusal("Report progress on a live claim of your own.");
                     change = new(Changed, id) { Body = Field("status") };
                     break;
-                case "claim" when task.Status == "ready" && !writers.ContainsKey(id):
+                case "claim" when task.Status is "ready" or "readyToLand" or "person" && !writers.ContainsKey(id):
                     await RecordAsync(new(Staffing, id) { Re = seq });
                     BeginClaim(id, read);
                     return;

@@ -142,7 +142,7 @@ public sealed class ReadingTests : IAsyncLifetime
     {
         var seen = await rig.Until(Rig.Written("delivery.finished@1", task)).WaitAsync(until);
         Assert.Equal(outcome, seen[^1].Message.Body);
-        if (outcome == "readyToLand") await rig.Until(Rig.Written("task.status@1", task)).WaitAsync(until);
+        if (outcome == "readyToLand") await rig.Until(m => m.Message.Kind == "task.status@1" && m.Message.Body == outcome).WaitAsync(until);
         return await Ask("status", new { task });
     }
 

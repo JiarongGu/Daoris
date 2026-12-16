@@ -10,8 +10,9 @@ public sealed record BoardNote(Words Author, string Text, Words? Action);
 public sealed record BoardReview(Words Verdict, string Session, string Provider, string Model, string? Effort,
     string Family, bool Fallback, string Findings);
 public sealed record BoardCheck(string Name, Words State, string? Detail, string? Role, string? Scope, BoardReview? Review);
+public sealed record BoardLanding(Words State, string Line, string Commit, string Head, string Tree, IReadOnlyList<string> Paths, string? Reason);
 public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
-    string? Commit, IReadOnlyList<BoardCheck>? Requirements);
+    string? Commit, IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings);
 public sealed record PendingInput(int Number, string Text, Words Author, Words State)
 {
     internal static IEnumerable<(int Number, Words State)> States(Session session)

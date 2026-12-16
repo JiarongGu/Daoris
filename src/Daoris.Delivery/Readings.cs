@@ -9,7 +9,7 @@ public sealed record ReadingRequest(Check Check, CopyLease Copy, string Brief, s
 public sealed record ReadReport(string Session, string? Result, string? Reason, string? Provider = null, string? Model = null,
     string? Effort = null, string? Family = null, bool SingleFamily = false, bool Expired = false, string? Revision = null);
 public sealed record Review(string Session, string Provider, string Model, string? Effort, string Family, bool Fallback,
-    string Revision, string Patch, string Verdict, string Findings);
+    string Revision, string Patch, string Verdict, string Findings, string? PatchId);
 
 public sealed partial class DeliveryService
 {
@@ -70,7 +70,17 @@ public sealed partial class DeliveryService
         var (brief, hash) = Inputs(job, pending.Check, avoid);
         pending = pending with { Inputs = hash };
         var patch = Digest(before.Patch);
-        if (revision is { } current && evidence.TryGetValue(KeyOf(job.Id, pending, current, patch), out var known) &&
+        var replay = job.Candidate!.Replay;
+        if (replay is not null && before.PatchId is { Length: > 0 } id &&
+            replay.FirstOrDefault(r => r.Check == pending.Check && r.Review?.PatchId == id) is { Review: { } review } carried &&
+            review.Revision == revision && readers.Accepts(review.Session) &&
+            (review.Family != avoid || review.Fallback))
+        {
+            var pass = carried with { Commit = pending.Commit, Tree = pending.Tree, Inputs = hash, Review = review with { Patch = patch } };
+            await RecordAsync(job, Checked, pass, until: ct);
+            return pass;
+        }
+        if (replay is null && revision is { } current && evidence.TryGetValue(KeyOf(job.Id, pending, current, patch), out var known) &&
             readers.Accepts(known.Review?.Session))
         {
             await RecordAsync(job, Checked, known, until: ct);
@@ -94,9 +104,9 @@ public sealed partial class DeliveryService
             string.IsNullOrWhiteSpace(report.Family) || report.Family == avoid && !report.SingleFamily)
             return await Miss("The reader, model or family did not satisfy the reading.");
         if (VerdictOf(report.Result) is not { } verdict) return await Miss("Missing or invalid verdict.");
-        var review = new Review(report.Session, report.Provider, report.Model, report.Effort, report.Family,
-            report.Family == avoid, report.Revision, patch, verdict.Verdict, verdict.Findings);
-        var result = pending with { State = verdict.Verdict == "pass" ? "passed" : "failed", Review = review };
+        var verdictBy = new Review(report.Session, report.Provider, report.Model, report.Effort, report.Family,
+            report.Family == avoid, report.Revision, patch, verdict.Verdict, verdict.Findings, before.PatchId);
+        var result = pending with { State = verdict.Verdict == "pass" ? "passed" : "failed", Review = verdictBy };
         await RecordAsync(job, Checked, result, until: ct);
         return result;
     }

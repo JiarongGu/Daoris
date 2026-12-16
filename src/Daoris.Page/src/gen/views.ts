@@ -264,6 +264,7 @@ export interface BoardTask {
   after?: Words;
   brief: string;
   commit?: string;
+  landings?: BoardLanding[];
   notes: BoardNote[];
   repository: string;
   requirements?: BoardCheck[];
@@ -458,6 +459,16 @@ export interface TurnStarted {
 export interface Usage {
   input: number;
   output: number;
+}
+
+export interface BoardLanding {
+  commit: string;
+  head: string;
+  line: string;
+  paths: string[];
+  reason?: string;
+  state: Words;
+  tree: string;
 }
 
 export interface BoardNote {

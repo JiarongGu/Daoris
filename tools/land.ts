@@ -8,7 +8,8 @@ import { copyCarried } from "./worktree-setup.mjs";
 import { acquireLock, checksVersion, findReceipt, mergeBase, treeOf } from "./receipt.ts";
 import { doctrineDll } from "./rebuild-checks.ts";
 
-export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string; recheck?: boolean };
+type Expected = { candidate: string; tree: string; head: string; line: string };
+export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string; recheck?: boolean; expected?: Expected };
 
 export function land(branch: string, o: Options): { ok: boolean; message: string } {
   const main = resolve(o.main);
@@ -38,13 +39,35 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   try { release = acquireLock(main, { name: "land", branch, waitMs: 0 }); } catch (e) { return refuse((e as Error).message); }
   try { return landLocked(); } finally { release(); }
 
+  // Check the named refs as well as both checkouts. Checks can move a branch
+  // even without changing a single file in the checked tree.
+  function matches(proof: Expected) {
+    const same = (cwd: string, value: string, ...args: string[]) => {
+      const result = git(cwd, ...args);
+      return result.ok && result.out === value;
+    };
+    const base = git(main, "rev-parse", "HEAD^{tree}");
+    return base.ok && base.out !== proof.tree && proof.line === "main" && branch !== "main" &&
+      [proof.candidate, proof.tree, proof.head].every(id => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(id)) &&
+      same(worktree!, "refs/heads/" + branch, "symbolic-ref", "HEAD") &&
+      same(worktree!, proof.candidate, "rev-parse", "HEAD") &&
+      same(worktree!, proof.tree, "rev-parse", "HEAD^{tree}") &&
+      same(main, "refs/heads/main", "symbolic-ref", "HEAD") &&
+      same(main, proof.head, "rev-parse", "HEAD") &&
+      same(main, "", "status", "--porcelain") && same(worktree!, "", "status", "--porcelain") &&
+      git(main, "merge-base", "--is-ancestor", proof.head, proof.candidate).ok &&
+      git(main, "diff", "--quiet", proof.head, proof.candidate, "--", "daoris.json", "daoris.lock").ok;
+  }
+
   function landLocked() {
+  const expected = o.expected;
+  if (expected && !matches(expected)) return refuse("expected candidate, tree or destination changed, or requires a person");
   if (o.push) {
     if (!git(main, "fetch", "origin", "main").ok) return refuse(`could not fetch origin; see ${logFile}`);
     if (!git(main, "merge-base", "--is-ancestor", "origin/main", "main").ok) return refuse("origin/main has commits main lacks; bring main up to date first");
   }
 
-  const holdsMain = git(worktree, "merge-base", "--is-ancestor", "main", "HEAD").ok;
+  const holdsMain = !!expected || git(worktree, "merge-base", "--is-ancestor", "main", "HEAD").ok;
   // A fast-forward can reuse the builder's run only from the same merge base and with the same checks.
   const receipt = holdsMain && !o.recheck ? findReceipt(worktree, {
     tree: treeOf(worktree), base: mergeBase(worktree), version: checksVersion(main),
@@ -55,7 +78,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
     return refuse(`rebase onto main conflicts in: ${files.join(", ")}`);
   }
   // What is judged is this sha, and what lands is this sha: a branch that moves during the checks lands nothing unchecked.
-  const tip = git(worktree, "rev-parse", "HEAD").out;
+  const tip = expected?.candidate ?? git(worktree, "rev-parse", "HEAD").out;
 
   const commits =git(worktree, "log", `main..${tip}`, "--format=%H%x09%s").out.split(/\r?\n/).filter(Boolean);
   for (const line of commits) {
@@ -92,9 +115,10 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
     writeFileSync(messages, git(worktree, "log", "--format=%B", `main..${tip}`).out);
     if (!run(["dotnet", doctrine, "check", "names", "--message", messages], worktree, 120_000).ok) return refuse(`a commit message names something private; see ${logFile}`);
   }
+  if (expected && !matches(expected)) return refuse("expected candidate, tree or destination changed during checks");
   if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
 
-  const before = git(main, "rev-parse", "HEAD").out;
+  const before = expected?.head ?? git(main, "rev-parse", "HEAD").out;
   if (!git(main, "merge", "--ff-only", "--quiet", tip).ok) return refuse(`main would not fast-forward; see ${logFile}`);
   if (o.push && !git(main, "push", "origin", "main").ok) return refuse(`landed locally, push failed; see ${logFile}`);
   const range = git(main, "log", "--oneline", `${before}..HEAD`).out;
@@ -106,12 +130,21 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
+  const flags = ["--expected-candidate", "--expected-tree", "--expected-head", "--line"];
+  let expected: Expected | undefined;
+  if (args.some(a => a.startsWith("--expected") || a.startsWith("--line"))) {
+    if (args.length !== 9 || args[0].startsWith("-") || flags.some((f, i) => args[1 + i * 2] !== f || !args[2 + i * 2] || args[2 + i * 2].startsWith("-"))) {
+      console.log("usage: node tools/land.ts <branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line main");
+      process.exit(2);
+    }
+    expected = { candidate: args[2], tree: args[4], head: args[6], line: args[8] };
+  }
   const w = args.indexOf("--waive-tests-first");
   const waive = w >= 0 ? args[w + 1] : undefined;
   const branch = args.find((a, i) => !a.startsWith("--") && !(w >= 0 && i === w + 1));
   if (!branch) { console.log("usage: node tools/land.ts <branch> [--dry-run] [--push] [--recheck] [--waive-tests-first \"<why>\"]"); process.exit(2); }
   const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 30_000 }).stdout.trim();
-  const r = land(branch, { main: root || process.cwd(), dryRun: args.includes("--dry-run"), push: args.includes("--push"), recheck: args.includes("--recheck"), waiveTestsFirst: waive });
+  const r = land(branch, { main: root || process.cwd(), expected, dryRun: args.includes("--dry-run"), push: args.includes("--push"), recheck: args.includes("--recheck"), waiveTestsFirst: waive });
   console.log(r.message);
   process.exit(r.ok ? 0 : 1);
 }

@@ -216,8 +216,16 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
         var repo = copy.Repository;
         if (copy.Branch is not { } branch || !await programs.Matches(repo, ct, "show-ref", "--verify", "--quiet", Branch(branch))) return;
         if (await programs.Git(repo, ct, "reflog", "show", "-1", "--format=%gs", Branch(branch)) != Reason(copy)) return;
+        await RetireAsync(copy, copy.Commit, ct);
+    }
+
+    public async Task RetireAsync(CopyLease copy, string tip, CancellationToken ct)
+    {
+        var repo = copy.Repository;
+        var branch = copy.Branch!;
+        if (!await programs.Matches(repo, ct, "show-ref", "--verify", "--quiet", Branch(branch))) return;
         var list = await programs.Git(repo, ct, "worktree", "list", "--porcelain", "-z");
         if (list.Split('\0').Contains($"branch {Branch(branch)}")) throw new IOException($"{branch} is checked out elsewhere");
-        await programs.Git(repo, ct, "update-ref", "--no-deref", "-d", Branch(branch), copy.Commit);
+        await programs.Git(repo, ct, "update-ref", "--no-deref", "-d", Branch(branch), tip);
     }
 }

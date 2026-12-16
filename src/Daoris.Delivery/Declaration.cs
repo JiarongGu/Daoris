@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Daoris.Copies;
 
 namespace Daoris.Delivery;
 
@@ -29,10 +30,11 @@ public sealed record Check(string Name, string? Run, int Minutes, string? Role =
 
 sealed class DeclarationRefused(string message) : Exception(message);
 
-sealed record Declaration(Check[] Checks, int Tries)
+sealed record Declaration(Check[] Checks, int Tries, string? Land, MergeRules Rules)
 {
     sealed record Entry(string Name, string? Run, string? Role, int? Minutes, string[]? Readings);
-    sealed record Section(JsonElement? Readers, int? Tries);
+    sealed record Section(JsonElement? Readers, int? Tries, string? Land, bool? AutoLand,
+        string[]? Generated, Dictionary<string, string>? Records);
     sealed record Root(Entry[]? Checks, JsonElement? Gates, Section? Delivery);
 
     public static Declaration Parse(string? json)
@@ -68,6 +70,11 @@ sealed record Declaration(Check[] Checks, int Tries)
             check.Arguments();
             checks.Add(check);
         }
-        return new([.. checks], tries);
+        var delivery = root?.Delivery;
+        var rules = new MergeRules(delivery?.Generated ?? [], delivery?.Records ?? []);
+        if (rules.Invalid() is { } reason) throw new DeclarationRefused(reason);
+        if (delivery?.Land is { } command) new Check("delivery.land", command, 30).Arguments();
+        else if (delivery?.AutoLand == true) throw new DeclarationRefused("Declare delivery.land before enabling it.");
+        return new([.. checks], tries, delivery?.AutoLand == false ? null : delivery?.Land, rules);
     }
 }

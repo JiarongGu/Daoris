@@ -8,7 +8,8 @@ public sealed record CopyRequest(string Repository, string Task, string Branch);
 public sealed record CandidateSource(string Commit, string Tree, string Head, string? Declaration);
 public sealed record CopyLease(string Id, string Repository, string Task, string Path, string? Branch, string Source, string Commit);
 public sealed record CopyUsage(long Bytes, long Budget);
-public sealed record Inspection(bool Clean, string? Patch, string? Reason);
+public sealed record Inspection(bool Clean, string? Patch, string? Reason, string? PatchId = null);
+public sealed record LandResult(string State, string Head, string Commit, string Tree, string[] Paths, string? Reason = null, bool Resolved = false);
 public sealed record CopyReturn(string Id, string? Save, string[] AtRisk, string? Pending = null);
 public sealed class CopyRefusedException(string reason) : Exception(reason);
 
@@ -30,6 +31,12 @@ public sealed class CopyClient(Handle caller)
 
     public Task<Inspection> InspectAsync(string id, string head, DateTimeOffset by, CancellationToken until) =>
         Call<Inspection>(Request(CopiesService.Inspect, id, new { head }, null, by), until);
+
+    public Task<LandResult> PrepareAsync(string id, string commit, string head, MergeRules rules, string key, DateTimeOffset by, CancellationToken until) =>
+        Call<LandResult>(Request(CopiesService.Prepare, id, new { commit, head, rules }, key, by), until);
+
+    public Task<LandResult> LandedAsync(string id, string commit, string head, string key, DateTimeOffset by, CancellationToken until) =>
+        Call<LandResult>(Request(CopiesService.Landed, id, new { commit, head }, key, by), until);
 
     /// <summary>The first answer releases the occupant before cleanup. Another call reports
     /// the last outcome and starts a new attempt if cleanup remains pending.</summary>

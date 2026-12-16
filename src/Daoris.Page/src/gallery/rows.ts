@@ -185,7 +185,9 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
             notes: [{ action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Keep the greenhouse dates." },
               { author: holder, text: "The autumn dates have moved." }] } }),
         row("task/4", "task", { text: "Soil readings (#4)", state: { key: "views.task.checking" },
-          task: { ...task, brief: "Add the latest soil readings to the log.", commit: "d1ec391e", requirements: [
+          task: { ...task, brief: "Add the latest soil readings to the log.", commit: "d1ec391e",
+            landings: [{ state: { key: "views.land.unknown" }, line: "main", commit: "b6208def",
+              tree: "697cf3fe", head: "b8d3a14c", paths: ["garden/soil.csv"] }], requirements: [
             { name: "soil", state: { key: "views.check.passed" } },
             { name: "dates", state: { key: "views.check.failed" }, detail: "Missing date on line 3." },
             { name: "报表", state: { key: "views.check.running" } },
@@ -199,8 +201,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         row("task/3", "task", { text: "整理花园笔记 (#3)", state: { key: "views.task.waiting" },
           wait: { key: "views.task.wait", args: { tasks: "Soil readings (#4)" } },
           task: { ...task, brief: "请保留温室记录。", after: { key: "views.task.after", args: { task: "Soil readings (#4)" } } } }),
-        row("task/1", "task", { text: "Irrigation log (#1)", state: { key: "views.task.readyToLand" },
-          task: { ...task, brief: "Record the latest readings." } }));
+        row("task/1", "task", { text: "Irrigation log (#1)", state: { key: "views.task.done" },
+          task: { ...task, brief: "Record the latest readings.", landings: [
+            { state: { key: "views.land.landed" }, line: "main", commit: "a613bcde", tree: "70b11865", head: "f367b275", paths: [] },
+          ] } }));
     }
     for (const receipt of selected ? receipts.filter(r => r.card.session === session) : receipts.slice(0, 1))
       rows.push(row("receipt/" + receipt.card.seq, "receipt", { receipt, evidence: { seq: receipt.card.seq } }));

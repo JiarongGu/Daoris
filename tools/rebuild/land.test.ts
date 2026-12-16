@@ -64,6 +64,16 @@ test("expected mode never rebases and a partial expectation cannot select ordina
   assert.deepEqual(expected(main, tree), proof);
 });
 
+test("a matching expectation cannot automate an empty or configuration change", () => {
+  const { main, tree } = scratch();
+  const head = git(main, "rev-parse", "HEAD");
+  git(tree, "commit", "--allow-empty", "-m", "empty" + trailer);
+  assert.equal(land("rw/x", { main, expected: expected(main, tree), checks: ok }).ok, false);
+  commit(tree, "daoris.json", "{}", "configuration" + trailer);
+  assert.equal(land("rw/x", { main, expected: expected(main, tree), checks: ok }).ok, false);
+  assert.equal(git(main, "rev-parse", "HEAD"), head);
+});
+
 // A main repository with one commit, and a worktree on branch rw/x.
 function scratch() {
   const base = fixture("land");

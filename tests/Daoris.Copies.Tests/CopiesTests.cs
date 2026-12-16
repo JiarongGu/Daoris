@@ -539,6 +539,44 @@ public sealed class CopiesTests : IAsyncLifetime
     static readonly string Change = new('c', 40), Content = new('d', 40);
     string? changed, merged;
 
+    [Fact]
+    public async Task Stopping_preparation_ends_the_git_process_that_owns_the_merge()
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        changed = "src/a";
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Until);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var killed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        holdMerge = async token =>
+        {
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(token, Until);
+            started.TrySetResult();
+            try { await new TaskCompletionSource().Task.WaitAsync(wait.Token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { killed.TrySetResult(); throw; }
+        };
+        var preparing = new CopyClient(delivery).PrepareAsync(copy.Id, Change, Tip, new([], []), "cancel", By, stop.Token);
+        await started.Task.WaitAsync(Until);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => preparing);
+        await killed.Task.WaitAsync(Until);
+    }
+
+    Func<CancellationToken, Task>? holdMerge;
+
+    [Fact]
+    public async Task A_squash_already_on_the_line_differs_from_an_empty_task()
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        changed = "src/a";
+        merged = "landed";
+        var proof = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, Earlier, new([], []), "already", By, Until);
+        Assert.Equal("landed", proof.State);
+    }
+
     [Theory]
     [InlineData("daoris.json", "person")]
     [InlineData("daoris.lock", "person")]
@@ -606,6 +644,7 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["merge-base", ..] when changed is not null: output = Tip; break;
             case ["diff", ..] when changed is not null: output = changed.Length == 0 ? "" : changed + "\0"; break;
             case ["merge-tree", ..]:
+                if (holdMerge is not null) await holdMerge(killed);
                 code = merged == "unknown" ? 1 : 0;
                 output = (merged == "landed" ? Tip : Content) + "\0" + (code == 1 ? "src/a b\0" : "");
                 break;
@@ -627,10 +666,14 @@ public sealed class CopiesTests : IAsyncLifetime
                 output = switched ?? (made.Contains("--detach") ? "HEAD" : made[^1]);
                 break;
             case ["rev-parse", ..] when args[^1].StartsWith("refs/daoris/saves/", StringComparison.Ordinal):
-                output = lostSave ? Tip : Earlier;
+                output = lostSave ? Tip : changed is null ? Earlier : Change;
                 break;
             case ["rev-parse", ..]:
                 output = args.Contains("HEAD") && runs.Any(r => r.Arguments.Contains("--detach")) ? Earlier : Tip;
+                break;
+            case ["patch-id", ..]:
+                await io.Input.CopyToAsync(Stream.Null, killed);
+                output = "patch id";
                 break;
             case ["diff", ..]: output = "patch"; break;
             case ["ls-tree", ..]: output = "daoris.json"; break;

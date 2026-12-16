@@ -62,25 +62,47 @@ public sealed partial class DeliveryService
                     await RecordAsync(job, Finished, "blocked", $"daoris.json at {pin.Head}: {e.Message}", ct);
                     return;
                 }
-                candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries);
+                candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries, rules.Land, rules.Rules);
                 job.Pin(candidate, (await RecordAsync(job, Pinned, candidate)).Seq);
             }
-            var groups = candidate.Checks.Index().GroupBy(item => item.Item.Name);
-            var results = await Task.WhenAll(groups.Select(group => ProveAsync(job, candidate, ask, group, ct)));
-            ct.ThrowIfCancellationRequested();
-            var errors = results.SelectMany(group => group).Where(r => r.State != "passed").ToArray();
-            var decision = errors.Length == 0 ? "readyToLand" :
-                errors.All(r => r.State == "notRun") ? "blocked" :
-                job.Attempt < candidate.Tries ? "fix" : "abandoned";
-            var findings = errors.Length == 0 ? null :
-                $"Attempt {job.Attempt} at {candidate.Commit}\n" + string.Join("\n", errors.Select(Findings));
-            await RecordAsync(job, Finished, decision, findings, ct);
+            if (job.Landing?.State == "running")
+                await LandAsync(job, ask, [], ct);
+            else if (await RequirementsAsync(job, ask, ct) is { } passed)
+            {
+                if (candidate.Land is null && job.Landing is not null) await UnlaunchedAsync(job, "readyToLand", null, ct);
+                else if (candidate.Land is null) await RecordAsync(job, Finished, "readyToLand", until: ct);
+                else await LandAsync(job, ask, passed, ct);
+            }
         }
         catch (OperationCanceledException) when (job.Stop.IsCancellationRequested && !closing.IsCancellationRequested)
         {
+            if (job.LandCall is { } key)
+                await writes.RetryAsync(() =>
+                {
+                    using var unit = Handle.BeginUnit();
+                    unit.Withdraw(key);
+                    return unit.CommitAsync();
+                }, closing.Token);
             await RecordAsync(job, Finished, "stopped", job.Candidate is null
                 ? "Candidate selection interrupted. Checks were not run." : null);
         }
+    }
+
+    async Task<Requirement[]?> RequirementsAsync(Job job, CopyRequest ask, CancellationToken ct)
+    {
+        var candidate = job.Candidate!;
+        var groups = candidate.Checks.Index().GroupBy(item => item.Item.Name);
+        var results = (await Task.WhenAll(groups.Select(group => ProveAsync(job, candidate, ask, group, ct))))
+            .SelectMany(group => group).ToArray();
+        ct.ThrowIfCancellationRequested();
+        var errors = results.Where(r => r.State != "passed").ToArray();
+        if (errors.Length == 0) return results;
+        var decision = errors.All(r => r.State == "notRun") ? "blocked" :
+            job.Attempt < candidate.Tries ? "fix" : candidate.Replay is null ? "abandoned" : "blocked";
+        var findings = $"Attempt {job.Attempt} at {candidate.Commit}\n" + string.Join("\n", errors.Select(Findings));
+        if (candidate.Replay is null) await RecordAsync(job, Finished, decision, findings, ct);
+        else await UnlaunchedAsync(job, decision, findings, ct);
+        return null;
     }
 
     static string Findings(Requirement r) => r.Review is { } review
@@ -137,7 +159,7 @@ public sealed partial class DeliveryService
                 return await ResultAsync(job, pending with
                     { State = "notRun", Reason = "Interrupted during launch or execution.", Interrupted = true });
             }
-            if (check.Role is null && evidence.TryGetValue(KeyOf(job.Id, pending), out var known))
+            if (check.Role is null && job.Candidate!.Replay is null && evidence.TryGetValue(KeyOf(job.Id, pending), out var known))
             {
                 await RecordAsync(job, Checked, known, until: ct);
                 return known;
@@ -157,7 +179,7 @@ public sealed partial class DeliveryService
                 }, ct, n => $"{CopiesService.Proof}/{Key(n)}");
                 await RecordAsync(job, Held, proof, check.Key);
             }
-            if (check.Role is null) return await RunCheckAsync(job, proof, pending, ct);
+            if (check.Role is null) return await RunProgramAsync(job, proof.Path, pending, ct);
             try { return await ReadAsync(job, proof, pending, readers, ct); }
             catch (RecordWrites.Expired e)
             {

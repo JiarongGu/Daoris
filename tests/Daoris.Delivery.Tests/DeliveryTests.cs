@@ -121,6 +121,68 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     const string Auto = """{"delivery":{"land":"ship \"two words\""}}""";
+
+    [Fact]
+    public async Task Only_a_named_task_checkout_can_be_submitted()
+    {
+        var request = Request(11, "1");
+        var answer = await work.CallAsync(request with { Body = request.Body.Replace("held-1", "") }, cancel: Until);
+        Assert.Equal(DeliveryService.Refused, answer.Reply?.Message.Kind);
+    }
+
+    [Fact]
+    public async Task An_explicit_opt_out_stops_after_the_proofs()
+    {
+        await Submit(11);
+        await Pin("""{"delivery":{"autoLand":false,"land":"ship"}}""");
+        Assert.Equal("readyToLand", (await Fact()).Body);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind is CopiesService.Prepare or HalProtocol.Start);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stop_while_detached_withdraws_the_recorded_landing_call(bool proving)
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        programs.Register("ship", (_, _) => Task.FromResult(0));
+        await Submit(11);
+        await Pin(Auto);
+        if (proving)
+        {
+            await Prepared();
+            await Pin(Auto);
+        }
+        var call = await Take(proving ? CopiesService.Landed : CopiesService.Prepare);
+        await delivery.DisposeAsync();
+        await serving.WaitAsync(Until);
+        await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        await Start(kernel.Attach(delivery.Consumer));
+        Assert.Equal("stopped", (await Fact()).Body);
+        Assert.True(call.Ended.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task A_stop_ends_the_command_and_keeps_the_task_checkout()
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("ship", async (_, killed) =>
+        {
+            started.SetResult();
+            await new TaskCompletionSource().Task.WaitAsync(killed);
+            return 0;
+        });
+        await Submit(11);
+        await Pin(Auto);
+        await Prepared();
+        await Pin(Auto);
+        await started.Task.WaitAsync(Until);
+        await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        Assert.Equal("stopped", (await Fact()).Body);
+        Assert.Equal(0, programs.Alive);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind is CopiesService.Return or CopiesService.Landed);
+    }
     async Task Prepared(string state = "ready", string head = "line-tip", string commit = "abc", string tree = "tree")
     {
         var request = await Take("copies.prepare@1");
@@ -218,6 +280,41 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal("fix", end.Body);
         Assert.Contains("changed", end.Text);
         Assert.Equal([before, after], runs);
+        var last = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryService.Landing);
+        Assert.Equal("notLanded", JsonElement.Parse(store.Get(last.Seq)!.Message.Body).GetProperty("state").GetString());
+    }
+
+    [Theory]
+    [InlineData(true, "same", "second")]
+    [InlineData(false, "different", "second")]
+    [InlineData(false, "same", "first")]
+    public async Task Only_a_clean_replay_with_the_same_patch_id_carries_a_reading(bool resolved, string patchId, string expected)
+    {
+        var declaration = Review.Replace("{\"checks\"", "{\"delivery\":{\"land\":\"ship\"},\"checks\"");
+        await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
+        await work.SendAdmittedAsync(new("config.loaded@1", "settings") { Body = """{"revision":"initial"}""" });
+        await Submit(11);
+        await Pin(declaration);
+        await Proof();
+        await Answer(await Take(CopiesService.Inspect), new Inspection(true, "patch", null, "same"));
+        var reading = JsonSerializer.Deserialize<ReadingRequest>((await work.ReadAsync(Until))!.Message.Message.Body, Wire)!;
+        await Report(11, reading, "first");
+        await Fact("passed");
+        await Answer(await Take(CopiesService.Prepare), new LandResult("ready", "line-tip", "merged", "new", [], Resolved: resolved));
+        await Proof("merged");
+        await Answer(await Take(CopiesService.Inspect), new Inspection(true, "patch", null, patchId));
+        if (expected == "first") await Return();
+        else
+        {
+            reading = JsonSerializer.Deserialize<ReadingRequest>((await work.ReadAsync(Until))!.Message.Message.Body, Wire)!;
+            await Report(11, reading, "second");
+        }
+        var carried = JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!;
+        Assert.Equal((expected, "merged", "new"), (carried.Review!.Session, carried.Commit, carried.Tree));
+        var launch = await Take(CopiesService.Candidate);
+        await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        Assert.Equal("stopped", (await Fact()).Body);
+        Assert.True(launch.Ended.IsCancellationRequested);
     }
 
     [Theory]

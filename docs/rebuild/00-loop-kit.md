@@ -76,7 +76,9 @@ changed files. On Windows it ignores case.
   exercises both `src/Banned.props` and `src/BannedSymbols.txt` among the shared inputs.
 - The real Git test in `Daoris.Copies.Windows.Tests` runs for changes to Copies, Hal or the test's own
   files, including its linked fixture. A kernel or shared build change alone runs the ordinary in-memory
-  Copies suite. With no change list or with `--all`, both suites run.
+  Copies suite. The separate `Daoris.Land.Windows.Tests` real Git test runs on changes
+  to the landing code in Copies or Delivery, `tools/land.ts`, Hal or that test project.
+  With no change list or with `--all`, all three suites run.
 
 Every ordinary suite runs when the solution, `src/xunit.runner.json`, a `.runsettings` file or a shared build
 input changes. Shared build inputs are `Directory.Build.props`, `Directory.Packages.props`, `src/*.props`,
@@ -127,7 +129,7 @@ Lands one branch on `main` in the main checkout:
 
 1. Refuses unless the main checkout is on `main` with nothing uncommitted, takes the same lock mechanism under its own file (`daoris-checks/land.lock`; a land already running refuses at once, a dead one's is taken over; it does not wait for a builder's checks, which hold `run.lock`), and the branch has a worktree (found by
    `git worktree list --porcelain`).
-2. In the branch's worktree: `git rebase main`; on conflict, `git rebase --abort` and refuse, naming the files.
+2. In ordinary mode rebase onto `main` if the branch lacks it. On conflict abort the rebase and name the files.
 3. Refuses a commit on the branch above `main` whose message lacks a `Co-Authored-By:` line, naming it.
 4. On a fast-forward with a matching receipt as above, says when the receipt was made. Otherwise, including after
    a rebase or with `--recheck`, runs `tools/rebuild-checks.ts --dir <worktree> --recheck`. Red refuses the land
@@ -137,6 +139,13 @@ Lands one branch on `main` in the main checkout:
 6. Prints the landed range and the census rows.
 
 Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-run` stops after step 4.
+
+[Delivery](49-layer-5.md#land-after-all-pass) invokes expected-candidate mode with
+`node tools/land.ts <branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line main`.
+Supply the full ids together in that order. This mode takes the same lock and runs the same checks.
+It requires a nonempty change and a clean fast-forward to the exact candidate. Verify both named branches, both checkouts,
+the candidate tree and the main head before and after checks. Refuse configuration changes.
+There is no rebase, waiver or push in this mode. This repository keeps `delivery.autoLand` off.
 
 ## Tests
 

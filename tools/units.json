@@ -281,7 +281,8 @@
       ],
       "tests": [
         "tests/Daoris.Copies.Tests/",
-        "tests/Daoris.Copies.Windows.Tests/"
+        "tests/Daoris.Copies.Windows.Tests/",
+        "tests/Daoris.Land.Windows.Tests/"
       ],
       "ceiling": {
         "production": 818,

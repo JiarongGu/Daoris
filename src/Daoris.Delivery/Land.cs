@@ -1,0 +1,172 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Daoris.Copies;
+
+namespace Daoris.Delivery;
+
+public sealed partial class DeliveryService
+{
+    // The task outcome and its terminal proof are one fact pair. A crash
+    // cannot turn a failed merged-tree check into an unanswered landing.
+    async Task ConcludeAsync(Job job, LandingProof proof, string outcome, string? notes, CancellationToken ct)
+    {
+        await writes.RetryAsync(async () =>
+        {
+            ct.ThrowIfCancellationRequested();
+            using var unit = Handle.BeginUnit();
+            unit.Send(new(Landing, job.Id) { Re = job.Claim, Body = JsonSerializer.Serialize(proof, Wire) });
+            unit.Send(new(Finished, job.Id) { Re = job.Claim, Body = outcome, Text = notes });
+            var sent = await unit.CommitAsync();
+            if (sent.Any(s => s.Verdict != Kernel.Verdict.Admitted)) throw new InvalidOperationException("Could not record the landing.");
+        }, ct);
+    }
+
+    Task UnlaunchedAsync(Job job, string outcome, string? notes, CancellationToken ct)
+    {
+        var candidate = job.Candidate!;
+        return ConcludeAsync(job, new("notLanded", job.Source.Line, candidate.Commit, candidate.Head,
+            candidate.Tree, [], notes), outcome, notes, ct);
+    }
+
+    // One worker per destination from the first look at the line through
+    // the committed witness. Other lines and the reader continue independently.
+    readonly ConcurrentDictionary<string, SemaphoreSlim> destinations = new(StringComparer.OrdinalIgnoreCase);
+
+    async Task LandAsync(Job job, CopyRequest ask, Requirement[] passed, CancellationToken ct)
+    {
+        var source = job.Source;
+        var candidate = job.Candidate!;
+        var gate = destinations.GetOrAdd(source.Folder.TrimEnd('/') + "\0" + source.Line, _ => new(1, 1));
+        var prior = job.Landing;
+        if (prior is null) await RecordAsync(job, Landing, Fact("waiting"), until: ct);
+        await gate.WaitAsync(prior?.State == "running" ? closing.Token : ct);
+        try
+        {
+            if (job.LandGroup is { } group) await EndAsync(job, group);
+            if (prior?.State == "running")
+            {
+                await Witness("Interrupted during landing.");
+                return;
+            }
+
+            for (var round = 0; round < 4; round++)
+            {
+                var rules = candidate.Rules;
+                var line = candidate.Head;
+                var command = candidate.Land;
+                var checks = candidate.Checks;
+                var tries = candidate.Tries;
+                var prepared = await Prepare();
+                if (prepared.State == "moved")
+                {
+                    var latest = await Current(ct);
+                    if (latest.Commit != candidate.Commit || latest.Tree != candidate.Tree) break;
+                    Declaration declaration;
+                    try { declaration = Declaration.Parse(latest.Declaration); }
+                    catch (Exception e) when (e is JsonException or DeclarationRefused)
+                    {
+                        await UnlaunchedAsync(job, "blocked", $"daoris.json at {latest.Head}: {e.Message}", ct);
+                        return;
+                    }
+                    line = latest.Head;
+                    checks = declaration.Checks;
+                    rules = declaration.Rules;
+                    tries = declaration.Tries;
+                    command = declaration.Land;
+                    prepared = command is null ? new("ready", line, latest.Commit, latest.Tree, []) : await Prepare();
+                    if (prepared.State == "moved") continue;
+                }
+                if (prepared.State != "ready")
+                {
+                    await Finish(Fact(prepared.State, prepared));
+                    return;
+                }
+                if (candidate.Head != line || candidate.Commit != prepared.Commit || candidate.Tree != prepared.Tree)
+                {
+                    candidate = new(prepared.Commit, prepared.Tree, line, checks, tries, command, rules,
+                        prepared.Resolved ? [] : [.. passed.Where(r => r.Review is not null)]);
+                    job.Pin(candidate, (await RecordAsync(job, Pinned, candidate, until: ct)).Seq);
+                    if (await RequirementsAsync(job, ask, ct) is not { } verified) return;
+                    passed = verified;
+                }
+                if (command is null)
+                {
+                    await UnlaunchedAsync(job, "readyToLand", null, ct);
+                    return;
+                }
+
+                // Even an admission wait can make a proof stale. Only a durable
+                // running fact crosses the launch boundary. Replay goes to proof.
+                var started = false;
+                var moved = false;
+                async Task<bool> Launch(CancellationToken until)
+                {
+                    var now = await Current(until);
+                    if (now.Commit != candidate.Commit || now.Tree != candidate.Tree || now.Head != line)
+                    {
+                        moved = true;
+                        return false;
+                    }
+                    await RecordAsync(job, Landing, Fact("running"), until: until);
+                    return started = true;
+                }
+                var check = new Check("delivery.land", command, 30);
+                var result = await RunProgramAsync(job, source.Folder, new(candidate.Commit, candidate.Tree, check, "pending"),
+                    ct, Launch, [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
+                        "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line]);
+                ct.ThrowIfCancellationRequested();
+                if (moved) continue;
+                if (started) await Witness(result.Reason is null ? null : $"{result.Reason}\n{result.Output}".TrimEnd());
+                else await Finish(Fact("unknown", reason: result.Reason));
+                return;
+
+                Task<LandResult> Prepare() => Call(CopiesService.Prepare, $"{job.PinSequence}/{round}/{line}", line,
+                    (key, token) => copies.PrepareAsync(source.Lease, candidate.Commit, line, rules, key, writes.Deadline, token));
+            }
+            await Finish(Fact("unknown", reason: "The task or destination moved during landing."));
+        }
+        finally { gate.Release(); }
+
+        Task<CandidateSource> Current(CancellationToken token) => OwedAsync(job, CopiesService.Candidate, async _ =>
+        {
+            var latest = await copies.CandidateAsync(ask, source.Line, Guid.NewGuid().ToString("N"), writes.Deadline, token);
+            return latest is { Commit.Length: > 0, Tree.Length: > 0, Head.Length: > 0 } ? latest :
+                throw new CopyRefusedException("Expected the current branch and line.");
+        }, token);
+
+        Task<LandResult> Call(string kind, string phase, string line, Func<string, CancellationToken, Task<LandResult>> send) =>
+            OwedAsync(job, $"{kind}/{phase}", async n =>
+            {
+                var reply = await send($"{phase}/{n}", ct);
+                var valid = reply is { Head.Length: > 0, Paths: not null } && reply.State switch
+                {
+                    "unknown" or "notLanded" => true,
+                    "person" or "moved" => kind == CopiesService.Prepare,
+                    "ready" => kind == CopiesService.Prepare && reply.Head == line &&
+                        reply is { Commit.Length: > 0, Tree.Length: > 0 },
+                    "landed" => reply.Commit == candidate.Commit && reply.Tree == candidate.Tree,
+                    _ => false,
+                };
+                return valid ? reply : throw new CopyRefusedException("Incomplete landing evidence.");
+            }, ct, n => $"{kind}/{phase}/{n}");
+
+        async Task Witness(string? diagnostic)
+        {
+            var proof = await Call(CopiesService.Landed, $"{job.PinSequence}", candidate.Head,
+                (key, token) => copies.LandedAsync(source.Lease, candidate.Commit, candidate.Head, key, writes.Deadline, token));
+            await Finish(Fact(proof.State, proof, diagnostic));
+        }
+
+        LandingProof Fact(string state, LandResult? result = null, string? reason = null) =>
+            new(state, source.Line, candidate.Commit, result?.Head ?? candidate.Head, candidate.Tree,
+                result?.Paths ?? [], string.Join('\n', new[] { result?.Reason, reason }.Where(s => s is not null)));
+
+        Task Finish(LandingProof fact)
+        {
+            var outcome = fact.State is "landed" or "person" ? fact.State : job.Attempt < candidate.Tries ? "fix" : "blocked";
+            var notes = outcome == "landed" ? null :
+                $"Landing {fact.Commit} on {fact.Line} at {fact.Head}: {fact.State}\n{fact.Reason}\n{string.Join('\n', fact.Paths)}".TrimEnd();
+            return ConcludeAsync(job, fact, outcome, notes, ct);
+        }
+    }
+}

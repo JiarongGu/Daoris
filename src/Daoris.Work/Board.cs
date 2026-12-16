@@ -31,6 +31,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public string? Delivery { get; internal init; }
     public string? Commit { get; internal init; }
     public ImmutableList<Requirement> Requirements { get; internal init; } = [];
+    public ImmutableList<LandingProof> Landings { get; internal init; } = [];
     internal string? Builder { get; init; }
     internal bool Automatic { get; init; }
     internal long Verdict { get; init; }
@@ -54,7 +55,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
 public sealed class Board
 {
     public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Member.Publications.Except([DeliveryService.ReadBack, ReadRetry]))
-        { DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Finished };
+        { DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
     readonly Dictionary<string, BoardItem> items = [];
     public IEnumerable<BoardItem> Roots => items.Values.Where(t => t.Parent is null).OrderByDescending(t => t.Version);
     public BoardItem this[string id] => items[id];
@@ -84,9 +85,16 @@ public sealed class Board
             return opened.After is { } prior ? opened with { Status = "waiting", WaitingFor = [prior] } : opened;
         }
         var task = items[id];
-        if (change.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Finished)
+        if (change.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Landing or DeliveryService.Finished)
         {
             if (change.Re != task.Claim || task.Status != "checking") return task;
+            if (change.Kind == DeliveryService.Landing)
+            {
+                var history = task.Landings;
+                var proof = Read<LandingProof>();
+                return task with { Landings = !history.IsEmpty && history[0].State is "waiting" or "running"
+                    ? history.SetItem(0, proof) : history.Insert(0, proof) };
+            }
             if (change.Kind == DeliveryService.Pinned)
             {
                 var candidate = Read<Candidate>();
@@ -137,6 +145,8 @@ public sealed class Board
             Checking => task with { Holder = null, Builder = change.Body, Status = "checking", Delivery = null, Verdict = 0,
                 Commit = null, Requirements = [], Owed = [new(seq, DeliveryService.Prove)] },
             DeliveryService.Cancelled => task with { Status = "ready", Owed = [], Delivery = "stopped",
+                Landings = !task.Landings.IsEmpty && task.Landings[0].State is "waiting" or "running"
+                    ? task.Landings.SetItem(0, task.Landings[0] with { State = "stopped" }) : task.Landings,
                 Requirements = [.. task.Requirements.Select(r => r.State is "running" or "pending"
                     ? r with { State = "notRun", Reason = "Stopped by the person.", Interrupted = true } : r)] },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting", Owed = [] },

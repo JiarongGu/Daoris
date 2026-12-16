@@ -139,7 +139,7 @@ public sealed class ViewService
         {
             Children = prior?.Children ?? [],
             Text = Name(task.Id),
-            State = task.Status == "done" && task.Delivery == "readyToLand" ? new("views.task.readyToLand") : new($"views.task.{task.Status}"),
+            State = new($"views.task.{task.Status}"),
             Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
             Wait = task.WaitingFor.IsEmpty ? null : new("views.task.wait", new Dictionary<string, string>
                 { ["tasks"] = string.Join(" · ", task.WaitingFor.Select(Name)) }),
@@ -151,7 +151,9 @@ public sealed class ViewService
                     new BoardCheck(r.Check.Name, new($"views.check.{r.State}"), r.Reason is null || r.Output is null
                         ? r.Output ?? r.Reason : $"{r.Reason}\n{r.Output}", r.Check.Role, r.Check.Scope,
                         r.Review is { } review ? new(new($"views.review.{review.Verdict}"), review.Session,
-                            review.Provider, review.Model, review.Effort, review.Family, review.Fallback, review.Findings) : null))]),
+                            review.Provider, review.Model, review.Effort, review.Family, review.Fallback, review.Findings) : null))],
+                task.Landings.IsEmpty ? null : [.. task.Landings.Select(l =>
+                    new BoardLanding(new($"views.land.{l.State}"), l.Line, l.Commit, l.Head, l.Tree, l.Paths, l.Reason))]),
         };
     }
 

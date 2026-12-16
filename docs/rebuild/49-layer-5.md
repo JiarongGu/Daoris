@@ -34,13 +34,13 @@ a fresh key per operation and the JSON object as the body. Retry with the same k
 | Door | Arguments | Result |
 |---|---|---|
 | `act.open@1` | Logical `repository`, main checkout `folder` in Hal form, local source `branch`, `title`, `brief`, `role` and optional `workspace` | A ready task. Its id is the opening request's sequence as text. Equal titles are independent. |
-| `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements` and `delivery` outcome. |
-| `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. |
+| `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
+| `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. Completion requires every child to have settled. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. The runtime's sender stamp identifies the author. |
 | `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief` and `role`, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
 | `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. |
-| `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts and checks. Return the affected tasks. |
+| `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Return the affected tasks. |
 | `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them for later starts. Return the affected tasks. |
 
 On `status`, `note`, `split` and `wait`, writers and helpers can omit `task` for their own claim.
@@ -54,13 +54,13 @@ even if Work replays the writer's end before taking the note.
   stops. Helpers can delay the next writer or the return, never the release of the claim.
 - **Return per task.** Commit on the task branch before reporting `done`. A successful close
   after that report leaves the task `checking` without a holder. Wait for the last helper before
-  submitting the branch. Keep the copy through fixes. Only readiness to land or abandonment
+  submitting the branch. Keep the copy through fixes. Only a proven landing or abandonment
   makes a used copy `returning`. Copies' first acceptance suffices even with cleanup pending.
 
 One reader orders staffing against other edits. A `staffing` task excludes a second
 claim while other tasks can proceed. Name the checkout by task id and claim request
 sequence. A new checkout needs that distinct branch name because Copies
-retains returned branches. Record the copy before starting with its path and occupant id
+retains branches without a landing proof. Record the copy before starting with its path and occupant id
 as folder and lease. Only Work can start a root there. Failure, Stop or a close without
 a finish releases the claim. The task stays waiting if dependencies remain and otherwise
 becomes ready. Cancelling a later claim keeps the existing copy.
@@ -156,7 +156,7 @@ wakes each waiter when idle. Another limit gives them one next probe time.
 
 [Copies](../../src/Daoris.Copies/CopiesService.cs) owns worktrees, saves and the disk
 budget. Use [CopyClient](../../src/Daoris.Copies/CopyClient.cs) on the caller's handle.
-The six requests take JSON bodies and answer `copies.done@1` with the result or
+The eight requests take JSON bodies and answer `copies.done@1` with the result or
 `copies.refused@1` with the reason. A creation key identifies one attempt across restarts.
 
 | Request | Input | Result |
@@ -164,7 +164,9 @@ The six requests take JSON bodies and answer `copies.done@1` with the result or
 | `copies.take@1` | Main checkout in Hal's path form, task id and local source branch | A locked worktree on a new `daoris/<task id>` branch at the resolved tip |
 | `copies.candidate@1` | Main checkout, task id, task `branch` and destination `line` | Candidate commit and tree, destination head and the declaration read at that exact head, null when absent |
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
-| `copies.inspect@1` | Held proof id as subject and destination `head` in the body | Cleanliness and the patch from the merge base to the candidate, or the reason the proof could not be verified. Only the holder can inspect it. |
+| `copies.inspect@1` | Held proof id as subject and destination `head` in the body | Cleanliness, patch from the merge base and stable patch id, or the reason the proof could not be verified. Only the holder can inspect it. |
+| `copies.prepare@1` | Delivery names Work's held copy as subject and supplies `commit`, `head` and merge `rules` | Prepared commit and tree, a moved line, a referral to the person or the result of comparing the change |
+| `copies.landed@1` | Delivery names the same copy, prepared `commit` and original destination `head` | Content proof against the current line with its head, diagnostic and conflict paths |
 | `copies.return@1` | Occupant id from either lease | Release with cleanup pending. A repeated return reports the last save ref, ignored paths at risk and any pending reason, and retries unfinished cleanup |
 | `copies.usage@1` | `{}` | Bytes held and the budget in bytes |
 
@@ -193,7 +195,9 @@ Accept every return. Record and answer the release immediately. **Delete only wh
 verified save covers.** Pending means Work and Delivery can release their claims and
 continue. Copies keeps the remaining files against its budget, records the reason and
 retries on another return or restart. Cleanup has its own deadline, including after a
-cancelled take. Delete a task branch only once its change is proved on the line (Land, slice 10).
+cancelled take. After a [proven landing](#land-after-all-pass), keep the proven tip in the occupant's
+record across restart. Remove the named branch after unregistering the worktree, only if no other
+worktree holds it and Git can still delete that exact tip. A moved branch survives.
 
 Give each save of changes, deletions and untracked files a fresh private index. Remove it
 after the attempt and clear abandoned private indexes and their locks in that worktree's
@@ -241,12 +245,12 @@ readers each get a separate proof copy at the candidate. A reader has read-only 
 
 ### Program requirements (slice 8, built)
 
-Ready to land means every declared program and reading passed. Slice 10 owns Land.
-No merge, push or land command runs here.
+Ready to land means every declared program and reading passed. Only the
+[landing worker](#land-after-all-pass) may take that result to the destination.
 
 Work sends a keyed `delivery.prove@1` request with the task id as subject and the claim
 sequence as `re`. The body gives logical `repository`, main checkout `folder`, task copy
-`branch`, source branch as destination `line`, builder `session` and task `brief`. Delivery accepts only
+`branch` and `lease`, source branch as destination `line`, builder `session` and task `brief`. Delivery accepts only
 Work. It commits `delivery.opened@1` with `delivery.accepted@1`, or answers
 `delivery.refused@1`. A second claim on that task waits for the previous submission
 to finish cleanup. Other tasks can proceed. Acceptance transfers the obligation. Work and Home follow the
@@ -283,7 +287,8 @@ subsequent facts on the same task and claim.
    Work starts a fresh session of the same role in the existing checkout. The verdict
    authorizes the start across restart. Report `done` and close again to submit the fix.
    At the attempt limit Work abandons the task with the findings from each attempt in its
-   notes. On success the task settles as `done` with `delivery` set to `readyToLand`.
+   notes. On success enter Land if enabled. Otherwise the unheld task stays
+   `readyToLand` with its checkout and branch.
 
 The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)
 retries unpaid calls with fresh deadlines after a recorded failure and backoff. A launch
@@ -308,7 +313,8 @@ without importing its pull request flow or fixed slots. Copies already owns Git.
 admission and Work own processes, capacity and sessions. The old Git library, setup
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
-Record version 12 changes the subscriptions, proof keys and session facts. Purge an incompatible store.
+Record version 13 changes the subscriptions, submission, candidate, review and copy records.
+Purge an incompatible store. Opening a purged home with an older build is unsupported.
 
 ### Role requirements (slice 9, built)
 
@@ -358,11 +364,36 @@ same attempt and checkout rules as a failed program.
 
 ### Land after all pass
 
-Slice 10 owns both merge rules. Take the line's copy for declared generated globs
-and merge records by row id. Neither rule runs when Copies makes or returns a checkout.
+The committed `delivery` section of the destination's `daoris.json` selects the command
+and the two [merge rules](../../src/Daoris.Copies/Land/Rules.cs). Omit `land` or set
+`autoLand` to false to stop at ready. Here a person must change `autoLand` to true.
 
-Only one landing can hold a destination at a time. Put a change to `daoris.json` or
-`daoris.lock` to the person. If the line moves after checks, read the requirements at its
+```json
+{
+  "delivery": {
+    "land": "node tools/land.ts",
+    "autoLand": false,
+    "generated": ["src/Daoris.Page/src/gen/**", ".claude/skills/**", "docs/decisions/README.md"],
+    "records": { "TASKS.md": "Unit" }
+  }
+}
+```
+
+- Generated paths take the line's exact entry, including absence. Match a basename
+  at any depth or a slash-separated path from the root. A final slash names a folder.
+  Use `*` and `?` within a segment and `**` across segments.
+- A record file names the id column of one Markdown pipe table. Here multiple units
+  share a layer so use the unit name. Compare each row against the common ancestor.
+  Preserve line order, append new ids and honor deletions. Incompatible edits to the same
+  id, ambiguous ids or conflicting surrounding prose leave the file unresolved.
+- Other paths use Git's three-way merge. Any remaining conflict goes back to the builder
+  with its path. Neither rule runs on checkout or return.
+
+One [Delivery worker](../../src/Daoris.Delivery/Land.cs) holds the main checkout and
+line pair from preparation through proof. Other destinations can proceed. A change to
+`daoris.json` or `daoris.lock`, including a deletion or rename, goes to the person before
+applying any merge rule. Home shows `person` with the paths. The checkout stays held
+and no command runs. If the line moves after checks, read the requirements at its
 new head, merge the candidate with that head and run every `run` requirement again on
 the merged tree. A reading carries over a clean replay when its patch id and requirement
 are unchanged. A changed patch or conflict resolution needs fresh readings.
@@ -371,11 +402,19 @@ Land only when every required reading has passed and every `run` has passed on t
 tree about to land. Run only the declared land command. Give it the expected candidate, tree id and
 destination head. Refuse any drift and prove the new result before trying again.
 
-**In this repository Delivery stops at “ready to land”.** It stays there until
-[`tools/land.ts`](../../tools/land.ts) has an expected-candidate mode that refuses drift
-and [`daoris.json`](../../daoris.json) declares the land command.
+Copies prepares a merge with a private index for overrides. Where needed it advances
+the clean task branch to a commit with both parents. Delivery pins the result and checks
+it in detached copies. Admit the command as a program with a 30 minute span and recheck
+both tips and the tree at launch. Run the declared argv in the main checkout and append
+`<branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line <line>`.
+The [repository tool](00-loop-kit.md#toolslandts-branch) must refuse drift.
 
-After the declared command runs, Copies proves the result
+`delivery.landing@1` records each attempt on its task and claim. Show its progress,
+destination, checked tree and proof in Home. Commit the running fact before launch.
+On replay settle the old group and ask for proof without launching again. Stop cancels
+queued work, admission, the command and outstanding calls. A stopped task keeps its copy.
+
+After the declared command runs, even on a nonzero exit, [Copies](../../src/Daoris.Copies/Land/Land.cs) proves the result
 by content, following Orca's `localBranchHasNoUnmergedChanges` in `local-branch-merge-proof.ts`.
 
 | Evidence | Result |
@@ -385,7 +424,12 @@ by content, following Orca's `localBranchHasNoUnmergedChanges` in `local-branch-
 | The change would still add content | Not landed |
 | The comparison cannot decide | Unknown. Return a failure with the conflict paths. |
 
-These guarantees cover landings Daoris manages. An agent in a full harness can run git itself.
+Use the original destination as the comparison base. Compare the tree Git would produce
+by merging the checked commit into the current destination with the current destination
+tree. A matching nonempty change already present at preparation also counts. Only
+`landed` lets Work return the copy and settle as done. A failed landing starts a fix
+in the same checkout, or stays blocked there at the attempt limit. These guarantees
+cover landings Daoris manages. An agent in a full harness can run git itself.
 
 ## Records, plugins and Map
 
@@ -410,7 +454,7 @@ repositories and the code that briefs need.
 7. Split and wait with steering (built). Ordered or independent children, event-driven wakes, task and subtree controls on the bus, and the tree on Home.
 8. Delivery's `run` requirements (built). Admitted programs in proof copies, evidence on the board and fixes in the task copy.
 9. Role requirements (built). Work staffs read-only proof sessions. Home shows attributed verdicts and findings.
-10. Land, including generated globs, records by row id and proof of landing.
+10. Land (built). Exclusive landings, generated globs, records by row id and proof by content.
 11. The record reader and the retrospective.
 12. Plugins with outside rules.
 13. Map.

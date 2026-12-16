@@ -24,9 +24,11 @@ public sealed partial class DeliveryService
     Task<GroupUsage?> EndAsync(Job job, string group) =>
         OwedAsync(job, HalProtocol.EndGroup, async _ => Read(await hal.EndGroupAsync(group, writes.Deadline, closing.Token)), closing.Token);
 
-    async Task<Requirement> RunCheckAsync(Job job, CopyLease proof, Requirement pending, CancellationToken ct)
+    async Task<Requirement> RunProgramAsync(Job job, string folder, Requirement pending, CancellationToken ct,
+        Func<CancellationToken, Task<bool>>? launch = null, string[]? arguments = null)
     {
         var check = pending.Check;
+        Task<Requirement> Interrupted(Requirement r) => launch is null ? ResultAsync(job, r) : Task.FromResult(r);
         var inherited = await OwedAsync(job, HalProtocol.Environment, async _ =>
             Read(await hal.EnvironmentAsync(writes.Deadline, ct)) ?? throw new IOException("No environment."), ct);
         var env = new Dictionary<string, string>(inherited.Where(e => !e.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)),
@@ -53,32 +55,33 @@ public sealed partial class DeliveryService
         var result = pending;
         try
         {
-            await RecordAsync(job, Opening, group, check.Key, until);
+            await RecordAsync(job, Opening, group, launch is null ? check.Key : null, until);
             await OwedAsync(job, HalProtocol.OpenGroup, async _ =>
                 Read(await hal.OpenGroupAsync(group, writes.Deadline, cancel: until)) ?? throw new IOException("No group."), until);
             began = writes.Clock.GetTimestamp();
             ticket.Track(group);
             // The running fact is the launch boundary, including for a process
             // that exits before its start answer reaches this worker.
-            await RecordAsync(job, Checked, pending with { State = "running" }, until: until);
+            if (launch is null) await RecordAsync(job, Checked, pending with { State = "running" }, until: until);
+            else if (!await launch(until)) return pending;
             if (writes.Clock.GetElapsedTime(admitted) >= allowance) deadline.Cancel();
             until.ThrowIfCancellationRequested();
-            result = await ExecuteAsync(job, pending, proof.Path, group, env, until);
-            if (result.Interrupted) return await ResultAsync(job, result);
+            result = await ExecuteAsync(job, pending, folder, group, env, until, arguments);
+            if (result.Interrupted) return await Interrupted(result);
             // Group settlement may need another service instance. Commit the
             // exit and evidence first and exclude that write from the sample.
             var before = writes.Clock.GetTimestamp();
             if (writes.Clock.GetElapsedTime(admitted, before) >= allowance) deadline.Cancel();
-            await RecordAsync(job, Checked, result, until: until);
+            if (launch is null) await RecordAsync(job, Checked, result, until: until);
             recording = writes.Clock.GetElapsedTime(before);
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            return await ResultAsync(job, pending with { State = "notRun", Reason = "Grant expired.", Interrupted = true });
+            return await Interrupted(pending with { State = "notRun", Reason = "Grant expired.", Interrupted = true });
         }
         catch (RecordWrites.Expired e)
         {
-            return await ResultAsync(job, result with { State = "notRun", Reason = e.Message, Interrupted = true });
+            return await Interrupted(result with { State = "notRun", Reason = e.Message, Interrupted = true });
         }
         finally
         {
@@ -92,9 +95,9 @@ public sealed partial class DeliveryService
     }
 
     async Task<Requirement> ExecuteAsync(Job job, Requirement pending, string folder, string group,
-        Dictionary<string, string> env, CancellationToken until)
+        Dictionary<string, string> env, CancellationToken until, string[]? arguments)
     {
-        var argv = pending.Check.Arguments();
+        var argv = arguments ?? pending.Check.Arguments();
         // The exit notice can beat the start continuation. There is one tree per group.
         var exit = exits[group] = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try

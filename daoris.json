@@ -29,6 +29,12 @@
       "_why": "Require independent wide and close readings in separate sessions, using different model families where two are ready."
     }
   ],
+  "delivery": {
+    "autoLand": false,
+    "land": "node tools/land.ts",
+    "generated": ["src/Daoris.Page/src/gen/**", ".claude/skills/**", "docs/decisions/README.md"],
+    "records": { "TASKS.md": "Unit" }
+  },
   "copies": {
     "_why": "Checks need the private-name list and the Page dependencies. Git carries neither into a fresh checkout.",
     "carry": [

@@ -23,8 +23,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 12 changes Work and Delivery subscriptions,
-   proof keys and session facts. Purge a home from an incompatible build before use. Opening refuses
+2. **Store compatibility.** Record version 13 changes Work and Delivery subscriptions,
+   copy records, candidates and landing evidence. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
@@ -115,7 +115,8 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 
 | Row | What the person can inspect |
 |---|---|
-| Task | Home folds Work and Delivery facts into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Titles show the same task ids as predecessor and wait labels. Each row names its repository, role, status and holding session. Expand for the brief, candidate commit, requirements in declaration order, attributed notes and steering. Give each role scope its own row. Translate states, verdicts and the single-family explanation. Preserve check names, roles, scopes, output, findings and diagnostics verbatim. Expand a reading for the reader session, model, effort, family and findings. A successful task returned after checks shows Ready to land. |
+| Task | Home folds Work and Delivery facts into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Titles show the same task ids as predecessor and wait labels. Each row names its repository, role, status and holding session. Expand for the brief, candidate commit, landings, requirements in declaration order, attributed notes and steering. Give each role scope its own row. Translate states, verdicts and the single-family explanation. Preserve check names, roles, scopes, output, findings and diagnostics verbatim. Expand a reading for the reader session, model, effort, family and findings. With automatic landing off, passing checks leave the task Ready to land. |
+| Landing | Within the task, show each attempt newest first. Translate waiting, running, stopped, referral to the person and the three proof outcomes. Name the destination. Expand for the candidate, observed destination head, checked tree, paths and diagnostic. A fix keeps the previous proof visible. A proven landing settles as Done when Copies accepts the return. |
 | Session | Brief, folder, parent, state, latest entry and inputs beyond the tail. Ignore shortened copies made by compaction. A work run updates the cast. A summary leaves it alone. |
 | Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A work run keeps its last turn's fill across close. It shows the opening estimate when no measurement matches the model, after compaction or when a turn ends without a fresh fill. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |
@@ -241,4 +242,4 @@ Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/g
 `npm run capture` refreshes both languages, both themes and the narrow frame under
 `_fixtures/gallery/captures/`. See [first use and the slice record](48-first-use.md).
 Later Settings adds accounts, roles and permission editing. Layer 5 shows program checks
-and role readings on the task. Landing follows in slice 10.
+and role readings on the task alongside landing proofs.

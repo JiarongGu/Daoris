@@ -23,6 +23,21 @@ export function Board({ board, rows }: { board: Row; rows: ReadonlyMap<string, R
         <Box layout="stack" padding="start" tone="accent">
           <Paragraph lines>{task.brief}</Paragraph>
           {task.commit && <Text tone="muted">{ui("candidate")} · {task.commit}</Text>}
+          {task.landings?.map((landing, index) => <Box key={index} edge="top">
+            <Fold summary={<>
+              <Text tone="strong">{ui("views.land.title")} · {say(landing.state)}</Text>
+              <Text tone="muted">{landing.line}</Text>
+            </>}>
+              <Facts items={[
+                [ui("candidate"), landing.commit],
+                [ui("views.land.head"), landing.head],
+                [ui("views.land.tree"), landing.tree],
+              ]} />
+              {landing.paths.length > 0 && <><Text tone="strong">{ui("views.land.paths")}</Text>
+                <Paragraph lines>{landing.paths.join("\n")}</Paragraph></>}
+              {landing.reason && <Paragraph lines>{landing.reason}</Paragraph>}
+            </Fold>
+          </Box>)}
           {task.requirements?.map(check => {
             const { name, scope, role, review, state, detail } = check;
             const label = <><Text tone="strong">{name}</Text>

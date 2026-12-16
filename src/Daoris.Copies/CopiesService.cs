@@ -12,7 +12,7 @@ public sealed partial class CopiesService
     sealed record Release(string Id);
     sealed record Compare(string Head);
     sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null,
-        long? Holder = null, bool TaskOwned = false);
+        long? Holder = null, bool TaskOwned = false, LandResult? Prepared = null, string? Proven = null);
 
     readonly Dictionary<string, (string Kind, Occupant State)> occupants = [];
     readonly RecordWrites writes;
@@ -101,6 +101,8 @@ public sealed partial class CopiesService
                         reply = Answer(message.Subject, new CandidateSource(commit, tree, head,
                             await CheckoutFiles.DeclarationAsync(programs, repo, head, ct)));
                     }
+                    else if (message.Kind is Prepare or Landed)
+                        reply = Answer(message.Subject, await LandAsync(read, ct));
                     else if (message.Kind == Inspect && JsonSerializer.Deserialize<Compare>(message.Body, Wire) is { Head.Length: > 0 } compare)
                         reply = Answer(message.Subject, await InspectAsync(message.Subject, compare.Head, read.Message.From, ct));
                     else if (message.Kind == Return && JsonSerializer.Deserialize<Release>(message.Body, Wire) is { Id.Length: > 0 } give)
@@ -135,7 +137,8 @@ public sealed partial class CopiesService
             await trees.CheckAsync(proof, entry.State.Identity!, ct, reading: true);
             var patch = await programs.Git(proof.Path, ct, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--full-index",
                 $"{head}...{proof.Commit}", "--");
-            return new(true, patch, null);
+            var idLine = patch.Length == 0 ? "" : await programs.Feed(proof.Path, patch + "\n", ct, "patch-id", "--stable");
+            return new(true, patch, null, idLine.Split(' ')[0]);
         }
         catch (IOException error) { return new(false, null, error.Message); }
     }
@@ -259,6 +262,7 @@ public sealed partial class CopiesService
                 throw new IOException($"Missing checkout at {copy.Path} before a verified save");
             await trees.UnregisterAsync(copy, ct);
             if (state.Creation is null) await trees.UndoReservationAsync(copy, ct);
+            else if (state.Proven is { } tip) await trees.RetireAsync(copy, tip, ct);
             await RecordAsync(Removed, state with { Return = result with { Pending = null } });
         }
         catch (Exception failure)

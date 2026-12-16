@@ -20,7 +20,7 @@
     },
     "board": {
       "kind": "act.board@1", "is": "tool",
-      "description": "List the repository's trees, most recently changed first. Each parent precedes its children in split order. Includes waits, holder, notes, candidate commit, requirements and delivery outcome.",
+      "description": "List the repository's trees, most recently changed first. Each parent precedes its children in split order. Includes waits, holder, notes, candidate commit, requirements, landing proofs and delivery outcome.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["repository"],
         "properties": { "repository": { "type": "string", "minLength": 1 } }
@@ -28,7 +28,7 @@
     },
     "claim": {
       "kind": "act.claim@1", "is": "tool",
-      "description": "Start the requested role in a ready task's copy. Work retries until started or cancelled. The first session gets a new copy. Each session holds the claim while it lives.",
+      "description": "Start the requested role in a ready task's copy. Claim a task waiting for landing or a person to work on it again. Work retries until started or cancelled. The first session gets a new copy. Each session holds the claim while it lives.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 } }

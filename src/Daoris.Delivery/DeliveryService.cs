@@ -7,8 +7,11 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session, string? Brief = null);
-public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries);
+public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session, string Lease, string? Brief = null);
+public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries, string? Land, MergeRules Rules,
+    Requirement[]? Replay = null);
+public sealed record LandingProof(string State, string Line, string Commit, string Head, string Tree, string[] Paths,
+    string? Reason = null);
 public sealed record Requirement(string Commit, string Tree, Check Check, string State, string? Reason = null,
     string? Output = null, bool Interrupted = false, Review? Review = null, string? Inputs = null, int Round = 1);
 
@@ -37,6 +40,10 @@ public sealed partial class DeliveryService
         internal readonly int Attempt = attempt;
         internal readonly CancellationTokenSource Stop = new();
         internal Candidate? Candidate;
+        internal long PinSequence;
+        internal LandingProof? Landing;
+        internal string? LandGroup;
+        internal string? LandCall;
         internal readonly Dictionary<string, Proof> Proofs = [];
         internal readonly ConcurrentDictionary<string, Requirement> Programs = [];
         internal readonly ConcurrentDictionary<string, TaskCompletionSource<ReadReport>> Readers = [];
@@ -45,6 +52,9 @@ public sealed partial class DeliveryService
         internal void Pin(Candidate candidate, long seq)
         {
             Candidate = candidate;
+            PinSequence = seq;
+            Proofs.Clear();
+            Programs.Clear();
             foreach (var check in candidate.Checks) Proofs[check.Key] = new(seq);
         }
     }
@@ -82,7 +92,7 @@ public sealed partial class DeliveryService
         var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), path);
         const string watch = "delivery.facts";
         var through = await handle.DeclareAndJoinAsync(watch,
-            [.. Member.Publications, Cancelled, ReadBack, CopiesService.Candidate, CopiesService.Proof,
+            [.. Member.Publications, Cancelled, ReadBack, CopiesService.Candidate, CopiesService.Proof, CopiesService.Prepare, CopiesService.Landed,
                 ConfigurationService.Loaded, ConfigurationService.Changed], true, until);
         while (await handle.ReadThroughAsync(watch, through).WaitAsync(until) is { } read)
             service.Fold(read.Message, true);
@@ -99,9 +109,16 @@ public sealed partial class DeliveryService
             revision = JsonElement.Parse(message.Body).GetProperty("revision").GetString();
             return;
         }
-        if (message.Kind is CopiesService.Candidate or CopiesService.Proof)
+        if (message.Kind is CopiesService.Candidate or CopiesService.Proof or CopiesService.Prepare or CopiesService.Landed)
         {
-            if (replay && row.From == Handle.Consumer && message.Key is { } key) sentCopies.Add(key);
+            if (replay && row.From == Handle.Consumer && message.Key is { } key)
+            {
+                sentCopies.Add(key);
+                if (message.Kind is CopiesService.Prepare or CopiesService.Landed or CopiesService.Candidate &&
+                    jobs.Values.FirstOrDefault(j => j.Landing is not null &&
+                        (message.Kind == CopiesService.Candidate ? j.Id : j.Source.Lease) == message.Subject) is { } active)
+                    active.LandCall = key;
+            }
             return;
         }
         var id = message.Subject;
@@ -135,7 +152,11 @@ public sealed partial class DeliveryService
                 proof.Owner = row.From;
                 break;
             case Opening when replay:
-                job.Proofs[message.Text!].Group = message.Body;
+                if (message.Text is null) job.LandGroup = message.Body;
+                else job.Proofs[message.Text].Group = message.Body;
+                break;
+            case Landing when replay:
+                job.Landing = Read<LandingProof>();
                 break;
             case Reading when replay:
                 var reading = Read<ReadingRequest>();
@@ -171,7 +192,8 @@ public sealed partial class DeliveryService
     {
         try
         {
-            foreach (var job in jobs.Values) running[job.Claim] = CarryAsync(job);
+            foreach (var job in jobs.Values.OrderByDescending(j => j.Landing?.State == "running"))
+                running[job.Claim] = CarryAsync(job);
             Task<Read?>? next = null;
             while (true)
             {
@@ -220,7 +242,8 @@ public sealed partial class DeliveryService
             try { source = JsonSerializer.Deserialize<Submission>(request.Body, Wire); }
             catch (JsonException) { }
         }
-        if (source is not { Folder.Length: > 0, Repository.Length: > 0, Line.Length: > 0, Branch.Length: > 0, Session.Length: > 0 })
+        if (source is not { Folder.Length: > 0, Repository.Length: > 0, Line.Length: > 0, Branch.Length: > 0,
+            Session.Length: > 0, Lease.Length: > 0 })
         {
             await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt, new(Refused, request.Subject) { Text = "Expected a task from Work." }));
             return;
