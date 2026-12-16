@@ -9,6 +9,16 @@ namespace Daoris.Driver.Codex.Tests;
 public sealed class ActTests : Rows
 {
     [Fact]
+    public void A_dynamic_call_received_without_arguments_proposes_the_checked_empty_object()
+    {
+        var launch = Launch.For(Start with { Doors = Start.Doors.Add("status", DriverContract.Status()) }, Launching.Environment);
+        // The recorded server schema requires arguments. Exercise the codec's raw input when a sender omits them.
+        var raw = JsonSerializer.Serialize(new { method = "item/tool/call", id = 1, @params = new { threadId, turnId, callId = "call", tool = "status" } });
+        var call = Codec.Read(Begin(Open(launch: launch).State).State, raw);
+        Assert.Equal("{}", Assert.IsType<ActProposed>(Assert.Single(call.Reports)).Input);
+    }
+
+    [Fact]
     public void The_dynamic_schema_describes_and_checks_calls_before_proposing_them()
     {
         var launch = Launch.For(Start with { Doors = Start.Doors.Clear().Add("split", DriverContract.Split()) }, Launching.Environment);

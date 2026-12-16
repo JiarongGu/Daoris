@@ -21,9 +21,8 @@ public sealed partial class Codec
             if (p.Has("namespace") || !state.Launch.Doors.TryGetValue(p.Name("tool"), out var door)) throw new JsonException();
             var call = p.Name("callId");
             Identify(call, "dynamicToolCall");
-            var arguments = p.GetProperty("arguments");
             string input;
-            try { input = state.Launch.Start.Doors[door].ReadInput(arguments); }
+            try { input = state.Launch.Start.Doors[door].ReadInput(RunDoor.Arguments(p)); }
             catch (JsonException error)
             {
                 lines.Add(ToolResult(rpc, ActEnd.Refused, error.Message));

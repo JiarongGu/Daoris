@@ -11,6 +11,9 @@ namespace Daoris.Runtime.Tests;
 public abstract class DriverContract : IRunSink
 {
     public const string HandBackResult = "built, and the checks pass";
+    public static RunDoor Status() => RunDoor.Of("status", new(RuntimeProtocol.Act("status"), DoorIs.Tool, Cell.Allow)
+        { Input = JsonElement.Parse("""{"additionalProperties":false}""") });
+
     public const string SplitSchema = """
         {"type":"object","required":["brief","parts"],"additionalProperties":false,
          "properties":{"brief":{"type":"string"},"parts":{"type":"array","items":{"type":"integer","minimum":1}}}}

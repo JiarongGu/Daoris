@@ -20,7 +20,8 @@ or a resumed session keeps the instructions it started with.
 Declare each Work door's `description` and `input` using the
 [schema subset in configuration](39-configuration.md#the-settings).
 The agent sees both. For a typed door such as `split`, the service receives the checked
-argument object as JSON in the act body. The task brief can be one field among several.
+argument object as JSON in the act body. A call with no arguments passes `{}` if the
+schema allows it. The task brief can be one field among several.
 
 Agents can `claim`, `note`, `split`, `wait`, read `status` and see the `board`. Each child brief
 includes the person's words verbatim. [`ask` and `hand_back`](41-runtime.md#inputs-between-turns)

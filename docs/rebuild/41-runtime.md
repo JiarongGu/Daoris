@@ -337,7 +337,8 @@ the driver reports `ProviderCompacted` and the runtime retires the mark. The run
 
 `Open` receives `RunStart` with cast, harness, folder, environment, seed, mark and offered
 doors. [RunDoor](../../src/Daoris.Runtime/RunDoor.cs) supplies the declaration's description
-and argument schema, with a default description when omitted. `ReadInput` checks every
+and argument schema, with a default description when omitted. Both drivers supply
+`{}` for omitted arguments and preserve an explicit `null`. `ReadInput` checks every
 door through [configuration's schema subset](39-configuration.md#the-settings).
 The runtime also checks that a question has one target and an absolute deadline
 and that a helper's model, effort or account comes with a provider.

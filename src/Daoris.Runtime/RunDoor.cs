@@ -20,6 +20,10 @@ public sealed record RunDoor
     RunDoor(Door declaration, string description, Action<JsonElement>? check = null) =>
         (this.declaration, Description, this.check) = (declaration, declaration.Description ?? description, check);
 
+    /// <summary>An omitted argument object is empty. An explicit null still goes through validation.</summary>
+    public static JsonElement Arguments(JsonElement call) =>
+        call.TryGetProperty("arguments", out var args) ? args : JsonElement.Parse("{}");
+
     /// <summary>Return the act body or throw a JsonException for the driver to answer as a refusal.</summary>
     public string ReadInput(JsonElement arguments)
     {

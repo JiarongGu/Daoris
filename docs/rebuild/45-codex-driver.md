@@ -177,8 +177,9 @@ Promote `write` only at an enabled Windows sandbox level where a person-started 
 Offer one `type: function` in `thread/start.dynamicTools` per `RunStart` door with its
 `name`, `description` and `inputSchema`. Keep a reversible
 table of wire names. Keep names such as `ask` and `hand_back` intact and assign aliases outside
-the offered set to names that need one. The server request `item/tool/call` names the thread, `turnId`, `callId`,
-`tool` and `arguments`. Resolve the door and check the arguments through
+the offered set to names that need one. The server request `item/tool/call` names the thread,
+`turnId`, `callId` and `tool`. The server schema requires `arguments`. If the field
+is absent on the wire, use `{}` as for MCP. Resolve the door and check the arguments through
 [`RunDoor.ReadInput`](41-runtime.md#the-driver-interface). A mismatch gets an immediate
 `success: false` with the reason as `inputText`, without proposing an act.
 For a valid call propose `ActProposed(Door)` with the returned body. Hold the request for

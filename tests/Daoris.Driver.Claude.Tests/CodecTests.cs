@@ -44,6 +44,18 @@ public class CodecTests
     static readonly ActId B = new(2, 7, "b");
 
     [Fact]
+    public void Omitted_mcp_arguments_match_an_empty_observed_input_and_still_need_to_pass_the_schema()
+    {
+        var state = Running with { Doors = Running.Doors.Add("status", DriverContract.Status()).Add("split", DriverContract.Split()) };
+        var observed = Codec.Read(state, Recordings.Ask("use", "a", "mcp__daoris__status", "{}").Wire);
+        Reading Call(Protocol before, string name) => Codec.Read(before, Recordings.Mcp("call", $$$$"""
+            {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{{name}}}}","_meta":{"claudecode/toolUseId":"a"}}}
+            """).Wire);
+        Assert.Equal("{}", Assert.IsType<ActProposed>(Assert.Single(Call(observed.State, "status").Reports)).Input);
+        Assert.Contains("brief", Call(state, "split").Request!.ArgumentError);
+    }
+
+    [Fact]
     public void The_served_schema_describes_and_checks_calls_before_proposing_them()
     {
         var state = Running with { Doors = Running.Doors.Add("split", DriverContract.Split()) };

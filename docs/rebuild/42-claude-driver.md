@@ -358,7 +358,8 @@ the proposal on the use.
 
 Give Claude the doors in `RunStart` alone. Each `tools/list` item carries the door's
 `name`, `description` and `inputSchema`. Offer a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control
-requests. A call names its use by `_meta["claudecode/toolUseId"]`. The codec reads the arguments
+requests. A call names its use by `_meta["claudecode/toolUseId"]`. If MCP omits `arguments`,
+the codec uses `{}` before matching the observed input. It checks the arguments
 through [`RunDoor.ReadInput`](41-runtime.md#the-driver-interface). A schema mismatch gets
 an immediate tool result with `isError` and the reason in a text block. It proposes no act.
 For valid arguments the driver proposes the returned body, waits for `Result` and returns the answer, including
