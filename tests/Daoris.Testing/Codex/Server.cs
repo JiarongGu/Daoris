@@ -28,6 +28,7 @@ public class CodexServer : CodexRows
     public bool SkipReplay { get; set; }
     public string[] History { get; set; } = [];
     public int? Exit { get; set; }
+    public CancellationToken HostQuit { get; set; }
     public string TurnId = turnId;
     ExceptionDispatchInfo? failure;
     StreamReader input = null!;
@@ -63,7 +64,13 @@ public class CodexServer : CodexRows
                 if (!RejectHome) await Handshake();
             }
             if (Exit is { } code) return code;
-            Assert.Null(await input.ReadLineAsync(ct));
+            // After the scripted turns the driver closes stdin. During host shutdown HAL can kill the
+            // group before the driver drains. Only that final read may end by the host's kill.
+            try { Assert.Null(await input.ReadLineAsync(ct)); }
+            catch (OperationCanceledException) when (killed.IsCancellationRequested && HostQuit.IsCancellationRequested && !deadline.IsCancellationRequested)
+            {
+                return 1;
+            }
             return 0;
         }
         catch (Exception error)

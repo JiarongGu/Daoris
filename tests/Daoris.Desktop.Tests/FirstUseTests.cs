@@ -132,6 +132,7 @@ public sealed partial class DesktopTests
         {
             var ready = new TaskCompletionSource<HostWindow>(TaskCreationOptions.RunContinuationsAsynchronously);
             using var quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
+            server.HostQuit = quit.Token;
             var running = Fake(home, server).RunAsync(w => ready.SetResult(w), e => throw e, quit.Token);
             try
             {
