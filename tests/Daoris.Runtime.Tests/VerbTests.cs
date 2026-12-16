@@ -385,9 +385,10 @@ public sealed class VerbTests
         var fact = rig.Record().Single(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["text"]?.ToString() == body);
         Assert.Equal(from, Rig.Body(fact)["entry"]!["from"]?.ToString());
         var live = midTurn ? driver.Heard.Single() : driver.Turns.Last().Input;
-        Assert.Contains(from, live.Text);
+        var labelled = $"[from {from}]\n{body}";
+        Assert.Equal(labelled, live.Text);
         var entry = Assert.IsType<SessionFact.Entered>(SessionFact.Read(fact.Message)).Entry;
-        Assert.Contains(from, Window.Assemble([entry with { N = 1 }], [1]).Plain());
+        Assert.Equal($"[{Entry.Message}]\n{labelled}", Window.Assemble([entry with { N = 1 }], [1]).Plain());
         var context = Rig.Body((await rig.Call(Context, id)).Reply!)["entries"]!.AsArray();
         Assert.Equal(from, context.Single(e => e!["text"]?.ToString() == body)!["author"]?.ToString());
     }

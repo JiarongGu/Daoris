@@ -259,7 +259,7 @@ public sealed partial class RuntimeService
                 await StepAsync(id, life, lost).ConfigureAwait(false);
                 break;
             case Do.Turn t:
-                life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input.ForAgent(), ct));
+                life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
             case Do.Say say:
                 life.Current!.Bound(new Life.OfferDue(say.Message.N), policy.Ending, clock);
