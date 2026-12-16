@@ -88,7 +88,6 @@
   "views.earlierGrant": "先前的授权不再匹配。以下是该授权对应的声明。",
   "views.declined": "已拒绝",
   "views.ended": "请求已结束",
-  "views.superseded": "已由新请求取代",
   "views.done.send": "消息已记录",
   "views.messageRefused": "消息被拒绝",
   "views.done.interrupt": "已中断",

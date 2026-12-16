@@ -114,18 +114,16 @@ public sealed class SnapshotTests
         Assert.Equal([4L, 13, 12, 11, 10, 9, 8, 7], Shown("session/s"));
     }
 
-    [Theory]
-    [InlineData("", "views.superseded")]
-    [InlineData(Kinds.Interrupted, "views.ended")]
-    public void A_replacement_settles_its_predecessor_and_survives_its_eviction(string ending, string outcome)
+    [Fact]
+    public void Reissuing_an_interrupted_card_survives_eviction_of_the_old_receipt()
     {
         var (views, Fold) = Watch();
         Fold(new Requested("s", "builder", new(), "work", "build", null).ToMessage());
         var card = Card(2).Message;
         Fold(card);
-        Fold(End(2, ending, Attrs.None.With("answer", "once")));
+        Fold(End(2, Kinds.Interrupted));
         Fold(card);
-        Assert.Equal(outcome, views.Open(new("session/s")).Rows.Single(r => r.Receipt != null).Receipt!.Outcome.Key);
+        Assert.Equal("views.ended", views.Open(new("session/s")).Rows.Single(r => r.Receipt != null).Receipt!.Outcome.Key);
         for (var i = 5; i <= 19; i += 2)
         {
             Fold(Card(i).Message);

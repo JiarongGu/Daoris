@@ -88,7 +88,6 @@
   "views.earlierGrant": "Earlier grant no longer matches. It covered this declaration.",
   "views.declined": "Refused",
   "views.ended": "Request ended",
-  "views.superseded": "Replaced by a new request",
   "views.done.send": "Message recorded",
   "views.messageRefused": "Message refused",
   "views.done.interrupt": "Interrupted",

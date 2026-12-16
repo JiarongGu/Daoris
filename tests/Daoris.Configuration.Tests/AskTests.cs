@@ -67,17 +67,26 @@ public sealed class AskTests
     }
 
     [Fact]
-    public async Task A_throw_during_reload_still_records_the_grant_and_reports_the_failure_with_once()
+    public async Task A_throw_during_reload_records_once_and_the_grant_takes_effect_on_restart()
     {
-        await using var rig = await Running();
-        await using var agent = await Session(rig);
-        await agent.SendAsync(Act);
-        var card = await rig.Asked();
-        var failed = rig.Store.Failing(Changed);
-        await rig.Answer(card, "always", "machine");
-        await failed;
-        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
-        var record = rig.Record();
+        using var store = new Rig.Held();
+        var files = await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Asking)));
+        WindowAsk card;
+        await using (var rig = await Rig.Open(files, store: store))
+        {
+            await using var agent = await Session(rig);
+            await agent.SendAsync(Act);
+            card = await rig.Asked();
+            var failed = store.Failing(Changed);
+            await rig.Answer(card, "always", "machine");
+            await failed;
+            Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        }
+        await using var again = await Rig.Open(files, store: store);
+        var profile = Given.FromBody((await again.Served(Explain, "role=builder")).Body);
+        Assert.Equal(Cell.Allow, profile.Doors["k"].Cell);
+        var record = again.Record();
+        Assert.Equal(card.Message.Seq, Assert.Single(record, m => m.Message.Kind == Ask).Seq);
         var grant = Assert.Single(record, m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq);
         Assert.Equal(Value.Of("false"), grant.Message.Attrs["inForce"]);
         var answer = Assert.Single(record, m => m.Message.Kind == ConfigurationService.Answer && m.Message.Re == card.Message.Message.Re);
@@ -101,6 +110,8 @@ public sealed class AskTests
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Grant);
         var restart = Core.Open(State.From(rig.Store.Load()), Services.Charter, FakeClock.Lease, rig.Clock.Now);
         Assert.Equal(Kinds.Interrupted, restart.Closed[card.Message.Message.Re.Value].Word);
+        Assert.Contains(restart.Messages, m => m.Message.Kind == Kinds.RequestClosed && m.Message.Re == card.Message.Message.Re
+            && m.Message.Body == Kinds.Interrupted);
         Assert.Contains(restart.Messages, m => m.Message.Kind == Kinds.Refused && m.Message.Subject == Act.Subject);
     }
 

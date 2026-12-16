@@ -172,7 +172,8 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
 
 ### Permission answers
 
-[Configuration](39-configuration.md#asks-and-always) takes and renews each card at half lease.
+The [window](../../src/Daoris.Configuration/WindowAsks.cs) takes and renews each card at half lease.
+[Configuration](39-configuration.md#asks-and-always) holds the gate ask while the window answers.
 Bind the answer to its sequence and unique take receipt. Withdrawal closes the card.
 A failed write keeps the choice, refusal sentence and failure visible while the take is live.
 If that take disappears, a retry still carries its original version. The host refuses a stale take.
@@ -186,7 +187,9 @@ the session. Refusal lets the agent continue.
 
 [Receipts](../../src/Daoris.Views/PermissionReceipts.cs) fold the [card and gate endings](40-bus.md#requests-answers-and-notices)
 in either order. A kernel word settles its card. Otherwise show the choice pending rejudgment.
-Another card for that gate supersedes the pending answer. Eviction releases only its own gate link.
+An interrupted window take can lead to a fresh card. Eviction releases only the old card's own gate link.
+If restart interrupts the gate after Always, show the choice and the gate ending with
+[no recorded grant effect](39-configuration.md#asks-and-always).
 Show the actual verdict, including another ask or denial after Once. The separate grant records scope
 and whether reload confirmed it in force, even on withdrawal. Show an unconfirmed effect when
 that check fails. A late reply advances evidence without reordering

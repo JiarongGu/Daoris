@@ -24,7 +24,13 @@ sealed class PermissionReceipts
     public bool Fold(Read read)
     {
         var message = read.Message.Message;
-        if (message.Kind == ConfigurationService.Ask) return Open(read);
+        if (message.Kind == ConfigurationService.Ask)
+        {
+            var offered = Permission.From(read.Message);
+            open.Add(offered.Seq, offered);
+            gates[offered.Gate!.Value] = offered.Seq;
+            return false;
+        }
 
         var link = message.Re!.Value;
         var id = gates.GetValueOrDefault(link, link);
@@ -62,20 +68,8 @@ sealed class PermissionReceipts
         }
         else receipt = Resolve(prior, message);
 
-        return Record(read, receipt);
-    }
-
-    bool Open(Read read)
-    {
-        var card = Permission.From(read.Message);
-        var gate = card.Gate!.Value;
-        open.Add(card.Seq, card);
-        var previous = gates.GetValueOrDefault(gate);
-        gates[gate] = card.Seq;
-        // A restart can lose the carry after the window answered. The replacement
-        // is the first evidence that the old choice can no longer settle this gate.
-        if (rows.GetValueOrDefault(previous)?.Receipt is not { Outcome.Key: "views.pending" } pending) return false;
-        return Record(read, pending with { Outcome = new("views.superseded") });
+        Record(read, receipt);
+        return true;
     }
 
     void Unlink(Permission card)
@@ -86,12 +80,12 @@ sealed class PermissionReceipts
         early.Remove(gate);
     }
 
-    bool Record(Read read, PermissionReceipt receipt)
+    void Record(Read read, PermissionReceipt receipt)
     {
         var (seq, _, at, message) = read.Message;
         var id = receipt.Card.Seq;
         rows[id] = new($"receipt/{id}", "receipt", read.Pos, receipt.Outcome, at, at, new(seq, message.Re)) { Receipt = receipt };
-        if (receipt.Outcome.Key == "views.pending") return true;
+        if (receipt.Outcome.Key == "views.pending") return;
         var session = receipt.Card.Session!;
         if (!tails.TryGetValue(session, out var tail)) tails[session] = tail = new();
         tail.Enqueue(id);
@@ -100,7 +94,6 @@ sealed class PermissionReceipts
             var expired = tail.Dequeue();
             if (rows.Remove(expired, out var old)) Unlink(old.Receipt!.Card);
         }
-        return true;
     }
 
     static Words GrantEffect(Attrs attrs)
