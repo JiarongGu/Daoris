@@ -17,6 +17,7 @@ namespace Daoris.Configuration.Tests;
 sealed class Rig : IAsyncDisposable
 {
     public const string Home = "/daoris";
+    public static readonly TimeSpan Backoff = FakeClock.Retry / 2;
 
     readonly Channel<WindowAsk> offered = Channel.CreateUnbounded<WindowAsk>();
     WindowAsks? asks;
@@ -54,7 +55,7 @@ sealed class Rig : IAsyncDisposable
     {
         var rig = new Rig(files ?? new MemoryFiles(), store);
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
-        rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock)).RunAsync());
+        rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock, Backoff)).RunAsync());
         rig.started = [.. rig.Set()];
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
         {

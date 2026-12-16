@@ -328,6 +328,14 @@ public sealed class LifetimeTests : IAsyncLifetime
                 Assert.NotEqual(declaring ?? WindowAsks.Group, row.Message.Subject);
     }
 
+    [Fact]
+    public async Task Quit_during_the_last_configuration_join_prevents_rule_registration()
+    {
+        committed = m => { if (m is { Kind: Kinds.GroupJoin, Subject: ConfigurationService.Asks }) quit.Cancel(); };
+        await host.RunAsync(_ => { }, faults.Add, quit.Token).WaitAsync(bound.Token);
+        while (writes.Reader.TryRead(out var row)) Assert.NotEqual(Kinds.ConditionRegister, row.Message.Kind);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(5)]

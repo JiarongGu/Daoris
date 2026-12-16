@@ -1,4 +1,4 @@
-using Daoris.Kernel;
+using Daoris.Hal.Protocol;
 
 namespace Daoris.Runtime;
 

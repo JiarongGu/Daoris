@@ -85,16 +85,11 @@ public sealed class AskTests
             finally { store.Go(); }
             if (!restart)
             {
-                // The kernel's failed batch and the publisher each arm a backoff.
-                // They can share a tick or the second can start after the first.
+                // The publisher retries before the kernel's own failed-batch timer.
                 using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 var released = agent.ReadAsync(bound.Token);
-                for (var i = 0; i < 2; i++)
-                {
-                    var retry = rig.Clock.UntilWaiting(rig.Clock.Now + FakeClock.Retry, bound.Token);
-                    if (await Task.WhenAny(retry, released).WaitAsync(bound.Token) == released) break;
-                    rig.Clock.Now += FakeClock.Retry;
-                }
+                try { await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Backoff, bound.Token); }
+                finally { rig.Clock.Now += bound.IsCancellationRequested ? FakeClock.Retry : Rig.Backoff; }
                 Assert.Equal(Kinds.Released, (await released)!.Message.Message.Kind);
                 Assert.Equal(card, Evidence(rig).Re);
             }

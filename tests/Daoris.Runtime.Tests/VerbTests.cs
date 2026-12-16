@@ -1,3 +1,4 @@
+using Daoris.Hal.Protocol;
 using Daoris.Testing;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 

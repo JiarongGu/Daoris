@@ -1,3 +1,4 @@
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Configuration;

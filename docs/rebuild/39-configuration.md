@@ -357,7 +357,7 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   `grant` names the scope and `inForce` records whether reload succeeded and the session has those declarations
   allowed. This fact stands even if withdrawal during reload makes the gate answer late.
   [Publication](../../src/Daoris.Configuration/GrantSource.cs) uses one key per card and retries
-  rolled-back writes on the kernel's backoff within a configuration lease. At start, resend
+  rolled-back writes after the same `Policy.Backoff` as the runtime within a configuration lease. At start, resend
   each saved card's evidence under that key. An existing receipt keeps its original reading.
   A missing receipt reports the grant's effect at restart for the original role and place.
   Purge earlier stores and remove old name-only grants before use. Older builds over a purged store are unsupported.

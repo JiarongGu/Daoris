@@ -89,13 +89,16 @@ public sealed class ConfigurationService
     /// subject the file, its text the sentence) and read as absent; each queue they declare declared as a taking group; then `config.loaded@1` told, with
     /// each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
-    /// <paramref name="clock"/> is the kernel's. A declaration, a join, a rule or a tell the gate refuses,
+    /// <paramref name="clock"/> is the kernel's. <paramref name="backoff"/> is the services' write retry delay.
+    /// A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
-    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock, CancellationToken until = default,
-        Func<Given, LaunchCheck?>? checkLaunch = null)
+    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock, TimeSpan backoff,
+        CancellationToken until = default, Func<Given, LaunchCheck?>? checkLaunch = null)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(backoff, TimeSpan.Zero);
         await handle.DeclareAndJoinAsync(Requests, Served, 1, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
+        until.ThrowIfCancellationRequested();
         var sessions = new Sessions(handle, lease);
         await sessions.RegisterStandingAsync().ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
@@ -117,7 +120,7 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             var settings = new Folder(handle, held);
             await settings.ReadAsync(until).ConfigureAwait(false);
-            var writes = handle.Writes(lease);
+            var writes = new RecordWrites(handle, clock, lease, backoff);
             await GrantSource.RecoverAsync(writes, settings.Files, until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);

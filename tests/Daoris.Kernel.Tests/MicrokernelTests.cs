@@ -36,6 +36,19 @@ public sealed class MicrokernelTests : IDisposable
 
     static Task<Sent> Allow(Handle tester, string kind) => Register(tester, Rule(Effect.Allow, kind));
 
+    [Fact]
+    public async Task Cancellation_during_the_join_does_not_hide_a_committed_membership()
+    {
+        await using var kernel = Open(store);
+        var tester = kernel.Attach(kernel.Members[0]);
+        using var until = new CancellationTokenSource();
+        store.Committed = c => { if (c.Messages.Any(m => m.Message.Kind == Kinds.GroupJoin)) until.Cancel(); };
+        await tester.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease, until: until.Token).WaitAsync(Patience.Token);
+        Assert.True(until.IsCancellationRequested);
+        var sent = await tester.SendAdmittedAsync(Broadcast("work@1"));
+        Assert.Equal(sent.Seq, (await Next(tester)).Message.Seq);
+    }
+
     /// <summary>The tester registers one rule, in a set of its own.</summary>
     static Task<Sent> Register(Handle tester, Condition rule) => tester.SendAsync(Registration(rule));
 
@@ -1584,6 +1597,7 @@ public sealed class MicrokernelTests : IDisposable
         public Answer? Ending(long seq) => inner.Ending(seq);
         public IRequestHistory History => inner.History;
         public Action<long, long>? Scanned { get; set; }
+        public Action<Changes>? Committed { get; set; }
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
         {
             var rows = RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(after, through);
@@ -1604,6 +1618,7 @@ public sealed class MicrokernelTests : IDisposable
                 throw;
             }
             Last = changes;
+            Committed?.Invoke(changes);
             Written++;
             if (BreakWake) changes.Answers.Add(default);
         }

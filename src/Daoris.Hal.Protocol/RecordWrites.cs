@@ -1,4 +1,6 @@
-namespace Daoris.Kernel;
+using Daoris.Kernel;
+
+namespace Daoris.Hal.Protocol;
 
 /// <summary>Retry one rolled-back write or an explicitly repeatable reply.
 /// A deferred retry returns no result and resumes in the inbox under the original deadline.</summary>

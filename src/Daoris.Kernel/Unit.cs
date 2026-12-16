@@ -10,7 +10,7 @@ public sealed class Unit : IDisposable
 
     internal Unit(Handle owner) => (this.owner, kernel) = (owner, owner.Attached());
 
-    /// <summary>Declare and join before subsequent members reclaim takes under this lease, all at one kernel time.</summary>
+    /// <summary>Add a taking group's declaration and the owner's join to this unit, in that order.</summary>
     public void DeclareAndJoin(string group, IEnumerable<string> kinds, int limit, TimeSpan lease, bool startAtCommit = false)
     {
         Send(Handle.TakingGroup(group, kinds, limit, lease, startAtCommit));
