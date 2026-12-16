@@ -135,8 +135,11 @@ sessions refuse verbs. Stopping and stopped sessions can offer only Resume.
   The turn, close and queue read can each take `Policy.Ending` before forced cleanup. Group proof
   can take longer. An open hand-back bars Stop, Interrupt and Say. Success bars Stop and Say
   even while the run awaits exit. A session close clears its undelivered inputs.
-- **Resume** can queue behind Stop. An open door or a stop that already records a failure
-  bars it. The life holds it through settlement and checks again before preparing the next
+- **Resume** can queue behind Stop. A stop that already records a failure bars it.
+  A root stopped automatically at a limit still offers Resume while a helper settles.
+  Until the helper returns or the last descendant releases the folder, whichever comes
+  later, the reply says the root is still settling. Otherwise an open door bars Resume.
+  The life holds a queued Resume through settlement and checks again before preparing the next
   attempt from `Stopped`. It answers at opening. A preparation refusal leaves the session
   stopped. Resume adds no input.
 - **Send** uses `Verb.Say` (`session.say@1`). The runtime stamps `from` on the verb and

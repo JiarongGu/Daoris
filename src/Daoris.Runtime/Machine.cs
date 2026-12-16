@@ -149,9 +149,11 @@ public static partial class Machine
     {
         if (!table.Writers.TryGetValue(folder, out var writer)) return null;
         return writer.Root == id
-            ? new($"Session {id} is still settling. Try again shortly.", id, Settling: true)
+            ? Settling(id)
             : new($"Session {writer.Root} is already using this folder.", writer.Root);
     }
+
+    static Do.Refuse Settling(string id) => new($"Session {id} is still settling. Try again shortly.", id, Settling: true);
 
     /// <summary>The reason the session's current state bars a verb, or null if the machine can take it.
     /// Taking a verb can still require work that fails, such as preparing a new attempt.</summary>
@@ -160,6 +162,7 @@ public static partial class Machine
         (Done, _) => "it is done",
         (Failed, _) => "it failed",
         (Stopping, Verb.Resume) when s.Why is not null => s.Why,
+        (Stopping or Stopped, Verb.Resume) when s.Parent is null && s.HasChildren => null,
         (Stopping or Stopped, Verb.Resume) => DoorOpen(s) ? "a door of its last attempt is still open" : null,
         (_, Verb.Resume) => "it is not stopped",
         (Stopped or Stopping, _) => "it is stopped",
@@ -177,6 +180,8 @@ public static partial class Machine
         if (Refusal(s, verb) is { } why) return Refused(why);
         return verb switch
         {
+            // A child's close can free the folder just before its return reaches this inbox.
+            Verb.Resume when s.State == Stopped && s.Parent is null && s.HasChildren => new([], [Settling(s.Id)]),
             Verb.Resume => s.State == Stopping ? Nothing : new([], [Prepare(s)]),
             Verb.ChangeLimit change => ChangeLimit(s, change, choice),
             Verb.Say say => Number(s, Entry.Message, say.Text, (ready, entry) =>
