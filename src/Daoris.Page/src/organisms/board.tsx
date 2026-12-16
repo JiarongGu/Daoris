@@ -51,7 +51,7 @@ function Evidence(task: Pick<BoardTask, "commit" | "landings" | "requirements" |
   </>;
 }
 
-function History({ history }: BoardTask) {
+function History({ history }: Pick<BoardTask, "history">) {
   if (!history?.length) return null;
   return <Fold summary={<Text tone="strong">{ui("views.record.history")} · {history.length}</Text>}>
     {history.map(event => <Box key={event.seq} edge="top" layout="stack">
@@ -85,8 +85,8 @@ export function Board({ board, rows }: { board: Row; rows: ReadonlyMap<string, R
       </>}>
         <Box layout="stack" padding="start" tone="accent">
           <Paragraph lines>{task.brief}</Paragraph>
-          <Evidence {...task} />
-          <History {...task} />
+          <Evidence commit={task.commit} landings={task.landings} requirements={task.requirements} notes={task.notes} />
+          <History history={task.history} />
         </Box>
       </Fold>
       {children.length > 0 && <Box layout="stack" padding="start" tone="accent">{children.map(item)}</Box>}
