@@ -24,7 +24,8 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 ## `tools/size-census.ts`
 
 Counts the lines of `.cs`, `.ts`, `.tsx` and `.mjs` files (every line, comments and blanks included) under each unit's
-paths, production and tests apart. Prints one row a unit (lines against ceiling) and the repository total over `src`,
+paths, production and tests apart. The kit's test directory `tools/rebuild/` includes its shared fixture.
+Prints one row a unit (lines against ceiling) and the repository total over `src`,
 `tests` and `tools`. A unit over either ceiling, or whose tests pass `ceiling.ratio` times its production (12-05: tests
 grow with the code, never faster), is printed `OVER` and stops nothing: the ceilings are the look-back's signal (12-07:
 no hard limits). With `--cut-over <unit>` it fails when the repository total is not below the last recorded cut-over's
@@ -63,21 +64,26 @@ Use `--dir <checkout>` to inspect or check a different tree.
 
 The default check and the land select unit and integration suites by files changed since the merge base with
 `main`. Uncommitted and untracked files count, and a rename counts under both names. The selector in
-`tools/rebuild-checks.ts` uses these inputs.
+`tools/rebuild-checks.ts` resolves parent directories and treats both separators alike in project paths and
+changed files. On Windows it ignores case.
 
 - A .NET test project takes its own folder, the files and patterns it includes (linked source, resources and test
-  data), and the same inputs of every project reached through `ProjectReference`. A kernel change travels out
-  through its consumers. A desktop-only change leaves the inner layers alone.
-- `page-tests` takes `src/Daoris.Page/` and the inputs of `Daoris.Views.Generator`, including Views and its dependencies.
-- `kit-tests` takes `tools/`, including the censuses' configuration in `tools/units.json`.
+  data), and the same inputs of every project reached through `ProjectReference`. A missing project contributes
+  just its folder. A kernel change travels out through its consumers. A desktop-only change leaves the inner layers alone.
+- `page-tests` takes `src/Daoris.Page/`, the capture helper `tools/timed.mjs` and the inputs of
+  `Daoris.Views.Generator`, including Views and its dependencies.
+- `kit-tests` takes `tools/`, including the censuses' configuration in `tools/units.json`. Its planted project
+  exercises both `src/Banned.props` and `src/BannedSymbols.txt` among the shared inputs.
 
-A shared test setting (`src/xunit.runner.json` or a `.runsettings` file), a solution change or no change list
-(including no merge base) selects every ordinary suite. The build covers shared build inputs such as props files
-and the banned symbols. Projects ending in `.E2E.Tests` always require an explicit request. Add `--e2e` to run
+Every ordinary suite runs when the solution, `src/xunit.runner.json`, a `.runsettings` file or a shared build
+input changes. Shared build inputs are `Directory.Build.props`, `Directory.Packages.props`, `src/*.props`,
+`tests/*.props`, `src/BannedSymbols.txt` and `global.json`. A build can succeed even when a change to host
+timeouts or runtime assets breaks a test run. An unavailable change list (including no merge base) also selects
+every ordinary suite. Projects ending in `.E2E.Tests` always require an explicit request. Add `--e2e` to run
 them alongside the usual selection, or `--all` to run every suite at a layer's end.
 
-The steps below run in order, stopping at the first red. Each prints its wall time against a five-minute target
-for the whole check. Steps with missing inputs are skipped.
+The steps below run in order, stopping at the first red. Each prints its wall time. Only the `test` step
+compares its time with the 300 s target. Steps with missing inputs are skipped.
 
 1. `build` runs `dotnet build Daoris.Rebuild.slnx -warnaserror`.
 2. `test` runs `dotnet test --no-build` on the solution or one solution filter for a partial selection. Projects
@@ -99,13 +105,18 @@ branch). The wait prints whose lock it is and is bounded by `DAORIS_CHECKS_WAIT_
 run stops; a lock whose pid is gone is taken over, and so is a lock file that stays unreadable past 10 s (one waiter at a time
 takes over under a guard file, reads the lock again inside it and removes it only if it is the stale one it judged, so a fresh lock is never deleted; a takeover
 that cannot be done waits out the deadline like a live holder). Windows may reuse a
-dead holder's pid for another program: that lock waits out its bound and then says so. A green run that began and ended
-on a clean worktree with the same tree also writes a receipt,
-`daoris-checks/receipts/<tree hash>.json` in the same place (shared by every worktree, never tracked, written whole and
-then renamed, an unreadable one counts as none): tree, version (a hash of the tool files and of the files the repository
-carries into a worktree, the private-name list, so a new private name forces a run), time, branch and each step's time. The
-land merges the sha it judged, not the branch name. Orca's index holds nothing for this (it locks its windows'
-profiles, it keeps no receipt of a check).
+dead holder's pid for another program. In that case the lock waits out its bound and then says so.
+
+A green run that began and ended on a clean worktree with the same tree writes a receipt in
+`daoris-checks/receipts/<tree hash>.json` in the common Git directory. The receipt records the tree, the merge
+base used for the diff (`all` for `--all`), the checks' version, time, branch and each step's time. The version
+hashes the tools and carried files, so a new private name forces a run. The writer renames a complete file into
+place. An unreadable receipt counts as none. An empty or unavailable diff yields no receipt.
+
+The check and a fast-forward land reuse a receipt only for the same tree, version and base. The base matters
+because moving `main` can expose a deletion relative to the new base even when the branch tree stays identical.
+`--recheck` forces a fresh run. An explicit `--e2e` also runs fresh because the default selection omits windows.
+Orca's index covers profile locks and has no equivalent for check receipts.
 
 ## `tools/land.ts <branch>`
 
@@ -115,10 +126,11 @@ Lands one branch on `main` in the main checkout:
    `git worktree list --porcelain`).
 2. In the branch's worktree: `git rebase main`; on conflict, `git rebase --abort` and refuse, naming the files.
 3. Refuses a commit on the branch above `main` whose message lacks a `Co-Authored-By:` line, naming it.
-4. Runs `tools/rebuild-checks.ts --dir <worktree>`; red refuses with the step and its log path. When the branch already
-   held `main` (a fast-forward) and its tree has a receipt of the same tool version, the run is skipped and the message
-   says when the receipt was made; main moved, a rebase, a changed tool or `--recheck` run the checks.
-5. In the main checkout: `git merge --ff-only <branch>`. With `--push`, `git push origin main`.
+4. On a fast-forward with a matching receipt as above, says when the receipt was made. Otherwise, including after
+   a rebase or with `--recheck`, runs `tools/rebuild-checks.ts --dir <worktree> --recheck`. Red refuses the land
+   with the step and its log path.
+5. In the main checkout, `git merge --ff-only <checked commit>` lands the exact commit judged. With `--push`,
+   `git push origin main` follows.
 6. Prints the landed range and the census rows.
 
 Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-run` stops after step 4.

@@ -213,8 +213,9 @@ test("an empty selection starts no test host and a partial selection passes only
 
 // A fast-forward can keep the same tree and tool while the merge base, and hence the test selection, changes.
 const red = [process.execPath, "-e", "process.exit(1)", "--"];
-const made = (tree: string, version?: string) => writeReceipt(tree, [{ name: "build", ms: 1 }], version);
 const result = (ok: boolean) => ({ ok, wall: 1, ran: ["build"], times: [{ name: "build", ms: 1 }] });
+const key = (dir: string, version = checksVersion(dir)) => ({ tree: treeOf(dir), base: git(dir, "merge-base", "main", "HEAD"), version });
+const made = (tree: string, version?: string) => writeReceipt(tree, key(tree, version), result(true).times);
 
 test("a clean run with no changes leaves no receipt for the same tree on a later branch", () => {
   const { tree } = scratch();
@@ -226,7 +227,7 @@ test("a check reuses its merge base's receipt but an explicit window run or rech
   const { tree } = scratch();
   commit(tree, "tools/land.ts", "change", "tool" + trailer);
   runWithReceipt(tree, () => result(true));
-  assert.equal(findReceipt(tree, treeOf(tree), checksVersion(tree))?.base, git(tree, "merge-base", "main", "HEAD"));
+  assert.equal(findReceipt(tree, key(tree))?.base, git(tree, "merge-base", "main", "HEAD"));
   const fail = () => result(false);
   assert.ok(runWithReceipt(tree, fail).ok);
   assert.equal(runWithReceipt(tree, fail, { e2e: true }).ok, false);
@@ -298,7 +299,7 @@ test("a corrupt receipt is no receipt: the checks run", () => {
   const { main, tree } = scratch();
   commit(tree, "b.txt", "b\n", "feat: b" + trailer);
   writeFileSync(made(tree)!, '{"tree": ');
-  assert.equal(findReceipt(tree, treeOf(tree), checksVersion(tree)), null);
+  assert.equal(findReceipt(tree, key(tree)), null);
   assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
 });
 
@@ -326,7 +327,7 @@ test("what lands is the sha the land judged: a branch that moves meanwhile does 
 test("a red run, a run that began dirty and a run that changed the tree write no receipt", () => {
   const { tree } = scratch();
   commit(tree, "b.txt", "b\n", "feat: b" + trailer);
-  const none = () => assert.equal(findReceipt(tree, treeOf(tree), checksVersion(tree)), null);
+  const none = () => assert.equal(findReceipt(tree, key(tree)), null);
   runWithReceipt(tree, () => result(false));
   none();
   writeFileSync(join(tree, "d.txt"), "dirty\n");
@@ -335,5 +336,5 @@ test("a red run, a run that began dirty and a run that changed the tree write no
   runWithReceipt(tree, () => { commit(tree, "e.txt", "e\n", "feat: e" + trailer); return result(true); });
   none();
   runWithReceipt(tree, () => result(true));
-  assert.ok(findReceipt(tree, treeOf(tree), checksVersion(tree)));
+  assert.ok(findReceipt(tree, key(tree)));
 });

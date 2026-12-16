@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join, resolve } from "node:path";
 import { carriedFiles } from "./worktree-setup.mjs";
 
-export type Receipt = { tree: string; version: string; madeAt: string; branch: string; steps: { name: string; ms: number }[] };
+type ReceiptKey = { tree: string; base: string; version: string };
+export type Receipt = ReceiptKey & { madeAt: string; branch: string; steps: { name: string; ms: number }[] };
 
 const git = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
 const home = (dir: string) => join(resolve(dir, git(dir, "rev-parse", "--git-common-dir")), "daoris-checks");
@@ -27,15 +28,15 @@ export function checksVersion(dir: string): string {
 }
 
 export const treeOf = (dir: string) => git(dir, "rev-parse", "HEAD^{tree}");
+export const mergeBase = (dir: string) => git(dir, "merge-base", "main", "HEAD");
 export const isClean = (dir: string) => git(dir, "status", "--porcelain") === "";
 
-/** Writes the receipt of a green run on HEAD's tree; none when the worktree is dirty, since the run would have judged files no commit holds. */
-export function writeReceipt(dir: string, steps: Receipt["steps"], version = checksVersion(dir)): string | null {
-  if (!isClean(dir)) return null;
-  const tree = treeOf(dir);
+/** Only the tree and base used to select the run can be certified. Main may have advanced in the meantime. */
+export function writeReceipt(dir: string, { tree, base, version }: ReceiptKey, steps: Receipt["steps"]): string | null {
+  if (!base || !isClean(dir) || treeOf(dir) !== tree) return null;
   const file = receiptFile(dir, tree);
   mkdirSync(join(home(dir), "receipts"), { recursive: true });
-  const receipt: Receipt = { tree, version, madeAt: new Date().toISOString(), branch: git(dir, "rev-parse", "--abbrev-ref", "HEAD"), steps };
+  const receipt: Receipt = { tree, base, version, madeAt: new Date().toISOString(), branch: git(dir, "rev-parse", "--abbrev-ref", "HEAD"), steps };
   const part = `${file}.${process.pid}.tmp`;   // written whole, then put in place: a reader never sees half
   writeFileSync(part, JSON.stringify(receipt, null, 2));
   renameSync(part, file);
@@ -44,11 +45,11 @@ export function writeReceipt(dir: string, steps: Receipt["steps"], version = che
 
 export const receiptFile = (dir: string, tree: string) => join(home(dir), "receipts", `${tree}.json`);
 
-/** The receipt for this tree from this version of the checks, or null (also for one that cannot be read). */
-export function findReceipt(dir: string, tree: string, version: string): Receipt | null {
+/** The same tree can select different suites from different merge bases. Only --all uses the literal base "all". */
+export function findReceipt(dir: string, { tree, base, version }: ReceiptKey): Receipt | null {
   try {
     const r: Receipt = JSON.parse(readFileSync(receiptFile(dir, tree), "utf8"));
-    return r.tree === tree && r.version === version ? r : null;
+    return base && r.tree === tree && r.base === base && r.version === version ? r : null;
   } catch { return null; }
 }
 

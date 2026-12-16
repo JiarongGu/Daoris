@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { census, format, isProductionFile, loadConfig } from "./size-census.ts";
 import { copyCarried } from "./worktree-setup.mjs";
-import { acquireLock, checksVersion, findReceipt, treeOf } from "./receipt.ts";
+import { acquireLock, checksVersion, findReceipt, mergeBase, treeOf } from "./receipt.ts";
 import { doctrineDll } from "./rebuild-checks.ts";
 
 export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string; recheck?: boolean };
@@ -45,8 +45,10 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   }
 
   const holdsMain = git(worktree, "merge-base", "--is-ancestor", "main", "HEAD").ok;
-  // A fast-forward whose tree a builder's green run already judged, with this tool, needs no second run.
-  const receipt = holdsMain && !o.recheck ? findReceipt(worktree, treeOf(worktree), checksVersion(main)) : null;
+  // A fast-forward can reuse the builder's run only from the same merge base and with the same checks.
+  const receipt = holdsMain && !o.recheck ? findReceipt(worktree, {
+    tree: treeOf(worktree), base: mergeBase(worktree), version: checksVersion(main),
+  }) : null;
   if (!holdsMain && !git(worktree, "rebase", "main").ok) {
     const files = git(worktree, "diff", "--name-only", "--diff-filter=U").out.split(/\r?\n/).filter(Boolean);
     git(worktree, "rebase", "--abort");
@@ -74,7 +76,8 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
     if (touches && firstProduction.length > 0) appendFileSync(logFile, `tests first waived: ${o.waiveTestsFirst}\n`);
   }
 
-  const checks = o.checks ?? [process.execPath, join(import.meta.dirname, "rebuild-checks.ts")];
+  // Land already decided whether to reuse. A rebase or --recheck must reach the actual checks.
+  const checks = o.checks ?? [process.execPath, join(import.meta.dirname, "rebuild-checks.ts"), "--recheck"];
   const verdicts = join(main, "local", "land", "verdicts.jsonl");
   // The files git does not keep that the checks need (the private-name scan's list), as the repository declares them for every copy.
   appendFileSync(logFile, copyCarried(main, worktree) + "\n");

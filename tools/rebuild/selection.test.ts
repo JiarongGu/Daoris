@@ -75,7 +75,7 @@ test("the node suites follow their own inputs, including the generator itself", 
   assert.deepEqual(runs(["tools/timed.mjs"]), ["page-tests", "kit-tests"]);
 });
 
-for (const path of ["Directory.Build.props", "Directory.Packages.props", "src/Rebuild.props", "src/LeanBin.props",
+for (const path of ["Directory.Build.props", "Directory.Packages.props", "src/Rebuild.props", "src/LeanBin.props", "src/.hidden.props",
   "tests/Shared.props", "src/Banned.props", "src/BannedSymbols.txt", "global.json"]) {
   test(path + " selects every ordinary suite", () => {
     assert.deepEqual(runs([path]), [inner, outer, "page-tests", "kit-tests"]);
@@ -83,7 +83,7 @@ for (const path of ["Directory.Build.props", "Directory.Packages.props", "src/Re
 }
 
 test("shared settings, a solution change or an unknown diff run everything except the window", () => {
-  for (const change of [["src/xunit.runner.json"], ["tests/hang.runsettings"], ["Daoris.Rebuild.slnx"], null])
+  for (const change of [["src/xunit.runner.json"], ["tests/hang.runsettings"], ["tests/.runsettings"], ["Daoris.Rebuild.slnx"], null])
     assert.deepEqual(runs(change), [inner, outer, "page-tests", "kit-tests"]);
 });
 

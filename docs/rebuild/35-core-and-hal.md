@@ -56,8 +56,8 @@ on fakes except each boundary's own contract on its real side.
   or a sign-in, under way as its test host ended. A child was made suspended and joined to its job after; a host that
   ended between the two left it suspended in no job. `Child.StartIn` now names the job at the creation
   (`PROC_THREAD_ATTRIBUTE_JOB_LIST`), proved by a host the test assembly runs and lets end while it starts processes.
-- **The checks** (owner 12-09): the test step's selection runs every suite only for the shared test settings or the
-  solution's project list (a props file, the banned list and the ceilings are judged by the build and the censuses).
+- **The checks** at this slice (owner 12-09) left props files and banned symbols to the build and ceilings to the
+  censuses. The [current selector](00-loop-kit.md#toolsrebuild-checksts) also runs ordinary suites for shared build inputs.
 - **The trial** (design 52, section 7) against the time account on main before 1a (`0fb6772`, every suite at once): the
   test step 552.7 s to 61.6 s; Sessions 478.2 s to 55.9 s (238 cases to 200), Drivers 362.7 s to 51.9 s (380 to 383); alone,
   Sessions' remaining 200 cases took 85 s with the stub as a process and 27 s in memory, Drivers' 54 s and about 20 s.

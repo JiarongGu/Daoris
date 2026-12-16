@@ -88,8 +88,8 @@ Declared in `daoris.json`; look here before searching.
 - Build changed projects with `dotnet build`. Use `node tools/rebuild-checks.ts --plan` to see which suites depend on
   the changes and run those as you work (`dotnet test` or `node --test`). Before finishing, run
   `node tools/rebuild-checks.ts`. Add `--e2e` for window tests or `--all` at a layer's end.
-  Checks include `daoris check` and run once at a time. A fast-forward land reuses the tree's green receipt unless
-  given `--recheck`.
+  Checks include `daoris check` and run serially. Checks and fast-forward lands reuse green receipts for the same
+  tree, base and tool version unless given `--recheck`.
 - The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6). After a change to `canon/` or `daoris.json`, build,
   then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
   `.claude/skills/` and `daoris.lock` are written by it, never by hand.

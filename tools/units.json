@@ -487,10 +487,11 @@
         "tools/worktree-setup.mjs",
         "tools/worktree-remove.mjs",
         "tools/timed.mjs",
-        "tools/shenora-version.ts",
+        "tools/shenora-version.ts"
+      ],
+      "tests": [
         "tools/rebuild/"
       ],
-      "tests": [],
       "ceiling": {
         "production": 1176,
         "tests": 1046,

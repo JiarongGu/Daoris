@@ -3,14 +3,14 @@ import { spawnSync } from "node:child_process";
 import { spawnTimed } from "./timed.mjs";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, normalize, posix, relative, resolve } from "node:path";
-import { acquireLock, checksVersion, isClean, treeOf, writeReceipt } from "./receipt.ts";
+import { acquireLock, checksVersion, findReceipt, isClean, mergeBase, treeOf, writeReceipt } from "./receipt.ts";
 import { under } from "./size-census.ts";
 
 const kitDir = import.meta.dirname;
 const slnx = "Daoris.Rebuild.slnx";
 /** The doctrine executable the solution's build makes, from a tree's root. */
 export const doctrineDll = join("src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");
-type Options = { all?: boolean; e2e?: boolean };
+type Options = { all?: boolean; e2e?: boolean; recheck?: boolean };
 type Choice = { name: string; run: boolean; reason: string };
 
 // timeoutMs: the step's own bound where the default would not do. The test step's guards a hang only: each test carries its own bounds,
@@ -23,73 +23,85 @@ type Step = Choice & { cmd: string[]; projects?: Choice[]; passes?: (out: string
 const timing = (dir: string) => join(dir, "_fixtures", "test-timing");
 const trxIn = (folder: string) => (existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith(".trx")).map((f) => readFileSync(join(folder, f), "utf8")) : []);
 
+// Keep the solution's spelling for the SDK and Git's for the plan. Only comparison keys fold case.
+const repoPath = (path: string) => posix.normalize(path.replaceAll("\\", "/"));
+const pathKey = (path: string) => process.platform === "win32" ? repoPath(path).toLowerCase() : repoPath(path);
+const endsWith = (path: string, suffix: string) => pathKey(path).endsWith(pathKey(suffix));
+
 // Read each project once. Keep globs as patterns so a deleted file still matches.
 export function projectInputs(root: string) {
   const graph = new Map<string, { files: string[]; references: string[] }>();
   function read(project: string) {
     const folder = posix.dirname(project);
     const files = [folder + "/"], references: string[] = [];
-    const xml = readFileSync(join(root, project), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+    // A deleted or conditional project still contributes its folder to the selection.
+    let xml = "";
+    try { xml = readFileSync(join(root, project), "utf8").replace(/<!--[\s\S]*?-->/g, ""); }
+    catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
     const items = /<(ProjectReference|Compile|Content|None|EmbeddedResource|AdditionalFiles|PageInput)\b[^>]*?\bInclude="([^"]+)"/g;
     for (const [, kind, paths] of xml.matchAll(items)) {
       for (const path of paths.split(";")) {
         if (path.includes("$(")) continue; // generated build outputs
-        const target = posix.join(folder, path.trim().replaceAll("\\", "/"));
+        const target = repoPath(folder + "/" + path.trim());
         (kind === "ProjectReference" ? references : files).push(target);
       }
     }
     const inputs = { files, references };
-    graph.set(project, inputs);
+    graph.set(pathKey(project), inputs);
     return inputs;
   }
   return (project: string) => {
-    const projects = new Set([project]), files: string[] = [];
-    for (const path of projects) {
-      const inputs = graph.get(path) ?? read(path);
+    const projects = new Map([[pathKey(project), repoPath(project)]]), files: string[] = [];
+    for (const [key, path] of projects) {
+      const inputs = graph.get(key) ?? read(path);
       files.push(...inputs.files);
-      for (const ref of inputs.references) projects.add(ref);
+      for (const ref of inputs.references) projects.set(pathKey(ref), ref);
     }
     return files;
   };
 }
 
-// Shared test settings and the solution affect every ordinary suite. The build judges shared build settings.
-const shared = /^src\/xunit\.runner\.json$|\.(runsettings|slnx?)$/;
+// These settings also govern test host timeouts, runtime assets and the kit's planted build under the bans.
+const shared = new Set(["Directory.Build.props", "Directory.Packages.props", "global.json", "src/BannedSymbols.txt", "src/xunit.runner.json"].map(pathKey));
+const sharedPattern = /^(src|tests)\/[^/]*\.props$|\.(runsettings|slnx?)$/;
 const matches = (file: string, input: string) => /[*?]/.test(input) ? posix.matchesGlob(file, input) : under(file, input);
 
 export function selection(options: Options, projects: string[], changed: string[] | null, inputsOf: (project: string) => string[]) {
-  const common = changed?.find((file) => shared.test(file));
+  const changes = changed?.map((file) => ({ file, key: pathKey(file) }));
+  const common = changes?.find(({ key }) => shared.has(key) || sharedPattern.test(key))?.file;
   function choose(name: string, inputs: () => string[]): Choice {
     if (options.all) return { name, run: true, reason: "--all" };
-    if (name.endsWith(".E2E.Tests.csproj"))
+    if (endsWith(name, ".E2E.Tests.csproj"))
       return { name, run: !!options.e2e, reason: options.e2e ? "--e2e" : "requires --e2e or --all" };
-    if (!changed) return { name, run: true, reason: "no change list" };
+    if (!changes) return { name, run: true, reason: "no change list" };
     if (common) return { name, run: true, reason: "shared input " + common + " changed" };
-    const paths = inputs();
-    const hit = changed.find((file) => paths.some((path) => matches(file, path)));
-    return { name, run: !!hit, reason: hit ? hit + " changed" : "nothing it builds from changed" };
+    const paths = inputs().map(pathKey);
+    const file = changes.find(({ key }) => paths.some((path) => matches(key, path)))?.file;
+    return { name, run: !!file, reason: file ? file + " changed" : "nothing it builds from changed" };
   }
-  const generator = projects.find((p) => p.endsWith("/Daoris.Views.Generator.csproj"));
+  const generator = projects.find((p) => endsWith(p, "/Daoris.Views.Generator.csproj"));
   return {
-    projects: projects.filter((p) => p.endsWith(".Tests.csproj")).map((p) => choose(p, () => inputsOf(p))),
-    page: choose("page-tests", () => ["src/Daoris.Page/", ...(generator ? inputsOf(generator) : [])]),
+    projects: projects.filter((p) => endsWith(p, ".Tests.csproj")).map((p) => choose(p, () => inputsOf(p))),
+    page: choose("page-tests", () => ["src/Daoris.Page/", "tools/timed.mjs", ...(generator ? inputsOf(generator) : [])]),
     kit: choose("kit-tests", () => ["tools/"]),
   };
 }
 
-const projectsOf = (dir: string) => [...readFileSync(join(dir, slnx), "utf8").matchAll(/<Project\s+Path="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/"));
+const projectsOf = (dir: string) => [...readFileSync(join(dir, slnx), "utf8").matchAll(/<Project\s+Path="([^"]+)"/g)].map((m) => repoPath(m[1]));
 
-/** The files the branch changed since its merge base with main, uncommitted and untracked ones included, a rename as both its names; null where
- *  there is no merge base or git could not say. */
-function changedFiles(dir: string): string[] | null {
+/** Capture the base with the diff that selects suites, including uncommitted files and both names of a rename.
+ *  A failed diff runs every ordinary suite but cannot certify a base. Reserve "all" for an explicit --all. */
+function changes(dir: string, options: Options) {
+  if (options.all) return { base: "all", files: null };
+  const base = mergeBase(dir);
+  if (!base) return { base: null, files: null };
   const git = (...args: string[]) => spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: dir, encoding: "utf8", timeout: 60_000 });
-  const base = git("merge-base", "main", "HEAD");
-  if (base.status !== 0) return null;
-  const said = [git("diff", "--name-only", "-z", "--no-renames", base.stdout.trim()), git("ls-files", "-z", "--others", "--exclude-standard")];
-  return said.every((r) => r.status === 0) ? said.flatMap((r) => r.stdout.split("\0").filter(Boolean)) : null;
+  const said = [git("diff", "--name-only", "-z", "--no-renames", base), git("ls-files", "-z", "--others", "--exclude-standard")];
+  const files = said.every((r) => r.status === 0) ? said.flatMap((r) => r.stdout.split("\0").filter(Boolean)) : null;
+  return { base: files?.length ? base : null, files };
 }
 
-export function steps(dir: string, options: Options = {}): Step[] {
+export function steps(dir: string, options: Options = {}, files = changes(dir, options).files): Step[] {
   const sln = existsSync(join(dir, slnx));
   const page = existsSync(join(dir, "src", "Daoris.Page", "tsconfig.json"));
   const always = { run: true, reason: "always" };
@@ -97,7 +109,7 @@ export function steps(dir: string, options: Options = {}): Step[] {
   const pageStep = page ? always : { run: false, reason: "no page" };
   const results = join(timing(dir), String(Date.now()));
   // The selection goes to the test step as one solution filter over the solution, so its projects still run side by side.
-  const picked = selection(options, sln ? projectsOf(dir) : [], options.all ? null : changedFiles(dir), projectInputs(dir));
+  const picked = selection(options, sln ? projectsOf(dir) : [], files, projectInputs(dir));
   const projects = picked.projects.filter((p) => p.run).map((p) => p.name);
   const filter = join(results, "selected.slnf");
   const target = picked.projects.length === projects.length ? slnx : filter;
@@ -176,11 +188,13 @@ export function timeAccount(trx: string[], wallMs: number, suites: Choice[] = []
 
 const describe = (s: Choice) => `${s.run ? "run " : "skip"} ${basename(s.name, ".csproj")}  ${s.reason}`;
 
-export function check(dir: string, stepTimeoutMs = 300_000, options: Options = {}): { ok: boolean; red?: string; wall: number; ran: string[]; times: { name: string; ms: number }[] } {
+type CheckResult = { ok: boolean; red?: string; wall: number; ran: string[]; times: { name: string; ms: number }[] };
+
+export function check(dir: string, stepTimeoutMs = 300_000, options: Options = {}, files?: string[] | null): CheckResult {
   const started = Date.now();
   const ran: string[] = [];
   const times: { name: string; ms: number }[] = [];
-  for (const step of steps(dir, options)) {
+  for (const step of steps(dir, options, files)) {
     if (!step.run) {
       console.log(describe(step));
       if (step.projects?.length) console.log(timeAccount([], 0, step.projects));
@@ -204,13 +218,23 @@ export function check(dir: string, stepTimeoutMs = 300_000, options: Options = {
   return { ok: true, wall: Date.now() - started, ran, times };
 }
 
-/// The checks, and a receipt when they are green on a worktree that was clean at the start and at the end with the same tree: a receipt never covers files no commit held.
-export function runWithReceipt(dir: string, run: () => ReturnType<typeof check> = () => check(dir)): ReturnType<typeof check> {
-  const before = { tree: treeOf(dir), clean: isClean(dir), version: checksVersion(dir) };
-  const result = run();
+// An explicit window request always runs, since a default receipt for the same diff omits the windows.
+export function runWithReceipt(dir: string, run?: () => CheckResult, options: Options = {}): CheckResult {
+  const tree = treeOf(dir), clean = isClean(dir);
+  const { base, files } = changes(dir, options);
+  const key = clean && base ? { tree, base, version: checksVersion(dir) } : null;
+  if (key && !options.recheck && !options.e2e) {
+    const receipt = findReceipt(dir, key);
+    if (receipt) {
+      console.log("reused the receipt made " + receipt.madeAt + " on " + receipt.branch);
+      return { ok: true, wall: 0, ran: [], times: [] };
+    }
+  }
+  const result = run ? run() : check(dir, undefined, options, files);
   if (result.ok) {
-    const file = before.clean && treeOf(dir) === before.tree ? writeReceipt(dir, result.times, before.version) : null;
-    console.log(file ? `receipt written for tree ${before.tree.slice(0, 10)}` : "no receipt: the worktree was not clean, or the tree changed during the run");
+    if (!base) console.log(files ? "no receipt: no changes" : "no receipt: no change list");
+    else if (key && writeReceipt(dir, key, result.times)) console.log(`receipt written for tree ${tree.slice(0, 10)} from ${base.slice(0, 10)}`);
+    else console.log("no receipt: the worktree was not clean, or the tree changed during the run");
   }
   return result;
 }
@@ -219,7 +243,7 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   const d = args.indexOf("--dir");
   const dir = resolve(d >= 0 ? args[d + 1] : ".");
-  const options = { all: args.includes("--all"), e2e: args.includes("--e2e") };
+  const options = { all: args.includes("--all"), e2e: args.includes("--e2e"), recheck: args.includes("--recheck") };
   if (args.includes("--plan")) {
     for (const step of steps(dir, options)) {
       console.log(describe(step));
@@ -232,8 +256,8 @@ if (import.meta.main) {
   const branch = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
   let release: () => void;
   try { release = acquireLock(dir, { branch, waitMs: wait, say: console.log }); } catch (e) { console.log(`${(e as Error).message}; set DAORIS_CHECKS_WAIT_MS to wait longer`); process.exit(1); }
-  let result: ReturnType<typeof check>;
-  try { result = runWithReceipt(dir, () => check(dir, undefined, options)); } finally { release(); }
+  let result: CheckResult;
+  try { result = runWithReceipt(dir, undefined, options); } finally { release(); }
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
   const v = args.indexOf("--verdicts");
   const verdicts = v >= 0 ? resolve(args[v + 1]) : join(dir, "local", "land", "verdicts.jsonl");
