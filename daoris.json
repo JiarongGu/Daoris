@@ -25,7 +25,8 @@
     {
       "name": "reader",
       "role": "reader",
-      "_why": "A change is read by an agent seated as the reader, never one that made it, before it lands, as the brief's two reviews ask."
+      "readings": ["wide", "close"],
+      "_why": "Require independent wide and close readings in separate sessions, using different model families where two are ready."
     }
   ],
   "copies": {

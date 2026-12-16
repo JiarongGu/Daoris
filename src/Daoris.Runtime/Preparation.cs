@@ -65,14 +65,16 @@ public sealed partial class RuntimeService
         }
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
-        { Lease = Text(m, "lease") };
+        {
+            Lease = Text(m, "lease"), ReadOnly = Text(m, "readOnly") == "true", AvoidFamily = Text(m, "avoidFamily"),
+        };
         // The managed tree includes setup, idle copies and trash, even with no writer.
         // Only Work can present a lease, and only for that exact checkout.
         var names = table.Writers.KeyComparer;
         bool Under(string path, string tree) => path.Length >= tree.Length && names.Equals(path[..tree.Length], tree)
             && (path.Length == tree.Length || path[tree.Length] == '/');
         var managed = Under(requested, copies) || Under(folder, root);
-        if ((managed || start.Lease is not null) &&
+        if ((managed || start.Lease is not null || start.ReadOnly) &&
             (start.Lease is not { Length: > 0 } lease || lease.Contains('/') ||
              !names.Equals(folder, $"{root}/{lease}") || From(read.Sender!) != ServicePrefix + "work"))
         {
@@ -134,7 +136,7 @@ public sealed partial class RuntimeService
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
     {
         var session = Table()[id];
-        (Given? Given, Handle? Agent, string? Why, long? Prepare) opened;
+        (Given? Given, Handle? Agent, string? Why, long? Prepare, bool SingleFamily) opened;
         if (session.Parent is { } parent && life.Agent is null)
         {
             var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct, life.InHand?.Verb is Verb.Resume),
@@ -148,9 +150,24 @@ public sealed partial class RuntimeService
                 if (life.InHand?.Verb is not Verb.Resume) return;
                 helper.Why = "the open was stopped";
             }
-            opened = (helper.Given, helper.Agent, helper.Why, null);
+            opened = (helper.Given, helper.Agent, helper.Why, null, false);
         }
-        else opened = await PrepareAttemptAsync(session, life, p, life.Agent).ConfigureAwait(false);
+        else
+        {
+            opened = await PrepareAttemptAsync(session, life, p, life.Agent).ConfigureAwait(false);
+            // Work owns the vacancy deadline. Release the assignment lock while
+            // waiting for a usable cast and keep the session responsive to Stop.
+            while (session.ReadOnly && opened.Why is not null)
+            {
+                var (_, stopped) = await life.PrepareAsync(p, async token =>
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5), clock, token).ConfigureAwait(false);
+                    return true;
+                }).ConfigureAwait(false);
+                if (stopped) return;
+                opened = await PrepareAttemptAsync(session, life, p, life.Agent).ConfigureAwait(false);
+            }
+        }
         if (opened.Why is { } why)
         {
             await StepAsync(id, life, new Input.Unprepared(why)).ConfigureAwait(false);
@@ -178,7 +195,7 @@ public sealed partial class RuntimeService
         {
             Re = opened.Prepare,
             Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash),
-            Resolved = given.Cast,
+            Resolved = given.Cast, SingleFamily = opened.SingleFamily,
         };
         await StepAsync(id, life, new Input.Prepared(attempt, session.PendingBrief is null ? null : pin)).ConfigureAwait(false);
     }
@@ -216,24 +233,34 @@ public sealed partial class RuntimeService
     }
 
     // A move reuses the consumer so a held take and the helper tree stay attached.
-    async Task<(Given? Given, Handle? Agent, string? Why, long? Prepare)> PrepareAttemptAsync(Session session, Life life, Do.Prepare p, Handle? reuse)
+    async Task<(Given? Given, Handle? Agent, string? Why, long? Prepare, bool SingleFamily)> PrepareAttemptAsync(Session session, Life life, Do.Prepare p, Handle? reuse)
     {
         var id = session.Id;
         var selected = session.Selected;
         Answer prepared = null!;
+        bool single = false;
+        string? vacancy = null;
         var given = await AssignAsync(id, async ct =>
         {
+            if (session.ReadOnly && selected is null)
+            {
+                var choice = await ReaderAsync(session, ct).ConfigureAwait(false);
+                if (choice.Given is not { } reader) { vacancy = choice.Why; return null; }
+                selected = (reader.Cast, reader.Pinned);
+                single = choice.Single;
+            }
             prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, ct, selected?.Cast ?? p.Asked,
                 session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             return prepared.Reply?.Message is { Kind: ConfigurationService.Prepared } reply ? Given.FromBody(reply.Body) : null;
         }, g => g?.Cast, life.Token, resume: life.InHand?.Verb is Verb.Resume).ConfigureAwait(false);
         if (given is null)
         {
+            if (vacancy is not null) return (null, null, vacancy, null, false);
             if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
-            return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null);
+            return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null, false);
         }
         var agent = reuse ?? await attach(given.Consumer!.Value, life.Token).ConfigureAwait(false);
-        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq);
+        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq, single);
     }
 
     static Message ResumeTake(string id, WorkItem work) =>
@@ -246,7 +273,7 @@ public sealed partial class RuntimeService
         return answer.Resumed is { } read ? new(read, Renewing(reader, read)) : null;
     }
 
-    async Task<(Given? Choice, string? Error)> ExplainAsync(Session s, Cast cast, IEnumerable<string>? except, CancellationToken ct, bool automatic = false)
+    async Task<(Given? Choice, string? Error)> ExplainAsync(Session s, Cast? cast, IEnumerable<string>? except, CancellationToken ct, bool automatic = false)
     {
         var answer = await Configured(ConfigurationService.Explain, s.Id, s.Attempt, s.Role, s.Place, ct, cast, except, automatic: automatic).ConfigureAwait(false);
         if (answer.Reply?.Message is { Kind: ConfigurationService.Explained } reply) return (Given.FromBody(reply.Body), null);

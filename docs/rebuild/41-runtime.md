@@ -353,11 +353,19 @@ limit fails the session for size.
 restriction, delivery of refusal reasons to the agent and coverage of each act class.
 A decided class waits for permission or a door
 result. A seen class reports without waiting. Unnamed classes are unseen. Doors are always
-decided. Restricted runs require a driver able to disable provider tools. Full runs leave
-them on. The driver suppresses automatic compaction where possible. When the provider compacts,
+decided. Restricted runs require a driver able to disable provider tools. Ordinary full
+runs leave them on. The driver suppresses automatic compaction where possible. When the provider compacts,
 the driver reports `ProviderCompacted` and the runtime retires the mark. The runtime owns retries and restarts.
 
-`Open` receives `RunStart` with cast, harness, folder, environment, seed, mark and offered
+[Role readings](49-layer-5.md#role-requirements-slice-9-built) require a leased,
+read-only Work start. Resolve the role's cast and next choices through configuration,
+excluding unavailable accounts and drivers that cannot run read-only or restricted.
+Prefer a ready family different from the previous reader's. Record when only one
+family is ready. Retry a vacancy under Work's deadline. Offer only `hand_back` to the
+reader. Derive family from the model that ran, using the driver's family for a
+single-family card and the model name when neither declares one.
+
+`Open` receives `RunStart` with cast, harness, read-only flag, folder, environment, seed, mark and offered
 doors. [RunDoor](../../src/Daoris.Runtime/RunDoor.cs) supplies the declaration's description
 and argument schema, with a default description when omitted. Both drivers supply
 `{}` for omitted arguments and preserve an explicit `null`. `ReadInput` checks every

@@ -30,7 +30,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     public Card Describe() => new(provider)
     {
-        Models = [.. new Model[] { new("asked", 32_000), new("model-asked", 16_000), new("small", 12), new(Ran.Model!, 200_000) }
+        Models = [.. new Model[] { new("asked", 32_000, Ran.Model), new("model-asked", 16_000), new("small", 12), new(Ran.Model!, 200_000) }
             .DistinctBy(m => m.Name).OrderByDescending(m => m.Name == Ran.Model)],
         Resumes = resumes, Seeding = plain ? Seeding.Plain : Seeding.Native,
         MidTurn = midTurn, Restrictable = restrictable, DeliversRefusalReason = deliversReason,

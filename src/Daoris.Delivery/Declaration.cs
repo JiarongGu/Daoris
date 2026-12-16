@@ -3,8 +3,10 @@ using System.Text.Json;
 
 namespace Daoris.Delivery;
 
-public sealed record Check(string Name, string Run, int Minutes)
+public sealed record Check(string Name, string? Run, int Minutes, string? Role = null, string? Scope = null)
 {
+    internal string Key => JsonSerializer.Serialize(new[] { Name, Scope });
+
     // Split at whitespace outside double quotes. Preserve an empty quoted argument.
     internal string[] Arguments()
     {
@@ -12,7 +14,7 @@ public sealed record Check(string Name, string Run, int Minutes)
         var word = new StringBuilder();
         var quoted = false;
         var started = false;
-        foreach (var c in Run)
+        foreach (var c in Run!)
         {
             if (c == '"') { quoted = !quoted; started = true; }
             else if (char.IsWhiteSpace(c) && !quoted) { if (started) words.Add(word.ToString()); word.Clear(); started = false; }
@@ -29,7 +31,7 @@ sealed class DeclarationRefused(string message) : Exception(message);
 
 sealed record Declaration(Check[] Checks, int Tries)
 {
-    sealed record Entry(string Name, string? Run, string? Role, int? Minutes);
+    sealed record Entry(string Name, string? Run, string? Role, int? Minutes, string[]? Readings);
     sealed record Section(JsonElement? Readers, int? Tries);
     sealed record Root(Entry[]? Checks, JsonElement? Gates, Section? Delivery);
 
@@ -48,11 +50,20 @@ sealed record Declaration(Check[] Checks, int Tries)
         {
             if (entry is null || string.IsNullOrWhiteSpace(entry.Name)) throw new DeclarationRefused("A check or its name is empty.");
             if (!names.Add(entry.Name)) throw new DeclarationRefused($"Check {entry.Name} is declared twice.");
-            if (string.IsNullOrWhiteSpace(entry.Run) == string.IsNullOrWhiteSpace(entry.Role))
+            if (entry.Run is not null && entry.Role is not null ||
+                string.IsNullOrWhiteSpace(entry.Run) && string.IsNullOrWhiteSpace(entry.Role))
                 throw new DeclarationRefused($"Check {entry.Name} needs exactly one of run and role.");
-            if (string.IsNullOrWhiteSpace(entry.Run)) continue;
             // The largest squeezed bound (three spans) must still fit a clock timer.
             if (entry.Minutes is <= 0 or > 23860) throw new DeclarationRefused($"Give {entry.Name} 1 to 23860 minutes.");
+            if (entry.Readings is { } scopes && (entry.Role is null || scopes.Length == 0 ||
+                scopes.Any(string.IsNullOrWhiteSpace) || scopes.Distinct().Count() != scopes.Length))
+                throw new DeclarationRefused($"Give {entry.Name} distinct nonempty readings on a role only.");
+            if (entry.Role is not null)
+            {
+                foreach (var scope in entry.Readings ?? [entry.Name])
+                    checks.Add(new(entry.Name, null, entry.Minutes ?? 15, entry.Role, scope));
+                continue;
+            }
             var check = new Check(entry.Name, entry.Run, entry.Minutes ?? 15);
             check.Arguments();
             checks.Add(check);

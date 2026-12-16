@@ -33,6 +33,7 @@ public sealed partial class Codec
             return;
         }
 
+        if (state.Launch.Start.ReadOnly) throw new JsonException("Unexpected approval in a read-only thread.");
         var item = p.Name("itemId");
         var use = Current.Items[item];
         var patch = method == "item/fileChange/requestApproval";

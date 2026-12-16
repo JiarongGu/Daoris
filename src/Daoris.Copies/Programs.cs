@@ -56,7 +56,7 @@ sealed class Programs(RecordWrites writes, string? path)
         if (index is not null) env["GIT_INDEX_FILE"] = index;
         if (!setup)
         {
-            if (arguments[0] is "rev-parse" or "status" or "ls-files" or "ls-tree" or "check-ignore" or "check-ref-format" or "merge-base" or "show" or "show-ref"
+            if (arguments[0] is "rev-parse" or "status" or "diff" or "ls-files" or "ls-tree" or "check-ignore" or "check-ref-format" or "merge-base" or "show" or "show-ref"
                 || arguments is ["worktree", "list", ..]) env["GIT_OPTIONAL_LOCKS"] = "0";
             arguments = ["-c", "core.longpaths=true", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", .. arguments];
         }

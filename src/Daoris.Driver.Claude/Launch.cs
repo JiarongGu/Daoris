@@ -39,6 +39,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
             "--include-partial-messages", "--permission-mode", "manual", "--permission-prompt-tool", "stdio",
             "--setting-sources", "", "--strict-mcp-config", "--mcp-config", server, "--allowedTools", "mcp__daoris__*",
             "--settings", settings, "--disallowedTools", string.Join(',', excluded),
+            .. start.ReadOnly ? new[] { "--tools", "Read,Glob,Grep" } : [],
             "--model", start.Cast.Model ?? throw new ArgumentException("the cast needs a model"),
             .. start.Cast.Effort is { } effort ? new[] { "--effort", effort } : [],
             start.Mark is null ? "--session-id" : "--resume", session], start.Folder, env.ToImmutable(), session, start.Doors);

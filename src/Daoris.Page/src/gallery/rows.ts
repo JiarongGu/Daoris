@@ -9,7 +9,7 @@ function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 9 }, ...fields };
 }
 function session(session: string, brief: string, latest: string, section: SessionSection, state: string): Row {
-  const request = { session, role: "reviewer", brief, folder: "/garden", place: { names: [] } };
+  const request = { session, role: "reviewer", brief, folder: "/work/garden", place: { names: [] }, readOnly: false };
   return row("session/" + session, "session", {
     text: brief, latest, folder: request.folder, section, detail: { key: "views.state." + state },
     evidence: { seq: 14, request, resolved: orchard, attemptNumber: 1, profileHash: "e8c101", givenHash: "c615d7" },
@@ -108,7 +108,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         : [entry("instructions", "Read the garden log first.", 1)]),
       entry("brief", selected.text!, 2),
       row("attempt", "attempt", { words: { key: "views.attempt", args: { number: "1" } }, evidence: {
-        seq: 3, attempt: { session, consumer: 4, role: "reviewer", attempt: 1, serves: false, place: { names: [] } },
+        seq: 3, attempt: { session, consumer: 4, role: "reviewer", attempt: 1, serves: false, place: { names: [] }, singleFamily: false },
         resolved, profileHash: "e8c101", givenHash: "c615d7" } }),
       row("run", "run", { words: { key: "views.run", args: { number: "1" } }, state: { key: "status.open" },
         wait: exiting ? wait : undefined, evidence: { seq: 4, how: { key: "status.cold" }, opening: { session, run: 1, provider: resolved.provider,
@@ -189,6 +189,12 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
             { name: "soil", state: { key: "views.check.passed" } },
             { name: "dates", state: { key: "views.check.failed" }, detail: "Missing date on line 3." },
             { name: "报表", state: { key: "views.check.running" } },
+            { name: "review", role: "critic", scope: "wide", state: { key: "views.check.passed" },
+              review: { session: "12", provider: "orchard", family: "oak", model: "oak-4", effort: "high",
+                verdict: { key: "views.review.pass" }, findings: "The planting order fits the forecast.", fallback: false } },
+            { name: "review", role: "critic", scope: "close", state: { key: "views.check.failed" },
+              review: { session: "16", provider: "orchard", family: "oak", model: "oak-4",
+                verdict: { key: "views.review.fix" }, findings: "请保留第 3 行的日期。", fallback: true } },
           ] } }),
         row("task/3", "task", { text: "整理花园笔记 (#3)", state: { key: "views.task.waiting" },
           wait: { key: "views.task.wait", args: { tasks: "Soil readings (#4)" } },
@@ -203,7 +209,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
-    if (verb === "folder") return { ...ok, folder: "/garden" };
+    if (verb === "folder") return { ...ok, folder: "/work/garden" };
     const policy = {
       harness: { key: "status.full" },
       askSeconds: 300,

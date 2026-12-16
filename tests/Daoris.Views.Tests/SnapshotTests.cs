@@ -13,6 +13,34 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void A_verdict_updates_only_its_scope_and_carries_the_actual_reader_and_findings()
+    {
+        var (views, fold) = Watch();
+        fold(new("task.opened@1", "a") { Body = """
+            {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
+            """ });
+        fold(new("task.staffing@1", "a") { Re = 7 });
+        fold(new("task.checking@1", "a") { Body = "42" });
+        object Scope(string scope) => new { name = "review", role = "critic", minutes = 10, scope };
+        fold(new("delivery.candidate@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
+            { commit = "abc", tree = "def", head = "h", checks = new[] { Scope("wide"), Scope("close") }, tries = 2 }) });
+        fold(new("delivery.check@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
+        {
+            commit = "abc", tree = "def", check = Scope("close"), state = "failed",
+            review = new { session = "73", provider = "east", family = "oak", model = "oak-4", effort = "high",
+                fallback = true, patch = "p", verdict = "fix", findings = "Keep {枝}" },
+        }) });
+        var checks = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!.Requirements!;
+        Assert.Equal("views.check.pending", checks[0].State.Key);
+        var item = JsonSerializer.SerializeToElement(checks[1], Messages.Json);
+        Assert.Equal("close", item.GetProperty("scope").GetString());
+        var review = item.GetProperty("review");
+        Assert.Equal("views.review.fix", review.GetProperty("verdict").GetProperty("key").GetString());
+        Assert.Equal("73", review.GetProperty("session").GetString());
+        Assert.Equal("Keep {枝}", review.GetProperty("findings").GetString());
+    }
+
+    [Fact]
     public void Home_replaces_a_pending_requirement_with_evidence_for_this_claim_only()
     {
         var (views, fold) = Watch();

@@ -58,6 +58,11 @@ public sealed record Card(string Provider)
     public bool Resumes { get; init; }
     public bool MidTurn { get; init; }
     public bool Restrictable { get; init; }
+    /// <summary>The driver can keep native file reads while preventing writes and escalation.</summary>
+    public bool ReadOnly { get; init; }
+    /// <summary>Explicit model metadata wins. A driver serving one family can name it once.</summary>
+    public string? Family { get; init; }
+    public string FamilyOf(string model) => Resolve(model)?.Family ?? Family ?? model;
     internal bool Supports(Harness harness) => harness != Harness.Restricted || Restrictable;
     public bool DeliversRefusalReason { get; init; }
     public ImmutableDictionary<ActClass, Catch> Catches { get; init; } = ImmutableDictionary<ActClass, Catch>.Empty;
@@ -71,7 +76,7 @@ public sealed record Card(string Provider)
 }
 
 /// <summary>A model offered by the provider and its context window in tokens.</summary>
-public sealed record Model(string Name, int? Window);
+public sealed record Model(string Name, int? Window, string? Family = null);
 
 /// <summary>Whether the driver takes native entries or a single plain rendering.</summary>
 public enum Seeding { Native, Plain }
@@ -85,7 +90,10 @@ public enum Catch { Decided, Seen, Unseen }
 
 /// <summary>The doors beside the seed. Native drivers get Window, plain drivers get Plain. With a mark either holds only the additions.</summary>
 public sealed record RunStart(string Session, int Run, Cast Cast, Harness Harness, ImmutableSortedDictionary<string, RunDoor> Doors,
-    ImmutableArray<Entry> Window, string? Plain, string? Mark, string Folder, ImmutableSortedDictionary<string, string> Env);
+    ImmutableArray<Entry> Window, string? Plain, string? Mark, string Folder, ImmutableSortedDictionary<string, string> Env)
+{
+    public bool ReadOnly { get; init; }
+}
 
 /// <summary>Open could not restore the marked window. Nothing was reported. The life proves the
 /// launch has ended before handing a cold opening a fresh machine.</summary>
@@ -140,7 +148,10 @@ public abstract record Report
     /// <summary>WindowsSandbox is the effective level, absent for providers without one.</summary>
     public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false, string? WindowsSandbox = null) : Report;
     /// <summary>Evidence from provider output that the turn input and any deferred seed reached the provider.</summary>
-    public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn);
+    public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn)
+    {
+        public string? Family { get; init; }
+    }
     public sealed record Partial(int Turn, string Part) : ForTurn(Turn);
     public sealed record Text(int Turn, string Said, int? Tokens = null) : ForTurn(Turn);
     public sealed record Thought(int Turn, string Content, int? Tokens = null) : ForTurn(Turn);

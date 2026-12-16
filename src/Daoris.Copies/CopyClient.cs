@@ -8,6 +8,7 @@ public sealed record CopyRequest(string Repository, string Task, string Branch);
 public sealed record CandidateSource(string Commit, string Tree, string Head, string? Declaration);
 public sealed record CopyLease(string Id, string Repository, string Task, string Path, string? Branch, string Source, string Commit);
 public sealed record CopyUsage(long Bytes, long Budget);
+public sealed record Inspection(bool Clean, string? Patch, string? Reason);
 public sealed record CopyReturn(string Id, string? Save, string[] AtRisk, string? Pending = null);
 public sealed class CopyRefusedException(string reason) : Exception(reason);
 
@@ -26,6 +27,9 @@ public sealed class CopyClient(Handle caller)
 
     public Task<CopyLease> ProofAsync(CopyRequest ask, string commit, string key, DateTimeOffset by, CancellationToken until) =>
         Call<CopyLease>(Request(CopiesService.Proof, ask.Task, new { ask.Repository, ask.Task, ask.Branch, commit }, key, by), until);
+
+    public Task<Inspection> InspectAsync(string id, string head, DateTimeOffset by, CancellationToken until) =>
+        Call<Inspection>(Request(CopiesService.Inspect, id, new { head }, null, by), until);
 
     /// <summary>The first answer releases the occupant before cleanup. Another call reports
     /// the last outcome and starts a new attempt if cleanup remains pending.</summary>

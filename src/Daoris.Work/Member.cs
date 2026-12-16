@@ -13,10 +13,11 @@ public sealed partial class WorkService
         Offered = "task.offered@1", Cleared = "task.cleared@1", Retrying = "task.retrying@1",
         Released = "task.released@1", Returning = "task.returning@1", Returned = "task.returned@1";
     const string Due = "work.due@1";
+    internal const string ReadRetry = "work.readRetry@1";
     internal const string Checking = "task.checking@1";
 
     public static Service Member { get; } = new("work",
         [Opened, Staffing, Copied, Claimed, Noted, Changed, Released, Returning, Returned, Waiting, Woken, Offered, Cleared, Retrying,
-            Checking, DeliveryService.Cancelled],
+            Checking, DeliveryService.Cancelled, DeliveryService.ReadBack, ReadRetry],
         [.. new[] { "open", "board", "claim", "status", "note", "split", "wait", "stop", "redirect" }.Select(RuntimeProtocol.Act)], [Due]);
 }

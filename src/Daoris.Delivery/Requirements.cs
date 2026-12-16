@@ -65,15 +65,15 @@ public sealed partial class DeliveryService
                 candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries);
                 job.Pin(candidate, (await RecordAsync(job, Pinned, candidate)).Seq);
             }
-            var results = await Task.WhenAll(candidate.Checks.Select((check, i) => ProveAsync(job, candidate, ask, check, i, ct)));
+            var groups = candidate.Checks.Index().GroupBy(item => item.Item.Name);
+            var results = await Task.WhenAll(groups.Select(group => ProveAsync(job, candidate, ask, group, ct)));
             ct.ThrowIfCancellationRequested();
-            var errors = results.Where(r => r.State != "passed").ToArray();
+            var errors = results.SelectMany(group => group).Where(r => r.State != "passed").ToArray();
             var decision = errors.Length == 0 ? "readyToLand" :
                 errors.All(r => r.State == "notRun") ? "blocked" :
                 job.Attempt < candidate.Tries ? "fix" : "abandoned";
             var findings = errors.Length == 0 ? null :
-                $"Attempt {job.Attempt} at {candidate.Commit}\n" + string.Join("\n", errors.Select(r =>
-                    $"{r.Check.Name} ({r.Check.Run}): {r.Reason}\n{string.Join('\n', (r.Output ?? "").Split('\n').TakeLast(40))}"));
+                $"Attempt {job.Attempt} at {candidate.Commit}\n" + string.Join("\n", errors.Select(Findings));
             await RecordAsync(job, Finished, decision, findings, ct);
         }
         catch (OperationCanceledException) when (job.Stop.IsCancellationRequested && !closing.IsCancellationRequested)
@@ -83,19 +83,42 @@ public sealed partial class DeliveryService
         }
     }
 
-    async Task<Requirement> ProveAsync(Job job, Candidate candidate, CopyRequest ask, Check check, int index, CancellationToken ct)
+    static string Findings(Requirement r) => r.Review is { } review
+        ? $"{r.Check.Name} ({r.Check.Role}, {r.Check.Scope}) [session:{review.Session}] {review.Verdict}\n{review.Findings}"
+        : $"{r.Check.Name} ({r.Check.Run ?? r.Check.Scope}): {r.Reason}\n{string.Join('\n', (r.Output ?? "").Split('\n').TakeLast(40))}";
+
+    // Only sibling scopes share a constraint. The next must know the family
+    // that actually read the previous scope, even after a change of model.
+    async Task<List<Requirement>> ProveAsync(Job job, Candidate candidate, CopyRequest ask,
+        IEnumerable<(int Index, Check Item)> group, CancellationToken ct)
     {
-        var pending = new Requirement(candidate.Commit, candidate.Tree, check, "pending");
-        var attempt = job.Proofs[check.Name];
-        while (true)
+        var results = new List<Requirement>();
+        foreach (var (index, check) in group)
         {
-            var result = await TryProofAsync(job, ask, pending, index, attempt, ct);
-            if (!result.Interrupted || ct.IsCancellationRequested) return result;
-            attempt = new((await RecordAsync(job, Checked, pending)).Seq);
+            var attempt = job.Proofs[check.Key];
+            var pending = new Requirement(candidate.Commit, candidate.Tree, check, "pending", Round: attempt.Round);
+            var readers = new Readers(job.Source.Session, results);
+            while (true)
+            {
+                var result = await TryProofAsync(job, ask, pending, index, attempt, readers, ct);
+                if (!result.Interrupted || ct.IsCancellationRequested) { results.Add(result); break; }
+                if (check.Role is not null)
+                {
+                    if (pending.Round == 4)
+                    {
+                        results.Add(await ResultAsync(job, pending with { State = "notRun",
+                            Reason = $"No valid verdict after four attempts. {result.Reason}" }));
+                        break;
+                    }
+                    pending = pending with { Round = pending.Round + 1 };
+                }
+                attempt = new((await RecordAsync(job, Checked, pending)).Seq, pending.Round);
+            }
         }
+        return results;
     }
 
-    async Task<Requirement> TryProofAsync(Job job, CopyRequest ask, Requirement pending, int index, Proof attempt, CancellationToken ct)
+    async Task<Requirement> TryProofAsync(Job job, CopyRequest ask, Requirement pending, int index, Proof attempt, Readers readers, CancellationToken ct)
     {
         var check = pending.Check;
         var prior = attempt.Result;
@@ -109,11 +132,14 @@ public sealed partial class DeliveryService
             if (prior is { State: not "running" }) return prior;
             if (prior is not null)
             {
+                if (attempt.Reading) await job.Readers[proof!.Id].Task.WaitAsync(closing.Token);
                 // A committed launch without a result is uncertain. Never run it twice.
                 return await ResultAsync(job, pending with
                     { State = "notRun", Reason = "Interrupted during launch or execution.", Interrupted = true });
             }
-            if (evidence.TryGetValue((job.Id, pending.Commit, pending.Tree, check), out var known))
+            var inputs = check.Role is null ? null : Inputs(job, check, readers.Avoid).Hash;
+            if (evidence.TryGetValue((job.Id, pending.Commit, pending.Tree, check, inputs), out var known) &&
+                (check.Role is null || readers.Accepts(known.Review?.Session)))
             {
                 await RecordAsync(job, Checked, known, until: ct);
                 return known;
@@ -131,9 +157,14 @@ public sealed partial class DeliveryService
                         throw new CopyRefusedException("Expected a detached proof of the candidate.");
                     return lease;
                 }, ct, n => $"{CopiesService.Proof}/{Key(n)}");
-                await RecordAsync(job, Held, proof, check.Name);
+                await RecordAsync(job, Held, proof, check.Key);
             }
-            return await RunCheckAsync(job, proof, pending, ct);
+            if (check.Role is null) return await RunCheckAsync(job, proof, pending, ct);
+            try { return await ReadAsync(job, proof, pending, readers, ct); }
+            catch (RecordWrites.Expired e)
+            {
+                return await ResultAsync(job, pending with { State = "notRun", Reason = e.Message, Interrupted = true });
+            }
         }
         catch (OperationCanceledException) when (job.Stop.IsCancellationRequested && !closing.IsCancellationRequested)
         {

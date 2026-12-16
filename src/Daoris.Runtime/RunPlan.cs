@@ -55,7 +55,17 @@ public abstract record RunPlan
 
         var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill)
             { Summary = summary, Next = summary is null ? input?.N : null, Pinned = given.Pinned };
-        var start = new RunStart(session.Id, opened.Run, cast, given.Harness, RunDoor.Offered(given), [], null, null, session.Folder, given.Env);
+        var doors = RunDoor.Offered(given);
+        var harness = given.Harness;
+        if (session.ReadOnly)
+        {
+            if (!card.ReadOnly && !card.Restrictable) return new Failure("The driver cannot run read-only.");
+            if (!card.ReadOnly) harness = Harness.Restricted;
+            doors = doors.RemoveRange(doors.Keys.Where(name => name != Session.HandBack));
+            if (summary is null && !doors.ContainsKey(Session.HandBack)) return new Failure("A reading needs hand_back.");
+        }
+        var start = new RunStart(session.Id, opened.Run, cast, harness, doors, [], null, null, session.Folder, given.Env)
+            { ReadOnly = session.ReadOnly };
         if (summary is null && card.Resumes && session.Resume is { Mark: { } mark } last && last.Cast == cast
             && window.PrefixLength(session.Covered) is { } skip)
             return Send(window, opened with { How = Opening.Warm }, start, skip, mark);
@@ -80,6 +90,32 @@ public sealed partial class RuntimeService
 
     /// <summary>The same immutable card for preview, run planning and limit moves.</summary>
     Card? Describe(Cast cast) => Provider(cast).Item2;
+
+    // A reading can use the role's next cast before a limit. Resolve each through
+    // configuration under the same assignment lock as an ordinary automatic start.
+    async Task<(Given? Given, bool Single, string? Why)> ReaderAsync(Session session, CancellationToken ct)
+    {
+        var (profile, why) = await ExplainAsync(session, session.Asked, null, ct).ConfigureAwait(false);
+        if (profile is null) return (null, false, why ?? "No reader profile.");
+        if (!profile.OfferedDoors().Any(d => d.Key == Session.HandBack))
+            return (null, false, "A reading needs hand_back.");
+        var accounts = Accounts;
+        var now = clock.GetUtcNow();
+        Given? fallback = null;
+        foreach (var cast in profile.Next.Prepend(profile.Pinned ? profile.Cast : profile.Cast with { Account = null }))
+        {
+            if (Describe(cast) is not { } card || !(card.ReadOnly || card.Restrictable)
+                || card.Resolve(cast.Model) is not { } model) continue;
+            var spent = accounts.Where(a => a.Key.Provider == cast.Provider && a.Value.Limit?.Next > now)
+                .Select(a => a.Key.Account).ToArray();
+            var (choice, _) = await ExplainAsync(session, cast, spent.OfType<string>(), ct).ConfigureAwait(false);
+            if (choice is null || spent.Contains(choice.Cast.Account) || RunPlan.Unavailable(choice, card) is not null ||
+                CheckLaunch(choice) is not { MissingVariables.Length: 0 }) continue;
+            if (card.FamilyOf(model.Name) != session.AvoidFamily) return (choice, false, null);
+            fallback ??= choice;
+        }
+        return fallback is null ? (null, false, "No read-only cast is ready for " + session.Role) : (fallback, true, null);
+    }
 
     LaunchCheck? CheckLaunch(Given given)
     {

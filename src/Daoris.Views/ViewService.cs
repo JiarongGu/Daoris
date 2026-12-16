@@ -149,7 +149,9 @@ public sealed class ViewService
                 task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null,
                 task.Commit, task.Requirements.IsEmpty ? null : [.. task.Requirements.Select(r =>
                     new BoardCheck(r.Check.Name, new($"views.check.{r.State}"), r.Reason is null || r.Output is null
-                        ? r.Output ?? r.Reason : $"{r.Reason}\n{r.Output}"))]),
+                        ? r.Output ?? r.Reason : $"{r.Reason}\n{r.Output}", r.Check.Role, r.Check.Scope,
+                        r.Review is { } review ? new(new($"views.review.{review.Verdict}"), review.Session,
+                            review.Provider, review.Model, review.Effort, review.Family, review.Fallback, review.Findings) : null))]),
         };
     }
 

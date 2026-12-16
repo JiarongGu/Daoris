@@ -12,7 +12,7 @@ public sealed partial class WorkService
     // A keyed send puts the outcome in the same ordered inbox as stops.
     // Only a rejoin needs a waiter, to collect an answer already on record.
     sealed record Outcome(string Task, long Id, Message? Reply, string? Error = null, long? Rejoined = null);
-    readonly List<Task<Outcome>> pending = [];
+    readonly List<Task> pending = [];
     readonly Dictionary<long, (string Task, Call Call)> active = [];
     bool InFlight(Call call) => active.Values.Any(a => a.Call.Id == call.Id);
 
@@ -25,7 +25,8 @@ public sealed partial class WorkService
             CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, task.Checkout, task.Branch), by),
             CopiesService.Return => CopyClient.ReturnRequest(task.Copy!.Id, by),
             DeliveryService.Prove => new Message(call.Kind, task.Id) { Re = task.Claim,
-                Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, task.Copy!.Branch!, task.Branch, task.Builder!), Wire) },
+                Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, task.Copy!.Branch!, task.Branch,
+                    task.Builder!, task.Brief, revision), Wire) },
             Start => StartRequest(task, call),
             _ => new Message(call.Kind, call.Session!) { Body = call.Text ?? "" },
         };

@@ -85,6 +85,9 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
   Pass no channel or remote control flags.
 
 ### Exclusions
+For a read-only proof session pass `--tools Read,Glob,Grep` to limit the built-in tools.
+The runtime offers only `hand_back` for the reading.
+
 Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags) for these three reasons only.
 
 - Only the runtime starts a turn. Remove `Monitor`, `CronCreate`, `ScheduleWakeup`, `SetGoal`,

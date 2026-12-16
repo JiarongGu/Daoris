@@ -292,6 +292,7 @@ export interface Opened {
   role: string;
   serves: boolean;
   session: string;
+  singleFamily: boolean;
 }
 
 export interface Closed {
@@ -408,6 +409,7 @@ export interface LimitChanged {
 export interface Ran {
   account?: string;
   effort?: string;
+  family?: string;
   model?: string;
   provider: string;
 }
@@ -421,12 +423,14 @@ export interface AccountUsed {
 
 export interface Requested {
   asked?: Cast;
+  avoidFamily?: string;
   brief: string;
   folder: string;
   lease?: string;
   onLimit?: LimitStep[];
   parent?: Parent;
   place: Place;
+  readOnly: boolean;
   role: string;
   session: string;
 }
@@ -465,6 +469,9 @@ export interface BoardNote {
 export interface BoardCheck {
   detail?: string;
   name: string;
+  review?: BoardReview;
+  role?: string;
+  scope?: string;
   state: Words;
 }
 
@@ -539,6 +546,17 @@ export interface Quota {
 export interface Parent {
   act: ActId;
   session: string;
+}
+
+export interface BoardReview {
+  effort?: string;
+  fallback: boolean;
+  family: string;
+  findings: string;
+  model: string;
+  provider: string;
+  session: string;
+  verdict: Words;
 }
 
 export type ActEnd = "done" | "refused";

@@ -53,7 +53,7 @@ public sealed partial class DeliveryService
         var result = pending;
         try
         {
-            await RecordAsync(job, Opening, group, check.Name, until);
+            await RecordAsync(job, Opening, group, check.Key, until);
             await OwedAsync(job, HalProtocol.OpenGroup, async _ =>
                 Read(await hal.OpenGroupAsync(group, writes.Deadline, cancel: until)) ?? throw new IOException("No group."), until);
             began = writes.Clock.GetTimestamp();

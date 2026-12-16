@@ -1,0 +1,94 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Daoris.Copies;
+
+namespace Daoris.Delivery;
+
+public sealed record ReadingRequest(Check Check, CopyLease Copy, string Brief, string? AvoidFamily, DateTimeOffset Deadline);
+public sealed record ReadReport(string Session, string? Result, string? Reason, string? Provider = null, string? Model = null,
+    string? Effort = null, string? Family = null, bool SingleFamily = false, bool Expired = false);
+public sealed record Review(string Session, string Provider, string Model, string? Effort, string Family, bool Fallback,
+    string Patch, string Verdict, string Findings);
+
+public sealed partial class DeliveryService
+{
+    sealed class Readers(string maker, List<Requirement> earlier)
+    {
+        internal string? Avoid => earlier.LastOrDefault(r => r.Review is not null)?.Review?.Family;
+        internal bool Accepts(string? session) => !string.IsNullOrWhiteSpace(session) &&
+            session != maker && earlier.All(r => r.Review?.Session != session);
+    }
+
+    static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    static (string Brief, string Hash) Inputs(Job job, Check check, string? avoid)
+    {
+        var candidate = job.Candidate!;
+        var outcomes = candidate.Checks.Where(c => c.Run is not null).Select(c =>
+            job.Programs.TryGetValue(c.Name, out var result) ? $"{c.Name}: {result.State} {result.Reason}" : $"{c.Name}: pending");
+        var brief = $"""
+            Read {candidate.Commit} against {candidate.Head} in this read-only proof.
+            Role: {check.Role}. Requirement: {check.Name}. Scope: {check.Scope}.
+            Task: {job.Source.Brief}
+            Program checks:
+            {string.Join('\n', outcomes)}
+            Call hand_back with result set to JSON text containing verdict ("pass" or "fix")
+            and findings (a string, required and nonblank for a fix). Do not change files.
+            """;
+        return (brief, Digest(JsonSerializer.Serialize(new { brief, avoid, candidate.Checks, job.Source.Revision }, Wire)));
+    }
+
+    static (string Verdict, string Findings)? VerdictOf(string? text)
+    {
+        if (text is null) return null;
+        try
+        {
+            var value = JsonElement.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            if (value.ValueKind == JsonValueKind.Object &&
+                value.TryGetProperty("verdict", out var v) && v.ValueKind == JsonValueKind.String &&
+                v.GetString() is "pass" or "fix" &&
+                value.TryGetProperty("findings", out var f) && f.ValueKind == JsonValueKind.String &&
+                (v.GetString() == "pass" || !string.IsNullOrWhiteSpace(f.GetString())))
+                return (v.GetString()!, f.GetString()!);
+        }
+        catch (JsonException) { }
+        return null;
+    }
+
+    async Task<Requirement> ReadAsync(Job job, CopyLease proof, Requirement pending, Readers readers, CancellationToken ct)
+    {
+        Task<Inspection> Inspect() => OwedAsync(job, CopiesService.Inspect, _ =>
+            copies.InspectAsync(proof.Id, job.Candidate!.Head, writes.Deadline, ct), ct);
+        Task<Requirement> Miss(string reason) =>
+            ResultAsync(job, pending with { State = "notRun", Interrupted = true, Reason = reason });
+
+        var before = await Inspect();
+        if (!before.Clean || before.Patch is null) return await Miss(before.Reason ?? "Unverified proof.");
+        var avoid = readers.Avoid;
+        var (brief, hash) = Inputs(job, pending.Check, avoid);
+        pending = pending with { Inputs = hash };
+        var request = new ReadingRequest(pending.Check, proof, brief + "\n\n" + before.Patch, avoid,
+            writes.Clock.GetUtcNow().AddMinutes(pending.Check.Minutes));
+        var reply = job.Readers[proof.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await RecordAsync(job, Checked, pending with { State = "running" }, until: ct);
+        await RecordAsync(job, Reading, request, proof.Id, ct);
+        // Work owns the session through its exit, even if a stop beats the start answer.
+        var report = await reply.Task.WaitAsync(closing.Token);
+        ct.ThrowIfCancellationRequested();
+        var after = await Inspect();
+        if (!after.Clean || after.Patch != before.Patch) return await Miss(after.Reason ?? "The proof changed.");
+        if (report.Expired) return await ResultAsync(job, pending with { State = "notRun", Reason = report.Reason });
+        if (report.Reason is not null) return await Miss(report.Reason);
+        if (!readers.Accepts(report.Session) ||
+            string.IsNullOrWhiteSpace(report.Model) || string.IsNullOrWhiteSpace(report.Provider) ||
+            string.IsNullOrWhiteSpace(report.Family) || report.Family == avoid && !report.SingleFamily)
+            return await Miss("The reader, model or family did not satisfy the reading.");
+        if (VerdictOf(report.Result) is not { } verdict) return await Miss("Missing or invalid verdict.");
+        var review = new Review(report.Session, report.Provider, report.Model, report.Effort, report.Family,
+            report.Family == avoid, Digest(before.Patch), verdict.Verdict, verdict.Findings);
+        var result = pending with { State = verdict.Verdict == "pass" ? "passed" : "failed", Review = review };
+        await RecordAsync(job, Checked, result, until: ct);
+        return result;
+    }
+}

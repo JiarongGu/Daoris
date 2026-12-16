@@ -20,7 +20,8 @@ alone. Its requests stay callable under the caller's permissions.
 the service and in [Home](46-thin-window.md#one-stream-of-rows). A change anywhere in
 a tree brings its root to the front, in bus order even at one clock reading. Each parent
 precedes its children, which stay in split order. Expand a task for its brief, candidate,
-requirements and attributed notes, newest first. Expand a failed check for its output.
+requirements and attributed notes, newest first. Expand a check for its output or a
+reading for its verdict, findings, reader session and model.
 
 Use the declarations in [Doors.json](../../src/Daoris.Work/Doors.json) in the
 [settings](39-configuration.md#the-settings) of a role that should see these tools.
@@ -155,7 +156,7 @@ wakes each waiter when idle. Another limit gives them one next probe time.
 
 [Copies](../../src/Daoris.Copies/CopiesService.cs) owns worktrees, saves and the disk
 budget. Use [CopyClient](../../src/Daoris.Copies/CopyClient.cs) on the caller's handle.
-The five requests take JSON bodies and answer `copies.done@1` with the result or
+The six requests take JSON bodies and answer `copies.done@1` with the result or
 `copies.refused@1` with the reason. A creation key identifies one attempt across restarts.
 
 | Request | Input | Result |
@@ -163,6 +164,7 @@ The five requests take JSON bodies and answer `copies.done@1` with the result or
 | `copies.take@1` | Main checkout in Hal's path form, task id and local source branch | A locked worktree on a new `daoris/<task id>` branch at the resolved tip |
 | `copies.candidate@1` | Main checkout, task id, task `branch` and destination `line` | Candidate commit and tree, destination head and the declaration read at that exact head, null when absent |
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
+| `copies.inspect@1` | Held proof id as subject and destination `head` in the body | Cleanliness and the patch from the merge base to the candidate, or the reason the proof could not be verified. Only the holder can inspect it. |
 | `copies.return@1` | Occupant id from either lease | Release with cleanup pending. A repeated return reports the last save ref, ignored paths at risk and any pending reason, and retries unfinished cleanup |
 | `copies.usage@1` | `{}` | Bytes held and the budget in bytes |
 
@@ -229,9 +231,8 @@ snapshot readers and window rows have no job in this slice.
 
 [Delivery](../../src/Daoris.Delivery/DeliveryService.cs) carries one candidate through the requirements in the committed `daoris.json` read
 at the head of the destination line. The candidate identifies the change independently of
-that head. All requirements are owed. Admission may run them in any order. Checks and readers
-use proof copies at the candidate, separate from the builder's copy. Each reader is the
-sole writer of its proof copy.
+that head. All requirements are owed. Independent checks can run together. Programs and
+readers each get a separate proof copy at the candidate. A reader has read-only access.
 
 | Requirement | What satisfies it |
 |---|---|
@@ -240,13 +241,13 @@ sole writer of its proof copy.
 
 ### Program requirements (slice 8, built)
 
-Slice 8 handles only `run`. Role requirements belong to slice 9 and Land to slice 10.
-Ready to land here means every declared program passed. No reader, merge, push or land
-command runs. The person's two reviews before landing still apply.
+Ready to land means every declared program and reading passed. Slice 10 owns Land.
+No merge, push or land command runs here.
 
 Work sends a keyed `delivery.prove@1` request with the task id as subject and the claim
 sequence as `re`. The body gives logical `repository`, main checkout `folder`, task copy
-`branch`, source branch as destination `line` and builder `session`. Delivery accepts only
+`branch`, source branch as destination `line`, builder `session`, task `brief` and
+configuration `revision`. Delivery accepts only
 Work. It commits `delivery.opened@1` with `delivery.accepted@1`, or answers
 `delivery.refused@1`. A second claim on that task waits for the previous submission
 to finish cleanup. Other tasks can proceed. Acceptance transfers the obligation. Work and Home follow the
@@ -254,18 +255,18 @@ subsequent facts on the same task and claim.
 
 1. Ask Copies for the [candidate](#copies). Read the line by branch even if the main
    checkout has another branch checked out. Only the committed declaration there can
-   select programs. A missing file declares no checks. Require distinct nonblank names
+   select requirements. A missing file declares no checks. Require distinct nonblank names
    and one of `run` and `role`. A malformed declaration blocks delivery with a diagnostic.
    For example, `{"checks":[{"name":"unit","run":"dotnet test","minutes":5}],"delivery":{"tries":2}}`
    gives the builder two attempts including the original. The defaults are 15 minutes
-   per program and three attempts. Give a positive whole number of minutes up to
+   per program or reading and three builder attempts. Give a positive whole number of minutes up to
    23,860 so even the longest squeezed grant fits the timer.
-2. Commit `delivery.candidate@1` with both commits, the tree and all program requirements.
-   Start every missing proof independently. Reuse completed passes and failures within a
+2. Commit `delivery.candidate@1` with both commits, the tree and all requirements.
+   Start independent proofs together. Reuse completed program passes and failures within a
    task for the same commit, tree, name, command and minutes. A reused check needs no
    copy or admission request. A moved destination head alone leaves the evidence valid.
    A fresh submission always reads the destination again.
-3. Take a separate detached proof for each missing check. Ask
+3. Take a separate detached proof for each missing program check. Ask
    [admission](50-admission.md) as a program under the requirement name, repository and
    builder session. Start the grant's bound at admission. Open and track one Hal group.
    Commit the running fact before the single launch so even an immediate exit follows
@@ -308,28 +309,47 @@ without importing its pull request flow or fixed slots. Copies already owns Git.
 admission and Work own processes, capacity and sessions. The old Git library, setup
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
-Record version 11 changes the subscriptions and proof keys. Older builds over a purged store are unsupported.
+Record version 12 changes the subscriptions, proof keys and session facts. Purge an incompatible store.
 
-### Role requirements (slice 9, planned)
+### Role requirements (slice 9, built)
 
-This repository requires two readings (D35). Its `role` requirement will ask for both in
-one entry of `checks` in `daoris.json`.
+This repository requires two readings (D35). Its `role` requirement asks for both in
+one entry of `checks` in `daoris.json`. Omit `readings` for one scope named after the check.
+An explicit list belongs only on a role and must contain distinct nonblank scopes.
 
 ```json
 { "name": "reader", "role": "reader", "readings": ["wide", "close"] }
 ```
 
-Give each reader its scope, the available check outcomes and the verdict format.
-Record each reading separately with the requirement name, scope, patch id, verdict,
-findings, reader session and the [model that ran](41-runtime.md#the-driver-interface),
-including its tier and family. A wide verdict satisfies only the wide reading. No making
-session can read its own change (D12). Use different families where two are ready.
-If only one family is ready, use distinct sessions of that family and record why.
+[Delivery](../../src/Daoris.Delivery/Readings.cs) takes a detached proof per reading.
+Copies verifies the directory identity, lock, detached commit, index and working tree,
+including untracked files. Send the patch, task, commits, role, scope, available program
+outcomes and verdict format. The only offered door is `hand_back`. Its `result` is JSON
+text such as `{"verdict":"fix","findings":"The retry drops the claim."}`. Require
+`pass` or `fix` and a findings string, nonblank for a fix.
 
-Ask a required reader that gave no verdict again up to three times, then stop with the reason.
-A vacancy has a deadline and one final notice. Every failure returns to Work with findings.
-A fix starts a fresh session in the same copy with the task, its notes and the findings.
-After the declared tries the task gives up and reports what was tried.
+The running check and `delivery.reading@1` on the task and claim authorize
+[Work](../../src/Daoris.Work/Readings.cs) to start the role with the proof lease.
+The making session can never supply the verdict (D12). Staff sibling scopes in order.
+Ask [Runtime](41-runtime.md#the-driver-interface) to avoid the previous reader's actual
+family. If only one family is ready, use another session and record that reason.
+The watch follows the start, run, turn, hand-back and exit even when they precede the
+start reply. A worker retries calls using the attempt recorded in `work.readRetry@1`.
+Stop withdraws the start or stops the reader. Work reports the observation on
+`task.read@1` keyed by the proof id. A replacement recovers the observation by replay.
+
+Require a whole turn with a completed hand-back, its actual model, a clean runtime exit
+and session close. Inspect the proof again and require the same patch on a clean copy.
+Record the verdict, findings, session, provider, model, effort, family, fallback and
+SHA-256 of the patch on `delivery.check@1`. Reuse a verdict only for that task, commit,
+tree, role, scope and bound with the same brief, declaration of checks, configuration
+revision and family constraint. The brief includes the destination head and the check
+outcomes available at dispatch. A wide verdict satisfies only the wide reading.
+
+Ask again on a fresh proof up to three times for an incomplete or invalid verdict.
+Exhaustion blocks delivery with the reason. A vacancy ends at the reading deadline
+with one final notice. A fix verdict returns attributed findings to Work through the
+same attempt and checkout rules as a failed program.
 
 ### Land after all pass
 
@@ -348,8 +368,7 @@ destination head. Refuse any drift and prove the new result before trying again.
 
 **In this repository Delivery stops at “ready to land”.** It stays there until
 [`tools/land.ts`](../../tools/land.ts) has an expected-candidate mode that refuses drift
-and [`daoris.json`](../../daoris.json) declares the land command and both readings.
-The present single `reader` entry leaves the two scopes unspecified.
+and [`daoris.json`](../../daoris.json) declares the land command.
 
 After the declared command runs, Copies proves the result
 by content, following Orca's `localBranchHasNoUnmergedChanges` in `local-branch-merge-proof.ts`.
@@ -385,7 +404,7 @@ repositories and the code that briefs need.
 6. Work's board (built). Repository tasks, session claims, status, attributed notes, copy return and the Home board.
 7. Split and wait with steering (built). Ordered or independent children, event-driven wakes, task and subtree controls on the bus, and the tree on Home.
 8. Delivery's `run` requirements (built). Admitted programs in proof copies, evidence on the board and fixes in the task copy.
-9. Role requirements.
+9. Role requirements (built). Work staffs read-only proof sessions. Home shows attributed verdicts and findings.
 10. Land, including generated globs, records by row id and proof of landing.
 11. The record reader and the retrospective.
 12. Plugins with outside rules.

@@ -53,7 +53,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
 /// <summary>Work and the window fold the same small changes. The bus orders simultaneous edits.</summary>
 public sealed class Board
 {
-    public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Member.Publications)
+    public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Member.Publications.Except([DeliveryService.ReadBack, ReadRetry]))
         { DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Finished };
     readonly Dictionary<string, BoardItem> items = [];
     public IEnumerable<BoardItem> Roots => items.Values.Where(t => t.Parent is null).OrderByDescending(t => t.Version);

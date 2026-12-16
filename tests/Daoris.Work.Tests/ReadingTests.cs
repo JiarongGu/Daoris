@@ -23,10 +23,11 @@ public sealed class ReadingTests : IAsyncLifetime
     const string One = """{"checks":[{"name":"design","role":"critic"}]}""";
     const string Two = """{"checks":[{"name":"design","role":"critic","readings":["wide","close"]}]}""";
     readonly CancellationToken until = new CancellationTokenSource(TimeSpan.FromSeconds(25)).Token;
-    readonly Scripted builder = new("builder"), first = new("first", model: "observed"), other = new("other", model: "second");
+    readonly Scripted builder = new("builder"), other = new("other", model: "second");
+    Scripted first = new("first", model: "observed");
     readonly TaskCompletionSource built = new(TaskCreationOptions.RunContinuationsAsynchronously);
     Rig rig = null!;
-    Task services = null!;
+    Task workLoop = null!, deliveryLoop = null!;
     string task = "";
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     static readonly TimeSpan Lease = FakeClock.Lease;
@@ -38,7 +39,7 @@ public sealed class ReadingTests : IAsyncLifetime
         if (rig is null) return;
         await rig.Work.DisposeAsync();
         await rig.Delivery.DisposeAsync();
-        await services.WaitAsync(until);
+        await Task.WhenAll(workLoop, deliveryLoop).WaitAsync(Patience.Token);
         await rig.DisposeAsync();
     }
 
@@ -91,16 +92,17 @@ public sealed class ReadingTests : IAsyncLifetime
         await Answer(request, new { clean, patch = "diff contents", reason = clean ? null : "changed index" });
     }
 
-    async Task<(string Folder, string Session)> Submit(string declaration, bool both = false)
+    async Task<(string Folder, string Session)> Submit(string declaration, bool both = false, string settings = Settings)
     {
         builder.BeforeTurn = built.Task;
         first.HandBackText = other.HandBackText = () => Pass;
-        rig = await Rig.Open(Settings, null, both ? [builder, first, other] : [builder, first]).WaitAsync(until);
+        rig = await Rig.Open(settings, null, both ? [builder, first, other] : [builder, first]).WaitAsync(until);
         await rig.Window.DeclareAndJoinAsync("board", ["task.*", "delivery.*"], false, until);
         await Copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 10, Lease, until: until);
         var work = await WorkService.OpenAsync(rig.Work, Lease, rig.Clock, until);
         var delivery = await DeliveryService.OpenAsync(rig.Delivery, Lease, rig.Clock, until);
-        services = Task.WhenAll(work.RunAsync(), delivery.RunAsync());
+        workLoop = work.RunAsync();
+        deliveryLoop = delivery.RunAsync();
         task = (await Ask("open", new { repository = "lib", workspace = "tools", folder = "/work",
             branch = "main", title = "Repair", brief = "Keep the inputs", role = "maker" })).GetProperty("id").GetString()!;
         var claim = Ask("claim", new { task });
@@ -152,6 +154,7 @@ public sealed class ReadingTests : IAsyncLifetime
             Assert.Equal(start.Session, review.GetProperty("session").GetString());
             Assert.Equal(i == 0 || !both ? "observed" : "second", review.GetProperty("model").GetString());
             Assert.Equal("high", review.GetProperty("effort").GetString());
+            Assert.Equal(i == 0 || !both ? "observed" : "second", review.GetProperty("family").GetString());
             Assert.Equal("pass", review.GetProperty("verdict").GetString());
             Assert.Equal(i == 1 && !both, review.GetProperty("fallback").GetBoolean());
             Assert.False(string.IsNullOrWhiteSpace(review.GetProperty("patch").GetString()));
@@ -200,6 +203,94 @@ public sealed class ReadingTests : IAsyncLifetime
         var result = await Settled("blocked");
         Assert.Equal("notRun", result.GetProperty("requirements")[0].GetProperty("state").GetString());
         Assert.Equal(4, first.Starts.Select(s => s.Folder).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task A_pass_without_a_confirmed_reader_exit_cannot_settle_the_task()
+    {
+        first = new("first", breaks: Scripted.NoExit);
+        await Submit(One);
+        for (var i = 0; i < 4; i++) await ReadProof();
+        var check = (await Settled("blocked")).GetProperty("requirements")[0];
+        Assert.Equal("notRun", check.GetProperty("state").GetString());
+        Assert.Contains("exit", check.GetProperty("reason").GetString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_lost_reader_start_is_owed_until_a_stop(bool stop)
+    {
+        var maker = await Submit(One);
+        var folder = await LeaseCopy(false, "abc");
+        rig.Store.FailOnce(Start, new Rig.Recorded.Busy());
+        await Inspect(folder);
+        await rig.Until(Rig.Written("work.readRetry@1", task)).WaitAsync(until);
+        if (stop)
+        {
+            await Ask("stop", new { task });
+            await Return(folder);
+            await Settled("stopped");
+            Assert.Empty(first.Starts);
+            return;
+        }
+        var due = rig.Clock.Now.AddMilliseconds(100);
+        await rig.Clock.UntilWaiting(due, until);
+        rig.Clock.Now = due;
+        await Inspect(folder);
+        await Return(folder);
+        await Return(maker.Folder);
+        await Settled("readyToLand");
+        Assert.Single(first.Starts);
+    }
+
+    [Fact]
+    public async Task Replacing_Work_while_the_reader_is_closing_keeps_one_start_and_the_observed_turn()
+    {
+        var maker = await Submit(One);
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.BeforeDispose = closing.Task;
+        var path = await LeaseCopy(false, "abc");
+        await Inspect(path);
+        await first.Closing.Task.WaitAsync(until);
+        await rig.Work.DisposeAsync();
+        await workLoop.WaitAsync(until);
+        var replacement = rig.Attach(rig.Work.Consumer);
+        var work = await WorkService.OpenAsync(replacement, Lease, rig.Clock, until);
+        workLoop = work.RunAsync();
+        try
+        {
+            closing.SetResult();
+            await Inspect(path);
+            await Return(path);
+            await Return(maker.Folder);
+            await Settled("readyToLand");
+            Assert.Single(first.Starts);
+        }
+        finally
+        {
+            closing.TrySetResult();
+            await replacement.DisposeAsync();
+            await workLoop.WaitAsync(Patience.Token);
+        }
+    }
+
+    [Fact]
+    public async Task A_vacant_role_has_one_deadline_and_a_single_final_notice()
+    {
+        await Submit(One.Replace("\"critic\"", "\"critic\",\"minutes\":1"), settings: Settings.Replace("first", "absent"));
+        var folder = await LeaseCopy(false, "abc");
+        await Inspect(folder);
+        await rig.Until(m => m.Message.Kind == Requested &&
+            SessionFact.Read(m.Message) is SessionFact.Requested { Role: "critic" }).WaitAsync(until);
+        var due = rig.Clock.Now.AddMinutes(1);
+        await rig.Clock.UntilWaiting(due, until);
+        rig.Clock.Now = due;
+        await Inspect(folder);
+        await Return(folder);
+        var blocked = await Settled("blocked");
+        Assert.Contains("deadline", Assert.Single(blocked.GetProperty("notes").EnumerateArray()).GetProperty("text").GetString());
+        Assert.Empty(first.Starts);
     }
 
     [Fact]

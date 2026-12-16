@@ -43,6 +43,8 @@ public sealed record Session(string Id)
     public Place Place { get; init; } = new();
     public string Folder { get; private init; } = "";
     internal bool Leased { get; private init; }
+    internal bool ReadOnly { get; private init; }
+    internal string? AvoidFamily { get; private init; }
     public Cast? Asked { get; init; }
     public LimitState Limits { get; init; } = new();
     public SessionState State { get; init; }
@@ -152,7 +154,7 @@ public sealed record Session(string Id)
         (null, SessionFact.Requested r) => new Session(r.Session)
         {
             Role = r.Role, Place = r.Place, Folder = r.Folder, Leased = r.Lease is not null, Asked = r.Asked, PendingBrief = r.Brief,
-            Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit),
+            Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit), ReadOnly = r.ReadOnly, AvoidFamily = r.AvoidFamily,
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.NextNumber, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
@@ -345,6 +347,7 @@ public sealed record Session(string Id)
     {
         Account = evidence.Account ?? Ran?.Account,
         Model = fullTier ? evidence.Model : evidence.Model ?? Ran?.Model,
+        Family = fullTier || evidence.Model is not null ? evidence.Family : Ran?.Family,
         Effort = fullTier ? evidence.Effort : evidence.Effort ?? Ran?.Effort,
     };
 

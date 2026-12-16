@@ -7,7 +7,9 @@ namespace Daoris.Views;
 
 public enum SessionSection { NeedsYou, Active, Earlier }
 public sealed record BoardNote(Words Author, string Text, Words? Action);
-public sealed record BoardCheck(string Name, Words State, string? Detail);
+public sealed record BoardReview(Words Verdict, string Session, string Provider, string Model, string? Effort,
+    string Family, bool Fallback, string Findings);
+public sealed record BoardCheck(string Name, Words State, string? Detail, string? Role, string? Scope, BoardReview? Review);
 public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
     string? Commit, IReadOnlyList<BoardCheck>? Requirements);
 public sealed record PendingInput(int Number, string Text, Words Author, Words State)

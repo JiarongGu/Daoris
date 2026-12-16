@@ -2,7 +2,7 @@ import type { Row } from "../gen/views.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
-import { Fold, Wait } from "../molecules/facts.tsx";
+import { Facts, Fold, Wait } from "../molecules/facts.tsx";
 
 export function Board({ board, rows }: { board: Row; rows: ReadonlyMap<string, Row> }) {
   function item(id: string): React.ReactNode {
@@ -24,9 +24,23 @@ export function Board({ board, rows }: { board: Row; rows: ReadonlyMap<string, R
           <Paragraph lines>{task.brief}</Paragraph>
           {task.commit && <Text tone="muted">{ui("candidate")} · {task.commit}</Text>}
           {task.requirements?.map(check => {
-            const label = <><Text tone="strong">{check.name}</Text> <Text tone={check.detail ? "warning" : "state"}>{say(check.state)}</Text></>;
-            return <Box key={check.name} edge="top">
-              {check.detail ? <Fold summary={label}><Paragraph lines>{check.detail}</Paragraph></Fold> : label}
+            const { name, scope, role, review, state, detail } = check;
+            const label = <><Text tone="strong">{name}</Text>
+              {role && <Text> {role} · {scope} </Text>}
+              <Text tone={detail ? "warning" : "state"}>{say(state)}</Text>
+              {review && <Text tone="strong"> · {say(review.verdict)}</Text>}</>;
+            return <Box key={JSON.stringify([name, scope])} edge="top">
+              {review ? <Fold summary={label}>
+                <Facts items={[
+                  [ui("views.review.reader"), ui("views.entry.session", { name: review.session })],
+                  [ui("actual"), [review.provider, review.model].join(" · ")],
+                  [ui("effort"), review.effort ?? ui("views.unreported")],
+                  [ui("views.review.family"), review.family],
+                ]} />
+                {review.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}
+                {review.findings && <><Text tone="strong">{ui("views.review.findings")}</Text>
+                  <Paragraph lines>{review.findings}</Paragraph></>}
+              </Fold> : detail ? <Fold summary={label}><Paragraph lines>{detail}</Paragraph></Fold> : label}
             </Box>;
           })}
           {task.notes.map((note, index) => <Box key={index} edge="top">

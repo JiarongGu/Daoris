@@ -39,16 +39,21 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
     public async Task PrepareAsync(CopyLease copy, string identity, CancellationToken ct)
     {
         await CheckoutFiles.PrepareAsync(programs, copy, ct);
+        await CheckAsync(copy, identity, ct);
+    }
+
+    public async Task CheckAsync(CopyLease copy, string identity, CancellationToken ct, bool reading = false)
+    {
         await VerifyAsync(copy, identity, ct);
         if (await programs.Git(copy.Path, ct, "rev-parse", "--abbrev-ref", "HEAD") != (copy.Branch ?? "HEAD"))
-            throw new IOException("Setup switched the checkout to a different branch");
+            throw new IOException("The checkout switched to a different branch");
         if (await programs.Git(copy.Path, ct, "rev-parse", "HEAD") != copy.Commit)
-            throw new IOException("Setup moved the checkout from the requested commit");
+            throw new IOException("The checkout moved from the requested commit");
         if (copy.Branch is null)
         {
             await CheckIndexAsync(copy.Path, ct);
-            if ((await Status(copy.Path, "no", ct)).Length != 0)
-                throw new IOException($"Setup changed tracked files of proof candidate {copy.Commit}");
+            if ((await Status(copy.Path, reading ? "all" : "no", ct)).Length != 0)
+                throw new IOException($"Files changed in proof candidate {copy.Commit}");
         }
     }
 

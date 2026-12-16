@@ -28,7 +28,9 @@ static class RunReports
             Life.OfferDue due => new SessionFact.Unconfirmed(s.Id, due.Entry),
             Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
             Report.RunEnded or Report.Text or Report.Thought or Report.ActDone => sent.What,
-            Report.Ran ran => new SessionFact.TurnRan(s.Id, run, ran.Turn, ran) { FullTier = sent.From.Card.ReportsFullTier },
+            Report.Ran ran => new SessionFact.TurnRan(s.Id, run, ran.Turn,
+                s.ReadOnly && ran.Model is { } model ? ran with { Family = sent.From.Card.FamilyOf(model) } : ran)
+                { FullTier = sent.From.Card.ReportsFullTier },
             Report.Partial part => new SessionFact.Streamed(s.Id, part.Part),
             Report.SayTaken taken => new SessionFact.Taken(s.Id, taken.Entry),
             Report.SayNotTaken missed => new SessionFact.Deferred(s.Id, missed.Entry),

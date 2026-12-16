@@ -27,6 +27,8 @@ public sealed partial class WorkService
     void Fold(Message change, long version)
     {
         var task = board.Fold(change, version);
+        if (change.Kind == Delivery.DeliveryService.Cancelled)
+            foreach (var reader in readings.Values.Where(r => r.Claim == change.Re)) reader.Stop.Cancel();
         if (change.Kind == Claimed)
         {
             var family = Root(task.Holder!);

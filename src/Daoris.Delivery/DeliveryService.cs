@@ -6,10 +6,11 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session);
+public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session,
+    string? Brief = null, string? Revision = null);
 public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries);
 public sealed record Requirement(string Commit, string Tree, Check Check, string State, string? Reason = null,
-    string? Output = null, bool Interrupted = false);
+    string? Output = null, bool Interrupted = false, Review? Review = null, string? Inputs = null, int Round = 1);
 
 /// <summary>Accept Work's hand-back and follow the resulting facts. No service call,
 /// admission wait, program or cleanup runs on the reader.</summary>
@@ -17,9 +18,11 @@ public sealed partial class DeliveryService
 {
     // The first proof follows the pin. Each replacement follows the pending
     // fact committed after returning its predecessor.
-    sealed class Proof(long after)
+    sealed class Proof(long after, int round = 1)
     {
         internal readonly long After = after;
+        internal readonly int Round = round;
+        internal bool Reading;
         internal CopyLease? Lease;
         internal long? Owner;
         internal string? Group;
@@ -35,12 +38,14 @@ public sealed partial class DeliveryService
         internal readonly CancellationTokenSource Stop = new();
         internal Candidate? Candidate;
         internal readonly Dictionary<string, Proof> Proofs = [];
+        internal readonly ConcurrentDictionary<string, Requirement> Programs = [];
+        internal readonly ConcurrentDictionary<string, TaskCompletionSource<ReadReport>> Readers = [];
         internal readonly Dictionary<string, int> Retries = [];
 
         internal void Pin(Candidate candidate, long seq)
         {
             Candidate = candidate;
-            foreach (var check in candidate.Checks) Proofs[check.Name] = new(seq);
+            foreach (var check in candidate.Checks) Proofs[check.Key] = new(seq);
         }
     }
 
@@ -54,7 +59,7 @@ public sealed partial class DeliveryService
     readonly HashSet<long> accepted = [];
     readonly HashSet<long> withdrawn = [];
     readonly HashSet<string> sentCopies = [];
-    readonly ConcurrentDictionary<(string Task, string Commit, string Tree, Check Check), Requirement> evidence = [];
+    readonly ConcurrentDictionary<(string Task, string Commit, string Tree, Check Check, string? Inputs), Requirement> evidence = [];
     readonly Dictionary<long, Task> running = [];
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     Handle Handle => writes.Handle;
@@ -73,7 +78,7 @@ public sealed partial class DeliveryService
         var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), path);
         const string watch = "delivery.facts";
         var through = await handle.DeclareAndJoinAsync(watch,
-            [.. Member.Publications, Cancelled, CopiesService.Candidate, CopiesService.Proof], true, until);
+            [.. Member.Publications, Cancelled, ReadBack, CopiesService.Candidate, CopiesService.Proof], true, until);
         while (await handle.ReadThroughAsync(watch, through).WaitAsync(until) is { } read)
             service.Fold(read.Message, true);
         await handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, startAtCommit: true, until: until);
@@ -122,6 +127,14 @@ public sealed partial class DeliveryService
             case Opening when replay:
                 job.Proofs[message.Text!].Group = message.Body;
                 break;
+            case Reading when replay:
+                var reading = Read<ReadingRequest>();
+                job.Proofs[reading.Check.Key].Reading = true;
+                job.Readers[reading.Copy.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                break;
+            case ReadBack:
+                job.Readers.GetValueOrDefault(message.Text!)?.TrySetResult(Read<ReadReport>());
+                break;
             case Retrying when replay:
                 job.Retries[message.Body] = job.Retries.GetValueOrDefault(message.Body) + 1;
                 break;
@@ -129,11 +142,12 @@ public sealed partial class DeliveryService
                 var result = Read<Requirement>();
                 if (replay)
                 {
-                    if (result.State == "pending") job.Proofs[result.Check.Name] = new(row.Seq);
-                    else job.Proofs[result.Check.Name].Result = result;
+                    if (result.State == "pending") job.Proofs[result.Check.Key] = new(row.Seq, result.Round);
+                    else job.Proofs[result.Check.Key].Result = result;
                 }
+                if (result.Check.Run is not null) job.Programs[result.Check.Name] = result;
                 if (result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested)
-                    evidence[(id, result.Commit, result.Tree, result.Check)] = result;
+                    evidence[(id, result.Commit, result.Tree, result.Check, result.Inputs)] = result;
                 break;
             case Finished:
                 if (message.Body is "fix" or "abandoned") failures[id] = job.Attempt;

@@ -119,7 +119,7 @@ public sealed partial class Codec
         }
     }
 
-    static void Policy(JsonElement reply, string key)
+    void Policy(JsonElement reply, string key)
     {
         if (reply.Has("activePermissionProfile"))
         {
@@ -128,7 +128,7 @@ public sealed partial class Codec
         }
         var sandbox = reply.GetProperty(key);
         if (sandbox.Name("type") != "readOnly" || sandbox.Flag("networkAccess") || reply.Name("approvalsReviewer") != "user"
-            || !JsonElement.DeepEquals(Launch.Policy, reply.GetProperty("approvalPolicy")))
+            || !JsonElement.DeepEquals(state.Launch.Approvals, reply.GetProperty("approvalPolicy")))
             throw new Broken("unexpected thread policy");
     }
 

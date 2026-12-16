@@ -10,6 +10,7 @@ public sealed partial class CopiesService
 {
     sealed record Request(string Repository, string Task, string Branch, string? Commit, string? Line);
     sealed record Release(string Id);
+    sealed record Compare(string Head);
     sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null,
         long? Holder = null, bool TaskOwned = false);
 
@@ -100,6 +101,8 @@ public sealed partial class CopiesService
                         reply = Answer(message.Subject, new CandidateSource(commit, tree, head,
                             await CheckoutFiles.DeclarationAsync(programs, repo, head, ct)));
                     }
+                    else if (message.Kind == Inspect && JsonSerializer.Deserialize<Compare>(message.Body, Wire) is { Head.Length: > 0 } compare)
+                        reply = Answer(message.Subject, await InspectAsync(message.Subject, compare.Head, read.Message.From, ct));
                     else if (message.Kind == Return && JsonSerializer.Deserialize<Release>(message.Body, Wire) is { Id.Length: > 0 } give)
                     {
                         var report = await ReleaseAsync(give.Id);
@@ -121,6 +124,21 @@ public sealed partial class CopiesService
     }
 
     static Message Answer(string subject, object body) => new(Done, subject) { Body = JsonSerializer.Serialize(body, Wire) };
+
+    async Task<Inspection> InspectAsync(string id, string head, long? owner, CancellationToken ct)
+    {
+        if (!occupants.TryGetValue(id, out var entry) || entry.Kind != Held || entry.State.Holder != owner ||
+            entry.State.Copy is not { Branch: null } proof || head.Length != proof.Commit.Length || !head.All(char.IsAsciiHexDigit))
+            return new(false, null, "Expected a held proof and a destination commit.");
+        try
+        {
+            await trees.CheckAsync(proof, entry.State.Identity!, ct, reading: true);
+            var patch = await programs.Git(proof.Path, ct, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--full-index",
+                $"{head}...{proof.Commit}", "--");
+            return new(true, patch, null);
+        }
+        catch (IOException error) { return new(false, null, error.Message); }
+    }
 
     void Fold(string kind, Occupant state) => occupants[state.Copy.Id] = (kind, state);
 

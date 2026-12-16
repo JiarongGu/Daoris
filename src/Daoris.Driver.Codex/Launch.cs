@@ -17,11 +17,12 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
     });
 
     public const string AccountHome = "CODEX_HOME";
+    internal JsonElement Approvals => Start.ReadOnly ? JsonSerializer.SerializeToElement("never") : Policy;
 
     public static Card Describe(ImmutableArray<Model> models) => new("codex")
     {
         Models = models, AcceptsNamedModels = models.IsEmpty, ReportsFullTier = true, Seeding = Seeding.Plain, Resumes = true, MidTurn = true,
-        LaunchVariables = [AccountHome, "PATH"],
+        LaunchVariables = [AccountHome, "PATH"], ReadOnly = true, Family = "GPT",
         Catches = Enum.GetValues<ActClass>().ToImmutableDictionary(c => c, c => c == ActClass.Door ? Catch.Decided : Catch.Seen)
     };
 
@@ -83,7 +84,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
         var settings = new Dictionary<string, object?>
         {
             ["cwd"] = Folder, ["model"] = Start.Cast.Model, ["sandbox"] = "read-only",
-            ["approvalsReviewer"] = "user", ["approvalPolicy"] = Policy,
+            ["approvalsReviewer"] = "user", ["approvalPolicy"] = Approvals,
             ["config"] = Start.Cast.Effort is { } effort ? new { model_reasoning_effort = effort } : null
         };
         if (thread != null) settings["threadId"] = thread;

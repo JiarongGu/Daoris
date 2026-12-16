@@ -100,7 +100,11 @@ turn starts. After a write fails, drop further calls while stdout drains until c
 
 ## When an act is proposed
 
-[D31](../decisions/D31.md) gives the reason for these settings on both thread requests.
+For a read-only proof session keep the read-only sandbox and set `approvalPolicy` to
+`never` on start and resume. Verify the reply and settings updates against that policy.
+An unexpected approval request fails the run.
+
+[D31](../decisions/D31.md) gives the reason for these settings on both ordinary thread requests.
 
 ```json
 {
