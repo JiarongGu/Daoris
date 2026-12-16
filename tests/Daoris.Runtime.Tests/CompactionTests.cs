@@ -74,6 +74,36 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task A_first_report_resolves_an_alias_without_retiring_the_card_window()
+    {
+        var alias = new Scripted(Rig.Provider, new TaskCompletionSource().Task, model: "resolved-name");
+        await using var rig = await Rig.Open(Budget, alias);
+        var id = await Begin(rig);
+        Assert.Equal(500, (await View(rig, id))["limit"]?.GetValue<int>());
+        var next = await Queue(rig, id, alias, new string('x', 2400));
+        Assert.Equal(Closed, next[^1].Message.Kind);
+    }
+
+    [Fact]
+    public async Task Returning_to_the_original_model_after_reopening_never_reuses_the_reroutes_limit()
+    {
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Report(driver.Ran with { Turn = 1, Model = "other" });
+        driver.Current.Fill(40, Budget.Reserve + 900);
+        driver.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Call(Stop, id);
+        await rig.Call(Resume, id);
+        await rig.Call(Say, id, "back");
+        await rig.Ran(id, 2);
+        Assert.Equal(2, driver.Starts.Count);
+        var view = await View(rig, id);
+        Assert.Equal(900, view["runs"]![1]!["limit"]!.GetValue<int>());
+        Assert.Equal(500, view["limit"]?.GetValue<int>());
+    }
+
+    [Fact]
     public async Task A_reroute_retires_the_old_fill_and_limit_until_the_new_model_reports_its_own()
     {
         await using var rig = await Rig.Open(Budget, driver);

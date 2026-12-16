@@ -1,19 +1,20 @@
 using System.Text.Json;
+using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
 /// <summary>The session.window reply, including runs that have closed and changes to the window.</summary>
 static class SessionContext
 {
-    public static string Of(Session session, int reserve)
+    public static string Of(Session session, int reserve, Func<Cast, Card?> describe)
     {
-        var last = session.Runs.LastOrDefault(r => r.Summary is null);
+        var last = session.LastWork;
         var window = session.Assemble(last?.Seeding ?? Seeding.Native);
         return JsonSerializer.Serialize(new
         {
             Entries = window.Items.Select(Describe),
             window.Fill,
-            Limit = last is null ? null : session.LimitFor(last.Cast, reserve, last.Limit),
+            Limit = last is null ? null : session.LimitFor(last.Cast, reserve, describe(last.Cast)?.Resolve(last.Cast.Model)?.Window),
             session.Live,
             session.ExitWait,
             Waiting = session.Waiting.Select(n => Describe(Window.Native(session.Entries[n - 1]))),

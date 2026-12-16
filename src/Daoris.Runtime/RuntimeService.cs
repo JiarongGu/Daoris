@@ -268,7 +268,7 @@ public sealed partial class RuntimeService
     void Begin(string id, Life life) => life.Ended = Task.Run(() => SuperviseAsync(id, life));
 
     Message ContextOf(Message request) => Table().TryGetValue(request.Subject, out var session)
-        ? new Message(ContextShown, session.Id) { Body = SessionContext.Of(session, policy.Reserve) }
+        ? new Message(ContextShown, session.Id) { Body = SessionContext.Of(session, policy.Reserve, Describe) }
         : Refusal(request, "it names no session of the runtime's");
 
     internal Life? LifeOf(string id) => living.GetValueOrDefault(id);

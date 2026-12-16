@@ -46,7 +46,7 @@ public sealed record Session(string Id)
     public ImmutableList<SessionFact.Trimmed> Compactions { get; init; } = [];
     internal SessionFact.RunOpened? Resume { get; init; }
     internal (Cast Cast, bool Pinned)? Selected => Limits.Moving is { } move ? (move.To, move.Pinned)
-        : (Limits.Wait is not null || Parent is not null) && Runs.LastOrDefault(r => r.Summary is null) is { } work ? (work.Cast, work.Pinned) : null;
+        : (Limits.Wait is not null || Parent is not null) && LastWork is { } work ? (work.Cast, work.Pinned) : null;
     internal bool Summarising => Resident && Runs.LastOrDefault()?.Summary is not null;
     internal bool OpeningWork { get; private init; }
     internal Entry? Summary { get; init; }
@@ -97,10 +97,11 @@ public sealed record Session(string Id)
     internal Report.Fill? Live { get; init; }
     // Work evidence survives turn end and reopening the same cast. A summary has its own window.
     string? WorkModel { get; init; }
+    string? CatalogueModel { get; init; }
     int? Capacity { get; init; }
-    bool SameWork(Cast cast) => Runs.LastOrDefault(r => r.Summary is null)?.Cast == cast;
-    internal int? LimitFor(Cast cast, int reserve, int? initial) => !SameWork(cast) ? initial
-        : Capacity - reserve ?? (WorkModel is null || WorkModel == cast.Model ? initial : null);
+    internal SessionFact.RunOpened? LastWork => Runs.LastOrDefault(r => r.Summary is null);
+    internal int? LimitFor(Cast cast, int reserve, int? catalogueWindow) => LastWork?.Cast != cast ? catalogueWindow - reserve
+        : (Capacity ?? (WorkModel == CatalogueModel ? catalogueWindow : null)) - reserve;
     public ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
@@ -213,11 +214,12 @@ public sealed record Session(string Id)
     Session Opened(SessionFact.RunOpened opening)
     {
         var seed = opening.Window.SelectMany(span => span.Numbers()).ToImmutableList();
-        var keepWindow = opening.Summary is not null || SameWork(opening.Cast);
+        var keepWindow = opening.Summary is not null || LastWork?.Cast == opening.Cast;
         return this with
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false, ExitWaitRun = null,
             Capacity = keepWindow ? Capacity : null, WorkModel = keepWindow ? WorkModel : null,
+            CatalogueModel = keepWindow ? CatalogueModel : null,
             Limits = Limits.Open(opening),
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
@@ -271,8 +273,9 @@ public sealed record Session(string Id)
     {
         var next = this with { Ran = ran };
         if (Summarising || ran.Model is null || WorkModel == ran.Model) return next;
-        var changed = (WorkModel ?? Runs.LastOrDefault()?.Cast.Model) != ran.Model;
-        return next with { WorkModel = ran.Model, Capacity = changed ? null : Capacity, Live = changed ? null : Live };
+        // The first reported name resolves the cast, which may itself be an alias.
+        return WorkModel is null ? next with { WorkModel = ran.Model, CatalogueModel = ran.Model }
+            : next with { WorkModel = ran.Model, Capacity = null, Live = null };
     }
 
     Report.Ran Refine(Report.Ran evidence, bool fullTier) => evidence with
