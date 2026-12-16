@@ -85,8 +85,9 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
   Pass no channel or remote control flags.
 
 ### Exclusions
-For a read-only proof session pass `--tools Read,Glob,Grep` to limit the built-in tools.
-The runtime offers only `hand_back` for the reading. Keep the same restriction on
+For a read-only session pass `--tools Read,Glob,Grep` to limit the built-in tools.
+Allow only the Daoris doors the runtime supplied, `hand_back` for proofs and also
+`record` and `status` for retrospectives. Keep the same restriction on
 permission requests, streamed and completed tool uses and MCP calls. An unexpected
 tool ends the run before the driver can grant permission or accept a later verdict.
 

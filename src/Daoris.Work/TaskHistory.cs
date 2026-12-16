@@ -31,11 +31,10 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     public static Task<RecordService> OpenAsync(Handle handle, IStore record, TimeSpan lease, TimeProvider clock, CancellationToken until) =>
         RecordService.OpenAsync(handle, record, Board.Watched, Project, lease, clock, until);
 
-    static IEnumerable<TaskHistory> Project(IEnumerable<Stored> facts)
+    static Func<Stored, TaskHistory?> Project()
     {
         var board = new Board();
-        foreach (var fact in facts)
-            if (Apply(board, fact) is { } entry) yield return entry;
+        return fact => Apply(board, fact);
     }
 
     public static TaskHistory? Apply(Board board, Stored fact)

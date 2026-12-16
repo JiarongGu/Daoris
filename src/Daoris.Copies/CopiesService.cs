@@ -8,7 +8,7 @@ namespace Daoris.Copies;
 /// Only the committed hand-off leaves a copy in the caller's care.</summary>
 public sealed partial class CopiesService
 {
-    sealed record Request(string Repository, string Task, string Branch, string? Commit, string? Line);
+    sealed record Request(string Repository, string Task, string Branch, string? Commit, string? Line, bool Detached);
     sealed record Release(string Id);
     sealed record Compare(string Head);
     sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null,
@@ -191,7 +191,8 @@ public sealed partial class CopiesService
         var began = writes.Clock.GetTimestamp();
         var commit = await trees.ResolveAsync(ask.Repository, ask.Branch, ask.Commit, ct);
         var id = Guid.NewGuid().ToString("N");
-        var copy = new CopyLease(id, ask.Repository, ask.Task, $"{root}/{id}", ask.Commit is null ? $"daoris/{ask.Task}" : null, ask.Branch, commit);
+        var branch = ask.Commit is null && !ask.Detached ? $"daoris/{ask.Task}" : null;
+        var copy = new CopyLease(id, ask.Repository, ask.Task, $"{root}/{id}", branch, ask.Branch, commit);
         var state = new Occupant(copy);
         await RecordAsync(Reserved, state);
         try

@@ -123,12 +123,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_detached_task_reads_the_branch_tip_without_creating_a_writer_branch()
     {
-        var request = CopyClient.TakeRequest(Ask, By) with
-        {
-            Body = JsonSerializer.Serialize(new { Ask.Repository, Ask.Task, Ask.Branch, detached = true }, JsonSerializerOptions.Web),
-        };
-        var answer = await caller.CallAsync(request, cancel: Until).WaitAsync(Until);
-        var copy = JsonSerializer.Deserialize<CopyLease>(answer.Reply!.Message.Body, JsonSerializerOptions.Web)!;
+        var copy = await client.TakeAsync(Ask with { Detached = true }, "read", By, Until).WaitAsync(Until);
         Assert.Null(copy.Branch);
         Assert.Equal(Tip, copy.Commit);
         Assert.Contains(runs, r => r.Arguments.Contains("--detach") && r.Arguments.Contains(Tip));
@@ -687,7 +682,8 @@ public sealed class CopiesTests : IAsyncLifetime
                 output = lostSave ? Tip : changed is null ? Earlier : Change;
                 break;
             case ["rev-parse", ..]:
-                output = args.Contains("HEAD") && runs.Any(r => r.Arguments.Contains("--detach")) ? Earlier : Tip;
+                output = args.Contains("HEAD") && runs.LastOrDefault(r => r.Arguments.Contains("--detach")) is { } detached
+                    ? detached.Arguments[^1] : Tip;
                 break;
             case ["patch-id", ..]:
                 await io.Input.CopyToAsync(Stream.Null, killed);

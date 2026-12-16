@@ -272,7 +272,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   A standing allow when `consumer.session = msg.previous.session` leaves
   the profile's asks and denials in force.
   Configuration reserves `kernel.consumer.attrs` for its own consumer because it replaces
-  all attributes, including the session. The gate judges each parent
+  all attributes, including the session. The charter binds request keys to `place`,
+  so replacing attributes must keep the stamped scopes. The gate judges each parent
   level as usual. For example, if session `17` took work from `queue/reviews`, its next
   consumer can resume it. Session `18` on that same queue cannot.
 - **Two hashes.** The profile hash covers door names, kinds, types and cells, the harness

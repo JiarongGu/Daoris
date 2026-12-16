@@ -57,6 +57,8 @@ public sealed partial class WorkService
         var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path)
             .With("repository", task.Repository).With("lease", copy.Id);
         if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
+        if (task.Retrospective is not null)
+            attrs = attrs.With("readOnly", "true").With("readerDoors", Value.List([Records.RecordService.Name, "status"]));
         return new(Start, task.Id) { Re = task.Claim, Body = call.Text!, Attrs = attrs };
     }
 

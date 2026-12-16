@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Daoris.Configuration;
@@ -13,6 +14,11 @@ public sealed record RecordQuery(string Repository,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Until,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Cursor { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Limit { get; init; }
+
     public static RecordQuery Read(JsonElement input)
     {
         string? Word(string field)
@@ -31,7 +37,22 @@ public sealed record RecordQuery(string Repository,
         var from = Time("from");
         var until = Time("until");
         if (from >= until) throw new JsonException("The start must precede the end.");
-        return new(Word("repository")!, Word("task"), from, until, Word("kind"));
+        return new(Word("repository")!, Word("task"), from, until, Word("kind"))
+        {
+            Cursor = Word("cursor"),
+            Limit = !input.TryGetProperty("limit", out var size) ? null :
+                size.TryGetInt32(out var limit) ? limit : throw new JsonException("Give a whole page size."),
+        };
+    }
+
+    internal (long After, long Through) Range(long boundary)
+    {
+        if (Cursor is null) return (0, boundary);
+        if (Cursor.Split('/') is [var left, var right] &&
+            long.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var after) &&
+            long.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var through) &&
+            after > 0 && after < through && through <= boundary) return (after, through);
+        throw new JsonException("Give the cursor returned by record.");
     }
 
     public string ToBody() => JsonSerializer.Serialize(this, JsonSerializerOptions.Web);
@@ -49,9 +70,9 @@ public sealed partial class RecordService
     static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
         { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     readonly RecordWrites writes;
-    readonly Func<RecordQuery, long, CancellationToken, string> answer;
+    readonly Func<RecordQuery, Read, Task<string>> answer;
 
-    RecordService(RecordWrites writes, Func<RecordQuery, long, CancellationToken, string> answer) =>
+    RecordService(RecordWrites writes, Func<RecordQuery, Read, Task<string>> answer) =>
         (this.writes, this.answer) = (writes, answer);
 
     public static Door Door => field ??= Declaration();
@@ -69,35 +90,64 @@ public sealed partial class RecordService
     }
 
     public static async Task<RecordService> OpenAsync<T>(Handle handle, IStore store, IReadOnlySet<string> kinds,
-        Func<IEnumerable<Stored>, IEnumerable<T>> project, TimeSpan lease, TimeProvider clock, CancellationToken until)
+        Func<Func<Stored, T?>> projection, TimeSpan lease, TimeProvider clock, CancellationToken until)
         where T : RecordEntry
     {
         var writes = new RecordWrites(handle, clock, lease, TimeSpan.FromMilliseconds(100));
         await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, until: until), until);
-        return new(writes, Answer);
+        // One active fold, never a cached answer. An interleaved reader or a
+        // restart can reconstruct the same state from the admitted prefix.
+        (RecordQuery Next, Func<Stored, T?> Apply)? continuation = null;
+        return new(writes, AnswerAsync);
 
-        string Answer(RecordQuery query, long through, CancellationToken ended)
+        async Task<string> AnswerAsync(RecordQuery query, Read read)
         {
-            IEnumerable<Stored> Facts()
+            var (after, through) = query.Range(read.Pos - 1);
+            var resume = continuation?.Next == query;
+            var apply = resume ? continuation!.Value.Apply : projection();
+            continuation = null;
+            var entries = new List<T>();
+            var now = clock.GetUtcNow();
+            var renew = now + read.RenewAfter(now);
+            // Bound both lock occupancy and the work between cursors, even
+            // when the filter is sparse. Positions include private messages.
+            var end = Math.Min(through, after + 2048);
+            for (long start = resume ? after : 0; start < end;)
             {
-                if (query.Task is { } task)
+                read.Ended.ThrowIfCancellationRequested();
+                if (clock.GetUtcNow() >= renew)
                 {
-                    foreach (var (_, row) in store.Broadcasts(task, "", through))
-                    {
-                        ended.ThrowIfCancellationRequested();
-                        if (kinds.Contains(row.Message.Kind)) yield return row;
-                    }
+                    await writes.RetryAsync(() => handle.Renew(read.Receipt), read.Ended);
+                    renew = clock.GetUtcNow() + lease / 2;
                 }
-                else foreach (var (_, seq, kind) in store.Broadcasts(0, through))
+                var stop = Math.Min(start + 128, end);
+                foreach (var (pos, seq, kind) in store.Broadcasts(start, stop))
                 {
-                    ended.ThrowIfCancellationRequested();
-                    if (kinds.Contains(kind)) yield return store.Get(seq)!;
+                    read.Ended.ThrowIfCancellationRequested();
+                    if (!kinds.Contains(kind)) continue;
+                    var row = store.Get(seq)!;
+                    if (query.Task is not null && query.Task != row.Message.Subject) continue;
+                    // A claim or opening before the interval can determine a later result.
+                    if (apply(row) is not { } entry || pos <= after || entry.Repository != query.Repository ||
+                        entry.At < query.From || entry.At >= query.Until ||
+                        query.Kind is not null && !entry.Matches(query.Kind)) continue;
+                    entries.Add(entry);
+                    if (entries.Count == (query.Limit ?? 64)) return Page(pos);
                 }
+                start = stop;
             }
-            // Fold before filtering by time. The opening or a claim can precede the interval.
-            return JsonSerializer.Serialize(project(Facts()).Where(e => e.Repository == query.Repository
-                && !(e.At < query.From || e.At >= query.Until)
-                && (query.Kind is null || e.Matches(query.Kind))), Wire);
+            return Page(end);
+
+            string Page(long position)
+            {
+                string? cursor = null;
+                if (position < through)
+                {
+                    cursor = FormattableString.Invariant($"{position}/{through}");
+                    continuation = (query with { Cursor = cursor }, apply);
+                }
+                return JsonSerializer.Serialize(new { entries, cursor }, Wire);
+            }
         }
     }
 
@@ -117,18 +167,16 @@ public sealed partial class RecordService
                     {
                         if (read.Group != Member.Name) throw new JsonException("Broadcast a record request.");
                         var query = Parse(message.Body);
-                        if (read.Sender!.Parent is not null && (read.Sender.Attrs["place"] is not Value.Texts scopes
-                            || !scopes.V.Contains(Scope.Repository(query.Repository).Name)))
-                            throw new JsonException("Read the record of your own repository.");
-                        reply = new(Done, message.Subject) { Text = answer(query, read.Pos - 1, read.Ended) };
+                        Place.RequireRepository(read.Sender!, query.Repository);
+                        reply = new(Done, message.Subject) { Text = await answer(query, read) };
                     }
-                    catch (OperationCanceledException) when (read.Ended.IsCancellationRequested) { continue; }
+                    catch (OperationCanceledException) when (read.Ended.IsCancellationRequested) { }
                     catch (Exception e) when (e is JsonException or ArgumentException)
                     {
                         reply = new(Refused, message.Subject) { Text = e.Message };
                     }
                 }
-                await writes.RetryAsync(() => handle.Acknowledge(read.Receipt, reply));
+                await writes.RetryAsync(() => handle.Acknowledge(read.Receipt, read.Ended.IsCancellationRequested ? null : reply));
             }
         }
         catch (ObjectDisposedException) { }

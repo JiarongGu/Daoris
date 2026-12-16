@@ -43,8 +43,7 @@ public sealed partial class Codec
 
     void CheckTool(string name)
     {
-        if (state.ReadOnly && !Reads.Contains(name) &&
-            !(name == DoorPrefix + Session.HandBack && state.Doors.ContainsKey(Session.HandBack)))
+        if (state.ReadOnly && !Reads.Contains(name) && Known(name) != ActClass.Door)
             throw new BrokenLaunch();
     }
 

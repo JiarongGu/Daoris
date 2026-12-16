@@ -30,6 +30,7 @@ public abstract record SessionFact(string Session)
         /// <summary>Work's copy id. The session loses access at stop or kernel shutdown.</summary>
         public string? Lease { get; init; }
         public bool ReadOnly { get; init; }
+        public ImmutableArray<string> ReaderDoors { get; init; } = [];
         public string? AvoidFamily { get; init; }
     }
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>

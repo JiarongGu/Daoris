@@ -62,6 +62,8 @@ public sealed partial class WorkService
         {
             if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
             family.Successful = fact is SessionFact.Closed { Failed: null };
+            if (family.Review is { } review && fact is SessionFact.Closed { Failed: null } closed)
+                review.Proposal = closed.Result;
             family.End = pos;
         }
         else if (fact is not SessionFact.Closed) return null;
@@ -90,10 +92,14 @@ public sealed partial class WorkService
             families.Remove(family.Root);
             if (task.Holder == family.Root)
             {
-                await RecordAsync(task.Status switch
+                if (task.Retrospective is not null && task.Status == "done" && !task.Stopping &&
+                    family.Review is { ReadAt: not null, Proposal: { } proposal } && !string.IsNullOrWhiteSpace(proposal))
+                    await HandOffAsync(task, proposal);
+                else await RecordAsync(task.Status switch
                 {
                     "abandoned" => new(Returning, id) { Body = task.Status },
-                    "done" when family.Successful && !task.Stopping => new(Checking, id) { Re = task.Claim, Body = family.Root },
+                    "done" when task.Retrospective is null && family.Successful && !task.Stopping =>
+                        new(Checking, id) { Re = task.Claim, Body = family.Root },
                     _ => new(Released, id),
                 });
                 task = board.Find(id)!;

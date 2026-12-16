@@ -56,7 +56,7 @@ public sealed partial class WorkService
         try
         {
             foreach (var seat in readings.Values) pending.Add(ReadAsync(seat));
-            foreach (var task in board.All) await RecoverAsync(task);
+            foreach (var task in board.All.ToArray()) await RecoverAsync(task);
             Task<Read?>? next = null;
             while (true)
             {
@@ -89,7 +89,7 @@ public sealed partial class WorkService
                 else
                 {
                     try { await ServeAsync(read); }
-                    catch (Exception error) when (error is JsonException or Refusal or OperationCanceledException)
+                    catch (Exception error) when (error is JsonException or ArgumentException or Refusal or OperationCanceledException)
                     {
                         await RefuseAsync(read, error.Message);
                     }
@@ -149,6 +149,7 @@ public sealed partial class WorkService
         if (family?.Review is not null && (own is null || name != "status" ||
             input.TryGetProperty("task", out _) && Field("task") != own.Task))
             throw new Refusal("A retrospective may report only on its own task.");
+        if (input.TryGetProperty("repository", out _)) Place.RequireRepository(read.Sender!, Field("repository"));
         if (name == "retrospective")
         {
             await RetrospectiveAsync(read, id, input);
@@ -166,6 +167,7 @@ public sealed partial class WorkService
         {
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
+            Place.RequireRepository(read.Sender!, task.Repository);
             switch (name)
             {
                 case "split" or "wait" when session is not null && (task.Holder is null || task.Holder != own?.Root):

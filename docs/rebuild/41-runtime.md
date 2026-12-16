@@ -363,8 +363,11 @@ the driver reports `ProviderCompacted` and the runtime retires the mark. The run
 read-only Work start. Resolve the role's cast and next choices through configuration,
 excluding unavailable accounts and drivers that cannot run read-only or restricted.
 Prefer a ready family different from the previous reader's. Record when only one
-family is ready. Retry a vacancy under Work's deadline. Offer only `hand_back` to the
-reader. A terminal protocol failure invalidates the reading even if the driver exits
+family is ready. Retry a proof vacancy under Work's deadline. Offer only `hand_back` to the
+proof reader. A [retrospective](49-layer-5.md#running-a-retrospective) also requires
+the role's `record` and `status` doors. Work lists these in `readerDoors` on the leased
+read-only start. A missing door or unavailable cast fails that attempt.
+A terminal protocol failure invalidates the reading even if the driver exits
 with zero during a runtime close. Derive family from the model that ran, using the driver's family for a
 single-family card and the model name when neither declares one.
 

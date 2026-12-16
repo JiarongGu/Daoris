@@ -20,7 +20,7 @@
     },
     "retrospective": {
       "kind": "act.retrospective@1", "is": "tool",
-      "description": "Start a documents task under the given role. Name a settled task in this repository, or give from and until with offsets plus the main checkout folder, source branch and optional workspace. The role must use record before submitting.",
+      "description": "Start a read-only retrospective. Name a settled task in this repository or give from and until with offsets and a board destination (folder, branch and optional workspace). The role reads record and hands its proposal to a separate documents task under the same role.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["repository", "title", "role"],
         "properties": {
@@ -54,7 +54,7 @@
     },
     "status": {
       "kind": "act.status@1", "is": "tool",
-      "description": "Read a task and its checks. Omit task for your own claim. Report progress or mark it done after committing on its branch, once waits clear and every child settles. A successful close submits the branch for checks. A failure starts a fix in this copy. Abandonment is final. Abandon an idle task to return its copy.",
+      "description": "Read a task and its checks. Omit task for your own claim. Report progress or mark it done once waits clear and every child settles. Writers commit before reporting done and submit the branch for checks on close. A read-only retrospective reports done after reading its source, then hands back proposal text. Abandonment is final. Abandon an idle task to return its copy.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {

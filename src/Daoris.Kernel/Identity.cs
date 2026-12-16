@@ -14,7 +14,11 @@ public sealed record Consumer(long Id, long? Parent, Attrs Attrs, DateTimeOffset
 /// <summary>What the open hands the kernel (design 53, as seL4 hands its first task the initial capabilities): its members by their attributes, one consumer
 /// made for each at every open, their ids in this order; and its rules (firm: no rule change reaches them, and what they allow at a level no stored rule
 /// takes away). Who these are is the opener's choice; the kernel names no one.</summary>
-public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condition> Rules);
+public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condition> Rules)
+{
+    /// <summary>When set, a consumer's value of this attribute binds its request keys for life.</summary>
+    public string? RequestScope { get; init; }
+}
 
 /// <summary>A module's declaration for the opener to compile into a charter.</summary>
 public sealed record Service(string Name, ImmutableArray<string> Publications, ImmutableArray<string> Served, ImmutableArray<string> Direct);

@@ -66,16 +66,17 @@ public sealed class ReadingTests : IAsyncLifetime
         Assert.Equal(Verdict.Admitted, (await Copies.Acknowledge(take.Receipt, new(CopiesService.Done, take.Message.Message.Subject)
             { Body = JsonSerializer.Serialize(value, Wire) }).WaitAsync(until)).Verdict);
 
-    async Task<string> LeaseCopy(bool writer, string commit, bool detached = false)
+    async Task<string> LeaseCopy(string kind, string commit, bool detached = false)
     {
-        var take = await Take(writer ? CopiesService.Take : CopiesService.Proof);
+        var take = await Take(kind);
         var name = "lease-" + take.Message.Seq;
         var folder = "/agent-home/copies/" + name;
         rig.Files.CreateFolder(FilePath.Parse(folder));
-        if (detached) Assert.True(JsonElement.Parse(take.Message.Message.Body).TryGetProperty("detached", out var flag) && flag.GetBoolean());
-        if (!writer) Assert.Equal(commit, JsonElement.Parse(take.Message.Message.Body).GetProperty("commit").GetString());
+        var proof = kind == CopiesService.Proof;
+        if (proof) Assert.Equal(commit, JsonElement.Parse(take.Message.Message.Body).GetProperty("commit").GetString());
+        else Assert.Equal(detached, JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!.Detached);
         await Answer(take, new CopyLease(name, "/work", take.Message.Message.Subject, folder,
-            writer && !detached ? "change" : null, writer ? "main" : "change", commit));
+            proof || detached ? null : "change", proof ? "change" : "main", commit));
         return folder;
     }
 
@@ -116,7 +117,7 @@ public sealed class ReadingTests : IAsyncLifetime
         task = (await Ask("open", new { repository = "lib", workspace = "tools", folder = "/work",
             branch = "main", title = "Repair", brief = "Keep the inputs", role = "maker" })).GetProperty("id").GetString()!;
         var claim = Ask("claim", new { task });
-        var folder = await LeaseCopy(true, "base");
+        var folder = await LeaseCopy(CopiesService.Take, "base");
         var maker = (await claim).GetProperty("holder").GetString()!;
         await rig.Ran(maker, 1).WaitAsync(until);
         await Ask("status", new { task, status = "done" });
@@ -127,7 +128,7 @@ public sealed class ReadingTests : IAsyncLifetime
 
     async Task<string> ReadProof(string commit = "abc", bool clean = true)
     {
-        var folder = await LeaseCopy(false, commit);
+        var folder = await LeaseCopy(CopiesService.Proof, commit);
         await Inspect(folder);
         await Inspect(folder, clean);
         await Return(folder);
@@ -137,7 +138,7 @@ public sealed class ReadingTests : IAsyncLifetime
     async Task<(string Path, string Session)> HoldReader()
     {
         first.BeforeTurn = new TaskCompletionSource().Task;
-        var path = await LeaseCopy(false, "abc");
+        var path = await LeaseCopy(CopiesService.Proof, "abc");
         await Inspect(path);
         var request = (await rig.Until(m => m.Message.Kind == Requested &&
             SessionFact.Read(m.Message) is SessionFact.Requested { Role: "critic" }).WaitAsync(until))[^1];
@@ -250,7 +251,7 @@ public sealed class ReadingTests : IAsyncLifetime
         var proposal = await Ask("retrospective", new { repository, task = source, title = "Document locks", role = "editor" });
         var review = proposal.GetProperty("id").GetString()!;
         Assert.NotEqual(source, review);
-        var reading = await LeaseCopy(true, "base", detached: true);
+        var reading = await LeaseCopy(CopiesService.Take, "base", detached: true);
         var denied = await rig.Asked().WaitAsync(until);
         Assert.DoesNotContain("Lesson", builder.Turns.Single().Input.Text);
         Assert.Contains("record", builder.Turns.Single().Input.Text);
@@ -273,7 +274,7 @@ public sealed class ReadingTests : IAsyncLifetime
         var note = Assert.Single(JsonElement.Parse(acts[5].Result.Text).GetProperty("entries").EnumerateArray(),
             row => row.TryGetProperty("note", out _));
         Assert.Equal("Lesson {one}", note.GetProperty("note").GetProperty("text").GetString());
-        var path = await LeaseCopy(true, "base");
+        var path = await LeaseCopy(CopiesService.Take, "base");
         var declaration = """{"checks":[{"name":"review","role":"critic"}],"delivery":{"autoLand":true,"land":"ship"}}""";
         await Pin(declaration);
         var writer = Assert.Single(builder.Starts, start => start.Session != reader.Session);
@@ -394,7 +395,7 @@ public sealed class ReadingTests : IAsyncLifetime
     public async Task A_lost_reader_start_is_owed_until_a_stop(bool stop)
     {
         var maker = await Submit(One);
-        var folder = await LeaseCopy(false, "abc");
+        var folder = await LeaseCopy(CopiesService.Proof, "abc");
         rig.Store.FailOnce(Start, new Rig.Recorded.Busy());
         await Inspect(folder);
         await rig.Until(Rig.Written("task.readRetry@1", task)).WaitAsync(until);
@@ -421,7 +422,7 @@ public sealed class ReadingTests : IAsyncLifetime
         var maker = await Submit(One);
         var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         first.BeforeDispose = closing.Task;
-        var path = await LeaseCopy(false, "abc");
+        var path = await LeaseCopy(CopiesService.Proof, "abc");
         await Inspect(path);
         await first.Closing.Task.WaitAsync(until);
         await rig.Work.DisposeAsync();
@@ -449,7 +450,7 @@ public sealed class ReadingTests : IAsyncLifetime
     public async Task A_vacant_role_has_one_deadline_and_a_single_final_notice()
     {
         await Submit(One.Replace("\"critic\"", "\"critic\",\"minutes\":1"), settings: Settings.Replace("first", "absent"));
-        var folder = await LeaseCopy(false, "abc");
+        var folder = await LeaseCopy(CopiesService.Proof, "abc");
         await Inspect(folder);
         await rig.Until(m => m.Message.Kind == Requested &&
             SessionFact.Read(m.Message) is SessionFact.Requested { Role: "critic" }).WaitAsync(until);

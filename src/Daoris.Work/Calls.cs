@@ -22,7 +22,7 @@ public sealed partial class WorkService
         var by = call.Staffing ? writes.Clock.GetUtcNow() + writes.Lease / 2 : writes.Deadline;
         var request = call.Kind switch
         {
-            CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, task.Checkout, task.Branch), by),
+            CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, task.Checkout, task.Branch, Detached: task.Retrospective is not null), by),
             CopiesService.Return => CopyClient.ReturnRequest(task.Copy!.Id, by),
             DeliveryService.Prove => new Message(call.Kind, task.Id) { Re = task.Claim,
                 Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, task.Copy!.Branch!, task.Branch,

@@ -98,6 +98,8 @@ public static partial class Core
         Attrs attrs;
         try { attrs = Attrs.FromJson(o.ToJsonString()); }
         catch (Exception e) when (e is FormatException or InvalidOperationException) { return (null, "an attribute is a text, a finite number or a list of texts"); }
+        if (s.RequestScope is { } scope && s.Consumers[id].Attrs[scope] != attrs[scope])
+            return (null, "A consumer keeps its request scope.");
         Put(s, x, s.Consumers[id] with { Attrs = attrs });
         return (id, null);
     }

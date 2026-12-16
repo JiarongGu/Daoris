@@ -61,8 +61,12 @@ public abstract record RunPlan
         {
             if (!card.ReadOnly && !card.Restrictable) return new Failure("The driver cannot run read-only.");
             if (!card.ReadOnly) harness = Harness.Restricted;
-            doors = doors.RemoveRange(doors.Keys.Where(name => name != Session.HandBack));
+            // Only Work can start a leased reader. Intersect its list with the
+            // role's offered doors. Proof readers need only the hand-back.
+            doors = doors.RemoveRange(doors.Keys.Where(name => name != Session.HandBack && !session.ReaderDoors.Contains(name)));
             if (summary is null && !doors.ContainsKey(Session.HandBack)) return new Failure("A reading needs hand_back.");
+            if (summary is null && session.ReaderDoors.Any(name => !doors.ContainsKey(name)))
+                return new Failure("The role lacks a required reading door.");
         }
         var start = new RunStart(session.Id, opened.Run, cast, harness, doors, [], null, null, session.Folder, given.Env)
             { ReadOnly = session.ReadOnly };

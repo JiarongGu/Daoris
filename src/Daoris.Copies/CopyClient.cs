@@ -4,7 +4,7 @@ using Daoris.Kernel;
 namespace Daoris.Copies;
 
 /// <summary>The main checkout's absolute Hal path, the task and a local branch name.</summary>
-public sealed record CopyRequest(string Repository, string Task, string Branch);
+public sealed record CopyRequest(string Repository, string Task, string Branch, bool Detached = false);
 public sealed record CandidateSource(string Commit, string Tree, string Head, string? Declaration);
 public sealed record CopyLease(string Id, string Repository, string Task, string Path, string? Branch, string Source, string Commit);
 public sealed record CopyUsage(long Bytes, long Budget);

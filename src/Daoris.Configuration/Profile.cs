@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
@@ -28,6 +29,13 @@ public sealed record Place(string? Workspace = null, string? Repository = null, 
 
     /// <summary>The place as a session's attribute `place` holds it: its scopes by name, widest first, the machine's left out.</summary>
     public IEnumerable<string> Names => Scopes().Skip(1).Select(s => s.Name);
+
+    public static void RequireRepository(Consumer sender, string repository)
+    {
+        if (sender.Parent is null) return;
+        if (sender.Attrs["place"] is not Value.Texts scopes || !scopes.V.Contains(Scope.Repository(repository).Name))
+            throw new JsonException("Use your own repository.");
+    }
 }
 
 /// <summary>Where a resolved key was set: the file's name and the key's path in it.</summary>

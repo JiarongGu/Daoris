@@ -47,6 +47,7 @@ public sealed class State
     public ImmutableDictionary<long, Consumer> Consumers { get; internal set; } = ImmutableDictionary<long, Consumer>.Empty;
     public Conditions Conditions { get; set; } = Conditions.None;
     public Conditions Firm { get; set; } = Conditions.None;
+    internal string? RequestScope { get; set; }
     /// <summary>How long a take of what is about one consumer holds unrenewed: the opener's. A group's takes hold the group's own.</summary>
     public TimeSpan Lease { get; set; }
     public ImmutableDictionary<string, Group> Groups { get; internal set; } = ImmutableDictionary<string, Group>.Empty;
@@ -215,6 +216,7 @@ public static partial class Core
     public static void Apply(State s, Charter charter, TimeSpan lease)
     {
         s.Lease = lease;
+        s.RequestScope = charter.RequestScope;
         var rules = charter.Rules.Select((c, i) => c with { Id = -1 - i, SetBy = null, Origin = "charter" }).ToList();
         if (rules.SelectMany(c => Gate.Validate(c)).ToList() is { Count: > 0 } wrong) throw new ArgumentException($"the charter's rules: {string.Join("; ", wrong)}");
         s.Firm = new Conditions(rules);
@@ -266,6 +268,15 @@ public static partial class Core
     {
         var decision = Judge(s, first with { From = from }, now);
         if (decision.Judged == Judged.Denied) return new(0, Verdict.Denied, Why(decision));
+        // A resend skips the service's checks, including when joining a live wait.
+        // Bind it to the original consumer even after the request changes hands.
+        if (first.Message.Request && s.RequestScope is { } scope)
+        {
+            var original = s.Consumers[first.From!.Value];
+            var caller = s.Consumers[from];
+            if (original.Charter != caller.Charter || original.Attrs[scope] != caller.Attrs[scope])
+                return new(0, Verdict.Denied, "The request key belongs to another scope.");
+        }
         var open = s.Requests.GetValueOrDefault(first.Seq);
         var maker = open?.Maker ?? first.From!.Value;
         if (maker == from || decision.Judged == Judged.Allowed && (open is null || s.Live(maker))) return result;

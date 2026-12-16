@@ -134,7 +134,7 @@ public sealed class Board
             Staffing => task with
             {
                 Status = "staffing", Stopping = false, Claim = change.Re!.Value, Fresh = task.Copy is null,
-                Automatic = change.Text is "fix" or "retrospective",
+                Automatic = change.Text is "fix" or "retrospective" or "proposal",
                 Owed = [task.Copy is null ? new(seq, CopiesService.Take) : StartCall()],
             },
             Copied => task with { Copy = Read<CopyLease>(), Owed = [StartCall()] },

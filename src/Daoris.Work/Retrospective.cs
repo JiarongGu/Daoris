@@ -25,12 +25,16 @@ public sealed partial class WorkService
         }
         else if (source.From is null || source.Until is null || folder is null || branch is null)
             throw new Refusal("Give a task or both ends of an interval, a main folder and a branch.");
+        else if (read.Sender!.Parent is not null && !board.Roots.Any(t => t.Repository == source.Repository &&
+            t.Folder == folder && t.Branch == branch && t.Workspace == workspace))
+            throw new Refusal("Use a destination already on your repository's board.");
 
         var brief = $"""
-            Run a retrospective. First call record with {source.ToBody()} and read the evidence.
+            Run a read-only retrospective. First call record with {source.ToBody()} and read the evidence.
+            While a cursor is present, repeat the same query with that cursor until you have read every page.
             Propose a change only to this repository's documents, rules or backlog. Cite the relevant tasks and facts.
-            Commit the proposal in this task's checkout only. Leave the source tasks and destination line untouched.
-            Call status with status done to submit for checks and review, then hand_back. If there is no change, report abandoned.
+            Call status with status done, then hand_back the proposal text for a separate writer to implement.
+            If there is no change, report abandoned and hand_back your reason.
             """;
         var item = new BoardItem(source.Repository, folder, branch, Field("title")!, brief, Field("role")!, workspace,
             Retrospective: source);
@@ -40,12 +44,33 @@ public sealed partial class WorkService
             new(Opened, id) { Body = JsonSerializer.Serialize(item, Wire) }, new(Staffing, id) { Text = "retrospective" });
     }
 
+    // Finish reading and incur the writer's obligation together. Replay can find
+    // either the outstanding hand-back or the new task, never both.
+    Task HandOffAsync(BoardItem review, string proposal)
+    {
+        var id = review.Id + ".proposal";
+        var brief = $"""
+            Implement the proposal from retrospective {review.Id} in this repository's documents, rules or backlog.
+            Commit in this task's checkout, report done through status for checks and review, then hand_back.
+
+            {proposal}
+            """;
+        var writer = new BoardItem(review.Repository, review.Folder, review.Branch, review.Title, brief, review.Role, review.Workspace);
+        return CommitAsync([
+            new(Returning, review.Id) { Body = "done" },
+            new(Opened, id) { Body = JsonSerializer.Serialize(writer, Wire) },
+            new(Staffing, id) { Re = review.Version, Text = "proposal" },
+        ]);
+    }
+
     // Only the root's completed act counts. An intent, refusal, unrelated query or
     // earlier holder's read cannot authorize submission. Replay sees the same pair.
     sealed class Retrospective(RecordQuery source)
     {
         readonly HashSet<ActId> matching = [];
+        string? cursor;
         internal long? ReadAt { get; private set; }
+        internal string? Proposal { get; set; }
 
         internal void Observe(Message message, long pos)
         {
@@ -55,12 +80,16 @@ public sealed partial class WorkService
                 case SessionFact.ActIntended { Door: RecordService.Name } intent:
                     try
                     {
-                        if (RecordService.Parse(intent.Input) == source) matching.Add(intent.Act);
+                        var query = RecordService.Parse(intent.Input);
+                        if (query with { Limit = null } == source with { Cursor = cursor }) matching.Add(intent.Act);
                     }
                     catch (JsonException) { } // The door refuses malformed input.
                     break;
                 case SessionFact.ActEnded end when matching.Remove(end.Act) && end.End == ActEnd.Done:
-                    ReadAt = pos;
+                    matching.Clear();
+                    var page = JsonElement.Parse(end.Result.Text);
+                    if (page.TryGetProperty("cursor", out var next)) cursor = next.GetString();
+                    else ReadAt = pos;
                     break;
             }
         }

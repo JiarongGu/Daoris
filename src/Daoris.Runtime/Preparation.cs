@@ -67,6 +67,7 @@ public sealed partial class RuntimeService
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
         {
             Lease = Text(m, "lease"), ReadOnly = Text(m, "readOnly") == "true", AvoidFamily = Text(m, "avoidFamily"),
+            ReaderDoors = m.Attrs["readerDoors"] is Value.Texts extra ? extra.V : [],
         };
         // The managed tree includes setup, idle copies and trash, even with no writer.
         // Only Work can present a lease, and only for that exact checkout.
@@ -157,7 +158,7 @@ public sealed partial class RuntimeService
             opened = await PrepareAttemptAsync(session, life, p, life.Agent).ConfigureAwait(false);
             // Work owns the vacancy deadline. Release the assignment lock while
             // waiting for a usable cast and keep the session responsive to Stop.
-            while (session.ReadOnly && opened.Why is not null)
+            while (session.ReadOnly && session.ReaderDoors.IsEmpty && opened.Why is not null)
             {
                 var (_, stopped) = await life.PrepareAsync(p, async token =>
                 {
