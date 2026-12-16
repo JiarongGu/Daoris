@@ -1,4 +1,4 @@
-import type { Permission, PermissionReceipt, Words } from "../gen/views.ts";
+import type { Declaration, Permission, PermissionReceipt, Words } from "../gen/views.ts";
 import { askRow, type Actions } from "../core/press.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -8,6 +8,10 @@ import { Time } from "../atoms/time.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
 import { Facts, Fold } from "./facts.tsx";
 import { Feedback } from "./press.tsx";
+
+function rule(name: string, declaration?: Declaration) {
+  return declaration ? name + " · " + declaration.kind + " · " + declaration.is : name;
+}
 
 function Details({ card, receipt }: { card: Permission; receipt?: PermissionReceipt }) {
   return <Fold summary={<>
@@ -24,10 +28,7 @@ function Details({ card, receipt }: { card: Permission; receipt?: PermissionRece
       [ui("gate"), card.gate],
       [ui("held"), card.held],
       [ui("take"), card.version || undefined],
-      [ui("doors"), card.doors.length > 0 && card.doors.map(name => {
-        const declaration = card.declarations?.[name];
-        return declaration ? name + " · " + declaration.kind + " · " + declaration.is : name;
-      }).join(", ")],
+      [ui("doors"), card.doors.length > 0 && card.doors.map(name => rule(name, card.declarations?.[name])).join(", ")],
       [ui("input"), card.input],
       [ui("choice"), receipt?.choice && say(receipt.choice)],
       [ui("end"), receipt?.word],
@@ -48,6 +49,10 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
       {card.deadline && <Text tone="small">{ui("deadline")} · <Time iso={card.deadline} /></Text>}
     </Box>
     {card.prompt && <Text tone="strong">{say(card.prompt)}</Text>}
+    {card.earlier && <Box layout="stack">
+      <Text tone="warning">{ui("views.earlierGrant")}</Text>
+      {Object.entries(card.earlier).map(([name, declaration]) => <Text key={name}>{rule(name, declaration)}</Text>)}
+    </Box>}
     {card.input && <Paragraph lines>{card.input}</Paragraph>}
     {card.doors.length > 0 && <Box layout="toolbar">
       <Text tone="soft">{ui("doors")}</Text>

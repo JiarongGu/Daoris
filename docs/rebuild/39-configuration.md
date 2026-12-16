@@ -46,7 +46,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Where.** `settings/machine.json`, `settings/workspaces/<name>.json`, `settings/repositories/<name>.json`,
   `settings/rooms/<name>.json`, each with a `<name>.grants.json` beside it (an "always" writes it, and a write may), which
   holds each role's approved door declarations under `roles.<role>.doors.<name>` (a scope whose name ends `.grants` is refused).
-  Each value has the same `kind` and `is` fields as a door declaration. Plain JSON with a `version`; another
+  Each value has the same `kind` and `is` fields as a door declaration. A window approval also
+  keeps its `source` with the card number, subject and the original workspace, repository or room
+  where present. A hand-authored approval has no card. Plain JSON with a `version`; another
   version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
   value of the wrong kind with one sentence naming the file, the key's path and what was expected.
 - **Shape.** Every scope takes `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
@@ -277,7 +279,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   making the folder on a first run, opens its watch there (`watch.open@1`, `most` one) before it reads, so no edit
   after the read goes unseen, reads every settings file there (an empty folder is the defaults; a file that does not
   parse is told `config.rejected@1` with its sentence, and with no file good before it, it reads as absent), declares
-  the queues they declare (Sessions, Queues), tells `config.loaded@1` and serves.
+  the queues they declare (Sessions, Queues) after recovering missing grant evidence,
+  tells `config.loaded@1` and serves.
 
 ## A change while running
 A write (Who changes them), a grant (Asks and "always") or the watch reloads. Configuration's one loop
@@ -348,9 +351,15 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   gets no grant. The reply marks `changed` and the kernel judges the act again under the new rules,
   asking again for a new asking rule. At every resolution, including another workspace's, a grant sets
   `allow` only if the final declaration matches both fields. Otherwise the ordinary cells still apply.
+  If the door asks again, the card includes the earlier declaration, even for equivalent globs
+  such as `act.*` and `act.**`. That explanation leaves the profile hash unchanged.
   After writing and reloading, configuration publishes `config.grant@1` with `re` naming the window card.
   `grant` names the scope and `inForce` records whether reload succeeded and the session has those declarations
   allowed. This fact stands even if withdrawal during reload makes the gate answer late.
+  [Publication](../../src/Daoris.Configuration/GrantSource.cs) uses one key per card and retries
+  rolled-back writes on the kernel's backoff within a configuration lease. At start, resend
+  each saved card's evidence under that key. An existing receipt keeps its original reading.
+  A missing receipt reports the grant's effect at restart for the original role and place.
   Purge earlier stores and remove old name-only grants before use. Older builds over a purged store are unsupported.
   A later reload leaves that receipt intact. The gate answer for always is `once` too. What always stores is the grant in the settings, the one place a permission
   lives. Rejected: the kernel's own `always`, a rule for that exact act which would allow it for the run whatever the

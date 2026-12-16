@@ -81,6 +81,8 @@ public sealed class Microkernel : IAsyncDisposable
 
     internal bool IsTransient(Exception failure) => failedWrites.TryGetValue(failure, out _) && store.IsTransient(failure);
 
+    internal RecordWrites Writes(Handle handle, TimeSpan lease) => new(handle, clock, lease, retry);
+
     /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads what is about the consumer and
     /// what the groups it joins read. It names a live consumer: an id never issued, or one ended (every one of the last run among them), is refused.
     /// A consumer has one handle at a time: another, while one is attached, is refused. Who holds which is the opener's wiring to decide.</summary>
@@ -497,6 +499,9 @@ public sealed class Handle : IAsyncDisposable
 
     /// <summary>Ask this kernel's record whether a write that threw can be retried.</summary>
     public bool IsTransient(Exception failure) => kernel.IsTransient(failure);
+
+    /// <summary>Retry rolled-back writes on the kernel's clock and backoff within the given lease.</summary>
+    public RecordWrites Writes(TimeSpan lease) => Attached().Writes(this, lease);
 
     /// <summary>The last sequence and held requests at open. A direct reading with no consumer spans all takers.
     /// Each resume still goes through the gate.</summary>

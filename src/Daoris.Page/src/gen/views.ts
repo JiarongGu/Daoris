@@ -134,6 +134,7 @@ export interface Permission {
   declarations?: Record<string, Declaration>;
   deliversRefusalReason: boolean;
   doors: string[];
+  earlier?: Record<string, Declaration>;
   gate?: number;
   held?: number;
   input?: string;

@@ -15,7 +15,8 @@ public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows
 // transcript. A status replaces all cards, including on reconnect after page load.
 public sealed record Permission(long Seq, long Version, string Kind, string Subject, IReadOnlyList<string> Doors,
     IReadOnlyList<Words> Choices, DateTimeOffset? Deadline, string? Session = null, long? Gate = null, long? Held = null,
-    string? Input = null, bool DeliversRefusalReason = false, IReadOnlyDictionary<string, Declaration>? Declarations = null)
+    string? Input = null, bool DeliversRefusalReason = false, IReadOnlyDictionary<string, Declaration>? Declarations = null,
+    IReadOnlyDictionary<string, Declaration>? Earlier = null)
 {
     public static Permission Live(WindowAsk take) => From(take.Message, take.Version);
 
@@ -25,7 +26,7 @@ public sealed record Permission(long Seq, long Version, string Kind, string Subj
         return new(row.Seq, version, card.Kind, card.Subject, card.Doors,
             version == 0 ? [] : [.. card.Offered().Select(o => Scope(o.Answer, o.Scope))],
             row.Message.Deadline, card.Session ?? card.Subject, row.Message.Re, card.Held, card.Input,
-            card.DeliversRefusalReason, card.Declarations);
+            card.DeliversRefusalReason, card.Declarations, card.Earlier);
     }
 
     internal static Words Scope(string key, string? scope) =>

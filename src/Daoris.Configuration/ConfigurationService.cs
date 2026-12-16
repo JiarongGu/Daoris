@@ -62,6 +62,7 @@ public sealed class ConfigurationService
 
     Func<Given, LaunchCheck?>? CheckLaunch { get; init; }
     readonly Handle handle;
+    readonly RecordWrites writes;
     readonly ILease lease;
     readonly FolderWatch watch;
     readonly Folder settings;
@@ -74,8 +75,13 @@ public sealed class ConfigurationService
 
     const string Edited = """{"is":"edit"}""";
 
-    ConfigurationService(Handle handle, ILease lease, FolderWatch watch, Folder settings, Sessions sessions, TimeSpan renewal, TimeProvider clock) =>
-        (this.handle, this.lease, this.watch, this.settings, this.sessions, this.renewal, this.clock) = (handle, lease, watch, settings, sessions, renewal, clock);
+    ConfigurationService(RecordWrites writes, ILease lease, FolderWatch watch, Folder settings, Sessions sessions)
+    {
+        (this.writes, this.lease, this.watch, this.settings, this.sessions) = (writes, lease, watch, settings, sessions);
+        handle = writes.Handle;
+        renewal = writes.Lease / 2;
+        clock = writes.Clock;
+    }
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
     /// start, and joined; the allow its sessions' helpers pass by registered; its lease on the settings folder, which a first run makes, and its watch there,
@@ -111,12 +117,14 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             var settings = new Folder(handle, held);
             await settings.ReadAsync(until).ConfigureAwait(false);
+            var writes = handle.Writes(lease);
+            await GrantSource.RecoverAsync(writes, settings.Files, until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             await settings.TellLoadedAsync().ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
-            return new ConfigurationService(handle, held, watch, settings, sessions, lease / 2, clock) { CheckLaunch = checkLaunch };
+            return new ConfigurationService(writes, held, watch, settings, sessions) { CheckLaunch = checkLaunch };
         }
         catch
         {
@@ -251,7 +259,7 @@ public sealed class ConfigurationService
             Body = JsonSerializer.Serialize(new WindowCard(kind, subject, [.. doors], true, true,
                 [.. asked.Offered.Select(s => s.Name)], (asked.Session?.Attrs["session"] as Value.Text)?.V,
                 m.Re!.Value, act["body"]!.GetValue<string>(), act["attrs"]?["deliversRefusalReason"]?.ToString() == "true",
-                asked.Declarations), JsonSerializerOptions.Web),
+                asked.Declarations, asked.Earlier), JsonSerializerOptions.Web),
         }).ConfigureAwait(false);
         return () => CarryAsync(ask, answer, asked);
     }
@@ -291,15 +299,18 @@ public sealed class ConfigurationService
         var effect = changed ? Attrs.None.With("changed", "true") : Attrs.None;
         if (grant is not null)
         {
-            var file = SettingsFile.Granted(settings.Files, grant, asked.Session!.Role, asked.Declarations);
+            var session = asked.Session!;
+            var (workspace, repository, room) = session.Place;
+            var source = new GrantSource(answer.Seq, ask.Message.Message.Subject, workspace, repository, room);
+            var file = SettingsFile.Granted(settings.Files, grant, session.Role, asked.Declarations, source);
             await settings.WriteAsync(grant.File(grants: true), file).ConfigureAwait(false);
-            var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
-            // Withdrawal during reload can make the gate acknowledgement late. The write still took place.
-            await handle.SendAdmittedAsync(new Message(Grant, ask.Message.Message.Subject)
+            var loaded = false;
+            try { loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false); }
+            finally
             {
-                Re = answer.Seq,
-                Attrs = Attrs.None.With("grant", grant.Name).With("inForce", loaded && sessions.InForce(asked) ? "true" : "false"),
-            }).ConfigureAwait(false);
+                // Withdrawal or a failed reload cannot undo a successful file write.
+                await source.PublishAsync(writes, grant, loaded && sessions.InForce(asked)).ConfigureAwait(false);
+            }
         }
         if (answering is not null) await Answering(ask, answering, text, effect).ConfigureAwait(false);
         else await handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
@@ -343,7 +354,7 @@ public sealed class ConfigurationService
     static async Task Quietly(Task work)
     {
         try { await work.ConfigureAwait(false); }
-        catch (Exception) { }
+        catch (Exception e) when (e is not RecordWrites.Expired) { }
     }
 
     /// <summary>A request refused: its kind and why, in one sentence.</summary>

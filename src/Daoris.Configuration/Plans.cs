@@ -29,6 +29,16 @@ sealed record Asking(Session? Session, ImmutableArray<string> Doors, IReadOnlyLi
     public Dictionary<string, Declaration> Declarations => Doors.ToDictionary(name => name, name =>
         new Declaration(Session!.Doors[name].Kind, Session.Doors[name].Is));
 
+    public Dictionary<string, Declaration>? Earlier
+    {
+        get
+        {
+            var earlier = Doors.Where(name => Session!.Doors[name].Earlier is not null)
+                .ToDictionary(name => name, name => Session!.Doors[name].Earlier!);
+            return earlier.Count == 0 ? null : earlier;
+        }
+    }
+
     public bool Matches(IReadOnlyDictionary<string, Door> current, Cell? cell = null) =>
         Doors.All(name => current.TryGetValue(name, out var door) && (cell is null || door.Cell == cell)
             && Session!.Doors[name] is var original && (original.Kind, original.Is) == (door.Kind, door.Is));

@@ -12,7 +12,7 @@ public sealed record WindowAsk(Stored Message, long Version, Task Closed);
 /// <summary>The choices shown and the answers accepted are the same pairs.</summary>
 public sealed record WindowCard(string Kind, string Subject, string[] Doors, bool Once, bool Refuse,
     string[]? Always, string? Session, long Held, string Input, bool DeliversRefusalReason,
-    Dictionary<string, Declaration>? Declarations)
+    Dictionary<string, Declaration>? Declarations, Dictionary<string, Declaration>? Earlier = null)
 {
     public static WindowCard Read(Message request) => JsonSerializer.Deserialize<WindowCard>(request.Body, JsonSerializerOptions.Web)!;
 

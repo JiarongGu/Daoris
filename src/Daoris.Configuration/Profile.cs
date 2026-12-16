@@ -22,7 +22,11 @@ public sealed record Place(string? Workspace = null, string? Repository = null, 
 public sealed record Origin(string File, string Path);
 
 /// <summary>A declared door and its cell.</summary>
-public sealed record Door(string Kind, DoorIs Is, Cell Cell);
+public sealed record Door(string Kind, DoorIs Is, Cell Cell)
+{
+    // Evidence for an ask only. It changes neither the gate hash nor the run's givens.
+    internal Declaration? Earlier { get; init; }
+}
 
 /// <summary>What a session of a role at a place is given and allowed. Each key a file set keeps its origin under its name here (`harness`,
 /// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`, `onLimit`, `compaction.&lt;field&gt;`, `queues.&lt;queue&gt;`), a key with none being Daoris's default, and each declaration
@@ -68,6 +72,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Declaration>(), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
         var (queued, served) = (new Dictionary<string, string>(), new HashSet<string>());
+        var earlier = new Dictionary<string, Declaration>();
         var compact = new CompactionSettings();
         var askSeconds = DefaultAskSeconds;
         var onLimit = DefaultOnLimit;
@@ -84,7 +89,12 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
             foreach (var (door, setting) in block.Doors)
             {
-                if (setting.Approved is { } approved && declared.GetValueOrDefault(door) != approved) continue;
+                if (setting.Approved is { } approved && declared.GetValueOrDefault(door) != approved)
+                {
+                    earlier[door] = approved;
+                    continue;
+                }
+                if (setting.Approved is not null) earlier.Remove(door);
                 cells[door] = setting.Cell;
                 Set($"doors.{door}");
             }
@@ -111,7 +121,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
                 else { served.Remove(queue); origins.Remove($"queues.{queue}"); }
             }
         }
-        var doors = declared.ToImmutableSortedDictionary(d => d.Key, d => new Door(d.Value.Kind, d.Value.Is, cells.GetValueOrDefault(d.Key, Cell.Allow)),
+        var doors = declared.ToImmutableSortedDictionary(d => d.Key,
+            d => new Door(d.Value.Kind, d.Value.Is, cells.GetValueOrDefault(d.Key, Cell.Allow)) { Earlier = earlier.GetValueOrDefault(d.Key) },
             StringComparer.Ordinal);
         var queues = served.Where(queued.ContainsKey).ToImmutableSortedDictionary(q => q, q => queued[q], StringComparer.Ordinal);
         static bool Holds(string key, string prefix, Func<string, bool> holds) => !key.StartsWith(prefix, StringComparison.Ordinal) || holds(key[prefix.Length..]);

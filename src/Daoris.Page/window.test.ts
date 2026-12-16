@@ -453,7 +453,8 @@ for (const lang of ["en", "zh-Hans"]) {
   test(lang + " a live ask replaces the draft and the receipt restores it beside the limit", async () => {
     const current = { ...session, acts: ["send", "stop"], limit: { session: "7", reason: "limit", next: "2026-12-01T04:12:05Z", until: at, attempt: 1, probe: false },
       attemptAt: { key: "views.attemptAt" } };
-    const card = { ...status.asks[0]!, session: "7", input: "publish note", prompt: { key: "views.handBack" } };
+    const card = { ...status.asks[0]!, session: "7", input: "publish note", prompt: { key: "views.handBack" },
+      earlier: { basket: { kind: "act.*", is: "own" as const } } };
     const store = new Store(async () => ({ status: { ...status, asks: [card] },
       snapshot: { place: id, seq: 1, rows: [current, row(page, "page")] } }), f => f(), context);
     await store.open({ place: id });
@@ -461,6 +462,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const asking = await render(store, lang);
     assert.match(asking, zh ? /结束会话.*publish note/s : /finish the session.*publish note/s);
     assert.match(asking, /pick #8.*basket/s);
+    assert.match(asking, zh ? /先前的授权不再匹配.*basket · act\.\* · own/s : /Earlier grant no longer matches.*basket · act\.\* · own/s);
     assert.doesNotMatch(asking, /my draft/);
     store.status({ ...status, revision: 2, asks: [] });
     const receipt = { card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18 };

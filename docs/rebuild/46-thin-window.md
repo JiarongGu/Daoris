@@ -157,7 +157,8 @@ Replay supplies evidence alone. Offer a refusal sentence only when the driver de
 
 Views names the concrete action and card number on both card and receipt, for example **Hand back #28**.
 Translate the three runtime doors. List matching rules separately with their declarations, even for a
-wildcard. Expand for the subject, session, gate, held input and deadline. Allowing a hand-back finishes
+wildcard. When a grant no longer matches, show the earlier declaration beside the new ask.
+Expand for the subject, session, gate, held input and deadline. Allowing a hand-back finishes
 the session. Refusal lets the agent continue.
 
 [Receipts](../../src/Daoris.Views/PermissionReceipts.cs) fold the [card and gate endings](40-bus.md#requests-answers-and-notices)

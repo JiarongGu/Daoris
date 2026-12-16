@@ -60,6 +60,74 @@ public sealed class AskTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_written_grant_recovers_its_card_once_after_a_failed_publication_or_a_restart(bool restart)
+    {
+        using var store = new Rig.Held();
+        var files = await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Asking)));
+        long card;
+        Message Evidence(Rig rig) => Assert.Single(rig.Record(), m => m.Message.Kind == Grant).Message;
+        await using (var rig = await Rig.Open(files, store: store))
+        {
+            await using var agent = await Session(rig);
+            await agent.SendAsync(Act);
+            var asked = await rig.Asked();
+            card = asked.Message.Seq;
+            var writing = store.Hold(c => c.Messages.Any(m => m.Message.Kind == Changed));
+            if (!restart) store.Refuse(c => c.Messages.Any(m => m.Message.Kind == Grant));
+            try
+            {
+                await rig.Answer(asked, "always", "machine");
+                await writing;
+                if (restart) await rig.Config.DisposeAsync();
+            }
+            finally { store.Go(); }
+            if (!restart)
+            {
+                // The kernel's failed batch and the publisher each arm a backoff.
+                // They can share a tick or the second can start after the first.
+                using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                var released = agent.ReadAsync(bound.Token);
+                for (var i = 0; i < 2; i++)
+                {
+                    var retry = rig.Clock.UntilWaiting(rig.Clock.Now + FakeClock.Retry, bound.Token);
+                    if (await Task.WhenAny(retry, released).WaitAsync(bound.Token) == released) break;
+                    rig.Clock.Now += FakeClock.Retry;
+                }
+                Assert.Equal(Kinds.Released, (await released)!.Message.Message.Kind);
+                Assert.Equal(card, Evidence(rig).Re);
+            }
+        }
+        await using (var recovered = await Rig.Open(files, store: store))
+        {
+            var grant = Evidence(recovered);
+            Assert.Equal(card, grant.Re);
+            Assert.Equal(Value.Of("machine"), grant.Attrs["grant"]);
+            Assert.Equal(Value.Of("true"), grant.Attrs["inForce"]);
+        }
+        await using var again = await Rig.Open(files, store: store);
+        Assert.Equal(card, Evidence(again).Re);
+    }
+
+    [Fact]
+    public async Task An_equivalent_glob_edit_explains_the_previous_grant_on_the_new_card()
+    {
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Asking.Replace(Act.Kind, "act.*")))));
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        await rig.Answer(await rig.Asked(), "always", "machine");
+        await agent.ReadAsync().WaitAsync(Patience.Token);
+        await rig.Edit(Machine, Asking.Replace(Act.Kind, "act.**"));
+        await rig.Told();
+        await rig.Told();
+        Assert.Equal(Verdict.Held, (await agent.SendAsync(Act)).Verdict);
+        var body = JsonNode.Parse((await rig.Asked()).Message.Message.Body)!;
+        Assert.Equal("act.**", body["declarations"]?["k"]?["kind"]?.ToString());
+        Assert.Equal("act.*", body["earlier"]?["k"]?["kind"]?.ToString());
+    }
+
+    [Theory]
     [InlineData("machine", "act.*", "mcp")]
     [InlineData("workspaces/other", "act.k@1", "tool")]
     public async Task A_machine_grant_applies_only_to_the_approved_declaration(string scope, string kind, string type)
@@ -260,7 +328,8 @@ public sealed class AskTests
             {
                 written.Add(name);
                 var setting = SettingsFile.Read(bytes, Scope.Of($"{Scope.Folder}/{name}.grants.json")!.Value.Scope, grants: true).Roles["builder"].Doors["k"];
-                Assert.Equal(new DoorSetting(Cell.Allow, new(Act.Kind, DoorIs.Mcp)), setting);
+                Assert.Equal((Cell.Allow, new Declaration(Act.Kind, DoorIs.Mcp), asked.Message.Seq),
+                    (setting.Cell, setting.Approved, setting.Source?.Card));
                 var changed = JsonNode.Parse((await rig.Told()).Body)!;
                 Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "is": "grant", "ask": {{ask}} }"""), changed["cause"]), changed.ToJsonString());
                 Assert.Equal(Encoding.UTF8.GetString(bytes), changed["changed"]![$"{Scope.Folder}/{name}.grants.json"]!.GetValue<string>());

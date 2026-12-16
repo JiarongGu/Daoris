@@ -199,6 +199,8 @@ public sealed class SettingsTests
         "settings/workspaces/w.json is refused: roles.builder.doors.d is true, where false, \"ask\" or \"allow\" is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "harness": "restricted" } } }""", true,
         "settings/workspaces/w.grants.json is refused: it holds roles.builder.harness, where doors is expected")]
+    [InlineData("""{ "version": 1, "roles": { "b": { "doors": { "k": { "kind": "act.*", "is": "mcp", "source": { "card": 1, "subject": "x", "workspace": "w.grants" } } } } } }""", true,
+        "settings/workspaces/w.grants.json is refused: roles.b.doors.k.source.workspace is \"w.grants\", where a scope name not ending .grants is expected")]
     [InlineData("{ \"version\": 1,\n  \"defaults\": }", false, "settings/workspaces/w.json is refused: it does not parse at line 2, where JSON is expected")]
     [InlineData("""{ "version": 1, "doors": { "d": { "address": "tools", "kind": "tool.*", "is": "tool" } } }""", false,
         "settings/workspaces/w.json is refused: it holds doors.d.address, where kind or is is expected")]

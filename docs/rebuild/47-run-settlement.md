@@ -103,7 +103,7 @@ step from that fold. A recorded result already bars Say. On final close the
 transcript marks outstanding inputs as undelivered. Stop keeps messages for Resume.
 The [store](../../src/Daoris.Kernel/Store.cs) classifies
 only exceptions from its own commit through the kernel handle. SQLite includes busy and locked.
-[RecordWrites](../../src/Daoris.Runtime/RecordWrites.cs) retries a rolled-back
+[RecordWrites](../../src/Daoris.Kernel/RecordWrites.cs) retries a rolled-back
 write after `Policy.Backoff` within the service lease. The life schedules live
 settlement retries in its inbox with the same deadline so it can still fold incoming facts.
 

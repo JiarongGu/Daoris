@@ -84,6 +84,7 @@
   "views.scheduled": "Scheduled",
   "views.unread": "No one could take the request",
   "views.declarationChanged": "Door changed · no grant made",
+  "views.earlierGrant": "Earlier grant no longer matches. You approved this declaration.",
   "views.declined": "Refused",
   "views.ended": "Request ended",
   "views.superseded": "Replaced by a new request",
