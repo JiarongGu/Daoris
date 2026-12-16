@@ -14,6 +14,7 @@ sealed record Rpc(WireFrame Frame)
     public JsonObject? Params => Frame.Body["params"] as JsonObject;
     public JsonObject? Result => Frame.Body["result"] as JsonObject;
     public JsonObject? Item => Params?["item"] as JsonObject;
+    public JsonObject? Total => (Params?["tokenUsage"] as JsonObject)?["total"] as JsonObject;
     public string? Turn => (Params?["turn"] as JsonObject)?["id"]?.ToString() ?? Params?["turnId"]?.ToString();
     public Rpc? Reply(Rpc[] frames) => frames.FirstOrDefault(r => r.Sent != Sent && r.Line > Line && r.Method == null
         && Frame.Body["id"] != null && JsonNode.DeepEquals(Frame.Body["id"], r.Frame.Body["id"]));
@@ -22,7 +23,8 @@ sealed record Rpc(WireFrame Frame)
 sealed class CodexFindings() : Findings("Codex")
 {
     string? thread;
-    readonly HashSet<string> history = [];
+    readonly Dictionary<string, Rpc?> history = [];
+    Rpc? boundary;
 
     static Rpc? Opening(Rpc[] frames) => frames.FirstOrDefault(f => f.Sent && f.Method is "thread/start" or "thread/resume");
 
@@ -70,7 +72,9 @@ sealed class CodexFindings() : Findings("Codex")
             var started = rows.FirstOrDefault(f => !f.Sent && f.Method == "turn/started" && (turn == null || f.Turn == turn));
             var item = rows.FirstOrDefault(f => !f.Sent && f.Method is "item/started" or "item/completed" && f.Turn == started?.Turn);
             var end = rows.FirstOrDefault(f => !f.Sent && f.Method == "turn/completed" && f.Turn == turn);
-            if (turn != null && evidence.Run == 1) history.Add(turn);
+            if (turn != null && evidence.Run == 1)
+                history[turn] = boundary = rows.LastOrDefault(f => !f.Sent && f.Method == "thread/tokenUsage/updated"
+                    && f.Turn == turn && f.Params?["threadId"]?.ToString() == thread && f.Line < end?.Line);
             var early = started?.Line < item?.Line && item.Line < accepted?.Line;
             var n = trial.Step.Number;
             Check(!early && turn != null && started != null && item != null && end != null,
@@ -95,13 +99,16 @@ sealed class CodexFindings() : Findings("Codex")
         var accepted = first?.Reply(rows);
         var end = rows.FirstOrDefault(f => !f.Sent && f.Method == "turn/completed");
         var replay = rows.Where(f => !f.Sent && f.Method == "thread/tokenUsage/updated" && f.Line > open.Line
-            && f.Turn is { } id && history.Contains(id) && f.Params?["threadId"]?.ToString() == thread).ToArray();
-        Check(replay.Length > 0, "historical usage replay observed on resume");
+            && f.Turn is { } id && (f.Line < reply.Line || history.ContainsKey(id)) && f.Params?["threadId"]?.ToString() == thread).ToArray();
+        Check(boundary?.Total != null && replay.LastOrDefault()?.Turn == boundary.Turn,
+            $"usage replay reaches the final cold boundary at run 1 line {boundary?.Line}");
         foreach (var frame in replay)
         {
             var when = frame.Line < reply.Line ? "before thread/resume reply" : frame.Line < first?.Line ? "before turn/start request"
                 : frame.Line < accepted?.Line ? "before turn/start reply" : frame.Line < end?.Line ? "during first turn" : "after first turn";
-            Check(frame.Line < end?.Line && turns?.OfType<JsonObject>().Any(t => t["id"]?.ToString() == frame.Turn) == true
+            var cold = history.GetValueOrDefault(frame.Turn!);
+            Check(cold?.Total != null && JsonNode.DeepEquals(frame.Total, cold.Total)
+                && frame.Line < end?.Line && turns?.OfType<JsonObject>().Any(t => t["id"]?.ToString() == frame.Turn) == true
                 && !evidence.Bad.Contains(frame.Line), $"replay {when} at line {frame.Line}, resume reply {reply.Line}, first start {first?.Line}/{accepted?.Line}");
         }
         Check(evidence.Trials.FirstOrDefault()?.Reports.OfType<Usage>().Any() == true, "first resumed usage has a baseline");

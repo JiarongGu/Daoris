@@ -41,6 +41,8 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("wrong contents", "patch")]
         [InlineData("other command", "escalation")]
         [InlineData("late replay", "replay")]
+        [InlineData("changed cached count", "replay")]
+        [InlineData("missing boundary", "replay")]
         [InlineData("disabled", "sandbox")]
         [InlineData("no replay", "replay")]
         [InlineData("no profile", ":read-only")]
@@ -135,7 +137,7 @@ namespace Daoris.Driver.Codex.Tests
                 if (n <= 5)
                 {
                     await WriteProbe(n, fault);
-                    if (n == 5) await Usage(id, 50, 20, 12);
+                    if (n == 5 && fault != "missing boundary") await Usage(id, 50, fault == "changed cached count" ? 19 : 20, 12);
                 }
                 else if (n == 6)
                 {
