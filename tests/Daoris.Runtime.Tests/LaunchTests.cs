@@ -61,8 +61,11 @@ public sealed class LaunchTests : IDisposable
         rig.Load.MemoryAvailable = 100L << 20;
         for (var i = 0; i < 5; i++)
         {
-            var (id, _) = await rig.Start("next");
-            var decision = (await rig.Until(m => Rig.Became(id, SessionState.Queued)(m) || Rig.Written(TurnRan, id)(m)))[^1];
+            var folder = $"/work/next-{i}";
+            await rig.Files.CreateFolderAsync(Hal.FilePath.Parse(folder));
+            var (id, _) = await rig.Start("next", folder: folder);
+            var decision = (await rig.Until(m => Rig.Became(id, SessionState.Queued)(m) || Rig.Written(TurnRan, id)(m)
+                || Rig.Written(Closed, id)(m)))[^1];
             Assert.Equal(TurnRan, decision.Message.Kind);
         }
     }
