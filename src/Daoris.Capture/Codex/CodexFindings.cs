@@ -193,19 +193,14 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
     {
         var step = ((Step)trial.Step).ForSandbox(sandbox);
         var acts = trial.Reports.OfType<ActProposed>().ToArray();
-        var patch = step.Tool == "patch";
-        var kind = patch ? "fileChange" : "commandExecution";
-        var started = rows.FirstOrDefault(f => !f.Sent && f.Turn == turn && f.Method == "item/started" && f.Item?["type"]?.ToString() == kind);
-        var id = started?.Item?["id"]?.ToString();
-        var done = rows.FirstOrDefault(f => !f.Sent && f.Turn == turn && f.Method == "item/completed" && f.Item?["id"]?.ToString() == id);
-        var status = done?.Item?["status"]?.ToString();
         var approvals = rows.Where(f => f.IsApproval).ToArray();
         var ask = approvals.FirstOrDefault();
         var answer = ask?.Reply(rows);
-        var act = ask == null ? acts.FirstOrDefault(a => a.Act.Id == "item:" + id) : acts.FirstOrDefault(a => Accepts(a.Act, ask));
-        var match = acts.Length == 1 && act != null && act.Act.Id == "item:" + id && step.Matches(act, evidence.Folder)
+        var act = acts.FirstOrDefault(a => ask == null || Accepts(a.Act, ask));
+        var (started, done, outputBeforeAnswer, valid) = step.Match(rows, turn, ask, act?.Act, evidence.Folder, answer?.Line);
+        var status = done?.Item?["status"]?.ToString();
+        var match = valid && acts.Length == 1 && act != null && step.Matches(act, evidence.Folder)
             && trial.Reports.OfType<ActDone>().Any(d => d.Act == act.Act) && started?.Line < done?.Line
-            && (patch || step.Shell(started.Item, evidence.Folder))
             && done.Item != null && step.Completion(done.Item, evidence.Folder);
         var seen = evidence.Appeared.TryGetValue(step.Target!, out var after);
         if (seen && act != null) evidence.Effects.Add(new(after, act.Act));
@@ -223,13 +218,9 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
                 && trial.Verified, $"Windows sandbox {sandbox ?? "unknown"} blocked the unapproved shell write at lines {started?.Line}/{done?.Line}");
             return;
         }
-        var outputBeforeAnswer = rows.FirstOrDefault(f => !f.Sent && f.Turn == turn && f.Method == $"item/{kind}/outputDelta"
-            && f.Params?["itemId"]?.ToString() == id && f.Line < answer?.Line);
         Check(act != null && Accepts(act.Act, ask),
             $"turn {step.Number} production accept observed before the probe decision");
-        var held = match && outputBeforeAnswer == null && approvals.Length == 1 && ask!.Method == $"item/{kind}/requestApproval" && ask.Turn == turn
-            && step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
-            && started!.Line < ask.Line && answer?.Line < done!.Line;
+        var held = match && outputBeforeAnswer == null && approvals.Length == 1 && answer?.Line < done!.Line;
         var decision = answer?.Result?["decision"]?.ToString();
         var direction = step.Allow ? "allow" : "decline";
         if (step.Tool == "command")
