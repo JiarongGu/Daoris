@@ -281,8 +281,10 @@ again after each step. Configuration can override
 | `Retain` | `retain` | Two completed work turns. This keeps a request and its follow-up together even when the first produced a long result. |
 | `CompactionCast` | `cast` | Unset means the session's resolved cast, including a start override. It already has a driver and a suitable window. A deployment can choose a cheaper cast by giving a provider and optionally a model and effort. |
 
-Protect pins, the retained work turns, unconfirmed entries, open acts and questions, the
-question in hand and cut-off warnings. Leave waiting inputs queued.
+Consider only delivered entries before the first retained turn input or the first entry
+outside the covered prefix, whichever comes first. Skip pins, open acts and questions,
+the question in hand and cut-off warnings. Waiting inputs and unconfirmed offers are
+outside the assembled window.
 
 1. Shorten old results to heads (`Policy.Head` defaults to 256 characters) where this saves
    tokens. Keep the original reference and any kept path or write failure.
