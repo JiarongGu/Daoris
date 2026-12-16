@@ -58,6 +58,7 @@ public sealed class LaunchTests : IDisposable
         await measured.Task.WaitAsync(Patience.Token);
         rig.Clock.Now += Rig.Ending;
         await rig.Call(Stop, first);
+        await rig.Service.AttemptAsync(first).WaitAsync(Patience.Token); // Finish releasing after the stop commit.
         rig.Load.MemoryAvailable = 100L << 20;
         for (var i = 0; i < 5; i++)
         {
