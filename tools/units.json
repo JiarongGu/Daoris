@@ -35,9 +35,9 @@
         "tests/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 3054,
+        "production": 3122,
         "tests": 3287,
-        "ratio": 1.08
+        "ratio": 1.06
       }
     },
     {
@@ -102,7 +102,7 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 705,
+        "production": 706,
         "tests": 1202,
         "ratio": 1.71
       }
@@ -136,9 +136,9 @@
         "tests/Daoris.Configuration.Tests/"
       ],
       "ceiling": {
-        "production": 1669,
-        "tests": 1845,
-        "ratio": 1.11
+        "production": 1776,
+        "tests": 1893,
+        "ratio": 1.07
       }
     },
     {
@@ -157,9 +157,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 4489,
-        "tests": 6514,
-        "ratio": 1.46
+        "production": 4455,
+        "tests": 6512,
+        "ratio": 1.47
       }
     },
     {
@@ -193,8 +193,8 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1014,
-        "tests": 1841,
+        "production": 1019,
+        "tests": 1845,
         "ratio": 1.82
       }
     },
@@ -359,9 +359,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 625,
-        "tests": 745,
-        "ratio": 1.2
+        "production": 618,
+        "tests": 757,
+        "ratio": 1.23
       }
     },
     {
@@ -384,8 +384,8 @@
       ],
       "ceiling": {
         "production": 287,
-        "tests": 410,
-        "ratio": 1.43
+        "tests": 451,
+        "ratio": 1.58
       }
     },
     {
@@ -403,9 +403,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 882,
-        "tests": 735,
-        "ratio": 0.84
+        "production": 883,
+        "tests": 769,
+        "ratio": 0.88
       }
     },
     {
@@ -433,8 +433,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 2864,
-        "tests": 950,
+        "production": 2878,
+        "tests": 958,
         "ratio": 0.34
       }
     },
