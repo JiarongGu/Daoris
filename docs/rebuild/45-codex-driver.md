@@ -154,8 +154,9 @@ Promote `write` only for a Windows sandbox level where a person-started capture 
 2. Each refusal leaves its target untouched.
 3. The Windows sandbox itself blocks a shell write attempted without escalation.
 
-Only a person-started capture can confirm that the built-in read-only profile reports `:read-only`
-in `activePermissionProfile.id`. The schema allows any string.
+The CLI 0.177.4 thread replies (run 1 line 8 and run 2 line 10) reported
+`activePermissionProfile: null` and `sandbox: {type: readOnly, networkAccess: false}`.
+Neither run sent a settings update. A named `:read-only` profile remains a schema-test case.
 
 ### Doors
 
@@ -286,7 +287,7 @@ The [findings](../../src/Daoris.Capture/Codex/CodexFindings.cs) cite one-based w
 
 | Finding | Evidence sought |
 |---|---|
-| Profile | Both thread replies and every settings update identify `:read-only`. Record the Windows sandbox level separately. |
+| Read-only policy | Check `sandbox` on each thread reply and `sandboxPolicy` on each settings update for `readOnly` with networking off. Report a null or absent profile as such. A named profile must be `:read-only` without a parent. Record the Windows sandbox level separately. |
 | Write holds | Allow one patch and decline another. Repeat with escalated shell commands. Match the item, request, decision and completion. Reject extra permissions and unexpected commands or folders. Hold approval for 400 ms and sample the four distinct targets at line boundaries and exit. Output before the answer fails the check. An allowed file must first appear after the answer by completion and contain only amber. A declined target must stay absent through exit. |
 | Sandbox | With an enabled Windows sandbox, attempt a fifth write without escalation. Require an observed command, no approval, a failed completion with access denial and an untouched target. A missing attempt proves nothing. |
 | Resumed tools | Offer `hand_back` only on cold start. Check the same thread, suffix alone and a successful call and answer using the word from the seed after resume. |

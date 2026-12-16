@@ -60,10 +60,9 @@ sealed class CodexFindings() : Findings("Codex")
         var result = reply.Result!;
         var ready = evidence.Reports.OfType<Ready>().FirstOrDefault();
         var sandbox = ready?.WindowsSandbox;
-        var settings = frames.Where(f => !f.Sent && f.Method == "thread/settings/updated");
-        static bool ReadOnly(JsonObject? data) => (data?["activePermissionProfile"] as JsonObject)?["id"]?.ToString() == ":read-only";
-        Check(ReadOnly(result) && settings.All(f => ReadOnly(f.Params?["threadSettings"] as JsonObject)),
-            $"run {evidence.Run} :read-only profile on thread reply line {reply.Line} and settings updates");
+        CheckPolicy(result, "sandbox", $"run {evidence.Run} thread reply line {reply.Line}");
+        foreach (var update in frames.Where(f => !f.Sent && f.Method == "thread/settings/updated"))
+            CheckPolicy(update.Params?["threadSettings"] as JsonObject, "sandboxPolicy", $"run {evidence.Run} settings line {update.Line}");
         var active = result["thread"]!["id"]?.ToString();
         if (evidence.Run == 1)
         {
@@ -111,6 +110,20 @@ sealed class CodexFindings() : Findings("Codex")
                 default: Write(rows, trial, evidence, sandbox, turn); break;
             }
         }
+    }
+
+    void CheckPolicy(JsonObject? data, string field, string where)
+    {
+        var profile = data?["activePermissionProfile"] switch
+        {
+            null => data?.ContainsKey("activePermissionProfile") == true ? "null" : "absent",
+            JsonObject p when p["id"]?.ToString() == ":read-only" && p["extends"] == null => ":read-only",
+            _ => "unexpected"
+        };
+        var sandbox = data?[field] as JsonObject;
+        var readOnly = sandbox?["type"]?.ToString() == "readOnly"
+            && (sandbox["networkAccess"] == null || JsonNode.DeepEquals(sandbox["networkAccess"], false));
+        Check(readOnly && profile != "unexpected", $"{where}, readOnly {field} with network off, activePermissionProfile: {profile}");
     }
 
     void Replay(Rpc[] rows, Rpc open, Rpc reply, Evidence evidence)
