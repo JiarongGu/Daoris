@@ -668,6 +668,23 @@ for (const lang of ["en", "zh-Hans"]) {
       zh ? "进行中" : "Active", zh ? "工作中" : "Working"]) assert.ok(home.includes(word), word);
   });
 
+  test(lang + " Home follows board order, translates claims and credits notes without translating the work", async () => {
+    const by = (name: string) => ({ key: "views.entry.session", args: { name } });
+    const task = { repository: "garden-tools", role: "grower", brief: "Keep {dates} 原样", notes: [
+      { author: by("42"), text: "latest" }, { author: by("39"), text: "first frost" },
+    ] };
+    const rows = [row("sessions", "list"), row("place/home", "page"),
+      row("board", "board", { children: ["task/2", "task/1"] }),
+      row("task/1", "task", { text: "Water", state: { key: "views.task.ready" }, task: { ...task, notes: [] } }),
+      row("task/2", "task", { text: "Prune", state: { key: "views.task.working" }, detail: by("51"), task })];
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
+    await store.open({ place: "home" });
+    const home = await render(store, lang);
+    assert.match(home, zh ? /进行中.*Prune.*会话 51.*会话 42.*latest.*会话 39.*first frost.*待领取.*Water/s
+      : /In progress.*Prune.*Session 51.*Session 42.*latest.*Session 39.*first frost.*Ready.*Water/s);
+    for (const word of [task.repository, task.role, task.brief]) assert.ok(home.includes(word), word);
+  });
+
   test(lang + " transcript paints a burst once, replaces it in place and reopens a longer tail across a gap", async () => {
     const calls: OpenRequest[] = [], paints: (() => void)[] = [];
     const stream = row("s", "stream", { text: "D" });

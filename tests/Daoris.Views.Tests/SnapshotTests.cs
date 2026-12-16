@@ -13,6 +13,27 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void A_note_brings_its_task_to_the_front_and_keeps_the_author_in_the_change_and_snapshot()
+    {
+        var (views, fold) = Watch();
+        foreach (var id in new[] { "a", "b" })
+            fold(new("task.opened@1", id) { Body = """
+                {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
+                """ });
+        Assert.Equal(["task/b", "task/a"], views.Open(new("home")).Rows.Single(r => r.Id == "board").Children);
+        fold(new("task.claimed@1", "a") { Body = """{"holder":"12","copy":"lease"}""" });
+        fold(new("task.noted@1", "a") { Body = """{"author":"session:14","text":"check {this}"}""" });
+        var paint = views.Paint()!.Upsert;
+        Assert.Equal(["task/a", "task/b"], paint.Single(r => r.Id == "board").Children);
+        var row = Assert.Single(paint, r => r.Kind == "task");
+        Assert.Equal("views.task.working", row.State?.Key);
+        Assert.Equal("12", row.Detail!.Args!["name"]);
+        var note = Assert.Single(row.Task!.Notes);
+        Assert.Equal(("14", "check {this}"), (note.Author.Args!["name"], note.Text));
+        Assert.Equal(row.Version, views.Open(new("home")).Rows.Single(r => r.Id == row.Id).Version);
+    }
+
+    [Fact]
     public void Home_names_the_latest_session_only_after_replay_and_supplies_its_own_empty_words()
     {
         var views = new ViewService((_, _, _) => throw new InvalidOperationException());
