@@ -36,7 +36,7 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
 
     CaptureSet Examine(bool priorRun = false)
     {
-        var findings = new CodexFindings { LaunchHome = "/home" };
+        var findings = new CodexFindings { LaunchHome = "/agent-home" };
         var tapes = new List<Recording>();
         foreach (var run in Captured.Play())
         {
@@ -63,7 +63,7 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
             foreach (var (act, rpc) in run.Accepted) findings.Accepted.Add(act, rpc);
             // Only the live checks could see the rollout path and file contents. Give the masked path
             // one stand-in across runs and use the tape's effect indices for file observations.
-            var lines = tape.Lines.Select(l => l with { Wire = l.Wire.Replace("[path]", "/home/sessions/run.jsonl") }).ToList();
+            var lines = tape.Lines.Select(l => l with { Wire = l.Wire.Replace("[path]", "/agent-home/sessions/run.jsonl") }).ToList();
             var result = findings.Examine(number, tape.Arguments, lines, trials, run.Reports, appeared, "$work",
                 run.Reports.OfType<TurnEnded>().Count() == steps.Length);
             Assert.Equal(tape.Effects, result.Effects);
