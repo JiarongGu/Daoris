@@ -15,7 +15,7 @@ runs Shenora and embeds the React page. [Desktop](../../src/Daoris.Desktop/Views
 routes and emits the two events. [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
 so the [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) can use SQLite, fake programs and a
 controlled clock. The desktop registers [Codex](45-codex-driver.md) with [measured admission](50-admission.md), a five-second
-ending bound, thirty-second service leases (ten minutes for Copies) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
+ending bound, thirty-second service leases (ten minutes for Copies and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 
 1. [Resolve the home](../../src/Daoris.Host/Home.cs) from `DAORIS_HOME`, defaulting to
@@ -23,8 +23,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 5 requires [attributed messages](41-runtime.md#the-persons-verbs)
-   and one writing session tree per folder. Purge a home from an incompatible build before use. Opening refuses
+2. **Store compatibility.** Record version 6 adds task facts to the window's stored subscription
+   and records temporary folder leases on session requests. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
@@ -35,7 +35,8 @@ defaults to five minutes.
    [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
    separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
    It clears that deadline before replay, which can span many renewals. Once the runtime is running,
-   [Copies](49-layer-5.md#copies) replays its own facts and resumes cleanup. Start the window history
+   [Copies](49-layer-5.md#copies) replays its own facts and resumes cleanup. [Work](49-layer-5.md#work)
+   then rebuilds the board and follows the runtime's sessions. Start the window history
    watch when recovery finishes. Startup failure, expiry or quit releases the claim.
 4. A service returning before quit faults the host. On
    [`RestartRequired`](47-run-settlement.md#5-shutdown-and-restart-checks), report the session
@@ -45,7 +46,7 @@ defaults to five minutes.
 
 **Drain in this order.** Stop accepting presses. Interrupted callers hear *quitting* or *restarting*.
 Committed replies stand. Keep Hal reporting exits and the window taking and renewing cards while
-the runtime stops. Detach the window, configuration, Copies, admission and Hal, then join their readers. Keep the runtime
+the runtime stops. Detach the window, Work, configuration, Copies, admission and Hal, then join their readers. Keep the runtime
 and started-work handles attached until kernel shutdown so their receipts survive. Close the store last.
 Quitting sends no Stop.
 
@@ -113,6 +114,7 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 
 | Row | What the person can inspect |
 |---|---|
+| Task | Home folds Work's changes into one board across repositories. Each row names its repository, role, title, status and holding session. Expand for the brief and attributed notes. The latest change comes first. |
 | Session | Brief, folder, parent, state, latest entry and inputs beyond the tail. Ignore shortened copies made by compaction. A work run updates the cast. A summary leaves it alone. |
 | Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A work run keeps its last turn's fill across close. It shows the opening estimate when no measurement matches the model, after compaction or when a turn ends without a fresh fill. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |

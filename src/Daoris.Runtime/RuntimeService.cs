@@ -492,7 +492,8 @@ public sealed partial class RuntimeService
         catch (ObjectDisposedException) { }
     }
 
-    static string From(Consumer sender)
+    /// <summary>The attributed input stamp, shared by messages and authored records on other doors.</summary>
+    public static string From(Consumer sender)
     {
         if (sender.Parent is null && sender.Attrs[Services.Attr] is Value.Text service)
             return service.V == Services.Window ? Person : ServicePrefix + service.V;

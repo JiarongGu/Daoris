@@ -175,6 +175,18 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const rows = [row("sessions", "list", { children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: (selected ? transcript : sessions.slice(0, 1)).map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];
+    if (!selected && state === "board") {
+      const task = { repository: "garden", role: "reviewer", notes: [] };
+      const holder = { key: "views.entry.session", args: { name: "7" } };
+      rows.push(row("board", "board", { children: ["task/2", "task/3", "task/1"] }),
+        row("task/2", "task", { text: "Planting calendar", state: { key: "views.task.working" }, detail: holder,
+          task: { ...task, brief: "Check the planting dates against the weather log.",
+            notes: [{ author: holder, text: "The autumn dates have moved." }] } }),
+        row("task/3", "task", { text: "整理花园笔记", state: { key: "views.task.ready" },
+          task: { ...task, brief: "请保留温室记录。" } }),
+        row("task/1", "task", { text: "Irrigation log", state: { key: "views.task.done" },
+          task: { ...task, brief: "Record the latest readings." } }));
+    }
     for (const receipt of selected ? receipts.filter(r => r.card.session === session) : receipts.slice(0, 1))
       rows.push(row("receipt/" + receipt.card.seq, "receipt", { receipt, evidence: { seq: receipt.card.seq } }));
     return { status, snapshot: { place, seq: 1, rows } };

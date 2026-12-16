@@ -14,24 +14,68 @@ alone. Its requests stay callable under the caller's permissions.
 
 ## Work
 
-Work keeps the goals, tasks, notes, dependencies, claims and order on the board. It alone starts
-[sessions](41-runtime.md). Starting one in the task's copy claims that task for the life of the
-session. A helper shares the writer's claim. [The runtime](41-runtime.md#following-one-session)
+[Work](../../src/Daoris.Work/WorkService.cs) owns each repository's tasks and starts their
+[sessions](41-runtime.md). Home also keeps its direct start for a session in a folder
+the person chose. The [board](../../src/Daoris.Work/Board.cs) folds the same task facts on
+the service and in [Home](46-thin-window.md#one-stream-of-rows). The latest change comes
+first, including when several changes have the same clock reading. Expand a task for its
+brief and notes, newest first.
+
+Use the declarations in [Doors.json](../../src/Daoris.Work/Doors.json) in the
+[settings](39-configuration.md#the-settings) of a role that should see these tools.
+Choose the doors and permission cells there. Each description and input schema goes to
+the agent. Work checks the same schema on the bus. Broadcast the request with a deadline,
+a fresh key per operation and the JSON object as the body. Retry with the same key.
+`act.done@1` carries the resulting task or list as JSON in the reply text.
+`runtime.refused@1` gives the reason.
+
+| Door | Arguments | Result |
+|---|---|---|
+| `act.open@1` | Logical `repository`, main checkout `folder` in Hal form, local source `branch`, `title`, `brief`, `role` and optional `workspace` | A ready task. Its id is the opening request's sequence as text. Equal titles are independent. |
+| `act.board@1` | `repository` | That repository's tasks with status, holder and attributed notes |
+| `act.claim@1` | `task` id | Starts the task's role in a fresh copy. The new session holds the task. |
+| `act.status@1` | `task` and optional `status` | Read the task, or report `working` or `done` on a live claim. A session can report only on its own claim. |
+| `act.note@1` | `task` and `text` | Append the words verbatim. The runtime's sender stamp identifies the author. |
+
+On `status` and `note`, writers and helpers can omit `task` for their own claim.
+`status({})` therefore finds the task even when another one has the same brief.
+The sender comes from the kernel's take. A caller cannot supply an author.
+
+One taking group orders staffing against other edits. Take a copy with an attempt name
+formed from the task id and claim request sequence. Copies retains the previous
+branch until landing, so a second attempt needs its own branch. Start the session
+with the copy path and occupant id as its folder and lease. The accepted start is the
+claim. A refused start returns the unused copy. No separate lock outlives the session.
+A helper shares the writer's claim. [The runtime](41-runtime.md#following-one-session)
 bars a second writer even when a session has given up its place on the machine.
+
+Mark the task `done` before handing back. Status alone never releases a claim.
+Once the writer and its last helper have ended, return the occupant through Copies.
+The first accepted return suffices even with cleanup pending. Failure, Stop or a close
+without a finish sends the task back to ready. A successful finish leaves it done.
+An unanswered return remains owed. Work retries it on a timer or on replay.
+
+Commit a change with its answer. If the caller withdraws after the session started,
+keep the claim. Reopening Work in the same kernel rejoins an interrupted take or
+start by key before accepting another claim. On kernel restart the runtime ends
+unfinished leased sessions before Copies recovers their worktrees. Both services
+refuse queued requests for expired leases.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
 Work sends only the task's brief at start. The first successful preparation pins the
 instructions and brief separately, ahead of any early messages. Moves and resumes
 keep the recorded instructions, and helpers inherit them with a brief of their own.
 
-Declare each Work door's `description` and `input` using the
-[schema subset in configuration](39-configuration.md#the-settings).
-The agent sees both. For a typed door such as `split`, the service receives the checked
-argument object as JSON in the act body. A call with no arguments passes `{}` if the
-schema allows it. The task brief can be one field among several.
+From the frozen Work ledger keep the separate title and verbatim brief so a label never
+changes the agent's input. Keep folding ordered facts so replay and live views agree.
+The bus supplies the record, order, sender and request keys. Its taking group replaces
+the file lock. Configuration and the runtime already own permission questions, casting
+and session life. Views and Page own the rows and catalogues. The old file logs, ports,
+holder runner, panel and review policy have no remaining job here.
 
-Agents can `claim`, `note`, `split`, `wait`, read `status` and see the `board`. Each child brief
-includes the person's words verbatim. [`ask` and `hand_back`](41-runtime.md#inputs-between-turns)
+Slice 7 adds dependencies, `split`, `wait` and steering. Each child brief will include
+the person's words verbatim. Delivery's program and role requirements wait for slices
+8 and 9. [`ask` and `hand_back`](41-runtime.md#inputs-between-turns)
 keep their meanings. Agents have no `say` door. The service with a reason to steer a running
 agent sends the message in its own name. The transcript, agent and
 [window](46-thin-window.md) see who spoke.
@@ -205,7 +249,7 @@ repositories and the code that briefs need.
 3. The charter from the wiring and the spread across accounts.
 4. Measured admission.
 5. Copies (built). Task and proof worktrees, return with saves and an at-risk report, measured disk budget.
-6. Work's board.
+6. Work's board (built). Repository tasks, session claims, status, attributed notes, copy return and the Home board.
 7. Split and wait with steering.
 8. Delivery's `run` requirements.
 9. Role requirements.

@@ -4,6 +4,7 @@ using Daoris.Copies;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Work;
 
 namespace Daoris.Host;
 
@@ -14,6 +15,6 @@ public static class Wiring
 
     public static Services Compose(params Service[] additional) => new([
         HalService.Member, ConfigurationService.Member, RuntimeService.Member, WindowAsks.Member, AdmissionService.Member,
-        CopiesService.Member, .. additional,
+        CopiesService.Member, WorkService.Member, .. additional,
     ]);
 }

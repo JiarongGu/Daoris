@@ -145,6 +145,9 @@ public sealed partial class CopiesService
 
     async Task CreateAsync(Read read, CancellationToken ct)
     {
+        // A queued keyed request can survive its maker. The new kernel has already
+        // swept that consumer's leases and will send no further ending for it.
+        if (read.Sender?.Ended is not null) throw new CopyRefusedException("The copy's holder has ended.");
         var message = read.Message.Message;
         var ask = JsonSerializer.Deserialize<Request>(message.Body, Wire);
         if (ask is not { Repository.Length: > 0, Task.Length: > 0, Branch.Length: > 0 } ||

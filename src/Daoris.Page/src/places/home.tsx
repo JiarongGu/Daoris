@@ -8,10 +8,12 @@ import { Icon } from "../atoms/icon.tsx";
 import { cast, Facts } from "../molecules/facts.tsx";
 import { Ask, Receipt } from "../molecules/permissions.tsx";
 import { Unconfirmed } from "../molecules/press.tsx";
+import { Board } from "../organisms/board.tsx";
 import { NewSession } from "../organisms/composer.tsx";
 
 export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row; store: Store; visit: (id: string) => void }) {
-  const { status } = store.read();
+  const { status, rows } = store.read();
+  const board = rows.get("board");
   const asks = status?.asks ?? [], receipt = store.receipts()[0];
   return (
     <Box scroll>
@@ -24,6 +26,7 @@ export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row;
           {receipt && <Receipt receipt={receipt} />}
         </Box>}
         {page && <NewSession store={store} page={page} />}
+        {board && <Board tasks={board.children.flatMap(id => rows.get(id) ?? [])} />}
         {page && <Box as="section" edge="section" layout="stack">
           <Heading>{ui("latest")}</Heading>
           {latest && <>

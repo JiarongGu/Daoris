@@ -10,7 +10,7 @@ public sealed class LeasedTests
     public async Task A_folder_lease_ends_at_stop_or_kernel_restart_even_for_an_idle_writer(bool stop)
     {
         var driver = new Scripted(Rig.Provider, handsBack: false);
-        await using var rig = await Rig.Open(null as Policy, driver);
+        await using var rig = await Rig.Open(policy: null, drivers: driver);
         var start = rig.Starting("leased", folder: "/work/lease");
         var started = await rig.Window.CallAsync(start with { Attrs = start.Attrs.With("lease", "copy") }).WaitAsync(Patience.Token);
         var id = started.Reply!.Message.Subject;

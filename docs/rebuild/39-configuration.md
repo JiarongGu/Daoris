@@ -231,7 +231,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   replacement requires the composition, including a grant preview. A refusal names the first
   matching kernel kind in declaration order, then the first service kind in ordinal order.
   It also rejects
-  exact runtime wake, reset and park kinds because a role question can publish an exact kind.
+  exact runtime wake, reset and park kinds and Work's return retry because a role question can publish an exact kind.
   A glob such as `work.*` can cover those spellings safely. Direct notices bypass groups.
   Two role queues can still overlap. [Each group can take the request](40-bus.md#requests-answers-and-notices),
   but only the first ending wins.
@@ -313,7 +313,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   The kernel's retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The desktop wires
   `hal`, `config`, `runtime`, [`window`](46-thin-window.md#opening-and-quitting),
-  [`admission`](50-admission.md) and [`copies`](49-layer-5.md#copies) in that order.
+  [`admission`](50-admission.md), [`copies`](49-layer-5.md#copies) and [`work`](49-layer-5.md#work) in that order.
   Each member declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration

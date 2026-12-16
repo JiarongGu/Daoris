@@ -1,5 +1,7 @@
 # Wave 3: unit 6 (Work and authority)
 
+Historical design. [Layer 5, slice 6](49-layer-5.md#work) replaced this program with Work's board.
+
 Purpose: keep what root asked and what it became, decide by one policy whether an act needs a yes and whose, ask
 every question with five outcomes and a named next party, and ask root only what the policy makes theirs. Ceiling:
 2,645 / 1,868 lines (`tools/units.json`), raised by the measured 3 / 58 of the second M2 run's flow (a vacancy a casting change

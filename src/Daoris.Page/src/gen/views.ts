@@ -120,6 +120,7 @@ export interface Row {
   section?: SessionSection;
   since: string;
   state?: Words;
+  task?: BoardTask;
   text?: string;
   title?: Words;
   until?: string;
@@ -258,6 +259,13 @@ export interface PermissionReceipt {
 }
 
 export type SessionSection = "needsYou" | "active" | "earlier";
+
+export interface BoardTask {
+  brief: string;
+  notes: BoardNote[];
+  repository: string;
+  role: string;
+}
 
 export interface Declaration {
   is: DoorIs;
@@ -412,6 +420,7 @@ export interface Requested {
   asked?: Cast;
   brief: string;
   folder: string;
+  lease?: string;
   onLimit?: LimitStep[];
   parent?: Parent;
   place: Place;
@@ -442,6 +451,11 @@ export interface TurnStarted {
 export interface Usage {
   input: number;
   output: number;
+}
+
+export interface BoardNote {
+  author: Words;
+  text: string;
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";

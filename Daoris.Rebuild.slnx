@@ -20,6 +20,8 @@
     <Project Path="src/Daoris.Runtime.Protocol/Daoris.Runtime.Protocol.csproj" />
     <Project Path="src/Daoris.Runtime/Daoris.Runtime.csproj" />
     <Project Path="tests/Daoris.Runtime.Tests/Daoris.Runtime.Tests.csproj" />
+    <Project Path="src/Daoris.Work/Daoris.Work.csproj" />
+    <Project Path="tests/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
     <Project Path="src/Daoris.Views/Daoris.Views.csproj" />
     <Project Path="tests/Daoris.Views.Tests/Daoris.Views.Tests.csproj" />
     <Project Path="src/Daoris.Views.Generator/Daoris.Views.Generator.csproj" />

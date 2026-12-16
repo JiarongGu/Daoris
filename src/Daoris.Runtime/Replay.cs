@@ -35,7 +35,7 @@ public sealed partial class RuntimeService
         foreach (var id in ids)
         {
             var sessions = Table();
-            await Commit(Machine.Recover(sessions[id], sessions)).ConfigureAwait(false);
+            await Commit(Machine.Recover(sessions[id], sessions, boot)).ConfigureAwait(false);
             if (previous is not null && Table()[id].Inactive) EndChildren(Table()[id]);
         }
         foreach (var id in ids.Reverse())

@@ -161,6 +161,7 @@ public static partial class Machine
     {
         (Done, _) => "it is done",
         (Failed, _) => "it failed",
+        (Stopping or Stopped, Verb.Resume) when s.Leased => "stopping ends the folder lease",
         (Stopping, Verb.Resume) when s.Why is not null => s.Why,
         (Stopping or Stopped, Verb.Resume) when s.Parent is null && s.HasChildren => null,
         (Stopping or Stopped, Verb.Resume) => DoorOpen(s) ? "a door of its last attempt is still open" : null,

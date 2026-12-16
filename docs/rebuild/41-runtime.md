@@ -63,6 +63,10 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    Helpers share the root's claim. Stop or session end releases it once the last descendant
    settles. `Machine.Refusal` names the root in a competing writer's refusal (`holder`).
    A stopped root trying to resume while its own helpers settle gets `settling` with its own id.
+   A start can carry an opaque `lease` for a temporary folder. Stop ends that lease, so Resume
+   is refused. On a new kernel, refuse queued starts with expired leases and fail unfinished
+   leased sessions before [Copies](49-layer-5.md#copies) recovers their folders. Restarting a
+   run or the runtime alone keeps the lease.
 2. **Prepare.** `Preparation.cs` records the start and obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `Configured` sends the live session counts
    by provider and account on prepare and explain. [Account choice](44-limits.md#which-account-runs)

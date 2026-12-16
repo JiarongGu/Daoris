@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "doors": {
+    "open": {
+      "kind": "act.open@1", "is": "tool",
+      "description": "Open a ready task. Name the repository, its main checkout folder and local source branch, and the role to run.",
+      "input": {
+        "type": "object", "additionalProperties": false,
+        "required": ["repository", "folder", "branch", "title", "brief", "role"],
+        "properties": {
+          "workspace": { "type": "string", "minLength": 1 },
+          "repository": { "type": "string", "minLength": 1 },
+          "folder": { "type": "string", "minLength": 1 },
+          "branch": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "brief": { "type": "string", "minLength": 1 },
+          "role": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "board": {
+      "kind": "act.board@1", "is": "tool",
+      "description": "List the repository's tasks in order of latest change, with status, holder and notes.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["repository"],
+        "properties": { "repository": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "claim": {
+      "kind": "act.claim@1", "is": "tool",
+      "description": "Start the requested role in a fresh copy for a ready task. The new session holds the claim.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["task"],
+        "properties": { "task": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "status": {
+      "kind": "act.status@1", "is": "tool",
+      "description": "Read a task. Omit task for your own claim. Supply status to record progress. Mark it done before handing back.",
+      "input": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "task": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["working", "done"] }
+        }
+      }
+    },
+    "note": {
+      "kind": "act.note@1", "is": "tool",
+      "description": "Add a note. Omit task for your own claim. The sender is recorded automatically.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["text"],
+        "properties": { "task": { "type": "string", "minLength": 1 }, "text": { "type": "string", "minLength": 1 } }
+      }
+    }
+  }
+}

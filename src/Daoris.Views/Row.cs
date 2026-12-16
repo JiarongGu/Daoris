@@ -6,6 +6,8 @@ using Daoris.Runtime.Protocol;
 namespace Daoris.Views;
 
 public enum SessionSection { NeedsYou, Active, Earlier }
+public sealed record BoardNote(Words Author, string Text);
+public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes);
 public sealed record PendingInput(int Number, string Text, Words Author, Words State)
 {
     internal static IEnumerable<(int Number, Words State)> States(Session session)
@@ -57,6 +59,7 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
 public sealed record Row(string Id, string Kind, long Version, Words Words, DateTimeOffset Since, DateTimeOffset At, Evidence Evidence)
 {
     public string? Text { get; init; }
+    public BoardTask? Task { get; init; }
     public Words? Title => Kind == "session" && string.IsNullOrWhiteSpace(Text) ? Words : null;
     public string? Folder => Evidence.Request?.Folder;
     public string? Latest { get; init; }

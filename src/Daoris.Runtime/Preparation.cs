@@ -44,7 +44,13 @@ public sealed partial class RuntimeService
         try { folder = canonicalFolder(folder); }
         catch (ArgumentException e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); return; }
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
-        var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit);
+        var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
+        { Lease = Text(m, "lease") };
+        if (start.Lease is not null && read.Message.Seq <= handle.AtOpen(new(Requests)).Through)
+        {
+            await AnswerAsync(read, Refusal(m, "the folder lease ended at restart")).ConfigureAwait(false);
+            return;
+        }
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try

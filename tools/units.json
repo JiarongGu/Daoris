@@ -328,7 +328,12 @@
     {
       "id": "work",
       "references": [
-        "kernel"
+        "kernel",
+        "hal-protocol",
+        "hal-service",
+        "configuration",
+        "runtime",
+        "copies"
       ],
       "paths": [
         "src/Daoris.Work/"
@@ -365,6 +370,7 @@
       "references": [
         "kernel",
         "copies",
+        "work",
         "hal",
         "hal-windows",
         "hal-service",
@@ -414,6 +420,7 @@
       "id": "views",
       "references": [
         "kernel",
+        "work",
         "configuration",
         "runtime",
         "admission",

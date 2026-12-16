@@ -6,6 +6,7 @@ using Daoris.Hal.Service;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Views;
+using Daoris.Work;
 
 namespace Daoris.Host;
 
@@ -85,9 +86,12 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             running = sessions.RunAsync(stop.Token);
             readers.Add(RuntimeService.Member.Name, running);
             // History can span many renewals. Claim stopped sessions and waiting window asks before another replay.
+            var copyLease = TimeSpan.FromMinutes(10);
             var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
-                TimeSpan.FromMinutes(10), clock, quit, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
+                copyLease, clock, quit, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
             readers.Add(CopiesService.Member.Name, copies.RunAsync());
+            var work = await WorkService.OpenAsync(members[WorkService.Member.Name], copyLease * 2, clock, quit).ConfigureAwait(false);
+            readers.Add(WorkService.Member.Name, work.RunAsync());
             recovered.SetResult();
             var ended = Task.WhenAny(readers.Values);
             if (!ended.IsCompleted && !quit.IsCancellationRequested) opened(stream!);
@@ -120,6 +124,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             {
                 // Hal reports exits through runtime shutdown and drains the programs here.
                 // Runtime and started work stay attached until kernel disposal, before store disposal.
+                await members[WorkService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[ConfigurationService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[CopiesService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[AdmissionService.Member.Name].DisposeAsync().ConfigureAwait(false);

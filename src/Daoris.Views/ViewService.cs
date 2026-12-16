@@ -2,6 +2,7 @@ using Daoris.Admission;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
+using Daoris.Work;
 
 namespace Daoris.Views;
 
@@ -26,6 +27,8 @@ public sealed class ViewService
     string[]? order;
     SessionRows? transcript;
     readonly PermissionReceipts receipts = new();
+    readonly Board board = new();
+    readonly Dictionary<string, Row> tasks = [];
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
     TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -35,7 +38,7 @@ public sealed class ViewService
     public ViewService(Broadcasts record)
     {
         this.record = record;
-        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched], Apply, CaughtUp);
+        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. WorkService.Member.Publications], Apply, CaughtUp);
     }
 
     SessionRows Transcript(string id)
@@ -83,6 +86,22 @@ public sealed class ViewService
             if (read.Pos <= position) return;
             position = read.Pos;
             at = read.Message.At;
+            if (WorkService.Member.Publications.Contains(read.Message.Message.Kind))
+            {
+                var task = board.Fold(read.Message.Message, position);
+                var id = $"task/{task.Id}";
+                tasks[id] = new(id, "task", position, new("views.board"), tasks.GetValueOrDefault(id)?.Since ?? at,
+                    at, new(read.Message.Seq, read.Message.Message.Re))
+                {
+                    Text = task.Title,
+                    State = new($"views.task.{task.Status}"),
+                    Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
+                    Task = new(task.Repository, task.Role, task.Brief,
+                        [.. task.Notes.Select(n => new BoardNote(Words.Author(Entry.Message, n.Author), n.Text))]),
+                };
+                if (shown?.Place == "home") changed.TrySetResult();
+                return;
+            }
             if (PermissionReceipts.Watched.Contains(read.Message.Message.Kind))
             {
                 if (receipts.Fold(read) && shown is not null) changed.TrySetResult();
@@ -190,6 +209,11 @@ public sealed class ViewService
         if (request.Place == "home")
         {
             if (order.Length > 0) children.Add(order[0]);
+            if (tasks.Count > 0)
+            {
+                rows.Add(Group("board", "board", [.. board.Latest.Select(t => $"task/{t.Id}")]));
+                rows.AddRange(tasks.Values);
+            }
         }
         else
         {

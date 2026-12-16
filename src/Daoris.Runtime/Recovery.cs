@@ -5,7 +5,7 @@ namespace Daoris.Runtime;
 public static partial class Machine
 {
     /// <summary>A lost run has no driver to call and no consumer to release.</summary>
-    internal static Step Recover(Session s, IReadOnlyDictionary<string, Session> sessions)
+    internal static Step Recover(Session s, IReadOnlyDictionary<string, Session> sessions, long boot = 0)
     {
         var interrupted = s.Turning || s.NeedsContinuation;
         var lost = s.OwnsRun ? Settlement(s, null, new(s.LogicalRun, null)) : Nothing;
@@ -19,6 +19,8 @@ public static partial class Machine
             if (!owner.Open.ContainsKey(parent.Act)) return Fail(s, null, "the parent act already ended", before: [.. lost.Written]);
         }
         if (s.State == Stopped) return lost;
+        if (s.Leased && s.RequestedAt <= boot)
+            return Fail(s, null, "the folder lease ended at restart", before: [.. lost.Written]);
         if (s.TakenQuestion is { Work.Group: not null } offer && s.Waiting.Contains(offer.Entry.N))
             return Write(s, [.. lost.Written], WaitingOnPerson, []);
         if (s.State is Working or Acting && s.Runs.LastOrDefault()?.Summary is not null)

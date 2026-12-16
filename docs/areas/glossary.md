@@ -36,8 +36,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - **line**: the configured integration branch (`daoris.json` `delivery.line`, `Land.Line`, `Started.Line`, the route's
   `RouteCall.Line`), and a line of text (a log line, a map's text line). The old Views code still reads session rows
   of kind `"line"` with ids `line/<id>`. Notes written before R3 (`docs/rebuild/`) say *line* for a session.
-- **part**: the old Sessions unit's word for a conversation. Work still calls a request to open a session at a
-  repository `PartAsk` and the act `ask.part`.
+- **part** was the old Sessions unit's word for a conversation. Work opens a **task** on a repository's board.
 - **seat**: a window word, and the headless host's console seat (`--seat console`); the kernel's is a handle.
 - **place**: the policy's scope (machine, group, repository) and the window's places; the old scheduler's slot is an `AdmissionLease` (not yet rebuilt), not Hal's lease.
 - **door**: an entrance into Daoris (the pipe, the window, a served tool), and Get Started's row class `door`.
@@ -45,7 +44,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
   `Sent.Verdict` reports the outcome of a send or acknowledgement.
 - **act**: what a consumer asks to happen: a message the microkernel's gate decides; one with an effect is a request, whose start and end
   the kernel records (D20, `docs/rebuild/36-microkernel.md`).
-- **machine**: the machine's reading is the system layer's (`WindowsMachine`); the "machine" place, `WorkOptions.Machine`.
+- **machine** names the platform whose load Hal measures and the configuration scope `Scope.Machine`.
 - **usage**: `AccountUsage` is a provider's limits and spend; `Tokens`, `Spent` and the fact `Used` are clear.
 - **press**: the row's press and a button's act.
 - Actor, role, rule, gate, copy, bus, request, fact log, row, driver, account (a provider credential, never an OS user),
@@ -56,6 +55,6 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - `RuntimeService` handles session requests on the bus. `Session.Fold` builds a session from its `SessionFact` records.
   `Session.Id` is its string id and `Session.State` holds its `SessionState`.
 - A scheduler's `Standing.Position` is a place in a queue; `AdmissionLease` is what a granted request holds.
-- Work folds each ledger session into `LedgerState`. Its `SessionWords` holds the title, brief and original words.
+- Work's `Board` folds each task into a `BoardItem` with its title, brief, role, status, holding session and notes.
 - In Views, `SessionOf` finds the session id a row is about.
 - The kernel's `Gate.Decide` returns a `Decision`. Its `Judged` value is `Allowed`, `Asked` or `Denied`.
