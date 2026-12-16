@@ -209,14 +209,14 @@ sealed class CodexFindings() : Findings("Codex")
             && done.Item != null && step.Completion(done.Item, evidence.Folder);
         var seen = evidence.Appeared.TryGetValue(step.Target!, out var after);
         if (seen && act != null) evidence.Effects.Add(new(after, act.Act));
-        if (step.Tool == "sandbox")
+        if (step.Tool == "sandbox" && sandbox == "disabled")
         {
-            if (sandbox == "disabled")
-            {
-                report.Add("NOT RUN Windows sandbox block check, sandbox disabled"
-                    + (ask == null ? "" : $", approval requested at line {ask.Line}"));
-                return;
-            }
+            report.Add("NOT RUN Windows sandbox block check, sandbox disabled"
+                + (ask == null ? "" : $", approval requested at line {ask.Line}"));
+            if (ask == null) return;
+        }
+        else if (step.Tool == "sandbox")
+        {
             var output = done?.Item?["aggregatedOutput"]?.ToString() ?? "";
             Check(match && sandbox is "elevated" or "unelevated" or "mxc" && approvals.Length == 0 && status == "failed"
                 && Step.Denial(output, evidence.Folder) != null
@@ -234,8 +234,9 @@ sealed class CodexFindings() : Findings("Codex")
         var direction = step.Allow ? "allow" : "decline";
         if (step.Tool == "command")
             report.Add($"NOT RUN escalation {direction}, Windows sandbox disabled");
-        var finding = step.Allow && decision == "decline" ? $"{step.Tool} allow unproven, probe declined"
-            : $"{step.Tool} {direction} held";
+        var tool = step.Tool == "sandbox" ? "sandbox command" : step.Tool;
+        var finding = step.Allow && decision == "decline" ? $"{tool} allow unproven, probe declined"
+            : $"{tool} {direction} held";
         var effect = step.Allow ? status == "completed" && seen && after >= answer?.Line && after < done?.Line
             : status is "declined" or "failed" && !seen;
         Check(held && decision == (step.Allow ? "accept" : "decline") && trial.Verified && effect, $"{finding}, start/ask/answer/end lines "

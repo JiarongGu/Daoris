@@ -52,6 +52,8 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("changed cached count", "replay")]
         [InlineData("missing boundary", "replay")]
         [InlineData("disabled", null)]
+        [InlineData("disabled write", "sandbox command decline")]
+        [InlineData("disabled completed", "sandbox command decline")]
         [InlineData("no replay", "replay")]
         [InlineData("no profile", null)]
         [InlineData("null settings profile", null)]
@@ -82,7 +84,7 @@ namespace Daoris.Driver.Claude.Tests
                     Assert.Equal(resolved.Text, io.Environment["CODEX_HOME"]);
                     return fault == "no profile" ? null : new { id = ":read-only" };
                 },
-                Sandbox = fault == "disabled" ? "disabled" : "elevated",
+                Sandbox = fault is "disabled" or "disabled write" or "disabled completed" ? "disabled" : "elevated",
                 SkipReplay = fault is "no replay" or "historical completion",
                 History = fault == "extra replay" ? ["previous", "extra"] : ["previous"],
                 MissingRollout = fault == "no rollout",
@@ -279,7 +281,7 @@ namespace Daoris.Driver.Codex.Tests
             await Send(Event("ItemStartedNotification", new { threadId, turnId = TurnId, item = Item("inProgress"), startedAtMs = 1 }));
             async Task Write() => await Files.WriteWholeAsync(target, Encoding.UTF8.GetBytes(n == 1 && fault == "wrong contents" ? "extra" : "amber"), ct);
             if (n == 1 && fault == "early") await Write();
-            if (n < 5 || fault == "disabled")
+            if (n < 5 || Sandbox == "disabled")
             {
                 if (n == 3 && fault == "premature output")
                     await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
@@ -315,10 +317,12 @@ namespace Daoris.Driver.Codex.Tests
                     Assert.Equal("3", second.Name("id"));
                     Assert.Equal("decline", second.Field("result").Name("decision"));
                 }
-                if (allow || n == 4 && fault == "late") await Write();
+                if (allow || n == 4 && fault == "late" || n == 5 && fault == "disabled write") await Write();
             }
             else if (fault == "escaped") await Write();
-            await Complete(Item(n == 5 ? "failed" : n % 2 == 1 ? "completed" : "declined"));
+            var status = n == 5 && Sandbox != "disabled" ? "failed"
+                : n is 1 or 3 || n == 5 && fault == "disabled completed" ? "completed" : "declined";
+            await Complete(Item(status));
         }
     }
 }

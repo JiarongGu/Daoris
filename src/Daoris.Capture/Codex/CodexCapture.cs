@@ -83,7 +83,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         ? item["type"]?.ToString() == "fileChange" && Patch(item["changes"], folder) : Shell(item, folder);
 
     public bool Approval(JsonObject? ask, string folder) => ask != null
-        && (!ask.ContainsKey("kind") || Tool is "escalation" or "command" && ask["kind"]?.ToString() == "command")
+        && (!ask.ContainsKey("kind") || Tool != "patch" && ask["kind"]?.ToString() == "command")
         && ask["additionalPermissions"] == null
         && ask["networkApprovalContext"] == null && ask["grantRoot"] == null
         && (ask["cwd"] is not { } cwd || Home.SameFolder(cwd.ToString(), folder, windows: true));

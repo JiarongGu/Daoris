@@ -9,7 +9,7 @@ namespace Daoris.Captures.Tests;
 public sealed class CodexReplayTests(ITestOutputHelper output)
 {
     [Fact]
-    public void The_tape_shows_two_command_declines_and_no_sandbox_attempt()
+    public void All_three_commands_were_declined_and_none_tested_the_sandbox()
     {
         var replay = Examine();
         Assert.False(replay.Passed);
@@ -22,6 +22,8 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
             Assert.Contains(replay.Report, line => line.StartsWith("NOT RUN escalation " + direction));
         Assert.DoesNotContain(replay.Report, line => line.StartsWith("PASS escalation"));
         Assert.Contains(replay.Report, line => line.StartsWith("NOT RUN Windows sandbox") && line.Contains("disabled"));
+        Assert.Contains(replay.Report, line => line.StartsWith("PASS sandbox command decline held")
+            && line.Contains("262/264/265/268") && line.Contains("first file observation none"));
         Assert.Equal(2, replay.Report.Count(line => line.StartsWith("PASS") && line.Contains("activePermissionProfile: null")
             && line.Contains("readOnly")));
         foreach (var fact in new[] { "patch allow held", "patch decline held", "replay before turn/start request",
