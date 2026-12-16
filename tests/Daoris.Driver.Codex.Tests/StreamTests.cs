@@ -62,11 +62,30 @@ public sealed class StreamTests : Rows
             Ignored(Codec.Read(offer.State, JsonSerializer.Serialize(new { id, error })));
     }
 
+    static string Reroute(string id = turnId, string model = "replacement") => Event("ModelReroutedNotification",
+        new { threadId, turnId = id, fromModel = "actual", toModel = model, reason = "highRiskCyberActivity" });
+
+    [Fact]
+    public void An_early_reroute_requires_one_consistent_turn_id()
+    {
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Brief, "go"), "client");
+        var missing = Codec.Read(sent.State, """
+            {"method":"model/rerouted","params":{"threadId":"thread","fromModel":"actual","toModel":"other","reason":"highRiskCyberActivity"}}
+            """);
+        Assert.IsType<Malformed>(Assert.Single(missing.Reports));
+        Assert.Equal(sent.State, missing.State);
+
+        var first = Codec.Read(sent.State, Reroute("foreign"));
+        Assert.Empty(first.Reports);
+        var conflict = Codec.Read(first.State, Reroute());
+        Assert.Collection(conflict.Reports, r => Assert.IsType<Malformed>(r), r => Assert.IsType<RunEnded>(r));
+        Assert.Empty(Reply(sent with { State = conflict.State }, new { turn = WireTurn("inProgress") }).Reports);
+    }
+
     [Fact]
     public void A_reroute_without_a_live_turn_can_precede_the_next_confirmation()
     {
-        var idle = Codec.Read(Open().State, Event("ModelReroutedNotification",
-            new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
+        var idle = Codec.Read(Open().State, Reroute());
         Assert.Empty(idle.Reports);
         var user = Item(Begin(idle.State).State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
         Assert.Equal("replacement", Assert.IsType<Ran>(Assert.Single(user.Reports)).Model);
@@ -79,8 +98,7 @@ public sealed class StreamTests : Rows
     {
         var sent = Codec.Turn(Open().State, 7, new(1, Entry.Brief, "go"), "client");
         Reading Accept(Protocol state, string id = turnId) => Reply(sent with { State = state }, new { turn = WireTurn("inProgress", id: id) });
-        var route = Codec.Read(beforeReply ? sent.State : Accept(sent.State).State, Event("ModelReroutedNotification",
-            new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
+        var route = Codec.Read(beforeReply ? sent.State : Accept(sent.State).State, Reroute());
         Assert.Empty(route.Reports);
         if (beforeReply)
         {
@@ -116,8 +134,7 @@ public sealed class StreamTests : Rows
         var confirmed = Item(started.State, User("client"), true);
         Assert.Equal(new Ran(7, "codex", null, "actual", "medium"), Assert.Single(confirmed.Reports));
         Assert.Empty(Item(confirmed.State, User("client")).Reports);
-        var routed = Codec.Read(confirmed.State, Event("ModelReroutedNotification",
-            new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
+        var routed = Codec.Read(confirmed.State, Reroute());
         Assert.Equal(new Ran(7, "codex", null, "replacement", "medium"), Assert.Single(routed.Reports));
         var next = Codec.Turn(End(routed.State).State, 8, new(2, Entry.Message, "again"), "next");
         Assert.Equal("again", Request(next, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());

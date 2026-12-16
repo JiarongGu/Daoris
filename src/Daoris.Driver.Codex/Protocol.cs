@@ -43,7 +43,7 @@ internal sealed record TurnState(int Number, string ClientId)
     internal ImmutableHashSet<string> Steered { get; init; } = [];
     internal ImmutableDictionary<string, string> Users { get; init; } = ImmutableDictionary<string, string>.Empty;
     internal string? Id { get; init; }
-    internal (string TurnId, string Model)? Reroute { get; init; }
+    internal string? Reroute { get; init; }
     internal bool Accepted { get; init; }
     internal bool InterruptRequested { get; init; }
     internal bool Confirmed { get; init; }

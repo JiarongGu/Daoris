@@ -181,14 +181,16 @@ requests on `serverRequest/resolved`.
 
 ## Reading the stream
 
-Bind the turn id from `turn/start` to the runtime's turn number. `turn/started` proves only
-local acceptance. A `userMessage` item whose `clientId` matches the start's `clientUserMessageId`
+The `turn/start` reply must match any turn id already bound by `turn/started` or an
+early reroute. Only the reply accepts the turn for items and effects.
+A `userMessage` item whose `clientId` matches the start's `clientUserMessageId`
 establishes `Ran`. The thread reply supplies `model` and `reasoningEffort` for the first
 turn. Take `model` and `effort` from `thread/settings/updated` for the active turn or,
 while idle, the next turn. Each settings report replaces the pair. A null effort clears
-any earlier effort on that turn. A reroute sets the model for the active turn or,
-while idle, the next turn. Between sending `turn/start` and its reply, hold the
-reroute on the pending turn. Apply it once the reply binds the same turn id.
+any earlier effort on that turn. A reroute requires a turn id. A missing id gives
+`Malformed` and leaves the turn unchanged. A reroute sets the model for the active
+turn or, while idle, the next turn. Between sending `turn/start` and its reply, bind
+the reroute's id to the pending turn and hold the model until acceptance.
 A rejected start drops it. Publish `Ran` only after confirmation. Clear the turn's
 model and effort at its end so a later silent turn reads unreported. Keep the
 last observed model in the run for fill accounting alone.
@@ -212,9 +214,10 @@ no meaning for an action, turn outcome or model report. An absent field or an
 unknown method still produces `Malformed`.
 
 An `error` with `willRetry: true` ends nothing. Never replay the item summaries embedded in
-`turn/completed` as new observations. Unknown methods, unknown items and contradictory ids
-give `Malformed`. Drop late notifications for ended turns and answer their requests with an
-error. A foreign thread or an unsolicited turn breaks the launch.
+`turn/completed` as new observations. Unknown methods, unknown items and contradictory item
+ids give `Malformed`. Drop late notifications for ended turns and answer their requests with
+an error. A foreign thread, unsolicited turn or conflicting turn id gives `Malformed` and
+ends the run, even when two reroutes disagree before the start reply.
 
 ### Steering
 
