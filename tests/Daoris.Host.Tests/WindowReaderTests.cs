@@ -119,20 +119,18 @@ public sealed class WindowReaderTests : IAsyncLifetime
         var last = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
         var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var run = reader.RunAsync(card => shown.SetResult(card), _ => Assert.Fail("unexpected ordinary read"), new(["row@1"], read =>
+        var run = Task.Run(() => reader.RunAsync(card => shown.SetResult(card), _ => Assert.Fail("unexpected ordinary read"), new(["row@1"], read =>
         {
             seen.Add(read.Message.Message.Subject);
+            if (first.TrySetResult()) resume.Wait(bound.Token);
             if (read.Message.Message.Subject == "third") last.TrySetResult();
         }, pos =>
         {
             seen.Add("caught up");
             caught.SetResult(pos);
-        }), beforeReplay: async _ =>
-        {
-            if (first.TrySetResult()) await resume.Task.WaitAsync(bound.Token);
-        });
+        })));
         try
         {
             await first.Task.WaitAsync(bound.Token);
@@ -142,7 +140,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
             Assert.Equal(Verdict.Admitted, (await reader.AnswerAsync(ask.Seq, card.Version, "once").WaitAsync(bound.Token)).Verdict);
             await Row("third");
         }
-        finally { resume.TrySetResult(); }
+        finally { resume.Set(); }
         Assert.Equal(through, await caught.Task.WaitAsync(Patience.Token));
         await last.Task.WaitAsync(Patience.Token);
         await reader.CloseAsync(Task.CompletedTask);
