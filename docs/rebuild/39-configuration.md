@@ -248,7 +248,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   and the matching `service` attribute. [Services](../../src/Daoris.Configuration/Services.cs) reserves each
   service's publications with firm denies. Only configuration publishes cards and settings facts, only Hal
   publishes its notices and only the runtime publishes session facts and its wake and timer messages.
-  [RuntimeProtocol](../../src/Daoris.Configuration/RuntimeProtocol.cs) supplies the charter and the runtime
+  [RuntimeProtocol](../../src/Daoris.Runtime.Protocol/RuntimeProtocol.cs) supplies the charter and the runtime
   with the same facts, direct notices and served requests. A decoder set that differs from the
   charter's facts prevents replay.
   Calls to a service remain subject to the caller's permissions. The charter also gives every
@@ -383,7 +383,7 @@ window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
 
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
-service, which references the kernel and Hal's protocol) and its tests, which start the Hal service as the surface
+service, which references the kernel and the Hal and runtime protocols) and its tests, which start the Hal service as the surface
 will. Its message kinds and the shape of the prepare reply and of explain's answer (`Given`, which `Given.FromBody` reads
 back) are to move into a protocol project, as Hal's did. The runtime (layer 3), the first caller outside it, references
 `Daoris.Configuration` itself until that move, a change of its own.

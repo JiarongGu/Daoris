@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Daoris.Configuration;
+namespace Daoris.Runtime;
 
 /// <summary>The vocabulary shared by the charter and its runtime member.
 /// Configuration owns the charter before any runtime can open (notes 39 and 41).</summary>
@@ -53,5 +53,5 @@ public static class RuntimeProtocol
     ];
 
     /// <summary>Only the runtime can publish these notices. About addresses them outside every taking group.</summary>
-    internal static ImmutableArray<string> Direct { get; } = [Park, WorkReady, Reset];
+    public static ImmutableArray<string> DirectNotices { get; } = [Park, WorkReady, Reset];
 }

@@ -13,7 +13,7 @@ using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Driver.Claude.Tests.Recordings;
-using static Daoris.Configuration.RuntimeProtocol;
+using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Driver.Cross.Tests;
 

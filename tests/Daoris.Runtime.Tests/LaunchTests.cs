@@ -4,7 +4,7 @@ using Daoris.Kernel;
 using Daoris.Testing;
 using Microsoft.Data.Sqlite;
 using Xunit;
-using static Daoris.Configuration.RuntimeProtocol;
+using static Daoris.Runtime.RuntimeProtocol;
 using static SQLitePCL.raw;
 
 namespace Daoris.Runtime.Tests;

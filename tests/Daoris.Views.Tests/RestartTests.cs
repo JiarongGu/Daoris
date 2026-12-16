@@ -4,7 +4,7 @@ using Daoris.Configuration;
 using Daoris.Runtime;
 using Daoris.Runtime.Tests;
 using Xunit;
-using static Daoris.Configuration.RuntimeProtocol;
+using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Views.Tests;
 

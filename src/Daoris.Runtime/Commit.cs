@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Daoris.Kernel;
-using static Daoris.Configuration.RuntimeProtocol;
+using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Runtime;
 

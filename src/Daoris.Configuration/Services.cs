@@ -1,3 +1,4 @@
+using Daoris.Runtime;
 using Daoris.Kernel;
 using Protocol = Daoris.Hal.Protocol.HalProtocol;
 
@@ -16,18 +17,18 @@ public static class Services
     {
         [Config] = [ConfigurationService.Ask, ConfigurationService.Grant, ConfigurationService.Loaded, ConfigurationService.Changed, ConfigurationService.Rejected],
         [Hal] = [Protocol.ProcEnded, Protocol.GroupReached, Protocol.LeaseEnded, Protocol.WatchEnded],
-        [Runtime] = [.. RuntimeProtocol.Facts, .. RuntimeProtocol.Direct],
+        [Runtime] = [.. RuntimeProtocol.Facts, .. RuntimeProtocol.DirectNotices],
     };
 
     static readonly string[] Reserved = [
-        .. Publications.Values.SelectMany(kinds => kinds).Except(RuntimeProtocol.Direct), Kinds.Ask, Kinds.ConsumerEnded, Kinds.Opened,
+        .. Publications.Values.SelectMany(kinds => kinds).Except(RuntimeProtocol.DirectNotices), Kinds.Ask, Kinds.ConsumerEnded, Kinds.Opened,
         Kinds.RequestClosed, Kinds.RequestLate, .. ConfigurationService.Served,
         .. Protocol.FileActs, .. Protocol.ProgramActs, .. Protocol.LeaseAndWatchActs, .. RuntimeProtocol.Served,
     ];
 
     // A direct notice never competes with a group. An exact queue kind also
     // becomes a role question's publication, which the charter reserves.
-    internal static string? Conflict(string pattern) => RuntimeProtocol.Direct.Contains(pattern)
+    internal static string? Conflict(string pattern) => RuntimeProtocol.DirectNotices.Contains(pattern)
         ? pattern : Reserved.FirstOrDefault(kind => Glob.Word(pattern, kind));
 
     public static Charter Charter { get; } = Of([Hal, Config, Runtime, Window]);

@@ -5,7 +5,7 @@ using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Xunit;
-using static Daoris.Configuration.RuntimeProtocol;
+using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 

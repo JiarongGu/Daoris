@@ -12,6 +12,7 @@
     <Project Path="tests/Daoris.Hal.Service.Tests/Daoris.Hal.Service.Tests.csproj" />
     <Project Path="src/Daoris.Configuration/Daoris.Configuration.csproj" />
     <Project Path="tests/Daoris.Configuration.Tests/Daoris.Configuration.Tests.csproj" />
+    <Project Path="src/Daoris.Runtime.Protocol/Daoris.Runtime.Protocol.csproj" />
     <Project Path="src/Daoris.Runtime/Daoris.Runtime.csproj" />
     <Project Path="tests/Daoris.Runtime.Tests/Daoris.Runtime.Tests.csproj" />
     <Project Path="src/Daoris.Views/Daoris.Views.csproj" />
