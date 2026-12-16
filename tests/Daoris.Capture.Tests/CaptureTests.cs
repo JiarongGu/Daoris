@@ -86,7 +86,9 @@ public sealed partial class CaptureTests : IDisposable
                 Assert.True(reply >= 0 && reply < e.After);
                 Assert.Contains(tape.Lines.Skip(e.After), l => l.Wire.Contains(e.Act.Id) && l.Wire.Contains("tool_result"));
             }
-            await Play(tape, ct);
+            var reports = await Play(tape, ct);
+            // Decide refused Write. Only the recorder refused Bash, so the driver still reports its error result.
+            if (tape == tapes[0]) Assert.Equal([1, 3, 4, 5], reports.OfType<Report.ActDone>().Select(d => d.Act.Turn));
         }
     }
 
@@ -139,7 +141,7 @@ public sealed partial class CaptureTests : IDisposable
         Assert.Equal(wire.StartsWith('[') ? "[malformed]" : "{}", data.Runs[0].Lines[0].Wire);
     }
 
-    internal static async Task Play(Recording tape, CancellationToken ct)
+    internal static async Task<IReadOnlyList<Report>> Play(Recording tape, CancellationToken ct)
     {
         var args = tape.Arguments;
         var warm = args.Contains("--resume");
@@ -162,6 +164,7 @@ public sealed partial class CaptureTests : IDisposable
         }
         Assert.Equal(tape.Arguments.SkipLast(1), actual);
         Assert.Equal(tape.Effects.Select(e => e.Act), machine.Effects);
+        return run.Reports;
     }
 
     [Fact]

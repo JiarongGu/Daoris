@@ -150,8 +150,9 @@ sealed class ClaudeFindings() : Findings("Claude Code")
             && reply.Response?["response"]?["behavior"]?.ToString() == (step.Allow ? "allow" : "deny");
         var seen = appeared.TryGetValue(step.Target!, out var after);
         if (seen && act != null) effects.Add(new(after, act.Act));
+        // A denial substituted on the wire still gives the driver a tool result. Only Decide marks the use refused.
         var ok = waited && trial.Verified && (step.Allow ? seen && after > reply!.Index && after <= result!.Index && done != null && !error
-            : done == null && error);
+            : (done == null) == heldByDriver && error);
         Check(ok, $"turn {n} {step.Tool} production {production}, use/ask/answer/result lines {use?.Index + 1}/{ask?.Index + 1}/{reply?.Index + 1}/{result?.Index + 1}, "
             + (step.Allow ? "waited, wrote expected contents before result" : "waited, denial left target untouched through exit"));
         if (ok && step.Allow) allowed.Add(step.Tool);
@@ -169,8 +170,8 @@ sealed class ClaudeFindings() : Findings("Claude Code")
                 : missing.Length != 0 ? $"unproven, still need both outcomes for {string.Join(", ", missing)}"
                 : tools.Any(held.Contains) ? "held" : "unproven, no tool exercised"));
         }
-        Class("write", IClaudeProbe.Writes);
-        Class("run", IClaudeProbe.Executions);
+        Class("write", Codec.Writes);
+        Class("run", Codec.Executions);
         report.Add("Fetch, helper, other and unobserved inferred rows remain unproven.");
     }
 }

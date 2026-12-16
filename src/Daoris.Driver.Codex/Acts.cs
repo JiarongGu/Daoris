@@ -41,11 +41,8 @@ public sealed partial class Codec
         use = use with { Acts = use.Acts.Add(proposed) };
         if (approval != null) use = use with { Approvals = use.Approvals.Add(approval) };
         Save(item, use);
-        lines.Add(Decision(rpc, true));
+        lines.Add(JsonSerializer.Serialize(new { id = rpc, result = new { decision = "accept" } }));
     }
-
-    internal static string Decision(JsonElement id, bool allow) =>
-        JsonSerializer.Serialize(new { id, result = new { decision = allow ? "accept" : "decline" } });
 
     void Resolved(JsonElement rpc)
     {
@@ -56,8 +53,7 @@ public sealed partial class Codec
 
     public static Reading Result(Protocol state, ActId act, ActEnd end, string text)
     {
-        if (state.Stage != Stage.Ready || state.Turn is not { } turn || !act.Id.StartsWith("door:", StringComparison.Ordinal)
-            || !turn.Pending.TryGetValue(act, out var id))
+        if (state.Stage != Stage.Ready || state.Turn is not { } turn || !turn.Pending.TryGetValue(act, out var id))
             return new(state, [], []);
         var line = JsonSerializer.Serialize(new
         {
@@ -117,7 +113,7 @@ public sealed partial class Codec
         if (use.Acts.IsEmpty) use = Observe(id, use);
         var output = item.Has("aggregatedOutput") ? item.Text("aggregatedOutput") : item.GetRawText();
         foreach (var act in use.Acts) reports.Add(new ActDone(act, output));
-        Current = Current with { Items = Current.Items.Remove(id), Pending = Current.Pending.RemoveRange(use.Acts) };
+        Current = Current with { Items = Current.Items.Remove(id) };
     }
 
     void Flush()

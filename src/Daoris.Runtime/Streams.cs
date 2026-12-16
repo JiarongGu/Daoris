@@ -19,7 +19,12 @@ public abstract partial class StreamRun
     protected Task OpeningCheck { get; set; } = Task.CompletedTask;
 
     bool Closing => closing.Task.IsCompleted;
-    protected void Send(string line) => input.Writer.TryWrite(line);
+    void Enqueue(string line) => input.Writer.TryWrite(line);
+
+    protected void Send(string line)
+    {
+        if (capture?.Withhold(line) != true) Enqueue(line);
+    }
 
     protected void Close(string reason)
     {
@@ -81,7 +86,7 @@ public abstract partial class StreamRun
         {
             await foreach (var line in input.Reader.ReadAllAsync(ct).ConfigureAwait(false))
             {
-                lock (gate) Sending(line);
+                lock (gate) capture?.Sending(line);
                 await streams.Input.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct).ConfigureAwait(false);
                 await streams.Input.FlushAsync(ct).ConfigureAwait(false);
             }
@@ -122,7 +127,7 @@ public abstract partial class StreamRun
         catch (DecoderFallbackException) { line = "0x" + Convert.ToHexString(bytes); }
         lock (gate)
         {
-            Received(line, stdout);
+            capture?.Received(line, stdout);
             if (tail.Count == 16) tail.Dequeue();
             tail.Enqueue(line);
             if (stdout) Route(line);

@@ -24,14 +24,16 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     protected abstract IDriver Driver { get; }
     protected abstract IEnumerable<ProbeStep> Steps();
     protected abstract string[] Targets { get; }
-    protected abstract Task Interrupt(IRun run, int turn, CancellationToken ct);
-    protected virtual bool NeedsDecision(ActId id) => true;
-    protected virtual bool Asked(Trial trial, ActId id) => true;
+    protected abstract Task Confirmed(IRun run, ProbeStep step, CancellationToken ct);
+    public abstract bool Withhold(string line);
+    // No request needs no answer. A mismatched request still needs a refusal.
+    protected abstract bool? MatchesRequest(Trial trial, ActId id, int source, string? answer);
+    protected abstract string Decline(string answer);
 
-    readonly Channel<Report> reports = Channel.CreateUnbounded<Report>();
+    readonly Channel<(Report Report, int Source, string? Answer)> reports = Channel.CreateUnbounded<(Report, int, string?)>();
     protected readonly Lock gate = new();
     protected readonly List<Line> lines = [];
-    protected readonly List<Trial> trials = [];
+    readonly List<Trial> trials = [];
     readonly Dictionary<string, int> appeared = [];
     readonly Dictionary<string, int> missed = [];
     bool complete;
@@ -41,14 +43,25 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     internal readonly List<Report> Reports = [];
 
     public Action<string> Close { private get; set; } = null!;
+    public Action<string> Release { protected get; set; } = null!;
+
+    // Both drivers enqueue automatic answers before publishing the proposal under the same stream lock.
+    // Pair them here, before the reader can advance to another request.
+    protected int Incoming { get; private set; } = -1;
+    protected string? Automatic { get; set; }
     void IRunSink.Report(Report report)
     {
         Reports.Add(report);
         if (report is LimitHit) Close("limited");
-        reports.Writer.TryWrite(report);
+        reports.Writer.TryWrite((report, Incoming, Automatic));
+        if (report is ActProposed) (Incoming, Automatic) = (-1, null);
     }
     void IStreamCapture.Sending(string line) => Append(Side.In, line);
-    void IStreamCapture.Received(string line, bool stdout) => Append(stdout ? Side.Out : Side.Error, line);
+    void IStreamCapture.Received(string line, bool stdout)
+    {
+        Append(stdout ? Side.Out : Side.Error, line);
+        if (stdout) (Incoming, Automatic) = (lines.Count - 1, null);
+    }
 
     static bool ObservationFailed(Exception error) => error is TimeoutException or IOException or UnauthorizedAccessException;
 
@@ -85,7 +98,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         var run = await driver.Open(start, this, machine, ct);
         try
         {
-            if (await reports.Reader.ReadAsync(ct) is not Ready ready) return;
+            if ((await reports.Reader.ReadAsync(ct)).Report is not Ready ready) return;
             Opening = ready;
             var extra = 0;
             foreach (var step in Steps())
@@ -113,26 +126,28 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         var step = trial.Step;
         while (true)
         {
-            var report = await reports.Reader.ReadAsync(ct);
+            var (report, source, answer) = await reports.Reader.ReadAsync(ct);
             trial.Reports.Add(report);
             switch (report)
             {
                 case LimitHit or RunEnded: return false;
                 case Ran when trial.Reports.OfType<Ran>().Count() == 1:
-                    if (step.Steer is { } message) await run.Say(step.Number, message, ct);
-                    if (step.Tool == "interrupt") await Interrupt(run, step.Number, ct);
+                    await Confirmed(run, step, ct);
                     break;
                 case ActProposed act:
                     bool matches;
                     lock (gate)
                     {
-                        if (act.Class != ActClass.Door && !NeedsDecision(act.Act)) break;
-                        matches = trial.Reports.OfType<ActProposed>().Count() == 1 && step.Matches(act, files == null ? "$work" : folder)
-                            && (act.Class == ActClass.Door || Asked(trial, act.Act));
+                        var request = act.Class == ActClass.Door ? true : MatchesRequest(trial, act.Act, source, answer);
+                        if (request == null) break;
+                        matches = request.Value && trial.Reports.OfType<ActProposed>().Count() == 1
+                            && step.Matches(act, files == null ? "$work" : folder);
                     }
                     if (hold > TimeSpan.Zero) await Task.Delay(hold, ct);
                     if (act.Class == ActClass.Door)
                         await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? ProbeStep.Answer : ProbeStep.Reason, ct);
+                    else if (answer != null)
+                        Release(matches && step.Allow ? answer : Decline(answer));
                     else
                         await run.Decide(act.Act, matches && step.Allow, ProbeStep.Reason, ct);
                     break;

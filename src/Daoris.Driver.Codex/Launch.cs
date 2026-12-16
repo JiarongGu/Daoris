@@ -16,7 +16,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
         granular = new { sandbox_approval = true, rules = true, request_permissions = false, mcp_elicitations = false, skill_approval = false }
     });
 
-    internal const string AccountHome = "CODEX_HOME";
+    public const string AccountHome = "CODEX_HOME";
 
     public static Card Describe(ImmutableArray<Model> models) => new("codex")
     {

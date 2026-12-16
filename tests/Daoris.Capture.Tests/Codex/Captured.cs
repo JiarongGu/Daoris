@@ -91,6 +91,17 @@ sealed class Captured(Recording tape)
             }
             var read = Codec.Read(state, frame.ToJsonString());
             Assert.True(!read.Reports.Any(r => r is Malformed or RunEnded), line.Source);
+            if (method == null && stale != null && JsonNode.DeepEquals(frame["id"], stale["id"]))
+            {
+                Assert.Equal(-32600, frame["error"]!["code"]!.GetValue<int>());
+                Assert.Contains(Turns[^1].Reports, r => r is Ran { Turn: 8 });
+                Assert.DoesNotContain(Turns[^1].Reports, r => r is TurnEnded);
+                Assert.Empty(read.Reports);
+                Assert.Empty(read.Lines);
+                // The old id was outstanding exactly once. A duplicate rejection is now unsolicited.
+                Assert.IsType<Malformed>(Assert.Single(Codec.Read(read.State, frame.ToJsonString()).Reports));
+                stale = null;
+            }
             state = Apply(read);
             if (!read.RuleFolders.IsEmpty) state = Apply(Codec.Rules(state, read.RuleFolders.ToDictionary(f => f, _ => Array.Empty<string>())));
             if (method?.EndsWith("/requestApproval") == true)
@@ -102,6 +113,7 @@ sealed class Captured(Recording tape)
             }
         }
         Assert.Equal(Side.Exit, tape.Lines[^1].Side);
+        Assert.Null(stale);
         Assert.Empty(outgoing);
 
         Protocol Apply(Reading read)

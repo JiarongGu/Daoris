@@ -46,7 +46,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
 
     public string Transcript => $"{TranscriptFolder(Environment[Home], Folder)}/{SessionId}.jsonl";
 
-    internal static string TranscriptFolder(string home, string folder) => $"{home.TrimEnd('/')}/projects/{Project(folder)}";
+    public static string TranscriptFolder(string home, string folder) => $"{home.TrimEnd('/')}/projects/{Project(folder)}";
 
     static string Project(string folder)
     {

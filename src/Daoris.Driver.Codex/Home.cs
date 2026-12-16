@@ -28,7 +28,7 @@ internal static class Home
         }
     }
 
-    internal static string PathKey(string path)
+    static string PathKey(string path)
     {
         var key = path.Replace('\\', '/').TrimEnd('/');
         if (key.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) return "//" + key[8..];

@@ -3,10 +3,10 @@ using Daoris.Runtime;
 
 namespace Daoris.Driver.Codex;
 
-class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramStarted program, TimeProvider clock, IStreamCapture? capture = null)
-    : StreamRun(sink, machine, program, clock, launch.ResumeThread != null, capture)
+sealed class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramStarted program, TimeProvider clock)
+    : StreamRun(sink, machine, program, clock, launch.ResumeThread != null)
 {
-    protected Protocol state = null!;
+    Protocol state = null!;
 
     protected override void Initialize() => Apply(Codec.Open(launch, Tree));
     protected override void Turn(int turn, Entry input) => Apply(Codec.Turn(state, turn, input, Guid.NewGuid().ToString()));
@@ -48,7 +48,7 @@ class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramStarted pr
         catch (Exception error) { Close(error.Message); }
     }
 
-    protected virtual void Apply(Reading read)
+    void Apply(Reading read)
     {
         state = read.State;
         foreach (var line in read.Lines) Send(line);

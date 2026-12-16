@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Driver.Codex;
 using Daoris.Hal;
@@ -20,17 +19,20 @@ sealed class CodexCapture() : Provider("Codex", new CodexFindings())
     public override (FilePath Path, bool Tree)? Transcript(string home, string work) =>
         cold?.Rollout() is { } path ? (path, false) : null;
 
+    public override void Launched(StartSpec start) => ((CodexFindings)Findings).LaunchHome = start.Environment[Launch.AccountHome];
+
     public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env)
     {
-        env[ICodexProbe.AccountHome] = home;
+        env[Launch.AccountHome] = home;
         return null;
     }
 }
 
 sealed class Scenario(int number, string folder, string model, TimeSpan hold, IFiles files, CodexFindings findings)
-    : Probe(number, folder, model, hold, files), ICodexProbe
+    : Probe(number, folder, model, hold, files)
 {
-    protected override IDriver Driver => new CodexDriver([], TimeProvider.System) { Probe = this };
+    string? steer, stale;
+    protected override IDriver Driver => new CodexDriver([], TimeProvider.System);
     protected override string[] Targets => Step.Files;
     protected override IEnumerable<ProbeStep> Steps() => Number == 1
         ? Step.Cold.Select(s => s.ForSandbox(Opening?.WindowsSandbox)) : Step.Warm;
@@ -48,31 +50,45 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
         }
     }
 
-    void ICodexProbe.Launched(string home)
+    public override bool Withhold(string line)
     {
-        if (Number == 1) findings.LaunchHome = home;
+        var frame = JsonNode.Parse(line)!;
+        var method = frame["method"]?.ToString();
+        if (method == "turn/steer") steer = line;
+        else if (method == "turn/interrupt" && steer != null) stale = line;
+        else if (frame["result"]?["decision"]?.ToString() == "accept") Automatic = line;
+        else return false;
+        return true;
     }
 
-    void ICodexProbe.Accepted(ActId act, JsonElement rpc)
+    protected override string Decline(string answer)
     {
-        lock (gate) findings.Accepted.Add(act, JsonNode.Parse(rpc.GetRawText())!);
+        var frame = JsonNode.Parse(answer)!;
+        frame["result"]!["decision"] = "decline";
+        return frame.ToJsonString();
     }
 
-    // Only the act paired with a production accept has an answer to hold.
-    protected override bool NeedsDecision(ActId id) => findings.Accepted.ContainsKey(id);
-
-    protected override bool Asked(Trial trial, ActId id)
+    protected override bool? MatchesRequest(Trial trial, ActId id, int source, string? answer)
     {
+        if (answer == null) return null;
+        findings.Accepted.Add(id, JsonNode.Parse(answer)!["id"]!);
         var step = (Step)trial.Step;
-        var frames = Rpc.Read(WireFrame.Read(lines.Skip(trial.FirstLine))).ToArray();
-        // The reader can be several callbacks ahead. The codec answers only the first use of an RPC id.
-        var ask = frames.FirstOrDefault(f => f.IsApproval && findings.Accepts(id, f));
-        return ask != null && step.Match(frames, ask.Turn, ask, id, Folder, ask.Line) is { Valid: true, Output: null };
+        var frames = Rpc.Read(WireFrame.Read(lines.Skip(trial.FirstLine).Take(source - trial.FirstLine + 1))).ToArray();
+        return frames.LastOrDefault() is { IsApproval: true } ask && findings.Accepts(id, ask)
+            && step.Match(frames, ask.Turn, ask, id, Folder, ask.Line) is { Valid: true, Output: null };
     }
 
-    protected override async Task Interrupt(IRun run, int turn, CancellationToken ct)
+    protected override async Task Confirmed(IRun run, ProbeStep step, CancellationToken ct)
     {
-        try { await ICodexProbe.StaleInterrupt(run, turn, ct); }
-        catch (TimeoutException) { } // The tape will show an unacknowledged request.
+        if (step.Steer is { } message)
+        {
+            await run.Say(step.Number, message, ct);
+            if (steer == null) return;
+            // Register the interrupt before the server can finish in response to the steer.
+            await run.Interrupt(step.Number, ct);
+            Release(steer);
+            steer = null;
+        }
+        else if (step.Tool == "interrupt" && stale != null) Release(stale);
     }
 }

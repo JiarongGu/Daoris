@@ -14,6 +14,7 @@ abstract class Provider(string name, Findings findings)
     protected virtual string FileName(Recording first) => file;
     public abstract Scrub Scrubber(string work, string home, Func<string, bool> scan);
     public abstract Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files);
+    public virtual void Launched(StartSpec start) { }
     public virtual IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env) => null;
     public virtual Task Finish() => Task.CompletedTask;
     public abstract (FilePath Path, bool Tree)? Transcript(string home, string work);
@@ -59,6 +60,7 @@ static class Capture
                     if (machine.Start != null) tapes.Add(run.Refused(machine));
                     break;
                 }
+                finally { if (number == 1 && machine.Start != null) provider.Launched(machine.Start); }
                 tapes.Add(await run.Evaluate([.. machine.Start.Arguments], findings, ct));
                 mark = run.Mark;
                 if (mark == null || !findings.CanResume) break;

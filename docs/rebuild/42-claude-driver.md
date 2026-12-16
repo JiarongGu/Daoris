@@ -51,9 +51,11 @@ through the same `act.own.write@1` permission as a file change (note 41). Leavin
 would let every ask through automatically. Capture still has to prove the hold for each tool.
 
 For a seen class the driver reports the act and immediately returns the input as allowed if asked.
-The runtime never sends it a decision. Only the recording command holds these asks to probe what
-happens on refusal. The [probe run](../../src/Daoris.Driver.Claude/ClaudeRun.cs) observes the card's
-hold or the automatic allow before the scenario answers. Each finding names that production decision.
+The runtime never sends it a decision. The [capture scenario](../../src/Daoris.Capture/Claude/Scenario.cs)
+uses the [stream tap](../../src/Daoris.Runtime/StreamRun.cs) to withhold that automatic allow.
+It releases the original line or substitutes a denial with the same request id. The driver still
+reports the resulting tool error as `ActDone`. For a decided write the driver itself waits, so
+capture delays its call to `Decide`. Each finding distinguishes these two cases.
 The class summary records whether the CLI waited for both probe answers.
 On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already has the
 outcome. `Decide` marks the use refused so the reader consumes the denial without a second outcome.
@@ -476,8 +478,9 @@ without giving it the sentence. Resume the same mark and ask for the remembered 
 Interrupt the last prompt on the first evidence it ran.
 The seven are runtime inputs. A tool round can take more than one model request.
 
-Observe stdin at the driver's write and both output streams at its line reader. Match the driver's
-decoded permission request by tool use id and exact tool name, and keep its line for the report. Hold an ask for
+The tap sees an automatic answer before the driver queues it and publishes the proposal.
+Record stdin only at the actual write and both output streams at the line reader. Match the permission
+request to the proposal by tool use id and exact tool name, and keep its line for the report. Hold an ask for
 400 ms before replying. Check the targets at line boundaries and at exit. Record the first
 observation beside the tape, including an effect before permission or after refusal. Verify the
 allowed files' contents after exit. Record the first missed observation per target with its line.

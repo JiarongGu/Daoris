@@ -9,9 +9,9 @@ public sealed partial class Codec
 {
     const string DoorPrefix = "mcp__daoris__";
 
-    internal static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit",
+    public static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit",
         "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide", "Artifact", "SendUserFile", "ClaudeDesign"];
-    internal static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
+    public static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
     internal static readonly ImmutableArray<string> TurnStarters = ["Monitor", "CronCreate", "ScheduleWakeup", "SetGoal", "RemoteTrigger", "Workflow"];
     internal static readonly ImmutableArray<string> Unavailable = ["SendMessage", "EnterWorktree", "ExitWorktree"];
 

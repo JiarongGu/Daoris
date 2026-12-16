@@ -4,18 +4,8 @@ using Daoris.Runtime;
 
 namespace Daoris.Driver.Claude;
 
-public interface IClaudeProbe : IStreamCapture
-{
-    void Permission(string id, string tool, bool held);
-    static ImmutableArray<string> Writes => Codec.Writes;
-    static ImmutableArray<string> Executions => Codec.Executions;
-    static string TranscriptFolder(string home, string folder) => Launch.TranscriptFolder(home, folder);
-}
-
 public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> models, TimeProvider clock) : IDriver
 {
-    public IClaudeProbe? Probe { get; init; }
-
     readonly Card card = new("claude")
     {
         Models = models, Seeding = Seeding.Plain, Resumes = true, MidTurn = false, DeliversRefusalReason = true,
@@ -39,8 +29,6 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
             }
             var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
             return new(launch.Program, launch.Arguments, launch.Folder, launch.Environment,
-                program => Probe is null
-                    ? new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock)
-                    : new ProbeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock, Probe));
+                program => new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock));
         }, ct);
 }

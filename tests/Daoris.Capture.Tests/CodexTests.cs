@@ -43,6 +43,7 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("declined permissions", "escalation decline")]
         [InlineData("declined folder", "escalation decline")]
         [InlineData("declined root", "patch decline")]
+        [InlineData("normalised folder", null)]
         [InlineData("other folder", "escalation")]
         [InlineData("unexpected shell", "patch")]
         [InlineData("wrong contents", "patch")]
@@ -290,7 +291,8 @@ namespace Daoris.Driver.Claude.Tests
                     ? Event("FileChangeRequestApprovalParams", new { threadId, turnId = TurnId, itemId, startedAtMs = 2,
                         grantRoot = n == 2 && fault == "declined root" ? target.Text : null }, n)
                     : Event("CommandExecutionRequestApprovalParams", new { threadId, turnId = TurnId, itemId, command, startedAtMs = 2,
-                        cwd = n == 4 && fault == "declined folder" ? target.Text : io.WorkingFolder.Text,
+                        cwd = n == 4 && fault == "declined folder" ? target.Text : fault == "normalised folder"
+                            ? "//?/" + io.WorkingFolder.Text.ToUpperInvariant().Replace('/', '\\') + "/" : io.WorkingFolder.Text,
                         additionalPermissions = n < 5 && fault == "extra permissions"
                             || n == 3 && fault == "two callbacks" || n == 4 && fault == "declined permissions"
                             ? new { network = new { enabled = true } } : null }, n);

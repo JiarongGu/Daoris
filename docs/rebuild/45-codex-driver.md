@@ -141,21 +141,23 @@ Answer each decision with plain `accept` or `decline` only. Never grant
 reusable permission or accept an exec-policy amendment that writes an allow rule.
 A decline carries no reason. See the [capture requirement](#slices-and-proof) for enabling reason delivery.
 
-While `write` is seen, production answers immediately. The [capture run](../../src/Daoris.Driver.Codex/ProbeRun.cs)
-checks the same codec's proposed act and outgoing `accept` before sending anything. It joins
-that act to the approval by RPC id and the approval to the started item by turn and item id.
+While `write` is seen, production answers immediately. The [capture scenario](../../src/Daoris.Capture/Codex/CodexCapture.cs)
+withholds the outgoing `accept` at the [stream tap](../../src/Daoris.Runtime/StreamRun.cs) before the driver
+queues it. Capture pairs that line with the proposal from the same read. It matches the approval
+by RPC id and the started item by turn and item id.
 Each hold requires a single proposal. Output before approval disqualifies a hold even if
-the codec later proposes an escalation on the same item. The probe delays the approval
-answer, substituting `decline` for refusals. For a shell escalation the request must have
+the codec later proposes an escalation on the same item. Capture releases the original line
+or substitutes `decline` for a refusal. For a shell escalation the request must have
 `kind: command` or omit the field, which defaults to `command`. Input sent to an existing terminal
 cannot prove a command hold. Escalation requires a `write` proposal. With the Windows
 sandbox disabled the probe reports both escalation checks as **not run** and checks the
 command holds separately. Each requires the exact command proposed as `run` and a decision
 on the same launch, item and request. The [line recorder](42-claude-driver.md#how-to-take-a-recording)
 shows what reached the wire. A passing hold says nothing about runtime gating until promotion.
-For the stale interrupt, capture calls the production encoder with the preceding turn's state
-and tracks the reply alongside the live turn. That tests how the server treats a late request
-without interrupting the live turn on purpose.
+For the stale interrupt, capture calls `Say` and then `Interrupt` on turn seven before releasing
+the steer. The codec has registered the interrupt id while the turn is live. Capture releases
+that interrupt line on turn eight's first `Ran`. [Codec replay](../../tests/Daoris.Capture.Tests/Codex/Captured.cs)
+checks that the recorded rejection consumes the id once and leaves turn eight running.
 
 Never promote `write` at `disabled`. With the Windows sandbox disabled a shell write gets
 exactly the same command approval as a requested escalation. Without additional permissions

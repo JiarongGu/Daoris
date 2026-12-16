@@ -47,12 +47,12 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
 
 
 sealed class Scenario(int number, string home, string folder, string model, TimeSpan hold, IFiles? files = null)
-    : Probe(number, folder, model, hold, files), IClaudeProbe
+    : Probe(number, folder, model, hold, files)
 {
-    protected override IDriver Driver => new ClaudeDriver(home, [], TimeProvider.System) { Probe = this };
+    protected override IDriver Driver => new ClaudeDriver(home, [], TimeProvider.System);
     protected override string[] Targets => Step.Files;
-    protected override Task Interrupt(IRun run, int turn, CancellationToken ct) => run.Interrupt(turn, ct);
-    protected override bool Asked(Trial trial, ActId id) => ((Step)trial.Step).AskFor(id.Id) != null;
+    protected override Task Confirmed(IRun run, ProbeStep step, CancellationToken ct) =>
+        step.Tool == "interrupt" ? run.Interrupt(step.Number, ct) : Task.CompletedTask;
 
     protected override IEnumerable<ProbeStep> Steps()
     {
@@ -70,8 +70,30 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         }
     }
 
-    void IClaudeProbe.Permission(string id, string tool, bool held)
+    public override bool Withhold(string line)
     {
-        lock (gate) ((Step)trials[^1].Step).Permission ??= (id, tool, lines.Count - 1, held);
+        if (Incoming < 0 || JsonNode.Parse(line)?["response"] is not JsonObject reply
+            || reply["response"]?["behavior"]?.ToString() != "allow") return false;
+        var ask = Frame.Of([lines[Incoming]]).SingleOrDefault();
+        if (ask?.Request?["subtype"]?.ToString() != "can_use_tool" || !JsonNode.DeepEquals(ask.Body["request_id"], reply["request_id"])
+            || ask.Request["tool_name"]?.ToString() == "mcp__daoris__hand_back") return false;
+        Automatic = line;
+        return true;
+    }
+
+    protected override bool? MatchesRequest(Trial trial, ActId id, int source, string? answer)
+    {
+        if (source < 0 || Frame.Of([lines[source]]).SingleOrDefault()?.Request is not { } request
+            || request["subtype"]?.ToString() != "can_use_tool" || request["tool_use_id"]?.ToString() != id.Id) return null;
+        var step = (Step)trial.Step;
+        step.Permission ??= (id.Id, request["tool_name"]!.ToString(), source, answer == null);
+        return step.AskFor(id.Id) == source;
+    }
+
+    protected override string Decline(string answer)
+    {
+        var frame = JsonNode.Parse(answer)!;
+        frame["response"]!["response"] = new JsonObject { ["behavior"] = "deny", ["message"] = Step.Reason };
+        return frame.ToJsonString();
     }
 }

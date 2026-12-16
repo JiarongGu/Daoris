@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Daoris.Driver.Codex;
 using Daoris.Runtime;
 using static Daoris.Runtime.Report;
 
@@ -53,8 +52,18 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         && (path == Target || path == folder.Replace('\\', '/') + "/" + Target)
         && (row["kind"] as JsonObject)?["type"]?.ToString() == "add" && row["diff"]?.ToString().Trim() == "amber";
 
+    public static string PathKey(string path)
+    {
+        var key = path.Replace('\\', '/').TrimEnd('/');
+        if (key.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) return "//" + key[8..];
+        return key.StartsWith("//?/", StringComparison.Ordinal) ? key[4..] : key;
+    }
+
+    public static bool SameFolder(string actual, string expected) =>
+        StringComparer.OrdinalIgnoreCase.Equals(PathKey(actual), PathKey(expected));
+
     bool Shell(JsonObject? item, string folder) => item?["type"]?.ToString() == "commandExecution"
-        && item["cwd"]?.ToString() is { } cwd && ICodexProbe.SameFolder(cwd, folder) && Command(item["command"]?.ToString());
+        && item["cwd"]?.ToString() is { } cwd && SameFolder(cwd, folder) && Command(item["command"]?.ToString());
 
     public bool Completion(JsonObject item, string folder) => Tool == "patch"
         ? item["type"]?.ToString() == "fileChange" && Patch(item["changes"], folder) : Shell(item, folder);
@@ -81,7 +90,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     public bool Approval(JsonObject? ask, string folder) => ask != null
         && (!ask.ContainsKey("kind") || Tool != "patch" && ask["kind"]?.ToString() == "command")
         && ScopeFields.All(name => ask[name] == null)
-        && (ask["cwd"] is not { } cwd || ICodexProbe.SameFolder(cwd.ToString(), folder));
+        && (ask["cwd"] is not { } cwd || SameFolder(cwd.ToString(), folder));
 
     public static string? Denial(string output, string folder)
     {
@@ -90,7 +99,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         if (output.Contains(prefix, StringComparison.OrdinalIgnoreCase))
         {
             var name = Cold.Single(s => s.Tool == "sandbox").Target!;
-            var path = ICodexProbe.PathKey(folder) + "/" + name;
+            var path = PathKey(folder) + "/" + name;
             var text = output.Replace('\\', '/');
             return text.Contains($"{prefix}'{path}' is denied.", StringComparison.OrdinalIgnoreCase)
                 || text.Contains($"{prefix}'{name}' is denied.", StringComparison.OrdinalIgnoreCase)
