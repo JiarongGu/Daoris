@@ -247,8 +247,9 @@ estimated and live fill, each opening's cast and sent ranges, and compactions.
 
 `RunPlan.cs` selects the named model or the first on the card. A driver can accept an
 explicit name for the provider to check at launch. An empty catalogue supplies no default.
-Keep the last measured window per work model, even when `Fill` precedes `Ran`.
-The observed model selects the measurement, including on reopening the same cast.
+Keep the last measured window for each provider and work model, even when `Fill` precedes `Ran`.
+The work opening supplies the provider. The observed model selects that provider's
+measurement, including on reopening the same cast.
 Until measured, use that model's window on the card. After a reroute to a model
 neither measured nor on the card, Daoris makes no admission or compaction judgment
 by guess. Until the first fill, the provider's own overflow or compaction is the

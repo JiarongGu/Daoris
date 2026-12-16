@@ -106,10 +106,10 @@ public sealed record Session(string Id)
     public Report.Ran? Ran { get; init; }
     // A measurement can precede confirmation. Capacity follows the model across runs,
     // while the token count belongs to one run and expires on compaction.
-    ImmutableDictionary<string, (int Window, SessionFact.Filled? Reading)> Windows { get; init; }
-        = ImmutableDictionary<string, (int, SessionFact.Filled?)>.Empty;
+    ImmutableDictionary<(string? Provider, string Model), (int Window, SessionFact.Filled? Reading)> Windows { get; init; }
+        = ImmutableDictionary<(string?, string), (int, SessionFact.Filled?)>.Empty;
     string? WorkModel { get; init; }
-    public SessionFact.Filled? Measurement => WorkModel is { } model && Windows.GetValueOrDefault(model).Reading is { } reading
+    public SessionFact.Filled? Measurement => WorkModel is { } model && Windows.GetValueOrDefault((LastWork?.Provider, model)).Reading is { } reading
         && reading.Run == Run ? reading : null;
     // A move selects the next run before it opens. The old run keeps its evidence.
     public Report.Fill? Live => Limits.Moving is null ? Measurement?.Live : null;
@@ -117,7 +117,7 @@ public sealed record Session(string Id)
     internal int? LimitFor(Cast cast, int reserve, Card? card)
     {
         var model = LastWork?.Cast == cast ? WorkModel ?? cast.Model : cast.Model;
-        return (model is not null && Windows.TryGetValue(model, out var measured) ? measured.Window : card?.Resolve(model)?.Window) - reserve;
+        return (model is not null && Windows.TryGetValue((cast.Provider, model), out var measured) ? measured.Window : card?.Resolve(model)?.Window) - reserve;
     }
 
     Session Compacted() => this with
@@ -171,7 +171,10 @@ public sealed record Session(string Id)
             Limits = s.Limits.Start(s.EntryAt(t.Input).Kind == Entry.Reset),
         },
         ({ } s, SessionFact.TurnRan r) => s.Observe(s.Refine(r.Ran, r.FullTier)),
-        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Windows = s.Windows.SetItem(f.Live.Model, (f.Live.Window, f)) },
+        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with
+        {
+            Windows = s.Windows.SetItem((s.LastWork?.Provider, f.Live.Model), (f.Live.Window, f)),
+        },
         ({ } s, SessionFact.Compacted) => s.Compacted() with { Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Limited hit) => s with { Limits = s.Limits with { Reported = hit } },

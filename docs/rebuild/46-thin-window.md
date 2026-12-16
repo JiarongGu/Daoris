@@ -78,7 +78,8 @@ The image behind the startup colour warning in that run is not a Daoris asset.
 Pick a folder, enter `builder`, preview and start with a brief. Saved edits reload. Preview again
 to see them. [Prepared attempts](44-limits.md#which-account-runs) retain their cast and account.
 With no desktop catalogue Codex checks the explicit model. Show fill alone until Codex reports
-capacity for that model. The runtime subtracts its reserve from the [model's own
+capacity for that model. The runtime keeps each provider's measurements separate
+and subtracts its reserve from the [model's own
 window](41-runtime.md#context) when known.
 
 ## One stream of rows

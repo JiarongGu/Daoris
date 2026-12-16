@@ -127,6 +127,20 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public void Providers_with_the_same_model_name_keep_independent_windows()
+    {
+        var cast = new Cast(Rig.Provider, "asked");
+        var other = new Cast("second", cast.Model);
+        var opened = new SessionFact.RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], 500, 0);
+        var first = Rig.Fold(new Session("s"), opened, new SessionFact.Filled("s", 1, new(1, 80, 900, "asked")));
+        var card = new Scripted(other.Provider!).Describe();
+        Assert.Equal(card.Resolve(other.Model)!.Window, first.LimitFor(other, 0, card));
+        var both = Rig.Fold(first, opened with { Run = 2, Cast = other }, new SessionFact.Filled("s", 2, new(2, 30, 400, "asked")));
+        Assert.Equal(400, both.LimitFor(other, 0, card));
+        Assert.Equal(900, both.LimitFor(cast, 0, driver.Describe()));
+    }
+
+    [Fact]
     public void A_measurement_follows_its_model_through_reordering_and_reopening()
     {
         var card = driver.Describe();
