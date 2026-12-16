@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using Daoris.Configuration;
@@ -249,28 +248,6 @@ public sealed partial class RuntimeService
         }
     }
 
-    /// <summary>Record the start and give out its id, the start's seq, together.</summary>
-    async Task StartAsync(Read read, ImmutableArray<LimitStep>? onLimit)
-    {
-        var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
-        var m = read.Message.Message;
-        var folder = Text(m, "folder")?.Trim();
-        if (string.IsNullOrEmpty(folder))
-        {
-            await AnswerAsync(read, Refusal(m, "a start needs a folder")).ConfigureAwait(false);
-            return;
-        }
-        var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
-        var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit);
-        var step = Machine.On(null, null, start).Following(read.Message.Seq);
-        var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
-        try
-        {
-            await WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask)).ConfigureAwait(false);
-        }
-        catch (FactRefused e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); }
-    }
-
     void Begin(string id, Life life) => life.Ended = Task.Run(() => SuperviseAsync(id, life));
 
     Message ContextOf(Message request) => Table().TryGetValue(request.Subject, out var session)
@@ -472,138 +449,8 @@ public sealed partial class RuntimeService
         await ApplyAsync(before, life, step, input, item as Receipt, input is Input.Settled ? proof : null).ConfigureAwait(false);
     }
 
-    async Task CarryAsync(string id, Life life, Do action)
-    {
-        switch (action)
-        {
-            case Do.Prepare p:
-                await PrepareAsync(id, life, p).ConfigureAwait(false);
-                break;
-            case Do.Admit:
-                life.Token.ThrowIfCancellationRequested();
-                await StepAsync(id, life, RunPlan.Unavailable(life.Given!, life.Provider.Card) is { } unavailable
-                    ? new Input.Failed(unavailable) : admission.Admit(id, life.Prepared)).ConfigureAwait(false);
-                break;
-            case Do.Open opening:
-                await OpenRunAsync(id, life, opening).ConfigureAwait(false);
-                break;
-            case Do.Reserve reserve:
-                await StepAsync(id, life, reserve.Offer with { Reserved = admission.Reserve(id, wait: false) }).ConfigureAwait(false);
-                break;
-            case Do.GiveBack or Do.Reply:
-                life.EndWork();
-                if (action is Do.GiveBack { Pause: true }) life.PausePull(policy.Backoff, clock);
-                break;
-            case Do.Notify:
-                life.ResumePull();
-                break;
-            case Do.Turn when Machine.BeforeTurn(life.Take) is { } lost:
-                await StepAsync(id, life, lost).ConfigureAwait(false);
-                break;
-            case Do.Turn t:
-                life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
-                break;
-            case Do.Say say:
-                life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));
-                break;
-            case Do.Interrupt i:
-                life.Current!.Bound(new Life.Due(i.Running), policy.Ending, clock);
-                life.Current.Call((run, ct) => run.Interrupt(i.Running, ct));
-                break;
-            case Do.Ask q:
-                _ = life.AwaitAsync(life.Agent!, RouteAsync(Table()[id], q.Question, life.Token));
-                break;
-            case Do.Decide d:
-                life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
-                break;
-            case Do.Result r:
-                life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
-                break;
-            case Do.Close close:
-                _ = life.Current!.Close(policy, clock, close);
-                break;
-            case Do.Backoff b:
-                life.After(new Input.Retry(b.Attempt, b.Run), Task.Delay(policy.Backoff, clock, life.Token));
-                break;
-            case Do.Leave or Do.Release:
-                admission.Leave(id);
-                if (action is Do.Leave || life.Agent is not { } releasing) break;
-                if (life.Direct.HasLeases && Table()[id].Listening) break;
-                if (life.Reading is { } reading && (action is Do.Release { Drain: true } || reading.IsCompletedSuccessfully)
-                    && !life.Token.IsCancellationRequested
-                    && await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)
-                    await StepAsync(id, life, last).ConfigureAwait(false);
-                life.Release();
-                await releasing.DisposeAsync().ConfigureAwait(false);
-                if (Table()[id].Parent is null) await Configured(ConfigurationService.Release, id, life.Prepared).ConfigureAwait(false);
-                else await writes.RetryAsync(() => ConfigurationService.EndConsumerAsync(handle, releasing.Consumer, id, "released"), life.Token).ConfigureAwait(false);
-                break;
-        }
-    }
-
     async Task<Receipt?> ReadAsync(Handle agent, CancellationToken token) =>
         await agent.ReadAsync(token).ConfigureAwait(false) is { } read ? new(read, Renewing(agent, read)) : null;
-
-    (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name ? drivers.GetValueOrDefault(name) : default;
-
-    /// <summary>The same immutable card for preview, run planning and limit moves.</summary>
-    public Card? Describe(Cast cast) => Provider(cast).Item2;
-
-    async Task OpenRunAsync(string id, Life life, Do.Open opening)
-    {
-        var session = Table()[id];
-        var given = life.Given!;
-        if (opening.Summary is not null)
-        {
-            if (life.Summary is { } cached) given = cached;
-            else
-            {
-                var (summary, stopped) = await life.PrepareAsync(opening, ct => given.ForSummaryAsync(policy.CompactionCast, ExplainCast(session, ct))).ConfigureAwait(false);
-                if (stopped) return;
-                given = summary with { Doors = summary.Doors.Clear() };
-                if (given.Refusal is null) life.Summary = given;
-            }
-        }
-        var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
-        var plan = RunPlan.Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
-            : RunPlan.Decide(session, card!, given, policy.Reserve, opening);
-        if (plan is RunPlan.Seed { Opened: { Summary: not null, Cast: var cast } }
-            && Accounts.GetValueOrDefault((cast.Provider!, cast.Account))?.Limit is { Last.Summary: true } reset && reset.Next > clock.GetUtcNow())
-            plan = new RunPlan.Failure("the summary account is limited");
-        if (plan is RunPlan.Failure failure)
-        {
-            await StepAsync(id, life, opening.Summary is { } pressure
-                ? new Input.NoSummary(pressure, given.Cast, failure.Why) : new Input.Failed(failure.Why)).ConfigureAwait(false);
-            return;
-        }
-        StartRun(life, (RunPlan.Seed)plan, driver!, card!);
-    }
-
-    void StartRun(Life life, RunPlan.Seed seed, IDriver driver, Card card)
-    {
-        life.Open(seed, driver, card,
-            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, name => EndLaunchAsync(name, life.Token)));
-        if (seed.Opened.Summary is not null)
-            life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
-    }
-
-    async Task EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null)
-    {
-        var hal = new HalClient(handle);
-        var deadline = recovery ?? writes.Deadline;
-        async Task<CallResult> End()
-        {
-            until.ThrowIfCancellationRequested();
-            using var bound = new CancellationTokenSource(policy.Ending, clock);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(until, bound.Token);
-            var token = linked.Token;
-            try { return await hal.EndGroupAsync(name, deadline, token).WaitAsync(token).ConfigureAwait(false); }
-            catch (OperationCanceledException) when (bound.IsCancellationRequested) { return new(Fault.TimedOut); }
-        }
-        var result = await writes.RetryAsync(End, until, deadline,
-            repeat: r => !r.Done && r.Fault is not (Fault.Refused or Fault.Denied or Fault.BadName)).ConfigureAwait(false);
-        if (!result.Done) throw new FactRefused(result.Reason);
-    }
 
     ITimer? Renewing(Handle reader, Read read)
     {

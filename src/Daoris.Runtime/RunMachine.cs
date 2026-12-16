@@ -178,3 +178,24 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
     public Task<CallResult> KillAsync(string tree, CancellationToken ct) =>
         detached.IsCancellationRequested ? Task.FromCanceled<CallResult>(detached) : writes.RetryAsync(() => hal.KillAsync(tree, writes.Deadline, ct), ct);
 }
+
+public sealed partial class RuntimeService
+{
+    async Task EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null)
+    {
+        var hal = new HalClient(handle);
+        var deadline = recovery ?? writes.Deadline;
+        async Task<CallResult> End()
+        {
+            until.ThrowIfCancellationRequested();
+            using var bound = new CancellationTokenSource(policy.Ending, clock);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(until, bound.Token);
+            var token = linked.Token;
+            try { return await hal.EndGroupAsync(name, deadline, token).WaitAsync(token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (bound.IsCancellationRequested) { return new(Fault.TimedOut); }
+        }
+        var result = await writes.RetryAsync(End, until, deadline,
+            repeat: r => !r.Done && r.Fault is not (Fault.Refused or Fault.Denied or Fault.BadName)).ConfigureAwait(false);
+        if (!result.Done) throw new FactRefused(result.Reason);
+    }
+}

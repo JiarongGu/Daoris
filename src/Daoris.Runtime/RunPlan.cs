@@ -73,3 +73,49 @@ public abstract record RunPlan
         });
     }
 }
+
+public sealed partial class RuntimeService
+{
+    (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name ? drivers.GetValueOrDefault(name) : default;
+
+    /// <summary>The same immutable card for preview, run planning and limit moves.</summary>
+    public Card? Describe(Cast cast) => Provider(cast).Item2;
+
+    async Task OpenRunAsync(string id, Life life, Do.Open opening)
+    {
+        var session = Table()[id];
+        var given = life.Given!;
+        if (opening.Summary is not null)
+        {
+            if (life.Summary is { } cached) given = cached;
+            else
+            {
+                var (summary, stopped) = await life.PrepareAsync(opening, ct => given.ForSummaryAsync(policy.CompactionCast, ExplainCast(session, ct))).ConfigureAwait(false);
+                if (stopped) return;
+                given = summary with { Doors = summary.Doors.Clear() };
+                if (given.Refusal is null) life.Summary = given;
+            }
+        }
+        var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
+        var plan = RunPlan.Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
+            : RunPlan.Decide(session, card!, given, policy.Reserve, opening);
+        if (plan is RunPlan.Seed { Opened: { Summary: not null, Cast: var cast } }
+            && Accounts.GetValueOrDefault((cast.Provider!, cast.Account))?.Limit is { Last.Summary: true } reset && reset.Next > clock.GetUtcNow())
+            plan = new RunPlan.Failure("the summary account is limited");
+        if (plan is RunPlan.Failure failure)
+        {
+            await StepAsync(id, life, opening.Summary is { } pressure
+                ? new Input.NoSummary(pressure, given.Cast, failure.Why) : new Input.Failed(failure.Why)).ConfigureAwait(false);
+            return;
+        }
+        StartRun(life, (RunPlan.Seed)plan, driver!, card!);
+    }
+
+    void StartRun(Life life, RunPlan.Seed seed, IDriver driver, Card card)
+    {
+        life.Open(seed, driver, card,
+            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, name => EndLaunchAsync(name, life.Token)));
+        if (seed.Opened.Summary is not null)
+            life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
+    }
+}

@@ -53,7 +53,7 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    can later read the result by that id. `session.requested` records the trimmed folder
    separately from the place that selects configuration. Every run opens in that recorded
    folder, including after replay.
-2. **Prepare.** `Preparation.cs` obtains the first attempt's consumer and givens from
+2. **Prepare.** `Preparation.cs` records the start and obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `session.opened` identifies the attempt,
    role, place, consumer, requested and resolved casts and whether it serves queues.
    When configuration prepared the attempt, the opening includes its effective profile
@@ -65,7 +65,7 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    Later openings keep the entries and continue numbering runs and turns.
 3. **Admit.** `Admission.cs` queues prepared sessions in arrival order once `Policy.Resident`
    places are taken. An admission belongs to one attempt. A stop gives up even a reserved place.
-4. **Open.** `RunPlan.cs` assembles the window for the selected driver. The life holds the
+4. **Open.** `RunPlan.cs` selects the driver, plans the launch and assembles the window for the selected driver. The life holds the
    [logical run](47-run-settlement.md#2-one-owner-and-one-way-to-start) (D33) before calling the driver.
    Each launch commits `run.opening` with the run number, attempt and Hal group name before dispatch.
    `RunOpening.cs` buffers reports while the life can still take a stop. `Ready` makes the run
@@ -311,7 +311,7 @@ the driver reports `ProviderCompacted` and the runtime retires the mark. The run
 `Open` receives `RunStart` with cast, harness, folder, environment, seed, mark and offered
 doors. `RunDoor.cs` extracts `result` for hand-back, the argument object for questions and
 helpers, and `input` for other text doors. The driver's only route to Hal is the machine
-the life supplies for this opening. `RunMachine.cs` opens each registered group and starts
+the life supplies for this opening. `RunMachine.cs` settles launches through Hal, opens each registered group and starts
 in it through the consumer. Closing bars more starts. The runtime can end the group
 through its own handle even when the consumer is gone. Program streams stay off the
 record. `proc.ended@1` routes by starter and tree.

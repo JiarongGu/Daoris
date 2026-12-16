@@ -1,4 +1,7 @@
+using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.Json;
+using static Daoris.Runtime.RuntimeProtocol;
 using Daoris.Configuration;
 using Daoris.Kernel;
 
@@ -6,6 +9,28 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
+    /// <summary>Record the start and give out its id, the start's seq, together.</summary>
+    async Task StartAsync(Read read, ImmutableArray<LimitStep>? onLimit)
+    {
+        var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
+        var m = read.Message.Message;
+        var folder = Text(m, "folder")?.Trim();
+        if (string.IsNullOrEmpty(folder))
+        {
+            await AnswerAsync(read, Refusal(m, "a start needs a folder")).ConfigureAwait(false);
+            return;
+        }
+        var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
+        var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit);
+        var step = Machine.On(null, null, start).Following(read.Message.Seq);
+        var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
+        try
+        {
+            await WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask)).ConfigureAwait(false);
+        }
+        catch (FactRefused e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); }
+    }
+
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
     {
         var session = Table()[id];

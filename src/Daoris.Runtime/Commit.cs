@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Kernel;
 using static Daoris.Runtime.RuntimeProtocol;
 
@@ -227,5 +228,74 @@ public sealed partial class RuntimeService
             EndChildren(s);
         }
         foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
+    }
+
+    async Task CarryAsync(string id, Life life, Do action)
+    {
+        switch (action)
+        {
+            case Do.Prepare p:
+                await PrepareAsync(id, life, p).ConfigureAwait(false);
+                break;
+            case Do.Admit:
+                life.Token.ThrowIfCancellationRequested();
+                await StepAsync(id, life, RunPlan.Unavailable(life.Given!, life.Provider.Card) is { } unavailable
+                    ? new Input.Failed(unavailable) : admission.Admit(id, life.Prepared)).ConfigureAwait(false);
+                break;
+            case Do.Open opening:
+                await OpenRunAsync(id, life, opening).ConfigureAwait(false);
+                break;
+            case Do.Reserve reserve:
+                await StepAsync(id, life, reserve.Offer with { Reserved = admission.Reserve(id, wait: false) }).ConfigureAwait(false);
+                break;
+            case Do.GiveBack or Do.Reply:
+                life.EndWork();
+                if (action is Do.GiveBack { Pause: true }) life.PausePull(policy.Backoff, clock);
+                break;
+            case Do.Notify:
+                life.ResumePull();
+                break;
+            case Do.Turn when Machine.BeforeTurn(life.Take) is { } lost:
+                await StepAsync(id, life, lost).ConfigureAwait(false);
+                break;
+            case Do.Turn t:
+                life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
+                break;
+            case Do.Say say:
+                life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));
+                break;
+            case Do.Interrupt i:
+                life.Current!.Bound(new Life.Due(i.Running), policy.Ending, clock);
+                life.Current.Call((run, ct) => run.Interrupt(i.Running, ct));
+                break;
+            case Do.Ask q:
+                _ = life.AwaitAsync(life.Agent!, RouteAsync(Table()[id], q.Question, life.Token));
+                break;
+            case Do.Decide d:
+                life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
+                break;
+            case Do.Result r:
+                life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
+                break;
+            case Do.Close close:
+                _ = life.Current!.Close(policy, clock, close);
+                break;
+            case Do.Backoff b:
+                life.After(new Input.Retry(b.Attempt, b.Run), Task.Delay(policy.Backoff, clock, life.Token));
+                break;
+            case Do.Leave or Do.Release:
+                admission.Leave(id);
+                if (action is Do.Leave || life.Agent is not { } releasing) break;
+                if (life.Direct.HasLeases && Table()[id].Listening) break;
+                if (life.Reading is { } reading && (action is Do.Release { Drain: true } || reading.IsCompletedSuccessfully)
+                    && !life.Token.IsCancellationRequested
+                    && await reading.WaitAsync(policy.Ending, clock).ConfigureAwait(false) is { } last)
+                    await StepAsync(id, life, last).ConfigureAwait(false);
+                life.Release();
+                await releasing.DisposeAsync().ConfigureAwait(false);
+                if (Table()[id].Parent is null) await Configured(ConfigurationService.Release, id, life.Prepared).ConfigureAwait(false);
+                else await writes.RetryAsync(() => ConfigurationService.EndConsumerAsync(handle, releasing.Consumer, id, "released"), life.Token).ConfigureAwait(false);
+                break;
+        }
     }
 }
