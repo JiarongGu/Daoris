@@ -145,21 +145,39 @@ namespace Daoris.Driver.Claude.Tests
         public async Task A_null_start_path_reports_that_the_rollout_could_not_be_cleaned_up()
         {
             var other = FilePath.Parse(home.Replace('\\', '/')) / "sessions/other.jsonl";
+            Assert.Contains("rollout", await RolloutFailure<InvalidDataException>(null, other));
+        }
+
+        [Fact]
+        public async Task A_scrub_failure_is_reported_before_a_rollout_cleanup_failure()
+        {
+            File.WriteAllText(Path.Combine(root, "terms"), "actual"); // The model reported by the fake.
+            var outside = FilePath.Parse(home.Replace('\\', '/')) / "other.jsonl";
+            var message = await RolloutFailure<AggregateException>(outside, outside);
+            Assert.Collection(message.Split(Environment.NewLine), run => Assert.Contains("Private name", run),
+                cleanup => Assert.Contains("rollout", cleanup));
+            Assert.DoesNotContain("actual", message);
+        }
+
+        async Task<string> RolloutFailure<T>(FilePath? start, FilePath resume) where T : Exception
+        {
             var server = new Codex.Tests.Server
             {
+                Rollout = start,
                 Profile = io => { work = io.WorkingFolder; return new { id = ":read-only" }; },
-                Turns = async s => { await s.Probes(null); s.Rollout = other; }
+                Turns = async s => { await s.Probes(null); s.Rollout = resume; }
             };
-            await server.Files.CreateFolderAsync(other.Parent!.Value);
-            await server.Files.WriteWholeAsync(other, new byte[1], ct);
-            var error = await Assert.ThrowsAsync<InvalidDataException>(() => Capture.Run(new Captures.Codex.CodexCapture(),
+            await server.Files.CreateFolderAsync(resume.Parent!.Value);
+            await server.Files.WriteWholeAsync(resume, new byte[1], ct);
+            var error = await Assert.ThrowsAsync<T>(() => Capture.Run(new Captures.Codex.CodexCapture(),
                 root, home, "requested", server.Files, server.Processes, ct, TimeSpan.Zero).WaitAsync(ct));
             server.Verify();
-            Assert.Contains("rollout", error.Message);
-            Assert.DoesNotContain(home, error.Message);
+            var message = Command.Failure(error);
+            Assert.DoesNotContain(home, message);
             Assert.Null(await server.Files.StatAsync(work));
-            Assert.NotNull(await server.Files.StatAsync(other));
+            Assert.NotNull(await server.Files.StatAsync(resume));
             Assert.Equal(0, server.Processes.Alive);
+            return message;
         }
     }
 }

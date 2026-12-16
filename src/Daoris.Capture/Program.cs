@@ -23,17 +23,20 @@ try
 }
 catch (Exception e)
 {
-    Console.Error.WriteLine(e switch
-    {
-        InvalidDataException => e.Message,
-        OperationCanceledException => "Capture cancelled or timed out.",
-        _ => $"Capture failed ({e.GetType().Name}). Check the account folder, PATH and repository access."
-    });
+    Console.Error.WriteLine(Command.Failure(e));
     return 2;
 }
 
 static class Command
 {
+    public static string Failure(Exception error) => error switch
+    {
+        AggregateException errors => string.Join(Environment.NewLine, errors.InnerExceptions.Select(Failure)),
+        InvalidDataException => error.Message,
+        OperationCanceledException => "Capture cancelled or timed out.",
+        _ => $"Capture failed ({error.GetType().Name}). Check the account folder, PATH and repository access."
+    };
+
     public static Provider? Choose(string[] args) => args switch
     {
         ["claude", _, _] or ["claude", _, _, "--dedicated-home"] => new ClaudeCapture(args.Length == 4),

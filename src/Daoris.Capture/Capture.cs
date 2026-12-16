@@ -43,6 +43,7 @@ static class Capture
         var findings = provider.Findings;
         var tapes = new List<Recording>();
         string? mark = null;
+        Exception? failure = null;
         try
         {
             await files.CreateFolderAsync(work).AsTask().WaitAsync(ct);
@@ -69,6 +70,11 @@ static class Capture
             await files.WriteWholeAsync(output, Encoding.UTF8.GetBytes(json), ct);
             return data;
         }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
         finally
         {
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -77,7 +83,13 @@ static class Capture
             {
                 if (provider.Transcript(home, work.Text) is { } transcript) await Remove(transcript.Path, transcript.Tree);
             }
-            await Task.WhenAll(Remove(scratch, true), RemoveTranscript());
+            var removals = Task.WhenAll(Remove(scratch, true), RemoveTranscript());
+            try { await removals; }
+            catch (Exception error) when (failure != null || removals.Exception?.InnerExceptions.Count > 1)
+            {
+                var causes = removals.Exception?.InnerExceptions.AsEnumerable() ?? [error];
+                throw new AggregateException(failure == null ? causes : causes.Prepend(failure));
+            }
         }
     }
 }
