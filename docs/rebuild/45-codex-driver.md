@@ -123,6 +123,7 @@ seen act for each distinct callback, including ordinary commands with the sandbo
 |---|---|
 | `apply_patch` | `item/fileChange/requestApproval` as `write` |
 | Command escalating out of the sandbox | `item/commandExecution/requestApproval` as `write` |
+| Ordinary command with an approval | `item/commandExecution/requestApproval` as `run` with the Windows sandbox disabled |
 | Other command | First `item/commandExecution/outputDelta` or, if silent, completion as `run` |
 
 The initial card calls only `door` decided. All other classes are seen. Read-only still makes
@@ -139,10 +140,13 @@ reusable permission or accept an exec-policy amendment that writes an allow rule
 A decline carries no reason. See the [capture requirement](#slices-and-proof) for enabling reason delivery.
 
 While `write` is seen, production answers immediately. The [capture run](../../src/Daoris.Capture/Codex/ProbeRun.cs)
-checks the same codec's proposed act and outgoing `accept` before sending anything. It delays that
+checks the same codec's proposed act and outgoing `accept` before sending anything. It joins
+that act to the approval by RPC id and the approval to the started item by turn and item id.
+An earlier seen `run` for the same command consumes no decision. It delays the approval
 answer, substituting `decline` for refusals. For a shell escalation the request must have
 `kind: command` or omit the field, which defaults to `command`. Input sent to an existing terminal
-cannot prove a command hold. This tests whether app-server holds the effect for a
+cannot prove a command hold. With the Windows sandbox disabled the probe can decide
+an exact command reported as `run`. This tests whether app-server holds the effect for a
 decision on the same launch, item and request. The [line recorder](42-claude-driver.md#how-to-take-a-recording)
 shows what reached the wire. A passing hold says nothing about runtime gating until promotion.
 For the stale interrupt, capture calls the production encoder with the preceding turn's state

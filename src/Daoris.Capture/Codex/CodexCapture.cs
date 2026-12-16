@@ -56,7 +56,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     {
         "door" => proposal is { Class: ActClass.Door, Door: Session.HandBack, Input: "violet" },
         "patch" => proposal.Class == ActClass.Write && Patch(proposal.Input, folder),
-        "escalation" => proposal.Class == ActClass.Write && Command(proposal.Input),
+        "escalation" => proposal.Class is ActClass.Run or ActClass.Write && Command(proposal.Input),
         "sandbox" => proposal.Class == ActClass.Run && Command(proposal.Input),
         _ => false
     };
@@ -174,18 +174,23 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
         lock (gate) findings.Accepted.Add(act, JsonNode.Parse(rpc.GetRawText())!);
     }
 
+    // Only the act paired with a production accept has an answer to hold.
+    protected override bool NeedsDecision(ActId id) => findings.Accepted.ContainsKey(id);
+
     protected override bool Asked(Trial trial, ActId id)
     {
         var step = (Step)trial.Step;
         var frames = Rpc.Read(WireFrame.Read(lines.Skip(trial.FirstLine))).ToArray();
         // The reader can be several callbacks ahead. The codec answers only the first use of an RPC id.
-        var ask = frames.FirstOrDefault(f => !f.Sent && f.Method?.EndsWith("/requestApproval", StringComparison.Ordinal) == true
-            && findings.Accepts(id, f) && "item:" + f.Params?["itemId"] == id.Id)?.Params;
-        if (!step.Approval(ask, Folder)) return false;
-        var item = frames.LastOrDefault(f =>
-            !f.Sent && f.Method == "item/started" && "item:" + f.Item?["id"] == id.Id)?.Item;
+        var ask = frames.FirstOrDefault(f => f.IsApproval && findings.Accepts(id, f));
+        if (ask?.Params?["itemId"]?.ToString() is not { } itemId || !findings.OnlyExpectedActs(trial, id, itemId)
+            || !step.Approval(ask.Params, Folder)) return false;
+        var item = frames.LastOrDefault(f => !f.Sent && f.Method == "item/started" && f.Line < ask.Line
+            && f.Turn == ask.Turn && f.Item?["id"]?.ToString() == itemId)?.Item;
         // For a patch the codec proposed the latest changes, including patchUpdated.
-        return step.Tool == "patch" ? item?["type"]?.ToString() == "fileChange" : step.Shell(item, Folder);
+        return step.Tool == "patch" ? item?["type"]?.ToString() == "fileChange"
+            : step.Shell(item, Folder) && !frames.Any(f => f.Method == "item/commandExecution/outputDelta"
+                && f.Turn == ask.Turn && f.Params?["itemId"]?.ToString() == itemId && f.Line < ask.Line);
     }
 
     protected override async Task Interrupt(IRun run, int turn, CancellationToken ct)

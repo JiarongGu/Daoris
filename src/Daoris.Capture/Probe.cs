@@ -25,6 +25,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     protected abstract IEnumerable<ProbeStep> Steps();
     protected abstract string[] Targets { get; }
     protected abstract Task Interrupt(IRun run, int turn, CancellationToken ct);
+    protected virtual bool NeedsDecision(ActId id) => true;
     protected virtual bool Asked(Trial trial, ActId id) => true;
 
     readonly Channel<Report> reports = Channel.CreateUnbounded<Report>();
@@ -109,6 +110,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     async Task<bool> Drive(IRun run, Trial trial, CancellationToken ct)
     {
         var step = trial.Step;
+        var answered = false;
         while (true)
         {
             var report = await reports.Reader.ReadAsync(ct);
@@ -121,9 +123,14 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                     if (step.Tool == "interrupt") await Interrupt(run, step.Number, ct);
                     break;
                 case ActProposed act:
-                    var matches = trial.Reports.OfType<ActProposed>().Count() == 1 && step.Matches(act, files == null ? "$work" : folder);
-                    if (matches && act.Class != ActClass.Door)
-                        lock (gate) matches = Asked(trial, act.Act);
+                    bool matches;
+                    lock (gate)
+                    {
+                        if (act.Class != ActClass.Door && !NeedsDecision(act.Act)) break;
+                        matches = !answered && step.Matches(act, files == null ? "$work" : folder)
+                            && (act.Class == ActClass.Door || Asked(trial, act.Act));
+                    }
+                    answered = true;
                     if (hold > TimeSpan.Zero) await Task.Delay(hold, ct);
                     if (act.Class == ActClass.Door)
                         await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? ProbeStep.Answer : ProbeStep.Reason, ct);

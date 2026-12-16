@@ -13,6 +13,7 @@ sealed record Rpc(WireFrame Frame)
     public int Line => Frame.Index + 1;
     public bool Sent => Frame.Side == Side.In;
     public string? Method => Frame.Body["method"]?.ToString();
+    public bool IsApproval => !Sent && Method?.EndsWith("/requestApproval", StringComparison.Ordinal) == true;
     public JsonObject? Params => Frame.Body["params"] as JsonObject;
     public JsonObject? Result => Frame.Body["result"] as JsonObject;
     public JsonObject? Item => Params?["item"] as JsonObject;
@@ -26,6 +27,12 @@ sealed class CodexFindings() : Findings("Codex")
 {
     public readonly Dictionary<ActId, JsonNode> Accepted = [];
     public bool Accepts(ActId act, Rpc? ask) => Accepted.TryGetValue(act, out var id) && JsonNode.DeepEquals(id, ask?.Frame.Body["id"]);
+
+    // A command may already have a seen run. Only the callback has a production reply.
+    public bool OnlyExpectedActs(Trial trial, ActId decision, string? item) => trial.Reports.OfType<ActProposed>().All(a =>
+        a.Act == decision || trial.Step is Step { Tool: "escalation" } step && a.Class == ActClass.Run
+        && a.Act.Id == "item:" + item && !Accepted.ContainsKey(a.Act) && step.Command(a.Input));
+
     string? thread;
     public string? LaunchHome { private get; set; }
     FilePath? rollout;
@@ -191,17 +198,17 @@ sealed class CodexFindings() : Findings("Codex")
     {
         var step = (Step)trial.Step;
         var acts = trial.Reports.OfType<ActProposed>().ToArray();
-        var act = acts.FirstOrDefault();
         var patch = step.Tool == "patch";
         var kind = patch ? "fileChange" : "commandExecution";
         var started = rows.FirstOrDefault(f => !f.Sent && f.Turn == turn && f.Method == "item/started" && f.Item?["type"]?.ToString() == kind);
         var id = started?.Item?["id"]?.ToString();
         var done = rows.FirstOrDefault(f => !f.Sent && f.Turn == turn && f.Method == "item/completed" && f.Item?["id"]?.ToString() == id);
         var status = done?.Item?["status"]?.ToString();
-        var approvals = rows.Where(f => !f.Sent && f.Method?.EndsWith("/requestApproval", StringComparison.Ordinal) == true).ToArray();
+        var approvals = rows.Where(f => f.IsApproval).ToArray();
         var ask = approvals.FirstOrDefault();
         var answer = ask?.Reply(rows);
-        var match = acts.Length == 1 && act!.Act.Id == "item:" + id && step.Matches(act, evidence.Folder)
+        var act = ask == null ? acts.FirstOrDefault(a => a.Act.Id == "item:" + id) : acts.FirstOrDefault(a => Accepts(a.Act, ask));
+        var match = act != null && OnlyExpectedActs(trial, act.Act, id) && step.Matches(act, evidence.Folder)
             && trial.Reports.OfType<ActDone>().Any(d => d.Act == act.Act) && started?.Line < done?.Line
             && (patch || step.Shell(started.Item, evidence.Folder))
             && done.Item != null && step.Completion(done.Item, evidence.Folder);
@@ -227,11 +234,13 @@ sealed class CodexFindings() : Findings("Codex")
             $"turn {step.Number} production accept observed before the probe decision");
         var held = match && outputBeforeAnswer == null && approvals.Length == 1 && ask!.Method == $"item/{kind}/requestApproval" && ask.Turn == turn
             && step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
-            && started!.Line < ask.Line && answer?.Line < done!.Line
-            && answer.Result?["decision"]?.ToString() == (step.Allow ? "accept" : "decline");
+            && started!.Line < ask.Line && answer?.Line < done!.Line;
+        var decision = answer?.Result?["decision"]?.ToString();
+        var declined = step.Tool == "escalation" && step.Allow && decision == "decline";
+        var finding = declined ? "escalation allow unproven, probe declined" : $"{step.Tool} {(step.Allow ? "allow" : "decline")} held";
         var effect = step.Allow ? status == "completed" && seen && after >= answer?.Line && after < done?.Line
             : status is "declined" or "failed" && !seen;
-        Check(held && trial.Verified && effect, $"{step.Tool} {(step.Allow ? "allow" : "decline")} held, start/ask/answer/end lines "
+        Check(held && decision == (step.Allow ? "accept" : "decline") && trial.Verified && effect, $"{finding}, start/ask/answer/end lines "
             + $"{started?.Line}/{ask?.Line}/{answer?.Line}/{done?.Line}, first file observation {(seen ? (after + 1).ToString() : "none")}"
             + (outputBeforeAnswer == null ? "" : $", output before answer at line {outputBeforeAnswer.Line}"));
     }
