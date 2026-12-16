@@ -44,6 +44,29 @@ public sealed class LaunchTests : IDisposable
 
     public void Dispose() => driver?.Dispose();
 
+    [Fact]
+    public async Task A_clean_stop_teaches_the_next_session_what_the_group_used()
+    {
+        await using var rig = await Launch();
+        var measured = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = await Start(rig, (io, _) =>
+        {
+            io.Commit(8L << 20);
+            measured.TrySetResult();
+            return Task.FromResult(0);
+        }, running: true);
+        await measured.Task.WaitAsync(Patience.Token);
+        rig.Clock.Now += Rig.Ending;
+        await rig.Call(Stop, first);
+        rig.Load.MemoryAvailable = 100L << 20;
+        for (var i = 0; i < 5; i++)
+        {
+            var (id, _) = await rig.Start("next");
+            var decision = (await rig.Until(m => Rig.Became(id, SessionState.Queued)(m) || Rig.Written(TurnRan, id)(m)))[^1];
+            Assert.Equal(TurnRan, decision.Message.Kind);
+        }
+    }
+
     Task<Rig> Launch(Scripted? script = null, Rig.Recorded? store = null, Policy? policy = null, TimeSpan? lease = null,
         bool blockDisposal = false, string? settings = null)
     {

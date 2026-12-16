@@ -177,6 +177,17 @@ test("both session headings print the detail even when evidence retains the old 
   assert.equal((await render(store, "en")).match(/Starting/g)?.length, 2);
 });
 
+test("both headings explain which reading holds a session and who is ahead", async () => {
+  for (const reading of ["memory", "processors"]) {
+    const detail = { key: "views.room." + reading, args: { behind: "42", available: "3", need: "8" } };
+    const rows = [list, { ...session, detail }, row(page, "page")];
+    const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
+    await store.open({ place: id });
+    assert.equal((await render(store, "en")).match(/Waiting for room.*?42.*?3.*?8/g)?.length, 2);
+    assert.equal((await render(store, "zh-Hans")).match(/等待资源.*?42.*?3.*?8/g)?.length, 2);
+  }
+});
+
 test("authored exit and turn reasons survive a collision with unrelated catalogue keys", async () => {
   const run = row("r", "run", { evidence: { seq: 1, cause: { key: "status.death" },
     exit: { session: "7", run: 1, cause: "death", reason: "stop" } } });

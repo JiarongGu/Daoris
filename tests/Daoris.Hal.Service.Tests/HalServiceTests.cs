@@ -13,6 +13,33 @@ public sealed class HalServiceTests
 {
     static MemoryStream Content(string text) => new(Encoding.UTF8.GetBytes(text));
 
+    [Fact]
+    public async Task Load_is_a_fresh_gated_read_and_group_end_returns_the_final_measurement()
+    {
+        await using var rig = await Rig.Open();
+        var hal = rig.Hal;
+        var first = (await hal.LoadAsync(rig.Until)).Value!;
+        rig.Load.MemoryAvailable /= 2;
+        rig.Clock.Now += FakeClock.Retry;
+        var next = (await hal.LoadAsync(rig.Until)).Value!;
+        Assert.Equal(first.MemoryAvailable / 2, next.MemoryAvailable);
+        Assert.Equal(rig.Load.Busy, (next.ProcessorBusy - first.ProcessorBusy) / (next.ProcessorTime - first.ProcessorTime));
+        Assert.Equal(rig.Load.Processors, next.Processors);
+        await rig.Policy("deny", new Condition(0, Effect.Deny, new Match(HalProtocol.Load, [])));
+        Assert.Equal(Fault.Refused, (await hal.LoadAsync(rig.Until)).Fault);
+
+        var group = (await hal.OpenGroupAsync("task", rig.Until)).Value!.Group;
+        using var streams = (await hal.StartAsync(Stub, ["alloc 7; busy 250; print ready; hang"], "/work", NoVariables,
+            rig.Until, group: group)).Value!.Streams!;
+        Assert.Equal("ready", await new StreamReader(streams.Output).ReadLineAsync(Patience.Token));
+        var running = (await hal.MeasureAsync(group, rig.Until)).Value!;
+        var final = (await hal.EndGroupAsync(group, rig.Until)).Value!;
+        Assert.Equal(7L << 20, running.Memory);
+        Assert.Equal(running.Memory, final.MemoryPeak);
+        Assert.Equal(TimeSpan.FromMilliseconds(250), final.Processor);
+        Assert.Equal(0, final.Memory);
+    }
+
     static long GeneratedBy(string name)
     {
         Assert.StartsWith("~", name);
@@ -1041,6 +1068,7 @@ public sealed class HalServiceTests
         }
 
         public FakeClock Clock { get; } = new();
+        public FakeLoad Load { get; private set; } = null!;
         public Counted Store { get; } = new();
         public IFiles Files { get; }
         public Handle Tester { get; private set; }
@@ -1069,7 +1097,8 @@ public sealed class HalServiceTests
             var processes = new FakeProcesses(Files) { Clock = Clock, RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
             processes.Register(Stub, Behaviour.Run);
             HalHandle = kernel.Attach(hal);
-            var service = await HalService.OpenAsync(HalHandle, Files, around?.Invoke(processes) ?? processes, many, FakeClock.Lease, Clock);
+            Load = new(Files, Clock);
+            var service = await HalService.OpenAsync(HalHandle, Files, around?.Invoke(processes) ?? processes, Load, many, FakeClock.Lease, Clock);
             loops.Add((HalHandle, serve ? service.RunAsync() : Task.CompletedTask));
             asker = kernel.Attach(caller);
             Hal = new HalClient(asker);

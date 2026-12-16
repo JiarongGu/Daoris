@@ -106,6 +106,28 @@ public sealed class HelperTests
         driver.Current.Report(new Report.ActProposed(new(1, turn, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
 
     [Fact]
+    public async Task A_resuming_helper_counts_during_attachment()
+    {
+        var settings = Settings.Replace("\"version\": 1", $"\"version\":1,\"accounts\":{Rig.Accounts}");
+        await using var rig = await Rig.Open(settings, null, parent, child);
+        var (_, helper) = await StartHelper(rig, running: true);
+        await rig.Call(Stop, helper);
+        var attaching = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Attached = _ => attaching.TrySetResult() ? release.Task.WaitAsync(Patience.Token) : Task.CompletedTask;
+        var resume = rig.Call(Resume, helper);
+        try
+        {
+            await attaching.Task.WaitAsync(Patience.Token);
+            var other = await rig.Running("other");
+            var load = Rig.Body(rig.Record().Single(Rig.Written(ConfigurationService.Prepare, other)));
+            Assert.Contains(load.AsArray(), item => item!["provider"]!.ToString() == "second");
+        }
+        finally { release.TrySetResult(); }
+        Assert.Equal(CarriedOut, (await resume).Reply?.Message.Kind);
+    }
+
+    [Fact]
     public async Task A_missing_steer_reply_cannot_block_a_helpers_hand_back_or_repeat_the_message()
     {
         var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

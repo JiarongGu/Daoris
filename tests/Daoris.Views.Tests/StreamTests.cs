@@ -26,6 +26,24 @@ public sealed class StreamTests
 
     void Send(SessionFact fact) => fold(fact.ToMessage());
 
+    [Fact]
+    public void A_queued_header_tracks_the_live_measure_even_when_no_new_fact_arrives()
+    {
+        views.Room("s", new("memory", 3L << 20, 5L << 20, "12"));
+        var waiting = Change(new Became("s", SessionState.Queued)).Upsert.Single(r => r.Kind == "session");
+        Assert.Equal("views.room.memory", waiting.Detail?.Key);
+        Assert.Equal("12", waiting.Detail?.Args!["behind"]);
+        Assert.Equal("3", waiting.Detail?.Args!["available"]);
+        views.Room("s", new("processors", 0.5, 1, "9"));
+        var changed = Assert.Single(views.Paint()!.Upsert);
+        Assert.True(changed.Version > waiting.Version);
+        Assert.Equal("views.room.processors", changed.Detail?.Key);
+        Assert.Equal("9", changed.Detail?.Args!["behind"]);
+        var started = Change(new Became("s", SessionState.Starting)).Upsert.Single(r => r.Kind == "session");
+        Assert.True(started.Version > changed.Version);
+        Assert.Equal("views.state.Starting", started.Detail?.Key);
+    }
+
     ChangeMsg Change(SessionFact fact)
     {
         Send(fact);

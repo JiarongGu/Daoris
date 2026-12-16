@@ -626,7 +626,7 @@ public sealed class VerbTests
     }
 
     [Theory, ClassData(typeof(Both))]
-    public async Task Admission_is_FIFO_even_when_a_stopped_session_queues_again_on_resume(bool resume)
+    public async Task Equal_holders_keep_arrival_order_even_when_a_stopped_session_queues_again_on_resume(bool resume)
     {
         var hold = new TaskCompletionSource();
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), new Scripted("held", hold.Task), new Scripted(Rig.Provider));

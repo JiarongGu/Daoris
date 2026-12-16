@@ -10,6 +10,23 @@ public sealed class LimitTests
     readonly Scripted builder = Held(), reviewer = Held("second");
 
     [Fact]
+    public void Settling_the_last_door_rechecks_an_overdue_wait_even_without_a_probe_answer()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var act = new ActId(1, 1, "build");
+        var table = new SessionTable(StringComparer.Ordinal)
+            .Fold(new SessionFact.Requested("s", "builder", new(), "/work", "build", null), 1)
+            .Fold(new SessionFact.ActIntended("s", act, ActClass.Door, "build", "", Catch.Decided), 2)
+            .Fold(new SessionFact.Waiting("s", null, null, true, 1, now), 3)
+            .Fold(new SessionFact.Became("s", SessionState.WaitingOnPerson), 4);
+        var done = new SessionFact.ActEnded("s", act, ActEnd.Done, new(3, Entry.Answer, "built"));
+        table.Fold(done, 5, now.AddSeconds(-1), out var early);
+        Assert.Empty(early);
+        table.Fold(done, 5, now, out var due);
+        Assert.Equal(new SessionTable.Wake("s", 3), Assert.Single(due));
+    }
+
+    [Fact]
     public void Reopening_to_settle_a_door_counts_only_after_a_real_resume()
     {
         var table = new SessionTable(StringComparer.Ordinal);
@@ -25,6 +42,27 @@ public sealed class LimitTests
         Assert.Equal(cast, table.Assignments["s"]);
         Fold(new SessionFact.Became("s", SessionState.Stopping));
         Assert.Empty(table.Assignments);
+    }
+
+    [Fact]
+    public async Task An_assignment_has_its_whole_deadline_after_the_previous_choice()
+    {
+        await using var rig = await Rig.Open();
+        using var choosing = new SemaphoreSlim(0, 1);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var choice = rig.Service.SerializedAsync(choosing, async until =>
+        {
+            entered.SetResult();
+            await finish.Task.WaitAsync(Patience.Token);
+            return !until.IsCancellationRequested;
+        }, Patience.Token);
+        rig.Clock.Now += FakeClock.Lease / 2;
+        choosing.Release();
+        await entered.Task.WaitAsync(Patience.Token);
+        rig.Clock.Now += FakeClock.Lease / 2;
+        finish.SetResult();
+        Assert.True(await choice.WaitAsync(Patience.Token));
     }
 
     [Fact]

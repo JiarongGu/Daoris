@@ -54,6 +54,7 @@ sealed class Rig : IAsyncDisposable
         this.drivers = drivers.Length > 0 ? drivers : [new Scripted(Provider)];
         Store = store;
         Files = files;
+        Load = new(files, clock);
         Processes = new(Files);
         var charter = Host.Wiring.Core.Charter;
         if (store.Deny is { } kind) charter = charter with { Rules = charter.Rules.Add(new(0, Effect.Deny, new(kind, [.. store.DenyWhen]))) };
@@ -112,6 +113,7 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The platform's files, Daoris's home among them.</summary>
     public MemoryFiles Files { get; }
+    public FakeLoad Load { get; }
     public FakeProcesses Processes { get; }
 
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
