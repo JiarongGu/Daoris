@@ -53,6 +53,7 @@
   "views.entry.result": "Action result",
   "views.entry.cutoff": "Cut off",
   "views.unavailable": "Could not reach the window service.",
+  "views.pressTimeout": "The reply timed out. The action may have taken effect.",
   "views.refused": "Could not open this view.",
   "sidebar": "Toggle sidebar",
   "needsYou": "Needs you",

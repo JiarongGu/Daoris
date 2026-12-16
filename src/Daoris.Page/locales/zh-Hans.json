@@ -53,6 +53,7 @@
   "views.entry.result": "操作结果",
   "views.entry.cutoff": "操作中断",
   "views.unavailable": "无法连接到窗口服务。",
+  "views.pressTimeout": "等待回复超时。操作可能已生效。",
   "views.refused": "无法打开此视图。",
   "sidebar": "展开或收起侧栏",
   "needsYou": "需要你处理",

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
-import { configureBridge } from "@shenora/react";
+import { configureBridge, IpcErrorCodes, ShenoraError } from "@shenora/react";
 import { connect } from "./src/core/host.ts";
 import { Store } from "./src/core/store.ts";
 import { Actions } from "./src/core/press.ts";
@@ -212,6 +212,23 @@ test("a frozen session keeps its receipts and another session can ask for permis
   const frozen = await render(store, "en");
   assert.match(frozen, /urgent/);
   assert.match(frozen, /Allowed once/);
+});
+
+test("a timed out Answer keeps both reasons and retries only the same take", async () => {
+  const card = status.asks[0]!, row = "ask/" + card.seq, payload = { answer: "refuse", text: "keep this" };
+  const sent: unknown[] = [];
+  const timeout = new ShenoraError({ code: IpcErrorCodes.timeout, message: "bridge timeout" });
+  const actions = new Actions(async request => { sent.push(request); throw timeout; }, assert.fail);
+  actions.edit(row, { text: payload.text });
+  await actions.run(row, card.version, "answer", payload);
+  actions.reconcile(undefined, [card]);
+  assert.equal(actions.draft(row).text, payload.text);
+  assert.deepEqual(actions.operation(row, "answer")?.reply?.refusal, { words: { key: "views.pressTimeout" }, text: timeout.message });
+  await actions.retry(row, "answer");
+  assert.deepEqual(sent[1], sent[0]);
+  actions.reconcile(undefined, [{ ...card, version: card.version + 1 }]);
+  await actions.retry(row, "answer");
+  assert.equal(sent.length, 2);
 });
 
 test("the driver must deliver refusal reasons for the card to ask for one", async () => {

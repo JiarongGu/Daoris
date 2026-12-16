@@ -1,3 +1,4 @@
+import { IpcErrorCodes, ShenoraError } from "@shenora/react";
 import type { Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
 
 export type Draft = {
@@ -20,6 +21,22 @@ export function controls(row: Row) {
 }
 
 export const askRow = (card: Permission) => "ask/" + card.seq;
+
+export const unavailable = { words: { key: "views.unavailable" } };
+
+// A bridge failure leaves the outcome unknown. Keep the diagnostic alongside
+// the translated label and let Retry resubmit the original request unchanged.
+function failedPress(verb: string, error: unknown): PressReply {
+  const words = verb !== "preview" && error instanceof ShenoraError && error.code === IpcErrorCodes.timeout
+    ? { key: "views.pressTimeout" }
+    : unavailable.words;
+  const text = error instanceof Error ? error.message
+    : typeof error === "string" ? error : undefined;
+  return {
+    refusal: { words, text },
+    retryable: true,
+  };
+}
 
 // Retry keeps the original slot, payload and key while the act is offered.
 class Presses {
@@ -162,9 +179,7 @@ export class Actions {
     this.paint();
     let reply: PressReply;
     try { reply = await this.invoke(request); }
-    catch {
-      reply = { refusal: { words: { key: "views.unavailable" } }, retryable: request.verb !== "answer" };
-    }
+    catch (error) { reply = failedPress(request.verb, error); }
     this.completed(operation, reply);
     this.paint();
   }

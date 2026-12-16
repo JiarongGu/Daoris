@@ -21,7 +21,10 @@ public sealed record Row(long Seq, int Attempts = 0, DateTimeOffset? NextAt = nu
 /// take holds it (its deadline stops until the last take goes back, whether or not work started).</summary>
 public sealed record OpenRequest(long Seq, long? Maker, long? About, long Pos, string Subject, DateTimeOffset Deadline, long? Holds = null,
     ImmutableArray<(long Rule, long Level)> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, bool Keyed = false,
-    bool WatchEnd = false);
+    bool WatchEnd = false)
+{
+    internal bool Watched => Holds is not null || WatchEnd;
+}
 
 /// <summary>What one batch writes, in one transaction: the facts (messages and decisions) and the kernel's state beside them; and, in memory only for the
 /// loop once the batch is in the record, the calls it ended, the takes whose tokens fire and the takes it ended.</summary>

@@ -272,7 +272,8 @@ on full timestamps because the first scheduled attempt can follow a reset by fiv
   Resume can queue during `Stopping` and prepares the next attempt only after `Stopped`.
   A helper's inbox can take Send or Stop from the first appearance of its row.
   A press can still get a refusal if the session has changed or preparation fails.
-  Send uses `session.say@1`. Show the person's message as offered, taken or queued.
+  Send uses `session.say@1`. An open hand-back bars Send along with Stop and Interrupt.
+  Show an accepted message as offered, taken or queued.
   During a [limit wait](44-limits.md#hold-and-wake-once) Send stays available and the
   message wakes the session. The window never writes a continuation for the person.
 
@@ -286,8 +287,9 @@ renewing each at half lease. When `Ended` signals withdrawal the reader releases
 `WindowAsk.Closed` tells the desktop to drop the live card. On a stop or fault the kernel
 [interrupts every take](../../src/Daoris.Kernel/Waits.cs) and fires `Ended` without a clock tick.
 A press after detach gets a denial even before the hold sees that signal.
-A stale press cannot answer a replacement. A live card keeps the reason and Retry
-after a failed answer write. Replay supplies evidence alone.
+A stale press cannot answer a replacement. A failed answer write or a bridge timeout leaves
+the person's draft and the failure visible. Retry uses the original choice, sentence and
+take version while that take is live. Replay supplies evidence alone.
 
 The card links the gate ask and held input and carries the door declarations.
 Show the deadline, doors and offered choices. Offer a refusal sentence only when

@@ -143,8 +143,9 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   `kernel.request.closed` in the ending's commit. Its `re` names the request. It carries the reply's
   attributes and text, or the kernel word in its body. For approval the gate publishes the ending
   after judging the held message again, adding that decision's `verdict` to the attributes.
-  A late answer publishes `kernel.request.late`
-  with the request link and the losing answer's sequence. Both use ordinary broadcast positions.
+  Only a take of a watched request publishes `kernel.request.late` after the losing answer's
+  decision, with the request link and that answer's sequence. This order also holds when
+  the late answer refuses a unit. Both notices use ordinary broadcast positions.
 - **The take-by time.** If nobody has taken the request by its deadline, the kernel records
   `kernel.timed_out` and tells the maker if it lives (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
   group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its

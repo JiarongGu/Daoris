@@ -126,15 +126,26 @@ public static partial class Core
         if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         if (open is null)
         {
-            Untake(s, x, take, now);
-            Late(s, x, st);
-            return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
+            var decision = Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
+            Late(s, x, take, st);
+            return decision;
         }
         if (open.Holds is not null) return Answer(s, x, st, open, take, now);
         Close(s, x, open.Seq, now, answered: take.Receipt, reply: st);
         Untake(s, x, take, now);
         Fact(x, open.Seq, now, "finished", Verdict.Admitted);
         return new Sent(st.Seq, Verdict.Admitted);
+    }
+
+    /// <summary>After recording a late decision, release the take and tell a watch only if
+    /// the request really ended. A refused unit may have undone the withdrawal.</summary>
+    static void Late(State s, Changes x, Take take, Stored reply)
+    {
+        if (s.Requests.ContainsKey(take.Seq)) return;
+        Untake(s, x, take, reply.At);
+        if (take.WatchLate)
+            Emit(s, x, new Message(Kinds.RequestLate, reply.Message.Subject)
+                { Re = take.Seq, Body = reply.Seq.ToString(System.Globalization.CultureInfo.InvariantCulture) }, reply.At);
     }
 
     /// <summary>A taker gives a message back with the time to read it again: a row again of its reading where it still waits (anything but a request that

@@ -147,7 +147,7 @@ public static partial class Machine
         (_, Verb.Resume) => "it is not stopped",
         (Stopped or Stopping, _) => "it is stopped",
         (_, Verb.Stop or Verb.Say) when s.Result is not null => "it has already handed back",
-        (_, Verb.Stop or Verb.Interrupt) when HandingBack(s) => "it is handing back",
+        (_, Verb.Stop or Verb.Interrupt or Verb.Say) when HandingBack(s) => "it is handing back",
         (_, Verb.Interrupt) when !s.Turning => "no turn of it is running",
         (_, Verb.ChangeLimit) when s.Limits.Wait is null => "it is not waiting at a limit",
         (_, Verb.ChangeLimit) when !s.Listening => "its wait already accepted a wake",
@@ -211,7 +211,6 @@ public static partial class Machine
             (WaitingOnPerson, SessionFact.Answered or SessionFact.ActEnded) when s.Limits.Wait is not null => new(facts, []),
             (WaitingOnPerson, SessionFact.Entered { Entry.Kind: Entry.Message } or SessionFact.Answered or SessionFact.ActEnded) when s.Resident || attached && s.Idle =>
                 new(facts, [new Do.Notify(), .. Answered(held is Verb.Say)]),
-            (WaitingOnPerson, SessionFact.Entered) when !s.Resident && HandingBack(s) => new(facts, [new Do.Answer()]),
             (WaitingOnPerson, SessionFact.Entered) when !s.Resident => DoorOpen(s)
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
                 : new(facts, [new Do.Answer(), Prepare(s)]),

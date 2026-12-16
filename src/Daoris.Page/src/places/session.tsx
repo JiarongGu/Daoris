@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ContextReply, Row } from "../gen/views.ts";
-import { unavailable, type Store } from "../core/store.ts";
+import type { Store } from "../core/store.ts";
 import { label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
@@ -8,7 +8,7 @@ import { Age, Time } from "../atoms/time.tsx";
 import { Evidence } from "../molecules/evidence.tsx";
 import { cast, fill, Fold } from "../molecules/facts.tsx";
 import { Transcript } from "../organisms/transcript.tsx";
-import { controls } from "../core/press.ts";
+import { controls, unavailable } from "../core/press.ts";
 import { Control, Feedback } from "../molecules/press.tsx";
 import { Receipt } from "../molecules/permissions.tsx";
 import { Composer } from "../organisms/composer.tsx";

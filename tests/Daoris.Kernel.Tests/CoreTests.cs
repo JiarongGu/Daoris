@@ -204,14 +204,17 @@ public sealed class CoreTests
         Assert.Empty(b.Unread(c));
     }
 
-    [Fact]
-    public void The_answer_is_the_takers_acknowledgement_and_ends_its_request_once()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_answer_is_the_takers_acknowledgement_and_ends_its_request_once(bool watched)
     {
         var b = new Bench();
         var (a, c, other) = (b.Start(), b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "*"));
         Message Act(string subject) => Note(c, subject) with { Request = true, Deadline = b.Now.AddMinutes(5) };
-        var (ask, withdrawn) = (b.Send(a, Act("task-1")).Seq, b.Send(a, Act("task-2")).Seq);
+        var attrs = watched ? Attrs.None.With("watchEnd", "true") : Attrs.None;
+        var (ask, withdrawn) = (b.Send(a, Act("task-1")).Seq, b.Send(a, Act("task-2") with { Attrs = attrs }).Seq);
         var (taken, cut) = (b.Take(c, ask), b.Take(c, withdrawn));
         Assert.Equal(Verdict.Denied, b.Ack(other, taken, Done()).Verdict);   // not its take
         var answer = b.Ack(c, taken, Done());
@@ -222,7 +225,11 @@ public sealed class CoreTests
         Assert.Single(b.All.Decisions, d => d.Seq == ask && d.Outcome == "finished");
 
         b.Send(a, Verb(Kinds.Withdraw, new { seq = withdrawn }));
-        Assert.Equal("late", b.Outcome(b.Ack(c, cut, Done()).Seq));   // its request ended first
+        var late = b.Ack(c, cut, Done()).Seq;
+        Assert.Equal("late", b.Outcome(late));
+        var notice = b.All.Messages.SingleOrDefault(m => m.Message.Kind == Kinds.RequestLate);
+        if (watched) Assert.True(b.All.Decisions.FindIndex(d => d.Seq == late) < b.All.Decisions.FindIndex(d => d.Seq == notice!.Seq));
+        else Assert.Null(notice);
         Assert.Empty(b.S.Takes);
     }
 

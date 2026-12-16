@@ -30,6 +30,8 @@ public sealed record Take(long Receipt, long Taker, string? Group, long Pos, lon
 {
     internal bool Recorded => Group is not null || Request;
     internal Reading Reading => Group is null ? new(null, Taker) : new(Group);
+    // Only a live take can still reply after close. The next kernel drops closed takes.
+    internal bool WatchLate { get; init; }
 }
 
 /// <summary>Everything the kernel holds in memory: the consumers, rules and groups, the open requests, the rows each reading holds, the groups each consumer
@@ -307,16 +309,11 @@ public static partial class Core
         var undone = decision.By.Where(id => id > before).ToArray();
         if (undone.Length > 0)
             decision = decision with { Error = $"{decision.Error} (rule ids {string.Join(", ", undone)} were registered in the undone unit)" };
-        if (decision.Outcome == "late" && command is Command.Ack ack)
-        {
-            var take = s.Takes[ack.Receipt];
-            if (!s.Requests.ContainsKey(take.Seq)) Untake(s, x, take, message.At);
-        }
         var m = message.Message;
         if (followsMember && m.Re > s.LastSeq) m = m with { Re = null };
         var kept = Record(s, x, message.From, m, message.At);
         x.Decisions.Add(decision with { Seq = kept.Seq });
-        if (decision.Outcome == "late" && m.Re is long request && !s.Requests.ContainsKey(request)) Late(s, x, kept);
+        if (decision.Outcome == "late" && command is Command.Ack ack) Late(s, x, s.Takes[ack.Receipt], kept);
         return Remember(s, kept, sent with { Seq = kept.Seq, Reason = decision.Error });
     }
 
@@ -713,7 +710,7 @@ public static partial class Core
     {
         if (!s.Requests.TryGetValue(seq, out var r)) return;
         Finish(s, x, r, now, word, answered, reply, going);
-        if (r.Holds is not null || r.WatchEnd) PublishEnd(s, x, r, now, word, reply?.Message);
+        if (r.Watched) PublishEnd(s, x, r, now, word, reply?.Message);
     }
 
     static void PublishEnd(State s, Changes x, OpenRequest request, DateTimeOffset now, string word, Message? reply) =>
@@ -737,15 +734,14 @@ public static partial class Core
             x.Fired.Add(take.Receipt);
             if (going?.Any(t => t.Receipt == take.Receipt) == true) continue;
             if (s.Live(take.Taker))
+            {
+                if (r.Watched) s.Takes = s.Takes.SetItem(take.Receipt, take with { WatchLate = true });
                 Fact(x, Record(s, x, null, new Message(Kinds.Ended, r.Subject) { About = take.Taker, Re = seq }, now).Seq, now, "allowed", Verdict.Admitted);
+            }
             else Untake(s, x, take, now);
         }
         Tell(s, x, new Answer(seq, reply, reply is null ? word : null, null, null), r.Maker, r.Subject, now, recordEnding: true);
     }
-
-    static void Late(State s, Changes x, Stored reply) =>
-        Emit(s, x, new Message(Kinds.RequestLate, reply.Message.Subject)
-            { Re = reply.Message.Re, Body = JsonSerializer.Serialize(reply.Seq) }, reply.At);
 
     // ---- time ----
 

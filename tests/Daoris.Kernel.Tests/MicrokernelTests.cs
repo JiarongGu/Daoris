@@ -570,12 +570,14 @@ public sealed class MicrokernelTests : IDisposable
         Assert.True(rule.Made > reserved);
     }
 
-    [Fact]
-    public async Task A_late_answer_in_a_refused_unit_ends_its_take_when_the_decision_is_written()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_late_answer_in_a_refused_unit_ends_its_take_when_the_decision_is_written(bool watched)
     {
         await using var kernel = Open(store);
         var (tester, caller, reader) = await Callers(kernel);
-        var act = await caller.SendAsync(Act(reader.Consumer));
+        var act = await caller.SendAsync(Act(reader.Consumer) with { Attrs = watched ? Attrs.None.With("watchEnd", "true") : Attrs.None });
         var take = await Next(reader);
         var withdraw = Verb(Kinds.Withdraw, new { seq = act.Seq });
         var undone = caller.BeginUnit();
@@ -598,7 +600,8 @@ public sealed class MicrokernelTests : IDisposable
         var decision = Assert.Single(store.Last!.Decisions, d => d.Seq == late.Seq);
         Assert.Equal(("late", late.Seq, late.Reason), (decision.Outcome, decision.Seq, decision.Error));
         Assert.Equal(Answered() with { Re = act.Seq }, store.Last.Messages.Single(m => m.Seq == late.Seq).Message);
-        Assert.Equal(late.Seq.ToString(), store.Last.Messages.Single(m => m.Message.Kind == Kinds.RequestLate).Message.Body);
+        var notice = store.Last.Messages.SingleOrDefault(m => m.Message.Kind == Kinds.RequestLate);
+        Assert.Equal(watched ? late.Seq.ToString() : null, notice?.Message.Body);
         Assert.Equal(Verdict.Denied, (await reader.Acknowledge(take.Receipt).WaitAsync(Patience.Token)).Verdict);
     }
 

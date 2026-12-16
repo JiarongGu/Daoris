@@ -1,4 +1,4 @@
-import { Actions, type Invoke } from "./press.ts";
+import { Actions, type Invoke, unavailable } from "./press.ts";
 import type { ContextReply, OpenReply, OpenRequest, Refusal, Row, WindowChange, WindowStatus } from "../gen/views.ts";
 
 export type Screen = {
@@ -8,7 +8,6 @@ export type Screen = {
   refusal?: Refusal;
 };
 
-export const unavailable = { words: { key: "views.unavailable" } };
 type Anchor = (open: () => Promise<boolean>) => Promise<boolean>;
 
 /// The receiving end of OPEN and CHANGE. Keep the last complete picture on screen
