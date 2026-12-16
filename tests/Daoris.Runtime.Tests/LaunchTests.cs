@@ -16,7 +16,6 @@ public sealed class LaunchTests : IDisposable
     {
         public List<ProgramStarted> Programs { get; } = [];
         public List<IMachine> Machines { get; } = [];
-        public Task? BeforeReady { get; set; }
         public bool Registered { get; set; }
         public Action? Registering { get; set; }
         public Card Describe()
@@ -30,7 +29,6 @@ public sealed class LaunchTests : IDisposable
             Machines.Add(machine);
             var program = StreamRun.Value(await machine.StartAsync("probe", [], start.Folder, start.Env, ct));
             Programs.Add(program);
-            if (BeforeReady is { } wait) await wait.WaitAsync(ct).WaitAsync(Patience.Token);
             return await script.Open(start, sink, machine, ct);
         }
 
@@ -42,7 +40,7 @@ public sealed class LaunchTests : IDisposable
 
     Launching driver = null!;
     readonly Scripted held = WaitFixture.Held();
-    readonly TaskCompletionSource release = new();
+    readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public void Dispose() => driver?.Dispose();
 
@@ -50,7 +48,7 @@ public sealed class LaunchTests : IDisposable
         bool blockDisposal = false, string? settings = null)
     {
         script ??= held;
-        if (blockDisposal) script.Disposing = () => release.Task.Wait(Patience.Token);
+        if (blockDisposal) script.BeforeDispose = release.Task;
         driver = new(script);
         return Rig.Open(store ?? new(), settings ?? Rig.Machine(), policy ?? Policy, [driver], runtimeLease: lease);
     }
@@ -77,7 +75,7 @@ public sealed class LaunchTests : IDisposable
     {
         var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var script = new Scripted(Rig.Provider, hold.Task);
-        if (boundary == RunWaiting) script.Disposing = () => hold.Task.Wait(Patience.Token);
+        if (boundary == RunWaiting) script.BeforeDispose = hold.Task;
         var crash = loss == "kernel";
         await using var first = await Launch(script);
         var lost = new TaskCompletionSource<Task<Rig>?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -200,7 +198,7 @@ public sealed class LaunchTests : IDisposable
     {
         var script = new Scripted("second", handsBack: false);
         await using var rig = await Launch(script, settings: WaitFixture.Settings);
-        await ParkAndHold(rig);
+        await ParkAndHold(rig, script);
         var answer = rig.Call(WaitFixture.Role, "reviewer", "check");
         var opening = (await rig.Until(SecondOpening))[^1];
         if (runtime)
@@ -212,7 +210,7 @@ public sealed class LaunchTests : IDisposable
             Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Seq == request.Seq);
         }
         else rig.Service.LifeOf(opening.Message.Subject)!.Cancel();
-        driver.BeforeReady = null;
+        script.BeforeReady = null;
         if (runtime) await rig.RestartRuntime();
         Assert.Equal(WorkAnswer, (await answer.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Kind);
         Assert.Equal(["ready", "check"], script.Turns.Select(t => t.Input.Text));
@@ -221,8 +219,9 @@ public sealed class LaunchTests : IDisposable
     [Fact]
     public async Task Withdrawing_role_work_during_a_registered_opening_leaves_no_retry_or_continuation()
     {
-        await using var rig = await Launch(new("second", handsBack: false), settings: WaitFixture.Settings);
-        await ParkAndHold(rig);
+        var script = new Scripted("second", handsBack: false);
+        await using var rig = await Launch(script, settings: WaitFixture.Settings);
+        await ParkAndHold(rig, script);
         using var withdraw = new CancellationTokenSource();
         var work = rig.Window.CallAsync(new Message(WaitFixture.Role, "reviewer")
             { Request = true, Deadline = rig.Clock.Now.AddHours(1), Body = "review" }, cancel: withdraw.Token);
@@ -240,14 +239,14 @@ public sealed class LaunchTests : IDisposable
     public async Task A_withdrawal_before_registration_leaves_only_the_exit_notice_to_close()
     {
         var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var release = new ManualResetEventSlim();
-        var script = new Scripted("second", handsBack: false, opened: (start, _) =>
+        var script = new Scripted("second", handsBack: false, breaks: Scripted.Late, opened: (start, _) =>
         {
-            if (start.Run == 2) { opening.SetResult(); release.Wait(Patience.Token); }
+            if (start.Run == 2) opening.SetResult();
         });
         await using var rig = await Rig.Open(WaitFixture.Settings, Policy, script);
         var (id, _) = await rig.Start("ready", role: "reviewer");
         await WaitFixture.Park(rig, id);
+        script.BeforeReady = release.Task;
         using var cancel = new CancellationTokenSource();
         var offer = rig.Window.CallAsync(new Message(WaitFixture.Role, "reviewer")
             { Request = true, Deadline = rig.Clock.Now + FakeClock.Lease }, cancel: cancel.Token);
@@ -259,10 +258,13 @@ public sealed class LaunchTests : IDisposable
             rig.Store.FailOnce(RunClosed, new Rig.Recorded.Busy());
             await rig.Advance(Policy.Ending);
             await rig.Until(Rig.Written(RunWaiting, id));
+            // The notice can arrive before the first close attempt. Let that attempt consume the failure before replay.
+            await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
             await rig.DropRuntime();
             await rig.RuntimeEnded;
+            Assert.Single(rig.Record(), Rig.Written(RunClosed, id).Invoke);
         }
-        finally { release.Set(); }
+        finally { release.TrySetResult(); }
         await using var again = await rig.Restart();
         Assert.False(Rig.Body((await again.Call(Context, id)).Reply!)["exitWait"]!.GetValue<bool>());
         Assert.Equal([1, 2], again.Record().Where(Rig.Written(RunClosed, id)).Select(m => Rig.Body(m)["run"]!.GetValue<int>()));
@@ -270,13 +272,13 @@ public sealed class LaunchTests : IDisposable
 
     static bool SecondOpening(Stored m) => m.Message.Kind == RuntimeProtocol.RunOpening && Rig.Body(m)["run"]!.GetValue<int>() == 2;
 
-    async Task ParkAndHold(Rig rig)
+    static async Task ParkAndHold(Rig rig, Scripted script)
     {
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
         var (id, _) = await rig.Start("ready", role: "reviewer");
         await WaitFixture.Park(rig, id);
-        driver.BeforeReady = new TaskCompletionSource().Task;
+        script.BeforeReady = new TaskCompletionSource().Task;
     }
 
     [Fact]
@@ -451,7 +453,7 @@ public sealed class LaunchTests : IDisposable
     public async Task Exit_notice_retries_keep_the_first_lease()
     {
         var script = WaitFixture.Held();
-        script.Disposing = () => release.Task.Wait(Patience.Token);
+        script.BeforeDispose = release.Task;
         var policy = Policy with { Retries = 0 };
         await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [script],
             runtimeLease: policy.Backoff * 2.5);

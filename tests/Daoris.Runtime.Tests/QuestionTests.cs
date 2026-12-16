@@ -167,11 +167,11 @@ public sealed class QuestionTests
         await using var rig = await Rig.Open(Settings, drivers: reviewer);
         var id = await Reviewer(rig, subscribe: false);
         var (_, seq) = await BeforeEntry(rig, id);
-        using var release = new ManualResetEventSlim();
-        await using var again = await rig.Restart(quit: true, attached: _ => release.Wait(Patience.Token));
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var again = await rig.Restart(quit: true, attached: _ => release.Task);
         var stop = again.Call(Stop, id);
         try { await again.Call(Context, id); }
-        finally { release.Set(); }
+        finally { release.SetResult(); }
         Assert.Equal(CarriedOut, (await stop.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Kind);
         Assert.True(again.Store.Commits.Count(c => c.Taken.Any(t => t.Seq == seq)) > 1);
         Assert.DoesNotContain(again.Record(), m => Rig.Written(Entered, id)(m) && Rig.Body(m)["work"] is not null);
@@ -763,7 +763,11 @@ public sealed class QuestionTests
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
-        if (exits) reviewer.Interrupting = () => reviewer.Current.Report(new Report.RunEnded("withdrawn"));
+        if (exits) reviewer.Interrupting = () =>
+        {
+            reviewer.Current.Report(new Report.RunEnded("withdrawn"));
+            return Task.CompletedTask;
+        };
         await Withdraw(rig, id);
         await rig.Call(Resume, id);
         await reviewer.Interrupted.WaitAsync(Patience.Token);
@@ -843,8 +847,8 @@ public sealed class QuestionTests
         await using var rig = await Rig.Open(Settings, drivers: new Scripted("second", handsBack: false));
         var (target, _) = await rig.Start("review", role: "reviewer");
         await Park(rig, target);
-        using var resume = new ManualResetEventSlim();
-        await using var again = await rig.Restart(attached: _ => resume.Wait(Patience.Token));
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var again = await rig.Restart(attached: _ => resume.Task);
         var stop = again.Call(Stop, target);
         Task<Answer> work;
         try
@@ -853,7 +857,7 @@ public sealed class QuestionTests
             work = again.Call(Role, "reviewer", "check");
             await again.Until(m => m.Message.Kind == Role);
         }
-        finally { resume.Set(); }
+        finally { resume.SetResult(); }
         Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
         await again.Call(Resume, target);
         Assert.Equal(WorkAnswer, (await work).Reply?.Message.Kind);

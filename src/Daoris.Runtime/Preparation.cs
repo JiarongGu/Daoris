@@ -104,7 +104,8 @@ public sealed partial class RuntimeService
         var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
         var answer = await writes.RetryAsync(() => attempt.Agent.CallAsync(open, cancel: opening), opening).ConfigureAwait(false);
         if (answer.Made is not { } consumer) return (null, null, Machine.Why(answer));
-        return (given with { Consumer = consumer, Queues = given.Queues.Clear() }, opening.IsCancellationRequested ? null : attach(consumer), null);
+        var agent = opening.IsCancellationRequested ? null : await attach(consumer).ConfigureAwait(false);
+        return (given with { Consumer = consumer, Queues = given.Queues.Clear() }, agent, null);
     }
 
     // A move reuses the consumer so a held take and the helper tree stay attached.
@@ -120,7 +121,7 @@ public sealed partial class RuntimeService
             return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null);
         }
         var given = Given.FromBody(reply.Body);
-        var agent = reuse ?? attach(given.Consumer!.Value);
+        var agent = reuse ?? await attach(given.Consumer!.Value).ConfigureAwait(false);
         return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq);
     }
 

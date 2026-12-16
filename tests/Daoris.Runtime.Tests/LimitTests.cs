@@ -282,8 +282,8 @@ public sealed class LimitTests
     [Fact]
     public async Task A_reset_due_during_park_runs_after_settlement()
     {
-        var release = new TaskCompletionSource();
-        builder.Disposing = () => release.Task.Wait(Patience.Token);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        builder.BeforeDispose = release.Task;
         await using var rig = await Rig.Open(drivers: builder);
         var id = await rig.Running();
         Limit(builder, rig.Clock.Now + rig.Park - TimeSpan.FromSeconds(4));

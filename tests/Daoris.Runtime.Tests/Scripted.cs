@@ -53,8 +53,9 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public TaskCompletionSource Unsettled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Closing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public Action? Disposing { get; set; }
-    public Action? Interrupting { get; set; }
+    public Task? BeforeReady { get; set; } = launch;
+    public Task? BeforeDispose { get; set; }
+    public Func<Task>? Interrupting { get; set; }
 
     /// <summary>An act of its own happened, and is reported done with its output.</summary>
     void Did(IRunSink sink, ActId act)
@@ -84,7 +85,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         try
         {
             opened?.Invoke(start, run);
-            if (launch is not null) await launch.WaitAsync(breaks == Late ? Patience.Token : ct).WaitAsync(Patience.Token);
+            if (BeforeReady is { } wait) await wait.WaitAsync(breaks == Late ? Patience.Token : ct).WaitAsync(Patience.Token);
         }
         catch
         {
@@ -162,7 +163,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public async Task Interrupt(int number, CancellationToken ct)
         {
             driver.interrupted.TrySetResult();
-            driver.Interrupting?.Invoke();
+            if (driver.Interrupting is { } interrupting) await interrupting().WaitAsync(Patience.Token);
             if (breaks == Deaf || number != running) return;
             await interrupt!.CancelAsync();
             End("interrupted");
@@ -196,7 +197,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public async ValueTask DisposeAsync()
         {
             driver.Closing.TrySetResult();
-            driver.Disposing?.Invoke();
+            if (driver.BeforeDispose is { } wait) await wait.WaitAsync(Patience.Token);
             if (breaks == CloseThrows) throw new InvalidOperationException(Fell);
             using var streams = program?.Streams;
             int? exit = program is null ? 0 : await machine.EndedAsync(program.Tree, Patience.Token);

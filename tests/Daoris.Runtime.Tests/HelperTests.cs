@@ -453,11 +453,11 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var id = await rig.Running();
         var attached = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var resume = new ManualResetEventSlim();
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         rig.Attached = consumer =>
         {
             attached.SetResult(consumer);
-            resume.Wait(Patience.Token);
+            return resume.Task;
         };
         var helper = await Spawn(rig, id, parent);
         var late = await attached.Task.WaitAsync(Patience.Token);
@@ -472,7 +472,7 @@ public sealed class HelperTests
             }
             else await rig.Call(Context, id);
         }
-        finally { resume.Set(); }
+        finally { resume.SetResult(); }
         if (stopping is null) await rig.Stop();
         else Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
         var marker = await rig.RuntimeHandle.SendAdmittedAsync(new Message(WorkReady, id));
@@ -519,13 +519,13 @@ public sealed class HelperTests
         var (_, helper) = await StartHelper(rig, running: true);
         child.Current.End("limited");
         await WaitFixture.Decision(rig, helper, Waiting);
-        using var resume = new ManualResetEventSlim();
-        await using var again = await rig.Restart(attached: _ => resume.Wait(Patience.Token));
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var again = await rig.Restart(attached: _ => resume.Task);
         var change = again.Window.CallAsync(new Message(ChangeLimit, helper) { Request = true, Deadline = again.Clock.Now + Rig.Ending,
             Attrs = Attrs.None.With("onLimit", Value.List("agent", "wait")) });
         var stop = again.Call(Stop, helper);
         try { await again.Call(Context, helper); }
-        finally { resume.Set(); }
+        finally { resume.SetResult(); }
         var changed = (await change.WaitAsync(Patience.Token)).Reply!;
         Assert.Equal(CarriedOut, changed.Message.Kind);
         Assert.True(changed.Seq < (await stop).Reply!.Seq);
@@ -537,16 +537,16 @@ public sealed class HelperTests
     {
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (_, helper) = await StartHelper(rig, running: true);
-        using var resume = new ManualResetEventSlim();
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var attached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var again = await rig.Restart(attached: _ => { attached.TrySetResult(); resume.Wait(Patience.Token); });
+        await using var again = await rig.Restart(attached: _ => { attached.TrySetResult(); return resume.Task; });
         try
         {
             await attached.Task.WaitAsync(Patience.Token);
             await again.DropConfiguration();
             await again.Window.DeclareAndJoinAsync("held", [ConfigurationService.Explain], 1, Rig.QueueLease);
         }
-        finally { resume.Set(); }
+        finally { resume.SetResult(); }
         var explain = await again.Asked(kind: ConfigurationService.Explain);
         var stop = await again.Call(Stop, helper);
         await again.DropRuntime();
@@ -646,7 +646,7 @@ public sealed class HelperTests
 
     async Task<(string Id, string Helper)> DisposingHelper(Rig rig, Task release)
     {
-        child.Disposing = () => release.Wait(Patience.Token);
+        child.BeforeDispose = release;
         var (id, helper) = await StartHelper(rig, running: true);
         child.Current.Report(new Report.RunEnded("fell"));
         await child.Closing.Task.WaitAsync(Patience.Token);
@@ -661,7 +661,7 @@ public sealed class HelperTests
     [InlineData("return")]
     public async Task Stopping_a_helper_during_disposal_then_its_parent_answers_both_after_their_runs_close(string loss)
     {
-        var release = new TaskCompletionSource();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, helper) = await DisposingHelper(rig, release.Task);
         var stop = new Message(Stop, helper) { Request = true, Key = "child", Deadline = rig.Clock.Now + Rig.Ending };
@@ -700,7 +700,7 @@ public sealed class HelperTests
     [Fact]
     public async Task A_parent_finishing_during_cleanup_ends_the_helper_without_rewriting_its_death()
     {
-        var release = new TaskCompletionSource();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, helper) = await DisposingHelper(rig, release.Task);
         try

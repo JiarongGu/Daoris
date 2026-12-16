@@ -56,7 +56,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
         async Task<RuntimeService> StartAsync()
         {
             quit.ThrowIfCancellationRequested();
-            using var claim = await RuntimeService.ClaimAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
+            using var claim = await RuntimeService.ClaimAsync(runtime, home.Path.Text, id => new(kernel.Attach(id)), drivers, policy, leases, clock, quit).ConfigureAwait(false);
             var until = claim.Starting;
             // Each open owns cancellation and cleanup through its last commit.
             var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
