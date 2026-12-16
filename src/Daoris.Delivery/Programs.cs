@@ -41,7 +41,9 @@ public sealed partial class DeliveryService
             catch { place.Dispose(); throw; }
         }, ct);
         using var held = ticket;
-        using var deadline = new CancellationTokenSource(grant.Bound ?? span, writes.Clock);
+        var admitted = writes.Clock.GetTimestamp();
+        var allowance = grant.Bound ?? span;
+        using var deadline = new CancellationTokenSource(allowance, writes.Clock);
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, ct);
         var until = bound.Token;
         var group = $"check-{Guid.NewGuid():N}";
@@ -49,25 +51,34 @@ public sealed partial class DeliveryService
         var recording = TimeSpan.Zero;
         GroupUsage? usage;
         var result = pending;
-        await RecordAsync(job, Opening, group, check.Name);
         try
         {
+            await RecordAsync(job, Opening, group, check.Name, until);
             await OwedAsync(job, HalProtocol.OpenGroup, async _ =>
                 Read(await hal.OpenGroupAsync(group, writes.Deadline, cancel: until)) ?? throw new IOException("No group."), until);
             began = writes.Clock.GetTimestamp();
             ticket.Track(group);
+            // The running fact is the launch boundary, including for a process
+            // that exits before its start answer reaches this worker.
+            await RecordAsync(job, Checked, pending with { State = "running" }, until: until);
+            if (writes.Clock.GetElapsedTime(admitted) >= allowance) deadline.Cancel();
             until.ThrowIfCancellationRequested();
-            await RecordAsync(job, Launch, pending with { State = "running" });
             result = await ExecuteAsync(job, pending, proof.Path, group, env, until);
+            if (result.Interrupted) return await ResultAsync(job, result);
             // Group settlement may need another service instance. Commit the
             // exit and evidence first and exclude that write from the sample.
             var before = writes.Clock.GetTimestamp();
-            await ResultAsync(job, result);
+            if (writes.Clock.GetElapsedTime(admitted, before) >= allowance) deadline.Cancel();
+            await RecordAsync(job, Checked, result, until: until);
             recording = writes.Clock.GetElapsedTime(before);
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            return await ResultAsync(job, pending with { State = "notRun", Reason = "Grant expired before launch." });
+            return await ResultAsync(job, pending with { State = "notRun", Reason = "Grant expired.", Interrupted = true });
+        }
+        catch (RecordWrites.Expired e)
+        {
+            return await ResultAsync(job, result with { State = "notRun", Reason = e.Message, Interrupted = true });
         }
         finally
         {
@@ -88,35 +99,41 @@ public sealed partial class DeliveryService
         var exit = exits[group] = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            var reply = await OwedAsync(job, HalProtocol.Start, async _ =>
+            // Hal can lose the answer after the program has written into the proof.
+            // Even a transient start failure must go back through Copies.
+            CallResult<ProgramStarted> reply;
+            try { reply = await hal.StartAsync(argv[0], argv[1..], folder, env, writes.Deadline, group, cancel: until); }
+            catch (Exception e) when (e is not ObjectDisposedException)
             {
-                var answer = await hal.StartAsync(argv[0], argv[1..], folder, env, writes.Deadline, group, cancel: until);
-                if (answer.Fault is not (Fault.NotFound or Fault.NotRunnable or Fault.BadName or Fault.Unrepresentable or
-                    Fault.NoWorkingFolder or Fault.Denied)) Read(answer);
-                return answer;
-            }, until);
+                return pending with { State = "notRun", Reason = e.Message, Interrupted = true };
+            }
             if (reply.Value is not { Streams: { } streams } program)
-                return pending with { State = "notRun", Reason = $"{reply.Fault}: {reply.Reason}" };
+            {
+                until.ThrowIfCancellationRequested();
+                var refused = reply.Fault is Fault.NotFound or Fault.NotRunnable or Fault.BadName or Fault.Unrepresentable
+                    or Fault.NoWorkingFolder or Fault.Denied;
+                return pending with { State = "notRun", Reason = $"{reply.Fault}: {reply.Reason}", Interrupted = !refused };
+            }
             using (streams)
             {
                 streams.Input.Close();
-                var output = new StringBuilder();
-                var error = new StringBuilder();
+                var output = new List<string>();
                 using var drain = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
-                var pipes = Task.WhenAll(DrainAsync(streams.Output, output, drain.Token), DrainAsync(streams.Error, error, drain.Token));
-                string? failure = null;
+                var pipes = Task.WhenAll(DrainAsync(streams.Output, output, drain.Token), DrainAsync(streams.Error, output, drain.Token));
+                Requirement Failed(string reason, bool interrupted) => pending with
+                    { State = "failed", Reason = reason, Output = string.Join('\n', output), Interrupted = interrupted };
                 try
                 {
-                    await RecordAsync(job, Checked, pending with { State = "running" });
                     await Task.WhenAll(pipes, exit.Task).WaitAsync(until);
+                    until.ThrowIfCancellationRequested();
                     var message = await exit.Task;
                     var code = (message.Attrs["code"] as Value.Number)?.V;
-                    if (message.Subject != program.Tree || message.Attrs["end"] != Value.Of("Finished") || code != 0)
-                        failure = $"{argv[0]} exited {code}.";
+                    if (message.Subject != program.Tree || message.Attrs["end"] != Value.Of("Finished") || code is null)
+                        return Failed($"Interrupted while watching {argv[0]}.", true);
+                    return code == 0 ? pending with { State = "passed" } : Failed($"{argv[0]} exited {code}.", false);
                 }
                 catch (OperationCanceledException) when (until.IsCancellationRequested)
                 {
-                    failure = "Program timed out.";
                     await OwedAsync(job, HalProtocol.KillGroup, async _ =>
                     {
                         var killed = await hal.KillGroupAsync(group, writes.Deadline, closing.Token);
@@ -129,20 +146,18 @@ public sealed partial class DeliveryService
                     catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
                     if (job.Stop.IsCancellationRequested)
                         return pending with { State = "notRun", Reason = "Stopped during execution.", Interrupted = true };
+                    return Failed("Program timed out.", true);
                 }
-                catch (IOException e) { failure = e.Message; }
-                return pending with { State = failure is null ? "passed" : "failed", Reason = failure,
-                    Output = failure is null ? null : $"{output}\n{error}" };
+                catch (Exception e) when (e is IOException or ObjectDisposedException) { return Failed(e.Message, true); }
             }
         }
         finally { exits.TryRemove(group, out _); }
     }
 
-    static async Task DrainAsync(Stream stream, StringBuilder text, CancellationToken until)
+    static async Task DrainAsync(Stream stream, List<string> output, CancellationToken until)
     {
         using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
-        var buffer = new char[4096];
-        while (await reader.ReadAsync(buffer, until) is var count && count != 0)
-            text.Append(buffer, 0, count);
+        while (await reader.ReadLineAsync(until) is { } line)
+            lock (output) output.Add(line);
     }
 }

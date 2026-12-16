@@ -7,19 +7,27 @@ namespace Daoris.Delivery;
 
 public sealed partial class DeliveryService
 {
-    Task RecordAsync(Job job, string kind, object body, string? text = null) =>
-        writes.RetryAsync(() => Handle.SendAdmittedAsync(new(kind, job.Id)
+    Task<Sent> RecordAsync(Job job, string kind, object body, string? text = null, CancellationToken? until = null) =>
+        writes.RetryAsync(() =>
         {
-            Re = job.Claim, Text = text, Body = body is string words ? words : JsonSerializer.Serialize(body, Wire),
-        }), closing.Token);
+            until?.ThrowIfCancellationRequested();
+            return Handle.SendAdmittedAsync(new(kind, job.Id)
+            {
+                Re = job.Claim, Text = text, Body = body is string words ? words : JsonSerializer.Serialize(body, Wire),
+            });
+        }, until ?? closing.Token);
 
     // A retry gets a fresh key only after the preceding call failed. The same sequence
     // of keys rejoins outstanding takes and their answers after a reader replacement.
-    async Task<T> OwedAsync<T>(Job job, string operation, Func<int, Task<T>> call, CancellationToken ct)
+    async Task<T> OwedAsync<T>(Job job, string operation, Func<int, Task<T>> call, CancellationToken ct,
+        Func<int, string>? copyKey = null)
     {
         for (var attempt = job.Retries.GetValueOrDefault(operation); ; attempt++)
         {
-            ct.ThrowIfCancellationRequested();
+            // A stop during detachment still owes withdrawal. Rejoin only a recorded
+            // send with the cancelled token, collecting any handoff that won.
+            if (ct.IsCancellationRequested && (copyKey is null || !sentCopies.Contains(copyKey(attempt))))
+                ct.ThrowIfCancellationRequested();
             try { return await call(attempt); }
             catch (Exception e) when (e is not ObjectDisposedException)
             {
@@ -38,25 +46,25 @@ public sealed partial class DeliveryService
         var ask = new CopyRequest(source.Folder, job.Id, source.Branch);
         try
         {
-            if (job.Candidate is null)
+            if (job.Candidate is not { } candidate)
             {
+                string Key(int n) => $"{job.Claim}/{n}";
                 var pin = await OwedAsync(job, CopiesService.Candidate, async n =>
                 {
-                    var reply = await copies.CandidateAsync(ask, source.Line, $"{job.Claim}/{n}", writes.Deadline, ct);
+                    var reply = await copies.CandidateAsync(ask, source.Line, Key(n), writes.Deadline, ct);
                     return reply is { Commit.Length: > 0, Tree.Length: > 0, Head.Length: > 0 }
                         ? reply : throw new CopyRefusedException("Expected a candidate commit, tree and destination head.");
-                }, ct);
+                }, ct, n => $"{CopiesService.Candidate}/{Key(n)}");
                 Declaration rules;
                 try { rules = Declaration.Parse(pin.Declaration); }
                 catch (Exception e) when (e is JsonException or DeclarationRefused)
                 {
-                    await RecordAsync(job, Finished, "blocked", $"daoris.json at {pin.Head}: {e.Message}");
+                    await RecordAsync(job, Finished, "blocked", $"daoris.json at {pin.Head}: {e.Message}", ct);
                     return;
                 }
-                job.Candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries);
-                await RecordAsync(job, Pinned, job.Candidate);
+                candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries);
+                job.Pin(candidate, (await RecordAsync(job, Pinned, candidate)).Seq);
             }
-            var candidate = job.Candidate;
             var results = await Task.WhenAll(candidate.Checks.Select((check, i) => ProveAsync(job, candidate, ask, check, i, ct)));
             ct.ThrowIfCancellationRequested();
             var errors = results.Where(r => r.State != "passed").ToArray();
@@ -66,26 +74,38 @@ public sealed partial class DeliveryService
             var findings = errors.Length == 0 ? null :
                 $"Attempt {job.Attempt} at {candidate.Commit}\n" + string.Join("\n", errors.Select(r =>
                     $"{r.Check.Name} ({r.Check.Run}): {r.Reason}\n{string.Join('\n', (r.Output ?? "").Split('\n').TakeLast(40))}"));
-            await RecordAsync(job, Finished, decision, findings);
+            await RecordAsync(job, Finished, decision, findings, ct);
         }
         catch (OperationCanceledException) when (job.Stop.IsCancellationRequested && !closing.IsCancellationRequested)
         {
-            await RecordAsync(job, Finished, "stopped");
+            await RecordAsync(job, Finished, "stopped", job.Candidate is null
+                ? "Candidate selection interrupted. Checks were not run." : null);
         }
     }
 
     async Task<Requirement> ProveAsync(Job job, Candidate candidate, CopyRequest ask, Check check, int index, CancellationToken ct)
     {
-        var key = (job.Id, candidate.Commit, candidate.Tree, check);
-        var prior = job.Results.GetValueOrDefault(check.Name);
-        var (proof, owner) = job.Held.GetValueOrDefault(check.Name);
+        var pending = new Requirement(candidate.Commit, candidate.Tree, check, "pending");
+        var attempt = job.Proofs[check.Name];
+        while (true)
+        {
+            var result = await TryProofAsync(job, ask, pending, index, attempt, ct);
+            if (!result.Interrupted || ct.IsCancellationRequested) return result;
+            attempt = new((await RecordAsync(job, Checked, pending)).Seq);
+        }
+    }
+
+    async Task<Requirement> TryProofAsync(Job job, CopyRequest ask, Requirement pending, int index, Proof attempt, CancellationToken ct)
+    {
+        var check = pending.Check;
+        var prior = attempt.Result;
         // Copies sweeps consumer leases at kernel open. A reader replacement
         // on the same kernel can still use a proof that never launched.
-        if (owner != Handle.Consumer && prior is null) proof = null;
-        var pending = new Requirement(candidate.Commit, candidate.Tree, check, "pending");
+        var proof = attempt.Owner == Handle.Consumer || prior is not null ? attempt.Lease : null;
+        var key = $"{attempt.After}/{index}";
         try
         {
-            if (job.Groups.TryGetValue(check.Name, out var group)) await EndAsync(job, group);
+            if (attempt.Group is { } group) await EndAsync(job, group);
             if (prior is { State: not "running" }) return prior;
             if (prior is not null)
             {
@@ -93,41 +113,39 @@ public sealed partial class DeliveryService
                 return await ResultAsync(job, pending with
                     { State = "notRun", Reason = "Interrupted during launch or execution.", Interrupted = true });
             }
-            if (evidence.TryGetValue(key, out var known)) return await ResultAsync(job, known);
+            if (evidence.TryGetValue((job.Id, pending.Commit, pending.Tree, check), out var known))
+            {
+                await RecordAsync(job, Checked, known, until: ct);
+                return known;
+            }
 
             if (proof is null)
             {
-                var operation = $"{CopiesService.Proof}/{index}";
-                string Key(int n) => $"{job.Claim}/{index}/{Handle.Consumer}/{n}";
-                // A stop during detachment may have lost the race with Copies.
-                // Rejoin only a recorded send. Its cancellation withdraws an open take.
-                var last = job.Retries.GetValueOrDefault(operation);
-                if (ct.IsCancellationRequested && sentProofs.Contains($"{CopiesService.Proof}/{Key(last)}"))
-                    proof = await copies.ProofAsync(ask, candidate.Commit, Key(last), writes.Deadline, ct);
-                proof ??= await OwedAsync(job, operation, async n =>
+                string Key(int n) => $"{key}/{Handle.Consumer}/{n}";
+                proof = await OwedAsync(job, $"{CopiesService.Proof}/{key}", async n =>
                 {
-                    var lease = await copies.ProofAsync(ask, candidate.Commit, Key(n), writes.Deadline, ct);
+                    var lease = await copies.ProofAsync(ask, pending.Commit, Key(n), writes.Deadline, ct);
                     if (lease is not { Branch: null, Id.Length: > 0, Path.Length: > 0 } ||
-                        lease.Commit != candidate.Commit || lease.Repository != ask.Repository ||
+                        lease.Commit != pending.Commit || lease.Repository != ask.Repository ||
                         lease.Task != ask.Task || lease.Source != ask.Branch)
                         throw new CopyRefusedException("Expected a detached proof of the candidate.");
                     return lease;
-                }, ct);
+                }, ct, n => $"{CopiesService.Proof}/{Key(n)}");
                 await RecordAsync(job, Held, proof, check.Name);
             }
             return await RunCheckAsync(job, proof, pending, ct);
         }
         catch (OperationCanceledException) when (job.Stop.IsCancellationRequested && !closing.IsCancellationRequested)
         {
-            return await ResultAsync(job, pending with { State = "notRun", Reason = "Stopped by the person." });
+            return await ResultAsync(job, pending with { State = "notRun", Reason = "Stopped by the person.", Interrupted = true });
         }
         finally
         {
             // Withdrawal cancels work, never the debt for a successful hand-off.
             if (proof is not null)
-                await OwedAsync(job, $"{CopiesService.Return}/{index}", async n =>
+                await OwedAsync(job, $"{CopiesService.Return}/{key}", async n =>
                 {
-                    var report = await copies.ReturnAsync(proof.Id, writes.Deadline, closing.Token, $"{job.Claim}/{index}/{n}");
+                    var report = await copies.ReturnAsync(proof.Id, writes.Deadline, closing.Token, $"{key}/{n}");
                     return report?.Id == proof.Id ? report : throw new CopyRefusedException("Wrong proof returned.");
                 }, closing.Token);
         }

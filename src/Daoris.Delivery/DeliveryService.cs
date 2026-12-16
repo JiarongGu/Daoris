@@ -15,6 +15,17 @@ public sealed record Requirement(string Commit, string Tree, Check Check, string
 /// admission wait, program or cleanup runs on the reader.</summary>
 public sealed partial class DeliveryService
 {
+    // The first proof follows the pin. Each replacement follows the pending
+    // fact committed after returning its predecessor.
+    sealed class Proof(long after)
+    {
+        internal readonly long After = after;
+        internal CopyLease? Lease;
+        internal long? Owner;
+        internal string? Group;
+        internal Requirement? Result;
+    }
+
     sealed class Job(string id, long claim, Submission source, int attempt)
     {
         internal readonly string Id = id;
@@ -23,10 +34,14 @@ public sealed partial class DeliveryService
         internal readonly int Attempt = attempt;
         internal readonly CancellationTokenSource Stop = new();
         internal Candidate? Candidate;
-        internal readonly Dictionary<string, (CopyLease Lease, long? Owner)> Held = [];
-        internal readonly Dictionary<string, string> Groups = [];
-        internal readonly Dictionary<string, Requirement> Results = [];
+        internal readonly Dictionary<string, Proof> Proofs = [];
         internal readonly Dictionary<string, int> Retries = [];
+
+        internal void Pin(Candidate candidate, long seq)
+        {
+            Candidate = candidate;
+            foreach (var check in candidate.Checks) Proofs[check.Name] = new(seq);
+        }
     }
 
     readonly RecordWrites writes;
@@ -38,7 +53,7 @@ public sealed partial class DeliveryService
     readonly Dictionary<string, int> failures = [];
     readonly HashSet<long> accepted = [];
     readonly HashSet<long> withdrawn = [];
-    readonly HashSet<string> sentProofs = [];
+    readonly HashSet<string> sentCopies = [];
     readonly ConcurrentDictionary<(string Task, string Commit, string Tree, Check Check), Requirement> evidence = [];
     readonly Dictionary<long, Task> running = [];
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
@@ -57,7 +72,8 @@ public sealed partial class DeliveryService
     {
         var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), path);
         const string watch = "delivery.facts";
-        var through = await handle.DeclareAndJoinAsync(watch, [.. Member.Publications, Cancelled, CopiesService.Proof], true, until);
+        var through = await handle.DeclareAndJoinAsync(watch,
+            [.. Member.Publications, Cancelled, CopiesService.Candidate, CopiesService.Proof], true, until);
         while (await handle.ReadThroughAsync(watch, through).WaitAsync(until) is { } read)
             service.Fold(read.Message, true);
         await handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, startAtCommit: true, until: until);
@@ -68,9 +84,9 @@ public sealed partial class DeliveryService
     void Fold(Stored row, bool replay)
     {
         var message = row.Message;
-        if (message.Kind == CopiesService.Proof)
+        if (message.Kind is CopiesService.Candidate or CopiesService.Proof)
         {
-            if (replay && row.From == Handle.Consumer && message.Key is { } key) sentProofs.Add(key);
+            if (replay && row.From == Handle.Consumer && message.Key is { } key) sentCopies.Add(key);
             return;
         }
         var id = message.Subject;
@@ -96,21 +112,27 @@ public sealed partial class DeliveryService
                 job.Stop.Cancel();
                 break;
             case Pinned when replay:
-                job.Candidate = Read<Candidate>();
+                job.Pin(Read<Candidate>(), row.Seq);
                 break;
             case Held when replay:
-                job.Held[message.Text!] = (Read<CopyLease>(), row.From);
+                var proof = job.Proofs[message.Text!];
+                proof.Lease = Read<CopyLease>();
+                proof.Owner = row.From;
                 break;
             case Opening when replay:
-                job.Groups[message.Text!] = message.Body;
+                job.Proofs[message.Text!].Group = message.Body;
                 break;
             case Retrying when replay:
                 job.Retries[message.Body] = job.Retries.GetValueOrDefault(message.Body) + 1;
                 break;
-            case Launch or Checked:
+            case Checked:
                 var result = Read<Requirement>();
-                if (replay) job.Results[result.Check.Name] = result;
-                if (result.State is "passed" or "failed" || result.Interrupted)
+                if (replay)
+                {
+                    if (result.State == "pending") job.Proofs[result.Check.Name] = new(row.Seq);
+                    else job.Proofs[result.Check.Name].Result = result;
+                }
+                if (result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested)
                     evidence[(id, result.Commit, result.Tree, result.Check)] = result;
                 break;
             case Finished:

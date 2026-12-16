@@ -65,7 +65,8 @@ a finish releases the claim. The task stays waiting if dependencies remain and o
 becomes ready. Cancelling a later claim keeps the existing copy.
 
 Work's reader never awaits another service. The task records each [call](../../src/Daoris.Work/Calls.cs)
-it owes to Copies, Runtime or Delivery. The watch orders dispatch behind earlier stops. The
+it owes to Copies, Runtime or Delivery. The watch orders dispatch behind earlier stops.
+Only a call the watch already deferred for helpers goes out on the last helper's close. The
 reader takes answers and kernel notices in bus order while the claim renews beside it.
 A refusal, timeout, unread request or failed send leaves the call owed. Work records
 the retry with a timer, then sends with a fresh deadline and key. The first failed
@@ -260,19 +261,23 @@ subsequent facts on the same task and claim.
    per program and three attempts. Give a positive whole number of minutes up to
    23,860 so even the longest squeezed grant fits the timer.
 2. Commit `delivery.candidate@1` with both commits, the tree and all program requirements.
-   Start every missing proof independently. Reuse recorded results within a task for the
-   same commit, tree, name, command and minutes. A moved destination head alone leaves
-   the evidence valid. A fresh submission always reads the destination again.
+   Start every missing proof independently. Reuse completed passes and failures within a
+   task for the same commit, tree, name, command and minutes. A reused check needs no
+   copy or admission request. A moved destination head alone leaves the evidence valid.
+   A fresh submission always reads the destination again.
 3. Take a separate detached proof for each missing check. Ask
    [admission](50-admission.md) as a program under the requirement name, repository and
-   builder session. Start the grant's bound at admission. Open and track one Hal group,
-   start the executable in the proof, close stdin and drain both output pipes concurrently.
-   Preserve quoted arguments without invoking a shell. End the group on every path.
-   Commit the result before waiting for cleanup. Only a successful run with a complete
-   final reading and positive elapsed time teaches admission.
+   builder session. Start the grant's bound at admission. Open and track one Hal group.
+   Commit the running fact before the single launch so even an immediate exit follows
+   that write. Preserve quoted arguments without invoking a shell. Close stdin and drain
+   both output pipes concurrently. Only a run observed through the matching normal exit
+   with code zero, both pipes drained and the grant still live can pass. Commit the
+   result before cleanup and end the group on every path. Only a successful run with
+   a complete final reading and positive elapsed time teaches admission.
 4. `delivery.check@1` gives the commit, tree, requirement and state together. Home shows
-   pending, running, passed, failed with the output of both pipes, or not run with the
-   reason. A timeout kills the group and fails the check. An unavailable executable
+   pending, running, passed, failed with the lines of both pipes in observed order, or
+   not run with the reason. A timeout kills the group and records the interrupted
+   failure with its partial output. An unavailable executable
    blocks delivery. Wait for every check and proof return before `delivery.finished@1`.
    A failure sends Work findings from all unsuccessful checks, including log tails.
    Work starts a fresh session of the same role in the existing checkout. The verdict
@@ -281,13 +286,19 @@ subsequent facts on the same task and claim.
    notes. On success the task settles as `done` with `delivery` set to `readyToLand`.
 
 The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)
-retries unpaid calls with fresh deadlines after a recorded failure and backoff. Stop
-withdraws pending work and admission tickets, even before acceptance. Ending groups and returning handed-off proofs
-remain owed. A reattached reader rejoins keyed copy requests, including a hand-off that
-beat a stop. A new kernel sweeps consumer leases, so get a fresh proof for an unstarted
-check. A recorded launch without an outcome is uncertain. End its group and report
-the interruption as not run. Require changed inputs before trying it again, including
-when the person stopped a running program.
+retries unpaid calls with fresh deadlines after a recorded failure and backoff. A launch
+can already have changed the proof when its answer goes missing. Treat that loss, a
+running fact without an outcome on replay, an incomplete observation, a write that
+exhausts its lease or an expired grant as an interruption. End the group and return
+the copy. For a live submission record the check as pending again. Use that fact's
+sequence for the new proof and return keys. Never reuse interrupted evidence.
+A new kernel sweeps consumer leases,
+so get a fresh copy even for a check that was still waiting to launch.
+
+Stop withdraws pending work and admission tickets, even before acceptance. A reattached
+reader rejoins recorded candidate and proof calls to withdraw them and returns a proof
+if the handoff won. Mark outstanding checks as interrupted and not run. Leave them
+for a fresh proof on the next submission, even with unchanged inputs.
 
 From frozen Delivery keep the declaration checks to reject ambiguous policy, the
 double-quote splitter to preserve argv, the 15-minute default to bound an unbudgeted
@@ -297,7 +308,7 @@ without importing its pull request flow or fixed slots. Copies already owns Git.
 admission and Work own processes, capacity and sessions. The old Git library, setup
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
-Record version 10 changes the subscriptions. Older builds over a purged store are unsupported.
+Record version 11 changes the subscriptions and proof keys. Older builds over a purged store are unsupported.
 
 ### Role requirements (slice 9, planned)
 

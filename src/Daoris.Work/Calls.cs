@@ -39,7 +39,11 @@ public sealed partial class WorkService
     {
         var task = board[id];
         if (task.Owed.Find(c => c.Id == attempt) is not { } call || InFlight(call)) return;
-        if (call.Kind is CopiesService.Return or DeliveryService.Prove && writers.ContainsKey(id)) return;
+        if (call.Kind is CopiesService.Return or DeliveryService.Prove && writers.TryGetValue(id, out var family))
+        {
+            family.Deferred = attempt;
+            return;
+        }
         var prior = replay ? interrupted.GetValueOrDefault(id) : null;
         if (call.Staffing && prior is null && Cancelled(task))
         {

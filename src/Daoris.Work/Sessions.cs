@@ -12,6 +12,7 @@ public sealed partial class WorkService
         internal readonly string Root = root;
         internal string? Task;
         internal int Writers = 1;
+        internal long? Deferred;
         internal bool Successful;
         internal long? End;
     }
@@ -70,7 +71,7 @@ public sealed partial class WorkService
         return family?.End <= pos ? null : family;
     }
 
-    async Task SettleAsync(string id, bool replay = false)
+    async Task SettleAsync(string id)
     {
         var task = board.Find(id)!;
         if (writers.TryGetValue(id, out var family))
@@ -102,7 +103,6 @@ public sealed partial class WorkService
         }
         // The watch dispatches a new proof or return. If it passed while
         // helpers were writing, the last helper's close releases it here.
-        else if (!replay && (task.ReturnTo is not null || task.Status == "checking") && task.Owed is [var call])
-            await DispatchAsync(id, call.Id);
+        else if (family?.Deferred is { } attempt) await DispatchAsync(id, attempt);
     }
 }

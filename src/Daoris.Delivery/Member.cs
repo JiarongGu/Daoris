@@ -10,6 +10,6 @@ public sealed partial class DeliveryService
     public const string Cancelled = "task.cancelled@1"; // published by Work
     const string Opened = "delivery.opened@1", Held = "delivery.held@1", Retrying = "delivery.retrying@1";
 
-    const string Opening = "delivery.group@1", Launch = "delivery.launch@1";
-    public static Service Member { get; } = new("delivery", [Opened, Pinned, Held, Opening, Launch, Checked, Finished, Retrying], [Prove], []);
+    const string Opening = "delivery.group@1";
+    public static Service Member { get; } = new("delivery", [Opened, Pinned, Held, Opening, Checked, Finished, Retrying], [Prove], []);
 }

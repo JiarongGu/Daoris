@@ -138,7 +138,7 @@ public sealed class Board
                 Commit = null, Requirements = [], Owed = [new(seq, DeliveryService.Prove)] },
             DeliveryService.Cancelled => task with { Status = "ready", Owed = [], Delivery = "stopped",
                 Requirements = [.. task.Requirements.Select(r => r.State is "running" or "pending"
-                    ? r with { State = "notRun", Reason = "Stopped by the person." } : r)] },
+                    ? r with { State = "notRun", Reason = "Stopped by the person.", Interrupted = true } : r)] },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting", Owed = [] },
             Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [],
                 Owed = [new(seq, CopiesService.Return)] },

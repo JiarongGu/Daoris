@@ -461,6 +461,24 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_result_write_can_exhaust_its_lease_before_the_program_grant_expires()
+    {
+        programs.Register("verify", (_, _) => Task.FromResult(0));
+        store.RollBack = m =>
+        {
+            if (m.Kind != DeliveryService.Checked || JsonElement.Parse(m.Body).GetProperty("state").GetString() != "passed") return false;
+            clock.Now += Lease;
+            return true;
+        };
+        await Submit(11);
+        await Pin("""{"checks":[{"name":"test","run":"verify","minutes":120}]}""");
+        var path = await Proof();
+        Assert.Equal(path, await Return());
+        Assert.True(JsonElement.Parse((await Fact("notRun")).Body).GetProperty("interrupted").GetBoolean());
+        await Fresh(path);
+    }
+
+    [Fact]
     public async Task Replay_returns_an_interrupted_run_and_proves_the_requirement_in_a_fresh_copy()
     {
         var launched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

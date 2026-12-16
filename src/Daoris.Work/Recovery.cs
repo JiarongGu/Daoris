@@ -27,7 +27,7 @@ public sealed partial class WorkService
 
     async Task RecoverAsync(BoardItem task)
     {
-        await SettleAsync(task.Id, replay: true);
+        await SettleAsync(task.Id);
         foreach (var call in task.Owed)
             await DispatchAsync(task.Id, call.Id, replay: true);
         interrupted.Remove(task.Id);
