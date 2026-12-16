@@ -21,6 +21,7 @@ public sealed partial class CaptureTests : IDisposable
     FilePath work;
     FilePath project;
     string? defect;
+    string? silentRead;
     bool dedicatedHome;
     const string Login = "planted-login", Private = "private-canary";
     static readonly string Token = "sk-ant-" + new string('z', 30);
@@ -290,7 +291,7 @@ public sealed partial class CaptureTests : IDisposable
     public async Task A_shared_home_cannot_prove_which_session_opened_configuration()
     {
         File.WriteAllText(Path.Combine(home, "CLAUDE.md"), "instruction");
-        defect = "silent read";
+        silentRead = "CLAUDE.md";
         var result = await Run();
         Assert.True(result.Passed, string.Join('\n', result.Report));
         Assert.Equal(2, result.Runs.Length);
@@ -299,22 +300,30 @@ public sealed partial class CaptureTests : IDisposable
     }
 
     [Fact]
-    public async Task A_silent_configuration_read_is_visible_even_when_the_wire_lists_no_sources()
+    public async Task An_ancestor_read_does_not_count_against_a_dedicated_home()
     {
         if (!OperatingSystem.IsWindows()) return;
         dedicatedHome = true;
-        File.WriteAllText(Path.Combine(home, "CLAUDE.md"), "instruction");
-        File.WriteAllText(Path.Combine(home, "settings.json"), "{}");
+        // Leave monitored paths absent. Any process opening a freshly planted file breaks its oplock.
         File.WriteAllText(Path.Combine(root, "CLAUDE.md"), "shared instructions");
         defect = "ancestor read";
         var untouched = await Run();
         Assert.True(untouched.Passed, string.Join('\n', untouched.Report));
         Assert.Contains(untouched.Report, line => line.StartsWith("PASS") && line.Contains("unopened"));
-        turn = 0;
-        defect = "silent read";
+    }
+
+    [Theory]
+    [InlineData("CLAUDE.md", "instruction")]
+    [InlineData("settings.json", "{}")]
+    public async Task A_silent_configuration_read_is_visible_even_when_the_wire_lists_no_sources(string name, string contents)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        dedicatedHome = true;
+        File.WriteAllText(Path.Combine(home, name), contents);
+        silentRead = name;
         var opened = await Run();
         Assert.False(opened.Passed);
-        Assert.Contains(opened.Report, line => line.Contains("FAIL") && line.Contains("CLAUDE.md"));
+        Assert.Contains("unopened", Assert.Single(opened.Report, line => line.StartsWith("FAIL")));
     }
 
     [Fact]
@@ -387,7 +396,7 @@ public sealed partial class CaptureTests : IDisposable
         work = io.WorkingFolder;
         var session = io.Arguments.Last();
         var account = io.Environment["CLAUDE_CONFIG_DIR"];
-        if (defect == "silent read") await File.ReadAllTextAsync(Path.Combine(account, "CLAUDE.md"), token);
+        if (silentRead is not null) await File.ReadAllTextAsync(Path.Combine(account, silentRead), token);
         if (defect == "ancestor read") await File.ReadAllTextAsync(Path.Combine(root, "CLAUDE.md"), token);
         if (io.Arguments.Contains("--session-id"))
         {
@@ -422,7 +431,7 @@ public sealed partial class CaptureTests : IDisposable
             {
                 "inventory" => new[] { "Bash", "Surprise" }, "extra" => ["Bash", "PowerShell", "PublishPlugin"], "missing tool" => [], _ => ["Bash"]
             }];
-            if (defect == "silent read")
+            if (silentRead is not null)
                 await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
                     commands = new[] { "Review CLAUDE.md" } });
             else if (defect != "limit before init") await Send(new { type = "system", subtype = "init", session_id = session, tools, claude_code_version = "2.9.17",
