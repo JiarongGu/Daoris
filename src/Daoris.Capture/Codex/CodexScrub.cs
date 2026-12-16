@@ -40,12 +40,20 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
     protected override void Redact(JsonObject frame, Line line)
     {
         var method = frame["method"]?.ToString();
+        var approval = line.Side == Side.Out && method is "item/commandExecution/requestApproval" or "item/fileChange/requestApproval"
+            ? frame["params"] as JsonObject : null;
+        // Preserve the codec's non-null test. Explicit null distinguishes no request from a missing marker.
+        if (approval != null)
+            foreach (var name in Step.ScopeFields)
+                approval[name] = approval[name] == null ? null : true;
+
         void Filter(JsonNode node, string key, string parent)
         {
             if (node is JsonObject obj)
             {
                 foreach (var (name, child) in obj.ToArray())
                 {
+                    if (obj == approval && Step.ScopeFields.Contains(name)) continue;
                     if (!Fields.Contains(name))
                     {
                         NoteDropped(child, name);

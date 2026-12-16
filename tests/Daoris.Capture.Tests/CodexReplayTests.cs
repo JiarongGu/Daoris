@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Daoris.Captures.Codex;
 using Daoris.Driver.Codex.Tests;
 using Xunit;
@@ -24,6 +25,8 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
         Assert.Contains(replay.Report, line => line.StartsWith("NOT RUN Windows sandbox") && line.Contains("disabled"));
         Assert.Contains(replay.Report, line => line.StartsWith("PASS sandbox command decline held")
             && line.Contains("262/264/265/268") && line.Contains("first file observation none"));
+        foreach (var line in new[] { 46, 105, 158, 210, 264 })
+            Assert.Contains(replay.Report, fact => fact.StartsWith("UNKNOWN approval scope") && fact.Contains($"line {line}"));
         Assert.Equal(2, replay.Report.Count(line => line.StartsWith("PASS") && line.Contains("activePermissionProfile: null")
             && line.Contains("readOnly")));
         foreach (var fact in new[] { "patch allow held", "patch decline held", "replay before turn/start request",
@@ -31,9 +34,28 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
             Assert.Contains(replay.Report, line => line.StartsWith("PASS " + fact));
     }
 
+    [Theory]
+    [InlineData("additionalPermissions", """{"network":{"enabled":true}}""")]
+    [InlineData("networkApprovalContext", """{"host":"example.invalid","protocol":"https"}""")]
+    [InlineData("grantRoot", "\"/work\"")]
+    public void Scrubbing_preserves_only_whether_extra_scope_was_requested(string field, string value)
+    {
+        var item = field == "grantRoot" ? "fileChange" : "commandExecution";
+        Line Ask(JsonObject fields) => new(Side.Out,
+            new JsonObject { ["method"] = $"item/{item}/requestApproval", ["params"] = fields }.ToJsonString(), "sample");
+        Line[] lines = [Ask(new() { [field] = JsonNode.Parse(value) }), Ask(new() { [field] = null }), Ask(new())];
+        var scrub = new CodexScrub("/work", "/account", _ => false);
+        var (clean, _) = scrub.Clean(new([new("test", lines)], [], true));
+        var step = Step.Cold.First(s => s.Tool == (item == "fileChange" ? "patch" : "escalation"));
+        var asks = Rpc.Read(WireFrame.Read(clean.Runs[0].Lines)).Select(r => r.Params!).ToArray();
+        Assert.All(asks, ask => Assert.True(ask.ContainsKey(field)));
+        Assert.Equal([true, null, null], asks.Select(ask => ask[field]?.GetValue<bool>()));
+        Assert.Equal([false, true, true], asks.Select(ask => step.Approval(ask, "$work")));
+    }
+
     CaptureSet Examine()
     {
-        var findings = new CodexFindings { LaunchHome = "/agent-home" };
+        var findings = new CodexFindings(scrubbed: true) { LaunchHome = "/agent-home" };
         var tapes = new List<Recording>();
         foreach (var run in Captured.Play())
         {

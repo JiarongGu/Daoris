@@ -23,7 +23,7 @@ sealed record Rpc(WireFrame Frame)
         && Frame.Body["id"] != null && JsonNode.DeepEquals(Frame.Body["id"], r.Frame.Body["id"]));
 }
 
-sealed class CodexFindings() : Findings("Codex")
+sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
 {
     public readonly Dictionary<ActId, JsonNode> Accepted = [];
     public bool Accepts(ActId act, Rpc? ask) => Accepted.TryGetValue(act, out var id) && JsonNode.DeepEquals(id, ask?.Frame.Body["id"]);
@@ -227,6 +227,8 @@ sealed class CodexFindings() : Findings("Codex")
             && f.Params?["itemId"]?.ToString() == id && f.Line < answer?.Line);
         Check(act != null && Accepts(act.Act, ask),
             $"turn {step.Number} production accept observed before the probe decision");
+        if (scrubbed && ask?.Params is { } request && !Step.ScopeFields.All(request.ContainsKey))
+            report.Add($"UNKNOWN approval scope at line {ask.Line}, scrub omitted presence markers");
         var held = match && outputBeforeAnswer == null && approvals.Length == 1 && ask!.Method == $"item/{kind}/requestApproval" && ask.Turn == turn
             && step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
             && started!.Line < ask.Line && answer?.Line < done!.Line;

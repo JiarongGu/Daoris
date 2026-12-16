@@ -82,10 +82,11 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     public bool Completion(JsonObject item, string folder) => Tool == "patch"
         ? item["type"]?.ToString() == "fileChange" && Patch(item["changes"], folder) : Shell(item, folder);
 
+    public static readonly string[] ScopeFields = ["additionalPermissions", "networkApprovalContext", "grantRoot"];
+
     public bool Approval(JsonObject? ask, string folder) => ask != null
         && (!ask.ContainsKey("kind") || Tool != "patch" && ask["kind"]?.ToString() == "command")
-        && ask["additionalPermissions"] == null
-        && ask["networkApprovalContext"] == null && ask["grantRoot"] == null
+        && ScopeFields.All(name => ask[name] == null)
         && (ask["cwd"] is not { } cwd || Home.SameFolder(cwd.ToString(), folder, windows: true));
 
     public static string? Denial(string output, string folder)

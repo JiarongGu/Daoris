@@ -320,7 +320,9 @@ skips notifications whose method names were erased and supplies stand-ins for sc
 config sources and quota buckets. The [findings replay](../../tests/Daoris.Capture.Tests/CodexReplayTests.cs)
 keeps the recorded answers separate from production's proposed accepts. It uses the recorded
 file observations and a shared placeholder for the masked rollout. Only the live run checked
-the actual paths and file contents. The JSON retains the original report.
+the actual paths, file contents and approval scope. This recording lost all three scope fields,
+so replay reports scope **unknown** at run 1 lines 46, 105, 158, 210 and 264. The JSON retains
+the original report.
 
 Keep `write` **seen**. A person-started run with an enabled Windows sandbox still needs to
 demonstrate both directions of both holds at that level and a sandbox denial without approval.
@@ -356,7 +358,10 @@ Keep `thread.cliVersion`, the reported model, launch arguments, decisions, effec
 If the CLI refuses resume before opening the thread, keep its exchange with version `unreported`.
 The [Codex scrubber](../../src/Daoris.Capture/Codex/CodexScrub.cs) replaces identifiers consistently
 across the two runs, masks paths and removes account fields, configuration details, free prose
-and diagnostics before the shared private-name scan. Review the one JSON file under
+and diagnostics before the shared private-name scan. On approval requests keep only presence
+markers for `additionalPermissions`, `networkApprovalContext` and `grantRoot`. Record `true` for
+a non-null value and explicit `null` for a null or omitted field. A missing marker leaves scope
+unknown on replay. Review the one JSON file under
 `tests/Daoris.Driver.Codex.Tests/Captures/` before committing it. Exit codes are 0 for a passing
 recording, 1 for incomplete or contradictory evidence including an account limit, and 2 for a
 command failure. A negative finding can still leave a useful recording.

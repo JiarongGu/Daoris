@@ -134,6 +134,7 @@ namespace Daoris.Driver.Claude.Tests
                 return;
             }
             Assert.True(result.Passed, string.Join('\n', result.Report));
+            Assert.DoesNotContain(result.Report, line => line.StartsWith("UNKNOWN approval scope"));
             Assert.Equal(1, server.Resumes);
             Assert.Equal(2, result.Runs.Length);
             Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains("production accept"));
