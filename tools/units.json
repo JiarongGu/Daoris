@@ -230,8 +230,8 @@
         "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 1663,
-        "tests": 885,
+        "production": 1676,
+        "tests": 903,
         "ratio": 0.54
       }
     },
