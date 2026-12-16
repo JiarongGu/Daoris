@@ -8,6 +8,16 @@ namespace Daoris.Driver.Codex.Tests;
 public sealed class LaunchTests : Rows
 {
     [Fact]
+    public void A_reader_never_approves_an_escalation_and_checks_the_echo()
+    {
+        var launch = Launch.For(Start with { ReadOnly = true }, Launching.Environment);
+        var start = Checked(launch: launch);
+        Assert.Equal("never", Request(start, "ThreadStartParams").GetProperty("approvalPolicy").GetString());
+        Assert.Equal(threadId, Request(Thread(start, policy: "never"), "ListMcpServerStatusParams").GetProperty("threadId").GetString());
+        Assert.Empty(Thread(start).Lines);
+    }
+
+    [Fact]
     public void A_dedicated_home_and_strict_overrides_keep_turns_with_the_runtime()
     {
         Assert.Equal(("codex", Start.Folder), (Launching.Program, Launching.Folder));

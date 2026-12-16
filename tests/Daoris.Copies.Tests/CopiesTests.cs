@@ -189,6 +189,31 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Inspection_requires_the_same_held_detached_commit_with_no_index_or_file_changes()
+    {
+        var proof = await client.ProofAsync(Ask, Earlier, "inspect", By, Until);
+        async Task<bool> Clean()
+        {
+            var answer = await caller.CallAsync(new("copies.inspect@1", proof.Id)
+            {
+                Request = true, Deadline = By, Body = JsonSerializer.Serialize(new { head = Tip }),
+            }, cancel: Until);
+            var message = Assert.IsType<Stored>(answer.Reply).Message;
+            Assert.Equal(CopiesService.Done, message.Kind);
+            return JsonElement.Parse(message.Body).GetProperty("clean").GetBoolean();
+        }
+        Assert.True(await Clean());
+        dirty = true;
+        Assert.False(await Clean());
+        dirty = false;
+        switched = "main";
+        Assert.False(await Clean());
+        switched = null;
+        await Give(proof);
+        Assert.False(await Clean());
+    }
+
+    [Fact]
     public async Task Proof_pins_an_ancestor_and_return_never_deletes_the_builders_branch()
     {
         var proof = await client.ProofAsync(Ask, Earlier, "check", By, Until).WaitAsync(Until);
@@ -547,6 +572,7 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["rev-parse", ..]:
                 output = args.Contains("HEAD") && runs.Any(r => r.Arguments.Contains("--detach")) ? Earlier : Tip;
                 break;
+            case ["diff", ..]: output = "patch"; break;
             case ["ls-tree", ..]: output = "daoris.json"; break;
             case ["show", ..]:
                 output = """{"copies":{"carry":["settings","source","../outside"],"setup":["prepare"]}}""";

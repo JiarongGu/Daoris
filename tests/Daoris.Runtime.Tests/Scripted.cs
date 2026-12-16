@@ -55,6 +55,8 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Closing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Task? BeforeReady { get; set; } = launch;
+    public Task? BeforeTurn { get; set; } = stall;
+    public Func<string> HandBackText { get; set; } = () => Result;
     public Task? BeforeDispose { get; set; }
     public Func<Task>? Interrupting { get; set; }
     public Action<Entry>? Offering { get; set; }
@@ -82,7 +84,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             await machine.EnvironmentAsync(ct);
             program = (await machine.StartAsync("probe", [.. start.Doors.Keys], start.Folder, start.Env, ct)).Value!;
         }
-        var run = new Run(this, start, sink, stall, breaks, machine, program);
+        var run = new Run(this, start, sink, BeforeTurn, breaks, machine, program);
         Current = run;
         try
         {
@@ -111,7 +113,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             }
         if (handsBack && start.Doors.TryGetValue(Session.HandBack, out var door))
         {
-            var arguments = JsonSerializer.SerializeToElement(new { result = Result });
+            var arguments = JsonSerializer.SerializeToElement(new { result = HandBackText() });
             yield return new Report.ActProposed(new(start.Run, turn, "act-1"), ActClass.Door, Session.HandBack, door.ReadInput(arguments));
         }
     }

@@ -66,12 +66,16 @@ sealed class Rig : IAsyncDisposable
         config = members[Services.Config];
         runtime = members[Services.Runtime];
         Work = members["work"];
+        Copies = members["copies"];
+        Delivery = members["delivery"];
         Window = members[Services.Window];
     }
 
     /// <summary>The window's entry, which starts sessions and watches.</summary>
     public Handle Window { get; }
     public Handle Work { get; }
+    public Handle Copies { get; }
+    public Handle Delivery { get; }
     public Handle Attach(long consumer) => kernel.Attach(consumer);
 
     public long Runtime => runtime.Consumer;

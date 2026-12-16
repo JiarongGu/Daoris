@@ -175,7 +175,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             return 9;
         });
         await Submit(11);
-        await Pin("""{"checks":[{"name":"one","run":"slow"},{"name":"two","run":"verify \"two words\""},{"name":"review","role":"reader"}]}""");
+        await Pin("""{"checks":[{"name":"one","run":"slow"},{"name":"two","run":"verify \"two words\""}]}""");
         var paths = new[] { await Proof(), await Proof() };
         var running = await slow.Task.WaitAsync(Until);
         var done = await fast.Task.WaitAsync(Until);

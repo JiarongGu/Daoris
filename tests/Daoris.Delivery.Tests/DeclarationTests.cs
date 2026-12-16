@@ -14,17 +14,23 @@ public sealed class DeclarationTests
     [InlineData("""{"checks":[{"name":"x","run":"fast","minutes":0}]}""", "minutes")]
     [InlineData("""{"checks":[{"name":"x","run":"bad \"quote"}]}""", "quote")]
     [InlineData("""{"delivery":{"tries":0}}""", "tries")]
+    [InlineData("""{"checks":[{"name":"x","run":"fast","readings":["wide"]}]}""", "readings")]
+    [InlineData("""{"checks":[{"name":"x","role":"review","readings":[]}]}""", "readings")]
+    [InlineData("""{"checks":[{"name":"x","role":"review","readings":["wide","wide"]}]}""", "readings")]
+    [InlineData("""{"checks":[{"name":"x","role":"review","readings":[" "]}]}""", "readings")]
     public void Refuse_an_ambiguous_or_unusable_requirement(string json, string why) =>
         Assert.Contains(why, Assert.Throws<DeclarationRefused>(() => Declaration.Parse(json)).Message);
 
     [Fact]
-    public void Only_programs_are_due_and_an_absent_declaration_owes_none()
+    public void Each_scope_is_due_and_an_absent_declaration_owes_none()
     {
         Assert.Empty(Declaration.Parse(null).Checks);
         var rules = Declaration.Parse("""
-            {"checks":[{"name":"reader","role":"review"},{"name":"verify","run":"tool \"two words\" \"\""}]}
+            {"checks":[{"name":"reader","role":"review"},{"name":"verify","run":"tool \"two words\" \"\""},
+                       {"name":"design","role":"lead","readings":["wide","close"]}]}
             """);
-        var check = Assert.Single(rules.Checks);
+        Assert.Equal(["reader", "verify", "design", "design"], rules.Checks.Select(c => c.Name));
+        var check = rules.Checks[1];
         Assert.Equal(["tool", "two words", ""], check.Arguments());
         Assert.Equal(15, check.Minutes);
     }

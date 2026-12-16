@@ -30,6 +30,14 @@ public sealed class ClaudeContract : DriverContract, IDisposable
 
 public sealed class RunTests : IRunSink
 {
+    [Fact]
+    public void A_reader_has_only_native_file_reads_and_the_supplied_doors()
+    {
+        var args = Launch.For(Start with { ReadOnly = true }, "/agent-home", new Dictionary<string, string>()).Arguments;
+        Assert.Contains("--tools", args);
+        Assert.Equal("Read,Glob,Grep", args[args.IndexOf("--tools") + 1]);
+    }
+
     readonly FakeClock clock = new();
     internal static IDriver CreateDriver(TimeProvider clock) => new ClaudeDriver("/account", [new("requested", 200_000)], clock);
     IDriver Driver => CreateDriver(clock);
