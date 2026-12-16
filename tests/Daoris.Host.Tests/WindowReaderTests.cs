@@ -9,6 +9,15 @@ namespace Daoris.Host.Tests;
 public sealed class WindowReaderTests : IAsyncLifetime
 {
     [Fact]
+    public async Task Copies_owns_its_facts_and_the_window_can_ask_for_copies()
+    {
+        var fact = new Message("copies.held@1", "task");
+        Assert.Equal(Verdict.Denied, (await window.SendAsync(fact).WaitAsync(Patience.Token)).Verdict);
+        var sent = await window.SendAsync(new("copies.take@1", "task")).WaitAsync(Patience.Token);
+        Assert.Equal(Verdict.Admitted, sent.Verdict);
+    }
+
+    [Fact]
     public async Task An_extra_member_attaches_by_name_and_alone_can_publish_its_fact()
     {
         const string fact = "board.changed@1";

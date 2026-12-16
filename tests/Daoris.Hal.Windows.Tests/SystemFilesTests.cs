@@ -203,6 +203,14 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         var path = root / "alias" / "home";
         var entry = (await files.StatAsync(path))!.Value;
         Assert.Equal((path, root / "real" / "home"), (entry.Path, entry.Resolved));
+        Assert.True((await files.StatAsync(root / "alias"))!.Value.Link);
+        Assert.True((await files.ListAsync(root).SingleAsync(e => e.Path.Name == "alias")).Link);
+        Assert.False(entry.Link);
+        Assert.NotNull(entry.Identity);
+        await files.MoveAsync(path, root / "aside");
+        await files.CreateFolderAsync(path);
+        Assert.Equal(entry.Identity, (await files.StatAsync(root / "aside"))!.Value.Identity);
+        Assert.NotEqual(entry.Identity, (await files.StatAsync(path))!.Value.Identity);
     }
 
     /// <summary>A folder outside the tree holding one read-only file, for a case to see that nothing of it changes.</summary>
