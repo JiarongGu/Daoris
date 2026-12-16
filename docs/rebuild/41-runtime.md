@@ -55,7 +55,7 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    and chosen `folder` as attributes, optionally a whole cast and `onLimit`. The folder must
    parse as [Hal's `FilePath`](37-platform.md). The start request's sequence is the session id. The starter
    can later read the result by that id. The wiring supplies Hal's path parser and folder comparer at open.
-   `session.requested` records the trimmed folder in Hal's printed form, separately
+   `session.requested` records Hal's resolved folder when available, otherwise the trimmed folder in Hal's printed form, separately
    from the place that selects configuration. Every run opens in that recorded
    folder, including after replay. `SessionTable` folds one writer per folder using the
    same platform comparison on replay and live requests. A start or resume reserves it before committing, then the facts hold it
@@ -64,8 +64,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    settles. `Machine.Refusal` names the root in a competing writer's refusal (`holder`).
    A stopped root trying to resume while its own helpers settle gets `settling` with its own id.
    Every root start under the home's `copies` directory requires [Work](49-layer-5.md#work)
-   as sender and the checkout's occupant id as `lease`. Check the canonical path with the
-   platform's folder comparison, including during setup, between writers and during cleanup.
+   as sender and the checkout's occupant id as `lease`. Check both the requested paths and
+   the folders Hal resolves for the start and the managed tree, using the writer reservation's
+   platform comparison. This covers junctions, setup, gaps between writers and cleanup.
    Stop ends the session's access, so Resume is refused. A new kernel refuses stale leased
    starts and fails unfinished leased sessions. The task keeps its copy.
 2. **Prepare.** `Preparation.cs` records the start and obtains the first attempt's consumer and givens from

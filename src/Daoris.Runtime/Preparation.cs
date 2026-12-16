@@ -30,6 +30,15 @@ public sealed partial class RuntimeService
         }
     }
 
+    // Hal opens the folder to resolve links anywhere in its path, including in the home.
+    async Task<string> ResolveFolderAsync(string path)
+    {
+        var hal = new HalClient(handle);
+        var stat = await writes.RetryAsync(() => hal.StatAsync(path, writes.Deadline, cancel: stop.Token), stop.Token).ConfigureAwait(false);
+        if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
+        return stat.Value?.Resolved ?? path;
+    }
+
     /// <summary>Record the start and give out its id, the start's seq, together.</summary>
     async Task StartAsync(Read read, ImmutableArray<LimitStep>? onLimit)
     {
@@ -41,17 +50,28 @@ public sealed partial class RuntimeService
             await AnswerAsync(read, Refusal(m, "a start needs a folder")).ConfigureAwait(false);
             return;
         }
-        try { folder = canonicalFolder(folder); }
-        catch (ArgumentException e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); return; }
+        var copies = $"{home}/copies";
+        string requested, root;
+        try
+        {
+            requested = canonicalFolder(folder);
+            folder = await ResolveFolderAsync(requested).ConfigureAwait(false);
+            root = await ResolveFolderAsync(copies).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is ArgumentException or HalFault)
+        {
+            await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false);
+            return;
+        }
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
         { Lease = Text(m, "lease") };
         // The managed tree includes setup, idle copies and trash, even with no writer.
         // Only Work can present a lease, and only for that exact checkout.
-        var root = $"{home}/copies";
         var names = table.Writers.KeyComparer;
-        var managed = folder.Length >= root.Length && names.Equals(folder[..root.Length], root)
-            && (folder.Length == root.Length || folder[root.Length] == '/');
+        bool Under(string path, string tree) => path.Length >= tree.Length && names.Equals(path[..tree.Length], tree)
+            && (path.Length == tree.Length || path[tree.Length] == '/');
+        var managed = Under(requested, copies) || Under(folder, root);
         if ((managed || start.Lease is not null) &&
             (start.Lease is not { Length: > 0 } lease || lease.Contains('/') ||
              !names.Equals(folder, $"{root}/{lease}") || From(read.Sender!) != ServicePrefix + "work"))
