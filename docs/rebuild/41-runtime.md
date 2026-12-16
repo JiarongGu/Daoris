@@ -134,8 +134,10 @@ sessions refuse verbs. Stopping and stopped sessions can offer only Resume.
   bars it. The life holds it through settlement and checks again before preparing the next
   attempt from `Stopped`. It answers at opening. A preparation refusal leaves the session
   stopped. Resume adds no input.
-- **Send** uses `Verb.Say` (`session.say@1`). During a limit wait the message itself wakes the
-  session and supplies the next input. Only the runtime supplies a reset or continuation.
+- **Send** uses `Verb.Say` (`session.say@1`). The message entry keeps the request key as
+  `operationId` so the [page](46-thin-window.md#presses) can confirm recording from the
+  transcript. During a limit wait the message itself wakes the session and supplies the
+  next input. Only the runtime supplies a reset or continuation.
 - **Change limit policy** (`Verb.ChangeLimit`, `session.limit@1`) replaces
   [the order of steps](44-limits.md#what-to-do-at-a-limit).
 

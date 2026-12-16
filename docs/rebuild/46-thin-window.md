@@ -5,7 +5,7 @@
 | `OPEN` | Page requests Home or `session/<id>` and a tail. Host returns status and a snapshot or refusal. | One lock orders opens, folds and paints. Only the newest page request can install a reply. | The page keeps its requested place, tail and reading anchor. On Ready it opens them once. |
 | `CHANGE` | Host sends whole rows to upsert and versioned ids to remove. | Within one stream, snapshots and changes share a consecutive sequence starting at 1. | The last complete picture stays frozen until the new snapshot. Discard the old stream's buffered changes. |
 | `STATUS` | Host sends readiness, all live asks and restart notices. | A rising revision independent of the watch orders whole replacements, including the status in an open reply. | The feed keeps its revision and last eight notices. The page remembers dismissals. The stream number advances and cards must be taken afresh. |
-| `PRESS` | Page sends a row, version, verb, payload and operation id. Host returns a result or refusal. | [Presses](#presses) defines retries. Only an answer spends the displayed version. | Drafts, the folder dialog, pending operations and recorded endings survive. A card answer expires with its take. |
+| `PRESS` | Page sends a row, version, verb, payload and operation id. Host returns a result or refusal. | [Presses](#presses) defines retries. Only an answer spends the displayed version. | Drafts, the folder dialog, pending operations and recorded endings survive. A retry of a card answer still names the original take. |
 | `CONTEXT` | Page requests the selected session's current model window from the runtime. | Each expansion reads the runtime fold at the time of the call. | The record rebuilds the window. Reopen the disclosure to read it again. |
 
 ## Opening and quitting
@@ -133,17 +133,25 @@ reasons stay as written even when they spell catalogue keys.
 Only the window entry carries root. The page names no actor. Agents publish through their session consumer.
 [Each new press](../../src/Daoris.Page/src/core/press.ts) has a fresh operation id.
 [Host](../../src/Daoris.Host/Presses.cs) uses it as the [bus request key](43-once.md#one-key-for-the-life-of-a-request).
-Only Retry reuses the original key and payload to rejoin an open request or retrieve its recorded ending.
-Runtime judges state at the call. Keep feedback inline. Remove finished feedback on row advance.
-When an act or row disappears, retire its presses except a Send still awaiting its reply.
-That submission owns the edit through a hand-back, even if refusal makes Send available
-again. Success clears only the unchanged draft. Stop and Resume supersede one another.
-Send and Interrupt wait independently.
+The page keeps operations by id. A row displays feedback while the runtime judges the call.
+Success or a non-retryable refusal settles the operation. Remove finished feedback when the
+row advances or disappears. A missing row or control leaves an unresolved operation intact.
+The page waits up to 30 seconds per call. A timeout or retryable failure leaves the result
+uncertain. If the row or control is gone, Home shows the operation once as **Not confirmed**
+with **Try again** and **Discard**. Retry uses the original key, version and payload to rejoin
+the request or retrieve its recorded ending. A late definite reply can still settle that key.
+
+A Send keeps its draft through hand-back. Seeing its operation id on a message entry in a
+snapshot or change confirms recording, even if the bridge never replies. Success and Discard
+clear only the unchanged submitted draft. Discard or a page reload loses the page's key.
+The message may still appear without a confirmation. Daoris never sends it twice.
+Stop and Resume replace each other's displayed feedback. Send and Interrupt wait independently.
 
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
   key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
-  Only the latest call updates the draft. Hal checks the path after selection. Cancelling silently keeps the draft.
-  The picker, Stop, Interrupt and Resume have no bridge deadline. Detach ends the wait.
+  The first definite answer for the key settles the choice. Hal checks the path after selection.
+  Cancelling silently keeps the draft. The page deadline leaves the host's picker or run
+  settlement running. Detach ends the bridge wait.
 - **Preview** asks [configuration](39-configuration.md#the-settings) for `config.explain@1`. Show
   all doors, which would ask, answer time, account pin, cast, harness, limit steps, missing settings and
   launch support. Show fallback agents, queues, compaction and origins under Settings and origins.
@@ -162,6 +170,7 @@ Send and Interrupt wait independently.
 [Configuration](39-configuration.md#asks-and-always) takes and renews each card at half lease.
 Bind the answer to its sequence and unique take receipt. Withdrawal closes the card.
 A failed write keeps the choice, refusal sentence and failure visible while the take is live.
+If that take disappears, a retry still carries its original version. The host refuses a stale take.
 Replay supplies evidence alone. Offer a refusal sentence only when the driver delivers it.
 
 Views names the concrete action and card number on both card and receipt, for example **Hand back #28**.

@@ -221,6 +221,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         var again = await Open();
         Assert.Equal(start.Session, (await Press(again, "home", "start", draft, "start")).Session);
         Assert.Equal(send.Sequence, (await Press(again, row, "send", new { text = "queued" }, "send")).Sequence);
+        var entry = Assert.Single(again.Open(new(row)).Snapshot!.Rows, r => r.Evidence.Entry?.Text == "queued");
+        Assert.Equal("send", JsonSerializer.SerializeToElement(entry.Evidence.Entry, Views.Messages.Json).GetProperty("operationId").GetString());
     }
 
     [Theory]

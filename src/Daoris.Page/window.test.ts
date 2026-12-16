@@ -10,7 +10,7 @@ import { connect } from "./src/core/host.ts";
 import { Store } from "./src/core/store.ts";
 import { Actions } from "./src/core/press.ts";
 import { fixture } from "./src/gallery/rows.ts";
-import type { OpenRequest, Row, WindowStatus } from "./src/gen/views.ts";
+import type { OpenRequest, PressRequest, Row, WindowStatus } from "./src/gen/views.ts";
 
 // Vite replaces the optimised dependencies as a set. A parallel gallery must never serve this server's set.
 const scratch = join(import.meta.dirname, "../../_fixtures");
@@ -200,7 +200,7 @@ test("retry rejoins the same press after restart and a refused or newer draft su
   actions.edit(id, { text: "保留" });
   await actions.run(id, 7, "send");
   store.status({ ...status, stream: 2, revision: 2 });
-  await actions.retry(id, "send");
+  await actions.retry(writes[0]!);
   assert.equal(writes[0], writes[1]);
   assert.equal(actions.draft(id).text, "保留");
   const next = actions.run(id, 8, "send");
@@ -225,7 +225,7 @@ test("a frozen session keeps its receipts and another session can ask for permis
 
 test("a timed out Answer keeps both reasons and retries only the same take", async () => {
   const card = status.asks[0]!, row = "ask/" + card.seq, payload = { answer: "refuse", text: "keep this" };
-  const sent: unknown[] = [];
+  const sent: PressRequest[] = [];
   const timeout = new ShenoraError({ code: IpcErrorCodes.timeout, message: "bridge timeout" });
   const actions = new Actions(async request => { sent.push(request); throw timeout; }, assert.fail);
   actions.edit(row, { text: payload.text });
@@ -233,11 +233,12 @@ test("a timed out Answer keeps both reasons and retries only the same take", asy
   actions.reconcile(undefined, [card]);
   assert.equal(actions.draft(row).text, payload.text);
   assert.deepEqual(actions.operation(row, "answer")?.reply?.refusal, { words: { key: "views.pressTimeout" }, text: timeout.message });
-  await actions.retry(row, "answer");
+  await actions.retry(sent[0]!.operationId);
   assert.deepEqual(sent[1], sent[0]);
   actions.reconcile(undefined, [{ ...card, version: card.version + 1 }]);
-  await actions.retry(row, "answer");
-  assert.equal(sent.length, 2);
+  assert.equal(actions.operation(row, "answer"), undefined);
+  await actions.retry(sent[0]!.operationId);
+  assert.deepEqual(sent[2], sent[0]);
 });
 
 test("the driver must deliver refusal reasons for the card to ask for one", async () => {
@@ -265,23 +266,29 @@ test("a new fragment cannot submit the busy draft a second time", async () => {
   assert.equal(keys.length, 1);
 });
 
-test("a withdrawn Stop drops the waiting press and ignores a late error", async () => {
-  const stop = Promise.withResolvers<never>();
-  const actions = new Actions(() => stop.promise, assert.fail);
-  const waiting = actions.run(id, 1, "stop");
-  actions.reconcile(new Map([[id, { ...session, version: 2, acts: ["resume"] }]]));
-  stop.reject(Error("lost"));
-  await waiting;
-  assert.equal(actions.operation(id, "stop"), undefined);
-});
-
-test("a Send reply still settles the submitted draft while its session row is absent", async () => {
-  const actions = new Actions(async () => ({ retryable: false }), assert.fail);
-  actions.edit(id, { text: "submitted" });
+test("a missing Send reply times out and a matching entry alone can confirm it", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const reply = Promise.withResolvers<never>();
+  const actions = new Actions(() => reply.promise, assert.fail);
+  actions.edit(id, { text: "mine" });
   const waiting = actions.run(id, 1, "send");
+  const key = actions.operation(id, "send")!.request.operationId;
   actions.reconcile(new Map());
+  t.mock.timers.runAll();
+  assert.equal(actions.operation(id, "send")?.reply?.retryable, true);
   await waiting;
+  const snapshot = (operationId: string) => {
+    const entry = row("message", "entry", { evidence: { seq: 3,
+      entry: { n: 3, text: "mine", kind: "message", pinned: false, operationId } } });
+    actions.reconcile(new Map([[entry.id, entry]]));
+  };
+  snapshot("other");
+  assert.equal(actions.draft(id).text, "mine");
+  snapshot(key);
+  reply.reject(Error("late"));
+  await Promise.resolve();
   assert.equal(actions.draft(id).text, "");
+  assert.equal(actions.operation(id, "send"), undefined);
 });
 
 for (const edit of [false, true]) test("Send owns its draft through hand-back and refusal, edited: " + edit, async () => {
@@ -331,39 +338,38 @@ test("Home retries a lost folder reply under its key across restart and ignores 
   await store.open({ place: "home" });
   const waiting = store.actions.run("home", 1, "folder");
   assert.match(await render(store, "en"), /Try again/);
-  await store.actions.retry("home", "folder");
+  await store.actions.retry(keys[0]!);
   store.status(current = { ...status, stream: 2, revision: 2 });
   await Promise.resolve();
   assert.match(await render(store, "en"), /Try again/);
-  await store.actions.retry("home", "folder");
+  await store.actions.retry(keys[0]!);
   assert.deepEqual(keys, [keys[0], keys[0], keys[0]]);
   first.resolve("/late");
   await waiting;
   assert.match(await render(store, "en"), /\/work/);
 });
 
-test("only a later press overtakes Retry, even before its reply", async () => {
-  const keys: string[] = [];
-  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [session] } }), f => f(), context,
-    async press => {
-      keys.push(press.operationId);
-      if (press.verb === "stop") throw Error("lost");
-      return { retryable: false, outcome: { key: "views.done.resume" } };
-    });
-  await store.open({ place: id });
-  const { actions } = store;
-  await actions.run(id, 1, "stop");
-  await actions.run(id, 1, "stop");
-  assert.notEqual(keys[0], keys[1]);
-  const resume = actions.run(id, 1, "resume");
-  await actions.retry(id, "stop");
-  await resume;
-  assert.equal(keys.length, 3);
-  assert.equal(actions.operation(id, "stop"), undefined);
-  await actions.run(id, 1, "stop");
-  store.receive({ stream: 1, change: { seq: 2, upsert: [{ ...session, version: 2, acts: ["stop"] }], remove: [] } });
-  await actions.retry(id, "stop");
-  assert.equal(keys[3], keys[4]);
+test("a vanished Send keeps its key when its control returns and a late success settles a retry", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const first = Promise.withResolvers<void>(), sent: PressRequest[] = [];
+  const actions = new Actions(async request => {
+    if (sent.push(request) === 1) await first.promise;
+    else throw Error("lost");
+    return { retryable: false };
+  }, assert.fail);
+  actions.edit(id, { text: "one" });
+  const waiting = actions.run(id, 1, "send");
+  t.mock.timers.runAll();
+  actions.reconcile(new Map([[id, { ...session, version: 2, acts: [] }]]));
+  actions.reconcile(new Map([[id, { ...session, version: 3, acts: ["send"] }]]));
+  await actions.run(id, 3, "send");
+  await actions.retry(sent[0]!.operationId);
+  assert.deepEqual(sent, [sent[0], sent[0]]);
+  first.resolve();
+  await waiting;
+  await Promise.resolve();
+  assert.equal(actions.draft(id).text, "");
+  assert.equal(actions.operation(id, "send")?.reply?.retryable, false);
 });
 
 for (const verb of ["folder", "start"]) test("a busy " + verb + " keeps its key across Home versions", async () => {
@@ -393,7 +399,7 @@ for (const retry of [false, true]) test("leaving Home during Start cancels navig
   void store.open({ place: id });
   await store.open({ place: "home" });
   await starting;
-  if (retry) await store.actions.retry("home", "start");
+  if (retry) await store.actions.retry(keys[0]!);
   assert.equal(store.actions.operation("home", "start")?.reply?.session, "7");
   assert.equal(keys.at(-1), keys[0]);
   assert.equal(store.read().place, "home");
@@ -420,18 +426,34 @@ test("a second Start supersedes a successful Start still waiting for its row", a
   assert.deepEqual(places, ["home", "session/second"]);
 });
 
-for (const replacement of [false, true]) test("a removed row retires its Retry on " + (replacement ? "OPEN" : "CHANGE"), async () => {
-  let presses = 0, rows = [session];
+for (const replacement of [false, true]) test("Home keeps one uncertain operation after " + (replacement ? "OPEN" : "CHANGE"), async () => {
+  let rows = [{ ...session, acts: ["send"] }];
+  const presses: PressRequest[] = [];
+  const first = Promise.withResolvers<never>();
   const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context,
-    async () => { presses++; throw Error("lost"); });
+    async press => presses.push(press) === 1 ? first.promise : { retryable: false });
   await store.open({ place: "home" });
-  await store.actions.run(id, 1, "stop");
+  const { actions } = store;
+  actions.edit(id, { text: "original" });
+  const sent = actions.run(id, 1, "send");
+  actions.edit(id, { text: "next" });
+  if (replacement) { first.reject(Error("lost")); await sent; }
   rows = [];
   if (replacement) await store.retry();
   else store.receive({ stream: 1, change: { seq: 2, remove: [{ id, version: 2 }], upsert: [] } });
-  await store.actions.retry(id, "stop");
-  assert.equal(presses, 1);
-  assert.equal(store.actions.operation(id, "stop"), undefined);
+  if (!replacement) { first.reject(Error("lost")); await sent; }
+  await store.retry();
+  for (const [lang, message, retry, discard] of [["en", "Not confirmed", "Try again", "Discard"], ["zh-Hans", "未确认", "重试", "放弃"]] as const) {
+    const home = await render(store, lang);
+    for (const words of [message, "original", retry, discard]) assert.equal(home.split(words).length, 2, words);
+    assert.doesNotMatch(home, /session\/7/);
+  }
+  const key = presses[0]!.operationId;
+  if (replacement) actions.discard(key);
+  await actions.retry(key);
+  assert.deepEqual(presses, replacement ? [presses[0]] : [presses[0], presses[0]]);
+  assert.equal(actions.draft(id).text, "next");
+  assert.doesNotMatch(await render(store, "en"), /Not confirmed/);
 });
 
 test("an older Stop reply cannot describe a session that has already resumed", async () => {

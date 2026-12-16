@@ -7,6 +7,7 @@ import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Icon } from "../atoms/icon.tsx";
 import { cast, Facts } from "../molecules/facts.tsx";
 import { Ask, Receipt } from "../molecules/permissions.tsx";
+import { Unconfirmed } from "../molecules/press.tsx";
 import { NewSession } from "../organisms/composer.tsx";
 
 export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row; store: Store; visit: (id: string) => void }) {
@@ -16,6 +17,7 @@ export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row;
     <Box scroll>
       <Box column="regular">
         <Heading level={1}>{ui("views.home")} · {ui("newSession")}</Heading>
+        <Unconfirmed actions={store.actions} />
         {(asks.length > 0 || receipt) && <Box as="section" edge="section" layout="stack">
           <Heading>{ui("asks")} <Text tone="faint">{asks.length}</Text></Heading>
           {asks.map(card => <Ask key={card.version} card={card} actions={store.actions} />)}

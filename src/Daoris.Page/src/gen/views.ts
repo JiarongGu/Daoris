@@ -320,6 +320,7 @@ export interface Entry {
   kind: string;
   n: number;
   notKept?: string;
+  operationId?: string;
   pinned: boolean;
   reference?: number;
   text: string;

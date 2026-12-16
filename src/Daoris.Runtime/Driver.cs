@@ -102,6 +102,7 @@ public sealed record Entry(int N, string Kind, string Text, string? Kept = null,
 {
     public bool Pinned => Kind is Instructions or Brief;
     public Call? Call { get; init; }
+    public string? OperationId { get; init; }
     public int? Reference { get; init; }
     internal long? QuestionId { get; init; }
 

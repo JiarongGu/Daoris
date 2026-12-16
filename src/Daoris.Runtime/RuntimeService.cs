@@ -237,7 +237,7 @@ public sealed partial class RuntimeService
                                 m.Kind == Start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps)),
                             Start or ChangeLimit => AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps")),
                             Context => AnswerAsync(read, ContextOf(m)),
-                            Say => AskAsync(read, new Verb.Say(m.Body)),
+                            Say => AskAsync(read, new Verb.Say(m.Body, m.Key)),
                             Stop => AskAsync(read, new Verb.Stop()),
                             Interrupt => AskAsync(read, new Verb.Interrupt()),
                             Resume => AskAsync(read, new Verb.Resume()),
