@@ -186,8 +186,13 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   - Each names its `group`. `group.stop@1` asks every program in the group and its groups to stop.
     `group.kill@1` ends them and the group goes on. `group.end@1` never answers `NotFound`. It answers done
     for an absent name or after [successful disposal](37-platform.md#the-parts), barring the name for
-    this Hal's lifetime in either case. A generated name answers `BadName` even when unheld.
+    this Hal's lifetime in either case. Done carries the group's final usage, or null if
+    already absent. A generated name answers `BadName` even when unheld.
     A failed end keeps the group for another end and starts are refused as `GroupEnded`.
+  - `group.measure@1` reads a named group's current and peak committed bytes, processor
+    time and live process count. `proc.load@1` reads the machine's total and available
+    bytes, cumulative busy and total processor times and processor count. Both are
+    fresh [Hal measurements](37-platform.md#the-parts) made after the gate allows the request.
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the
     environment's PATH, or a path in the system's spelling); `args` (a list of texts), `cwd` (a path, as a file act's),
     `env` (a list of `NAME=value` texts, as a process's environment block, which the service splits at the first `=`),

@@ -33,7 +33,7 @@ public sealed partial class DesktopTests : IDisposable
     {
         var files = server?.Files ?? new MemoryFiles();
         var programs = server?.Processes ?? new FakeProcesses(files);
-        return Program.CreateHost(home, files, programs, programs.Clock);
+        return Program.CreateHost(home, files, programs, new FakeLoad(files, programs.Clock), programs.Clock);
     }
 
     async Task Seed()

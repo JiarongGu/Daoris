@@ -154,7 +154,7 @@ sealed class Rig : IAsyncDisposable
             await Files.CreateFolderAsync(settings.Parent!.Value);
             await Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
         }
-        runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
+        runs.Add((await HalService.OpenAsync(hal, Files, Processes, Load, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
         Action<Read>? observe = null;

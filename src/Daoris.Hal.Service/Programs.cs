@@ -7,7 +7,7 @@ namespace Daoris.Hal.Service;
 
 /// <summary>The groups the Hal service opened and the programs it started, and the acts on them (`38-hal-service.md`, section 6). Each is held in the
 /// table under its opener or starter, whose end ends it.</summary>
-sealed class Programs(Table table, IProcesses processes)
+sealed class Programs(Table table, IProcesses processes, ILoad load)
 {
     public static bool Within(string name, string around) => name == around || name.StartsWith(around + "/", StringComparison.Ordinal);
 
@@ -25,6 +25,8 @@ sealed class Programs(Table table, IProcesses processes)
         {
             switch (m.Kind)
             {
+                case HalProtocol.Load: return new(null, HalProtocol.ToBody(load.Machine()));
+                case HalProtocol.Measure: return new(null, HalProtocol.ToBody(table.Find<IGroup>(GroupName(m)).Measure()));
                 case HalProtocol.OpenGroup: return await Open(m, seq, asker).ConfigureAwait(false);
                 case HalProtocol.CapGroup:
                     var caps = CapsOf(m);
@@ -32,8 +34,8 @@ sealed class Programs(Table table, IProcesses processes)
                 case HalProtocol.StopGroup: table.Find<IGroup>(GroupName(m)).RequestStop(); break;
                 case HalProtocol.KillGroup: table.Find<IGroup>(GroupName(m)).Kill(); break;
                 case HalProtocol.EndGroup:
-                    await table.EndGroup(GroupName(m)).ConfigureAwait(false);
-                    break;
+                    var ended = await table.EndGroup(GroupName(m)).ConfigureAwait(false);
+                    return new(null, HalProtocol.ToBody(ended?.Measure()));
                 case HalProtocol.Start: return Start(m, seq, asker);
                 case HalProtocol.StopTree: Tree(m).RequestStop(); break;
                 case HalProtocol.KillTree: Tree(m).Kill(); break;

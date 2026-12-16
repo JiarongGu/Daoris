@@ -9,7 +9,7 @@ namespace Daoris.Host;
 
 /// <summary>The desktop's services over one home. The same clock times the kernel, platform
 /// service, configuration, permission cards and runtime.</summary>
-public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IReadOnlyList<IDriver> drivers,
+public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, ILoad load, IReadOnlyList<IDriver> drivers,
     Policy policy, TakeLeases leases, TimeProvider clock, TimeSpan retry)
 {
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
@@ -61,7 +61,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             using var claim = await RuntimeService.ClaimAsync(members[RuntimeService.Member.Name], home.Path.Text, Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
             var until = claim.Starting;
             // Each open owns cancellation and cleanup through its last commit.
-            var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
+            var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, load, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());
             var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
                 .ConfigureAwait(false);

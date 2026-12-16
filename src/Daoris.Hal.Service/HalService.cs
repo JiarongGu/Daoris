@@ -23,23 +23,23 @@ public sealed class HalService
     readonly TimeSpan lease;
     readonly TimeProvider clock;
 
-    HalService(Handle handle, IFiles files, IProcesses processes, TimeSpan lease, TimeProvider clock)
+    HalService(Handle handle, IFiles files, IProcesses processes, ILoad load, TimeSpan lease, TimeProvider clock)
     {
         (this.handle, this.files, this.lease, this.clock, table) = (handle, new Files(files), lease, clock, new Table(handle, clock));
-        (programs, leases) = (new Programs(table, processes), new Leases(files, table));
+        (programs, leases) = (new Programs(table, processes, load), new Leases(files, table));
     }
 
     /// <summary>The service at its start: it declares its groups, as at every start, and joins them. <paramref name="many"/>, how many acts it carries out at
     /// once, and <paramref name="lease"/>, how long a take holds unrenewed, are its opener's to give; below one, or no time, is refused, as is a declaration or
     /// a join the gate refuses. <paramref name="clock"/>, the kernel's, times lease renewal and process cleanup.</summary>
-    public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, int many, TimeSpan lease, TimeProvider clock,
+    public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, ILoad load, int many, TimeSpan lease, TimeProvider clock,
         CancellationToken until = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lease, TimeSpan.Zero);
         await handle.DeclareAndJoinAsync(Acts, ["file.*", "group.*", "proc.*", "lease.*", "watch.*"], many, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Ends, [Kinds.ConsumerEnded], many, lease, until: until).ConfigureAwait(false);
-        return new HalService(handle, files, processes, lease, clock);
+        return new HalService(handle, files, processes, load, lease, clock);
     }
 
     /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end. Its groups' limit bounds how

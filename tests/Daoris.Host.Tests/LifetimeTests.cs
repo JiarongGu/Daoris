@@ -78,7 +78,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     HostRuntime WithDriver(TimeSpan lease) =>
-        new(home, files, programs, [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+        new(home, files, programs, new FakeLoad(files, clock), [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
             { OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
             {
                 if (read.Message.Message.Kind == Opened && !replay.IsSet)

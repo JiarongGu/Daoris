@@ -85,17 +85,22 @@ sealed class Table(Handle handle, TimeProvider clock)
         }
     }
 
-    public Task EndGroup(string name)
+    public async Task<IGroup?> EndGroup(string name)
     {
+        Held entry;
+        Task ending;
         lock (held)
         {
             if (!held.TryGetValue(name, out var h))
             {
                 barred.Add(name);
-                return Task.CompletedTask;
+                return null;
             }
-            return Release(h);
+            entry = h;
+            ending = Release(h);
         }
+        await ending.ConfigureAwait(false);
+        return (IGroup)entry.Thing;
     }
 
     // Under the table lock, share a release in flight. A fault stays with its name for the next end or shutdown.

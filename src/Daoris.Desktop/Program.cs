@@ -19,7 +19,7 @@ static class Program
         try
         {
             var home = Home.Resolve();
-            Run(home, CreateHost(home, new SystemFiles(), new SystemProcesses(), TimeProvider.System), args);
+            Run(home, CreateHost(home, new SystemFiles(), new SystemProcesses(), new SystemLoad(), TimeProvider.System), args);
             return 0;
         }
         catch (Exception e)
@@ -31,11 +31,11 @@ static class Program
 
     // The desktop supplies the deployment. Only the platform and clock change
     // for the scripted app-server. Configuration resolves the cast per attempt.
-    internal static HostRuntime CreateHost(Home home, IFiles files, IProcesses programs, TimeProvider clock)
+    internal static HostRuntime CreateHost(Home home, IFiles files, IProcesses programs, ILoad load, TimeProvider clock)
     {
         var lease = TimeSpan.FromSeconds(30);
         var codex = new CodexDriver([], clock);
-        return new(home, files, programs, [codex], new(4, TimeSpan.FromSeconds(5)),
+        return new(home, files, programs, load, [codex], new(4, TimeSpan.FromSeconds(5)),
             new(lease, lease, lease), clock, TimeSpan.FromMilliseconds(100));
     }
 

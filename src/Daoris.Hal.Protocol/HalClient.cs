@@ -43,9 +43,15 @@ public sealed class HalClient(Handle handle)
     public Task<CallResult> KillGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
         Plain(On(HalProtocol.KillGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel);
 
-    /// <summary>Prove the group gone and bar its name for this Hal. An absent group is already gone.</summary>
-    public Task<CallResult> EndGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Plain(On(HalProtocol.EndGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel);
+    public Task<CallResult<MachineReading>> LoadAsync(DateTimeOffset deadline, CancellationToken cancel = default) =>
+        Call<MachineReading>(Act(HalProtocol.Load, HalProtocol.Machine, []), deadline, null, null, cancel, HalProtocol.FromBody<MachineReading>);
+
+    public Task<CallResult<GroupUsage>> MeasureAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
+        Call<GroupUsage>(On(HalProtocol.Measure, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel, HalProtocol.FromBody<GroupUsage>);
+
+    /// <summary>Prove the group gone, bar its name and return its final reading. An absent group gives no reading.</summary>
+    public Task<CallResult<GroupUsage>> EndGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
+        Call<GroupUsage>(On(HalProtocol.EndGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel, HalProtocol.FromBody<GroupUsage>);
 
     /// <summary>Starts the program, as the platform takes it (a bare name found on the environment's PATH, or a path in the system's spelling), in the
     /// group named, or in the machine's place. Its environment travels in the act as its arguments do, each variable as `NAME=value`. Done: the tree's

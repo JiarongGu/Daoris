@@ -601,7 +601,7 @@ public sealed class HalServiceTests
         var group = (await hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var withdraw = new CancellationTokenSource();
         var start = hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, cancel: withdraw.Token);
-        Task<CallResult> end;
+        Task<CallResult<GroupUsage>> end;
         try
         {
             await loose.Began.WaitAsync(Patience.Token);

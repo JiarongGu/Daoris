@@ -56,7 +56,7 @@ sealed class Rig : IAsyncDisposable
     public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, Charter? charter = null)
     {
         var rig = new Rig(files ?? new MemoryFiles(), store, charter ?? Host.Wiring.Core.Charter);
-        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
+        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), new FakeLoad(rig.Files, rig.Clock), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         try
         {
             var service = await ConfigurationService.OpenAsync(rig.Config, Host.Wiring.Core, Home, FakeClock.Lease, rig.Clock);
