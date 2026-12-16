@@ -9,14 +9,30 @@ namespace Daoris.Copies.Windows.Tests;
 
 public sealed class GitTests
 {
-    [Fact]
-    public async Task Real_worktrees_save_both_index_and_disk_keep_the_candidate_and_leave_only_the_main_checkout()
+    sealed class OnHold : TimeProvider
+    {
+        public Action? Release;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Interlocked.Exchange(ref Release, null)?.Invoke();
+            return System.CreateTimer(callback, state, dueTime, period);
+        }
+    }
+
+    [Theory]
+    [InlineData("save")]
+    [InlineData("linked root")]
+    [InlineData("setup")]
+    [InlineData("submodule")]
+    public async Task Real_worktrees_keep_the_candidate_and_the_work_they_hold(string scenario)
     {
         using var scratch = new Scratch("git ");
         var root = new WindowsPaths().FromSystem(scratch.Path);
         var repo = root / "main";
         var system = new SystemProcesses();
-        var files = new SystemFiles();
+        var holds = new OnHold();
+        var files = new SystemFiles(holds);
         var path = Environment.GetEnvironmentVariable("PATH")!;
         var env = new Dictionary<string, string>(system.RequiredEnvironment) { ["PATH"] = path };
         using var bound = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -62,9 +78,39 @@ public sealed class GitTests
             try
             {
                 var client = new CopyClient(kernel.Attach(kernel.Members[2]));
+                async Task<CopyReturn> Return(string id)
+                {
+                    await client.ReturnAsync(id, by, ct);
+                    return await client.ReturnAsync(id, by, ct);
+                }
                 var ask = new CopyRequest(repo.Text, "test", "main");
+                if (scenario == "linked root")
+                {
+                    Directory.CreateSymbolicLink(scratch.Sub("copies"), repo.Text);
+                    Assert.Equal(0, (await client.UsageAsync(by, ct)).Bytes);
+                    return;
+                }
+                if (scenario == "setup")
+                {
+                    await File.WriteAllTextAsync($"{repo}/daoris.json", """{"copies":{"setup":["git","rm","daoris.json"]}}""", ct);
+                    await Git(repo, "commit", "-am", "setup changes a tracked file");
+                    var tip = await Git(repo, "rev-parse", "HEAD");
+                    await Assert.ThrowsAsync<CopyRefusedException>(() => client.ProofAsync(ask, tip, "changed", by, ct));
+                    return;
+                }
                 var held = await client.TakeAsync(ask, "build", by, ct);
                 var work = FilePath.Parse(held.Path);
+                if (scenario == "submodule")
+                {
+                    await Git(work, "-c", "protocol.file.allow=always", "submodule", "add", repo.Text, "nested");
+                    await Git(work, "commit", "-am", "nested");
+                    await Git(work, "config", "submodule.nested.ignore", "all");
+                    await File.WriteAllTextAsync($"{work}/nested/unique", "edit", ct);
+                    Assert.Empty(await Git(work, "status", "--porcelain"));
+                    Assert.NotNull((await Return(held.Id)).Pending);
+                    Assert.Equal("edit", await File.ReadAllTextAsync($"{work}/nested/unique", ct));
+                    return;
+                }
                 Assert.NotNull(held.Branch);
                 Assert.Equal("daoris/test", await Git(work, "branch", "--show-current"));
                 Assert.Equal("base\r\n", await File.ReadAllTextAsync($"{work}/{name}", ct));
@@ -76,21 +122,26 @@ public sealed class GitTests
                 await Git(work, "add", name);
                 await File.WriteAllTextAsync($"{work}/{name}", "disk\r\n", ct);
                 await File.WriteAllTextAsync($"{work}/new file", "untracked", ct);
-                await File.WriteAllTextAsync($"{work}/.env.local", "only here", ct);
                 var proof = await client.ProofAsync(ask with { Branch = held.Branch }, candidate, "check", by, ct);
+                Assert.Empty(await Git(FilePath.Parse(proof.Path), "branch", "--show-current"));
                 Assert.Equal("candidate\r\n", await File.ReadAllTextAsync($"{proof.Path}/{name}", ct));
-                Assert.Null((await client.ReturnAsync(proof.Id, by, ct)).Pending);
+                Assert.Null((await Return(proof.Id)).Pending);
                 Assert.Equal(candidate, await Git(repo, "rev-parse", held.Branch));
 
-                var returned = await client.ReturnAsync(held.Id, by, ct);
+                using var writer = File.Open($"{work}/new file", FileMode.Append, FileAccess.Write, FileShare.Read);
+                holds.Release = () =>
+                {
+                    writer.Write(" during hold"u8);
+                    writer.Dispose();
+                };
+                var returned = await Return(held.Id);
                 Assert.Null(returned.Pending);
-                Assert.Equal([".env.local"], returned.AtRisk);
-                Assert.Equal($"refs/daoris/saves/{held.Id}", returned.Save);
+                Assert.Equal("untracked during hold", await Git(repo, "show", $"{returned.Save}:new file"));
+                Assert.StartsWith($"refs/daoris/saves/{held.Id}/", returned.Save);
                 Assert.Equal("disk", await Git(repo, "show", $"{returned.Save}:{name}"));
                 Assert.Equal("index", await Git(repo, "show", $"{returned.Save}^2:{name}"));
-                Assert.Equal("untracked", await Git(repo, "show", $"{returned.Save}:new file"));
                 Assert.Equal(candidate, await Git(repo, "rev-parse", $"{returned.Save}^"));
-                Assert.Equal("", await Git(repo, "branch", "--list", held.Branch));
+                Assert.Equal(candidate, await Git(repo, "rev-parse", held.Branch));
                 Assert.Single((await Git(repo, "worktree", "list", "--porcelain")).Split('\n'), row => row.StartsWith("worktree "));
                 Assert.False(Directory.Exists(work.Text) || Directory.Exists(proof.Path));
                 Assert.Equal(0, (await client.UsageAsync(by, ct)).Bytes);
