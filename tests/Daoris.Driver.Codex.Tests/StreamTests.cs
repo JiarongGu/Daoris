@@ -46,20 +46,26 @@ public sealed class StreamTests : Rows
     }
 
     [Fact]
-    public void An_invalid_steer_reply_retires_the_request_without_a_delivery_report()
+    public void An_invalid_steer_reply_retires_the_request_but_the_turn_still_recognises_its_echo()
     {
         var offer = Codec.Say(Begin().State, 7, new(2, Entry.Message, "more"), "extra");
         var id = JsonElement.Parse(offer.Lines.Single()).GetProperty("id");
+        var item = new { type = "userMessage", id = "steer", clientId = "extra", content = Array.Empty<object>() };
         void Ignored(Reading bad)
         {
             Assert.Empty(bad.Reports);
+            Assert.Empty(Item(bad.State, item).Reports);
             var duplicate = RawReply(offer with { State = bad.State }, new { turnId });
             Assert.DoesNotContain(duplicate.Reports, r => r is SayTaken or SayNotTaken);
         }
-        Ignored(RawReply(offer, new { turnId = "other" }));
+        var wrong = RawReply(offer, new { turnId = "other" });
+        Ignored(wrong);
         Ignored(Codec.Read(offer.State, JsonSerializer.Serialize(new { id, result = new { turnId }, error = new { code = -1, message = "why" } })));
         foreach (object error in new object[] { new { }, new { code = -1 }, new { code = "bad", message = "why" }, new { code = -1, message = 1 } })
             Ignored(Codec.Read(offer.State, JsonSerializer.Serialize(new { id, error })));
+        var next = Begin(End(wrong.State).State, 8, "next");
+        var foreign = Codec.Read(next.State, Event("ItemCompletedNotification", new { threadId, turnId = "next", item, completedAtMs = 2 }));
+        Assert.IsType<Malformed>(Assert.Single(foreign.Reports));
     }
 
     static string Reroute(string id = turnId, string model = "replacement") => Event("ModelReroutedNotification",

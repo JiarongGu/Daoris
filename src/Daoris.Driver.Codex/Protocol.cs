@@ -36,11 +36,11 @@ public sealed record Protocol(Launch Launch, string Tree)
         = ImmutableDictionary<(string, string), Report.Quota>.Empty;
 }
 
-internal sealed record Steer(string TurnId, int Entry, string ClientId);
+internal sealed record Steer(string TurnId, int Entry);
 
 internal sealed record TurnState(int Number, string ClientId)
 {
-    internal ImmutableHashSet<string> Steered { get; init; } = [];
+    internal ImmutableHashSet<string> SteerClients { get; init; } = [];
     internal ImmutableDictionary<string, string> Users { get; init; } = ImmutableDictionary<string, string>.Empty;
     internal string? Id { get; init; }
     internal string? Reroute { get; init; }

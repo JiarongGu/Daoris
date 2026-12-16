@@ -70,7 +70,11 @@ public sealed partial class Codec
             threadId = state.Thread, expectedTurnId = expected, clientUserMessageId = clientId,
             input = new[] { new { type = "text", text = message.Text } }
         }, id);
-        return new(state with { Steering = state.Steering.Add(id, new(expected, message.N, clientId)) }, [], [line]);
+        return new(state with
+        {
+            Steering = state.Steering.Add(id, new(expected, message.N)),
+            Turn = turn with { SteerClients = turn.SteerClients.Add(clientId) },
+        }, [], [line]);
     }
 
     Reading SteerReply(string id, Steer sent, JsonElement frame)
@@ -81,12 +85,7 @@ public sealed partial class Codec
         var error = frame.Field("error");
         if (!accepted && (frame.TryGetProperty("result", out _) || error.Field("code") is not { ValueKind: JsonValueKind.Number } code
             || !code.TryGetInt64(out _) || error.Field("message").ValueKind != JsonValueKind.String)) return Finish();
-        if (accepted)
-        {
-            if (state.Turn?.Id == sent.TurnId) Current = Current with { Steered = Current.Steered.Add(sent.ClientId) };
-            reports.Add(new SayTaken(sent.Entry));
-        }
-        else reports.Add(new SayNotTaken(sent.Entry));
+        reports.Add(accepted ? new SayTaken(sent.Entry) : new SayNotTaken(sent.Entry));
         return Finish();
     }
 

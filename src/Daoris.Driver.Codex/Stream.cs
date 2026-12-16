@@ -165,7 +165,7 @@ public sealed partial class Codec
                 if (Current.Users.TryGetValue(id, out var previous) && previous != client) throw new JsonException();
                 Current = Current with { Users = Current.Users.SetItem(id, client) };
                 // The echo can straddle the receipt. It never confirms the turn's original input.
-                if (Current.Steered.Contains(client) || state.Steering.Values.Any(s => s.TurnId == Current.Id && s.ClientId == client)) break;
+                if (Current.SteerClients.Contains(client)) break;
                 if (client != Current.ClientId) throw new JsonException();
                 if (!Current.Confirmed) Evidence();
                 Current = Current with { Confirmed = true };
