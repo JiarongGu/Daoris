@@ -103,9 +103,9 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 733,
-        "tests": 1264,
-        "ratio": 1.73
+        "production": 743,
+        "tests": 1287,
+        "ratio": 1.74
       }
     },
     {
@@ -122,9 +122,9 @@
         "tests/Daoris.Admission.Tests/"
       ],
       "ceiling": {
-        "production": 432,
-        "tests": 437,
-        "ratio": 1.02
+        "production": 448,
+        "tests": 569,
+        "ratio": 1.28
       }
     },
     {
@@ -180,7 +180,7 @@
       ],
       "ceiling": {
         "production": 4869,
-        "tests": 7697,
+        "tests": 7718,
         "ratio": 1.59
       }
     },
