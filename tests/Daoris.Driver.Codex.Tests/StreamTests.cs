@@ -46,18 +46,20 @@ public sealed class StreamTests : Rows
     }
 
     [Fact]
-    public void A_contradictory_steer_reply_is_no_miss_and_a_matching_receipt_can_still_follow()
+    public void An_invalid_steer_reply_retires_the_request_without_a_delivery_report()
     {
         var offer = Codec.Say(Begin().State, 7, new(2, Entry.Message, "more"), "extra");
-        var bad = RawReply(offer, new { turnId = "other" });
-        Assert.Empty(bad.Reports);
         var id = JsonElement.Parse(offer.Lines.Single()).GetProperty("id");
-        foreach (object error in new object[] { new { }, new { code = -1 }, new { code = "bad", message = "why" }, new { code = -1, message = 1 } })
+        void Ignored(Reading bad)
         {
-            bad = Codec.Read(bad.State, JsonSerializer.Serialize(new { id, error }));
             Assert.Empty(bad.Reports);
+            var duplicate = RawReply(offer with { State = bad.State }, new { turnId });
+            Assert.DoesNotContain(duplicate.Reports, r => r is SayTaken or SayNotTaken);
         }
-        Assert.Equal(new SayTaken(2), Assert.Single(RawReply(offer with { State = bad.State }, new { turnId }).Reports));
+        Ignored(RawReply(offer, new { turnId = "other" }));
+        Ignored(Codec.Read(offer.State, JsonSerializer.Serialize(new { id, result = new { turnId }, error = new { code = -1, message = "why" } })));
+        foreach (object error in new object[] { new { }, new { code = -1 }, new { code = "bad", message = "why" }, new { code = -1, message = 1 } })
+            Ignored(Codec.Read(offer.State, JsonSerializer.Serialize(new { id, error })));
     }
 
     [Fact]

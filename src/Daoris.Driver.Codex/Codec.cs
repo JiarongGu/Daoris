@@ -75,12 +75,12 @@ public sealed partial class Codec
 
     Reading SteerReply(string id, Steer sent, JsonElement frame)
     {
+        state = state with { Steering = state.Steering.Remove(id) };
         var accepted = frame.Field("result").Field("turnId") is { ValueKind: JsonValueKind.String } target
             && target.GetString() == sent.TurnId && !frame.TryGetProperty("error", out _);
         var error = frame.Field("error");
         if (!accepted && (frame.TryGetProperty("result", out _) || error.Field("code") is not { ValueKind: JsonValueKind.Number } code
             || !code.TryGetInt64(out _) || error.Field("message").ValueKind != JsonValueKind.String)) return Finish();
-        state = state with { Steering = state.Steering.Remove(id) };
         if (accepted)
         {
             if (state.Turn?.Id == sent.TurnId) Current = Current with { Steered = Current.Steered.Add(sent.ClientId) };
