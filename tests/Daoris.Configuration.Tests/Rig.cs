@@ -51,11 +51,11 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; private set; }
 
     /// <summary>The runtime watches what configuration tells while it runs. The window takes asks unless left out.</summary>
-    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null)
+    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, TimeSpan? backoff = null)
     {
         var rig = new Rig(files ?? new MemoryFiles(), store);
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
-        rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock, Backoff)).RunAsync());
+        rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock, backoff ?? Backoff)).RunAsync());
         rig.started = [.. rig.Set()];
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
         {

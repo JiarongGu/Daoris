@@ -47,8 +47,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `settings/rooms/<name>.json`, each with a `<name>.grants.json` beside it (an "always" writes it, and a write may), which
   holds each role's approved door declarations under `roles.<role>.doors.<name>` (a scope whose name ends `.grants` is refused).
   Each value has the same `kind` and `is` fields as a door declaration. A window approval also
-  keeps its `source` with the card number, subject and the original workspace, repository or room
-  where present. A hand-authored approval has no card. Plain JSON with a `version`; another
+  appends an entry to the file's `cards` array with the original `role`, all approved `doors` and
+  a `source` with the card number, nonempty subject and original workspace, repository or room
+  where present. Only the role's current doors confer permission. A hand-authored approval has no card.
+  Plain JSON with a `version`. Another
   version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
   value of the wrong kind with one sentence naming the file, the key's path and what was expected.
 - **Shape.** Every scope takes `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
@@ -110,8 +112,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `config.written@1` with the revision then in force and whether the write is (`inForce`): one whose reload cannot read
   is on disk only until a reload reads (A change while running). A grants file a write names is read in the grants'
   shape, and such a write is how the window undoes an "always": a scope's own file is read before its grants, so no
-  cell there takes a matching grant back. An "always" rewrites only the grants file, retaining the approved
-  declarations for other roles and doors even when they no longer match. A person may also edit any file by hand.
+  cell there takes a matching grant back. An "always" merges into the grants file on disk, retaining earlier cards
+  and the approved declarations for other roles and doors even when they no longer match. If the file cannot
+  be read or parsed, the approval applies once and the answer explains why. A person may also edit any file by hand.
   The watch sees it, and a file that does not parse keeps the last good
   one in force and is told `config.rejected@1`.
 - **What applies, and why.** `config.explain@1` names a role and a place as a prepare does (`role`, `workspace`, and
@@ -357,10 +360,13 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   `grant` names the scope and `inForce` records whether reload succeeded and the session has those declarations
   allowed. This fact stands even if withdrawal during reload makes the gate answer late.
   [Publication](../../src/Daoris.Configuration/GrantSource.cs) uses one key per card and retries
-  rolled-back writes after the same `Policy.Backoff` as the runtime within a configuration lease. At start, resend
-  each saved card's evidence under that key. An existing receipt keeps its original reading.
-  A missing receipt reports the grant's effect at restart for the original role and place.
-  Purge earlier stores and remove old name-only grants before use. Older builds over a purged store are unsupported.
+  rolled-back writes after the same `Policy.Backoff` as the runtime within a configuration lease.
+  If reload throws or publication fails, finish the ask and leave evidence for startup. At start,
+  resend each saved card's evidence under that key and continue past a failed publication.
+  An existing receipt keeps its original reading. A missing receipt reports whether every declaration
+  on the original card still matches and is allowed at restart for its role and place.
+  Purge earlier stores and remove grants with per-door sources or name-only approvals before use.
+  Older builds over a purged store are unsupported.
   A later reload leaves that receipt intact. The gate answer for always is `once` too. What always stores is the grant in the settings, the one place a permission
   lives. Rejected: the kernel's own `always`, a rule for that exact act which would allow it for the run whatever the
   settings say after.

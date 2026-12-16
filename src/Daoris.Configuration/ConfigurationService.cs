@@ -305,18 +305,25 @@ public sealed class ConfigurationService
             var session = asked.Session!;
             var (workspace, repository, room) = session.Place;
             var source = new GrantSource(answer.Seq, ask.Message.Message.Subject, workspace, repository, room);
-            var file = SettingsFile.Granted(settings.Files, grant, session.Role, asked.Declarations, source);
-            await settings.WriteAsync(grant.File(grants: true), file).ConfigureAwait(false);
-            var loaded = false;
-            try { loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false); }
-            finally
+            try
             {
-                // Withdrawal or a failed reload cannot undo a successful file write.
-                await source.PublishAsync(writes, grant, loaded && sessions.InForce(asked)).ConfigureAwait(false);
+                await settings.GrantAsync(grant, new(session.Role, source, asked.Declarations)).ConfigureAwait(false);
+                await Quietly(ApplyGrantAsync(grant, source, ask.Message.Seq, asked)).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is FormatException or HalFault)
+            {
+                text = $"the grant could not be written at {grant.Name}: {e.Message}";
             }
         }
         if (answering is not null) await Answering(ask, answering, text, effect).ConfigureAwait(false);
         else await handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
+    }
+
+    /// <summary>Once written, the ask can finish. A thrown reload or failed publication leaves the card for recovery.</summary>
+    async Task ApplyGrantAsync(Scope grant, GrantSource source, long ask, Asking asked)
+    {
+        var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask}}}""").ConfigureAwait(false);
+        await source.PublishAsync(writes, grant, loaded && sessions.InForce(asked)).ConfigureAwait(false);
     }
 
     /// <summary>The kernel's ask answered `refuse` or `once`, with its sentence.</summary>
@@ -354,10 +361,10 @@ public sealed class ConfigurationService
     }
 
     /// <summary>What cannot be carried out (an answer the handle detached or the kernel stopped before) is its own: the loop goes on.</summary>
-    static async Task Quietly(Task work)
+    internal static async Task Quietly(Task work, CancellationToken until = default)
     {
         try { await work.ConfigureAwait(false); }
-        catch (Exception e) when (e is not RecordWrites.Expired) { }
+        catch (Exception) when (!until.IsCancellationRequested) { }
     }
 
     /// <summary>A request refused: its kind and why, in one sentence.</summary>

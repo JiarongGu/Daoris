@@ -18,10 +18,7 @@ public enum DoorIs { Tool, Mcp, Plugin, Own }
 public sealed record Declaration(string Kind, DoorIs Is);
 
 /// <summary>Authored cells apply by name. A grant allows only its approved declaration.</summary>
-public sealed record DoorSetting(Cell Cell, Declaration? Approved = null)
-{
-    internal GrantSource? Source { get; init; }
-}
+public sealed record DoorSetting(Cell Cell, Declaration? Approved = null);
 
 /// <summary>Who plays the role.</summary>
 public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null, string? Account = null)
@@ -94,6 +91,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     ImmutableSortedDictionary<string, ImmutableArray<Account>> Accounts)
 {
     public string Name => Scope.File(Grants);
+    internal ImmutableArray<GrantCard> Cards { get; init; } = [];
 
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -108,7 +106,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         return Read(text, scope, grants);
     }
 
-    /// <summary>A file's text in its shape; a grants file holds only the declarations approved for each role. A version other than 1, a key the shape does
+    /// <summary>A file's text in its shape; a grants file holds current approvals and the cards that made grants. A version other than 1, a key the shape does
     /// not hold or a value of the wrong kind is refused with one sentence naming the file, the key's path and what was expected.</summary>
     public static SettingsFile Read(string text, Scope scope, bool grants = false)
     {
@@ -119,30 +117,29 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         using (json) return reader.File(json.RootElement, scope);
     }
 
-    sealed record Approval(string Kind, DoorIs Is, GrantSource? Source);
-    sealed record GrantRole(SortedDictionary<string, Approval> Doors);
+    sealed record GrantRole(SortedDictionary<string, Declaration> Doors);
 
     /// <summary>Replace only the approvals on this card. Other roles and doors retain the declarations
     /// originally approved, including those that no longer match the settings here.</summary>
     public static string Granted(IEnumerable<SettingsFile> files, Scope scope, string role, IReadOnlyDictionary<string, Declaration> approved) =>
-        Granted(files, scope, role, approved, null);
+        Granted(files.SingleOrDefault(f => f.Scope == scope && f.Grants), role, approved, null);
 
-    internal static string Granted(IEnumerable<SettingsFile> files, Scope scope, string role, IReadOnlyDictionary<string, Declaration> approved,
+    internal static string Granted(SettingsFile? current, string role, IReadOnlyDictionary<string, Declaration> approved,
         GrantSource? source)
     {
         var roles = new SortedDictionary<string, GrantRole>(StringComparer.Ordinal);
-        var current = files.SingleOrDefault(f => f.Scope == scope && f.Grants);
         if (current is not null)
             foreach (var (name, block) in current.Roles)
             {
-                var doors = new SortedDictionary<string, Approval>(StringComparer.Ordinal);
-                foreach (var (door, setting) in block.Doors)
-                    doors.Add(door, new(setting.Approved!.Kind, setting.Approved.Is, setting.Source));
+                var doors = new SortedDictionary<string, Declaration>(StringComparer.Ordinal);
+                foreach (var (door, setting) in block.Doors) doors.Add(door, setting.Approved!);
                 roles[name] = new(doors);
             }
         if (!roles.TryGetValue(role, out var selected)) roles[role] = selected = new(new(StringComparer.Ordinal));
-        foreach (var (door, declaration) in approved) selected.Doors[door] = new(declaration.Kind, declaration.Is, source);
-        return JsonSerializer.Serialize(new { version = 1, roles }, Given.Wire);
+        foreach (var (door, declaration) in approved) selected.Doors[door] = declaration;
+        var cards = current?.Cards ?? [];
+        if (source is not null) cards = cards.Add(new(role, source, approved));
+        return JsonSerializer.Serialize(new { version = 1, roles, cards }, Given.Wire);
     }
 
     /// <summary>A write's text for a file, by its name under Daoris's home, as the file will be read, checked against the file's bytes now (none where there
@@ -180,10 +177,13 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         {
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
-            var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] : ScopeKeys);
+            var top = Fields(root, "", grants ? ["version", "roles", "cards"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] : ScopeKeys);
             return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
                 Map(top.GetValueOrDefault("doors"), "doors", (v, path) => Declaration(v, path, "doors.")), Map(top.GetValueOrDefault("queues"), "queues", Queue),
-                Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));
+                Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts))
+            {
+                Cards = top.TryGetValue("cards", out var cards) ? List(cards, "cards", Card) : [],
+            };
         }
 
         ImmutableArray<Account> ReadAccounts(JsonElement e, string at)
@@ -207,7 +207,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => grants
-                    ? new DoorSetting(Cell.Allow, Declaration(v, path, $"{at}.doors.")) { Source = Source(v, path) }
+                    ? new DoorSetting(Cell.Allow, Declaration(v, path, $"{at}.doors."))
                     : new DoorSetting(One(Cells, v, path))),
                 Map(keys.GetValueOrDefault("env"), Join(at, "env"), (v, path) => v.ValueKind == JsonValueKind.False ? null : Text(v, path, "a text or false")),
                 ReadCast(cast, $"{at}.cast"),
@@ -250,12 +250,14 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             return new(Positive(keys, at, "threshold", 100), Positive(keys, at, "retain"), cast);
         }
 
-        // A manually authored approval has no window card.
-        GrantSource? Source(JsonElement value, string path)
+        GrantCard Card(JsonElement value, string path)
         {
-            if (!value.TryGetProperty("source", out var source)) return null;
+            var fields = Fields(value, path, ["role", "source", "doors"]);
+            var role = Text(fields.GetValueOrDefault("role"), $"{path}.role", "a text");
+            var doors = Map(fields.GetValueOrDefault("doors"), $"{path}.doors", (v, key) => Declaration(v, key, $"{path}.doors."));
+            if (doors.IsEmpty) throw Refused($"{path}.doors is empty", "at least one approved declaration");
             var at = $"{path}.source";
-            var keys = Fields(source, at, ["card", "subject", "workspace", "repository", "room"]);
+            var keys = Fields(fields.GetValueOrDefault("source"), at, ["card", "subject", "workspace", "repository", "room"]);
             var id = keys.GetValueOrDefault("card");
             if (id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var card) || card <= 0)
                 throw Refused($"{at}.card is {Shown(id)}", "a positive card number");
@@ -265,13 +267,15 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
                 var name = Text(part, Join(at, key), "a text");
                 return Scope.Reserved(name) ? throw Refused($"{at}.{key} is {Shown(part)}", "a scope name not ending .grants") : name;
             }
-            return new(card, Text(keys.GetValueOrDefault("subject"), $"{at}.subject", "a text"), Name("workspace"), Name("repository"), Name("room"));
+            var subject = Text(keys.GetValueOrDefault("subject"), $"{at}.subject", "a nonempty text");
+            if (subject.Length == 0) throw Refused($"{at}.subject is empty", "a nonempty text");
+            return new(role, new(card, subject, Name("workspace"), Name("repository"), Name("room")), doors);
         }
 
         /// <summary>A door's declaration: its kind and what it is.</summary>
         Declaration Declaration(JsonElement e, string at, string prefix)
         {
-            var keys = Fields(e, at, grants ? ["kind", "is", "source"] : ["kind", "is"]);
+            var keys = Fields(e, at, ["kind", "is"]);
             var pattern = Kind(keys.GetValueOrDefault("kind"), Join(at, "kind"));
             var type = One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is"));
             // Own rules govern the consumer's messages directly, including work and kernel calls.

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Daoris.Hal;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
@@ -103,6 +104,101 @@ public sealed class AskTests
         }
         await using var again = await Rig.Open(files, store: store);
         Assert.Equal(card, Evidence(again).Re);
+    }
+
+    [Theory]
+    [InlineData(Grant)]
+    [InlineData(Changed)]
+    public async Task Expired_publication_or_a_throwing_reload_finishes_the_ask_and_leaves_evidence_for_restart(string failed)
+    {
+        using var store = new Rig.Held();
+        var files = await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Asking)));
+        long card;
+        await using (var rig = await Rig.Open(files, store: store, backoff: FakeClock.Lease))
+        {
+            await using var agent = await Session(rig);
+            await agent.SendAsync(Act);
+            var asked = await rig.Asked();
+            card = asked.Message.Seq;
+            store.Refuse(c => c.Messages.Any(m => m.Message.Kind == failed));
+            await rig.Answer(asked, "always", "machine");
+            Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(TimeSpan.FromSeconds(10)))!.Message.Message.Kind);
+            Assert.Equal(Explained, (await rig.Served(Explain, "role=builder")).Kind);
+            Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Grant);
+        }
+        await using var again = await Rig.Open(files, store: store);
+        Assert.Equal(card, Assert.Single(again.Record(), m => m.Message.Kind == Grant).Message.Re);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Recovery_checks_all_original_declarations_even_after_removal_or_replacement(bool replace)
+    {
+        var scope = Scope.Machine;
+        var machine = """
+            {"version":1, "doors":{"k":{"kind":"act.k@1","is":"mcp"}, "other":{"kind":"act.*","is":"own"}},
+             "defaults":{"doors":{"k":"ask","other":"ask"}}}
+            """;
+        Dictionary<string, Declaration> doors = new() { ["k"] = new(Act.Kind, DoorIs.Mcp) };
+        if (!replace) doors["other"] = new("act.*", DoorIs.Own);
+        var grants = SettingsFile.Granted(null, "builder", doors, new(1, "first", "w", null, null));
+        if (replace)
+        {
+            machine = machine.Replace(Act.Kind, "act.*");
+            doors["k"] = new("act.*", DoorIs.Mcp);
+            grants = SettingsFile.Granted(SettingsFile.Read(grants, scope, true), "builder", doors, new(2, "next", "w", null, null));
+        }
+        else
+        {
+            var edited = JsonNode.Parse(grants)!;
+            Assert.True(edited["roles"]!["builder"]!["doors"]!.AsObject().Remove("other"));
+            grants = edited.ToJsonString();
+        }
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(machine)), (scope.File(true), Encoding.UTF8.GetBytes(grants))));
+        Value? Applied(long card) => Assert.Single(rig.Record(), m => m.Message.Kind == Grant && m.Message.Re == card).Message.Attrs["inForce"];
+        Assert.Equal(Value.Of("false"), Applied(1));
+        if (replace) Assert.Equal(Value.Of("true"), Applied(2));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_later_grant_preserves_a_file_the_last_reload_could_not_read(bool malformed)
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var card = await rig.Asked();
+        var path = Scope.Machine.File(true);
+        var previous = malformed ? "{" : SettingsFile.Granted(null, "builder",
+            new Dictionary<string, Declaration> { ["k"] = new("act.*", DoorIs.Mcp) }, new(1, "earlier", null, null, null));
+        if (!malformed) rig.Platform.FailNextRead(path);
+        await rig.Edit(path, previous);
+        Assert.Equal(Rejected, (await rig.Told()).Kind);
+        await rig.Answer(card, "always", "machine");
+        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        var bytes = await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / path);
+        if (malformed)
+        {
+            Assert.Equal(previous, Encoding.UTF8.GetString(bytes!));
+            Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Grant);
+            return;
+        }
+        var saved = SettingsFile.Read(bytes!, Scope.Machine, true);
+        Assert.Equal([1L, card.Message.Seq], saved.Cards.Select(c => c.Source.Card));
+    }
+
+    [Fact]
+    public async Task Recovery_continues_to_the_next_card_after_a_publication_expires()
+    {
+        await using var rig = await Running();
+        SettingsFile Card(long id, Scope scope) => SettingsFile.Read(SettingsFile.Granted(null, "builder",
+            new Dictionary<string, Declaration> { ["k"] = new(Act.Kind, DoorIs.Mcp) }, new(id, "work", "w", null, null)), scope, true);
+        rig.Store.Refuse(c => c.Messages.Any(m => m.Message.Kind == Grant));
+        var writes = new RecordWrites(rig.Config, rig.Clock, Rig.Backoff, Rig.Backoff);
+        await GrantSource.RecoverAsync(writes, [Card(1, Scope.Machine), Card(2, Scope.Workspace("w"))], Patience.Token);
+        Assert.Equal(2, Assert.Single(rig.Record(), m => m.Message.Kind == Grant).Message.Re);
     }
 
     [Fact]
@@ -322,9 +418,10 @@ public sealed class AskTests
             if (await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / $"{Scope.Folder}/{name}.grants.json") is { } bytes)
             {
                 written.Add(name);
-                var setting = SettingsFile.Read(bytes, Scope.Of($"{Scope.Folder}/{name}.grants.json")!.Value.Scope, grants: true).Roles["builder"].Doors["k"];
+                var file = SettingsFile.Read(bytes, Scope.Of($"{Scope.Folder}/{name}.grants.json")!.Value.Scope, grants: true);
+                var setting = file.Roles["builder"].Doors["k"];
                 Assert.Equal((Cell.Allow, new Declaration(Act.Kind, DoorIs.Mcp), asked.Message.Seq),
-                    (setting.Cell, setting.Approved, setting.Source?.Card));
+                    (setting.Cell, setting.Approved, Assert.Single(file.Cards).Source.Card));
                 var changed = JsonNode.Parse((await rig.Told()).Body)!;
                 Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "is": "grant", "ask": {{ask}} }"""), changed["cause"]), changed.ToJsonString());
                 Assert.Equal(Encoding.UTF8.GetString(bytes), changed["changed"]![$"{Scope.Folder}/{name}.grants.json"]!.GetValue<string>());
